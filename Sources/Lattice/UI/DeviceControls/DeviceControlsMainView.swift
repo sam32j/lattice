@@ -503,7 +503,6 @@ private struct DeviceControlsOutputVolumeRow: View {
 private struct DeviceControlsAudioInputSection: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var inputManager = AudioInputDeviceManager.shared
-    @ObservedObject private var micMute = MicMuteService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -515,22 +514,6 @@ private struct DeviceControlsAudioInputSection: View {
 
                 // Row 2: Input level control
                 DeviceControlsInputLevelRow()
-
-                if micMute.warning == .manualRestore {
-                    HStack(alignment: .center, spacing: 8) {
-                        Label(MicMuteService.Warning.manualRestore.message, systemImage: "exclamationmark.triangle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        Button(l10n.s.micManualRestoreChecked) {
-                            micMute.acknowledgeManualRestore()
-                        }
-                        .controlSize(.small)
-                        .fixedSize()
-                    }
-                }
             }
             .panelCard(interactive: false, padded: true)
         }
@@ -676,6 +659,10 @@ private struct DeviceControlsInputLevelRow: View {
     }
 
     private func toggleInputMute() {
+        if micMute.warning == .manualRestore {
+            micMute.acknowledgeManualRestore()
+            return
+        }
         let currentlyMuted = micMute.isMuted || inputManager.inputVolume == 0
         if currentlyMuted {
             let level = inputManager.inputUnmuteLevel

@@ -44,9 +44,10 @@ enum Upstream345SettingsTests {
         let audioInput = source("Sources/Lattice/UI/Settings/AudioInputSettings.swift")
         suite.expect(audioInput.contains("DefaultsKey.micMuteFollowCallApps")
                      && audioInput.contains("SettingsToggleRow(title: l10n.s.micMuteFollowCallAppsToggle")
+                     && audioInput.contains("caption: SettingsOwnershipStrings.micMuteCaveat(l10n.language)")
                      && audioInput.contains("MicMuteService.shared.syncWithPreferences()")
-                     && audioInput.contains("if micMute.warning == .manualRestore"),
-                     "AudioInputSettings hosts the U34 call-app switch and keeps non-manual warnings on the mute icon")
+                     && !audioInput.contains("microphoneWarningRow"),
+                     "AudioInputSettings hosts the U34 call-app switch, uses the card caption, and keeps warnings on the mute icon")
 
         // U11: Audio priority list removes unavailable entries while keeping DragGesture reorder.
         let priorityList = source("Sources/Lattice/UI/Audio/AudioPriorityDeviceList.swift")

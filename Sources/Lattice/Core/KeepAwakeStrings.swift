@@ -67,7 +67,7 @@ extension KeepAwakeAutomationStrings {
         externalDisplayActive: "Active while an external display is connected",
         powerToggle: "Power",
         powerActive: "Active while connected to power",
-        powerDisconnectDelay: "Delay after unplugging power",
+        powerDisconnectDelay: "Wait before stopping on battery",
         waitingForPower: "Waiting for power to return…",
         runningAppsToggle: "Applications",
         runningAppsActive: "Active while a selected app is running",
