@@ -917,17 +917,19 @@ final class StatusItemController {
             }
             menu.addItem(.separator())
         }
-        let toggleTitle = micMute.isMuted ? strings.micUnmuteName : strings.micMuteName
-        let toggleAction = micMute.isMuted ? #selector(unmuteMicrophoneFromMenu) : #selector(muteMicrophoneFromMenu)
-        let menuItem = NSMenuItem(title: toggleTitle, action: toggleAction, keyEquivalent: "")
-        menuItem.target = self
-        if let micImage = NSImage(systemSymbolName: micMute.isMuted ? "mic.fill" : "mic.slash.fill",
-                                  accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular)) {
-            micImage.isTemplate = true
-            menuItem.image = micImage
+        if micMute.isMuted || AppFeature.micMute.isAvailable {
+            let toggleTitle = micMute.isMuted ? strings.micUnmuteName : strings.micMuteName
+            let toggleAction = micMute.isMuted ? #selector(unmuteMicrophoneFromMenu) : #selector(muteMicrophoneFromMenu)
+            let menuItem = NSMenuItem(title: toggleTitle, action: toggleAction, keyEquivalent: "")
+            menuItem.target = self
+            if let micImage = NSImage(systemSymbolName: micMute.isMuted ? "mic.fill" : "mic.slash.fill",
+                                      accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 12, weight: .regular)) {
+                micImage.isTemplate = true
+                menuItem.image = micImage
+            }
+            menu.addItem(menuItem)
         }
-        menu.addItem(menuItem)
         item.menu = menu
     }
 

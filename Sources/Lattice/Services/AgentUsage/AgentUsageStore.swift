@@ -694,11 +694,23 @@ struct CursorTranscriptFiles {
     }
 
     /// `path` has already been admitted by the Cursor log root.
-    init(path: String) {
+    init(path: String, root: URL? = nil) {
         let file = URL(fileURLWithPath: path, isDirectory: false)
         let parent = file.deletingLastPathComponent()
         let session = file.deletingPathExtension().lastPathComponent
-        let nested = parent.lastPathComponent == session && parent.deletingLastPathComponent().lastPathComponent == "agent-transcripts"
+        let nested: Bool
+        if let root {
+            let rootPath = root.standardizedFileURL.path
+            let filePath = file.standardizedFileURL.path
+            if filePath.hasPrefix(rootPath + "/") {
+                let relative = filePath.dropFirst(rootPath.count + 1).split(separator: "/")
+                nested = relative.count == 4
+            } else {
+                nested = parent.lastPathComponent == session && parent.deletingLastPathComponent().lastPathComponent == "agent-transcripts"
+            }
+        } else {
+            nested = parent.lastPathComponent == session && parent.deletingLastPathComponent().lastPathComponent == "agent-transcripts"
+        }
         self.init(directory: nested ? parent.deletingLastPathComponent() : parent, session: session)
     }
 
@@ -1130,7 +1142,11 @@ enum AgentLogReader {
                     let directory = root.url.appending(path: project, directoryHint: .isDirectory)
                         .appending(path: "agent-transcripts", directoryHint: .isDirectory)
                     let entries = access.entries(at: [project, "agent-transcripts"])
-                    let sessions = Set(entries.map { $0.hasSuffix(".jsonl") ? String($0.dropLast(6)) : $0 })
+                    var sessions: Set<String> = []
+                    for entry in entries {
+                        sessions.insert(entry)
+                        if entry.hasSuffix(".jsonl") { sessions.insert(String(entry.dropLast(6))) }
+                    }
                     for session in sessions {
                         let files = CursorTranscriptFiles(directory: directory, session: session)
                         if let file = files.preferred(in: access), file.modified >= horizon {

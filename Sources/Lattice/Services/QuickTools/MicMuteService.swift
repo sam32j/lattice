@@ -339,10 +339,15 @@ final class MicMuteService: ObservableObject {
 
     func toggle() {
         let muted = inputVolumeLock.withLock { inputVolumeBlocked }
+        if !muted && !wantsMute && !Self.releasePending && isMuted {
+            setMuted(false)
+            return
+        }
         setMuted(!muted || Self.releasePending)
     }
 
     func setMuted(_ muted: Bool) {
+        if muted && !AppFeature.micMute.isAvailable { return }
         let unmutingExternal = !muted && !wantsMute && !hasOutstandingClaims
             && !Self.releasePending && !Self.needsManualCheck && !Self.storedMuteRequest
         apply(muted: muted, announce: true, explicitUserUnmute: unmutingExternal, newMuteRequest: muted)
@@ -1337,6 +1342,9 @@ final class MicMuteService: ObservableObject {
     }
 
     private func updateInventoryRecovery(_ inventory: InputInventory?, wanted: Bool, generation: UInt64) {
+        if inventory == nil && wanted && inventoryRetryIndex == nil {
+            inventoryRetryIndex = 0
+        }
         guard let index = inventoryRetryIndex else { return }
         if let inventory {
             missingInputUIDs.subtract(inventory.devices.map(\.uid))
@@ -1744,10 +1752,12 @@ final class MicMuteService: ObservableObject {
                 // An explicit unmute also opens a switch muted elsewhere.
                 // Its level was never this app's, so only the switch moves.
                 attempted = true
+                var switches: [AudioObjectPropertyAddress] = []
                 for var address in muteAddresses(of: device.id) where AudioObjectHasProperty(device.id, &address) {
+                    switches.append(address)
                     _ = writeControl(0, of: device, at: address, isCurrent: isCurrent, prepare: { nil })
                 }
-                if readMuteSwitch(of: device.id, channelCount: readInputChannelCount(of: device.id)).value != 1 {
+                if !switches.isEmpty && switches.allSatisfy({ Self.controlValue(of: device.id, at: $0) == 0 }) {
                     outcome.applied = true
                 } else {
                     outcome.failed = true

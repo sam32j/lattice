@@ -1790,6 +1790,7 @@ final class WindowLayoutService: ObservableObject {
             // belongs to macOS even if Option is released before the mouse.
             edgeSnapSystemDrag = .claimed
             edgeSnapOptionClaims &+= 1
+            modifierEdgeSnapSession = nil
             DispatchQueue.main.async { [weak self] in self?.cancelEdgeSnapTracking() }
         }
         let systemClaimed = edgeSnapSystemDrag == .claimed
