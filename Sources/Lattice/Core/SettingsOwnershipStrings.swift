@@ -22,6 +22,25 @@ enum SettingsOwnershipStrings {
         }
     }
 
+    static func micMuteCaveat(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Mutes system mic input. Siri, Voice Memos, and some dictation apps may ignore it."
+        case .ptBR: return "Silencia a entrada do sistema. A Siri, o Gravador e alguns apps de ditado podem ignorar."
+        case .es: return "Silencia la entrada del sistema. Siri, Notas de Voz y algunas apps de dictado pueden ignorarlo."
+        case .de: return "Schaltet den Systemeingang stumm. Siri, Sprachmemos und manche Diktier-Apps ignorieren dies."
+        case .fr: return "Coupe l’entrée système. Siri, Dictaphone et certaines apps de dictée peuvent l’ignorer."
+        case .it: return "Disattiva l’ingresso di sistema. Siri, Memo Vocali e alcune app di dettatura possono ignorarlo."
+        case .ja: return "システムのマイク入力を消音します。Siri、ボイスメモ、一部の音声入力アプリは無視する場合があります。"
+        case .ko: return "시스템 마이크 입력을 음소거합니다. Siri, 음성 메모 및 일부 받아쓰기 앱은 이를 무시할 수 있습니다."
+        case .zhHans: return "静音系统麦克风输入。Siri、语音备忘录及部分听写应用可能会忽略此设置。"
+        case .zhTW, .zhHK: return "靜音系統麥克風輸入。Siri、語音備忘錄及部分聽寫 App 可能會忽略此設定。"
+        case .ru: return "Отключает системный микрофон. Siri, Диктофон и некоторые приложения диктовки могут игнорировать это."
+        case .uk: return "Вимикає системний мікрофон. Siri, Диктофон і деякі програми диктування можуть ігнорувати це."
+        case .tr: return "Sistem mikrofon girişini sessize alır. Siri, Sesli Notlar ve bazı dikte uygulamaları bunu yok sayabilir."
+        case .sk: return "Stlmí systémový vstup mikrofónu. Siri, Diktafón a niektoré diktovacie aplikácie to môžu ignorovať."
+        }
+    }
+
     static func enabled(_ name: String, _ language: AppLanguage) -> String {
         switch language {
         case .enUS: return "\(name) enabled"

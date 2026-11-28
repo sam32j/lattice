@@ -1155,6 +1155,44 @@ enum MixerInputVolumeContract {
             "a running non-default input without controls still warns without being claimed for restoration")
         HAL.reset()
         HAL.levels[HAL.key(10)] = 0.5
+        HAL.mute[10] = 0
+        MicMuteService.shared.setMuted(true)
+        DispatchQueue.drain()
+        check(HAL.mute[10] == 1 && HAL.levels[HAL.key(10)] == 0,
+              "mute engages both hardware switch and zero gain")
+        HAL.mute[10] = 0
+        check(HAL.notifyIfRegistered(HAL.key(10, 0, kAudioDevicePropertyMute)),
+              "mute listener is registered for hardware mute switch")
+        DispatchQueue.drain()
+        check(HAL.mute[10] == 1 && HAL.levels[HAL.key(10)] == 0 && MicMuteService.shared.isMuted,
+              "owned input reasserts hardware mute switch even while gain remains zero")
+        HAL.reset()
+        HAL.devices = [10, 20]
+        HAL.levels[HAL.key(10)] = 0.5
+        HAL.levels[HAL.key(20)] = 0.5
+        MicMuteService.shared.setMuted(true)
+        DispatchQueue.drain()
+        HAL.devices = [10]
+        QuickToolHUD.messages = []
+        MicMuteService.shared.setMuted(false)
+        DispatchQueue.drain()
+        check(
+            !MicMuteService.shared.isMuted && MicMuteService.shared.warning == nil
+                && HAL.levels[HAL.key(10)] == 0.5 && MicMuteService.shared.hasOutstandingClaims,
+            "unmuting with an unplugged headset does not warn while keeping its reconnect restore claim")
+        HAL.devices = [10, 20]
+        check(
+            HAL.notifyIfRegistered(HAL.key(AudioObjectID(kAudioObjectSystemObject), 0,
+                                           kAudioHardwarePropertyDevices,
+                                           scope: kAudioObjectPropertyScopeGlobal)),
+            "system device list listener stays armed for unplugged headset restore")
+        DispatchQueue.drain()
+        check(
+            HAL.levels[HAL.key(20)] == 0.5 && !MicMuteService.shared.hasOutstandingClaims
+                && MicMuteService.shared.warning == nil,
+            "reconnecting the unplugged headset still restores its saved gain automatically")
+        HAL.reset()
+        HAL.levels[HAL.key(10)] = 0.5
         NotchService.shared.showsMicrophone = true
         NotchService.shared.reactions = []
         QuickToolHUD.messages = []
@@ -3336,9 +3374,10 @@ enum MixerInputVolumeContract {
             MicMuteService.shared.acknowledgeManualRestore()
             DispatchQueue.drain()
             suite.expect(!defaults.bool(forKey: DefaultsKey.micMuteManualCheckNeeded)
-                         && MicMuteService.shared.warning == (absentClaim ? .restoreUnconfirmed : nil)
+                         && MicMuteService.shared.warning == nil
+                         && MicMuteService.shared.hasOutstandingClaims == absentClaim
                          && HAL.writes.isEmpty && HAL.levels[gain] == 0.005,
-                         "acknowledging the old input clears only its warning without adjusting any hardware")
+                         "acknowledging the old input clears its warning without adjusting hardware or dropping absent claims")
             HAL.devices.append(20)
             let other = HAL.key(20)
             HAL.levels[other] = 0

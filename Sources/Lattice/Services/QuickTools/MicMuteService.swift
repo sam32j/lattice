@@ -1448,7 +1448,7 @@ final class MicMuteService: ObservableObject {
             nextWarning = .manualRestore
         } else if outcome.restoreAttemptsExhausted {
             nextWarning = .restoreExhausted
-        } else if (!muted && outcome.failed) || hasOutstandingClaims {
+        } else if !muted && outcome.failed {
             nextWarning = .restoreUnconfirmed
         } else {
             nextWarning = nil
@@ -1581,7 +1581,11 @@ final class MicMuteService: ObservableObject {
                 outcome.applied = true
                 continue
             }
-            if silenced {
+            // Another microphone's gain change must not keep writing an
+            // unresponsive control during its cooldown.
+            let idleVirtual = isVirtualInput(device) && isIdleInput(device.id)
+            if silenced && !hasOpenWritableMuteSwitch(device, idleVirtual: idleVirtual,
+                                                      retries: previousRetries, now: now, read: read) {
                 // A correcting Set may read zero twice before its delayed
                 // rebound. Keep the burst history across those quiet reads.
                 let recent = previousRetries.compactMapValues { $0.observingZero(now: now) }
@@ -1591,9 +1595,6 @@ final class MicMuteService: ObservableObject {
                 outcome.mutedDevices.append(device.uid)
                 continue
             }
-            // Another microphone's gain change must not keep writing an
-            // unresponsive control during its cooldown.
-            let idleVirtual = isVirtualInput(device) && isIdleInput(device.id)
             let volume = inputVolume(of: device.id, read: read)
             let channels = channelVolumes(of: device.id, read: read)
             // Snapshot every writable control before any write: a virtual
@@ -1699,7 +1700,7 @@ final class MicMuteService: ObservableObject {
             for (key, attempt) in submitted {
                 if verifiedControls[key] == nil { _ = verify(device.id, attempt.address) }
                 let reason: MicMuteSupport.Retry.Reason
-                if verifiedControls[key] != true && !quiet {
+                if verifiedControls[key] != true && (!quiet || attempt.address.mSelector == kAudioDevicePropertyMute) {
                     reason = .unconfirmed
                 } else if attempt.correctedSmallGain {
                     reason = .smallRebound
@@ -1867,6 +1868,29 @@ final class MicMuteService: ObservableObject {
     private static func isIdleInput(_ device: AudioDeviceID) -> Bool {
         var running: UInt32 = 0
         return read(device, kAudioDevicePropertyDeviceIsRunningSomewhere, &running) && running == 0
+    }
+
+    /// True when an owned input already at zero gain still has a writable mute
+    /// switch reading open (`0`) and eligible for a write. Keeps an app or
+    /// driver that flips `kAudioDevicePropertyMute` back to `0` while leaving
+    /// volume at `0` from leaving the hardware mute switch disengaged.
+    private static func hasOpenWritableMuteSwitch(_ device: InputDevice, idleVirtual: Bool,
+                                                  retries: [String: MicMuteSupport.Retry],
+                                                  now: TimeInterval, read: ControlReader) -> Bool {
+        for var address in muteAddresses(of: device.id) {
+            var settable = DarwinBoolean(false)
+            guard AudioObjectHasProperty(device.id, &address),
+                  AudioObjectIsPropertySettable(device.id, &address, &settable) == noErr,
+                  settable.boolValue,
+                  let current = read(device.id, address),
+                  current != 1 else { continue }
+            let key = controlKey(address)
+            if let retry = retries[key], retry.reason == .unconfirmed || retry.defers(current, idle: idleVirtual, now: now) {
+                continue
+            }
+            return true
+        }
+        return false
     }
 
     /// Recheck the same inputs and any aggregate that depended on them.

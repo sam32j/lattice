@@ -77,6 +77,11 @@ struct AudioInputSettings: View {
                         .onChange(of: micFollowCallApps) { _, _ in
                             MicMuteService.shared.syncWithPreferences()
                         }
+
+                    Text(SettingsOwnershipStrings.micMuteCaveat(l10n.language))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.leading, settingsRowTextInset)
                 .transition(.settingsReveal)

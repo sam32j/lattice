@@ -885,7 +885,8 @@ final class StatusItemController {
                     button.image = image
                 }
                 button.imagePosition = .imageOnly
-                button.toolTip = warning?.message ?? L10n.shared.s.micUnmuteName
+                button.toolTip = warning?.message
+                    ?? "\(L10n.shared.s.micUnmuteName) — \(SettingsOwnershipStrings.micMuteCaveat(L10n.shared.language))"
             }
             updateMicMuteMenu(on: item)
         } else {
