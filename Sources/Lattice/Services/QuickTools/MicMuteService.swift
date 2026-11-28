@@ -1212,6 +1212,9 @@ final class MicMuteService: ObservableObject {
             if outcome.applied && !outcome.failed && inventory?.unresolvedIDs.isEmpty == true {
                 outcome.confirmedInputRevision = revision
             }
+            if let defaultID = Self.defaultInputDeviceID(), Self.isControllessInput(defaultID) {
+                outcome.defaultInputUnsupported = true
+            }
             // A control can open between the mute and its listener's installation
             // or renewal. Recheck once after subscribing to cover that interval.
             outcome.checkNewInputs = renewingListeners
@@ -1478,6 +1481,10 @@ final class MicMuteService: ObservableObject {
             return
         }
         guard outcome.applied else { return }
+        if muted && outcome.defaultInputUnsupported {
+            QuickToolHUD.show(icon: "mic.slash", message: L10n.shared.s.micMuteUnsupportedHUD)
+            return
+        }
         // With Dynamic Island on, the switch reports there like the volume,
         // and the companion hushes or perks up, in its notice or where it is.
         let shownInIsland = NotchService.shared.showMicrophone(muted: muted)
@@ -1514,6 +1521,7 @@ final class MicMuteService: ObservableObject {
         /// A mute reading is valid only for the topology it covered.
         var confirmedInputRevision: UInt64?
         var followedCallApp = false
+        var defaultInputUnsupported = false
         var checkNewInputs = false
         var quietInputs: [InputDevice: InputControls] = [:]
         var retries: ControlRetries = [:]
@@ -1905,15 +1913,14 @@ final class MicMuteService: ObservableObject {
     /// A control-less aggregate can report coverage only through active input
     /// members accounted for in this sweep. Resolve nested aggregates from the
     /// inside out; missing members and cycles cannot establish coverage.
-    /// An idle, non-default, non-aggregate input with no Core Audio mute or
-    /// volume controls (such as Continuity Camera / iPhone microphone) does not
-    /// fail mute confirmation unless it becomes the default input or starts
-    /// capturing.
+    /// Non-aggregate inputs with no Core Audio mute or volume controls (such as
+    /// Continuity Camera / iPhone microphone) are excluded from the persistent
+    /// warning state; if selected as the default input, the UI shows them as
+    /// unsupported and muting shows a brief one-shot HUD instead.
     private static func coversInventory(_ inventory: InputInventory, confirmed: Set<InputDevice>) -> Bool {
-        let defaultInput = defaultInputDeviceID()
         var covered = confirmed
         var pending = Set(inventory.devices).subtracting(covered)
-        for device in pending where isIdleUnselectedControllessInput(device.id, defaultInput: defaultInput) {
+        for device in pending where isControllessInput(device.id) {
             pending.remove(device)
             covered.insert(device)
         }
@@ -1940,15 +1947,12 @@ final class MicMuteService: ObservableObject {
         return defaultID
     }
 
-    private static func isIdleUnselectedControllessInput(_ device: AudioDeviceID,
-                                                         defaultInput: AudioDeviceID?) -> Bool {
-        guard device != defaultInput else { return false }
+    private static func isControllessInput(_ device: AudioDeviceID) -> Bool {
         var transport: UInt32 = 0
         if read(device, kAudioDevicePropertyTransportType, &transport),
            transport == kAudioDeviceTransportTypeAggregate {
             return false
         }
-        guard isIdleInput(device) else { return false }
         let count = readInputChannelCount(of: device) ?? MicMuteSupport.minimumChannelCount
         for var address in muteAddresses(of: device, channelCount: count)
             + volumeAddresses(of: device, channelCount: count) {
@@ -2970,10 +2974,9 @@ final class MicMuteService: ObservableObject {
                     watch(selector, scope: kAudioDevicePropertyScopeInput, element: element)
                 }
             }
-            if retries[device]?.values.contains(where: \.wasIdleVirtual) == true
-                || (muted && Self.isIdleUnselectedControllessInput(device.id, defaultInput: Self.defaultInputDeviceID())) {
-                // A previously idle virtual input or skipped control-less input
-                // may now feed a call. Its start must wake verification.
+            if retries[device]?.values.contains(where: \.wasIdleVirtual) == true {
+                // A previously idle virtual input may now feed a call. Its
+                // start must wake verification.
                 watch(kAudioDevicePropertyDeviceIsRunningSomewhere, scope: kAudioObjectPropertyScopeGlobal)
             }
         }

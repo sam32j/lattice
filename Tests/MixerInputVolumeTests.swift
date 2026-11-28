@@ -147,6 +147,7 @@ enum MixerInputVolumeContract {
             let micUnmutePartialHUD = "unmute partial"
             let micRestoreExhaustedHUD = "adjust microphone in mixer"
             let micManualRestore = "check original microphone"
+            let micMuteUnsupportedHUD = "cannot mute"
         }
     }
     struct Key: Hashable {
@@ -1136,10 +1137,10 @@ enum MixerInputVolumeContract {
         MicMuteService.shared.setMuted(true)
         DispatchQueue.drain()
         check(
-            QuickToolHUD.messages == ["mute partial"] && MicMuteService.shared.hasUnconfirmedInputs
+            QuickToolHUD.messages == ["cannot mute"] && !MicMuteService.shared.hasUnconfirmedInputs
                 && MicMuteService.inputControls(10).isSilenced
                 && UserDefaults.standard.stringArray(forKey: DefaultsKey.micMuteMutedDevices) == ["device-10"],
-            "a default input without controls still warns without being claimed for restoration")
+            "a default input without controls shows a one-shot HUD instead of a persistent warning")
         HAL.reset()
         HAL.devices = [10, 40]
         HAL.current = 10
@@ -1149,10 +1150,10 @@ enum MixerInputVolumeContract {
         MicMuteService.shared.setMuted(true)
         DispatchQueue.drain()
         check(
-            QuickToolHUD.messages == ["mute partial"] && MicMuteService.shared.hasUnconfirmedInputs
+            QuickToolHUD.messages == ["muted"] && !MicMuteService.shared.hasUnconfirmedInputs
                 && MicMuteService.inputControls(10).isSilenced
                 && UserDefaults.standard.stringArray(forKey: DefaultsKey.micMuteMutedDevices) == ["device-10"],
-            "a running non-default input without controls still warns without being claimed for restoration")
+            "a running non-default input without controls does not trigger a persistent warning")
         HAL.reset()
         HAL.levels[HAL.key(10)] = 0.5
         HAL.mute[10] = 0

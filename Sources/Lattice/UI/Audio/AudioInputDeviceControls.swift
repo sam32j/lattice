@@ -80,20 +80,27 @@ struct AudioInputDeviceControls: View {
             let hasVolume = inputManager.inputVolume != nil
             HStack(spacing: 8) {
                 if showsIcons {
-                    Button {
-                        toggleInputMute()
-                    } label: {
-                        AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 10.5)
-                            .equatable()
-                            .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
-                            .animation(.easeInOut(duration: 0.22), value: isInputMuted)
+                    if hasVolume {
+                        Button {
+                            toggleInputMute()
+                        } label: {
+                            AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 10.5)
+                                .equatable()
+                                .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
+                                .animation(.easeInOut(duration: 0.22), value: isInputMuted)
+                                .frame(width: 16)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
+                        .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
+                        .accessibilityValue(micMute.warning?.message ?? "")
+                    } else {
+                        Image(systemName: "mic.slash")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.tertiary)
                             .frame(width: 16)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
-                    .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
-                    .accessibilityValue(micMute.warning?.message ?? "")
                 }
 
                 Text(levelTitle ?? l10n.s.mixerInputLevelLabel)
@@ -102,36 +109,42 @@ struct AudioInputDeviceControls: View {
 
                 Spacer(minLength: 12)
 
-                if !showsIcons {
-                    Button {
-                        toggleInputMute()
-                    } label: {
-                        AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 11)
-                            .equatable()
-                            .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
-                            .animation(.easeInOut(duration: 0.22), value: isInputMuted)
-                            .frame(width: 18, alignment: .center)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
-                    .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
-                    .accessibilityValue(micMute.warning?.message ?? "")
-                }
-
-                DeviceControlsSlider(
-                    title: levelTitle ?? l10n.s.mixerInputLevelLabel,
-                    value: inputVolumeBinding,
-                    range: 0...1,
-                    step: 0,
-                    onEditingChanged: { editing in
-                        if !editing {
-                            finishInputEdit()
+                if hasVolume {
+                    if !showsIcons {
+                        Button {
+                            toggleInputMute()
+                        } label: {
+                            AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 11)
+                                .equatable()
+                                .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
+                                .animation(.easeInOut(duration: 0.22), value: isInputMuted)
+                                .frame(width: 18, alignment: .center)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
+                        .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
+                        .accessibilityValue(micMute.warning?.message ?? "")
                     }
-                )
-                .frame(width: sliderWidth)
-                .disabled(!hasVolume)
+
+                    DeviceControlsSlider(
+                        title: levelTitle ?? l10n.s.mixerInputLevelLabel,
+                        value: inputVolumeBinding,
+                        range: 0...1,
+                        step: 0,
+                        onEditingChanged: { editing in
+                            if !editing {
+                                finishInputEdit()
+                            }
+                        }
+                    )
+                    .frame(width: sliderWidth)
+                } else {
+                    Text(SettingsOwnershipStrings.micInputNotSupported(l10n.language))
+                        .font(showsIcons ? .system(size: 11) : .callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .padding(.vertical, showsIcons ? 4 : 0)
 

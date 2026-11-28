@@ -41,6 +41,44 @@ enum SettingsOwnershipStrings {
         }
     }
 
+    static func micInputNotSupported(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Not supported by this device"
+        case .ptBR: return "Não suportado por este dispositivo"
+        case .es: return "No compatible con este dispositivo"
+        case .de: return "Von diesem Gerät nicht unterstützt"
+        case .fr: return "Non pris en charge par cet appareil"
+        case .it: return "Non supportato da questo dispositivo"
+        case .ja: return "このデバイスでは非対応"
+        case .ko: return "이 기기에서 지원되지 않음"
+        case .zhHans: return "此设备不支持"
+        case .zhTW, .zhHK: return "此裝置不支援"
+        case .ru: return "Не поддерживается этим устройством"
+        case .uk: return "Не підтримується цим пристроєм"
+        case .tr: return "Bu aygıt tarafından desteklenmiyor"
+        case .sk: return "Toto zariadenie to nepodporuje"
+        }
+    }
+
+    static func micMuteUnsupportedHUD(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Can’t mute this microphone"
+        case .ptBR: return "Não é possível silenciar este microfone"
+        case .es: return "No se puede silenciar este micrófono"
+        case .de: return "Dieses Mikrofon kann nicht stummgeschaltet werden"
+        case .fr: return "Impossible de couper ce micro"
+        case .it: return "Impossibile disattivare questo microfono"
+        case .ja: return "このマイクは消音できません"
+        case .ko: return "이 마이크는 음소거할 수 없습니다"
+        case .zhHans: return "无法静音此麦克风"
+        case .zhTW, .zhHK: return "無法靜音此麥克風"
+        case .ru: return "Невозможно отключить этот микрофон"
+        case .uk: return "Неможливо вимкнути цей мікрофон"
+        case .tr: return "Bu mikrofon sessize alınamıyor"
+        case .sk: return "Tento mikrofón nemožno stlmiť"
+        }
+    }
+
     static func enabled(_ name: String, _ language: AppLanguage) -> String {
         switch language {
         case .enUS: return "\(name) enabled"
@@ -176,5 +214,11 @@ enum SettingsOwnershipStrings {
             "Відкривається в Dynamic Island, коли доступно."]
         }
         return values[key.rawValue]
+    }
+}
+
+extension Strings {
+    var micMuteUnsupportedHUD: String {
+        SettingsOwnershipStrings.micMuteUnsupportedHUD(L10n.shared.language)
     }
 }
