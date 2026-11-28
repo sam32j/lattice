@@ -2050,6 +2050,7 @@ final class AppSwitcher: ObservableObject {
         if groupsGridByApp {
             // A grouped grid's cells are apps: move between them, landing on
             // each app's representative window.
+            guard windows.indices.contains(selectedIndex) else { return }
             let groups = SwitcherSupport.appGroups(items: windows, currentSpaceOnly: currentSpaceOnly)
             guard let current = groups.firstIndex(where: { $0.pid == windows[selectedIndex].pid }) else { return }
             let target = SwitcherSupport.gridSelectionIndex(after: current,

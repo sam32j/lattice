@@ -546,7 +546,7 @@ final class AgentUsageService: ObservableObject {
         if provider == .cursor {
             guard let root = cursorRoot ?? watchedRoots.first(where: { $0.provider == .cursor })?.url,
                   AgentLogRoot(provider: .cursor, url: root).accepts(changedPath) else { return false }
-            let selection = CursorTranscriptFiles(path: changedPath).select(root: root, cursors: &cursors, store: store)
+            let selection = CursorTranscriptFiles(path: changedPath, root: root).select(root: root, cursors: &cursors, store: store)
             guard let path = selection.path else { return selection.changed }
             let cursor = cursors[path] ?? AgentLogCursor(path: path, provider: .cursor, cursorRoot: root)
             cursors[path] = cursor
@@ -611,9 +611,16 @@ final class AgentUsageService: ObservableObject {
         if rescan {
             let files = AgentLogReader.discover(watchedRoots, since: Date().addingTimeInterval(-Self.horizon))
             let cursorFiles = Set(files.lazy.filter { $0.provider == .cursor }.map(\.path))
+            var removedCursorPaths: Set<String> = []
             for (path, cursor) in cursors where cursor.provider == .cursor && !cursorFiles.contains(path) {
-                cursors[path] = nil
-                store.forget(files: [path])
+                var info = stat()
+                if lstat(path, &info) != 0 && errno == ENOENT {
+                    cursors[path] = nil
+                    removedCursorPaths.insert(path)
+                }
+            }
+            if !removedCursorPaths.isEmpty {
+                store.forget(files: removedCursorPaths)
                 changed = true
             }
             for file in files {

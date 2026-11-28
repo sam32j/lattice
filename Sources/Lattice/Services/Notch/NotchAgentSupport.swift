@@ -310,12 +310,16 @@ enum NotchAgentSupport {
     /// Below this width every card takes a row of its own.
     static let pairWidth: CGFloat = 390
 
+    static func hasMeteredCursorHistory(in snapshot: AgentUsageSnapshot) -> Bool {
+        snapshot.days.contains { ($0.byProvider[.cursor]?.tokens.total ?? 0) > 0 }
+    }
+
     /// Codex homes the person added take the place of Codex's one limits
     /// card, the usual home among them when they add it.
     static func tiles(cards: [NotchAgentCard], providers: [AgentProvider],
                       codexAccounts: [String] = [], claudeAccount: String? = nil,
                       snapshot: AgentUsageSnapshot = AgentUsageSnapshot()) -> [NotchAgentTile] {
-        let activityOnly = providers == [.cursor] && !snapshot.days.contains { ($0.byProvider[.cursor]?.tokens.total ?? 0) > 0 }
+        let activityOnly = providers == [.cursor] && !hasMeteredCursorHistory(in: snapshot)
         let shown = activityOnly ? cards.filter { $0 == .live } : cards
         return shown.flatMap { card -> [NotchAgentTile] in
             switch card {

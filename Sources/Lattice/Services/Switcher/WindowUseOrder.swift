@@ -36,7 +36,7 @@ struct WindowFocusHistory {
         let windowID: CGWindowID?
         let observedWindows: [CGWindowID]
         let latest: Observation?
-        let recentSwitch: (windowID: CGWindowID, previousWindowID: CGWindowID)?
+        let recentSwitch: (windowID: CGWindowID, previousWindowID: CGWindowID, expiresAt: TimeInterval)?
     }
 
     /// The first focus retry marks the end of the immediate switch handoff.
@@ -66,11 +66,11 @@ struct WindowFocusHistory {
         // Reconciliation can omit a newly focused window. Keep its observation for
         // invalidating older reads, but only offer a focus hint that is still present.
         let present = recent.first == .window(lastFocus.windowID, current)
-        let recentSwitch: (CGWindowID, CGWindowID)?
+        let recentSwitch: (CGWindowID, CGWindowID, TimeInterval)?
         if present, let switchedAt = lastFocus.switchedAt,
            now >= switchedAt, now < switchedAt + Self.switchConfirmationInterval,
            let previous = lastFocus.previousWindowID {
-            recentSwitch = (lastFocus.windowID, previous)
+            recentSwitch = (lastFocus.windowID, previous, switchedAt + Self.switchConfirmationInterval)
         } else {
             recentSwitch = nil
         }
@@ -103,8 +103,15 @@ struct WindowFocusHistory {
     }
 
     @discardableResult
-    mutating func focus(_ window: CGWindowID, for request: Request) -> Bool {
+    mutating func focus(_ window: CGWindowID, for request: Request,
+                        now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
         if current == request {
+            if let pending = lastFocus, !pending.wasObserved,
+               let switchedAt = pending.switchedAt,
+               now >= switchedAt, now < switchedAt + Self.switchConfirmationInterval,
+               pending.previousWindowID == window {
+                return false
+            }
             recent.removeAll { use in
                 if case .app(let pending) = use { return pending.pid == request.pid }
                 return false
