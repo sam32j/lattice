@@ -277,7 +277,9 @@ struct NotchAgentHeatmap: View {
                             if let day = week[row] {
                                 let value = day.total.weight(byCost: byCost)
                                 RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                    .fill(.white.opacity(opacity(value, levels: levels)))
+                                    .fill(.white.opacity(opacity(value,
+                                                                 observedOnly: day.total.includesUnmeteredCursorActivity,
+                                                                 levels: levels)))
                                     .overlay {
                                         if hovered == day.start || calendar.isDateInToday(day.start) {
                                             RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
@@ -324,8 +326,8 @@ struct NotchAgentHeatmap: View {
         return [0.25, 0.5, 0.75].map { values[min(values.count - 1, Int(Double(values.count) * $0))] }
     }
 
-    private func opacity(_ value: Double, levels: [Double]) -> Double {
-        guard value > 0 else { return 0.07 }
+    private func opacity(_ value: Double, observedOnly: Bool = false, levels: [Double]) -> Double {
+        guard value > 0 else { return observedOnly ? 0.28 : 0.07 }
         let level = levels.filter { value > $0 }.count
         return [0.28, 0.45, 0.65, 0.9][min(3, level)]
     }

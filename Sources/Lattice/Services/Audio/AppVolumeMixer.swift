@@ -564,6 +564,7 @@ final class AppVolumeMixer: ObservableObject {
 
     private func scheduleOutputControlRefresh(for device: AudioObjectID, unobservedKey: Bool = false) {
         guard listenerInstalled, outputControlDeviceID == device else { return }
+        if !unobservedKey && nativeKeyReadGeneration != nil { return }
         outputControlRefreshGeneration &+= 1
         let generation = outputControlRefreshGeneration
         nativeKeyReadGeneration = unobservedKey ? generation : nil
@@ -596,7 +597,7 @@ final class AppVolumeMixer: ObservableObject {
                           self.outputControlRefreshGeneration == generation else { return }
                     // A USB driver can accept the native press after the first
                     // read. Take one later sample while the same press is current.
-                    if let baseline, baseline.volume == volume, baseline.muted == muted {
+                    if let baseline, baseline.volume == volume {
                         self.readOutputControls(for: device, generation: generation, after: 0.32)
                     } else {
                         self.nativeKeyReadGeneration = nil
@@ -1970,7 +1971,7 @@ final class AppVolumeMixer: ObservableObject {
 
     private func applyOutputControlSnapshot(device: AudioObjectID?, nativeVolumeSteps: Bool,
                                             volume: Double?, muted: Bool?) {
-        if systemOutputVolume != volume || systemOutputMuted != muted {
+        if systemOutputVolume != volume {
             cancelUnobservedNativeKeyRead()
         }
         if outputControlDeviceID != device {

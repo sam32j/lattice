@@ -76,7 +76,7 @@ enum QuickToolHUD {
         .padding(.vertical, 9)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-        present(AnyView(content), dismissAfter: 1.5)
+        present(AnyView(content), dismissAfter: showsFullMessage ? 4.0 : 1.5)
     }
 
     /// The scrolling capture preview and controls, positioned by the side of the selection

@@ -903,13 +903,13 @@ extension AudioInputDeviceManager {
     /// Device Controls always restore the same one.
     var inputUnmuteLevel: Double {
         let saved = UserDefaults.standard.object(forKey: Self.lastUnmutedInputVolumeKey) as? Double ?? 0
-        if saved > 0.001 { return saved }
-        if let current = inputVolume, current > 0.001 { return current }
+        if saved > 0 { return saved }
+        if let current = inputVolume, current > 0 { return current }
         return 0.75
     }
 
     func rememberUnmutedInputVolume(_ value: Double) {
-        guard value > 0.001 else { return }
+        guard value > 0 else { return }
         UserDefaults.standard.set(value, forKey: Self.lastUnmutedInputVolumeKey)
     }
 

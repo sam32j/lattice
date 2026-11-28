@@ -411,9 +411,11 @@ enum WindowEnumerator {
         let hint = nonRejectedID(observed.windowID)
         let observedDocument = nonRejectedID(observed.latest?.windowID)
         // On an immediate repeat, AX and z-order can be at different stages of our own switch.
+        let now = ProcessInfo.processInfo.systemUptime
         let laggingSwitch = observed.recentSwitch.flatMap { last in
             let reports = [ax, top].compactMap { $0 }
-            let matches = visibleIDs.contains(last.windowID) && visibleIDs.contains(last.previousWindowID)
+            let matches = now < last.expiresAt
+                && visibleIDs.contains(last.windowID) && visibleIDs.contains(last.previousWindowID)
                 && reports.contains(last.previousWindowID)
                 && reports.allSatisfy { $0 == last.windowID || $0 == last.previousWindowID }
             return matches ? last : nil
@@ -421,8 +423,9 @@ enum WindowEnumerator {
         if laggingSwitch == nil, let top, let ax, ax != top {
             // A hover can focus a document without raising it. Both readings must agree
             // before using that order; a newly appearing window may still be taking focus.
-            guard visibleIDs.contains(ax), knownWindowIDs.contains(ax), knownWindowIDs.contains(top),
-                  hint == nil || hint == ax, confirmsFocusBehindFront(ax, top) else { return empty }
+            guard visibleIDs.contains(ax),
+                  hint == nil || hint == ax,
+                  confirmsFocusBehindFront(ax, top) else { return empty }
         }
         // Even matching old history and z-order can describe an inventory that missed a new AX window.
         if let reported = ax ?? observedDocument, !capturedIDs.contains(reported) { return empty }
