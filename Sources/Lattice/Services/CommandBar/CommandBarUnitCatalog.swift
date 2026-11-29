@@ -517,7 +517,7 @@ enum CommandBarUnitCatalog {
         add("atm", pressureDims, scale: 101325, foundation: CommandBarUnitCatalog.customAtmosphere,
             ["atm", "atmosphere", "atmospheres"])
         add("psi", pressureDims, scale: 6894.757293168, foundation: UnitPressure.poundsForcePerSquareInch,
-            ["psi", "poundsperSquareinch", "pounds per square inch"])
+            ["psi", "poundspersquareinch", "pounds per square inch"])
         add("mmhg", pressureDims, scale: 133.322387415, foundation: UnitPressure.millimetersOfMercury,
             ["mmhg", "millimetersofmercury", "millimeters of mercury"])
         add("inhg", pressureDims, scale: 3386.389, foundation: UnitPressure.inchesOfMercury,

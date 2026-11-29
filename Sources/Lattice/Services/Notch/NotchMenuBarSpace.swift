@@ -123,7 +123,7 @@ final class NotchStatusItemOwners: @unchecked Sendable {
     private let lock = NSLock()
     private var discovery: Discovery?
     private var searchedRunning: Set<pid_t> = []
-    private var searchedAt = Date.distantPast
+    private var searchedAt: TimeInterval = -.infinity
     private var searching = false
     private let queue = DispatchQueue(label: "io.github.sam32j.lattice.notch.status-item-owners", qos: .utility)
 
@@ -208,9 +208,8 @@ final class NotchStatusItemOwners: @unchecked Sendable {
     private func currentOwners() -> Discovery? {
         let running = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
         lock.lock(); defer { lock.unlock() }
-        let elapsed = Date().timeIntervalSince(searchedAt)
-        let stale = elapsed > Self.refreshInterval
-            || (running != searchedRunning && elapsed > Self.minimumSearchInterval)
+        let elapsed = ProcessInfo.processInfo.systemUptime - searchedAt
+        let stale = elapsed > Self.refreshInterval || running != searchedRunning
         if stale, !searching {
             searching = true
             queue.async { [self] in search() }
@@ -234,7 +233,7 @@ final class NotchStatusItemOwners: @unchecked Sendable {
         lock.lock()
         discovery = found
         searchedRunning = Set(apps.map(\.processIdentifier))
-        searchedAt = Date()
+        searchedAt = ProcessInfo.processInfo.systemUptime
         searching = false
         lock.unlock()
     }

@@ -324,7 +324,13 @@ enum CommandBarExpressions {
             if p + 1 < characters.count, characters[p + 1].isWhitespace { return true }
             if p > 0, characters[p - 1].isWhitespace { return true }
             // Keep log(1,000) and localized decimal commas as one argument.
-            return function != .log && separators.decimal != ","
+            if function == .log {
+                guard separators.decimal != "," else { return false }
+                var digits = p + 1
+                while digits < characters.count, characters[digits].isNumber { digits += 1 }
+                return digits - (p + 1) != 3
+            }
+            return separators.decimal != ","
         }
 
         /// A run of two or more signs glued to a number that carries a unit
@@ -339,6 +345,12 @@ enum CommandBarExpressions {
             guard signs >= 2 else { return false }
             let digits = p
             while p < characters.count, characters[p].isNumber { p += 1 }
+            if p < characters.count, characters[p] == separators.decimal || characters[p] == separators.alternate {
+                let afterSep = p + 1
+                var frac = afterSep
+                while frac < characters.count, characters[frac].isNumber { frac += 1 }
+                if frac > afterSep { p = frac }
+            }
             guard p > digits else { return false }
             while p < characters.count, characters[p].isWhitespace { p += 1 }
             guard let word = readUnitWord(at: &p) else { return false }
@@ -435,6 +447,8 @@ enum CommandBarExpressions {
                     var inchesHere: Bool
                     switch tokens.last {
                     case .some(.number(_, _)), .some(.to), .some(.inKeyword): inchesHere = true
+                    case .some(.right(_)):
+                        inchesHere = !tokens.contains { if case .unit = $0 { return true } else { return false } }
                     default: inchesHere = false
                     }
                     if matched.unit.id == "in", fold(matched.raw) == "in", case .number? = tokens.last,
@@ -703,9 +717,13 @@ enum CommandBarExpressions {
             let lastDecimal = raw.lastIndex(of: decimalSeparator)
             let lastAlternate = raw.lastIndex(of: alternateSeparator)
             if let lastDecimal, let lastAlternate, lastAlternate > lastDecimal {
+                let integerPart = String(raw[..<lastAlternate])
+                guard looksLikeGrouping(integerPart, separator: decimalSeparator) else { return nil }
                 normalized = raw.replacingOccurrences(of: String(decimalSeparator), with: "")
                     .replacingOccurrences(of: String(alternateSeparator), with: ".")
-            } else {
+            } else if let lastDecimal {
+                let integerPart = String(raw[..<lastDecimal])
+                guard looksLikeGrouping(integerPart, separator: alternateSeparator) else { return nil }
                 normalized = raw.replacingOccurrences(of: String(alternateSeparator), with: "")
                     .replacingOccurrences(of: String(decimalSeparator), with: ".")
             }

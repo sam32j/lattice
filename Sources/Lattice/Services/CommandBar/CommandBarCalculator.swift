@@ -258,6 +258,9 @@ enum CommandBarCalculator {
             let whole = larger + (smaller < 0 ? -1 : 1)
             return formatUnitPrecisely(whole, unit: largerUnit, locale: locale)
         }
+        if larger == 0, largerUnit.id == "min", smallerUnit.id == "s" {
+            return formatUnitPrecisely(smaller, unit: smallerUnit, locale: locale)
+        }
         let largerText = formatUnitPrecisely(larger, unit: largerUnit, locale: locale)
         guard smaller != 0 else { return largerText }
         let smallerText = formatUnitPrecisely(smaller, unit: smallerUnit, locale: locale)

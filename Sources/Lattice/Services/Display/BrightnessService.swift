@@ -1253,7 +1253,6 @@ final class BrightnessService: ObservableObject {
         let wantsKeyboardLight = NotchSupport.routes(.keyboardLight) && keyboardLightBridge != nil
         if !wantsKeyboardLight || !SessionActivity.shared.isActive {
             keyboardNoticeWork?.cancel(); keyboardNoticeWork = nil
-        ddcRetry?.cancel(); ddcRetry = nil
         }
         let keyStep = self.keyStep
         let wantsFinerSteps = keyStep != .standard

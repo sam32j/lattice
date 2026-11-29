@@ -4148,8 +4148,10 @@ final class NotchService: ObservableObject {
         let geometry = geometry
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? geometry.screen.maxY
         let window = panel?.windowNumber ?? -1
+        var timedOut = false
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.menuSpaceTimer != nil, self.menuSpaceReading else { return }
+            timedOut = true
             self.applyMenuSpace(nil)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: timeout)
@@ -4160,7 +4162,7 @@ final class NotchService: ObservableObject {
                 timeout.cancel()
                 guard let self else { return }
                 self.menuSpaceReading = false
-                guard self.menuSpaceTimer != nil else { return }
+                guard !timedOut, self.menuSpaceTimer != nil else { return }
                 guard self.menuSpaceGeneration == generation,
                       (NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
                         ?? (NSApp.isActive ? getpid() : nil)) == pid else {

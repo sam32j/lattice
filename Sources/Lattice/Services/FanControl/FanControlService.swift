@@ -256,7 +256,8 @@ final class FanControlService: ObservableObject {
                     self.startTimerIfNeeded()
                 }
             } else if response.error == .alreadyControlled {
-                self.observeFailedHandoff(nil)
+                // The helper refused before any write. This client never held control.
+                self.stopIdleWorkIfPossible()
             } else {
                 self.restoreAutomatic(supersedingCurrentRequest: false,
                                       preserving: response,

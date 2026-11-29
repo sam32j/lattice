@@ -211,7 +211,7 @@ struct MediaWorkspaceView: View {
     var body: some View {
         layout
         .onAppear {
-            if inNotch && acceptsDirectDrops && !notchPreview {
+            if inNotch && acceptsDirectDrops && !notchPreview && !isRunning {
                 NotchService.shared.directMediaDropWorkspace = workspace
             }
             if !workspace.loadedInitialInputs {
@@ -248,6 +248,16 @@ struct MediaWorkspaceView: View {
             mediaDefaultsTask?.cancel()
             workspace.durationLoading.cancel()
             cancelVideoImport()
+        }
+        .onChange(of: isRunning) { _, running in
+            guard inNotch && acceptsDirectDrops && !notchPreview else { return }
+            if running {
+                if NotchService.shared.directMediaDropWorkspace === workspace {
+                    NotchService.shared.directMediaDropWorkspace = nil
+                }
+            } else {
+                NotchService.shared.directMediaDropWorkspace = workspace
+            }
         }
         .onChange(of: featureRuntime.revision) {
             if !AppFeature.mediaTools.isAvailable {
