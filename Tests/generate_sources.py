@@ -1362,7 +1362,7 @@ def main():
           + "private var outputPublicationSuppression: (device: AudioObjectID, at: CFAbsoluteTime)?\n"
           + "private static let outputPublicationSuppressionWindow: CFAbsoluteTime = 5\n"
           + "var outputControlListenerAddresses: [AudioObjectPropertyAddress] = []\n"
-          + "var outputControlRefreshGeneration = 0\nprivate var nativeKeyReadGeneration: Int?\n"
+          + "var outputControlRefreshGeneration = 0\nprivate var nativeKeyReadGeneration: Int?\nprivate var nativeKeyReadIsMute = false\n"
           + "var listenerInstalled = false\nvar acceptsControlListener: (AudioObjectPropertySelector) -> Bool = { _ in true }\n"
           + declaration(mixer, "    private static let outputVolumeSelectors:", closing="]")
           + "func addControlListener(_ device: AudioObjectID, _ address: UnsafePointer<AudioObjectPropertyAddress>,\n"

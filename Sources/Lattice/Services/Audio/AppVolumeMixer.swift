@@ -197,6 +197,7 @@ final class AppVolumeMixer: ObservableObject {
     }
     private var outputControlRefreshGeneration = 0
     private var nativeKeyReadGeneration: Int?
+    private var nativeKeyReadIsMute = false
     private var stopped = false
     /// Waking can invalidate a live tap without an audio notification, so it
     /// requests a fresh snapshot and restarts the render observations.
@@ -552,6 +553,7 @@ final class AppVolumeMixer: ObservableObject {
         outputControlDeviceID = nil
         volumeStepsNeedNativeKeys = false
         outputControlListenerAddresses.removeAll()
+        nativeKeyReadGeneration = nil
         outputControlRefreshGeneration &+= 1
         outputControlLock.withLock { outputControlLifetime = UUID() }
         let pending = pendingOutputAdjustment
@@ -562,20 +564,23 @@ final class AppVolumeMixer: ObservableObject {
         settleQueuedOutputSteps(result: .superseded)
     }
 
-    private func scheduleOutputControlRefresh(for device: AudioObjectID, unobservedKey: Bool = false) {
+    private func scheduleOutputControlRefresh(for device: AudioObjectID,
+                                              unobservedKey: Bool = false,
+                                              isMuteKey: Bool = false) {
         guard listenerInstalled, outputControlDeviceID == device else { return }
-        if !unobservedKey && nativeKeyReadGeneration != nil { return }
+        if !unobservedKey && nativeKeyReadGeneration == outputControlRefreshGeneration { return }
         outputControlRefreshGeneration &+= 1
         let generation = outputControlRefreshGeneration
         nativeKeyReadGeneration = unobservedKey ? generation : nil
-        let baseline = unobservedKey ? (systemOutputVolume, systemOutputMuted) : nil
+        nativeKeyReadIsMute = unobservedKey && isMuteKey
+        let baseline = unobservedKey ? (volume: systemOutputVolume, muted: systemOutputMuted, isMute: isMuteKey) : nil
         // A drag and the volume keys can emit several properties for each
         // step. Coalesce their reads so an older callback cannot pull the slider back.
         readOutputControls(for: device, generation: generation, after: 0.03, retryIfUnchanged: baseline)
     }
 
     private func readOutputControls(for device: AudioObjectID, generation: Int, after delay: TimeInterval,
-                                    retryIfUnchanged baseline: (volume: Double?, muted: Bool?)? = nil) {
+                                    retryIfUnchanged baseline: (volume: Double?, muted: Bool?, isMute: Bool)? = nil) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self,
                   self.listenerInstalled,
@@ -597,7 +602,7 @@ final class AppVolumeMixer: ObservableObject {
                           self.outputControlRefreshGeneration == generation else { return }
                     // A USB driver can accept the native press after the first
                     // read. Take one later sample while the same press is current.
-                    if let baseline, baseline.volume == volume {
+                    if let baseline, (baseline.isMute ? baseline.muted == muted : baseline.volume == volume) {
                         self.readOutputControls(for: device, generation: generation, after: 0.32)
                     } else {
                         self.nativeKeyReadGeneration = nil
@@ -699,7 +704,7 @@ final class AppVolumeMixer: ObservableObject {
             return Self.outputVolumeSelectors.contains(address.mSelector)
         }
         if observed { cancelUnobservedNativeKeyRead() }
-        else { scheduleOutputControlRefresh(for: device, unobservedKey: true) }
+        else { scheduleOutputControlRefresh(for: device, unobservedKey: true, isMuteKey: key == .mute) }
     }
 
     private func cancelUnobservedNativeKeyRead() {
@@ -786,6 +791,7 @@ final class AppVolumeMixer: ObservableObject {
             outputControlLock.withLock { outputKeyGeneration &+= 1 }
             settleQueuedOutputSteps(result: .superseded)
         }
+        nativeKeyReadGeneration = nil
         outputControlRefreshGeneration &+= 1
         let previous = pendingOutputAdjustment
         var adjustment = previous ?? OutputAdjustment(device: device,
@@ -1971,7 +1977,7 @@ final class AppVolumeMixer: ObservableObject {
 
     private func applyOutputControlSnapshot(device: AudioObjectID?, nativeVolumeSteps: Bool,
                                             volume: Double?, muted: Bool?) {
-        if systemOutputVolume != volume {
+        if nativeKeyReadIsMute ? systemOutputMuted != muted : systemOutputVolume != volume {
             cancelUnobservedNativeKeyRead()
         }
         if outputControlDeviceID != device {
