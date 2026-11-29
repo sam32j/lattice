@@ -95,9 +95,10 @@ final class RecorderCaptureEngine: NSObject {
         configuration.scalesToFit = region.windowID != nil
         configuration.preservesAspectRatio = true
         configuration.captureResolution = .best
-        // Always include the system cursor in the recorded frames so raw
-        // recordings, previews, and exports show the pointer consistently.
-        configuration.showsCursor = true
+        // The pointer is recorded separately by RecorderPointerSampler and
+        // drawn by RecorderComposer so it can be smoothed, scaled, or hidden
+        // in the Recorder Editor without producing a double cursor.
+        configuration.showsCursor = false
         configuration.shouldBeOpaque = true
         // Shadows belong to the desktop, not to the thing being recorded, and
         // they would be baked into the frame the background is drawn behind.
