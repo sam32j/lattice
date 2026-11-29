@@ -37,6 +37,7 @@ struct WindowFocusHistory {
         let observedWindows: [CGWindowID]
         let latest: Observation?
         let recentSwitch: (windowID: CGWindowID, previousWindowID: CGWindowID, expiresAt: TimeInterval)?
+        let matchesCurrentApp: Bool
     }
 
     /// The first focus retry marks the end of the immediate switch handoff.
@@ -60,8 +61,10 @@ struct WindowFocusHistory {
             if case .window(let id, _) = use { return id }
             return nil
         }
+        let matchesCurrentApp = current.map { $0.focusPID == pid || $0.pid == (appPID ?? pid) } ?? true
         guard let current, current.focusPID == pid || current.pid == (appPID ?? pid), let lastFocus else {
-            return FrontAppFocus(windowID: nil, observedWindows: observed, latest: nil, recentSwitch: nil)
+            return FrontAppFocus(windowID: nil, observedWindows: observed, latest: nil, recentSwitch: nil,
+                                 matchesCurrentApp: matchesCurrentApp)
         }
         // Reconciliation can omit a newly focused window. Keep its observation for
         // invalidating older reads, but only offer a focus hint that is still present.
@@ -75,7 +78,7 @@ struct WindowFocusHistory {
             recentSwitch = nil
         }
         return FrontAppFocus(windowID: present ? lastFocus.windowID : nil, observedWindows: observed,
-                             latest: lastFocus, recentSwitch: recentSwitch)
+                             latest: lastFocus, recentSwitch: recentSwitch, matchesCurrentApp: true)
     }
 
     mutating func activate(_ pid: pid_t, recording: Bool = true) -> Request? {

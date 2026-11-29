@@ -505,6 +505,7 @@ enum WindowEnumerator {
         let focusStillCurrent = {
             // A different app taking focus clears this app's hint (#4393).
             let latest = tracker.frontAppFocus(for: frontmostPID, appPID: appPID)
+            guard latest.matchesCurrentApp else { return false }
             guard let change = latest.latest, change.confirmation != observed.latest?.confirmation else { return true }
             let focus = nonRejectedID(change.windowID)
             if let focus, focus != sourceID { return false }
