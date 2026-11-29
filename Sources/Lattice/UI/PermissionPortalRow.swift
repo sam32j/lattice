@@ -30,7 +30,7 @@ struct PermissionPortalRow: View {
     }
     private var symbol: String {
         switch permission {
-        case .screenRecording: return "viewfinder"
+        case .screenRecording: return "record.circle"
         case .fullDiskAccess: return "externaldrive"
         case .filesAndFolders: return "folder"
         case .notifications: return "bell"
@@ -94,7 +94,8 @@ struct PermissionPortalRow: View {
 
     private var activeFeatures: [AppFeature] {
         AppFeature.activeFeatures(using: permission).filter {
-            permission != .notifications || $0 != .monitorPower || PowerSampler.hasInternalBattery
+            $0 != .screenOCR
+                && (permission != .notifications || $0 != .monitorPower || PowerSampler.hasInternalBattery)
         }
     }
 

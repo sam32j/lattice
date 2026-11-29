@@ -66,7 +66,7 @@ struct DataPermissionsSettings: View {
 
     private var configFileDescription: String {
         if let savedConfigFile { return savedConfigFile ? backup.exported : backup.exportFailed }
-        return configFileDisplayPath
+        return copy(.configFileDescription)
     }
 
     private func confirmAndUninstall() {

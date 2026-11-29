@@ -99,9 +99,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "이 백업에는 Dynamic Island 설정이 없습니다. 이 Mac의 해당 설정은 유지됩니다. 다른 Mac의 설정을 복사하려면 Lattice 3.4 이상에서 다시 내보내세요. 나머지 설정을 가져온 뒤 앱이 다시 시작됩니다.",
         importAction: "가져오고 다시 시작",
         invalidFile: "이 파일은 유효한 Lattice 백업이 아닙니다.",
-        configFileButton: "설정 파일에 저장…",
-        configFileConfirmTitle: "설정 파일에 저장할까요?",
-        configFileConfirmFormat: "현재 설정 전체가 %@에 기록되며, 파일이 이미 있으면 대체됩니다. Lattice는 실행할 때마다 이 파일을 적용하므로 여기에서 설정을 변경한 후에는 다시 저장하세요.",
+        configFileButton: "XDG 설정 스냅샷…",
+        configFileConfirmTitle: "XDG 설정 스냅샷을 저장할까요?",
+        configFileConfirmFormat: "Lattice가 실행할 때마다 불러오는 스냅샷을 %@에 저장합니다. 이후 변경 사항을 유지하려면 여기에서 다시 저장하세요.",
         configFileAction: "저장"
     )
     static let uk = BackupFeatureStrings(
@@ -117,9 +117,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "У цій резервній копії немає налаштувань Dynamic Island. Налаштування на цьому Mac залишаться без змін. Щоб перенести їх з іншого Mac, експортуйте копію з Lattice 3.4 або новішої версії. Решту налаштувань буде імпортовано, а програму перезапущено.",
         importAction: "Імпортувати та перезапустити",
         invalidFile: "Цей файл не є коректною резервною копією Lattice.",
-        configFileButton: "Зберегти у файл налаштувань…",
-        configFileConfirmTitle: "Зберегти у файл налаштувань?",
-        configFileConfirmFormat: "Усі поточні налаштування буде записано в %@; якщо файл уже є, його буде замінено. Lattice застосовує його під час кожного запуску, тож після зміни налаштувань тут збережіть знову.",
+        configFileButton: "Знімок конфігурації XDG…",
+        configFileConfirmTitle: "Зберегти знімок конфігурації XDG?",
+        configFileConfirmFormat: "Зберігає знімок у %@, який Lattice завантажує під час кожного запуску. Збережіть знову тут, щоб зберегти майбутні зміни.",
         configFileAction: "Зберегти"
     )
 }
@@ -138,9 +138,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "This backup has no Dynamic Island settings. This Mac’s island settings will be kept. Re-export with Lattice 3.4 or newer on the other Mac to copy them. Other settings will be imported and the app will restart.",
         importAction: "Import and restart",
         invalidFile: "This file is not a valid Lattice backup.",
-        configFileButton: "Save to settings file…",
-        configFileConfirmTitle: "Save to the settings file?",
-        configFileConfirmFormat: "Your current settings are written to %@ as a complete snapshot, replacing that file if it exists. Lattice applies it at each launch, so save again after changing settings here.",
+        configFileButton: "XDG config snapshot…",
+        configFileConfirmTitle: "Save XDG config snapshot?",
+        configFileConfirmFormat: "Writes a snapshot to %@ that Lattice loads on every launch. Save again here to keep future changes.",
         configFileAction: "Save"
     )
 
@@ -157,9 +157,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Este backup não contém configurações da Dynamic Island. As configurações dela neste Mac serão mantidas. Para copiá-las do outro Mac, exporte novamente com o Lattice 3.4 ou mais recente. As demais configurações serão importadas e o app reiniciará.",
         importAction: "Importar e reiniciar",
         invalidFile: "Este arquivo não é um backup válido do Lattice.",
-        configFileButton: "Salvar no arquivo de configurações…",
-        configFileConfirmTitle: "Salvar no arquivo de configurações?",
-        configFileConfirmFormat: "Suas configurações atuais são gravadas por completo em %@, substituindo esse arquivo se ele existir. O Lattice aplica esse arquivo sempre que é aberto, então salve de novo depois de alterar as configurações aqui.",
+        configFileButton: "Retrato de configuração XDG…",
+        configFileConfirmTitle: "Salvar retrato de configuração XDG?",
+        configFileConfirmFormat: "Salva um retrato em %@ que o Lattice carrega a cada abertura. Salve novamente aqui para manter futuras alterações.",
         configFileAction: "Salvar"
     )
 
@@ -176,9 +176,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Bu yedekte Dynamic Island ayarları yok. Bu Mac’teki ada ayarları korunacak. Diğer Mac’ten kopyalamak için Lattice 3.4 veya daha yeni bir sürümle yeniden dışa aktarın. Diğer ayarlar içe aktarılacak ve uygulama yeniden başlayacak.",
         importAction: "İçe aktar ve yeniden başlat",
         invalidFile: "Bu dosya geçerli bir Lattice yedeği değil.",
-        configFileButton: "Ayar dosyasına kaydet…",
-        configFileConfirmTitle: "Ayar dosyasına kaydedilsin mi?",
-        configFileConfirmFormat: "Geçerli ayarlarınızın tamamı %@ dosyasına yazılır; dosya varsa değiştirilir. Lattice bu dosyayı her açılışta uygular; burada ayar değiştirdikten sonra yeniden kaydedin.",
+        configFileButton: "XDG yapılandırma anlık görüntüsü…",
+        configFileConfirmTitle: "XDG yapılandırma anlık görüntüsü kaydedilsin mi?",
+        configFileConfirmFormat: "Lattice’in her açılışta yüklediği bir anlık görüntüyü %@ konumuna yazar. Gelecek değişiklikleri korumak için burada yeniden kaydedin.",
         configFileAction: "Kaydet"
     )
 
@@ -195,9 +195,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "В этой копии нет настроек Dynamic Island. Настройки на этом Mac сохранятся. Чтобы перенести их с другого Mac, экспортируйте копию из Lattice 3.4 или новее. Остальные настройки будут импортированы, затем приложение перезапустится.",
         importAction: "Импортировать и перезапустить",
         invalidFile: "Этот файл не является корректной резервной копией Lattice.",
-        configFileButton: "Сохранить в файл настроек…",
-        configFileConfirmTitle: "Сохранить в файл настроек?",
-        configFileConfirmFormat: "Все текущие настройки будут записаны в %@; если файл уже есть, он будет заменён. Lattice применяет его при каждом запуске, поэтому после изменения настроек здесь сохраните снова.",
+        configFileButton: "Снимок конфигурации XDG…",
+        configFileConfirmTitle: "Сохранить снимок конфигурации XDG?",
+        configFileConfirmFormat: "Сохраняет снимок в %@, который Lattice загружает при каждом запуске. Сохраняйте снова здесь, чтобы сохранить будущие изменения.",
         configFileAction: "Сохранить"
     )
 
@@ -214,9 +214,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Esta copia no contiene ajustes de Dynamic Island. Se conservarán los ajustes de esta Mac. Para copiarlos desde la otra Mac, exporta de nuevo con Lattice 3.4 o posterior. Se importarán los demás ajustes y la app se reiniciará.",
         importAction: "Importar y reiniciar",
         invalidFile: "Este archivo no es una copia de seguridad válida de Lattice.",
-        configFileButton: "Guardar en el archivo de ajustes…",
-        configFileConfirmTitle: "¿Guardar en el archivo de ajustes?",
-        configFileConfirmFormat: "Todos tus ajustes actuales se escriben en %@ y reemplazan ese archivo si ya existe. Lattice lo aplica cada vez que se abre, así que vuelve a guardar después de cambiar los ajustes aquí.",
+        configFileButton: "Instantánea de configuración XDG…",
+        configFileConfirmTitle: "¿Guardar instantánea de configuración XDG?",
+        configFileConfirmFormat: "Guarda una instantánea en %@ que Lattice carga en cada inicio. Vuelve a guardar aquí para conservar los cambios futuros.",
         configFileAction: "Guardar"
     )
 
@@ -233,9 +233,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Táto záloha neobsahuje nastavenia Dynamic Island. Nastavenia na tomto Macu zostanú zachované. Ak ich chcete preniesť z druhého Macu, exportujte zálohu znova vo Lattice 3.4 alebo novšom. Ostatné nastavenia sa importujú a aplikácia sa reštartuje.",
         importAction: "Importovať a reštartovať",
         invalidFile: "Tento súbor nie je platná záloha Lattice.",
-        configFileButton: "Uložiť do súboru nastavení…",
-        configFileConfirmTitle: "Uložiť do súboru nastavení?",
-        configFileConfirmFormat: "Všetky aktuálne nastavenia sa zapíšu do %@ a nahradia tento súbor, ak už existuje. Lattice ho použije pri každom spustení, preto po zmene nastavení tu uložte znova.",
+        configFileButton: "Snímka konfigurácie XDG…",
+        configFileConfirmTitle: "Uložiť snímku konfigurácie XDG?",
+        configFileConfirmFormat: "Uloží snímku do %@, ktorú Lattice načíta pri každom spustení. Budúce zmeny zachováte opätovným uložením tu.",
         configFileAction: "Uložiť"
     )
 
@@ -252,9 +252,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Dieses Backup enthält keine Dynamic-Island-Einstellungen. Die Einstellungen auf diesem Mac bleiben erhalten. Um sie vom anderen Mac zu übernehmen, exportiere erneut mit Lattice 3.4 oder neuer. Die übrigen Einstellungen werden importiert und die App startet neu.",
         importAction: "Importieren und neu starten",
         invalidFile: "Diese Datei ist kein gültiges Lattice-Backup.",
-        configFileButton: "In Einstellungsdatei sichern…",
-        configFileConfirmTitle: "In der Einstellungsdatei sichern?",
-        configFileConfirmFormat: "Alle aktuellen Einstellungen werden in %@ geschrieben und ersetzen diese Datei, falls sie existiert. Lattice wendet sie bei jedem Start an, sichere daher erneut, nachdem du hier Einstellungen änderst.",
+        configFileButton: "XDG-Konfigurationsschnappschuss…",
+        configFileConfirmTitle: "XDG-Konfigurationsschnappschuss sichern?",
+        configFileConfirmFormat: "Schreibt einen Schnappschuss nach %@, den Lattice bei jedem Start lädt. Sichere hier erneut, um zukünftige Änderungen zu behalten.",
         configFileAction: "Sichern"
     )
 
@@ -271,9 +271,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Cette sauvegarde ne contient aucun réglage de Dynamic Island. Les réglages de ce Mac seront conservés. Pour les copier depuis l’autre Mac, exportez à nouveau avec Lattice 3.4 ou une version ultérieure. Les autres réglages seront importés, puis l’app redémarrera.",
         importAction: "Importer et redémarrer",
         invalidFile: "Ce fichier n’est pas une sauvegarde Lattice valide.",
-        configFileButton: "Enregistrer dans le fichier de réglages…",
-        configFileConfirmTitle: "Enregistrer dans le fichier de réglages\u{00A0}?",
-        configFileConfirmFormat: "Tous vos réglages actuels sont écrits dans %@ et remplacent ce fichier s’il existe. Lattice l’applique à chaque ouverture\u{00A0}: enregistrez de nouveau après avoir modifié les réglages ici.",
+        configFileButton: "Instantané de configuration XDG…",
+        configFileConfirmTitle: "Enregistrer l’instantané de configuration XDG\u{00A0}?",
+        configFileConfirmFormat: "Enregistre un instantané dans %@ que Lattice charge à chaque lancement. Enregistrez de nouveau ici pour conserver vos futurs changements.",
         configFileAction: "Enregistrer"
     )
 
@@ -290,9 +290,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "Questo backup non contiene le impostazioni di Dynamic Island. Quelle su questo Mac verranno mantenute. Per copiarle dall’altro Mac, esporta di nuovo con Lattice 3.4 o successivo. Le altre impostazioni verranno importate e l’app si riavvierà.",
         importAction: "Importa e riavvia",
         invalidFile: "Questo file non è un backup Lattice valido.",
-        configFileButton: "Salva nel file delle impostazioni…",
-        configFileConfirmTitle: "Salvare nel file delle impostazioni?",
-        configFileConfirmFormat: "Tutte le impostazioni attuali vengono scritte in %@, sostituendo il file se esiste già. Lattice lo applica a ogni avvio, quindi salva di nuovo dopo aver modificato le impostazioni qui.",
+        configFileButton: "Istantanea di configurazione XDG…",
+        configFileConfirmTitle: "Salvare l’istantanea di configurazione XDG?",
+        configFileConfirmFormat: "Salva un’istantanea in %@ che Lattice carica a ogni avvio. Salva di nuovo qui per mantenere le modifiche future.",
         configFileAction: "Salva"
     )
 
@@ -309,9 +309,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "このバックアップにはDynamic Islandの設定がありません。このMacの設定は維持されます。別のMacからコピーするには、Lattice 3.4以降で再度書き出してください。その他の設定を読み込んだ後、アプリが再起動します。",
         importAction: "読み込んで再起動",
         invalidFile: "このファイルは有効なLatticeのバックアップではありません。",
-        configFileButton: "設定ファイルに保存…",
-        configFileConfirmTitle: "設定ファイルに保存しますか?",
-        configFileConfirmFormat: "現在のすべての設定が%@に書き込まれます。ファイルがすでにある場合は置き換えられます。Latticeは起動するたびにこのファイルを適用するため、ここで設定を変更したら再度保存してください。",
+        configFileButton: "XDG設定スナップショット…",
+        configFileConfirmTitle: "XDG設定スナップショットを保存しますか?",
+        configFileConfirmFormat: "Latticeが起動時に読み込むスナップショットを%@に書き出します。今後の変更を反映するには、ここで再度保存してください。",
         configFileAction: "保存"
     )
 
@@ -328,9 +328,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "此备份不包含 Dynamic Island 设置。这台 Mac 上的相关设置将保留。要从另一台 Mac 复制这些设置，请使用 Lattice 3.4 或更新版本重新导出。其他设置将被导入，然后 App 会重启。",
         importAction: "导入并重启",
         invalidFile: "该文件不是有效的 Lattice 备份。",
-        configFileButton: "存储到设置文件…",
-        configFileConfirmTitle: "要存储到设置文件吗？",
-        configFileConfirmFormat: "当前的全部设置将写入 %@，如果该文件已存在则会被替换。Lattice 每次启动时都会应用该文件，因此在这里更改设置后请重新存储。",
+        configFileButton: "XDG 配置快照…",
+        configFileConfirmTitle: "要保存 XDG 配置快照吗？",
+        configFileConfirmFormat: "会将当前快照写入 %@，Lattice 每次启动时都会从中加载。后续更改后请在此重新保存。",
         configFileAction: "存储"
     )
 
@@ -347,9 +347,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "此備份不包含 Dynamic Island 設定。這台 Mac 上的相關設定會保留。若要從另一台 Mac 複製這些設定,請使用 Lattice 3.4 或較新版本重新匯出。其他設定會匯入,然後 App 會重新啟動。",
         importAction: "匯入並重新啟動",
         invalidFile: "此檔案不是有效的 Lattice 備份。",
-        configFileButton: "儲存到設定檔…",
-        configFileConfirmTitle: "要儲存到設定檔嗎?",
-        configFileConfirmFormat: "目前的所有設定會寫入 %@,若該檔案已存在則會被取代。Lattice 每次啟動時都會套用此檔案,因此在這裡更改設定後請再次儲存。",
+        configFileButton: "XDG 設定快照…",
+        configFileConfirmTitle: "要儲存 XDG 設定快照嗎?",
+        configFileConfirmFormat: "會將目前快照寫入 %@，Lattice 每次啟動時都會從中載入。後續變更後請在此再次儲存。",
         configFileAction: "儲存"
     )
 
@@ -366,9 +366,9 @@ extension BackupFeatureStrings {
         importMissingIslandBody: "呢份備份冇 Dynamic Island 設定。呢部 Mac 上嘅相關設定會保留。想從另一部 Mac 複製呢啲設定,請用 Lattice 3.4 或更新版本重新匯出。其他設定會匯入,之後 App 會重新啟動。",
         importAction: "匯入並重新啟動",
         invalidFile: "此檔案不是有效嘅 Lattice 備份。",
-        configFileButton: "儲存到設定檔…",
-        configFileConfirmTitle: "要儲存到設定檔嗎?",
-        configFileConfirmFormat: "而家所有設定會寫入 %@,如果檔案已經存在就會被取代。Lattice 每次啟動都會套用呢個檔案,所以喺呢度改完設定之後要再儲存一次。",
+        configFileButton: "XDG 設定快照…",
+        configFileConfirmTitle: "要儲存 XDG 設定快照嗎?",
+        configFileConfirmFormat: "會將目前快照寫入 %@，Lattice 每次啟動都會由呢度載入。之後有改動請喺呢度再儲存一次。",
         configFileAction: "儲存"
     )
 }
