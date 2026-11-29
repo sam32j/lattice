@@ -2732,7 +2732,8 @@ final class AppVolumeMixer: ObservableObject {
             let name = read(deviceID, kAudioObjectPropertyName, &nameRef)
                 ? nameRef as String
                 : uid
-            guard !MicMuteSupport.isOwnDevice(name: name) else { continue }
+            let ownAggregateNames: Set<String> = ["Lattice Mixer", "Lattice AirPlay", "Lattice Island Levels", "Lattice Recorder"]
+            guard !ownAggregateNames.contains(name) else { continue }
             let dataSourceName = outputDataSourceName(for: deviceID)
             let terminalTypes: [UInt32] = streams.compactMap { stream in
                 var terminal: UInt32 = kAudioStreamTerminalTypeUnknown
@@ -3939,7 +3940,7 @@ private final class AirPlayGainEngine: GainEngine {
         levelWatch = LevelCompensationWatch.started(objects: objects) { compensation.value = $0 }
 
         let aggregate: [String: Any] = [
-            // A fixed name, listed in MicMuteSupport.ownDeviceNames, so no
+            // A fixed name, listed in MicMuteService.ownDeviceNames, so no
             // device list ever offers this private aggregate as an output.
             kAudioAggregateDeviceNameKey: "Lattice AirPlay",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,

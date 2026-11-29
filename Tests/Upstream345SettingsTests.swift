@@ -40,14 +40,12 @@ enum Upstream345SettingsTests {
         suite.expect(agentsSettings.contains("providerRow(.cursor, isOn: $cursor)"),
                      "NotchAgentsSettings renders the Cursor provider row")
 
-        // U10 & U34: Mic Mute verification states & call-app unmute switch.
+        // Simplified Mic Mute settings card uses the card caption and has no inline warning row or call-app toggle.
         let audioInput = source("Sources/Lattice/UI/Settings/AudioInputSettings.swift")
-        suite.expect(audioInput.contains("DefaultsKey.micMuteFollowCallApps")
-                     && audioInput.contains("SettingsToggleRow(title: l10n.s.micMuteFollowCallAppsToggle")
-                     && audioInput.contains("caption: SettingsOwnershipStrings.micMuteCaveat(l10n.language)")
+        suite.expect(audioInput.contains("caption: SettingsOwnershipStrings.micMuteCaveat(l10n.language)")
                      && audioInput.contains("MicMuteService.shared.syncWithPreferences()")
                      && !audioInput.contains("microphoneWarningRow"),
-                     "AudioInputSettings hosts the U34 call-app switch, uses the card caption, and keeps warnings on the mute icon")
+                     "AudioInputSettings uses the card caption and keeps Mic Mute controls minimal")
 
         // U11: Audio priority list removes unavailable entries while keeping DragGesture reorder.
         let priorityList = source("Sources/Lattice/UI/Audio/AudioPriorityDeviceList.swift")
@@ -69,12 +67,10 @@ enum Upstream345SettingsTests {
 
         // Defaults & backup coverage.
         let registered = Defaults.registeredDefaults
-        suite.expect(registered[DefaultsKey.micMuteFollowCallApps] as? Bool == false
-                     && registered[DefaultsKey.keepAwakePowerDisconnectDelay] as? Int == 0,
-                     "U34 call-app unmute starts off and U7 power disconnect delay starts at 0")
+        suite.expect(registered[DefaultsKey.keepAwakePowerDisconnectDelay] as? Int == 0,
+                     "U7 power disconnect delay starts at 0")
         let backupKeys = SettingsBackupSupport.exportKeys()
-        suite.expect(backupKeys.isSuperset(of: [DefaultsKey.micMuteFollowCallApps,
-                                                DefaultsKey.keepAwakePowerDisconnectDelay]),
+        suite.expect(backupKeys.contains(DefaultsKey.keepAwakePowerDisconnectDelay),
                      "new 3.4.5 preferences travel with settings backups")
 
         // Settings Search keywords, requirements, and aliases.
@@ -87,16 +83,13 @@ enum Upstream345SettingsTests {
                      "U7 power disconnect delay requires keepAwakeConnectedToPower in Settings Search")
         suite.expect(directory.contains("\"Cursor\""),
                      "U8 Cursor is indexed in Settings Search")
-        suite.expect(directory.contains("aliases: [\"call\", \"zoom\", \"teams\"]")
-                     && directory.contains("(.micMute, DefaultsKey.microphoneLevelControlEnabled,")
-                     && directory.contains("s.micMuteFollowCallAppsToggle"),
-                     "U34 call-app unmute requires microphoneLevelControlEnabled and carries call/zoom/teams aliases")
+        suite.expect(directory.contains("aliases: [\"call\", \"zoom\", \"teams\"]"),
+                     "Audio settings carries call/zoom/teams aliases in Settings Search")
 
         // Section D & U15: Lattice branding and no rejected features in shipped copy.
         suite.expect(FeatureStrings.backup(.enUS).invalidFile == "This file is not a valid Lattice backup.",
                      "U15 invalid backup message names Lattice")
         for language in AppLanguage.allCases {
-            let s = Strings.localized(language)
             let b = FeatureStrings.backup(language)
             let k = FeatureStrings.keepAwakeAutomation(language)
             let m = FeatureStrings.monitorAlerts(language)
@@ -105,8 +98,9 @@ enum Upstream345SettingsTests {
                 b.invalidFile, b.configFileConfirmFormat, b.importConfigFileNotice,
                 k.powerDisconnectDelay, k.waitingForPower,
                 m.caption, f.controlUnconfirmed, f.awaitingSystemControl,
-                s.micMuteFollowCallAppsToggle, s.micMuteFollowCallAppsCaption,
-                s.micMutePartialHUD, s.micUnmutePartialHUD, s.micRestoreExhaustedHUD, s.micManualRestore,
+                SettingsOwnershipStrings.micMuteCaveat(language),
+                SettingsOwnershipStrings.micInputNotSupported(language),
+                SettingsOwnershipStrings.micMuteUnsupportedHUD(language),
             ]
             suite.expect(!shipped.contains { $0.localizedCaseInsensitiveContains("Vorssaint") },
                          "\(language) 3.4.5 shipped copy says Lattice, never Vorssaint")

@@ -144,10 +144,6 @@ extension SettingsDirectory {
                                       keywords: [settingsPages.audioInputDescription,
                                                  settingsPages.audioOutputDescription],
                                       aliases: ["call", "zoom", "teams"],
-                                      followupKeywords: [
-                                        (.micMute, DefaultsKey.microphoneLevelControlEnabled,
-                                         [s.micMuteFollowCallAppsToggle]),
-                                      ],
                                       anchoredKeywords: [
                                         (.micMute, .micMute, [settingsPages.audioInputTitle, s.micMuteName, s.micMuteCaption,
                                                               s.micMuteMenuBarToggle, s.muteAudioInputSubtitle]),

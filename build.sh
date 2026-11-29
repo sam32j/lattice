@@ -702,7 +702,6 @@ if (( TEST )); then
         Sources/Lattice/Services/CommandBar/CommandBarFileSearchSupport.swift
         Sources/Lattice/Services/CommandBar/CommandBarQueryMemory.swift
         Sources/Lattice/Services/SpotlightNamesSupport.swift
-        Sources/Lattice/Services/QuickTools/MicMuteSupport.swift
         Sources/Lattice/Services/QuickTools/QuickTogglesSupport.swift
         Sources/Lattice/Services/QuickTools/QuitAppsSupport.swift
         Sources/Lattice/Services/QuickTools/ScreenshotCapturePolicy.swift

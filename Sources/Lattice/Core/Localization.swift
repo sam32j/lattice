@@ -288,15 +288,8 @@ struct Strings {
     let micMuteName: String
     let micUnmuteName: String
     let micMuteCaption: String
-    let micMuteFollowCallAppsToggle: String
-    let micMuteFollowCallAppsCaption: String
     let micMutedHUD: String
     let micUnmutedHUD: String
-    let micMutePartialHUD: String
-    let micUnmutePartialHUD: String
-    let micRestoreExhaustedHUD: String
-    let micManualRestore: String
-    let micManualRestoreChecked: String
     let micMuteMenuBarToggle: String
     let pastePlainName: String
     let pastePlainCaption: String
@@ -1051,15 +1044,8 @@ extension Strings {
         micMuteName: "Silenciar microfone",
         micUnmuteName: "Reativar microfone",
         micMuteCaption: "Tenta acionar as chaves de silenciamento disponíveis e zerar o volume das entradas que permitem ajuste. Um aviso indica que algum microfone pode continuar captando. A Siri e alguns apps ainda podem ouvir você.",
-        micMuteFollowCallAppsToggle: "Permitir que apps de chamada reativem o microfone",
-        micMuteFollowCallAppsCaption: "Quando um app está gravando e o microfone em uso é reativado, o Lattice restaura todos os microfones que silenciou. Um ajuste automático de ganho também pode causar isso.",
         micMutedHUD: "Microfone silenciado",
         micUnmutedHUD: "Silenciamento desativado",
-        micMutePartialHUD: "Não foi possível confirmar o silenciamento em todos os microfones",
-        micUnmutePartialHUD: "Não foi possível confirmar a restauração de todos os microfones",
-        micRestoreExhaustedHUD: "Não foi possível confirmar a restauração automática. Confira se o microfone está mudo e ajuste o volume de entrada no mixer.",
-        micManualRestore: "Não foi possível confirmar todos os ajustes do microfone. Confira o botão de mudo e o nível de entrada de cada canal. Se precisar, use o mixer ou os ajustes de Som.",
-        micManualRestoreChecked: "Já conferi o microfone",
         micMuteMenuBarToggle: "Mostrar estado de silêncio na barra de menus",
         pastePlainName: "Colar como texto puro",
         pastePlainCaption: "Cola o que foi copiado sem cores, fontes ou formatação. O conteúdo original continua no clipboard.",
@@ -1774,15 +1760,8 @@ extension Strings {
         micMuteName: "Mute Microphone",
         micUnmuteName: "Unmute Microphone",
         micMuteCaption: "Tries to engage each available mute switch and set each adjustable input volume to zero. A warning means an input may still be live. Siri and some apps may still hear you.",
-        micMuteFollowCallAppsToggle: "Let call apps unmute",
-        micMuteFollowCallAppsCaption: "Unmutes Lattice when a recording app reopens the mic.",
         micMutedHUD: "Muted",
         micUnmutedHUD: "Unmuted",
-        micMutePartialHUD: "Couldn’t confirm mute on every microphone",
-        micUnmutePartialHUD: "Couldn’t confirm every microphone was restored",
-        micRestoreExhaustedHUD: "Couldn’t confirm automatic restore. Check the mic level in Sound settings.",
-        micManualRestore: "Couldn’t verify mic level. Click to dismiss, or check Sound settings.",
-        micManualRestoreChecked: "Dismiss",
         micMuteMenuBarToggle: "Show mute status in menu bar",
         pastePlainName: "Paste as plain text",
         pastePlainCaption: "Pastes what you copied without colors, fonts or formatting. The original stays on the clipboard.",

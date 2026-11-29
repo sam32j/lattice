@@ -187,10 +187,6 @@ struct AudioInputDeviceControls: View {
     }
 
     private func toggleInputMute() {
-        if micMute.warning == .manualRestore {
-            micMute.acknowledgeManualRestore()
-            return
-        }
         let currentlyMuted = micMute.isMuted || inputManager.inputVolume == 0
         if currentlyMuted {
             let level = inputManager.inputUnmuteLevel

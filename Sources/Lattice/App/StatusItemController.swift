@@ -912,15 +912,6 @@ final class StatusItemController {
             let warningItem = NSMenuItem(title: warning.message, action: nil, keyEquivalent: "")
             warningItem.isEnabled = false
             menu.addItem(warningItem)
-            if warning == .manualRestore {
-                let checkItem = NSMenuItem(
-                    title: strings.micManualRestoreChecked,
-                    action: #selector(acknowledgeManualRestoreFromMenu),
-                    keyEquivalent: ""
-                )
-                checkItem.target = self
-                menu.addItem(checkItem)
-            }
             menu.addItem(.separator())
         }
         if micMute.isMuted || AppFeature.micMute.isAvailable {
@@ -945,10 +936,6 @@ final class StatusItemController {
 
     @objc private func muteMicrophoneFromMenu() {
         MicMuteService.shared.setMuted(true)
-    }
-
-    @objc private func acknowledgeManualRestoreFromMenu() {
-        MicMuteService.shared.acknowledgeManualRestore()
     }
 }
 
