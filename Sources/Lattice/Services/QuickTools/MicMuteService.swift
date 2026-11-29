@@ -39,7 +39,10 @@ final class MicMuteService: ObservableObject {
     private var wantsMute = UserDefaults.standard.bool(forKey: DefaultsKey.micMuteActive)
     private var inputVolumeLifetime = UUID()
     private var generation = 0
-    private var systemListenersInstalled = false
+    private var installedSelectors: Set<AudioObjectPropertySelector> = []
+    private var watchedDeviceAddresses: [(device: AudioDeviceID, address: AudioObjectPropertyAddress)] = []
+    private var deviceListenerClient: UnsafeMutableRawPointer?
+    private var reassertCounts: [AudioDeviceID: Int] = [:]
 
     private static let listenerSelectors: [AudioObjectPropertySelector] = [
         kAudioHardwarePropertyDefaultInputDevice,
@@ -52,6 +55,13 @@ final class MicMuteService: ObservableObject {
         DispatchQueue.main.async { [weak service] in
             service?.currentInputDidChange()
         }
+        return noErr
+    }
+
+    private static let deviceListenerCallback: AudioObjectPropertyListenerProc = { object, _, _, client in
+        guard let client else { return noErr }
+        let service = AudioListenerClients.owner(of: client) as? MicMuteService ?? MicMuteService.shared
+        service.reassertMuteIfNeeded(for: object)
         return noErr
     }
     private var listenerClient: UnsafeMutableRawPointer?
@@ -80,8 +90,7 @@ final class MicMuteService: ObservableObject {
                                                   storageKey: DefaultsKey.micMuteShortcut)
 
         if available {
-            let persistedMute = UserDefaults.standard.bool(forKey: DefaultsKey.micMuteActive)
-            if persistedMute {
+            if stateLock.withLock({ wantsMute }) {
                 apply(muted: true, announce: false)
             } else {
                 restoreReconnectedDevicesIfNeeded()
@@ -112,6 +121,7 @@ final class MicMuteService: ObservableObject {
             inputVolumeLifetime = UUID()
         }
         halQueue.sync {
+            self.removeDeviceListeners()
             let defaults = UserDefaults.standard
             var saved = defaults.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) as? [String: Double] ?? [:]
             for device in Self.controllableInputDevices() {
@@ -165,14 +175,22 @@ final class MicMuteService: ObservableObject {
                     defaultUnsupported = true
                 }
                 for device in devices {
-                    if saved[device.uid] == nil, let current = Self.readInputVolume(of: device.id), current > 0 {
-                        saved[device.uid] = current
+                    if saved[device.uid] == nil {
+                        let current = Self.readInputVolume(of: device.id)
+                        if let current, current > 0 {
+                            saved[device.uid] = current
+                        } else if current == nil {
+                            saved[device.uid] = Self.fallbackVolume
+                        }
                     }
                     Self.writeMute(on: device.id)
                 }
+                self.reassertCounts.removeAll()
+                self.syncDeviceListeners(for: devices)
                 defaults.set(saved, forKey: DefaultsKey.micMuteSavedVolumes)
                 defaults.set(true, forKey: DefaultsKey.micMuteActive)
             } else {
+                self.removeDeviceListeners()
                 let defaultID = Self.defaultInputDeviceID()
                 for device in devices {
                     if let savedLevel = saved.removeValue(forKey: device.uid) {
@@ -253,25 +271,31 @@ final class MicMuteService: ObservableObject {
     }
 
     private func installSystemListeners() {
-        guard !systemListenersInstalled else { return }
-        let client = AudioListenerClients.reserve(for: self)
+        let missing = Self.listenerSelectors.filter { !installedSelectors.contains($0) }
+        guard !missing.isEmpty else { return }
+        let client = listenerClient ?? AudioListenerClients.reserve(for: self)
         listenerClient = client
         let system = AudioObjectID(kAudioObjectSystemObject)
-        for selector in Self.listenerSelectors {
+        for selector in missing {
             var address = AudioObjectPropertyAddress(
                 mSelector: selector,
                 mScope: kAudioObjectPropertyScopeGlobal,
                 mElement: kAudioObjectPropertyElementMain
             )
-            _ = AudioObjectAddPropertyListener(system, &address, Self.listenerCallback, client)
+            if AudioObjectAddPropertyListener(system, &address, Self.listenerCallback, client) == noErr {
+                installedSelectors.insert(selector)
+            }
         }
-        systemListenersInstalled = true
+        if installedSelectors.isEmpty {
+            AudioListenerClients.forget(client)
+            listenerClient = nil
+        }
     }
 
     private func removeSystemListeners() {
-        guard systemListenersInstalled, let client = listenerClient else { return }
+        guard let client = listenerClient else { return }
         let system = AudioObjectID(kAudioObjectSystemObject)
-        for selector in Self.listenerSelectors {
+        for selector in installedSelectors {
             var address = AudioObjectPropertyAddress(
                 mSelector: selector,
                 mScope: kAudioObjectPropertyScopeGlobal,
@@ -279,9 +303,62 @@ final class MicMuteService: ObservableObject {
             )
             _ = AudioObjectRemovePropertyListener(system, &address, Self.listenerCallback, client)
         }
+        installedSelectors.removeAll()
         AudioListenerClients.forget(client)
         listenerClient = nil
-        systemListenersInstalled = false
+    }
+
+    // MARK: - Per-Device Re-Assert Listeners (halQueue)
+
+    private func syncDeviceListeners(for devices: [InputDevice]) {
+        removeDeviceListeners()
+        guard !devices.isEmpty else { return }
+        let client = AudioListenerClients.reserve(for: self)
+        deviceListenerClient = client
+        for device in devices {
+            let addresses = [Self.muteAddress()] + Self.volumeAddresses(of: device.id)
+            for var address in addresses where Self.isSettable(device.id, address) {
+                if AudioObjectAddPropertyListener(device.id, &address, Self.deviceListenerCallback, client) == noErr {
+                    watchedDeviceAddresses.append((device.id, address))
+                }
+            }
+        }
+        if watchedDeviceAddresses.isEmpty {
+            AudioListenerClients.forget(client)
+            deviceListenerClient = nil
+        }
+    }
+
+    private func removeDeviceListeners() {
+        reassertCounts.removeAll()
+        guard let client = deviceListenerClient else { return }
+        for var entry in watchedDeviceAddresses {
+            _ = AudioObjectRemovePropertyListener(entry.device, &entry.address, Self.deviceListenerCallback, client)
+        }
+        watchedDeviceAddresses.removeAll()
+        AudioListenerClients.forget(client)
+        deviceListenerClient = nil
+    }
+
+    private func reassertMuteIfNeeded(for device: AudioDeviceID) {
+        halQueue.async { [weak self] in
+            guard let self, self.stateLock.withLock({ self.wantsMute }) else { return }
+            let volOpen = (Self.readInputVolume(of: device) ?? 0) > 0
+            let switchOpen = Self.isSettable(device, Self.muteAddress()) && !Self.isMuteSwitchEngaged(device)
+            guard volOpen || switchOpen else { return }
+            let count = self.reassertCounts[device] ?? 0
+            guard count < 5 else { return }
+            self.reassertCounts[device] = count + 1
+            Self.writeMute(on: device)
+        }
+    }
+
+    private static func isMuteSwitchEngaged(_ device: AudioDeviceID) -> Bool {
+        var addr = muteAddress()
+        guard AudioObjectHasProperty(device, &addr) else { return true }
+        var val: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(device, &addr, 0, nil, &size, &val) == noErr && val == 1
     }
 
     // MARK: - Core Audio Helpers
