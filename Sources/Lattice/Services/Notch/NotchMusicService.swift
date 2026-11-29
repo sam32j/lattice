@@ -593,7 +593,6 @@ final class NotchMusicService: ObservableObject {
         let request = UUID()
         queueRequest = request
         commandWriter.setQueueRequest(request)
-        queueReply = nil
         queueLoading = true
         queueActionFailed = false
         if !send(.queue(request)) { queueLoading = false; queueActionFailed = true }

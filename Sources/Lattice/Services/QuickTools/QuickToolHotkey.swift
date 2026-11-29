@@ -120,7 +120,8 @@ final class QuickToolHotkey {
                 }
                 let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
                 let modifiers = GlobalShortcutModifiers(cgFlags: event.flags)
-                QuickToolHotkey.dispatchMenuTrackingKey(keyCode: keyCode, modifiers: modifiers)
+                let timestamp = TimeInterval(event.timestamp) / 1_000_000_000.0
+                QuickToolHotkey.dispatchMenuTrackingKey(keyCode: keyCode, modifiers: modifiers, eventTimestamp: timestamp)
                 return Unmanaged.passUnretained(event)
             },
             userInfo: nil
@@ -136,7 +137,7 @@ final class QuickToolHotkey {
         menuLocalKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard !event.isARepeat else { return event }
             let modifiers = GlobalShortcutModifiers(eventFlags: event.modifierFlags)
-            if QuickToolHotkey.dispatchMenuTrackingKey(keyCode: Int64(event.keyCode), modifiers: modifiers) {
+            if QuickToolHotkey.dispatchMenuTrackingKey(keyCode: Int64(event.keyCode), modifiers: modifiers, eventTimestamp: event.timestamp) {
                 return nil
             }
             return event
@@ -160,17 +161,18 @@ final class QuickToolHotkey {
     }
 
     @discardableResult
-    private static func dispatchMenuTrackingKey(keyCode: Int64, modifiers: GlobalShortcutModifiers) -> Bool {
+    private static func dispatchMenuTrackingKey(keyCode: Int64, modifiers: GlobalShortcutModifiers, eventTimestamp: TimeInterval) -> Bool {
         guard !InputEventTap.isBlocked else { return false }
         let pressed = GlobalShortcut(keyCode: keyCode, modifiers: modifiers)
         guard let (id, instance) = instances.first(where: { $0.value.registeredShortcut == pressed }) else {
             return false
         }
-        let now = ProcessInfo.processInfo.systemUptime
-        if let last = recentMenuTriggeredIDs[id], now - last < 0.35 {
+        // Both the listen-only CGEventTap and NSEvent local monitor observe
+        // the exact same physical keypress with matching timestamps.
+        if let last = recentMenuTriggeredIDs[id], abs(eventTimestamp - last) < 0.05 {
             return true
         }
-        recentMenuTriggeredIDs[id] = now
+        recentMenuTriggeredIDs[id] = eventTimestamp
         let runLoop = CFRunLoopGetMain()
         CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
             if !InputEventTap.isBlocked, QuickToolHotkey.instances[id] === instance {

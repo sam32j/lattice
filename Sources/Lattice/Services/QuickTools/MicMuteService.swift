@@ -157,13 +157,6 @@ final class MicMuteService: ObservableObject {
     private func apply(muted: Bool, announce: Bool) {
         generation &+= 1
         let currentGen = generation
-        let previouslyWantedMute = stateLock.withLock { wantsMute }
-        if !muted {
-            stateLock.withLock {
-                wantsMute = false
-                inputVolumeLifetime = UUID()
-            }
-        }
 
         halQueue.async { [weak self] in
             guard let self else { return }
@@ -171,13 +164,19 @@ final class MicMuteService: ObservableObject {
             var saved = defaults.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) as? [String: Double] ?? [:]
 
             if muted {
-                if !previouslyWantedMute,
+                let alreadyWantsMute = self.stateLock.withLock { self.wantsMute }
+                if !alreadyWantsMute,
                    let defaultID = Self.defaultInputDeviceID(),
                    !Self.hasWritableControls(of: defaultID) {
                     // The active input cannot be muted (e.g. Continuity Camera iPhone).
-                    // Leave state and all other inputs untouched and only show the error.
+                    // Leave state and all other inputs untouched and only show the error,
+                    // while reconciling UI state with any preceding unmute on halQueue.
+                    let hasPendingRestores = !saved.isEmpty
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.generation == currentGen, announce else { return }
+                        guard let self, self.generation == currentGen else { return }
+                        if !hasPendingRestores { self.removeSystemListeners() }
+                        self.isMuted = false
+                        guard announce else { return }
                         QuickToolHUD.show(icon: "mic.slash", message: L10n.shared.s.micMuteUnsupportedHUD)
                     }
                     return
@@ -203,6 +202,10 @@ final class MicMuteService: ObservableObject {
                 defaults.set(saved, forKey: DefaultsKey.micMuteSavedVolumes)
                 defaults.set(true, forKey: DefaultsKey.micMuteActive)
             } else {
+                self.stateLock.withLock {
+                    self.wantsMute = false
+                    self.inputVolumeLifetime = UUID()
+                }
                 let devices = Self.controllableInputDevices()
                 self.removeDeviceListeners()
                 let defaultID = Self.defaultInputDeviceID()

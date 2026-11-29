@@ -495,11 +495,9 @@ final class ScreenshotSelectionController {
             }
         let mainHeight = NSScreen.screens.first?.frame.height ?? 0
         for panel in panels {
-            panel.update(frozenImage: nil,
-                         windows: Self.pickableWindows(pickable,
-                                                       on: panel.screenFrame,
-                                                       mainScreenHeight: mainHeight))
-            panel.overlayView.refreshPointerState()
+            panel.updateWindows(Self.pickableWindows(pickable,
+                                                     on: panel.screenFrame,
+                                                     mainScreenHeight: mainHeight))
         }
     }
 
@@ -1317,6 +1315,10 @@ private final class ScreenshotOverlayPanel: ScreenshotCapturePanel {
         overlayView.update(frozenImage: frozenImage, windows: windows)
     }
 
+    func updateWindows(_ windows: [ScreenshotSupport.PickableWindow]) {
+        overlayView.updateWindows(windows)
+    }
+
     override func becomeKey() {
         super.becomeKey()
         overlayView.activeCursor.set()
@@ -1411,6 +1413,12 @@ private final class ScreenshotOverlayView: NSView {
     func update(frozenImage: CGImage?, windows: [ScreenshotSupport.PickableWindow]) {
         self.frozenImage = frozenImage
         self.loupeImage = frozenImage
+        self.windows = windows
+        refreshPointerState()
+    }
+
+    /// Refreshes pickable window frames without clearing a live loupe image.
+    func updateWindows(_ windows: [ScreenshotSupport.PickableWindow]) {
         self.windows = windows
         refreshPointerState()
     }

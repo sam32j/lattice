@@ -63,6 +63,11 @@ struct NotchQueueView: View {
                             .onHover { hovering in
                                 hoveredItemID = hovering ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
                             }
+                            .accessibilityAction(named: text.playNow) {
+                                if queue.canPlay, !service.queueActionPending, !service.upcomingIsHeld {
+                                    service.playQueued(item)
+                                }
+                            }
                         }
                     }
                     .padding(.bottom, 6)

@@ -255,8 +255,9 @@ enum ScreenshotCaptureEngine {
         // If the window is no longer on screen (e.g. a transient Lattice panel
         // such as an unpinned Hub subpage that dismissed after the freeze),
         // return nil so the caller uses the frozen frame instead of an
-        // ordered-out/reset backing buffer.
-        guard onScreen.contains(where: { $0.id == windowID }) else { return nil }
+        // ordered-out/reset backing buffer. Check raw on-screen window list so
+        // pickable windows above layer 0 (such as modal panels) are still allowed.
+        guard isWindowOnScreen(windowID) else { return nil }
         let capturedImage = await WindowPreviewProvider.captureViaWindowServer(windowID)
         guard !Task.isCancelled else { return nil }
         if let image = capturedImage, !ScreenshotSupport.isImageBlank(image) {
@@ -275,6 +276,12 @@ enum ScreenshotCaptureEngine {
             return (capture, scale)
         }
         return capturedImage.map { ($0, scale) }
+    }
+
+    private static func isWindowOnScreen(_ windowID: CGWindowID) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return false }
+        return list.contains { ($0[kCGWindowNumber as String] as? CGWindowID) == windowID }
     }
 
     /// The window drawn on its own by ScreenCaptureKit, whole wherever it
