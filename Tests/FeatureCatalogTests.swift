@@ -828,8 +828,30 @@ enum FeatureCatalogTests {
                 mountedAt: URL(fileURLWithPath: "/tmp/Other Mount"),
                 hdiutilInfo: installerData) == nil,
                 "an unrelated mounted volume is never treated as the disk image")
+            suite.expect(DiskImageInstallerSupport.devicePath(
+                mountedAt: URL(fileURLWithPath: "/tmp/Installer Mount"),
+                hdiutilInfo: installerData) == "/dev/disk9s1",
+                "hdiutil info falls back to the slice dev-entry when no whole-disk entry is listed")
         } else {
             suite.expect(false, "disk image installer plist fixture can be encoded")
+        }
+        let apfsAttach: [String: Any] = [
+            "system-entities": [
+                ["content-hint": "GUID_partition_scheme", "dev-entry": "/dev/disk4"],
+                ["content-hint": "Apple_APFS", "dev-entry": "/dev/disk4s1"],
+                ["content-hint": "EF57347C-0000-11AA-AA11-00306543ECAC", "dev-entry": "/dev/disk5"],
+                ["content-hint": "Apple_APFS", "dev-entry": "/dev/disk5s1", "mount-point": "/Volumes/Status Trio"],
+            ],
+        ]
+        if let apfsData = try? PropertyListSerialization.data(fromPropertyList: apfsAttach,
+                                                              format: .xml,
+                                                              options: 0) {
+            suite.expect(DiskImageInstallerSupport.devicePath(fromAttachPlist: apfsData) == "/dev/disk4",
+                         "attach plist selects the root whole-disk device for APFS disk images")
+            suite.expect(DiskImageInstallerSupport.mountPoint(fromAttachPlist: apfsData)?.path == "/Volumes/Status Trio",
+                         "attach plist still extracts the mounted volume path")
+        } else {
+            suite.expect(false, "APFS attach plist fixture can be encoded")
         }
         suite.expect(DiskImageInstallerSupport.destinationURL(
             for: URL(fileURLWithPath: "/Volumes/Installer/Example.app"),

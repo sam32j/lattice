@@ -22,6 +22,31 @@ final class AppManagerPanelState: ObservableObject {
         return available.contains(tab) ? tab : (available.first ?? .updates)
     }
 
+    /// Keeps the Dynamic Island or floating Hub open when the user clicks away
+    /// while waiting for updates to load or inspecting/scanning an app to
+    /// uninstall, without toggling the user-facing pin control.
+    var keepsSurfaceOpenOnOutsideClick: Bool {
+        switch shownTab {
+        case .installer, .updates:
+            let updates = AppUpdatesService.shared
+            return updates.isChecking || !updates.items.isEmpty || !updates.installingItemIDs.isEmpty
+        case .uninstaller:
+            switch AppUninstaller.shared.phase {
+            case .scanning, .results, .removing:
+                return true
+            case .empty, .done:
+                return false
+            }
+        case .homebrew:
+            return false
+        }
+    }
+
+    nonisolated static var keepsSurfaceOpenOnOutsideClick: Bool {
+        guard Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated { shared.keepsSurfaceOpenOnOutsideClick }
+    }
+
     nonisolated static func resetUninstallerIfSelected() {
         let work: @MainActor @Sendable () -> Void = {
             if shared.shownTab == .uninstaller, AppUninstaller.shared.phase != .removing {

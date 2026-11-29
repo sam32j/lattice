@@ -30,6 +30,60 @@ enum DiskImageInstallerSupport {
         return url
     }
 
+    /// The mount point `hdiutil attach -plist` reports for the image's volume.
+    static func mountPoint(fromAttachPlist data: Data) -> URL? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let entities = plist["system-entities"] as? [[String: Any]] else { return nil }
+        return entities.lazy.compactMap { $0["mount-point"] as? String }.first.map { URL(fileURLWithPath: $0) }
+    }
+
+    /// The whole-disk device path `hdiutil attach -plist` reports for the attached image.
+    static func devicePath(fromAttachPlist data: Data) -> String? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let entities = plist["system-entities"] as? [[String: Any]] else { return nil }
+        return wholeDiskDevicePath(from: entities)
+    }
+
+    /// The whole-disk device path (e.g. `/dev/disk4`) for the image mounted at
+    /// `mountURL`, so `hdiutil detach` can unmount every partition and detach
+    /// the virtual disk image instead of leaving a greyed-out disk in Disk Utility.
+    static func devicePath(mountedAt mountURL: URL, hdiutilInfo: Data) -> String? {
+        guard let root = try? PropertyListSerialization.propertyList(from: hdiutilInfo,
+                                                                    options: [],
+                                                                    format: nil) as? [String: Any],
+              let images = root["images"] as? [[String: Any]]
+        else { return nil }
+
+        let mountPath = normalizedPath(mountURL.path)
+        let matches = images.compactMap { image -> String? in
+            guard let entities = image["system-entities"] as? [[String: Any]],
+                  entities.contains(where: {
+                      guard let entityMount = $0["mount-point"] as? String else { return false }
+                      return normalizedPath(entityMount) == mountPath
+                  })
+            else { return nil }
+            return wholeDiskDevicePath(from: entities)
+        }
+
+        guard Set(matches).count == 1 else { return nil }
+        return matches.first
+    }
+
+    static func wholeDiskDevicePath(from entities: [[String: Any]]) -> String? {
+        let entries = entities.compactMap { $0["dev-entry"] as? String }
+            .filter { $0.hasPrefix("/dev/disk") }
+        if let wholeDisk = entries.first(where: { isWholeDiskDevice($0) }) {
+            return wholeDisk
+        }
+        return entries.first
+    }
+
+    private static func isWholeDiskDevice(_ path: String) -> Bool {
+        guard path.hasPrefix("/dev/disk") else { return false }
+        let suffix = path.dropFirst("/dev/disk".count)
+        return !suffix.isEmpty && suffix.allSatisfy(\.isNumber)
+    }
+
     static func applicationsDomain(useUserApplications: Bool) -> FileManager.SearchPathDomainMask {
         useUserApplications ? .userDomainMask : .localDomainMask
     }

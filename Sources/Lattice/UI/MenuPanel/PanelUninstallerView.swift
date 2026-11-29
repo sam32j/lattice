@@ -17,10 +17,12 @@ struct PanelUninstallerView: View {
     @State private var query = ""
     @State private var apps: [InstalledApps.InstalledApp] = []
     @State private var loadingApps = false
+    @State private var loadGeneration = 0
     @State private var hoveredApp: URL?
     @State private var hoveredLeftover: UUID?
     @State private var pendingHomebrewRemoval: AppUninstaller.HomebrewRemovalConfirmation?
     @State private var showHomebrewDetails = false
+    @State private var refusalDismissWork: DispatchWorkItem?
     @FocusState private var searchFocused: Bool
 
     var onClose: () -> Void = {}
@@ -39,11 +41,34 @@ struct PanelUninstallerView: View {
             }
             .onDisappear {
                 PanelInteractionState.shared.viewKeepsPopoverOpen = false
+                refusalDismissWork?.cancel()
+                refusalDismissWork = nil
                 let pendingConfirmation = pendingHomebrewRemoval != nil
                 dismissHomebrewRemovalConfirmation()
                 uninstaller.clearRefusal()
                 if !pendingConfirmation && uninstaller.phase != .removing {
                     uninstaller.reset()
+                }
+            }
+            .onChange(of: uninstaller.refusal) { _, refusal in
+                refusalDismissWork?.cancel()
+                refusalDismissWork = nil
+                guard refusal != nil else { return }
+                let work = DispatchWorkItem {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        uninstaller.clearRefusal()
+                    }
+                    refusalDismissWork = nil
+                }
+                refusalDismissWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: work)
+            }
+            .onChange(of: uninstaller.phase) { _, phase in
+                if case .done = phase {
+                    query = ""
+                    pruneMissingApps()
+                    loadApps(force: true)
+                    AppUninstallerCatalog.shared.load(force: true)
                 }
             }
             .onReceive(NotchService.shared.$expanded.removeDuplicates().filter { !$0 }) { _ in
@@ -85,22 +110,53 @@ struct PanelUninstallerView: View {
                 hubChooserHeader
             }
             searchField
-            if let refusal = uninstaller.refusal {
-                UninstallRefusalNote(refusal: refusal, compact: true)
-            }
             appList
             if !permissions.fullDiskAccess {
                 FullDiskAccessNote(compact: true)
             }
+            if let refusal = uninstaller.refusal {
+                refusalNoticeBar(refusal)
+            }
         }
+        .animation(.easeInOut(duration: 0.18), value: uninstaller.refusal)
         .onAppear {
-            loadAppsIfNeeded()
+            pruneMissingApps()
+            loadApps(force: !apps.isEmpty)
             focusSearch()
         }
         // The island may open straight onto this list, by hovering too.
         .onReceive(NotchService.shared.$expanded.removeDuplicates().filter { $0 }) { _ in
             if inNotch { focusSearch() }
         }
+    }
+
+    private func refusalNoticeBar(_ refusal: UninstallerSupport.RefusedApp) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+            Text(refusal.message(l10n.s))
+                .font(.system(size: 10))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button {
+                refusalDismissWork?.cancel()
+                refusalDismissWork = nil
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    uninstaller.clearRefusal()
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.orange.opacity(0.75))
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
     /// Typing searches at once, with no click into the field first; in the
@@ -523,11 +579,13 @@ struct PanelUninstallerView: View {
             if !failed.isEmpty {
                 UninstallFailureNote(items: failed, compact: true)
             }
-            Spacer(minLength: 0)
             Button(l10n.s.uninstallerAnother) {
+                query = ""
                 uninstaller.reset()
             }
             .buttonStyle(.appManager(compact: true))
+            .padding(.top, 2)
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, 6)
@@ -583,12 +641,25 @@ struct PanelUninstallerView: View {
         return uninstaller.select(appURL: app)
     }
 
-    private func loadAppsIfNeeded() {
-        guard apps.isEmpty, !loadingApps else { return }
-        loadingApps = true
+    private func pruneMissingApps() {
+        guard !apps.isEmpty else { return }
+        let fm = FileManager.default
+        apps.removeAll { !fm.fileExists(atPath: $0.url.path) }
+    }
+
+    private func loadApps(force: Bool = false) {
+        if !force {
+            guard apps.isEmpty, !loadingApps else { return }
+        }
+        loadGeneration += 1
+        let generation = loadGeneration
+        if apps.isEmpty {
+            loadingApps = true
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             let loaded = UninstallerSupport.offeredApplications()
             DispatchQueue.main.async {
+                guard generation == loadGeneration else { return }
                 apps = loaded
                 loadingApps = false
             }
