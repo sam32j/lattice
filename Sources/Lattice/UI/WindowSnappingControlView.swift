@@ -1564,6 +1564,7 @@ private final class PresetThumbnailView: NSView {
     private var preset: LayoutPresetModel?
     private var hoveredPaneId: String?
     private var currentHoveredPane: PresetPane?
+    private var pressedPane: PresetPane?
     private var onHover: ((PresetPane?) -> Void)?
     private var onSnap: ((PresetPane) -> Void)?
     /// False while this page is hidden behind the other mode: its tracking
@@ -1629,9 +1630,12 @@ private final class PresetThumbnailView: NSView {
         }
         if self.isInteractive != isInteractive {
             self.isInteractive = isInteractive
-            if !isInteractive, currentHoveredPane != nil {
-                currentHoveredPane = nil
-                stylesChanged = true
+            if !isInteractive {
+                pressedPane = nil
+                if currentHoveredPane != nil {
+                    currentHoveredPane = nil
+                    stylesChanged = true
+                }
             }
             window?.invalidateCursorRects(for: self)
         }
@@ -1824,11 +1828,34 @@ private final class PresetThumbnailView: NSView {
         updateHover(to: nil)
     }
 
+    override func mouseDown(with event: NSEvent) {
+        guard isInteractive else { return }
+        let pt = convert(event.locationInWindow, from: nil)
+        pressedPane = hitPane(at: pt)
+        updateHover(to: pressedPane)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard isInteractive, let pressed = pressedPane else { return }
+        let pt = convert(event.locationInWindow, from: nil)
+        let hit = hitPane(at: pt)
+        updateHover(to: hit?.id == pressed.id ? pressed : nil)
+    }
+
     override func mouseUp(with event: NSEvent) {
         guard isInteractive else { return }
         let pt = convert(event.locationInWindow, from: nil)
-        if let hit = hitPane(at: pt) {
-            onSnap?(hit)
+        let hit = hitPane(at: pt)
+        let pressed = pressedPane
+        pressedPane = nil
+        if let pressed, hit?.id == pressed.id {
+            onSnap?(pressed)
+        } else if let target = window?.contentView?.hitTest(event.locationInWindow) as? PresetThumbnailView,
+                  target.isInteractive {
+            let targetPt = target.convert(event.locationInWindow, from: nil)
+            target.updateHover(to: target.hitPane(at: targetPt))
+        } else {
+            updateHover(to: nil)
         }
     }
 }

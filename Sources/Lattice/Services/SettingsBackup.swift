@@ -155,6 +155,8 @@ enum SettingsBackup {
             }
         let windowLayoutPaths = SettingsBackupSupport.pathIdentities(
             in: defaults.stringArray(forKey: DefaultsKey.windowLayoutIgnoredApps) ?? [])
+        let windowGesturePaths = SettingsBackupSupport.pathIdentities(
+            in: defaults.stringArray(forKey: DefaultsKey.windowGestureIgnoredApps) ?? [])
         let localMouseShortcuts = defaults.dictionary(forKey: DefaultsKey.mouseShortcutAppExceptions)
             as? [String: [String]] ?? [:]
         if replacingMissing {
@@ -192,6 +194,11 @@ enum SettingsBackup {
             defaults.set(SettingsBackupSupport.restoredExceptionList(
                 restored: defaults.stringArray(forKey: DefaultsKey.windowLayoutIgnoredApps) ?? [],
                 carried: windowLayoutPaths), forKey: DefaultsKey.windowLayoutIgnoredApps)
+        }
+        if !windowGesturePaths.isEmpty && (replacingMissing || settings[DefaultsKey.windowGestureIgnoredApps] != nil) {
+            defaults.set(SettingsBackupSupport.restoredExceptionList(
+                restored: defaults.stringArray(forKey: DefaultsKey.windowGestureIgnoredApps) ?? [],
+                carried: windowGesturePaths), forKey: DefaultsKey.windowGestureIgnoredApps)
         }
         if replacingMissing || settings[DefaultsKey.mouseShortcutAppExceptions] != nil {
             defaults.set(SettingsBackupSupport.restoredMouseShortcutExceptions(

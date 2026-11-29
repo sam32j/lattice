@@ -100,6 +100,7 @@ final class AppSwitcher: ObservableObject {
 
     private var panel: NSPanel?
     private var isReflowing = false
+    private var lastResizedSearchQuery = ""
     private var reflowSettle: DispatchWorkItem?
     private var reflowShadowTimer: Timer?
     private var sessionItems: [SwitcherItem] = []
@@ -2320,8 +2321,13 @@ final class AppSwitcher: ObservableObject {
         reflowSettle?.cancel()
         reflowShadowTimer?.invalidate()
         reflowShadowTimer = nil
-        guard panel.frame != frame else { return }
-        panel.setFrame(frame, display: true, animate: panel.isVisible && animated)
+        guard panel.frame != frame else {
+            lastResizedSearchQuery = searchQuery
+            return
+        }
+        let shouldAnimate = panel.isVisible && animated && searchQuery.isEmpty && lastResizedSearchQuery.isEmpty
+        lastResizedSearchQuery = searchQuery
+        panel.setFrame(frame, display: true, animate: shouldAnimate)
         panel.invalidateShadow()
     }
 

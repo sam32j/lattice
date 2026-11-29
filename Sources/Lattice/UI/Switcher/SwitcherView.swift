@@ -358,25 +358,55 @@ struct SwitcherView: View {
     @AppStorage(DefaultsKey.switcherCurrentSpaceOnly) private var currentSpaceOnly = false
     @AppStorage(DefaultsKey.switcherShortcut) private var switcherShortcutStorage = GlobalShortcut.switcherDefault.storageValue
     @AppStorage(DefaultsKey.switcherWindowShortcut) private var switcherWindowShortcutStorage = GlobalShortcut.switcherWindowDefault.storageValue
+    @State private var lastPreviewPID: pid_t?
+    @State private var lastSearchQuery = ""
+
+    private var isSearchQueryTransition: Bool {
+        switcher.searchQuery != lastSearchQuery
+    }
+
+    /// Suppresses all spring/slide/scroll/transition animations while search
+    /// is active (and on the frame clearing search back to empty) so results
+    /// never fly in or bounce.
+    private var suppressesAnimation: Bool {
+        instantSelection || !switcher.searchQuery.isEmpty || isSearchQueryTransition
+    }
 
     var body: some View {
         // The icon layouts keep their own panel even with nothing to list, so
         // a search with no matches never swaps the row for a different shape.
-        if SwitcherSupport.usesIconRowLayout(iconRowMode: iconRowMode,
-                                             simpleMode: simpleMode,
-                                             sessionScope: switcher.sessionScope) {
-            iconRowPanel
-        } else {
-            standardPanel
+        Group {
+            if SwitcherSupport.usesIconRowLayout(iconRowMode: iconRowMode,
+                                                 simpleMode: simpleMode,
+                                                 sessionScope: switcher.sessionScope) {
+                iconRowPanel
+            } else {
+                standardPanel
+            }
+        }
+        .onAppear {
+            lastSearchQuery = switcher.searchQuery
+        }
+        .onChange(of: switcher.searchQuery) { _, newQuery in
+            DispatchQueue.main.async {
+                lastSearchQuery = newQuery
+            }
         }
     }
 
     private var standardPanel: some View {
-        Group {
+        ZStack(alignment: .top) {
+            cardGrid
+                .opacity(switcher.windows.isEmpty ? 0 : 1)
+                .allowsHitTesting(!switcher.windows.isEmpty)
             if switcher.windows.isEmpty {
                 emptyState
-            } else {
-                cardGrid
+            }
+        }
+        .transaction { transaction in
+            if suppressesAnimation || switcher.windows.isEmpty {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
             }
         }
         .padding(SwitcherGrid.padding)
@@ -535,7 +565,7 @@ struct SwitcherView: View {
                         WindowCard(window: window,
                                    preview: window.previewWindowID.flatMap { switcher.previews[$0] },
                                    isSelected: index == switcher.selectedIndex,
-                                   animatesSelection: !instantSelection,
+                                   animatesSelection: !suppressesAnimation,
                                    onCommit: {
                                        switcher.select(index: index)
                                        switcher.commitSession()
@@ -546,7 +576,7 @@ struct SwitcherView: View {
                             // In a grouped cell the window shortcut swaps the
                             // card's window in place with a cross-fade.
                             .id(window.id)
-                            .transition(.opacity)
+                            .transition(suppressesAnimation ? .identity : .opacity)
                             .overlay(alignment: .top) {
                                 if cell.windowCount > 1 {
                                     SwitcherWindowPageDots(position: cell.windowPosition, count: cell.windowCount)
@@ -555,12 +585,12 @@ struct SwitcherView: View {
                             }
                             .frame(width: SwitcherGrid.cardWidth, height: SwitcherGridCard.height)
                             .clipped()
-                            .animation(instantSelection ? nil : .easeInOut(duration: 0.22),
+                            .animation(suppressesAnimation ? nil : .easeInOut(duration: 0.22),
                                        value: window.id)
                             .id(cell.id)
                             // A closed window's card fades out where it was
                             // while the rest slide over it.
-                            .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                            .transition(suppressesAnimation ? .identity : .opacity.combined(with: .scale(scale: 0.92)))
                             .onHover { hovering in
                                 if hovering {
                                     switcher.hoverSelect(index: index)
@@ -580,16 +610,24 @@ struct SwitcherView: View {
             }
             .onChange(of: switcher.selectedIndex) { _, newIndex in
                 guard let id = gridScrollID(for: newIndex) else { return }
-                withAnimation(instantSelection ? nil : .easeOut(duration: 0.15)) {
+                if suppressesAnimation {
                     proxy.scrollTo(id, anchor: nil)
+                } else {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        proxy.scrollTo(id, anchor: nil)
+                    }
                 }
             }
             // A close can keep the index while the selection moves to another
             // app's card; follow the card itself too.
-            .onChange(of: gridScrollID(for: switcher.selectedIndex)) { _, newID in
+            .onChange(of: gridScrollID(for: switcher.selectedIndex)) { oldID, newID in
                 guard let id = newID else { return }
-                withAnimation(instantSelection ? nil : .easeOut(duration: 0.15)) {
+                if suppressesAnimation || oldID == nil {
                     proxy.scrollTo(id, anchor: nil)
+                } else {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        proxy.scrollTo(id, anchor: nil)
+                    }
                 }
             }
         }
@@ -615,6 +653,12 @@ struct SwitcherView: View {
         }
         .frame(width: iconRowContentWidth, alignment: .top)
         .padding(SwitcherIconRowLayout.padding)
+        .transaction { transaction in
+            if suppressesAnimation || switcher.windows.isEmpty {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
     }
 
     private var iconRowPanelSize: CGSize {
@@ -643,7 +687,7 @@ struct SwitcherView: View {
                                     SwitcherWindowPreviewTile(window: window,
                                                               preview: window.previewWindowID.flatMap { switcher.previews[$0] },
                                                               isSelected: index == switcher.selectedIndex,
-                                                              instantSelection: instantSelection,
+                                                              instantSelection: suppressesAnimation,
                                                               onCommit: {
                                                                   switcher.select(index: index)
                                                                   switcher.commitSession()
@@ -668,10 +712,10 @@ struct SwitcherView: View {
                                height: SwitcherIconRowLayout.previewCardHeight)
                         .onAppear { revealSelection(in: proxy, animated: false) }
                         .onChange(of: switcher.selectedIndex) { _, _ in
-                            revealSelection(in: proxy, animated: true)
+                            revealSelection(in: proxy, animated: !suppressesAnimation)
                         }
-                        .onChange(of: appWindows.map(\.element.id)) { _, _ in
-                            revealSelection(in: proxy, animated: true)
+                        .onChange(of: appWindows.map(\.element.id)) { oldIDs, _ in
+                            revealSelection(in: proxy, animated: !oldIDs.isEmpty && !suppressesAnimation)
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
                             DispatchQueue.main.async {
@@ -681,7 +725,7 @@ struct SwitcherView: View {
                     }
                 }
                 .id(selectedWindow?.pid)
-                .transition(.opacity)
+                .transition(suppressesAnimation ? .identity : .opacity)
                 .padding(SwitcherIconRowLayout.previewPanelPadding)
                 .frame(width: switcher.iconRowLayout.previewSurfaceWidth,
                        height: SwitcherIconRowLayout.previewHeight)
@@ -695,19 +739,37 @@ struct SwitcherView: View {
                    height: SwitcherIconRowLayout.previewHeight,
                    alignment: .topLeading)
             // Snappy, not a glide: the panel should land under the next app
-            // about as fast as the selection moves there.
-            .animation(instantSelection ? nil : .snappy(duration: 0.16), value: selectedWindow?.pid)
+            // about as fast as the selection moves there. Skip the slide while
+            // searching or reappearing from an empty search result.
+            .animation((suppressesAnimation || lastPreviewPID == nil) ? nil : .snappy(duration: 0.16),
+                       value: selectedWindow?.pid)
+            .onAppear {
+                lastPreviewPID = selectedWindow?.pid
+            }
+            .onChange(of: selectedWindow?.pid) { _, newPID in
+                lastPreviewPID = newPID
+            }
+            .onDisappear {
+                lastPreviewPID = nil
+            }
         }
     }
 
     @ViewBuilder
     private var iconRow: some View {
-        if switcher.windows.isEmpty {
-            iconRowEmptyState
-        } else if usesWindowRow {
-            windowIconRow
-        } else {
-            appIconRow
+        ZStack {
+            Group {
+                if usesWindowRow {
+                    windowIconRow
+                } else {
+                    appIconRow
+                }
+            }
+            .opacity(switcher.windows.isEmpty ? 0 : 1)
+            .allowsHitTesting(!switcher.windows.isEmpty)
+            if switcher.windows.isEmpty {
+                iconRowEmptyState
+            }
         }
     }
 
@@ -739,7 +801,7 @@ struct SwitcherView: View {
                 let window = switcher.windows[index]
                 SwitcherSystemTile(window: window,
                                    isSelected: group.pid == selectedWindow?.pid,
-                                   animatesSelection: !instantSelection,
+                                   animatesSelection: !suppressesAnimation,
                                    onCommit: {
                                        switcher.select(index: index)
                                        switcher.commitSession()
@@ -779,7 +841,7 @@ struct SwitcherView: View {
                 SwitcherIconTile(
                     window: window,
                     isSelected: index == switcher.selectedIndex,
-                    animatesSelection: !instantSelection,
+                    animatesSelection: !suppressesAnimation,
                     onCommit: {
                         switcher.select(index: index)
                         switcher.commitSession()
@@ -832,8 +894,8 @@ struct SwitcherView: View {
             .onAppear { revealSelectedIcon(in: proxy, animated: false) }
             // Follow the selected icon rather than the index: a search can keep
             // the index while the item under it, and so its row, changes.
-            .onChange(of: selectedIconScrollID) { _, _ in
-                revealSelectedIcon(in: proxy, animated: true)
+            .onChange(of: selectedIconScrollID) { oldID, _ in
+                revealSelectedIcon(in: proxy, animated: oldID != nil && !suppressesAnimation)
             }
             .onChange(of: layout.rows) { _, _ in
                 revealSelectedIcon(in: proxy, animated: false)
@@ -875,7 +937,7 @@ struct SwitcherView: View {
         }
         .frame(height: SwitcherIconRowLayout.rowHeight, alignment: .center)
         .offset(x: overflow ? iconRowOverflowOffset(tileWidth: tileWidth) : 0)
-        .animation(instantSelection ? nil : .easeOut(duration: SwitcherSupport.iconRowEdgeHoverAnimationDuration),
+        .animation(suppressesAnimation ? nil : .easeOut(duration: SwitcherSupport.iconRowEdgeHoverAnimationDuration),
                    value: switcher.iconRowFirstVisibleIndex)
         // A search can leave fewer tiles than the row was sized for; they
         // gather in the middle rather than against one end.

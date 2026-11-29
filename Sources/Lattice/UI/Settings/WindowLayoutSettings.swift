@@ -114,13 +114,9 @@ struct WindowLayoutSettings: View {
                     WindowGestureHints(modifierStorage: gestureModifiers,
                                        moveText: text.gestureMove,
                                        resizeText: text.gestureResize)
+                    WindowGestureIgnoredAppsList()
+                        .transition(.settingsReveal)
                     SettingsToggleRow(title: text.gestureRaiseWindow, isOn: $gestureRaiseWindow)
-                    // Gestures honour the same ignored apps; with arrangement
-                    // off, its card is folded, so the list shows here.
-                    if !windowLayoutInstalled {
-                        WindowLayoutIgnoredAppsList()
-                            .transition(.settingsReveal)
-                    }
                 }
                 .transition(.settingsReveal)
             }
@@ -141,7 +137,6 @@ struct WindowLayoutSettings: View {
             if windowLayoutInstalled {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 16) {
-                        WindowLayoutIgnoredAppsList()
                         gapPicker(text.windowGap, selection: $windowGap)
                         gapPicker(text.screenGap, selection: $screenGap)
                         SettingsToggleRow(title: stageManagerText.title,

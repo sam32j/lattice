@@ -30,3 +30,31 @@ struct WindowLayoutIgnoredAppsList: View {
                       })
     }
 }
+
+struct WindowGestureIgnoredAppsList: View {
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var ignored = WindowGestureIgnoredApps.shared
+
+    private var text: WindowLayoutIgnoredAppsStrings {
+        FeatureStrings.windowLayoutIgnoredApps(l10n.language)
+    }
+
+    var body: some View {
+        AppBundleList(title: text.listTitle,
+                      caption: text.gestureCaption,
+                      action: .exclude,
+                      removeLabel: text.removeButton,
+                      bundleIDs: ignored.apps,
+                      reachesEveryApp: true,
+                      acceptsExecutables: true,
+                      usesSheet: true,
+                      onAdd: {
+                          ignored.add($0)
+                          WindowLayoutService.shared.syncWithPreferences()
+                      },
+                      onRemove: {
+                          ignored.remove($0)
+                          WindowLayoutService.shared.syncWithPreferences()
+                      })
+    }
+}
