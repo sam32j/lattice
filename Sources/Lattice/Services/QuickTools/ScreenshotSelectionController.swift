@@ -247,6 +247,19 @@ final class ScreenshotSelectionController {
         }
     }
 
+    private nonisolated static func runOnMainCommonModes(_ block: @escaping @MainActor @Sendable () -> Void) {
+        let runLoop = CFRunLoopGetMain()
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
+            MainActor.assumeIsolated(block)
+        }
+        CFRunLoopWakeUp(runLoop)
+    }
+
+    private static func runOnMainCommonModes(after delay: TimeInterval, _ block: @escaping () -> Void) {
+        let timer = Timer(timeInterval: delay, repeats: false) { _ in block() }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     func begin(completion: @escaping (Outcome) -> Void) {
         captureFocus = ScreenshotCaptureFocusSession()
         if AppFeature.screenOCR.isAvailable { VisionTextRecognition.prepare() }
@@ -257,36 +270,60 @@ final class ScreenshotSelectionController {
             self?.screenCaptureToolDidChange()
         }
         if freeze {
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+            let includePointer = self.includePointer
+            let excludingAppWindows = self.excludingAppWindows
+            let protectedIDs = self.captureExcludedWindowIDs
+            let islandIDs: Set<CGWindowID> = NotchSupport.isEnabled()
+                ? NotchService.shared.captureVisibleWindowIDs : []
+            let screenSpecs = NSScreen.screens.map { ($0.displayID, $0.backingScaleFactor) }
+            Task.detached(priority: .userInitiated) { [weak self] in
                 let images = await ScreenshotCaptureEngine.captureAllDisplays(
-                    includePointer: self.includePointer,
-                    excludingAppWindows: self.excludingAppWindows,
-                    protectedWindowIDs: self.captureExcludedWindowIDs)
-                guard !images.isEmpty else {
-                    self.finish(.failed)
-                    return
+                    includePointer: includePointer,
+                    excludingAppWindows: excludingAppWindows,
+                    protectedWindowIDs: protectedIDs,
+                    islandWindowIDs: islandIDs,
+                    screenSpecs: screenSpecs)
+                Self.runOnMainCommonModes { [weak self] in
+                    guard let self else { return }
+                    guard !images.isEmpty else {
+                        self.finish(.failed)
+                        return
+                    }
+                    // The menu is now preserved in `images`; end its tracking
+                    // loop so the selection overlay can receive mouse input.
+                    QuickToolHotkey.cancelActiveMenuTracking()
+                    self.present(frozenImages: images)
                 }
-                self.present(frozenImages: images)
             }
         } else {
+            QuickToolHotkey.cancelActiveMenuTracking()
             present(frozenImages: [:])
         }
+    }
+
+    private var pickableExcludedWindowIDs: Set<CGWindowID> {
+        var ids = captureExcludedWindowIDs
+        if NotchSupport.isEnabled() {
+            ids.formUnion(NotchService.shared.unpickableWindowIDs)
+        }
+        return ids
     }
 
     private func present(frozenImages: [CGDirectDisplayID: CGImage]) {
         guard !finished else { return }
         let pickable = ScreenshotCaptureEngine.pickableWindows(
             excludingAppWindows: excludingAppWindows,
-            protectedWindowIDs: captureExcludedWindowIDs)
+            protectedWindowIDs: pickableExcludedWindowIDs)
         let generation = sourceGeneration
-        Task { @MainActor [weak self] in
+        Task.detached(priority: .userInitiated) { [weak self] in
             let refined = await ScreenshotSystemDialogCapture.refine(pickable)
-            guard let self, !self.finished, self.sourceGeneration == generation else { return }
-            self.dialogFrames = Dictionary(uniqueKeysWithValues: zip(pickable, refined).compactMap { source, visible in
-                source.bounds == visible.bounds ? nil : (source.id, (source: source.bounds, visible: visible.bounds))
-            })
-            self.presentPanels(frozenImages: frozenImages, pickable: refined)
+            Self.runOnMainCommonModes { [weak self] in
+                guard let self, !self.finished, self.sourceGeneration == generation else { return }
+                self.dialogFrames = Dictionary(uniqueKeysWithValues: zip(pickable, refined).compactMap { source, visible in
+                    source.bounds == visible.bounds ? nil : (source.id, (source: source.bounds, visible: visible.bounds))
+                })
+                self.presentPanels(frozenImages: frozenImages, pickable: refined)
+            }
         }
     }
 
@@ -335,10 +372,20 @@ final class ScreenshotSelectionController {
             $0.displayIfNeeded()
         }
         CATransaction.flush()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+        Self.runOnMainCommonModes(after: 0.04) { [weak self] in
             guard let self, !self.finished else { return }
             if let keyPanel = self.keyPanelUnderMouse() ?? self.panels.first {
                 self.captureFocus?.acquire(keyPanel)
+            }
+        }
+        if !freeze {
+            // Live selection (recording or freeze-off) may dismiss or collapse
+            // unpinned DI/HUD panels right after presentation; refresh window
+            // boxes so vanished surfaces do not leave ghost highlight frames.
+            for delay in [0.08, 0.35] {
+                Self.runOnMainCommonModes(after: delay) { [weak self] in
+                    self?.refreshLivePickableWindows()
+                }
             }
         }
         panels.forEach { panel in
@@ -416,7 +463,7 @@ final class ScreenshotSelectionController {
         }
         let pickable = ScreenshotCaptureEngine.pickableWindows(
             excludingAppWindows: excludingAppWindows,
-            protectedWindowIDs: captureExcludedWindowIDs).map { window in
+            protectedWindowIDs: pickableExcludedWindowIDs).map { window in
                 guard let cached = dialogFrames[window.id], cached.source == window.bounds else { return window }
                 return (id: window.id, bounds: cached.visible)
             }
@@ -435,6 +482,24 @@ final class ScreenshotSelectionController {
             $0.overlayView.refreshCaptureGuide()
             $0.overlayView.refreshPointerState()
             $0.overlayView.refreshFullScreenControlVisibility()
+        }
+    }
+
+    private func refreshLivePickableWindows() {
+        guard !finished, !freeze, !panels.isEmpty else { return }
+        let pickable = ScreenshotCaptureEngine.pickableWindows(
+            excludingAppWindows: excludingAppWindows,
+            protectedWindowIDs: pickableExcludedWindowIDs).map { window in
+                guard let cached = dialogFrames[window.id], cached.source == window.bounds else { return window }
+                return (id: window.id, bounds: cached.visible)
+            }
+        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
+        for panel in panels {
+            panel.update(frozenImage: nil,
+                         windows: Self.pickableWindows(pickable,
+                                                       on: panel.screenFrame,
+                                                       mainScreenHeight: mainHeight))
+            panel.overlayView.refreshPointerState()
         }
     }
 
@@ -964,27 +1029,30 @@ final class ScreenshotSelectionController {
             finish(.scrollingRegion(reg))
             return
         }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
+        let pixelScale = panel.pixelScale
+        Task.detached(priority: .userInitiated) { [weak self] in
             let independent = await ScreenshotCaptureEngine.captureWindow(
-                windowID, scale: panel.pixelScale)
-            let visibleDialog = ScreenshotSystemDialogCapture.normalize(independent, windowID: windowID)
-            let canCrop = ScreenshotSupport.canUseFrozenWindowCapture(windowID: windowID,
-                frame: frame, viewSize: panel.screenFrame.size, windows: panel.overlayView.windows)
-            let capture = ScreenshotSupport.resolvedWindowCapture(visibleDialog,
-                frozenImage: canCrop ? panel.frozenImage : nil, viewFrame: frame,
-                viewSize: panel.screenFrame.size, fallbackScale: panel.pixelScale)
+                windowID, scale: pixelScale)
+            Self.runOnMainCommonModes { [weak self] in
+                guard let self else { return }
+                let visibleDialog = ScreenshotSystemDialogCapture.normalize(independent, windowID: windowID)
+                let canCrop = ScreenshotSupport.canUseFrozenWindowCapture(windowID: windowID,
+                    frame: frame, viewSize: panel.screenFrame.size, windows: panel.overlayView.windows)
+                let capture = ScreenshotSupport.resolvedWindowCapture(visibleDialog,
+                    frozenImage: canCrop ? panel.frozenImage : nil, viewFrame: frame,
+                    viewSize: panel.screenFrame.size, fallbackScale: pixelScale)
 
-            guard let finalCapture = capture else {
-                self.finish(.failed)
-                return
+                guard let finalCapture = capture else {
+                    self.finish(.failed)
+                    return
+                }
+                self.finish(.captured(Capture(
+                    image: finalCapture.image,
+                    scale: finalCapture.scale,
+                    anchorRect: ScreenshotSupport.cocoaRect(
+                        fromFlippedView: frame,
+                        screenFrame: panel.screenFrame))))
             }
-            self.finish(.captured(Capture(
-                image: finalCapture.image,
-                scale: finalCapture.scale,
-                anchorRect: ScreenshotSupport.cocoaRect(
-                    fromFlippedView: frame,
-                    screenFrame: panel.screenFrame))))
         }
     }
 

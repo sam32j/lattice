@@ -95,10 +95,9 @@ final class RecorderCaptureEngine: NSObject {
         configuration.scalesToFit = region.windowID != nil
         configuration.preservesAspectRatio = true
         configuration.captureResolution = .best
-        // The pointer is drawn by us afterwards, from the track the sampler
-        // keeps, so it can be smoothed and pressed. Leaving the system one in
-        // the frame would put two pointers in the video.
-        configuration.showsCursor = false
+        // Always include the system cursor in the recorded frames so raw
+        // recordings, previews, and exports show the pointer consistently.
+        configuration.showsCursor = true
         configuration.shouldBeOpaque = true
         // Shadows belong to the desktop, not to the thing being recorded, and
         // they would be baked into the frame the background is drawn behind.
@@ -193,18 +192,8 @@ final class RecorderCaptureEngine: NSObject {
         guard let display = content.displays.first(where: { $0.displayID == region.displayID })
         else { return nil }
         let excluded = Set(windowNumbers.map { CGWindowID($0) })
-        let ownPID = NSRunningApplication.current.processIdentifier
-        let ownWindows = content.windows.filter { $0.owningApplication?.processID == ownPID }
-        guard let ownApplication = content.applications.first(where: { $0.processID == ownPID })
-                ?? ownWindows.compactMap(\.owningApplication).first else { return nil }
-        let exceptedIDs = RecorderSupport.exceptedOwnWindowIDs(
-            ownWindowIDs: Set(ownWindows.map(\.windowID)),
-            protectedWindowIDs: excluded
-        )
-        let ordinaryWindows = ownWindows.filter { exceptedIDs.contains($0.windowID) }
-        return SCContentFilter(display: display,
-                               excludingApplications: [ownApplication],
-                               exceptingWindows: ordinaryWindows)
+        let excludedWindows = content.windows.filter { excluded.contains($0.windowID) }
+        return SCContentFilter(display: display, excludingWindows: excludedWindows)
     }
 
     /// The recorded area inside the display, in points with a top-left origin,

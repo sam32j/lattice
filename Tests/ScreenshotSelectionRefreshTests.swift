@@ -210,6 +210,7 @@ enum ScreenshotSelectionRefreshContract {
                 workflowWindowIDs: [12], contentWindowIDs: [11, 13],
                 keepingContentOut: activeTool == nil || activeTool == .recording)
         }
+        var pickableExcludedWindowIDs: Set<CGWindowID> { captureExcludedWindowIDs }
         init(_ tool: ScreenCaptureTool) {
             activeTool = tool
             let d = ReviewDefaults.current

@@ -1060,6 +1060,17 @@ final class ScreenshotService: ObservableObject {
         let provider = NSItemProvider()
         provider.suggestedName = ScreenshotSupport.fileName(prefix: strings.fileNamePrefix,
                                                              date: Date())
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier,
+                                            visibility: .all) { completion in
+            DispatchQueue.global(qos: .userInitiated).async {
+                if let data = ScreenshotRenderer.pngData(from: image, scale: scale) {
+                    completion(data, nil)
+                } else {
+                    completion(nil, CocoaError(.fileWriteUnknown))
+                }
+            }
+            return nil
+        }
         provider.registerFileRepresentation(forTypeIdentifier: UTType.png.identifier,
                                             fileOptions: [], visibility: .all) { completion in
             let progress = Progress(totalUnitCount: 1)

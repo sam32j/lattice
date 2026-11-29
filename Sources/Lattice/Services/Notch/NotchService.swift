@@ -329,6 +329,7 @@ final class NotchService: ObservableObject {
         // on click-away unless pinned.
         (expanded && selected == .captures && captureContent != nil && !captureClosesOnCollapse)
             || (expanded && selected == .hub && LatticeHubService.shared.isEditing)
+            || (expanded && !showingSections && selected == .hub && LatticeHubService.shared.keepsSurfaceOpenOnOutsideClick)
             || pinned || trackingMenu || captureMenuInteractionActive
             || NSApp.modalWindow != nil || panel?.attachedSheet != nil
             // Like the lyrics chooser, these panels stand beside the island
@@ -1570,6 +1571,21 @@ final class NotchService: ObservableObject {
         islandWindowIDs.subtracting(captureVisibleWindowIDs)
     }
 
+    /// Island windows that should not appear as clickable window boxes in
+    /// capture selection: always excludes protected island windows, and also
+    /// excludes the main island panel whenever it is collapsed (its transparent
+    /// backing window stays at its full expanded frame on screen).
+    var unpickableWindowIDs: Set<CGWindowID> {
+        var ids = protectedWindowIDs
+        if !expanded, let panel, panel.windowNumber > 0 {
+            ids.insert(CGWindowID(panel.windowNumber))
+        }
+        for mirror in mirrors.values where mirror.host.panel.windowNumber > 0 {
+            ids.insert(CGWindowID(mirror.host.panel.windowNumber))
+        }
+        return ids
+    }
+
     var captureVisibleWindowIDs: Set<CGWindowID> {
         ScreenshotCapturePolicy.islandCaptureWindowIDs(
             islandWindowIDs: islandWindowIDs,
@@ -2709,10 +2725,10 @@ final class NotchService: ObservableObject {
         if notice != nil {
             dismissNotice()
         }
-        if !pinned {
+        if !pinned, !keepsWorkingSurfaceOnOutsideClick {
             collapse()
         }
-        if !LatticeHubService.shared.isPinned {
+        if !LatticeHubService.shared.effectivelyPinned {
             LatticeHubService.shared.hide()
         }
     }
@@ -4418,7 +4434,7 @@ final class NotchService: ObservableObject {
         observe(workspace, NSWorkspace.activeSpaceDidChangeNotification) { [weak self] in
             guard let self else { return }
             self.fullscreenEnvironmentDidChange()
-            if self.expanded, !self.pinned {
+            if self.expanded, !self.pinned, !self.keepsWorkingSurfaceOnOutsideClick {
                 self.collapse()
             }
         }

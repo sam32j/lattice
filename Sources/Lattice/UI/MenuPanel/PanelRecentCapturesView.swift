@@ -554,13 +554,13 @@ private struct RecentCapturePreviewThumbnail: View {
     @State private var isHovered = false
 
     @ViewBuilder var body: some View {
-        if enablesImageDrag && entry.kind == .screenshot {
+        if enablesImageDrag {
             thumbnailButton.onDrag {
                 history.dragItemProvider(for: entry) ?? NSItemProvider()
             } preview: {
-                // Drag only the image artwork, not the card's badge, hover eye,
+                // Drag only the thumbnail artwork, not the card's badge, hover eye,
                 // dimming overlay, or focus outline. The payload remains the
-                // original full-resolution PNG from dragItemProvider(for:).
+                // original full-resolution PNG or recording file from dragItemProvider(for:).
                 thumbnailArtwork
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             }
