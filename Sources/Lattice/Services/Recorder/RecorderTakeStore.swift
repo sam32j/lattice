@@ -90,11 +90,44 @@ final class RecorderTakeStore: @unchecked Sendable {
 
         do {
             try manager.copyItem(at: sourceURL, to: take.videoURL)
+            copySidecarIfPresent(from: Self.sidecarPointerURL(for: sourceURL), to: take.pointerURL)
+            copySidecarIfPresent(from: Self.sidecarTypingURL(for: sourceURL), to: take.typingURL)
             return true
         } catch {
             try? manager.removeItem(at: take.videoURL)
+            try? manager.removeItem(at: take.pointerURL)
+            try? manager.removeItem(at: take.typingURL)
             return false
         }
+    }
+
+    static func sidecarPointerURL(for videoURL: URL) -> URL {
+        let stem = videoURL.deletingPathExtension().lastPathComponent
+        return videoURL.deletingLastPathComponent().appendingPathComponent("\(stem)-pointer.bin")
+    }
+
+    static func sidecarTypingURL(for videoURL: URL) -> URL {
+        let stem = videoURL.deletingPathExtension().lastPathComponent
+        return videoURL.deletingLastPathComponent().appendingPathComponent("\(stem)-typing.bin")
+    }
+
+    /// Preserves a take's pointer and typing tracks beside a stashed recording
+    /// so reopening it in the Recorder Editor from Quick Preview or Recent
+    /// Captures retains cursor smoothing, clicks, and automatic zoom data.
+    func saveSidecars(from take: Take, alongside videoURL: URL) {
+        copySidecarIfPresent(from: take.pointerURL, to: Self.sidecarPointerURL(for: videoURL))
+        copySidecarIfPresent(from: take.typingURL, to: Self.sidecarTypingURL(for: videoURL))
+    }
+
+    private func copySidecarIfPresent(from source: URL, to destination: URL) {
+        guard let values = try? source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0
+        else { return }
+        try? manager.removeItem(at: destination)
+        do {
+            try manager.copyItem(at: source, to: destination)
+            try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        } catch {}
     }
 
     static func canImport(fileSize: Int64, availableBytes: Int64) -> Bool {

@@ -377,6 +377,8 @@ final class RecentCaptureService: ObservableObject {
                 if let storeRoot = self.capturesRoot {
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(baseName))
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(annoName))
+                    try? self.manager.removeItem(at: storeRoot.appendingPathComponent("\(prefix)\(entry.id.uuidString)-pointer.bin"))
+                    try? self.manager.removeItem(at: storeRoot.appendingPathComponent("\(prefix)\(entry.id.uuidString)-typing.bin"))
                 }
             }
         }
