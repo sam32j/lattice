@@ -758,6 +758,7 @@ if (( TEST )); then
         Sources/Lattice/Services/QuickTools/RecentCaptureStore.swift
         Sources/Lattice/Services/QuickTools/RecentCaptureEditableImage.swift
         Sources/Lattice/Services/Recorder/RecorderFileCopy.swift
+        Sources/Lattice/Services/Recorder/RecorderLiveQuickLookController.swift
         Sources/Lattice/Services/Recorder/RecorderQuickPreviewModel.swift
         Sources/Lattice/Services/Recorder/RecorderPreviewShortcut.swift
         Sources/Lattice/Services/QuickTools/ScreenshotSharingSupport.swift
