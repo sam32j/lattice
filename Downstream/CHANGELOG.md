@@ -2,6 +2,99 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.1] - 2026-11-29
+
+### Added
+- **Agents**: Follow cursor work and usage in the ai agents island (#3674)
+- **Agents**: Follow Cursor in Dynamic Island AI Agents (#4230)
+- **Command Bar**: Answer calculations, unit conversions and rates (#4139)
+- **Settings**: Save settings to the XDG file from Data & Permissions (#4127)
+- **Keep Awake**: Delay automation stop after unplugging power (#4304)
+
+### Changed
+- **Mic Mute**: Coalesce listener sweeps and skip unchanged writes (#4212)
+- **Switcher**: Monitor windows list in the background for fast switching (#4089)
+- **Window Layout**: Serve pointer layout, gestures and edge snapping from one tap (#4078)
+- **Startup**: Stop building services for features that are off (#4077)
+- **Mic Mute**: Simplify MicMuteService to ~335 lines and remove legacy recovery/call-app state machine
+- **Screenshots**: Stop the editor holding pixels it no longer needs (#4079)
+- **Clipboard**: Search long history entries without folding them whole (#4076)
+
+### Fixed
+- **Review**: Address follow-up PR #68 CodeRabbit findings
+- **Review**: Address PR #68 CodeRabbit findings
+- **Audio Priority**: Keep one entry for AirPlay devices that reconnect (#4174)
+- **Audio**: Preserve native volume keys on USB outputs (#4322)
+- **Mixer**: Key apps by their real pid so pid -1 apps get their own rows (#4063)
+- **Mic Mute**: Verify zero input gain before reporting mute (#4390)
+- **Mic Mute**: Rearm stable controls after verified silence (#4367)
+- **Mic Mute**: Honor confirmed input changes before reasserting silence (#4365)
+- **Mic Mute**: Reject events from retired control registrations (#4359)
+- **Mic Mute**: Keep inputs muted when topology observation fails (#4356)
+- **Mic Mute**: Verify coalesced reconnects during complete discovery (#4346)
+- **Mic Mute**: Keep reconnected inputs muted during partial discovery (#4333)
+- **Mic Mute**: Retain listeners for unchanged input controls (#4320)
+- **Mic Mute**: Follow an unmute made from a call app (#4118)
+- **Mic Mute**: Stop re-asserting on inputs that will not stay muted (#4107)
+- **Switcher**: Align ported 3.4.5 switcher selection and tests with Lattice
+- **Switcher**: Confirm keyboard focus behind frontmost window across reads
+- **Switcher**: Keep the focused window during unrelated window discovery (#4409)
+- **Switcher**: Preserve the focused source when switching app groups (#4407)
+- **Switcher**: Honor a newly focused window outside the inventory (#4398)
+- **Switcher**: Retain shortcuts during inventory refresh (#4393)
+- **Switcher**: Refresh titles after the first successful observation (#4355)
+- **Switcher**: Recover window titles when notifications are unavailable (#4350)
+- **Switcher**: Update the display of local application windows (#4348)
+- **Switcher**: Cancel preview captures when the session ends (#4343)
+- **Switcher**: Wait for the UI before rearming the input tap (#4321)
+- **Switcher**: Hand ⌘Tab back to macOS while a game owns the display (#3979)
+- **Window Layout**: Ignore the option-key tiling setting on its own (#4204)
+- **Agents**: Price split Cursor response metadata
+- **Agents**: Include GPT-6.2 usage in API cost estimates (#4410)
+- **Agents**: Qualify Cursor costs in the trend caption (#4387)
+- **Agents**: Count dated Cursor activity without usage totals (#4354)
+- **Agents**: Label partial costs in Cursor trends and activity (#4353)
+- **Agents**: Distinguish partial Cursor costs in the island (#4345)
+- **Agents**: Reconcile corrected Cursor transcript counters (#4344)
+- **Agents**: Correct API estimates for specialized models (#4396)
+- **Mic Mute**: Reassert mute on external gain/switch change, fix pending unmute race, track listeners per selector
+- **Review**: Address PR #69 CodeRabbit findings
+- **Mic Mute**: Show unsupported state for control-less inputs instead of persistent warning
+- **Settings**: Tighten Audio Input and Stay Awake copy and drop inline manual-restore banner
+- **Mic Mute**: Reassert mute switch, quiet unplugged restore warning, add short caveat
+- **Section G**: Align NotchService drop conflict and Lattice test callers
+- **Screenshots**: Release display pixels after cropping a window (#4339)
+- **Cleaner**: Recheck login items before removal (#4388)
+- **Cleaner**: Preserve Swift 6.0 compatibility for cleanup checks (#4369)
+- **Cleaner**: Keep sibling plugin logs out of automatic cleanup (#4347)
+- **Cleaner**: Keep sibling plugin caches out of automatic cleanup (#4335)
+- **Cleaner**: Keep installed audio plugin data out of leftovers (#4312)
+- **Uninstall**: Stop skipping siblings of symbolic links when scanning (#4227)
+- **Shelf**: Preserve file drags across thumbnail updates (#4341)
+- **Shelf**: Start a drag without reading file metadata on the main thread (#4041)
+- **Media**: Accept dropped files in notch workspace (#4083)
+- **Notch**: Retry incomplete menu bar measurements (#4394)
+- **Notch**: Keep the island off status items on macOS 27 (#4037)
+- **Monitor**: Throttle low disk space notifications (#4305)
+- **Clipboard**: Prefer text when a copy carries rich-text siblings (#3971)
+- **Calculator**: Preserve compact compound unit conversions (#4406)
+- **Calculator**: Carry rounded quantities into the larger unit (#4402)
+- **Calculator**: Preserve the uppercase unit conversion connector (#4403)
+- **Command Bar**: Preserve power expressions and unit conversions (#4342)
+- **Settings**: Reject unreadable XDG settings saves
+- **Settings**: Keep saved configuration snapshots private (#4336)
+- **Mic Mute**: Skip idle unselected control-less inputs and keep warning on mute icon
+- **Super Key**: Wait for a keyboard instead of reporting a foreign mapping (#4283)
+- **Keyboard**: Keep settings open on macs without a keyboard backlight (#4274)
+- **Fan Control**: Require a verified local stop before resuming a curve (#4400)
+- **Fan Control**: Disable Apply while system recovery is pending (#4397)
+- **Fan Control**: Show the reason for a safety stop (#4392)
+- **Fan Control**: Keep track of pending hardware recovery (#4391)
+- **Fan Control**: Keep curve control through gpu sleep and refused writes (#4300)
+- **Fan Control**: Retry a resume the SMC refuses right after wake (#4151)
+- **Display**: Resolve uniquely identifiable brightness controls (#4340)
+- **Display**: Address DDC through the built-in HDMI port's converter (#4086)
+
 ## [3.4.4-d.1] - 2026-11-27
 
 ### Added
