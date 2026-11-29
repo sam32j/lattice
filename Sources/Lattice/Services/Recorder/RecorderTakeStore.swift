@@ -79,17 +79,7 @@ final class RecorderTakeStore: @unchecked Sendable {
     /// The file operation is separate from choosing the private folder so the
     /// transactional contract can be exercised without touching app storage.
     func importVideo(at sourceURL: URL, into take: Take) -> Bool {
-        // When a stashed recording has a pointer-baked preview copy at
-        // `sourceURL`, prefer its untouched pointer-free master for editing so
-        // the Recorder Editor can smooth/scale/hide the pointer without a double cursor.
-        let masterURL = Self.sidecarMasterURL(for: sourceURL)
-        let videoSource: URL = {
-            guard let v = try? masterURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
-                  v.isRegularFile == true, v.isSymbolicLink != true, (v.fileSize ?? 0) > 0
-            else { return sourceURL }
-            return masterURL
-        }()
-        guard let values = try? videoSource.resourceValues(
+        guard let values = try? sourceURL.resourceValues(
             forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
               values.isRegularFile == true,
               values.isSymbolicLink != true,
@@ -99,7 +89,7 @@ final class RecorderTakeStore: @unchecked Sendable {
         else { return false }
 
         do {
-            try manager.copyItem(at: videoSource, to: take.videoURL)
+            try manager.copyItem(at: sourceURL, to: take.videoURL)
             copySidecarIfPresent(from: Self.sidecarPointerURL(for: sourceURL), to: take.pointerURL)
             copySidecarIfPresent(from: Self.sidecarTypingURL(for: sourceURL), to: take.typingURL)
             return true
@@ -109,11 +99,6 @@ final class RecorderTakeStore: @unchecked Sendable {
             try? manager.removeItem(at: take.typingURL)
             return false
         }
-    }
-
-    static func sidecarMasterURL(for videoURL: URL) -> URL {
-        let stem = videoURL.deletingPathExtension().lastPathComponent
-        return videoURL.deletingLastPathComponent().appendingPathComponent("\(stem)-master.mov")
     }
 
     static func sidecarPointerURL(for videoURL: URL) -> URL {
@@ -126,21 +111,12 @@ final class RecorderTakeStore: @unchecked Sendable {
         return videoURL.deletingLastPathComponent().appendingPathComponent("\(stem)-typing.bin")
     }
 
-    /// Preserves a take's pointer/typing tracks and untouched master beside a
-    /// stashed recording so Quick Look and drags can show a baked pointer while
-    /// the Recorder Editor always reopens the clean pointer-free master.
+    /// Preserves a take's pointer and typing tracks beside a stashed recording
+    /// so Quick Look can composite the pointer live and the Recorder Editor
+    /// retains cursor smoothing, clicks, and automatic zoom data with 1x disk.
     func saveSidecars(from take: Take, alongside videoURL: URL) {
-        let pointerDest = Self.sidecarPointerURL(for: videoURL)
-        copySidecarIfPresent(from: take.pointerURL, to: pointerDest)
+        copySidecarIfPresent(from: take.pointerURL, to: Self.sidecarPointerURL(for: videoURL))
         copySidecarIfPresent(from: take.typingURL, to: Self.sidecarTypingURL(for: videoURL))
-        guard manager.fileExists(atPath: pointerDest.path) else { return }
-        let masterDest = Self.sidecarMasterURL(for: videoURL)
-        try? manager.removeItem(at: masterDest)
-        do {
-            try manager.linkItem(at: videoURL, to: masterDest)
-        } catch {
-            copySidecarIfPresent(from: take.videoURL, to: masterDest)
-        }
     }
 
     private func copySidecarIfPresent(from source: URL, to destination: URL) {

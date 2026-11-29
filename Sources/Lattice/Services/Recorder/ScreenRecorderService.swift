@@ -828,7 +828,6 @@ final class ScreenRecorderService: ObservableObject {
 
         if let cachedURL {
             RecorderTakeStore.shared.saveSidecars(from: take, alongside: cachedURL)
-            Self.bakePointerIntoStashedRecordingIfNeeded(at: cachedURL)
         }
         if opensEditor, openEditor(with: take, preservedRecordingURL: stableURL) {
             return  // The editor retains the master until its window closes.
@@ -837,26 +836,6 @@ final class ScreenRecorderService: ObservableObject {
         // Keep the private master only when no durable copy was produced.
         RecorderQuickPreviewController.shared.show(url: stableURL ?? take.videoURL)
         if stableURL != nil { RecorderTakeStore.shared.delete(take) }
-    }
-
-    /// Renders the raw pointer track into a stashed Recent Captures recording
-    /// in the background so Quick Look, drags, copies, and saves show the
-    /// cursor immediately, while `<stem>-master.mov` remains untouched for the
-    /// Recorder Editor (avoiding a double cursor).
-    private static func bakePointerIntoStashedRecordingIfNeeded(at cachedURL: URL) {
-        let pointerURL = RecorderTakeStore.sidecarPointerURL(for: cachedURL)
-        let masterURL = RecorderTakeStore.sidecarMasterURL(for: cachedURL)
-        guard FileManager.default.fileExists(atPath: pointerURL.path),
-              FileManager.default.fileExists(atPath: masterURL.path) else { return }
-        Task.detached(priority: .userInitiated) {
-            guard let renderTake = RecorderTakeStore.shared.importVideo(at: cachedURL) else { return }
-            defer { RecorderTakeStore.shared.delete(renderTake) }
-            guard FileManager.default.fileExists(atPath: cachedURL.path) else { return }
-            let rawDocument = RecorderEditDocument().applying(.raw)
-            let exporter = RecorderExporter()
-            _ = await exporter.export(take: renderTake, document: rawDocument, output: .video,
-                                      to: cachedURL, progress: { _ in })
-        }
     }
 
     /// A suggested location only. Editor exports claim a unique file before
