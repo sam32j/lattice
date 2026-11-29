@@ -4,6 +4,7 @@
 import AppKit
 import AVFoundation
 import AVKit
+import UniformTypeIdentifiers
 
 /// Instant Quick Look player for screen recordings that carry a `-pointer.bin`
 /// sidecar. Uses `RecorderComposer`'s live `AVVideoComposition` to draw the
@@ -210,5 +211,61 @@ final class RecorderLiveQuickLookController: NSObject, NSWindowDelegate {
         let w = max(360, (contentSize.width * scale).rounded())
         let h = max(240, (contentSize.height * scale).rounded())
         return CGSize(width: w, height: h)
+    }
+}
+
+extension RecorderTakeStore {
+    /// Returns an `NSItemProvider` that starts dragging immediately and, when
+    /// the recording has a `-pointer.bin` sidecar, composes the raw pointer
+    /// track on demand only when a drop destination requests the file.
+    static func dragItemProvider(for url: URL) -> NSItemProvider {
+        let pointerURL = sidecarPointerURL(for: url)
+        guard FileManager.default.fileExists(atPath: pointerURL.path) else {
+            return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        }
+        let type = UTType(filenameExtension: url.pathExtension.lowercased()) ?? .quickTimeMovie
+        let provider = NSItemProvider()
+        provider.suggestedName = url.deletingPathExtension().lastPathComponent
+        provider.registerFileRepresentation(
+            forTypeIdentifier: type.identifier,
+            fileOptions: [],
+            visibility: .all
+        ) { completion in
+            let progress = Progress(totalUnitCount: 100)
+            Task.detached(priority: .userInitiated) {
+                let tempDir = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("Lattice-Drag-\(UUID().uuidString)", isDirectory: true)
+                try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+                let outputURL = tempDir.appendingPathComponent(url.lastPathComponent)
+                guard let renderTake = RecorderTakeStore.shared.importVideo(at: url) else {
+                    try? FileManager.default.removeItem(at: tempDir)
+                    completion(url, false, nil)
+                    return
+                }
+                defer { RecorderTakeStore.shared.delete(renderTake) }
+                let rawDocument = RecorderEditDocument().applying(.raw)
+                let exporter = RecorderExporter()
+                let failure = await exporter.export(
+                    take: renderTake,
+                    document: rawDocument,
+                    output: .video,
+                    to: outputURL,
+                    progress: { fraction in
+                        progress.completedUnitCount = Int64((fraction * 100).rounded())
+                    }
+                )
+                if failure == nil, FileManager.default.fileExists(atPath: outputURL.path) {
+                    completion(outputURL, false, nil)
+                    // NSItemProvider copies the yielded file synchronously before
+                    // `completion` returns when `openInPlace` is false.
+                    try? FileManager.default.removeItem(at: tempDir)
+                } else {
+                    try? FileManager.default.removeItem(at: tempDir)
+                    completion(url, false, nil)
+                }
+            }
+            return progress
+        }
+        return provider
     }
 }

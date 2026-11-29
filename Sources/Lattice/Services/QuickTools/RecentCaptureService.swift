@@ -611,7 +611,7 @@ final class RecentCaptureService: ObservableObject {
         // A recording drags as its file.
         if entry.kind == .recording {
             guard let url = entry.recordingURL, RecentCaptureStore.isRegularFile(url) else { return nil }
-            return NSItemProvider(contentsOf: url)
+            return RecorderTakeStore.dragItemProvider(for: url)
         }
         guard let name = entry.screenshotName, Self.isSafeRelativePath(name),
               entry.kind == .screenshot, let root = capturesRoot else { return nil }
