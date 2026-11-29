@@ -216,12 +216,25 @@ finalize_installed_bundle_after_child() {
             [[ -f "$adapter" ]] && codesign_quiet --force --strip-disallowed-xattrs \
                 --identifier "$NOW_PLAYING_ADAPTER_ID" --sign "$identity" "$adapter"
             codesign_quiet --force --strip-disallowed-xattrs --sign "$identity" "$bundle"
-        else
-            [[ -f "$helper" ]] && codesign_with_timestamp_retry --force --strip-disallowed-xattrs \
-                --options runtime --timestamp --identifier "$FAN_HELPER_ID" --sign "$identity" "$helper"
-            [[ -f "$adapter" ]] && codesign_with_timestamp_retry --force --strip-disallowed-xattrs \
-                --options runtime --timestamp --identifier "$NOW_PLAYING_ADAPTER_ID" --sign "$identity" "$adapter"
+        elif [[ "$identity" == "Developer ID Application:"* ]]; then
+            [[ -f "$helper" ]] && { codesign_with_timestamp_retry --force --strip-disallowed-xattrs \
+                --options runtime --timestamp --identifier "$FAN_HELPER_ID" --sign "$identity" "$helper" \
+                || codesign_quiet --force --strip-disallowed-xattrs \
+                    --options runtime --timestamp=none --identifier "$FAN_HELPER_ID" --sign "$identity" "$helper"; }
+            [[ -f "$adapter" ]] && { codesign_with_timestamp_retry --force --strip-disallowed-xattrs \
+                --options runtime --timestamp --identifier "$NOW_PLAYING_ADAPTER_ID" --sign "$identity" "$adapter" \
+                || codesign_quiet --force --strip-disallowed-xattrs \
+                    --options runtime --timestamp=none --identifier "$NOW_PLAYING_ADAPTER_ID" --sign "$identity" "$adapter"; }
             codesign_with_timestamp_retry --force --strip-disallowed-xattrs --options runtime --timestamp \
+                --entitlements "$ENTITLEMENTS" --sign "$identity" "$bundle" \
+                || codesign_quiet --force --strip-disallowed-xattrs --options runtime --timestamp=none \
+                    --entitlements "$ENTITLEMENTS" --sign "$identity" "$bundle"
+        else
+            [[ -f "$helper" ]] && codesign_quiet --force --strip-disallowed-xattrs \
+                --options runtime --timestamp=none --identifier "$FAN_HELPER_ID" --sign "$identity" "$helper"
+            [[ -f "$adapter" ]] && codesign_quiet --force --strip-disallowed-xattrs \
+                --options runtime --timestamp=none --identifier "$NOW_PLAYING_ADAPTER_ID" --sign "$identity" "$adapter"
+            codesign_quiet --force --strip-disallowed-xattrs --options runtime --timestamp=none \
                 --entitlements "$ENTITLEMENTS" --sign "$identity" "$bundle"
         fi
     else
@@ -1141,11 +1154,14 @@ sign_target() {
     if [[ -n "$SIGN_IDENTITY" ]]; then
         if [[ "$SIGN_IDENTITY" == "$LEGACY_IDENTITY" ]]; then
             codesign_quiet --force --strip-disallowed-xattrs ${=id_arg} --sign "$SIGN_IDENTITY" "$target"
-        else
+        elif [[ "$SIGN_IDENTITY" == "Developer ID Application:"* ]]; then
             codesign_with_timestamp_retry --force --strip-disallowed-xattrs --options runtime --timestamp \
                 ${=id_arg} --sign "$SIGN_IDENTITY" "$target" 2>/dev/null \
-                || codesign_quiet --force --strip-disallowed-xattrs --options runtime \
+                || codesign_quiet --force --strip-disallowed-xattrs --options runtime --timestamp=none \
                     ${=id_arg} --sign "$SIGN_IDENTITY" "$target"
+        else
+            codesign_quiet --force --strip-disallowed-xattrs --options runtime --timestamp=none \
+                ${=id_arg} --sign "$SIGN_IDENTITY" "$target"
         fi
     else
         codesign_quiet --force --strip-disallowed-xattrs ${=id_arg} --sign - "$target"
