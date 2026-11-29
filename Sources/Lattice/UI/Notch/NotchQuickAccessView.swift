@@ -41,14 +41,27 @@ final class NotchQuickAccessMotion: ObservableObject {
         generation += 1
         let token = generation
         interactive = false
-        let animation: Animation? = animated
-            ? (visible ? .spring(duration: 0.38, bounce: 0.12).delay(delay) : .easeIn(duration: NotchQuickAccessLayout.withdrawalDuration))
-            : nil
-        withAnimation(animation, completionCriteria: .logicallyComplete) {
-            progress = visible ? 1 : 0
-        } completion: { [weak self] in
+        let apply = { [weak self] in
             guard let self, self.generation == token else { return }
-            self.interactive = visible
+            let animation: Animation? = animated
+                ? (visible ? .spring(duration: 0.38, bounce: 0.12).delay(delay) : .easeIn(duration: NotchQuickAccessLayout.withdrawalDuration))
+                : nil
+            withAnimation(animation, completionCriteria: .logicallyComplete) {
+                self.progress = visible ? 1 : 0
+            } completion: { [weak self] in
+                guard let self, self.generation == token else { return }
+                self.interactive = visible
+            }
+        }
+        // When emerging, `configure(...)` often inserts new placements inside
+        // the same disabled-actions CATransaction right before `setVisible(true)`.
+        // Deferring the reveal animation by one runloop turn lets SwiftUI lay
+        // out the circles at `progress == 0` (tucked inside the center island)
+        // first, so left/right/bottom emerge symmetrically from the island.
+        if animated && visible {
+            DispatchQueue.main.async(execute: apply)
+        } else {
+            apply()
         }
     }
 
@@ -110,6 +123,7 @@ struct NotchQuickAccessView: View {
                 .scaleEffect(0.4 + 0.6 * motion.progress)
                 .opacity(Double(motion.progress))
                 .position(placement.center(progress: motion.progress))
+                .transition(emergenceTransition(for: placement.side))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -131,6 +145,19 @@ struct NotchQuickAccessView: View {
 
     private var liveEditing: Bool {
         launcher.isEditing && service.expanded && service.selected == .hub
+    }
+
+    /// Mirrors `NotchQuickAccessLayout.center(progress:)` so circles added
+    /// while quick-access is already visible emerge from (and retract into)
+    /// the center island edge on their own side.
+    private func emergenceTransition(for side: NotchQuickAccessSide) -> AnyTransition {
+        let travel = 14 + NotchQuickAccessLayout.gap + NotchQuickAccessLayout.diameter / 2
+        let offset: CGSize = switch side {
+        case .left: CGSize(width: travel, height: 0)
+        case .right: CGSize(width: -travel, height: 0)
+        case .bottom: CGSize(width: 0, height: -travel)
+        }
+        return .offset(offset).combined(with: .scale(scale: 0.4)).combined(with: .opacity)
     }
 
     @ViewBuilder

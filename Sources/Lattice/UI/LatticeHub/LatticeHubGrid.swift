@@ -133,10 +133,8 @@ struct HubToolCellView: View {
             .buttonStyle(.plain)
             .focusable(false)
             .contextMenu {
-                if isEditing {
-                    Button(customizationText.hideFromHub) { onHide() }
-                } else {
-                    Button(NotchQuickActionsCopy.editToolsMenu(l10n.language)) { onManage() }
+                NotchHubItemContextMenu(kind: .tool, isNotch: isNotch, onHide: onHide) {
+                    withAnimation(.easeInOut(duration: 0.22)) { onManage() }
                 }
             }
             .help(isEditing ? customizationText.dragHint : itemTitle)
@@ -157,5 +155,54 @@ struct HubToolCellView: View {
                     LatticeHubService.shared.keyboardIndex = nil
                 }
             }
+    }
+}
+
+/// Shared right-click menu for all three Dynamic Island Hub item types
+/// (quick toggles, live widgets, and utility tools), followed by the
+/// standard Dynamic Island actions when presented inside the island.
+struct NotchHubItemContextMenu: View {
+    enum Kind {
+        case control
+        case tool
+        case widget
+    }
+
+    let kind: Kind
+    let isNotch: Bool
+    let onHide: (() -> Void)?
+    let onEdit: () -> Void
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var notch = NotchService.shared
+
+    private var hideTitle: String {
+        switch kind {
+        case .control: return NotchQuickActionsCopy.hideThisControlMenu(l10n.language)
+        case .tool, .widget: return NotchQuickActionsCopy.hideThisToolMenu(l10n.language)
+        }
+    }
+
+    var body: some View {
+        Button(hideTitle) { onHide?() }
+            .disabled(kind == .widget || onHide == nil)
+        Button(NotchQuickActionsCopy.editToolsMenu(l10n.language)) { onEdit() }
+        if isNotch {
+            Divider()
+            Button {
+                notch.pinned.toggle()
+            } label: {
+                Label(notch.pinned ? "Unpin Island" : "Pin Island",
+                      systemImage: notch.pinned ? "pin.slash" : "pin")
+            }
+            Button(action: notch.collapse) {
+                Label("Close Island", systemImage: "xmark")
+            }
+            Divider()
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Label("Quit Lattice", systemImage: "power")
+            }
+        }
     }
 }
