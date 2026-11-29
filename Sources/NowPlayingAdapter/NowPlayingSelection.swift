@@ -182,10 +182,18 @@ enum NotchNativePlayback {
             }
             group.enter()
             readInfo(candidate, artwork: false, queue: callbacks) { info in
+                let isMusic = isMusicApp(app, parentBundleIdentifier: candidate.applicationBundleIdentifier)
+                let duration = (info?["kMRMediaRemoteNowPlayingInfoDuration"] as? NSNumber)?.doubleValue ?? 0
+                // Electron/Chromium apps (e.g. IDEs, chat tools) register short
+                // notification chimes (1–5s) with MediaRemote and leave them
+                // paused; ignore those non-music sound effects as playback sources.
+                let isShortSoundEffect = !isMusic && duration > 0 && duration <= 5
+                let hasTitle = (info?["kMRMediaRemoteNowPlayingInfoTitle"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
                 let source = NotchPlaybackSource(pid: candidate.pid, bundleIdentifier: candidate.bundleIdentifier,
-                    isMusicApp: isMusicApp(app, parentBundleIdentifier: candidate.applicationBundleIdentifier),
+                    isMusicApp: isMusic,
                     isPlaying: (info?["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue ?? 0 > 0,
-                    hasTrack: (info?["kMRMediaRemoteNowPlayingInfoTitle"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
+                    hasTrack: hasTitle && !isShortSoundEffect,
                     displayName: presentation[candidate.pid]?.name ?? app.localizedName)
                 resultsLock.lock()
                 candidates.append((candidate, source))

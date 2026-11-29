@@ -172,7 +172,7 @@ extension RadialMenuFeatureStrings {
         mediaPrevious: "Previous track",
         mediaNext: "Next track",
         mediaNowPlaying: "Now Playing",
-        mediaNothingPlaying: "Nothing playing",
+        mediaNothingPlaying: "Not Playing",
         mediaOpenAppFormat: "Open %@",
         saveButton: "Save",
         deleteButton: "Remove",
