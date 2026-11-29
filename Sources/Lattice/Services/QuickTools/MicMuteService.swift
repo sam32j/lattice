@@ -157,23 +157,36 @@ final class MicMuteService: ObservableObject {
     private func apply(muted: Bool, announce: Bool) {
         generation &+= 1
         let currentGen = generation
-        stateLock.withLock {
-            wantsMute = muted
-            inputVolumeLifetime = UUID()
+        let previouslyWantedMute = stateLock.withLock { wantsMute }
+        if !muted {
+            stateLock.withLock {
+                wantsMute = false
+                inputVolumeLifetime = UUID()
+            }
         }
-        if muted { installSystemListeners() }
 
         halQueue.async { [weak self] in
             guard let self else { return }
             let defaults = UserDefaults.standard
             var saved = defaults.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) as? [String: Double] ?? [:]
-            let devices = Self.controllableInputDevices()
-            var defaultUnsupported = false
 
             if muted {
-                if let defaultID = Self.defaultInputDeviceID(), !Self.hasWritableControls(of: defaultID) {
-                    defaultUnsupported = true
+                if !previouslyWantedMute,
+                   let defaultID = Self.defaultInputDeviceID(),
+                   !Self.hasWritableControls(of: defaultID) {
+                    // The active input cannot be muted (e.g. Continuity Camera iPhone).
+                    // Leave state and all other inputs untouched and only show the error.
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.generation == currentGen, announce else { return }
+                        QuickToolHUD.show(icon: "mic.slash", message: L10n.shared.s.micMuteUnsupportedHUD)
+                    }
+                    return
                 }
+                self.stateLock.withLock {
+                    self.wantsMute = true
+                    self.inputVolumeLifetime = UUID()
+                }
+                let devices = Self.controllableInputDevices()
                 for device in devices {
                     if saved[device.uid] == nil {
                         let current = Self.readInputVolume(of: device.id)
@@ -190,6 +203,7 @@ final class MicMuteService: ObservableObject {
                 defaults.set(saved, forKey: DefaultsKey.micMuteSavedVolumes)
                 defaults.set(true, forKey: DefaultsKey.micMuteActive)
             } else {
+                let devices = Self.controllableInputDevices()
                 self.removeDeviceListeners()
                 let defaultID = Self.defaultInputDeviceID()
                 for device in devices {
@@ -210,12 +224,14 @@ final class MicMuteService: ObservableObject {
             let hasPendingRestores = !saved.isEmpty
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.generation == currentGen else { return }
-                self.isMuted = muted
-                if !muted && !hasPendingRestores {
+                if muted {
+                    self.installSystemListeners()
+                } else if !hasPendingRestores {
                     self.removeSystemListeners()
                 }
+                self.isMuted = muted
                 guard announce else { return }
-                self.announceChange(muted: muted, defaultUnsupported: defaultUnsupported)
+                self.announceChange(muted: muted)
             }
         }
     }
@@ -250,11 +266,7 @@ final class MicMuteService: ObservableObject {
         }
     }
 
-    private func announceChange(muted: Bool, defaultUnsupported: Bool) {
-        if muted && defaultUnsupported {
-            QuickToolHUD.show(icon: "mic.slash", message: L10n.shared.s.micMuteUnsupportedHUD)
-            return
-        }
+    private func announceChange(muted: Bool) {
         let shownInIsland = NotchService.shared.showMicrophone(muted: muted)
         NotchService.shared.reactMascot(muted ? .hush : .perk)
         guard !shownInIsland else { return }
