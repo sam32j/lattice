@@ -244,15 +244,15 @@ final class AudioInputDeviceManager: ObservableObject {
             let deviceID = write.deviceID
             mute.withUnmutedInput(lifetime: write.muteLifetime) {
                 Self.writeInputVolume(on: deviceID) { address in
-                    mute.writeMixerGain(for: write.uid, isCurrent: {
-                        Self.defaultInputDeviceID() == deviceID && Self.inputDeviceUID(for: deviceID) == write.uid
-                            && mute.inputVolumeAdjustmentLifetime == write.muteLifetime
-                            && self.volumeWriteLock.withLock { self.volumeWriteLifetime == write.lifetime }
-                    }) {
-                        var address = address
-                        var value = gain
-                        return AudioObjectSetPropertyData(deviceID, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
+                    guard Self.defaultInputDeviceID() == deviceID,
+                          Self.inputDeviceUID(for: deviceID) == write.uid,
+                          mute.inputVolumeAdjustmentLifetime == write.muteLifetime,
+                          self.volumeWriteLock.withLock({ self.volumeWriteLifetime == write.lifetime }) else {
+                        return nil
                     }
+                    var address = address
+                    var value = gain
+                    return AudioObjectSetPropertyData(deviceID, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
                 }
             }
             DispatchQueue.main.async {
@@ -822,7 +822,7 @@ final class AudioInputDeviceManager: ObservableObject {
             let name = read(deviceID, kAudioObjectPropertyName, &nameRef)
                 ? nameRef as String
                 : uid
-            guard !MicMuteSupport.isOwnDevice(name: name) else { continue }
+            guard !MicMuteService.ownDeviceNames.contains(name) else { continue }
             var transportType: UInt32 = 0
             _ = read(deviceID, kAudioDevicePropertyTransportType, &transportType)
 

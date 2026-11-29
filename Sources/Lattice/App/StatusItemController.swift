@@ -173,7 +173,9 @@ final class StatusItemController {
             }
             .store(in: &cancellables)
 
-        KeepAwakeManager.shared.$endDate
+        let awake = KeepAwakeManager.shared
+        awake.$endDate.combineLatest(awake.$activeAutomationConditions, awake.$waitingForPower)
+            .removeDuplicates { $0 == $1 }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refresh() }
             .store(in: &cancellables)
@@ -552,8 +554,11 @@ final class StatusItemController {
             }
         }
 
-        if button.toolTip != nil {
-            button.toolTip = nil
+        let toolTip: String? = (manager.isActive && manager.sessionTrigger == .automation && manager.waitingForPower)
+            ? FeatureStrings.keepAwakeAutomation(L10n.shared.language).waitingForPower
+            : nil
+        if button.toolTip != toolTip {
+            button.toolTip = toolTip
         }
 
         // The icon decision depends on the title just written (the glyph may
@@ -880,7 +885,8 @@ final class StatusItemController {
                     button.image = image
                 }
                 button.imagePosition = .imageOnly
-                button.toolTip = warning?.message ?? L10n.shared.s.micUnmuteName
+                button.toolTip = warning?.message
+                    ?? "\(L10n.shared.s.micUnmuteName) — \(SettingsOwnershipStrings.micMuteCaveat(L10n.shared.language))"
             }
             updateMicMuteMenu(on: item)
         } else {
@@ -906,15 +912,6 @@ final class StatusItemController {
             let warningItem = NSMenuItem(title: warning.message, action: nil, keyEquivalent: "")
             warningItem.isEnabled = false
             menu.addItem(warningItem)
-            if warning == .manualRestore {
-                let checkItem = NSMenuItem(
-                    title: strings.micManualRestoreChecked,
-                    action: #selector(acknowledgeManualRestoreFromMenu),
-                    keyEquivalent: ""
-                )
-                checkItem.target = self
-                menu.addItem(checkItem)
-            }
             menu.addItem(.separator())
         }
         if micMute.isMuted || AppFeature.micMute.isAvailable {
@@ -939,10 +936,6 @@ final class StatusItemController {
 
     @objc private func muteMicrophoneFromMenu() {
         MicMuteService.shared.setMuted(true)
-    }
-
-    @objc private func acknowledgeManualRestoreFromMenu() {
-        MicMuteService.shared.acknowledgeManualRestore()
     }
 }
 

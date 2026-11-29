@@ -503,7 +503,6 @@ private struct DeviceControlsOutputVolumeRow: View {
 private struct DeviceControlsAudioInputSection: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var inputManager = AudioInputDeviceManager.shared
-    @ObservedObject private var micMute = MicMuteService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -515,24 +514,6 @@ private struct DeviceControlsAudioInputSection: View {
 
                 // Row 2: Input level control
                 DeviceControlsInputLevelRow()
-
-                if let warning = micMute.warning {
-                    HStack(alignment: .center, spacing: 8) {
-                        Label(warning.message, systemImage: "exclamationmark.triangle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        if warning == .manualRestore {
-                            Button(l10n.s.micManualRestoreChecked) {
-                                micMute.acknowledgeManualRestore()
-                            }
-                            .controlSize(.small)
-                            .fixedSize()
-                        }
-                    }
-                }
             }
             .panelCard(interactive: false, padded: true)
         }
@@ -624,20 +605,27 @@ private struct DeviceControlsInputLevelRow: View {
     var body: some View {
         let hasVolume = inputManager.inputVolume != nil
         HStack(spacing: 8) {
-            Button {
-                toggleInputMute()
-            } label: {
-                AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 11)
-                    .equatable()
-                    .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
-                    .animation(.easeInOut(duration: 0.22), value: isInputMuted)
+            if hasVolume {
+                Button {
+                    toggleInputMute()
+                } label: {
+                    AnimatedMicMuteSymbol(muted: isInputMuted, warning: micMute.warning != nil, fontSize: 11)
+                        .equatable()
+                        .foregroundStyle(micMute.warning != nil ? Color.orange : isInputMuted ? Color.red : Color.secondary)
+                        .animation(.easeInOut(duration: 0.22), value: isInputMuted)
+                        .frame(width: 18, alignment: .center)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
+                .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
+                .accessibilityValue(micMute.warning?.message ?? "")
+            } else {
+                Image(systemName: "mic.slash")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.tertiary)
                     .frame(width: 18, alignment: .center)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .help(micMute.warning?.message ?? (isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute))
-            .accessibilityLabel(isInputMuted ? l10n.s.actionUnmute : l10n.s.actionMute)
-            .accessibilityValue(micMute.warning?.message ?? "")
 
             Text("Input level")
                 .font(.system(size: 13, weight: .medium))
@@ -645,19 +633,25 @@ private struct DeviceControlsInputLevelRow: View {
 
             Spacer(minLength: 8)
 
-            DeviceControlsSlider(
-                title: "Input level",
-                value: inputVolumeBinding,
-                range: 0...1,
-                step: 0,
-                onEditingChanged: { editing in
-                    if !editing {
-                        finishInputEdit()
+            if hasVolume {
+                DeviceControlsSlider(
+                    title: "Input level",
+                    value: inputVolumeBinding,
+                    range: 0...1,
+                    step: 0,
+                    onEditingChanged: { editing in
+                        if !editing {
+                            finishInputEdit()
+                        }
                     }
-                }
-            )
-            .frame(width: 155)
-            .disabled(!hasVolume)
+                )
+                .frame(width: 155)
+            } else {
+                Text(SettingsOwnershipStrings.micInputNotSupported(l10n.language))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .onChange(of: micMute.isMuted) { _, muted in
             guard !muted else {

@@ -84,28 +84,30 @@ enum CommandBarMicMuteTests {
         suite.expect(bar.catalog.first?.title == Strings.enUS.micUnmuteName,
                      "an open command bar reflects a microphone toggle elsewhere")
         let active = bar.refreshes
-        mic.warning = .init(message: Strings.enUS.micMutePartialHUD)
+        let partialMsg = "Couldn’t confirm mute"
+        mic.warning = .init(message: partialMsg)
         waitForRefresh(after: active)
-        suite.expect(bar.refreshes > active && bar.catalog.first.map(bar.accessibilityLabel)?.contains(Strings.enUS.micMutePartialHUD) == true,
+        suite.expect(bar.refreshes > active && bar.catalog.first.map(bar.accessibilityLabel)?.contains(partialMsg) == true,
                      "losing coverage without toggling refreshes the visible microphone row")
         bar.rebuildCatalog()
         guard let row = bar.catalog.first else { return suite.expect(false, "missing microphone action") }
         suite.expect(bar.browseGroup(for: row, bar: bar.text) == "Microphone tools" && !row.needsPrompt,
                      "a partial mute stays runnable under the microphone group")
         let browseLabel = bar.accessibilityLabel(row.withSubtitle(""))
-        suite.expect(browseLabel.contains(Strings.enUS.micMutePartialHUD) && browseLabel.contains(bar.text.stateOn),
+        suite.expect(browseLabel.contains(partialMsg) && browseLabel.contains(bar.text.stateOn),
                      "the browsed action announces both the active feature and the unconfirmed microphone")
         let partial = bar.refreshes
         mic.warning = nil
         waitForRefresh(after: partial)
-        suite.expect(bar.refreshes > partial && bar.catalog.first.map(bar.accessibilityLabel)?.contains(Strings.enUS.micMutePartialHUD) == false,
+        suite.expect(bar.refreshes > partial && bar.catalog.first.map(bar.accessibilityLabel)?.contains(partialMsg) == false,
                      "the open bar clears a stale warning when all inputs are confirmed")
         let confirmed = bar.refreshes
         mic.isMuted = false
-        mic.warning = .init(message: Strings.enUS.micManualRestore)
+        let manualMsg = "Check mic level"
+        mic.warning = .init(message: manualMsg)
         waitForRefresh(after: confirmed)
         suite.expect(bar.catalog.first?.isActive == false
-                     && bar.catalog.first.map(bar.accessibilityLabel)?.contains(Strings.enUS.micManualRestore) == true,
+                     && bar.catalog.first.map(bar.accessibilityLabel)?.contains(manualMsg) == true,
                      "the open bar announces manual recovery while the Mic Mute action is off")
         bar.isVisible = false
         let count = bar.refreshes
