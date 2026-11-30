@@ -1396,25 +1396,38 @@ final class NotchService: ObservableObject {
         if compactActivity != nil {
             var resting = compactActivityGeometry.compactActivitySize
             // A strip naming its song reaches further on its cover's side,
-            // where the emphasis has the least room.
-            let named = namedMusicWings
-            if let named { resting.width += named.leading - named.trailing }
+            // and the Screen Watcher strip keeps its left wing snug to the eye.
+            let asymmetricWings = namedMusicWings ?? watchStripWings
+            if let wings = asymmetricWings { resting.width += wings.leading - wings.trailing }
             return hoverEmphasized
                 ? NotchHoverEmphasis.size(from: resting, geometry: geometry,
-                                          reach: named.map { ($0.leading - $0.trailing) / 2 } ?? 0)
+                                          reach: asymmetricWings.map { abs($0.leading - $0.trailing) / 2 } ?? 0)
                 : resting
         }
         let resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
         return hoverEmphasized ? NotchHoverEmphasis.size(from: resting, geometry: geometry) : resting
     }
 
+    /// Beside a camera, the Screen Watcher strip keeps its left wing snug to
+    /// the eye icon while letting the right wing fit the live reading.
+    var watchStripWings: NotchNoticeWings? {
+        guard !peeking, !geometry.floats, compactActivity == .watch else { return nil }
+        let strip = compactActivityGeometry
+        let trailing = strip.compactActivityWingWidth
+        guard trailing > 0 else { return nil }
+        let leading = min(trailing, NotchWatchSupport.watchLeadingWing(in: strip))
+        guard leading < trailing else { return nil }
+        return NotchNoticeWings(leading: leading, trailing: trailing)
+    }
+
     /// How far the island's centre sits right of the camera's. Only a closed
-    /// notice beside a camera, or the music strip naming its song, reaches
-    /// further toward its wider side. A capsule runs its strips end to end.
+    /// notice beside a camera, the music strip naming its song, or the watch
+    /// strip's snug eye wing reaches further toward its wider side.
     var surfaceShift: CGFloat {
         guard !geometry.floats, !fullscreenCompact, !expanded, !peeking, !dragPlaceholder else { return 0 }
         if let notice { return noticeExpanded ? 0 : geometry.noticeShift(notice.wings(in: geometry)) }
-        return namedMusicWings.map { ($0.trailing - $0.leading) / 2 } ?? 0
+        let asymmetricWings = namedMusicWings ?? watchStripWings
+        return asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0
     }
 
     /// The open island around the Command Bar: the bar's width within the
