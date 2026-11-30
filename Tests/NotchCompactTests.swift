@@ -792,10 +792,7 @@ enum NotchCompactTests {
         page.service.showingSections = true
         let galleryShows = reading(.brightness) != nil
         page.service.showingSections = false
-        page.showsDetail = true
-        let detailShows = reading(.brightness) != nil
-        page.showsDetail = false
-        suite.expect(levelsQuiet && hiddenLevelShows && otherPageShows && galleryShows && detailShows,
+        suite.expect(levelsQuiet && hiddenLevelShows && otherPageShows && galleryShows,
                      "a level key leaves the home page's levels uncovered, since the level it moves is already on the page")
         // The row's brightness shows the display the keys last moved, so only
         // the way to set brightness up, with no slider, leaves the reading.

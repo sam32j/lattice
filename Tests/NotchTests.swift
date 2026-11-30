@@ -8,45 +8,8 @@ import SwiftUI
 
 enum NotchTests {
     private static func railContracts(_ suite: TestSuite) {
-        let domain = "io.github.sam32j.lattice.tests.notch-fan-only"
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        defer { defaults.removePersistentDomain(forName: domain) }
-        for feature in AppFeature.allCases { defaults.set(false, forKey: feature.availabilityKey) }
-        suite.expect(!NotchModule.system.isAvailable(in: defaults), "System stays unavailable without an installed monitor")
-        defaults.set(true, forKey: AppFeature.fanControl.availabilityKey)
-        suite.expect(NotchModule.system.isAvailable(in: defaults)
-                     && NotchSupport.systemCardCount(hasBattery: false, fans: 1, in: defaults) == 1,
-                     "fan control alone makes its containing System page reachable")
-        suite.expect(NotchModule.system.isAvailable(in: defaults)
-                     && NotchSupport.systemCardCount(hasBattery: false, fans: 0, in: defaults) == 0,
-                     "System remains reachable while waiting for the first fan sample")
-        defaults.set(false, forKey: AppFeature.fanControl.availabilityKey)
-        defaults.set(true, forKey: AppFeature.connectedDevices.availabilityKey)
-        defaults.set(false, forKey: DefaultsKey.menuBarConnectedDevices)
-        suite.expect(NotchModule.system.isAvailable(in: defaults)
-                     && NotchSupport.systemCardCount(hasBattery: false, in: defaults) == 1,
-                     "connected devices alone keeps its System page and card reachable with the menu bar widget off")
-        defaults.set(false, forKey: AppFeature.connectedDevices.availabilityKey)
-        suite.expect(!NotchModule.system.isAvailable(in: defaults)
-                     && NotchSupport.systemCardCount(hasBattery: false, in: defaults) == 0,
-                     "uninstalling connected devices removes its System page and card")
-
-        suite.expect(NotchLayout.systemRowRanges(count: 7, width: 504) == [0..<3, 3..<5, 5..<7],
-                     "seven System metrics fill balanced rows instead of leaving a nearly empty column")
-        suite.expect(NotchLayout.systemRowRanges(count: 7, width: 304) == [0..<2, 2..<4, 4..<6, 6..<7],
-                     "narrow System rows keep readable cards and a full-width last card")
-        for width: CGFloat in [20, 304, 424, 504, 744] {
-            for count in 0...9 {
-                let rows = NotchLayout.systemRowRanges(count: count, width: width)
-                suite.expect(rows.flatMap { Array($0) } == Array(0..<count),
-                             "System preserves every metric exactly once in reading order")
-                let capacity = NotchLayout.railCapacity(width: width, itemWidth: NotchLayout.systemCardWidth,
-                                                       spacing: NotchLayout.rowSpacing)
-                suite.expect(rows.allSatisfy { !$0.isEmpty && $0.count <= capacity },
-                             "System rows fit the available width for every combination of enabled metrics")
-            }
-        }
+        suite.expect(NotchModule(rawValue: "system") == nil && !NotchSupport.widgetModules.map(\.rawValue).contains("system"),
+                     "System Monitor is a standalone Hub utility and not a Dynamic Island widget module")
 
         suite.expect(NotchLayout.railCapacity(width: 424, itemWidth: 76, spacing: 8) == 5
                && NotchLayout.railCapacity(width: 304, itemWidth: 76, spacing: 8) == 3
@@ -2255,7 +2218,7 @@ enum NotchTests {
                      "feature-gated controls lead to the matching feature in the hub")
         suite.expect(NotchControlItem.music.setupRequirement == .page(.music, feature: nil)
                      && NotchControlItem.mixer.setupRequirement == .page(.mixer, feature: .mixer)
-                     && NotchControlItem.speedTest.setupRequirement == .page(.system, feature: .monitorNetwork),
+                     && NotchControlItem.speedTest.setupRequirement == .feature(.monitorNetwork),
                      "page-gated controls lead to their island section or the required feature")
         defaults.set("commandBar,commandBar,unknown,speedTest", forKey: DefaultsKey.notchControlOrder)
         defaults.set("volume,screenshot", forKey: DefaultsKey.notchHiddenControls)
@@ -2476,8 +2439,8 @@ enum NotchTests {
         suite.expect(!NotchSupport.routesSnippetsWindow(in: defaults), "hidden snippets keeps the floating panel available")
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
-        suite.expect(NotchSupport.modules(in: defaults) == [.system, .music, .controls, .mixer, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
-               "module order ignores unknown ids and duplicates, preserving newly added modules")
+        suite.expect(NotchSupport.modules(in: defaults) == [.music, .controls, .mixer, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
+               "module order ignores unknown and retired ids and duplicates, preserving newly added modules")
         suite.expect(NotchSupport.routesShelf(in: defaults) && NotchSupport.revealsShelfDrag(in: defaults),
                "the enabled notch replaces the file destination and reveals active drags")
         defaults.set(false, forKey: DefaultsKey.notchDragReveal)
@@ -2722,15 +2685,15 @@ enum NotchTests {
                 suite.expect((module == .timer ? content > 0 : content <= limit) && content > 0,
                        "every page stays inside its preset's strip: \(layout) \(module)")
             }
-            suite.expect(geometry.contentSize(for: geometry.expandedSize(module: .system, detail: true)).height == geometry.pageBudget
+            suite.expect(geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true)).height == geometry.pageBudget
                    && geometry.pageBudget >= geometry.contentBudget,
-                   "a metric detail gets a readable page even inside a short preset: \(layout)")
+                   "a detail gets a readable page even inside a short preset: \(layout)")
             let detail = { (height: CGFloat) in
-                geometry.contentSize(for: geometry.expandedSize(module: .system, detail: true,
+                geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true,
                                                                 detailHeight: height)).height
             }
             suite.expect(detail(140) == 144 && detail(900) == geometry.pageBudget,
-                   "a measured detail such as Fan Control fits its card within the page instead of a tall empty page: \(layout)")
+                   "a measured detail fits its card within the page instead of a tall empty page: \(layout)")
         }
         suite.expect(compact.contentBudget == NotchLayout.compactContentHeight && spacious.contentBudget == NotchLayout.spaciousContentHeight
                && compact.expanded.height < compact.expanded.width && spacious.expanded.height < spacious.expanded.width,

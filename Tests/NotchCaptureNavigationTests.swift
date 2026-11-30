@@ -30,13 +30,6 @@ enum NotchCaptureNavigationTests {
                      "manual capture previews are not protected from click-away without Pin")
         suite.expect(clickProtection.contains("captureContent != nil && !captureClosesOnCollapse"),
                      "timed screenshot confirmations survive focus handoffs and outside clicks until their own timeout")
-        let islandSource = (try? String(contentsOfFile:
-            "Sources/Lattice/UI/Notch/NotchView.swift", encoding: .utf8)) ?? ""
-        let scrollRule = islandSource.components(separatedBy: "private var scrollsVertically:")
-            .dropFirst().first?.components(separatedBy: "private var headerFeedback:").first ?? ""
-        suite.expect(!scrollRule.contains("service.selectedMetric != nil")
-                     && islandSource.contains("SystemNavigationState.shared.height(for:"),
-                     "metric details only scroll if measured content exceeds the Island")
         let service = NotchPresentationRefreshContract.Service()
         let id = UUID()
         service.selected = .captures

@@ -150,30 +150,6 @@ enum NotchMusicVisibilityTests {
         let reader = NotchMusicService.shared
         service.modules = NotchSupport.modules(in: defaults)
 
-        let devices = Service()
-        devices.modules = [.system]
-        devices.selected = .system
-        defaults.set(false, forKey: DefaultsKey.menuBarConnectedDevices)
-        for installed in [true, false] {
-            defaults.set(installed, forKey: AppFeature.connectedDevices.availabilityKey)
-            for expanded in [true, false] {
-                for showingSections in [true, false] {
-                    devices.expanded = expanded
-                    devices.showingSections = showingSections
-                    devices.syncVisibleConsumers()
-                    suite.expect(SystemMonitor.shared.detailNeeds.connectedDevices == (installed && expanded && !showingSections),
-                                 "USB sampling follows the visible System page and installed feature, independently of its widget")
-                }
-            }
-        }
-        defaults.set(true, forKey: AppFeature.connectedDevices.availabilityKey)
-        devices.expanded = true
-        devices.showingSections = false
-        devices.syncVisibleConsumers()
-        devices.releaseMonitor()
-        suite.expect(!SystemMonitor.shared.detailNeeds.connectedDevices,
-                     "releasing the island stops its connected device sampling demand")
-
         let persistentCapture = Service()
         var persistentCloseCount = 0
         persistentCapture.expanded = true
