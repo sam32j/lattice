@@ -26,68 +26,342 @@ struct NotchWatchSettingsControls: View {
     }
 }
 
-/// The page: what to watch and the rule, the live area and its reading.
+/// The page: full-bleed live viewport with floating HUD controls and a docked
+/// rule footer, keeping the island's top band clear.
 struct NotchWatchView: View {
     let size: CGSize
+    var isFloatingCapsule: Bool = false
     @ObservedObject private var watch = NotchWatchService.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchWatchEnabled) private var enabled = true
     @Environment(\.notchSettingsPreview) private var preview
-    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
+
+    private var isCompactWidth: Bool { size.width < 460 }
 
     var body: some View {
         Group {
             if !enabled || watch.target == nil || preview {
-                NotchWatchSetupView()
+                NotchWatchSetupView(isFloatingCapsule: isFloatingCapsule)
             } else {
                 VStack(alignment: .leading, spacing: NotchLayout.rowSpacing) {
-                    NotchWatchAreaCard()
-                        .frame(maxHeight: .infinity)
-                    NotchWatchRuleRow()
-                    footer
+                    NotchWatchViewport(isFloatingCapsule: isFloatingCapsule)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    NotchWatchFooter(isCompactWidth: isCompactWidth)
                 }
             }
         }
-        .notchBand(leading: {
-            if enabled, watch.target != nil, !preview {
-                watched
-            }
-        }, trailing: {
-            if enabled, watch.target != nil, !preview {
-                NotchIconButton(symbol: "viewfinder", title: text.chooseAgain) {
-                    NotchService.shared.perform { NotchWatchService.shared.chooseArea() }
-                }
-                NotchIconButton(symbol: "xmark", title: text.stop) { watch.stop() }
-            }
-        })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { if !preview { watch.pageVisible = true } }
         .onDisappear { if !preview { watch.pageVisible = false } }
     }
+}
 
-    /// The app's icon and name, then its window's title, which gives way in
-    /// the middle when the row is short.
-    private var watched: some View {
-        HStack(spacing: 6) {
-            if let icon = watch.target?.appIcon {
-                Image(nsImage: icon).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
-            } else {
-                Image(systemName: NotchModule.watch.symbol).foregroundStyle(NotchWatchStrip.tint)
+/// Full-bleed live preview card with floating top/bottom HUD overlays and a
+/// scrollable/pannable viewport at fill scale.
+private struct NotchWatchViewport: View {
+    let isFloatingCapsule: Bool
+    @ObservedObject private var watch = NotchWatchService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @State private var panOffset: CGSize = .zero
+    @State private var viewportSize: CGSize = .zero
+    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
+
+    private var lines: [String] { NotchWatchSupport.lines(in: watch.text) }
+
+    private var isFinished: Bool {
+        if case .finished = watch.state { return true }
+        return false
+    }
+
+    private var imageSize: CGSize {
+        guard let image = watch.preview else { return .zero }
+        return CGSize(width: CGFloat(image.width), height: CGFloat(image.height))
+    }
+
+    var body: some View {
+        ZStack {
+            previewSurface
+            NotchWatchPanOverlay(
+                allowsDragPan: !isFloatingCapsule,
+                movesWindowOnDrag: isFloatingCapsule,
+                hasImage: watch.preview != nil,
+                onPan: { delta in
+                    panOffset = clampedOffset(
+                        CGSize(width: panOffset.width + delta.width, height: panOffset.height + delta.height),
+                        imageSize: imageSize,
+                        viewportSize: viewportSize
+                    )
+                }
+            )
+            scrims
+            centerOverlay
+            VStack(spacing: 0) {
+                topHUD
+                Spacer(minLength: 0)
+                bottomHUD
             }
-            Group {
-                if let target = watch.target, let window = target.windowTitle, window != target.appName {
-                    Text("\(Text(target.appName).fontWeight(.semibold)) \(Text("· " + window).foregroundStyle(.secondary))")
-                } else {
-                    Text(watchedTitle).fontWeight(.semibold)
+            .padding(10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.45))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .onChange(of: watch.target) { _, _ in panOffset = .zero }
+    }
+
+    private var previewSurface: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                if let image = watch.preview {
+                    let displayed = fillDisplayedSize(
+                        imageSize: CGSize(width: CGFloat(image.width), height: CGFloat(image.height)),
+                        viewportSize: size
+                    )
+                    Image(decorative: image, scale: 2)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: displayed.width, height: displayed.height)
+                        .offset(panOffset)
+                        .opacity(watch.state == .hidden ? 0.35 : isFinished ? 0.55 : 1)
+                        .blur(radius: watch.state == .hidden ? 6 : isFinished ? 1.5 : 0)
                 }
             }
-            .lineLimit(1).truncationMode(.middle)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .onAppear { viewportSize = size }
+            .onChange(of: size) { _, next in
+                viewportSize = next
+                panOffset = clampedOffset(panOffset, imageSize: imageSize, viewportSize: next)
+            }
         }
-        .font(.system(size: 12))
-        .foregroundStyle(.white.opacity(0.85))
-        .help(watchedTitle)
+        .allowsHitTesting(false)
     }
+
+    private func fillDisplayedSize(imageSize: CGSize, viewportSize: CGSize) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0,
+              viewportSize.width > 0, viewportSize.height > 0 else { return viewportSize }
+        let ratio = max(viewportSize.width / imageSize.width, viewportSize.height / imageSize.height)
+        return CGSize(width: imageSize.width * ratio, height: imageSize.height * ratio)
+    }
+
+    private func clampedOffset(_ raw: CGSize, imageSize: CGSize, viewportSize: CGSize) -> CGSize {
+        let displayed = fillDisplayedSize(imageSize: imageSize, viewportSize: viewportSize)
+        let maxX = max(0, (displayed.width - viewportSize.width) / 2)
+        let maxY = max(0, (displayed.height - viewportSize.height) / 2)
+        return CGSize(
+            width: min(maxX, max(-maxX, raw.width)),
+            height: min(maxY, max(-maxY, raw.height))
+        )
+    }
+
+    private var scrims: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0.58), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 46)
+            Spacer(minLength: 0)
+            LinearGradient(colors: [.clear, .black.opacity(0.64)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 54)
+        }
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private var centerOverlay: some View {
+        if watch.state == .hidden {
+            VStack(spacing: 8) {
+                Label(watch.permissionMissing ? text.permissionHint : text.hidden,
+                      systemImage: watch.permissionMissing ? "lock" : "eye.slash")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .multilineTextAlignment(.center)
+                if watch.permissionMissing {
+                    NotchPillButton(title: text.allowAccess, prominent: true) {
+                        Permissions.shared.requestScreenRecording()
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: 320)
+            .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+            }
+        } else if watch.preview == nil && watch.state == .watching {
+            ProgressView()
+                .controlSize(.small)
+                .tint(.white.opacity(0.8))
+        }
+    }
+
+    private var topHUD: some View {
+        HStack(spacing: 8) {
+            NotchWatchIdentityPill()
+            Spacer(minLength: 6)
+            NotchWatchActionsPill(isFloatingCapsule: isFloatingCapsule)
+        }
+    }
+
+    @ViewBuilder private var bottomHUD: some View {
+        if case .finished(let outcome) = watch.state {
+            outcomeBanner(outcome)
+        } else {
+            HStack(spacing: 8) {
+                if lines.isEmpty {
+                    noTextPill
+                } else {
+                    headlineMenuPill
+                }
+                Spacer(minLength: 4)
+                if watch.alertsEnabled, watch.condition == .settles,
+                   watch.state == .watching, let elapsed = watch.settleElapsed {
+                    settlingPill(elapsed: elapsed)
+                }
+            }
+        }
+    }
+
+    private var headlineMenuPill: some View {
+        Menu {
+            Section(text.inIsland) {
+                menuChoice(text.automatic, selected: watch.headlineLine == nil) { watch.setHeadlineLine(nil) }
+                ForEach(Array(lines.prefix(12).enumerated()), id: \.offset) { index, line in
+                    menuChoice(line, selected: watch.headlineLine == index) { watch.setHeadlineLine(index) }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(watch.headline.isEmpty ? text.noText : watch.headline)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(.black.opacity(0.58), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 1) }
+        .help(text.inIsland)
+        .accessibilityLabel(text.inIsland)
+        .accessibilityValue(watch.headline)
+    }
+
+    private var noTextPill: some View {
+        Text(text.noText)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(.white.opacity(0.62))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(.black.opacity(0.48), in: Capsule())
+            .overlay { Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1) }
+    }
+
+    private func settlingPill(elapsed: TimeInterval) -> some View {
+        let total = NotchWatchTracker.settleInterval
+        let fraction = max(0, min(1, elapsed / total))
+        return HStack(spacing: 6) {
+            Image(systemName: "pause.circle.fill")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.orange)
+            Text(text.still(Int(elapsed.rounded()), Int(total)))
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.18))
+                Capsule().fill(Color.orange).frame(width: 34 * fraction)
+            }
+            .frame(width: 34, height: 3.5)
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(.black.opacity(0.58), in: Capsule())
+        .overlay { Capsule().strokeBorder(.orange.opacity(0.32), lineWidth: 1) }
+        .help(text.settlesHint)
+    }
+
+    private func outcomeBanner(_ outcome: NotchWatchOutcome) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                outcomeLabel(outcome)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 8)
+                outcomeActions
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                outcomeLabel(outcome)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    outcomeActions
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder((outcome == .closed ? Color.white : Color.green).opacity(0.24), lineWidth: 1)
+        }
+    }
+
+    private func outcomeLabel(_ outcome: NotchWatchOutcome) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: outcome == .closed ? "xmark.circle.fill" : "checkmark.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(outcome == .closed ? Color.white.opacity(0.55) : Color.green)
+            Text(text.outcome(outcome))
+                .font(.system(size: 12.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.95))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var outcomeActions: some View {
+        if watch.canWatchAgain {
+            NotchPillButton(title: text.watchAgain, prominent: true) { watch.watchAgain() }
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        NotchPillButton(title: text.chooseAgain, prominent: !watch.canWatchAgain) {
+            if isFloatingCapsule {
+                NotchWatchService.shared.chooseAreaFromFloatingCapsule()
+            } else {
+                NotchService.shared.perform { NotchWatchService.shared.chooseAreaFromIsland() }
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func menuChoice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if selected { Label(title, systemImage: "checkmark") } else { Text(title) }
+        }
+    }
+}
+
+/// Top-left HUD pill: breathing live indicator + watched app icon/name/title.
+private struct NotchWatchIdentityPill: View {
+    @ObservedObject private var watch = NotchWatchService.shared
+    @ObservedObject private var l10n = L10n.shared
+    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
 
     private var watchedTitle: String {
         guard let target = watch.target else { return text.title }
@@ -95,116 +369,158 @@ struct NotchWatchView: View {
         return "\(target.appName) · \(title)"
     }
 
-    @ViewBuilder private var footer: some View {
-        if case .finished = watch.state {
-            HStack(spacing: 8) {
-                if watch.canWatchAgain {
-                    NotchPillButton(title: text.watchAgain, prominent: true) { watch.watchAgain() }
-                }
-                NotchPillButton(title: text.chooseAgain, prominent: !watch.canWatchAgain) {
-                    NotchService.shared.perform { NotchWatchService.shared.chooseArea() }
-                }
-                Spacer(minLength: 0)
+    private var dotMode: NotchWatchLiveDot.Mode {
+        switch watch.state {
+        case .watching:
+            if watch.alertsEnabled, watch.condition == .settles, watch.settleElapsed != nil {
+                return .settling
             }
-        } else if let started = watch.startedAt {
-            Text(text.since(started.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
-                .locale(l10n.language.formattingLocale()))))
-                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-        }
-    }
-}
-
-/// The live area with its reading below it, and what happened once the
-/// watch ended.
-private struct NotchWatchAreaCard: View {
-    @ObservedObject private var watch = NotchWatchService.shared
-    @ObservedObject private var l10n = L10n.shared
-    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
-
-    private var lines: [String] { NotchWatchSupport.lines(in: watch.text) }
-
-    /// What the island shows, picked automatically or chosen line by line
-    /// when the automatic pick lands on the wrong words.
-    private var headlineMenu: some View {
-        Menu {
-            Section(text.inIsland) {
-                choice(text.automatic, selected: watch.headlineLine == nil) { watch.setHeadlineLine(nil) }
-                ForEach(Array(lines.prefix(12).enumerated()), id: \.offset) { index, line in
-                    choice(line, selected: watch.headlineLine == index) { watch.setHeadlineLine(index) }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(watch.headline.isEmpty ? text.noText : watch.headline)
-                    .monospacedDigit().lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .font(.system(size: 15, weight: .semibold))
-        .fixedSize()
-        .help(text.inIsland)
-        .accessibilityLabel(text.inIsland)
-        .accessibilityValue(watch.headline)
-    }
-
-    private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            if selected { Label(title, systemImage: "checkmark") } else { Text(title) }
+            return .live
+        case .hidden, .idle:
+            return .muted
+        case .finished(let outcome):
+            return outcome == .closed ? .muted : .completed
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                if let image = watch.preview {
-                    Image(decorative: image, scale: 2)
-                        .resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .opacity(watch.state == .hidden ? 0.35 : 1)
+        HStack(spacing: 6) {
+            NotchWatchLiveDot(mode: dotMode)
+            if let icon = watch.target?.appIcon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 14, height: 14)
+                    .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: NotchModule.watch.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            Group {
+                if let target = watch.target, let window = target.windowTitle, window != target.appName {
+                    Text("\(Text(target.appName).fontWeight(.semibold).foregroundStyle(.white.opacity(0.95))) \(Text("· " + window).foregroundStyle(.white.opacity(0.58)))")
                 } else {
-                    ProgressView().controlSize(.small)
-                }
-                if watch.state == .hidden {
-                    Label(watch.permissionMissing ? text.permissionHint : text.hidden,
-                          systemImage: watch.permissionMissing ? "lock" : "eye.slash")
-                        .font(.caption).multilineTextAlignment(.center)
-                        .padding(8)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Text(watchedTitle)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white.opacity(0.95))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if case .finished(let outcome) = watch.state {
-                    Image(systemName: outcome == .closed ? "xmark.circle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(outcome == .closed ? Color.secondary : Color.green)
-                    Text(text.outcome(outcome)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                } else if lines.isEmpty {
-                    Text(text.noText).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
-                } else {
-                    headlineMenu
-                }
-                Spacer(minLength: 0)
-            }
-            let full = watch.text.replacingOccurrences(of: "\n", with: " ")
-            if !full.isEmpty, full != watch.headline {
-                Text(full).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    .textSelection(.enabled)
-            }
+            .font(.system(size: 11.5))
+            .lineLimit(1)
+            .truncationMode(.middle)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 9)
+        .frame(height: 26)
+        .background(.black.opacity(0.58), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+        .help(watchedTitle)
     }
 }
 
-/// When to speak up. A word or a number applies once Return is pressed or
-/// the field is left, so typing never ends the watch halfway. After a watch
-/// ends the rule can still change, for the next Watch Again.
-private struct NotchWatchRuleRow: View {
+/// Smooth breathing red live indicator dot (no expanding beacon ring).
+private struct NotchWatchLiveDot: View {
+    enum Mode: Equatable {
+        case live
+        case settling
+        case completed
+        case muted
+    }
+
+    let mode: Mode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathing = false
+
+    private var color: Color {
+        switch mode {
+        case .live: return Color(nsColor: .systemRed)
+        case .settling: return .orange
+        case .completed: return .green
+        case .muted: return .white.opacity(0.42)
+        }
+    }
+
+    private var shouldBreathe: Bool {
+        !reduceMotion && (mode == .live || mode == .settling)
+    }
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .scaleEffect(shouldBreathe && breathing ? 0.84 : 1.0)
+            .opacity(shouldBreathe && breathing ? 0.36 : 1.0)
+            .animation(
+                shouldBreathe ? .easeInOut(duration: 1.45).repeatForever(autoreverses: true) : .default,
+                value: breathing
+            )
+            .onAppear { updateBreathing() }
+            .onChange(of: mode) { updateBreathing() }
+            .onChange(of: reduceMotion) { updateBreathing() }
+            .accessibilityHidden(true)
+    }
+
+    private func updateBreathing() {
+        breathing = shouldBreathe
+    }
+}
+
+/// Top-right HUD pill: Reselect Area and Stop Watching only.
+private struct NotchWatchActionsPill: View {
+    let isFloatingCapsule: Bool
+    @ObservedObject private var watch = NotchWatchService.shared
+    @ObservedObject private var l10n = L10n.shared
+    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            NotchWatchHUDButton(symbol: "viewfinder", title: text.chooseAgain) {
+                if isFloatingCapsule {
+                    NotchWatchService.shared.chooseAreaFromFloatingCapsule()
+                } else {
+                    NotchService.shared.perform { NotchWatchService.shared.chooseAreaFromIsland() }
+                }
+            }
+            Rectangle()
+                .fill(.white.opacity(0.14))
+                .frame(width: 1, height: 13)
+            NotchWatchHUDButton(symbol: "xmark", title: text.stop) {
+                watch.stop()
+            }
+        }
+        .padding(.horizontal, 2)
+        .frame(height: 26)
+        .background(.black.opacity(0.58), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+    }
+}
+
+private struct NotchWatchHUDButton: View {
+    let symbol: String
+    let title: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(hovered ? 1 : 0.82))
+                .frame(width: 26, height: 22)
+                .background(hovered ? .white.opacity(0.14) : .clear, in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
+/// Docked footer below the viewport: bell toggle grouped directly with the
+/// alert condition (which hides when alerts are off), plus a quiet timestamp.
+private struct NotchWatchFooter: View {
+    let isCompactWidth: Bool
     @ObservedObject private var watch = NotchWatchService.shared
     @ObservedObject private var l10n = L10n.shared
     @State private var draftText = ""
@@ -212,68 +528,167 @@ private struct NotchWatchRuleRow: View {
     @FocusState private var focused: Bool
     private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
 
+    private var showsInputField: Bool {
+        watch.alertsEnabled && (watch.condition == .contains || watch.condition == .reaches)
+    }
+
+    private var isFinished: Bool {
+        if case .finished = watch.state { return true }
+        return false
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(text.tellMe).font(.caption).foregroundStyle(.secondary)
-                Menu {
-                    ForEach(NotchWatchCondition.allCases) { condition in
-                        Button { watch.setCondition(condition) } label: {
-                            Label(text.condition(condition), systemImage: condition.symbol)
-                        }
-                    }
-                } label: {
-                    Label(text.condition(watch.condition), systemImage: watch.condition.symbol)
-                }
-                .menuStyle(.borderlessButton)
-                .controlSize(.small)
-                .font(.system(size: 12, weight: .medium))
-                .fixedSize()
-                if watch.condition == .contains || watch.condition == .reaches {
-                    field
-                }
-                Spacer(minLength: 0)
-            }
-            if watch.condition == .settles {
-                Text(text.settlesHint).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+        HStack(spacing: 6) {
+            alertGroup
+            Spacer(minLength: 4)
+            if isFinished, let finished = watch.finishedAt {
+                Text(text.finishedAt(finished.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
+                    .locale(l10n.language.formattingLocale()))))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+            } else if !isFinished, let started = watch.startedAt {
+                Text(text.since(started.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
+                    .locale(l10n.language.formattingLocale()))))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .layoutPriority(-1)
             }
         }
-        .onAppear {
-            draftText = watch.matchText
-            draftNumber = watch.matchNumber.map {
-                NotchWatchSupport.formatted($0, locale: l10n.language.formattingLocale())
-            } ?? ""
+        .frame(height: 26)
+        .onAppear { syncDrafts() }
+        .onChange(of: watch.condition) { syncDrafts() }
+    }
+
+    @ViewBuilder private var alertGroup: some View {
+        if watch.alertsEnabled {
+            HStack(spacing: 6) {
+                bellButton(active: true)
+                conditionMenu
+                if showsInputField {
+                    inputField
+                } else if watch.condition == .settles {
+                    Text(text.settlesShort)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.62))
+                        .padding(.horizontal, 7)
+                        .frame(height: 22)
+                        .background(.white.opacity(0.08), in: Capsule())
+                        .help(text.settlesHint)
+                }
+            }
+        } else {
+            bellButton(active: false)
         }
     }
 
-    private var field: some View {
+    private func bellButton(active: Bool) -> some View {
+        Button {
+            watch.setAlertsEnabled(!watch.alertsEnabled)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: active ? "bell.fill" : "bell.slash")
+                    .font(.system(size: 11, weight: .semibold))
+                if !active {
+                    Text(text.alertsOff)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(.white.opacity(active ? 0.92 : 0.56))
+            .padding(.horizontal, active ? 8 : 10)
+            .frame(height: 24)
+            .background(.white.opacity(active ? 0.14 : 0.07), in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(.white.opacity(active ? 0.16 : 0.08), lineWidth: 1)
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(active ? text.alertsOn : text.alertsOff)
+        .accessibilityLabel(text.toggleAlerts)
+        .accessibilityValue(active ? text.alertsOn : text.alertsOff)
+    }
+
+    private var conditionMenu: some View {
+        let useCompactLabel = isCompactWidth && showsInputField
+        return Menu {
+            ForEach(NotchWatchCondition.allCases) { condition in
+                Button { watch.setCondition(condition) } label: {
+                    if watch.condition == condition {
+                        Label(text.condition(condition), systemImage: "checkmark")
+                    } else {
+                        Label(text.condition(condition), systemImage: condition.symbol)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: watch.condition.symbol)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+                Text(text.condition(watch.condition, compact: useCompactLabel))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(.white.opacity(0.09), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .help(text.condition(watch.condition))
+    }
+
+    private var inputField: some View {
         let number = watch.condition == .reaches
         return TextField(number ? text.numberPlaceholder : text.textPlaceholder,
                          text: number ? $draftNumber : $draftText)
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .font(.system(size: 11.5))
             .focused($focused)
             .onSubmit(apply)
             .onChange(of: focused) { _, isFocused in if !isFocused { apply() } }
             .padding(.horizontal, 8)
             .frame(height: 24)
-            .frame(maxWidth: 180)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .frame(minWidth: 72, maxWidth: isCompactWidth ? 118 : 156)
+            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(.white.opacity(focused ? 0.34 : 0), lineWidth: 1)
+                    .strokeBorder(.white.opacity(focused ? 0.36 : 0.1), lineWidth: 1)
             }
             .accessibilityLabel(text.condition(watch.condition))
     }
 
+    private func syncDrafts() {
+        draftText = watch.matchText
+        draftNumber = watch.matchNumber.map {
+            NotchWatchSupport.formatted($0, locale: l10n.language.formattingLocale())
+        } ?? ""
+    }
+
     private func apply() {
-        if watch.condition == .reaches { watch.setMatchNumber(draftNumber) } else { watch.setMatchText(draftText) }
+        if watch.condition == .reaches {
+            watch.setMatchNumber(draftNumber)
+        } else {
+            watch.setMatchText(draftText)
+        }
     }
 }
 
 /// Before anything is watched: what the page does, and the one step that
 /// starts it, in the same voice as the island's other empty pages.
 private struct NotchWatchSetupView: View {
+    var isFloatingCapsule: Bool = false
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchWatchEnabled) private var enabled = true
@@ -333,8 +748,80 @@ private struct NotchWatchSetupView: View {
             }
         } else {
             NotchPillButton(title: text.choose, prominent: true) {
-                NotchService.shared.perform { NotchWatchService.shared.chooseArea() }
+                if isFloatingCapsule {
+                    NotchWatchService.shared.chooseAreaFromFloatingCapsule()
+                } else {
+                    NotchService.shared.perform { NotchWatchService.shared.chooseAreaFromIsland() }
+                }
             }
+        }
+    }
+}
+
+/// AppKit pan/scroll surface inside the Screen Watcher viewport. Supports
+/// two-finger trackpad panning in both Dynamic Island and the floating capsule,
+/// drag-to-pan in Dynamic Island, and drag-to-move-window in the floating capsule.
+private struct NotchWatchPanOverlay: NSViewRepresentable {
+    let allowsDragPan: Bool
+    let movesWindowOnDrag: Bool
+    let hasImage: Bool
+    let onPan: (CGSize) -> Void
+
+    func makeNSView(context: Context) -> NotchWatchPanNSView {
+        let view = NotchWatchPanNSView()
+        updateNSView(view, context: context)
+        return view
+    }
+
+    func updateNSView(_ view: NotchWatchPanNSView, context: Context) {
+        view.allowsDragPan = allowsDragPan
+        view.movesWindowOnDrag = movesWindowOnDrag
+        view.hasImage = hasImage
+        view.onPan = onPan
+    }
+}
+
+private final class NotchWatchPanNSView: NSView {
+    var allowsDragPan = true
+    var movesWindowOnDrag = false
+    var hasImage = false
+    var onPan: ((CGSize) -> Void)?
+    private var lastDragLocation: CGPoint?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        if movesWindowOnDrag {
+            window?.performDrag(with: event)
+            return
+        }
+        guard allowsDragPan, hasImage else { super.mouseDown(with: event); return }
+        lastDragLocation = convert(event.locationInWindow, from: nil)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard allowsDragPan, hasImage else { super.mouseDragged(with: event); return }
+        let current = convert(event.locationInWindow, from: nil)
+        if let last = lastDragLocation {
+            let dx = current.x - last.x
+            let dy = -(current.y - last.y)
+            onPan?(CGSize(width: dx, height: dy))
+        }
+        lastDragLocation = current
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        lastDragLocation = nil
+        super.mouseUp(with: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard hasImage else { super.scrollWheel(with: event); return }
+        let factor: CGFloat = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
+        let dx = event.scrollingDeltaX * factor
+        let dy = event.scrollingDeltaY * factor
+        if dx != 0 || dy != 0 {
+            onPan?(CGSize(width: dx, height: dy))
         }
     }
 }
@@ -387,9 +874,9 @@ private struct NotchWatchEyeBridge: NSViewRepresentable {
 /// The eye at the left end and what the area reads at the right, each
 /// anchored to its own edge so the silhouette's curve decides the margin.
 struct NotchWatchStrip: View {
-    static let tint = Color.purple
+    static let tint = Color.blue
     /// Softer than the reading, so the mark does not outshine it.
-    static let eyeTint = NSColor.systemPurple.withAlphaComponent(0.75)
+    static let eyeTint = NSColor.systemBlue.withAlphaComponent(0.75)
 
     @ObservedObject var service: NotchService
     /// Where the island draws it: its own strip as of the last update, or
