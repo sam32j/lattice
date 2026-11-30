@@ -325,6 +325,13 @@ enum DefaultsKey {
     static let menuBarMemoryStyle = "menuBarMemoryStyle"   // dot | percent | both
     static let menuBarDiskStyle = "menuBarDiskStyle"       // percent | free | used
     static let monitorInterval = "monitorIntervalSeconds"  // sampling cadence: 1/2/5
+    // Quick Status — separate compact menu bar icon & accordion control panel.
+    static let quickStatusEnabled = "quickStatusEnabled"
+    static let quickStatusMiddleSource = "quickStatusMiddleSource"
+    static let quickStatusPrioritizeNetworkErrors = "quickStatusPrioritizeNetworkErrors"
+    static let quickStatusVolumeStyle = "quickStatusVolumeStyle"
+    static let quickStatusControlsLowPowerMode = "quickStatusControlsLowPowerMode"
+    static let quickStatusShowsChargerInputPower = "quickStatusShowsChargerInputPower"
     // The modules that were on when the System Monitor switch turned them all
     // off, so turning it back on restores the same set.
     static let monitorModulesBeforeOff = "monitorModulesBeforeOff"
@@ -1279,6 +1286,12 @@ enum Defaults {
         // The panel shows every monitoring block by default; users hide what
         // they don't want.
         DefaultsKey.monitorInterval: 2,
+        DefaultsKey.quickStatusEnabled: false,
+        DefaultsKey.quickStatusMiddleSource: "bluetoothDevice",
+        DefaultsKey.quickStatusPrioritizeNetworkErrors: true,
+        DefaultsKey.quickStatusVolumeStyle: "arc",
+        DefaultsKey.quickStatusControlsLowPowerMode: true,
+        DefaultsKey.quickStatusShowsChargerInputPower: true,
         DefaultsKey.menuBarCPUTemperature: false,
         DefaultsKey.menuBarGPUTemperature: false,
         DefaultsKey.menuBarBatteryTemperature: false,

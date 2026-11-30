@@ -53,6 +53,13 @@ struct MonitorSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 SettingsCard {
+                    let qs = FeatureStrings.quickStatus(l10n.language)
+                    MonitorSubpageRow(symbol: "circle.dashed.inset.filled", title: qs.title,
+                                      caption: qs.rootCaption) {
+                        SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
+                    }
+                }
+                SettingsCard {
                     MonitorSubpageRow(symbol: "menubar.rectangle", title: strings.menuBarTitle,
                                       caption: strings.menuBarCaption) {
                         SettingsRouter.shared.request(FeatureSettingsDestination(.monitorMenuBar))

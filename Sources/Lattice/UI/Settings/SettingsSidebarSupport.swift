@@ -93,7 +93,7 @@ enum SettingsSidebarSupport {
            items.contains(where: { $0.id == .page(.windowLayout) }) {
             return .page(.windowLayout)
         }
-        if destination.page == .monitorMenuBar,
+        if destination.page == .monitorMenuBar || destination.page == .monitorQuickStatus,
            items.contains(where: { $0.id == .page(.monitor) }) {
             return .page(.monitor)
         }

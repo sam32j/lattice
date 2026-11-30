@@ -1,0 +1,1451 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Samuel Ji
+
+import AppKit
+import AudioToolbox
+import CoreAudio
+import CoreBluetooth
+import CoreWLAN
+import Foundation
+import IOBluetooth
+import IOKit
+import IOKit.ps
+import Network
+import os
+
+// MARK: - Dynamic PowerUI Charge-to-Full Bridge
+
+/// Dynamically loads Apple's PowerUI smart-charging client on macOS 26.4+ Apple Silicon
+/// without static private framework linkage. Never runs on unsupported OS/hardware.
+enum QuickStatusPowerUIBridge {
+    private static var loaded = false
+    private static var clientClass: AnyClass?
+
+    private static func ensureLoaded() -> AnyClass? {
+        if loaded { return clientClass }
+        loaded = true
+        #if arch(arm64)
+        let paths = [
+            "/System/Library/PrivateFrameworks/PowerUI.framework/PowerUI",
+            "/System/Library/PrivateFrameworks/PowerUI.framework/Versions/A/PowerUI",
+        ]
+        for path in paths {
+            if dlopen(path, RTLD_LAZY) != nil,
+               let cls = NSClassFromString("PowerUISmartChargeClient") {
+                clientClass = cls
+                return cls
+            }
+        }
+        #endif
+        return nil
+    }
+
+    private static func makeClient() -> NSObject? {
+        guard let cls = ensureLoaded() else { return nil }
+        let sel = NSSelectorFromString("initWithClientName:")
+        guard let alloc = (cls as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
+              alloc.responds(to: sel),
+              let result = alloc.perform(sel, with: "io.github.sam32j.lattice.quickstatus")?.takeUnretainedValue() as? NSObject else {
+            return nil
+        }
+        return result
+    }
+
+    static func canOverrideChargeHold(battery: QuickStatusBatteryState) -> Bool {
+        guard battery.isPresent, battery.isConnectedToPower, !battery.isCharging, !battery.isCharged,
+              battery.percentage < 100 else {
+            return false
+        }
+        return ensureLoaded() != nil
+    }
+
+    @discardableResult
+    static func triggerChargeToFullNow() -> Bool {
+        guard let client = makeClient() else { return false }
+        let mclSel = NSSelectorFromString("temporarilyDisableMCL:")
+        let obcSel = NSSelectorFromString("temporarilyEnableCharging:")
+        typealias Fn = @convention(c) (AnyObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?) -> ObjCBool
+
+        if client.responds(to: mclSel) {
+            let fn = unsafeBitCast(client.method(for: mclSel), to: Fn.self)
+            var err: NSError?
+            if fn(client, mclSel, &err).boolValue { return true }
+        }
+        if client.responds(to: obcSel) {
+            let fn = unsafeBitCast(client.method(for: obcSel), to: Fn.self)
+            var err: NSError?
+            if fn(client, obcSel, &err).boolValue { return true }
+        }
+        return false
+    }
+}
+
+// MARK: - Battery Monitor (Event-Driven)
+
+final class QuickStatusBatteryMonitor {
+    var onChange: ((QuickStatusBatteryState) -> Void)?
+    private var runLoopSource: CFRunLoopSource?
+    private var powerModeObserver: NSObjectProtocol?
+
+    func start() {
+        stop()
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        if let source = IOPSNotificationCreateRunLoopSource({ ctx in
+            guard let ctx else { return }
+            let monitor = Unmanaged<QuickStatusBatteryMonitor>.fromOpaque(ctx).takeUnretainedValue()
+            DispatchQueue.main.async { monitor.publishCurrent() }
+        }, context)?.takeRetainedValue() {
+            runLoopSource = source
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        powerModeObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name.NSProcessInfoPowerStateDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.publishCurrent()
+        }
+        publishCurrent()
+    }
+
+    func stop() {
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            runLoopSource = nil
+        }
+        if let obs = powerModeObserver {
+            NotificationCenter.default.removeObserver(obs)
+            powerModeObserver = nil
+        }
+    }
+
+    func publishCurrent() {
+        onChange?(Self.readCurrent())
+    }
+
+    static func readCurrent() -> QuickStatusBatteryState {
+        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else {
+            return QuickStatusBatteryState(
+                percentage: 100, isPresent: false, isCharging: false, isCharged: true,
+                isConnectedToPower: true, isLowPowerMode: lowPower
+            )
+        }
+
+        let adapterWatts: Int? = {
+            guard let details = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any],
+                  let watts = details[kIOPSPowerAdapterWattsKey] as? Int, watts > 0 else {
+                return nil
+            }
+            return watts
+        }()
+
+        for ps in list {
+            guard let desc = IOPSGetPowerSourceDescription(blob, ps)?.takeUnretainedValue() as? [String: Any],
+                  (desc[kIOPSTypeKey] as? String) == kIOPSInternalBatteryType else {
+                continue
+            }
+            let isPresent = (desc[kIOPSIsPresentKey] as? Bool) ?? true
+            let current = (desc[kIOPSCurrentCapacityKey] as? Int) ?? 100
+            let maxCap = max(1, (desc[kIOPSMaxCapacityKey] as? Int) ?? 100)
+            let pct = min(100, max(0, Int((Double(current) / Double(maxCap) * 100.0).rounded())))
+            let isCharging = (desc[kIOPSIsChargingKey] as? Bool) ?? false
+            let isCharged = (desc[kIOPSIsChargedKey] as? Bool) ?? false
+            let powerSource = desc[kIOPSPowerSourceStateKey] as? String
+            let isConnected = (powerSource == kIOPSACPowerValue)
+            let rawToFull = desc[kIOPSTimeToFullChargeKey] as? Int
+            let rawToEmpty = desc[kIOPSTimeToEmptyKey] as? Int
+            let timeToFull = (rawToFull ?? -1) > 0 ? rawToFull : nil
+            let timeToEmpty = (rawToEmpty ?? -1) > 0 ? rawToEmpty : nil
+            let isHeld = isConnected && !isCharging && !isCharged && pct < 100
+
+            var state = QuickStatusBatteryState(
+                percentage: pct,
+                isPresent: isPresent,
+                isCharging: isCharging,
+                isCharged: isCharged,
+                isConnectedToPower: isConnected,
+                isLowPowerMode: lowPower,
+                timeToFullMinutes: timeToFull,
+                timeToEmptyMinutes: timeToEmpty,
+                adapterWatts: isConnected ? adapterWatts : nil,
+                isHeldAtChargeLimit: isHeld,
+                chargeLimitPercent: isHeld ? pct : nil,
+                canChargeToFullNow: false
+            )
+            state.canChargeToFullNow = QuickStatusPowerUIBridge.canOverrideChargeHold(battery: state)
+            return state
+        }
+
+        return QuickStatusBatteryState(
+            percentage: 100, isPresent: false, isCharging: false, isCharged: true,
+            isConnectedToPower: true, isLowPowerMode: lowPower, adapterWatts: adapterWatts
+        )
+    }
+
+}
+
+// MARK: - Smooth Linear Volume & Bluetooth Audio Output Monitor (Event-Driven)
+
+final class QuickStatusVolumeMonitor {
+    var onChange: ((QuickStatusVolumeState) -> Void)?
+    private var observedDeviceID: AudioDeviceID = kAudioObjectUnknown
+    private var defaultDeviceListener: AudioObjectPropertyListenerBlock?
+    private var volumeListener: AudioObjectPropertyListenerBlock?
+    private var muteListener: AudioObjectPropertyListenerBlock?
+    private var lastPublished: QuickStatusVolumeState?
+    private let listenerQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.audio", qos: .userInteractive)
+
+    /// All listener bookkeeping (`observedDeviceID` and the blocks) lives on
+    /// `listenerQueue`, the same queue Core Audio calls the blocks on, so a
+    /// device switch can never race a start/stop from the main thread.
+    func start() {
+        listenerQueue.sync { startOnQueue() }
+    }
+
+    func stop() {
+        listenerQueue.sync { stopOnQueue() }
+    }
+
+    private func startOnQueue() {
+        stopOnQueue()
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            self?.rebindOutputDevice()
+        }
+        defaultDeviceListener = block
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, listenerQueue, block)
+        rebindOutputDevice()
+    }
+
+    private func stopOnQueue() {
+        unbindOutputDevice()
+        if let block = defaultDeviceListener {
+            var addr = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, listenerQueue, block)
+            defaultDeviceListener = nil
+        }
+    }
+
+    func publishCurrent() {
+        listenerQueue.async { [weak self] in
+            guard let self else { return }
+            self.lastPublished = nil
+            self.publishOnQueue()
+        }
+    }
+
+    private func rebindOutputDevice() {
+        unbindOutputDevice()
+        let deviceID = Self.defaultOutputDeviceID()
+        observedDeviceID = deviceID
+        if deviceID != kAudioObjectUnknown {
+            let volBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+                self?.publishOnQueue()
+            }
+            volumeListener = volBlock
+            var volAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(deviceID, &volAddr, listenerQueue, volBlock)
+
+            var scalarAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyVolumeScalar,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(deviceID, &scalarAddr, listenerQueue, volBlock)
+
+            let mBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+                self?.publishOnQueue()
+            }
+            muteListener = mBlock
+            var muteAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyMute,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(deviceID, &muteAddr, listenerQueue, mBlock)
+        }
+        lastPublished = nil
+        publishOnQueue()
+    }
+
+    /// Reads the device on `listenerQueue` and forwards only real changes, so a
+    /// volume key held down (dozens of property callbacks a second) never floods
+    /// the main thread with identical states.
+    private func publishOnQueue() {
+        let state = Self.readState(for: observedDeviceID)
+        guard state != lastPublished else { return }
+        lastPublished = state
+        DispatchQueue.main.async { [weak self] in self?.onChange?(state) }
+    }
+
+    private func unbindOutputDevice() {
+        let deviceID = observedDeviceID
+        guard deviceID != kAudioObjectUnknown else { return }
+        if let block = volumeListener {
+            var volAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(deviceID, &volAddr, listenerQueue, block)
+            var scalarAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyVolumeScalar,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(deviceID, &scalarAddr, listenerQueue, block)
+            volumeListener = nil
+        }
+        if let block = muteListener {
+            var muteAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyMute,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(deviceID, &muteAddr, listenerQueue, block)
+            muteListener = nil
+        }
+        observedDeviceID = kAudioObjectUnknown
+    }
+
+    private static func defaultOutputDeviceID() -> AudioDeviceID {
+        var deviceID = kAudioObjectUnknown
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &deviceID)
+        return deviceID
+    }
+
+    private static func readState(for deviceID: AudioDeviceID) -> QuickStatusVolumeState {
+        guard deviceID != kAudioObjectUnknown else {
+            return QuickStatusVolumeState(scalar: nil, isMuted: false)
+        }
+        var scalar: Double?
+        var fVal: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        var volAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        if AudioObjectHasProperty(deviceID, &volAddr),
+           AudioObjectGetPropertyData(deviceID, &volAddr, 0, nil, &size, &fVal) == noErr {
+            scalar = Double(min(1, max(0, fVal)))
+        } else {
+            var scalarAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyVolumeScalar,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            if AudioObjectHasProperty(deviceID, &scalarAddr),
+               AudioObjectGetPropertyData(deviceID, &scalarAddr, 0, nil, &size, &fVal) == noErr {
+                scalar = Double(min(1, max(0, fVal)))
+            }
+        }
+
+        var isMuted = false
+        var muteVal: UInt32 = 0
+        var muteSize = UInt32(MemoryLayout<UInt32>.size)
+        var muteAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyMute,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        if AudioObjectHasProperty(deviceID, &muteAddr),
+           AudioObjectGetPropertyData(deviceID, &muteAddr, 0, nil, &muteSize, &muteVal) == noErr {
+            isMuted = muteVal != 0
+        }
+
+        var nameRef: CFString?
+        var nameSize = UInt32(MemoryLayout<CFString?>.size)
+        var nameAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioObjectPropertyName,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let deviceName: String? = withUnsafeMutablePointer(to: &nameRef) { ptr in
+            if AudioObjectGetPropertyData(deviceID, &nameAddr, 0, nil, &nameSize, ptr) == noErr,
+               let str = ptr.pointee {
+                return str as String
+            }
+            return nil
+        }
+
+        var transport: UInt32 = 0
+        var tSize = UInt32(MemoryLayout<UInt32>.size)
+        var tAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let isBT: Bool
+        if AudioObjectGetPropertyData(deviceID, &tAddr, 0, nil, &tSize, &transport) == noErr {
+            isBT = transport == kAudioDeviceTransportTypeBluetooth
+                || transport == kAudioDeviceTransportTypeBluetoothLE
+        } else {
+            isBT = false
+        }
+
+        let symbol = isBT ? Self.bluetoothAudioSymbol(for: deviceName ?? "") : nil
+        return QuickStatusVolumeState(
+            scalar: scalar,
+            isMuted: isMuted,
+            deviceName: deviceName,
+            isBluetoothAudioOutput: isBT,
+            activeBluetoothSymbol: symbol
+        )
+    }
+
+    static func bluetoothAudioSymbol(for name: String) -> String {
+        let lower = name.lowercased()
+        if lower.contains("airpods max") { return "airpodsmax" }
+        if lower.contains("airpods pro") { return "airpods.pro" }
+        if lower.contains("airpods") { return "airpods" }
+        if lower.contains("beats") { return "beats.headphones" }
+        if lower.contains("homepod") { return "homepod" }
+        if lower.contains("speaker") || lower.contains("jbl") || lower.contains("bose") || lower.contains("sonos") {
+            return "hifispeaker"
+        }
+        return "headphones"
+    }
+}
+
+// MARK: - Wi-Fi & Network Monitor (Event-Driven + On-Demand Scan)
+
+final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
+    var onChange: ((QuickStatusWiFiState, QuickStatusConnectionKind) -> Void)?
+    /// `NWPathMonitor` cannot be restarted once cancelled, so each `start()`
+    /// gets a fresh one.
+    private var pathMonitor: NWPathMonitor?
+    private let monitorQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.network", qos: .utility)
+    /// Scans block for seconds; they get their own queue so a scan never stalls
+    /// path updates or state reads.
+    private let scanQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.wifi-scan", qos: .utility)
+    private let wifiClient = CWWiFiClient.shared()
+    private var lastPath: NWPath?
+    private var lastPublished: (QuickStatusWiFiState, QuickStatusConnectionKind)?
+    private var readScheduled = false
+    private var isMonitoring = false
+
+    /// Scan bookkeeping, confined to the main thread.
+    private var scanInFlight = false
+    private var scanWaiters: [([QuickStatusNetworkItem]) -> Void] = []
+    private var lastScan: (date: Date, items: [QuickStatusNetworkItem])?
+    /// A scan younger than this is reused as is; an older one is shown while a
+    /// quiet rescan runs (the store keeps the old list until results differ).
+    private static let scanReuseInterval: TimeInterval = 10
+    /// The `CWNetwork` objects from the last scan, keyed by SSID, so a join
+    /// associates with exactly the BSS the list showed. `scanQueue` only.
+    private var scannedNetworksBySSID: [String: CWNetwork] = [:]
+
+    func start() {
+        stop()
+        isMonitoring = true
+        wifiClient.delegate = self
+        try? wifiClient.startMonitoringEvent(with: .ssidDidChange)
+        try? wifiClient.startMonitoringEvent(with: .powerDidChange)
+        try? wifiClient.startMonitoringEvent(with: .linkDidChange)
+        // Link quality (RSSI) is deliberately not observed: it fires every few
+        // seconds and the signal bars are refreshed by the fallback poll anyway.
+
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            self?.lastPath = path
+            self?.scheduleRead()
+        }
+        monitor.start(queue: monitorQueue)
+        pathMonitor = monitor
+        publishCurrent()
+    }
+
+    func stop() {
+        guard isMonitoring else { return }
+        isMonitoring = false
+        try? wifiClient.stopMonitoringAllEvents()
+        if wifiClient.delegate === self { wifiClient.delegate = nil }
+        pathMonitor?.cancel()
+        pathMonitor = nil
+    }
+
+    // A cached scan describes the old connection; drop it on any change.
+    func ssidDidChangeForWiFiInterface(withName interfaceName: String) { connectionChanged() }
+    func powerStateDidChangeForWiFiInterface(withName interfaceName: String) { connectionChanged() }
+    func linkDidChangeForWiFiInterface(withName interfaceName: String) { connectionChanged() }
+
+    private func connectionChanged() {
+        DispatchQueue.main.async { [weak self] in self?.lastScan = nil }
+        publishCurrent()
+    }
+
+    /// Forgets the cached scan so the next `scanNetworks` scans again.
+    func invalidateScan() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        lastScan = nil
+    }
+
+    func publishCurrent(force: Bool = false) {
+        monitorQueue.async { [weak self] in
+            if force { self?.lastPublished = nil }
+            self?.scheduleRead()
+        }
+    }
+
+    /// Coalesces bursts (a reconnect fires path + SSID + link events together)
+    /// into one read, and forwards only states that actually changed.
+    private func scheduleRead() {
+        guard !readScheduled else { return }
+        readScheduled = true
+        monitorQueue.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            self.readScheduled = false
+            let current = self.readCurrent()
+            if let last = self.lastPublished, last.0 == current.0, last.1 == current.1 { return }
+            self.lastPublished = current
+            DispatchQueue.main.async { self.onChange?(current.0, current.1) }
+        }
+    }
+
+    private func readCurrent() -> (QuickStatusWiFiState, QuickStatusConnectionKind) {
+        let path = lastPath
+        let isSatisfied = path?.status == .satisfied
+        let hasWired = path?.usesInterfaceType(.wiredEthernet) == true
+        let hasWifiPath = path?.usesInterfaceType(.wifi) == true
+        let isExpensiveWiFi = isSatisfied && hasWifiPath && (path?.isExpensive == true)
+
+        let connection: QuickStatusConnectionKind
+        if !isSatisfied && path != nil {
+            connection = .offline
+        } else if hasWired {
+            connection = .ethernet
+        } else if hasWifiPath {
+            connection = .wifi
+        } else if isSatisfied {
+            connection = .other
+        } else {
+            connection = .unknown
+        }
+
+        guard let iface = wifiClient.interface() else {
+            return (.unavailable, connection)
+        }
+        guard iface.powerOn() else {
+            return (.off, connection)
+        }
+        let rssi = iface.rssiValue()
+        let ssid = iface.ssid()
+        let active = iface.serviceActive() || iface.bssid() != nil || ssid != nil
+
+        if !active {
+            return (.notAssociated, connection)
+        }
+        if let path, path.status != .satisfied, !hasWired {
+            return (.noInternet, connection)
+        }
+        if isExpensiveWiFi {
+            return (.hotspot(ssid: ssid), connection)
+        }
+        if let ssid, Self.looksLikeHotspot(ssid) {
+            return (.hotspot(ssid: ssid), connection)
+        }
+        let bars: Int
+        switch rssi {
+        case (-70)...: bars = 3
+        case -78 ... -71: bars = 2
+        case -88 ... -79: bars = 1
+        default: bars = 0
+        }
+        let band: String? = {
+            guard let ch = iface.wlanChannel() else { return nil }
+            switch ch.channelBand {
+            case .band2GHz: return "2.4 GHz"
+            case .band5GHz: return "5 GHz"
+            case .band6GHz: return "6 GHz"
+            default: return nil
+            }
+        }()
+        return (.connected(bars: bars, ssid: ssid, rssi: rssi, band: band), connection)
+    }
+
+    func setWiFiPower(_ on: Bool, completion: @escaping () -> Void) {
+        scanQueue.async { [weak self] in
+            if let iface = self?.wifiClient.interface() {
+                try? iface.setPower(on)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                self?.lastScan = nil
+                self?.publishCurrent(force: true)
+                completion()
+            }
+        }
+    }
+
+    /// Scans on demand. Concurrent requests share one scan, and a result younger
+    /// than `scanReuseInterval` is reused unless `force` is set. Main thread only.
+    func scanNetworks(force: Bool = false, completion: @escaping ([QuickStatusNetworkItem]) -> Void) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        if !force, let lastScan, Date().timeIntervalSince(lastScan.date) < Self.scanReuseInterval {
+            completion(lastScan.items)
+            return
+        }
+        scanWaiters.append(completion)
+        guard !scanInFlight else { return }
+        scanInFlight = true
+        let path = lastPath
+        scanQueue.async { [weak self] in
+            guard let self else { return }
+            let items = self.performScan(path: path)
+            DispatchQueue.main.async {
+                self.scanInFlight = false
+                // An empty scan (radio still coming up) is never reused.
+                self.lastScan = items.isEmpty ? nil : (Date(), items)
+                let waiters = self.scanWaiters
+                self.scanWaiters.removeAll()
+                waiters.forEach { $0(items) }
+            }
+        }
+    }
+
+    private func performScan(path: NWPath?) -> [QuickStatusNetworkItem] {
+        guard let iface = wifiClient.interface(), iface.powerOn() else { return [] }
+        let currentSSID = iface.ssid()
+        let currentIsHotspot = path?.isExpensive == true && path?.usesInterfaceType(.wifi) == true
+        var knownSSIDs: Set<String> = Set(
+            (iface.configuration()?.networkProfiles.array as? [CWNetworkProfile] ?? [])
+                .compactMap(\.ssid)
+        )
+        if knownSSIDs.isEmpty {
+            knownSSIDs = Self.preferredNetworksFromNetworksetup(interface: iface.interfaceName)
+        }
+        var itemsBySSID: [String: QuickStatusNetworkItem] = [:]
+        var networksBySSID: [String: CWNetwork] = [:]
+        if let networks = try? iface.scanForNetworks(withName: nil) {
+            for net in networks {
+                guard let ssid = net.ssid, !ssid.isEmpty else { continue }
+                let rssi = net.rssiValue
+                if let existing = itemsBySSID[ssid], existing.rssi >= rssi { continue }
+                let isCurrent = ssid == currentSSID
+                networksBySSID[ssid] = net
+                itemsBySSID[ssid] = QuickStatusNetworkItem(
+                    id: ssid,
+                    ssid: ssid,
+                    rssi: rssi,
+                    isCurrent: isCurrent,
+                    isSecured: !net.supportsSecurity(.none),
+                    isEnterprise: Self.isEnterprise(net),
+                    isKnown: knownSSIDs.contains(ssid) || isCurrent,
+                    isHotspot: (isCurrent && currentIsHotspot) || Self.looksLikeHotspot(ssid)
+                )
+            }
+        }
+        scannedNetworksBySSID = networksBySSID
+        if let currentSSID, !currentSSID.isEmpty, itemsBySSID[currentSSID] == nil {
+            itemsBySSID[currentSSID] = QuickStatusNetworkItem(
+                id: currentSSID,
+                ssid: currentSSID,
+                rssi: iface.rssiValue(),
+                isCurrent: true,
+                isSecured: true,
+                isEnterprise: false,
+                isKnown: true,
+                isHotspot: currentIsHotspot || Self.looksLikeHotspot(currentSSID)
+            )
+        }
+        return itemsBySSID.values.sorted { lhs, rhs in
+            if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
+            if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
+            return lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid) == .orderedAscending
+        }
+    }
+
+    // MARK: - Joining
+
+    enum JoinOutcome: Equatable {
+        case joined
+        /// The network needs a password (none given, or the given one failed).
+        case needsPassword(wrongPassword: Bool)
+        case failed(String)
+    }
+
+    /// Joins `ssid` from the last scan. With a nil password a known network uses
+    /// the credential macOS already stores for it; a secured network without
+    /// one reports `.needsPassword` so the panel can ask inline.
+    func join(ssid: String, password: String?, completion: @escaping (JoinOutcome) -> Void) {
+        let strings = FeatureStrings.quickStatus(L10n.shared.language)
+        scanQueue.async { [weak self] in
+            guard let self else { return }
+            let outcome = self.performJoin(ssid: ssid, password: password, strings: strings)
+            DispatchQueue.main.async {
+                if outcome == .joined { self.lastScan = nil }
+                self.publishCurrent(force: true)
+                completion(outcome)
+            }
+        }
+    }
+
+    private static let joinLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "lattice",
+                                        category: "QuickStatusWiFi")
+
+    private func performJoin(ssid: String, password: String?, strings: QuickStatusStrings) -> JoinOutcome {
+        guard let iface = wifiClient.interface(), iface.powerOn() else {
+            return .failed(strings.wifiIsOff)
+        }
+        if iface.ssid() == ssid { return .joined }
+        var network = scannedNetworksBySSID[ssid]
+        if network == nil {
+            // The cached scan may be gone (Wi-Fi was toggled); look it up directly.
+            network = (try? iface.scanForNetworks(withName: ssid))?.first { $0.ssid == ssid }
+        }
+        guard let network else {
+            return .failed(String(format: strings.networkOutOfRangeFormat, ssid))
+        }
+        let typed = password.flatMap { $0.isEmpty ? nil : $0 }
+
+        if network.supportsSecurity(.none) {
+            var joinError: Error?
+            do { try iface.associate(to: network, password: nil) } catch { joinError = error }
+            if Self.waitForAssociation(ssid: ssid, network: network, interface: iface,
+                                       timeout: joinError == nil ? 10 : 4) {
+                return .joined
+            }
+            return .failed(joinError?.localizedDescription ?? String(format: strings.networkOutOfRangeFormat, ssid))
+        }
+
+        // Secured networks go through Apple's `networksetup`:
+        //  • without a password it joins with the credential macOS saved for a
+        //    known network or Personal Hotspot (it may read the keychain; an app
+        //    may not), exactly like the Wi-Fi menu;
+        //  • with a password it joins and stores that password in the keychain,
+        //    so the network is remembered next time (CoreWLAN's associate does
+        //    not save it). The password is briefly visible in this child's
+        //    argument list to processes of the same user; `networksetup` takes it
+        //    no other way.
+        guard let name = iface.interfaceName else { return .needsPassword(wrongPassword: false) }
+        var arguments = ["-setairportnetwork", name, ssid]
+        if let typed { arguments.append(typed) }
+        let result = Shell.run("/usr/sbin/networksetup", arguments, timeout: 45)
+        // It exits 0 even on failure and reports problems in its output
+        // ("Could not find network …", "Failed to join network … Error: …").
+        let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = output.lowercased()
+        if lower.contains("could not find") {
+            return .failed(String(format: strings.networkOutOfRangeFormat, ssid))
+        }
+        let reportedFailure = result.status != 0 || lower.contains("failed") || lower.contains("error")
+        if reportedFailure {
+            Self.joinLog.notice("networksetup join reported: \(output, privacy: .public) (status \(result.status, privacy: .public))")
+        }
+
+        // The join can report an error (typically a timeout) and still complete
+        // a moment later. Only where the interface actually lands decides.
+        if Self.waitForAssociation(ssid: ssid, network: network, interface: iface,
+                                   timeout: reportedFailure ? 4 : 10) {
+            return .joined
+        }
+        return .needsPassword(wrongPassword: typed != nil)
+    }
+
+    /// Waits until the interface is associated with the target network. Uses
+    /// the SSID when it is readable (Location access); otherwise a live link on
+    /// the network's own channel, which CoreWLAN reports without it.
+    private static func waitForAssociation(ssid: String, network: CWNetwork,
+                                           interface iface: CWInterface, timeout: TimeInterval) -> Bool {
+        let targetChannel = network.wlanChannel?.channelNumber
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let current = iface.ssid(), !current.isEmpty {
+                if current == ssid { return true }
+            } else if iface.serviceActive(), iface.transmitRate() > 0,
+                      targetChannel == nil || iface.wlanChannel()?.channelNumber == targetChannel {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
+    }
+
+    /// Preferred (known) networks as `networksetup` lists them; used when
+    /// CoreWLAN does not expose the interface configuration.
+    private static func preferredNetworksFromNetworksetup(interface name: String?) -> Set<String> {
+        guard let name else { return [] }
+        let result = Shell.run("/usr/sbin/networksetup", ["-listpreferredwirelessnetworks", name], timeout: 5)
+        guard result.status == 0 else { return [] }
+        return Set(result.output.split(separator: "\n").dropFirst()
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty })
+    }
+
+    private static func isEnterprise(_ network: CWNetwork) -> Bool {
+        let enterprise: [CWSecurity] = [.enterprise, .wpaEnterprise, .wpaEnterpriseMixed,
+                                        .wpa2Enterprise, .wpa3Enterprise]
+        let personal: [CWSecurity] = [.personal, .wpaPersonal, .wpaPersonalMixed,
+                                      .wpa2Personal, .wpa3Personal, .wpa3Transition, .dynamicWEP, .WEP]
+        return enterprise.contains { network.supportsSecurity($0) }
+            && !personal.contains { network.supportsSecurity($0) }
+    }
+
+    private static func looksLikeHotspot(_ ssid: String) -> Bool {
+        let lower = ssid.lowercased()
+        return lower.contains("iphone") || lower.contains("ipad") || lower.contains("hotspot")
+    }
+}
+
+// MARK: - Bluetooth & Accessory Battery Monitor (System Profiler + IOKit Accessory Power Sources)
+
+final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
+    var onDevicesChange: ((Bool, [QuickStatusBluetoothDevice]) -> Void)?
+    var onNearbyAppleChange: (([QuickStatusNearbyAppleDevice]) -> Void)?
+
+    /// `system_profiler` costs a second or more of CPU, so a refresh reuses a
+    /// result this young unless the caller forces it (and even then never runs
+    /// it more often than `minimumForcedInterval`).
+    private static let profilerReuseInterval: TimeInterval = 20
+    private static let minimumForcedInterval: TimeInterval = 2
+    /// A nearby scan stops by itself after this long; the panel restarts it.
+    private static let nearbyScanDuration: TimeInterval = 15
+    private static let nearbyPublishInterval: TimeInterval = 1
+    private static let nearbyExpiry: TimeInterval = 120
+
+    private var centralManager: CBCentralManager?
+    private var wantsNearbyScan = false
+    private var nearbyStopWork: DispatchWorkItem?
+    private var nearbyByID: [UUID: QuickStatusNearbyAppleDevice] = [:]
+    private var lastNearbyPublish: [QuickStatusNearbyAppleDevice] = []
+    private var lastNearbyPublishDate = Date.distantPast
+    private var nearbyPublishScheduled = false
+
+    /// Separate queues: Core Bluetooth callbacks, the slow `system_profiler`
+    /// read, and connection changes (`openConnection` can block for seconds)
+    /// must never wait on one another.
+    private let scanQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.ble", qos: .utility)
+    private let readQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.bluetooth", qos: .utility)
+    private let controlQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.bluetooth-control",
+                                             qos: .userInitiated)
+
+    // `readQueue` state.
+    private var isRefreshInFlight = false
+    private var pendingForce: Bool?
+    private var lastProfilerRead: Date?
+    private var lastDevices: [QuickStatusBluetoothDevice]?
+    private var lastPowerOn: Bool?
+
+    func refreshDevices(force: Bool = false) {
+        readQueue.async { [weak self] in self?.refreshOnQueue(force: force) }
+    }
+
+    private func refreshOnQueue(force: Bool) {
+        if isRefreshInFlight {
+            pendingForce = (pendingForce ?? false) || force
+            return
+        }
+        isRefreshInFlight = true
+        defer {
+            isRefreshInFlight = false
+            if let pending = pendingForce {
+                pendingForce = nil
+                readQueue.async { [weak self] in self?.refreshOnQueue(force: pending) }
+            }
+        }
+
+        let powerOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
+        guard powerOn else {
+            publishDevices(powerOn: false, devices: [])
+            return
+        }
+
+        let accessoryBatteries = Self.readAccessoryPowerSources()
+        let age = lastProfilerRead.map { Date().timeIntervalSince($0) } ?? .infinity
+        let profilerDue = force ? age >= Self.minimumForcedInterval : age >= Self.profilerReuseInterval
+
+        var devices: [QuickStatusBluetoothDevice]?
+        if profilerDue {
+            lastProfilerRead = Date()
+            if let json = Self.runSystemProfilerBluetooth() {
+                devices = Self.parseSystemProfilerDevices(json: json, accessoryBatteries: accessoryBatteries)
+            }
+        } else if let cached = lastDevices {
+            // Between profiler reads, refresh the cheap parts: connection state
+            // from IOBluetooth and battery levels from IOKit.
+            devices = Self.refreshed(cached, accessoryBatteries: accessoryBatteries)
+        }
+        publishDevices(powerOn: true,
+                       devices: devices ?? Self.fallbackIOBluetoothDevices(accessoryBatteries: accessoryBatteries))
+    }
+
+    private func publishDevices(powerOn: Bool, devices: [QuickStatusBluetoothDevice]) {
+        if powerOn { lastDevices = devices }
+        guard powerOn != lastPowerOn || devices != lastPublishedDevices else { return }
+        lastPowerOn = powerOn
+        lastPublishedDevices = devices
+        DispatchQueue.main.async { [weak self] in self?.onDevicesChange?(powerOn, devices) }
+    }
+    private var lastPublishedDevices: [QuickStatusBluetoothDevice]?
+
+    func setBluetoothPower(_ on: Bool, completion: @escaping () -> Void) {
+        controlQueue.async { [weak self] in
+            if let handle = dlopen("/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth", RTLD_LAZY),
+               let sym = dlsym(handle, "IOBluetoothPreferenceSetControllerPowerState") {
+                typealias SetPowerFn = @convention(c) (Int32) -> Void
+                unsafeBitCast(sym, to: SetPowerFn.self)(on ? 1 : 0)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self?.refreshDevices(force: true)
+                completion()
+            }
+        }
+    }
+
+    func toggleConnection(address: String, completion: @escaping () -> Void) {
+        controlQueue.async { [weak self] in
+            let targetKey = Self.normalizedAddress(address)
+            if let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice],
+               let dev = paired.first(where: { Self.normalizedAddress($0.addressString ?? "") == targetKey }) {
+                if dev.isConnected() {
+                    dev.closeConnection()
+                } else {
+                    dev.openConnection()
+                }
+            }
+            DispatchQueue.main.async {
+                self?.refreshDevices()
+                completion()
+            }
+        }
+    }
+
+    // MARK: - Nearby Apple Device Battery (bounded BLE scan)
+
+    /// Starts a short, bounded BLE scan for nearby Apple devices' battery
+    /// advertisements. Duplicates are not requested, results are coalesced to
+    /// at most one publish a second, and the scan stops itself.
+    func startNearbyBLEScanIfAuthorized() {
+        guard CBManager.authorization == .allowedAlways else { return }
+        scanQueue.async { [weak self] in
+            guard let self else { return }
+            self.wantsNearbyScan = true
+            if self.centralManager == nil {
+                self.centralManager = CBCentralManager(
+                    delegate: self,
+                    queue: self.scanQueue,
+                    options: [CBCentralManagerOptionShowPowerAlertKey: false]
+                )
+            } else {
+                self.beginScanIfPossible()
+            }
+        }
+    }
+
+    func stopNearbyBLEScan() {
+        scanQueue.async { [weak self] in
+            guard let self else { return }
+            self.wantsNearbyScan = false
+            self.nearbyStopWork?.cancel()
+            self.nearbyStopWork = nil
+            if self.centralManager?.isScanning == true { self.centralManager?.stopScan() }
+        }
+    }
+
+    private func beginScanIfPossible() {
+        guard wantsNearbyScan, let central = centralManager, central.state == .poweredOn else { return }
+        if !central.isScanning {
+            central.scanForPeripherals(withServices: nil,
+                                       options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        }
+        nearbyStopWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.wantsNearbyScan = false
+            if self.centralManager?.isScanning == true { self.centralManager?.stopScan() }
+        }
+        nearbyStopWork = work
+        scanQueue.asyncAfter(deadline: .now() + Self.nearbyScanDuration, execute: work)
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state == .poweredOn {
+            beginScanIfPossible()
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager,
+                        didDiscover peripheral: CBPeripheral,
+                        advertisementData: [String: Any],
+                        rssi RSSI: NSNumber) {
+        // Cheapest checks first: most advertisements are not Apple battery beacons.
+        guard let mfg = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data,
+              mfg.count >= 9 else { return }
+        let bytes = [UInt8](mfg.prefix(9))
+        guard bytes[0] == 0x4C, bytes[1] == 0x00, bytes[2] == 0x07 else { return }
+        guard let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String),
+              !name.isEmpty else { return }
+        let rawBattery = Int(bytes[6] & 0x7F)
+        guard (1...100).contains(rawBattery) else { return }
+
+        let symbol = nearbyByID[peripheral.identifier]?.symbolName
+            ?? Self.symbolForDevice(name: name, minorType: nil, majorType: nil) ?? "iphone"
+        nearbyByID[peripheral.identifier] = QuickStatusNearbyAppleDevice(
+            id: peripheral.identifier,
+            name: name,
+            batteryPercent: rawBattery,
+            symbolName: symbol,
+            lastSeen: Date()
+        )
+        scheduleNearbyPublish()
+    }
+
+    private func scheduleNearbyPublish() {
+        guard !nearbyPublishScheduled else { return }
+        nearbyPublishScheduled = true
+        let wait = max(0, Self.nearbyPublishInterval - Date().timeIntervalSince(lastNearbyPublishDate))
+        scanQueue.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            self.nearbyPublishScheduled = false
+            self.lastNearbyPublishDate = Date()
+            let cutoff = Date().addingTimeInterval(-Self.nearbyExpiry)
+            self.nearbyByID = self.nearbyByID.filter { $0.value.lastSeen >= cutoff }
+            let list = self.nearbyByID.values.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            // `lastSeen` changes on every sighting; compare what the row shows.
+            let visible = list.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
+            let previous = self.lastNearbyPublish.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
+            guard visible != previous else { return }
+            self.lastNearbyPublish = list
+            DispatchQueue.main.async { [weak self] in self?.onNearbyAppleChange?(list) }
+        }
+    }
+
+    // MARK: - Bounded `system_profiler -json SPBluetoothDataType` Reader
+
+    private static func runSystemProfilerBluetooth() -> Data? {
+        // `BoundedProcessRunner` watches the child through its termination
+        // handler instead of parking a blocking wait on the shared thread pool.
+        let result = BoundedProcessRunner.run("/usr/sbin/system_profiler",
+                                              ["-json", "-detailLevel", "basic", "SPBluetoothDataType"],
+                                              timeout: 6,
+                                              maxOutputBytes: 2 * 1024 * 1024)
+        guard result.status == 0, !result.timedOut else { return nil }
+        // stdout and stderr share the pipe; keep only the JSON object.
+        let data = result.output
+        guard let open = data.firstIndex(of: UInt8(ascii: "{")),
+              let close = data.lastIndex(of: UInt8(ascii: "}")), open < close else { return nil }
+        return data.subdata(in: open..<(close + 1))
+    }
+
+    /// Updates a cached profiler list with live connection state (IOBluetooth)
+    /// and battery readings (IOKit), both cheap.
+    private static func refreshed(
+        _ cached: [QuickStatusBluetoothDevice],
+        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+    ) -> [QuickStatusBluetoothDevice] {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        var connectedByAddress: [String: Bool] = [:]
+        for dev in paired {
+            connectedByAddress[normalizedAddress(dev.addressString ?? "")] = dev.isConnected()
+        }
+        var updated = cached.map { device -> QuickStatusBluetoothDevice in
+            let isConnected = connectedByAddress[normalizedAddress(device.id)] ?? device.isConnected
+            var battery = isConnected ? device.battery : nil
+            if isConnected, let live = accessoryBatteries[device.name.lowercased()] {
+                var merged = battery ?? QuickStatusBluetoothBattery()
+                merged.main = live.main ?? merged.main
+                merged.left = live.left ?? merged.left
+                merged.right = live.right ?? merged.right
+                merged.caseLevel = live.caseLevel ?? merged.caseLevel
+                merged.mainIsCharging = live.mainIsCharging
+                merged.leftIsCharging = live.leftIsCharging
+                merged.rightIsCharging = live.rightIsCharging
+                merged.caseIsCharging = live.caseIsCharging
+                battery = merged.hasAnyLevel ? merged : nil
+            }
+            return QuickStatusBluetoothDevice(
+                id: device.id, name: device.name, isConnected: isConnected,
+                isInputDevice: device.isInputDevice, isAirPods: device.isAirPods,
+                symbolName: device.symbolName, battery: battery
+            )
+        }
+        sortDevices(&updated)
+        return updated
+    }
+
+    /// Collapses duplicate records of one accessory, then orders the list.
+    ///
+    /// While AirPods connect or disconnect (taken out of the ears, put in the
+    /// case), `system_profiler` and IOBluetooth can briefly report the same
+    /// accessory twice — under two addresses, or once connected and once not.
+    /// Records with the same name and kind are one device: keep a single row,
+    /// connected if any record is, with the richest battery reading.
+    private static func sortDevices(_ devices: inout [QuickStatusBluetoothDevice]) {
+        var order: [String] = []
+        var merged: [String: QuickStatusBluetoothDevice] = [:]
+        for device in devices {
+            let key = deviceKey(device)
+            guard let existing = merged[key] else {
+                order.append(key)
+                merged[key] = device
+                continue
+            }
+            merged[key] = preferred(existing, device)
+        }
+        devices = order.compactMap { merged[$0] }
+        devices.sort { lhs, rhs in
+            if lhs.isConnected != rhs.isConnected { return lhs.isConnected }
+            let lhsHasBat = lhs.battery?.hasAnyLevel == true
+            let rhsHasBat = rhs.battery?.hasAnyLevel == true
+            if lhsHasBat != rhsHasBat { return lhsHasBat }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+    }
+
+    private static func deviceKey(_ device: QuickStatusBluetoothDevice) -> String {
+        let name = device.name.lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "\u{2018}", with: "'")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name + "|" + (device.symbolName ?? "")
+    }
+
+    private static func preferred(_ a: QuickStatusBluetoothDevice,
+                                  _ b: QuickStatusBluetoothDevice) -> QuickStatusBluetoothDevice {
+        let aBattery = a.battery?.hasAnyLevel == true
+        let bBattery = b.battery?.hasAnyLevel == true
+        let primary: QuickStatusBluetoothDevice
+        if a.isConnected != b.isConnected {
+            primary = a.isConnected ? a : b
+        } else if aBattery != bBattery {
+            primary = aBattery ? a : b
+        } else {
+            primary = a
+        }
+        let other = primary.id == a.id ? b : a
+        let isConnected = a.isConnected || b.isConnected
+        let battery = isConnected ? (primary.battery?.hasAnyLevel == true ? primary.battery : other.battery) : nil
+        return QuickStatusBluetoothDevice(
+            id: primary.id, name: primary.name, isConnected: isConnected,
+            isInputDevice: primary.isInputDevice || other.isInputDevice,
+            isAirPods: primary.isAirPods || other.isAirPods,
+            symbolName: primary.symbolName ?? other.symbolName, battery: battery
+        )
+    }
+
+    /// One spelling for every source: `system_profiler` writes `04:9D:…`,
+    /// IOBluetooth `04-9d-…`. Row identity must not depend on which one ran.
+    private static func canonicalAddress(_ address: String) -> String {
+        let hex = normalizedAddress(address)
+        guard hex.count == 12 else { return address.uppercased() }
+        var pairs: [String] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            pairs.append(String(hex[index..<next]))
+            index = next
+        }
+        return pairs.joined(separator: ":")
+    }
+
+    private static func parseSystemProfilerDevices(
+        json: Data,
+        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+    ) -> [QuickStatusBluetoothDevice]? {
+        guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+              let raw = root["SPBluetoothDataType"] else {
+            return nil
+        }
+        let sections: [[String: Any]]
+        if let list = raw as? [[String: Any]] { sections = list }
+        else if let single = raw as? [String: Any] { sections = [single] }
+        else { return nil }
+
+        var devices: [QuickStatusBluetoothDevice] = []
+        var seenAddresses = Set<String>()
+
+        for section in sections {
+            for (collectionKey, isConnected) in [("device_connected", true), ("device_not_connected", false)] {
+                guard let entries = section[collectionKey] as? [[String: Any]] else { continue }
+                for entry in entries {
+                    for (name, value) in entry {
+                        guard let props = value as? [String: Any],
+                              let address = props["device_address"] as? String,
+                              !address.isEmpty, !name.isEmpty else {
+                            continue
+                        }
+                        // Exclude unpaired scan ghosts / non-Bluetooth entries (matching Status Trio's isGhost rule).
+                        let minorType = (props["device_minorType"] as? String)
+                            ?? (props["device_minorClassOfDevice_string"] as? String)
+                        let majorType = (props["device_majorType"] as? String)
+                            ?? (props["device_majorClassOfDevice_string"] as? String)
+                        guard minorType != nil || isConnected else { continue }
+
+                        let addrKey = normalizedAddress(address)
+                        if !addrKey.isEmpty, !seenAddresses.insert(addrKey).inserted { continue }
+
+                        var battery: QuickStatusBluetoothBattery? = nil
+                        if isConnected {
+                            let main = parsePercentage(props["device_batteryLevelMain"])
+                                ?? parsePercentage(props["device_batteryLevel"])
+                            let left = parsePercentage(props["device_batteryLevelLeft"])
+                            let right = parsePercentage(props["device_batteryLevelRight"])
+                            let caseLevel = parsePercentage(props["device_batteryLevelCase"])
+                            var parsed = QuickStatusBluetoothBattery(
+                                main: main,
+                                left: left,
+                                right: right,
+                                caseLevel: caseLevel
+                            )
+                            // Merge live IOKit / pmset accessory readings (supplies charging flags & missing L/R/Case/Mouse levels).
+                            if let acc = accessoryBatteries[name.lowercased()] {
+                                if parsed.main == nil { parsed.main = acc.main }
+                                if parsed.left == nil { parsed.left = acc.left }
+                                if parsed.right == nil { parsed.right = acc.right }
+                                if parsed.caseLevel == nil { parsed.caseLevel = acc.caseLevel }
+                                parsed.mainIsCharging = parsed.mainIsCharging || acc.mainIsCharging
+                                parsed.leftIsCharging = parsed.leftIsCharging || acc.leftIsCharging
+                                parsed.rightIsCharging = parsed.rightIsCharging || acc.rightIsCharging
+                                parsed.caseIsCharging = parsed.caseIsCharging || acc.caseIsCharging
+                            }
+                            if parsed.hasAnyLevel { battery = parsed }
+                        }
+
+                        let lower = name.lowercased()
+                        let minorLower = (minorType ?? "").lowercased()
+                        let isAirPods = lower.contains("airpods")
+                        let isInput = minorLower.contains("keyboard") || minorLower.contains("mouse")
+                            || minorLower.contains("trackpad") || minorLower.contains("pointing")
+                            || lower.contains("keyboard") || lower.contains("mouse") || lower.contains("trackpad")
+                        let symbol = symbolForDevice(name: name, minorType: minorType, majorType: majorType)
+
+                        devices.append(QuickStatusBluetoothDevice(
+                            id: canonicalAddress(address),
+                            name: name,
+                            isConnected: isConnected,
+                            isInputDevice: isInput,
+                            isAirPods: isAirPods,
+                            symbolName: symbol,
+                            battery: battery
+                        ))
+                    }
+                }
+            }
+        }
+
+        // Connected devices first (with battery-reporting devices leading), then disconnected alphabetically.
+        sortDevices(&devices)
+        return devices
+    }
+
+    private static func fallbackIOBluetoothDevices(
+        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+    ) -> [QuickStatusBluetoothDevice] {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        var mapped: [QuickStatusBluetoothDevice] = paired.compactMap { dev in
+            guard let name = dev.name, !name.isEmpty, let address = dev.addressString else { return nil }
+            let lower = name.lowercased()
+            let isConnected = dev.isConnected()
+            // Match the profiler path's ghost rule: a disconnected phone,
+            // computer or unclassified record is not an accessory to show.
+            let major = dev.deviceClassMajor
+            if !isConnected, [0x00, 0x01, 0x02, 0x1F].contains(Int(major)) { return nil }
+            let isAirPods = lower.contains("airpods")
+            let isInput = lower.contains("keyboard") || lower.contains("mouse") || lower.contains("trackpad")
+            let battery = isConnected ? accessoryBatteries[lower] : nil
+            return QuickStatusBluetoothDevice(
+                id: canonicalAddress(address),
+                name: name,
+                isConnected: isConnected,
+                isInputDevice: isInput,
+                isAirPods: isAirPods,
+                symbolName: symbolForDevice(name: name, minorType: nil, majorType: nil),
+                battery: battery
+            )
+        }
+        sortDevices(&mapped)
+        return mapped
+    }
+
+    // MARK: - Live Accessory Battery Reader (IOKit `IOPSCopyPowerSourcesByType` -> `pmset` fallback)
+
+    private typealias CopyPowerSourcesByTypeFn = @convention(c) (Int32) -> Unmanaged<CFTypeRef>?
+    private static let copyPowerSourcesByType: CopyPowerSourcesByTypeFn? = {
+        guard let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY),
+              let sym = dlsym(handle, "IOPSCopyPowerSourcesByType") else {
+            return nil
+        }
+        return unsafeBitCast(sym, to: CopyPowerSourcesByTypeFn.self)
+    }()
+
+    /// Reads live accessory battery dictionaries directly from IOKit (no subprocess),
+    /// keyed by lowercased accessory name. Supports Left / Right / Case parts + charging flags.
+    private static func readAccessoryPowerSources() -> [String: QuickStatusBluetoothBattery] {
+        guard let fn = copyPowerSourcesByType,
+              let snapshot = fn(0)?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] else {
+            return [:]
+        }
+
+        var byName: [String: QuickStatusBluetoothBattery] = [:]
+        for item in list {
+            guard let doc = IOPSGetPowerSourceDescription(snapshot, item)?.takeUnretainedValue() as? [String: Any],
+                  (doc["Type"] as? String) == "Accessory Source" else {
+                continue
+            }
+            if let combined = doc["Combined Parts"] as? [[String: Any]] {
+                let parentName = (doc["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                for part in combined {
+                    let name = ((part["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? parentName
+                    mergeAccessoryDoc(part, name: name, into: &byName)
+                }
+            } else {
+                let name = (doc["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                mergeAccessoryDoc(doc, name: name, into: &byName)
+            }
+        }
+        return byName
+    }
+
+    private static func mergeAccessoryDoc(
+        _ doc: [String: Any],
+        name: String,
+        into map: inout [String: QuickStatusBluetoothBattery]
+    ) {
+        guard !name.isEmpty else { return }
+        let pct: Int? = {
+            guard let cur = doc["Current Capacity"] as? Int else { return nil }
+            let maxCap = (doc["Max Capacity"] as? Int) ?? 100
+            guard maxCap > 0, cur >= 0 else { return nil }
+            let val = Int((Double(cur) / Double(maxCap) * 100.0).rounded())
+            return (0...100).contains(val) ? val : nil
+        }()
+        let isCharging: Bool = {
+            if let num = doc["Is Charging"] as? NSNumber, CFGetTypeID(num) == CFBooleanGetTypeID() {
+                return num.boolValue
+            }
+            return false
+        }()
+        guard pct != nil || isCharging else { return }
+
+        let key = name.lowercased()
+        var entry = map[key] ?? QuickStatusBluetoothBattery()
+        let part = (doc["Part Identifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch part {
+        case "left":
+            if let pct { entry.left = pct }
+            if isCharging { entry.leftIsCharging = true }
+        case "right":
+            if let pct { entry.right = pct }
+            if isCharging { entry.rightIsCharging = true }
+        case "case":
+            if let pct { entry.caseLevel = pct }
+            if isCharging { entry.caseIsCharging = true }
+        default:
+            if let pct { entry.main = pct }
+            if isCharging { entry.mainIsCharging = true }
+        }
+        map[key] = entry
+    }
+
+    // MARK: - Device Symbol Mapping (Minor Type + Apple Model Refinement, nil = Bluetooth Rune)
+
+    private static func symbolForDevice(name: String, minorType: String?, majorType: String?) -> String? {
+        let lower = name.lowercased()
+        let minor = (minorType ?? "").lowercased().filter { $0.isLetter || $0.isNumber }
+        let major = (majorType ?? "").lowercased().filter { $0.isLetter || $0.isNumber }
+
+        // Specific Apple audio models first
+        if lower.contains("airpods max") { return availableSymbol(["airpodsmax", "headphones"]) }
+        if lower.contains("airpods pro") { return availableSymbol(["airpods.pro", "airpodspro", "airpods", "headphones"]) }
+        if lower.contains("airpods") { return availableSymbol(["airpods", "headphones"]) }
+        if lower.contains("beats") { return availableSymbol(["beats.headphones", "headphones"]) }
+        if lower.contains("homepod") { return availableSymbol(["homepod", "hifispeaker"]) }
+
+        // Specific Apple input peripherals
+        if lower.contains("magic mouse") { return availableSymbol(["magicmouse", "computermouse"]) }
+        if lower.contains("magic trackpad") { return availableSymbol(["magictrackpad", "rectangle.and.hand.point.up.left"]) }
+        if lower.contains("magic keyboard") { return availableSymbol(["keyboard"]) }
+
+        // Classify from Bluetooth minorType (authoritative from system_profiler)
+        if minor.contains("trackpad") || minor.contains("touchpad") {
+            return availableSymbol(["magictrackpad", "rectangle.and.hand.point.up.left"])
+        }
+        if minor.contains("mouse") || minor.contains("pointing") || minor.contains("trackball") {
+            return availableSymbol(["computermouse"])
+        }
+        if minor.contains("keyboard") || minor.contains("keypad") { return "keyboard" }
+        if minor.contains("gamepad") || minor.contains("gamecontroller") || minor.contains("joystick") || minor.contains("controller") {
+            return "gamecontroller"
+        }
+        if minor.contains("speaker") || minor.contains("loudspeaker") || minor.contains("hifi") {
+            return "hifispeaker"
+        }
+        if minor.contains("headphone") || minor.contains("headset") || minor.contains("earphone") || minor.contains("earbud") || minor.contains("audio") {
+            return "headphones"
+        }
+        if minor.contains("watch") { return availableSymbol(["applewatch", "watch.analog"]) }
+        if minor.contains("tablet") { return availableSymbol(["ipad.landscape", "ipad"]) }
+        if minor.contains("phone") || minor.contains("cellular") {
+            return lower.contains("iphone") ? "iphone" : availableSymbol(["smartphone", "iphone"])
+        }
+        if minor.contains("laptop") || minor.contains("notebook") { return "laptopcomputer" }
+        if minor.contains("desktop") || minor.contains("workstation") { return "desktopcomputer" }
+
+        // Fallback name/major heuristics
+        if lower.contains("trackpad") { return availableSymbol(["magictrackpad", "rectangle.and.hand.point.up.left"]) }
+        if lower.contains("mouse") { return "computermouse" }
+        if lower.contains("keyboard") { return "keyboard" }
+        if lower.contains("xbox") || lower.contains("controller") || lower.contains("dualsense") || lower.contains("gamepad") {
+            return "gamecontroller"
+        }
+        if lower.contains("watch") { return "applewatch" }
+        if lower.contains("iphone") { return "iphone" }
+        if lower.contains("ipad") { return availableSymbol(["ipad.landscape", "ipad"]) }
+        if lower.contains("speaker") || lower.contains("soundlink") || lower.contains("bose") || lower.contains("jbl") || lower.contains("sonos") {
+            return "hifispeaker"
+        }
+        if lower.contains("headphone") || major.contains("audio") { return "headphones" }
+
+        // Returning nil tells the row to draw the authentic Bluetooth rune (`NSImage.bluetoothTemplateName`).
+        return nil
+    }
+
+    private static func availableSymbol(_ candidates: [String]) -> String? {
+        candidates.first { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
+    }
+
+    private static func normalizedAddress(_ address: String) -> String {
+        address.filter(\.isHexDigit).uppercased()
+    }
+
+    private static func parsePercentage(_ value: Any?) -> Int? {
+        let number: Double
+        switch value {
+        case let n as NSNumber:
+            number = n.doubleValue
+        case let s as String:
+            let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            let stripped = trimmed.hasSuffix("%") ? String(trimmed.dropLast()).trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
+            guard let parsed = Double(stripped) else { return nil }
+            number = parsed
+        default:
+            return nil
+        }
+        guard number.isFinite, (0...100).contains(number) else { return nil }
+        return Int(number.rounded())
+    }
+}
