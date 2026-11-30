@@ -125,11 +125,19 @@ enum AdminShell {
 enum Sudoers {
     #if LATTICE_DEVELOPMENT
     static let rulePath = "/etc/sudoers.d/lattice-developer-clamshell"
+    /// Quick Status Low Power Mode rule (see `QuickStatusLowPowerMode`).
+    static let lowPowerRulePath = "/etc/sudoers.d/lattice-developer-lowpower"
     #else
     static let rulePath = "/etc/sudoers.d/lattice-clamshell"
+    /// Quick Status Low Power Mode rule (see `QuickStatusLowPowerMode`).
+    static let lowPowerRulePath = "/etc/sudoers.d/lattice-lowpower"
     #endif
     // A separate fork must never remove the upstream app's rules.
     private static let legacyRulePaths: [String] = []
+    /// Other narrowly scoped rules this app installs (Quick Status Low Power
+    /// Mode). They are not part of the closed-lid rule, but a full uninstall
+    /// must take them away with it.
+    private static var companionRulePaths: [String] { [lowPowerRulePath] }
 
     /// Serializes native writes and read/reapply probes. Authorization runs
     /// separately with probes suspended, so a probe cannot resurrect a stale
@@ -157,7 +165,7 @@ enum Sudoers {
     /// Uninstall offers the removal prompt from this instead of `isConfigured`,
     /// so a rule that stopped working still gets cleaned up.
     static var ruleFilesPresent: Bool {
-        ([rulePath] + legacyRulePaths).contains { FileManager.default.fileExists(atPath: $0) }
+        ([rulePath] + legacyRulePaths + companionRulePaths).contains { FileManager.default.fileExists(atPath: $0) }
     }
 
     static func install(completion: @escaping (Bool) -> Void) {
@@ -176,7 +184,7 @@ enum Sudoers {
 
     static func remove(completion: @escaping (Bool) -> Void) {
         // Also removes the rules left behind by earlier app names.
-        let all = ([rulePath] + legacyRulePaths).joined(separator: " ")
+        let all = ([rulePath] + legacyRulePaths + companionRulePaths).joined(separator: " ")
         AdminShell.run("rm -f \(all)",
                        prompt: L10n.shared.s.adminPromptSudoersRemove) { ok in
             completion(ok)

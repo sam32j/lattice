@@ -200,13 +200,13 @@ rm -f "$HOME/Library/Preferences/ByHost/$BUNDLE".*.plist(N)
 # same files the app looks for. Each path is checked on its own. zsh passes an
 # unquoted string to a command as a single word, and one `ls` over all three
 # fails as soon as any of them is missing.
-RULES=(/etc/sudoers.d/lattice-clamshell)
+RULES=(/etc/sudoers.d/lattice-clamshell /etc/sudoers.d/lattice-lowpower)
 found_rules=()
 for rule in "${RULES[@]}"; do
     [[ -e "$rule" ]] && found_rules+=("$rule")
 done
 if (( ${#found_rules} )); then
-    echo "▸ Removing closed-lid sudoers rule (asks for your admin password)…"
+    echo "▸ Removing Lattice sudoers rules (asks for your admin password)…"
     osascript -e "do shell script \"rm -f $found_rules\" with administrator privileges with prompt \"Lattice uninstaller\"" || true
 fi
 
