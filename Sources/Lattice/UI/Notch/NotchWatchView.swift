@@ -274,7 +274,7 @@ private struct NotchWatchViewport: View {
         let total = NotchWatchTracker.settleInterval
         let fraction = max(0, min(1, elapsed / total))
         return HStack(spacing: 6) {
-            Image(systemName: "pause.circle.fill")
+            Image(systemName: "hourglass")
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(.orange)
             Text(text.still(Int(elapsed.rounded()), Int(total)))
@@ -337,10 +337,10 @@ private struct NotchWatchViewport: View {
 
     @ViewBuilder private var outcomeActions: some View {
         if watch.canWatchAgain {
-            NotchPillButton(title: text.watchAgain, prominent: true) { watch.watchAgain() }
+            NotchPillButton(title: text.watchAgain, prominent: false) { watch.watchAgain() }
                 .fixedSize(horizontal: true, vertical: false)
         }
-        NotchPillButton(title: text.chooseAgain, prominent: !watch.canWatchAgain) {
+        NotchPillButton(title: text.chooseAgain, prominent: true) {
             if isFloatingCapsule {
                 NotchWatchService.shared.chooseAreaFromFloatingCapsule()
             } else {
@@ -886,21 +886,24 @@ struct NotchWatchStrip: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var geometry: NotchGeometry { displayGeometry ?? service.compactActivityGeometry }
-    /// The size of a working agent's mark, which breathes the same way.
     private var iconSize: CGFloat {
-        NotchTimerSupport.stripAgentMarkSize(height: geometry.compactActivityContentHeight, working: 1)
+        NotchWatchSupport.watchIconSize(for: geometry.compactActivityContentHeight)
     }
     private var textSize: CGFloat { NotchTimerSupport.stripTextSize(height: geometry.compactActivityContentHeight) }
     private var iconInset: CGFloat { geometry.compactActivityEdgeInset(boxHeight: iconSize, radius: iconSize / 2) }
     private var textInset: CGFloat { geometry.compactActivityEdgeInset(boxHeight: textSize * 0.72, radius: 0) }
+    private var leadingWingWidth: CGFloat {
+        guard !geometry.floats else { return geometry.compactActivityWingWidth }
+        return min(geometry.compactActivityWingWidth, NotchWatchSupport.watchLeadingWing(in: geometry))
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             Button { service.openActivity(.watch) } label: {
                 NotchWatchEye(size: iconSize, hidden: watch.state == .hidden)
                     .padding(.leading, iconInset)
-                    .frame(width: geometry.compactActivityWingWidth, alignment: .leading)
-                    .opacity(geometry.compactActivityWingWidth >= 28 ? 1 : 0)
+                    .frame(width: leadingWingWidth, alignment: .leading)
+                    .opacity(leadingWingWidth >= 28 ? 1 : 0)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -920,6 +923,10 @@ struct NotchWatchStrip: View {
         .padding(.horizontal, geometry.compactActivityHorizontalPadding)
         .padding(.top, geometry.compactActivityTopPadding)
         .contentShape(Rectangle())
+        // Keep the camera gap centred over the physical camera while the left
+        // wing stays snug to the eye icon and the right wing fits the reading.
+        .frame(width: geometry.compactActivityWingWidth * 2 + geometry.compactActivityCameraGap,
+               alignment: .trailing)
         .accessibilityLabel(FeatureStrings.notchWatch(l10n.language).title)
         .accessibilityValue(watch.headline)
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
