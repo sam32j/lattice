@@ -177,6 +177,18 @@ enum NotchWatchTests {
         suite.expect(bar.observe(signature: picture(9), reading: "", at: at(10)) == nil
                         && bar.observe(signature: picture(9), reading: "", at: at(10 + hold)) == .changed,
                      "an area without text ends the watch once its picture moves and holds")
+        let sameCoarse = [UInt8](repeating: 4, count: 256)
+        let fineStart = [UInt8](repeating: 10, count: 64 * 32)
+        var fineMoved = fineStart
+        for index in 0..<20 { fineMoved[index] = 80 }
+        let fineSigA = NotchWatchSupport.signature(text: "", fingerprint: sameCoarse, changeFingerprint: fineStart)
+        let fineSigB = NotchWatchSupport.signature(text: "", fingerprint: sameCoarse, changeFingerprint: fineMoved)
+        var fineTracker = NotchWatchTracker(condition: .changes)
+        _ = fineTracker.observe(signature: fineSigA, reading: "", at: at(0))
+        suite.expect(!NotchWatchSupport.sameSignature(fineSigA, fineSigB)
+                        && fineTracker.observe(signature: fineSigB, reading: "", at: at(2)) == nil
+                        && fineTracker.observe(signature: fineSigB, reading: "", at: at(2 + hold)) == .changed,
+                     "fine-grid changes in a text-free area reach the .changes tracker even when the coarse grid stays the same")
     }
 
     private static func settleContracts(_ suite: TestSuite) {

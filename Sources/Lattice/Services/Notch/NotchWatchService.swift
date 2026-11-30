@@ -473,7 +473,7 @@ final class NotchWatchService: ObservableObject {
         text = recognized
         let headline = NotchWatchSupport.headline(from: recognized, line: headlineLine)
         if headline != self.headline { self.headline = headline }
-        signature = NotchWatchSupport.signature(text: recognized, fingerprint: picture)
+        signature = NotchWatchSupport.signature(text: recognized, fingerprint: picture, changeFingerprint: detail)
         if previousSignature != nil, NotchWatchSupport.sameSignature(signature, previousSignature) {
             unchangedTicks = min(unchangedTicks + 1, NotchWatchSupport.idleBackoffTicks)
         } else {
