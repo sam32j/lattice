@@ -173,7 +173,7 @@ enum ScreenshotSelectionRefreshContract {
         }
         enum Outcome {
             case captured(Capture), region(RecorderSupport.Region), scrollingRegion(
-                RecorderSupport.Region), color(NSColor), failed, cancelled
+                RecorderSupport.Region), watchRegion(RecorderSupport.Region), color(NSColor), failed, cancelled
         }
         var activeTool: ScreenCaptureTool?
         var activeMode: Mode {
@@ -191,7 +191,7 @@ enum ScreenshotSelectionRefreshContract {
         var excludingAppWindows: Bool
         var sourceRefreshPending = false
         var sourceGeneration = 0, finished = false, scrollingCaptureEnabled = false,
-            loupeEnabled = false, selectionInProgress = false
+            screenWatcherEnabled = false, loupeEnabled = false, selectionInProgress = false
         var selectedWindows: [CGWindowID: (window: ScreenshotSupport.PickableWindow, panel: ScreenshotOverlayPanel)] = [:]
         var hasSelectedWindows: Bool { !selectedWindows.isEmpty }
         lazy var multiWindowShiftMonitor = ScreenshotMultiWindowShiftMonitor(

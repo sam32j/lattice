@@ -90,10 +90,14 @@ enum NotchWatchChoiceTests {
         var preview: Int?
         var text = "", headline = ""
         var startedAt: Date?
+        var finishedAt: Date?
         var headlineLine: Int?
         var fingerprint: [UInt8]?
+        var changeGrid: [UInt8]?
+        var unchangedTicks = 0
         var signature: String?
         var readAt: Date?
+        var settleElapsed: TimeInterval?
         var permissionMissing = false
         var starts = 0
         var loopStops = 0
@@ -101,6 +105,8 @@ enum NotchWatchChoiceTests {
         static func windowInfo(_ id: CGWindowID) -> WindowInfo? { WindowInfo() }
         func begin(_ target: NotchWatchTarget) { self.target = target; state = .watching; starts += 1 }
         func cancelLoop() { loopStops += 1 }
+        func presentAfterSelection() { NotchService.shared.open(.watch, feedback: false) }
+        func closeFloatingPresentation() {}
     }
 
     static func run(_ suite: TestSuite) {
