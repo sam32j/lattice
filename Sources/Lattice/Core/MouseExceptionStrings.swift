@@ -157,15 +157,15 @@ extension MouseExceptionStrings {
     )
 
     static let ja = MouseExceptionStrings(
-        listTitle: "そのままにするApp",
-        addButton: "Appを追加…",
+        listTitle: "そのままにするアプリ",
+        addButton: "アプリを追加…",
         removeButton: "削除",
-        captionNavigation: "これらのAppでは横のボタンが元々の働きを続けます。",
-        captionButtonShortcuts: "これらのAppでは拡張ボタンが働かず、押した操作がAppに届きます。",
-        captionMiddleClick: "これらのAppでは中クリックジェスチャが無効になります。",
-        captionFocusFollowsMouse: "これらのAppではポインタを止めてもフォーカスやウインドウの前後関係は変わりません。",
-        captionSuperKey: "これらのAppのいずれかが開いている間は、バックグラウンドでもSuper Keyが一時停止し、選択したキーは通常どおり動作します。",
-        pausedSuperKey: "選択したAppが開いている間は一時停止中"
+        captionNavigation: "これらのアプリでは横のボタンが元々の働きを続けます。",
+        captionButtonShortcuts: "これらのアプリでは拡張ボタンが働かず、押した操作がアプリに届きます。",
+        captionMiddleClick: "これらのアプリでは中クリックジェスチャが無効になります。",
+        captionFocusFollowsMouse: "これらのアプリではポインタを止めてもフォーカスやウインドウの前後関係は変わりません。",
+        captionSuperKey: "これらのアプリのいずれかが開いている間は、バックグラウンドでもSuper Keyが一時停止し、選択したキーは通常どおり動作します。",
+        pausedSuperKey: "選択したアプリが開いている間は一時停止中"
     )
 
     static let ko = MouseExceptionStrings(
@@ -181,39 +181,39 @@ extension MouseExceptionStrings {
     )
 
     static let zhHans = MouseExceptionStrings(
-        listTitle: "不干预的 App",
-        addButton: "添加 App…",
+        listTitle: "不干预的应用",
+        addButton: "添加应用…",
         removeButton: "移除",
-        captionNavigation: "在这些 App 里侧键继续做它们本来做的事。",
-        captionButtonShortcuts: "在这些 App 里额外按键保持安静，按下会传给 App。",
-        captionMiddleClick: "中键点按手势将在这些 App 中停用。",
-        captionFocusFollowsMouse: "在这些 App 里悬停不会改变焦点，也不会将窗口置于前方。",
-        captionSuperKey: "这些 App 中任意一个打开时，即使在后台，超级键也会暂停，所选按键恢复正常功能。",
-        pausedSuperKey: "所选 App 打开期间已暂停"
+        captionNavigation: "在这些应用里侧键继续做它们本来做的事。",
+        captionButtonShortcuts: "在这些应用里额外按键保持安静，按下会传给应用。",
+        captionMiddleClick: "中键点按手势将在这些应用中停用。",
+        captionFocusFollowsMouse: "在这些应用里悬停不会改变焦点，也不会将窗口置于前方。",
+        captionSuperKey: "这些应用中任意一个打开时，即使在后台，超级键也会暂停，所选按键恢复正常功能。",
+        pausedSuperKey: "所选应用打开期间已暂停"
     )
 
     static let zhTW = MouseExceptionStrings(
-        listTitle: "不干預的 App",
-        addButton: "加入 App…",
+        listTitle: "不干預的應用程式",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        captionNavigation: "在這些 App 裡側鍵繼續做它們原本做的事。",
-        captionButtonShortcuts: "在這些 App 裡額外按鍵保持安靜，按下會傳給 App。",
-        captionMiddleClick: "中鍵點按手勢將在這些 App 中停用。",
-        captionFocusFollowsMouse: "在這些 App 裡停留指標不會改變焦點，也不會將視窗移到最前方。",
-        captionSuperKey: "這些 App 中任一個開啟時，即使在背景執行，Super Key 也會暫停，所選按鍵恢復正常功能。",
-        pausedSuperKey: "所選 App 開啟期間已暫停"
+        captionNavigation: "在這些應用程式裡側鍵繼續做它們原本做的事。",
+        captionButtonShortcuts: "在這些應用程式裡額外按鍵保持安靜，按下會傳給應用程式。",
+        captionMiddleClick: "中鍵點按手勢將在這些應用程式中停用。",
+        captionFocusFollowsMouse: "在這些應用程式裡停留指標不會改變焦點，也不會將視窗移到最前方。",
+        captionSuperKey: "這些應用程式中任一個開啟時，即使在背景執行，Super Key 也會暫停，所選按鍵恢復正常功能。",
+        pausedSuperKey: "所選應用程式開啟期間已暫停"
     )
 
     static let zhHK = MouseExceptionStrings(
-        listTitle: "不干預的 App",
-        addButton: "加入 App…",
+        listTitle: "不干預的應用程式",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        captionNavigation: "在這些 App 裡側鍵繼續做它們原本做的事。",
-        captionButtonShortcuts: "在這些 App 裡額外按鍵保持安靜，按下會傳給 App。",
-        captionMiddleClick: "中鍵點按手勢將在這些 App 中停用。",
-        captionFocusFollowsMouse: "在這些 App 裡停留指標不會改變焦點，也不會將視窗移到最前方。",
-        captionSuperKey: "這些 App 中任何一個開啟時，即使在背景執行，Super Key 也會暫停，所選按鍵恢復正常功能。",
-        pausedSuperKey: "所選 App 開啟期間已暫停"
+        captionNavigation: "在這些應用程式裡側鍵繼續做它們原本做的事。",
+        captionButtonShortcuts: "在這些應用程式裡額外按鍵保持安靜，按下會傳給應用程式。",
+        captionMiddleClick: "中鍵點按手勢將在這些應用程式中停用。",
+        captionFocusFollowsMouse: "在這些應用程式裡停留指標不會改變焦點，也不會將視窗移到最前方。",
+        captionSuperKey: "這些應用程式中任何一個開啟時，即使在背景執行，Super Key 也會暫停，所選按鍵恢復正常功能。",
+        pausedSuperKey: "所選應用程式開啟期間已暫停"
     )
     static let uk = MouseExceptionStrings(
         listTitle: "Програми, яких не чіпати",

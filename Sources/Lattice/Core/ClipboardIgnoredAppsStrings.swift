@@ -97,10 +97,10 @@ extension ClipboardIgnoredAppsStrings {
     )
 
     static let ja = ClipboardIgnoredAppsStrings(
-        listTitle: "記録しないApp",
-        addButton: "Appを追加…",
+        listTitle: "記録しないアプリ",
+        addButton: "アプリを追加…",
         removeButton: "削除",
-        caption: "これらのAppでコピーしたものは履歴に残りません。"
+        caption: "これらのアプリでコピーしたものは履歴に残りません。"
     )
 
     static let ko = ClipboardIgnoredAppsStrings(
@@ -111,24 +111,24 @@ extension ClipboardIgnoredAppsStrings {
     )
 
     static let zhHans = ClipboardIgnoredAppsStrings(
-        listTitle: "不记录的 App",
-        addButton: "添加 App…",
+        listTitle: "不记录的应用",
+        addButton: "添加应用…",
         removeButton: "移除",
-        caption: "在这些 App 里拷贝的内容都不会存进历史。"
+        caption: "在这些应用里拷贝的内容都不会存进历史。"
     )
 
     static let zhTW = ClipboardIgnoredAppsStrings(
-        listTitle: "不記錄的 App",
-        addButton: "加入 App…",
+        listTitle: "不記錄的應用程式",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "在這些 App 裡複製的內容都不會存進歷史。"
+        caption: "在這些應用程式裡複製的內容都不會存進歷史。"
     )
 
     static let zhHK = ClipboardIgnoredAppsStrings(
-        listTitle: "不記錄的 App",
-        addButton: "加入 App…",
+        listTitle: "不記錄的應用程式",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "在這些 App 裡複製的內容都不會存進歷史。"
+        caption: "在這些應用程式裡複製的內容都不會存進歷史。"
     )
     static let uk = ClipboardIgnoredAppsStrings(
         listTitle: "Програми для пропуску",

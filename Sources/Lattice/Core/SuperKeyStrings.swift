@@ -348,7 +348,7 @@ extension SuperKeyStrings {
         panelCaptionFormat: "%1$@会按住 %2$@。",
         manageButton: "设置…",
         soloInputSource: "切换输入法；长按开关大写锁定",
-        mappingForeignMapping: "另一个 App 的按键映射使用了所选按键。请在那个 App 里删除映射：仅退出它并不够。",
+        mappingForeignMapping: "另一个应用的按键映射使用了所选按键。请在那个应用里删除映射：仅退出它并不够。",
         mappingSystemRefused: "macOS 拒绝了按键映射。请重新连接键盘或重启 Mac，然后重新打开此功能。",
         keyboardTapRefused: "macOS 不允许 Lattice 监听键盘。请在系统设置 › 隐私与安全性 › 辅助功能中关闭再打开 Lattice，然后重新打开此功能。"
     )
@@ -372,7 +372,7 @@ extension SuperKeyStrings {
         panelCaptionFormat: "%1$@會按住 %2$@。",
         manageButton: "設定…",
         soloInputSource: "切換輸入法；長按切換大寫鎖定",
-        mappingForeignMapping: "另一個 App 的按鍵對應使用了所選按鍵。請在那個 App 裡移除對應：只結束它並不夠。",
+        mappingForeignMapping: "另一個應用程式的按鍵對應使用了所選按鍵。請在那個應用程式裡移除對應：只結束它並不夠。",
         mappingSystemRefused: "macOS 拒絕了按鍵對應。請重新連接鍵盤或重新啟動 Mac，然後重新開啟此功能。",
         keyboardTapRefused: "macOS 不允許 Lattice 監聽鍵盤。請在系統設定 › 隱私權與安全性 › 輔助使用中關閉再開啟 Lattice，然後重新開啟此功能。"
     )
@@ -396,7 +396,7 @@ extension SuperKeyStrings {
         panelCaptionFormat: "%1$@會按住 %2$@。",
         manageButton: "設定…",
         soloInputSource: "切換輸入法；長撳切換大寫鎖定",
-        mappingForeignMapping: "另一個 App 嘅按鍵對應用咗所選按鍵。請喺嗰個 App 度移除對應：淨係結束佢唔夠。",
+        mappingForeignMapping: "另一個應用程式嘅按鍵對應用咗所選按鍵。請喺嗰個應用程式度移除對應：淨係結束佢唔夠。",
         mappingSystemRefused: "macOS 拒絕咗按鍵對應。請重新接駁鍵盤或者重新啟動 Mac，然後重新開啟呢個功能。",
         keyboardTapRefused: "macOS 唔俾 Lattice 監聽鍵盤。請喺系統設定 › 隱私權與安全性 › 輔助使用入面關閉再開啟 Lattice，然後重新開啟呢個功能。"
     )
