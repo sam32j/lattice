@@ -381,7 +381,7 @@ extension FeatureStrings {
             connected: "已连接",
             lowBattery: "电量低",
             keepAwakeActivity: "在收起的岛中显示“保持唤醒”",
-            keepAwakeActivityHint: "进行中的会话会显示在摄像头旁，并附上剩余时间；没有结束时间时显示 ∞。")
+            keepAwakeActivityHint: "进行中的唤醒时段会显示在摄像头旁，并附上剩余时间；没有结束时间时显示 ∞。")
         case .zhTW: return NotchActivityStrings(
             timer: "計時器",
             timerDescription: "在動態島中使用計時器、碼錶與專注時段。",
@@ -409,7 +409,7 @@ extension FeatureStrings {
             connected: "已連接",
             lowBattery: "電量不足",
             keepAwakeActivity: "在收合的島中顯示「保持喚醒」",
-            keepAwakeActivityHint: "進行中的工作階段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
+            keepAwakeActivityHint: "進行中的喚醒時段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
         case .zhHK: return NotchActivityStrings(
             timer: "計時器",
             timerDescription: "在動態島中使用計時器、秒錶和專注時段。",
@@ -437,7 +437,7 @@ extension FeatureStrings {
             connected: "已連接",
             lowBattery: "電量不足",
             keepAwakeActivity: "在收合的島中顯示「保持喚醒」",
-            keepAwakeActivityHint: "進行中的時段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
+            keepAwakeActivityHint: "進行中的喚醒時段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
         case .uk: return NotchActivityStrings(
             timer: "Таймер",
             timerDescription: "Таймери, секундомір і сеанси зосередженої роботи у Динамічному острові.",

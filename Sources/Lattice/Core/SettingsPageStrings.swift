@@ -330,7 +330,7 @@ extension SettingsPageStrings {
         audioInputTitle: "音频输入",
         audioInputDescription: "麦克风静音快捷键和音频输入设备优先级。",
         audioOutputTitle: "音频输出",
-        audioOutputDescription: "音量混音器和音频输出切换器。",
+        audioOutputDescription: "音量调节和音频输出切换。",
         audioTitle: "音频",
         audioInputSegment: "输入",
         audioOutputSegment: "输出"
@@ -352,7 +352,7 @@ extension SettingsPageStrings {
         audioInputTitle: "音訊輸入",
         audioInputDescription: "麥克風靜音快捷鍵與音訊輸入裝置優先權。",
         audioOutputTitle: "音訊輸出",
-        audioOutputDescription: "音量混音器與音訊輸出切換器。",
+        audioOutputDescription: "音量調節與音訊輸出切換。",
         audioTitle: "音訊",
         audioInputSegment: "輸入",
         audioOutputSegment: "輸出"
@@ -374,7 +374,7 @@ extension SettingsPageStrings {
         audioInputTitle: "音訊輸入",
         audioInputDescription: "麥克風靜音快捷鍵與音訊輸入裝置優先權。",
         audioOutputTitle: "音訊輸出",
-        audioOutputDescription: "音量混音器與音訊輸出切換器。",
+        audioOutputDescription: "音量調節與音訊輸出切換。",
         audioTitle: "音訊",
         audioInputSegment: "輸入",
         audioOutputSegment: "輸出"
