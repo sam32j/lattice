@@ -39,7 +39,7 @@ enum DockClickCopy {
                 body: "點按 Dock 圖示以執行",
                 off: "關閉",
                 toggleWindows: "最小化/回復視窗",
-                hideApps: "隱藏/關閉 App",
+                hideApps: "隱藏/關閉應用程式",
                 cycleWindows: "切換"
             )
         case .zhHK:
@@ -48,7 +48,7 @@ enum DockClickCopy {
                 body: "點按 Dock 圖示以執行",
                 off: "關閉",
                 toggleWindows: "最小化/回復視窗",
-                hideApps: "隱藏/關閉 App",
+                hideApps: "隱藏/關閉應用程式",
                 cycleWindows: "切換"
             )
         case .ja:

@@ -114,30 +114,30 @@ struct SwitcherSettingsCopy {
             )
         case .zhHans:
             return Self(
-                switchAppsShortcut: "切换 App",
-                switchWindowsShortcut: "切换当前 App 窗口",
+                switchAppsShortcut: "切换应用",
+                switchWindowsShortcut: "切换当前应用窗口",
                 delayInstant: "立即",
                 layoutWindowsCaption: "显示每个打开窗口的实时缩略图。",
-                layoutIconsCaption: "显示 App 图标，并在下方展示其窗口预览。",
-                layoutSimpleCaption: "仅显示 App 图标，与 ⌘Tab 相同。"
+                layoutIconsCaption: "显示应用图标，并在下方展示其窗口预览。",
+                layoutSimpleCaption: "仅显示应用图标，与 ⌘Tab 相同。"
             )
         case .zhTW:
             return Self(
-                switchAppsShortcut: "切換 App",
-                switchWindowsShortcut: "切換目前 App 視窗",
+                switchAppsShortcut: "切換應用程式",
+                switchWindowsShortcut: "切換目前應用程式視窗",
                 delayInstant: "立即",
                 layoutWindowsCaption: "顯示每個開啟視窗的即時縮圖。",
-                layoutIconsCaption: "顯示 App 圖示，並在下方展示視窗預覽。",
-                layoutSimpleCaption: "僅顯示 App 圖示，與 ⌘Tab 相同。"
+                layoutIconsCaption: "顯示應用程式圖示，並在下方展示視窗預覽。",
+                layoutSimpleCaption: "僅顯示應用程式圖示，與 ⌘Tab 相同。"
             )
         case .zhHK:
             return Self(
-                switchAppsShortcut: "切換 App",
-                switchWindowsShortcut: "切換目前 App 視窗",
+                switchAppsShortcut: "切換應用程式",
+                switchWindowsShortcut: "切換目前應用程式視窗",
                 delayInstant: "即時",
                 layoutWindowsCaption: "顯示每個開啟視窗的即時縮圖。",
-                layoutIconsCaption: "顯示 App 圖示，並在下方展示視窗預覽。",
-                layoutSimpleCaption: "只顯示 App 圖示，與 ⌘Tab 一樣。"
+                layoutIconsCaption: "顯示應用程式圖示，並在下方展示視窗預覽。",
+                layoutSimpleCaption: "只顯示應用程式圖示，與 ⌘Tab 一樣。"
             )
         case .uk:
             return Self(
@@ -247,9 +247,9 @@ extension SwitcherAppRulesStrings {
 
     static let ja = SwitcherAppRulesStrings(
         listTitle: "スイッチャーで非表示",
-        addButton: "Appを追加…",
+        addButton: "アプリを追加…",
         removeButton: "削除",
-        caption: "このリストのAppはスイッチャーに表示されません。"
+        caption: "このリストのアプリはスイッチャーに表示されません。"
     )
 
     static let ko = SwitcherAppRulesStrings(
@@ -261,23 +261,23 @@ extension SwitcherAppRulesStrings {
 
     static let zhHans = SwitcherAppRulesStrings(
         listTitle: "在切换器中隐藏",
-        addButton: "添加 App…",
+        addButton: "添加应用…",
         removeButton: "移除",
-        caption: "此列表中的 App 不会出现在切换器中。"
+        caption: "此列表中的应用不会出现在切换器中。"
     )
 
     static let zhTW = SwitcherAppRulesStrings(
         listTitle: "在切換器中隱藏",
-        addButton: "加入 App…",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "此列表中的 App 不會出現在切換器中。"
+        caption: "此列表中的應用程式不會出現在切換器中。"
     )
 
     static let zhHK = SwitcherAppRulesStrings(
         listTitle: "在切換器中隱藏",
-        addButton: "加入 App…",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "此列表中的 App 不會在切換器中出現。"
+        caption: "此列表中的應用程式不會在切換器中出現。"
     )
 
     static let uk = SwitcherAppRulesStrings(

@@ -98,8 +98,8 @@ extension WindowPreviewExclusionStrings {
 
     static let ja = WindowPreviewExclusionStrings(
         sectionTitle: "ウインドウのサムネイル",
-        listTitle: "これらのAppに対して一時停止",
-        addButton: "Appを追加…",
+        listTitle: "これらのアプリに対して一時停止",
+        addButton: "アプリを追加…",
         removeButton: "削除"
     )
 
@@ -112,22 +112,22 @@ extension WindowPreviewExclusionStrings {
 
     static let zhHans = WindowPreviewExclusionStrings(
         sectionTitle: "窗口缩略图",
-        listTitle: "对这些 App 暂停",
-        addButton: "添加 App…",
+        listTitle: "对这些应用暂停",
+        addButton: "添加应用…",
         removeButton: "移除"
     )
 
     static let zhTW = WindowPreviewExclusionStrings(
         sectionTitle: "視窗縮圖",
-        listTitle: "對這些 App 暫停",
-        addButton: "加入 App…",
+        listTitle: "對這些應用程式暫停",
+        addButton: "加入應用程式…",
         removeButton: "移除"
     )
 
     static let zhHK = WindowPreviewExclusionStrings(
         sectionTitle: "視窗縮圖",
-        listTitle: "對這些 App 暫停",
-        addButton: "加入 App…",
+        listTitle: "對這些應用程式暫停",
+        addButton: "加入應用程式…",
         removeButton: "移除"
     )
 

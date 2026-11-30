@@ -18,9 +18,9 @@ struct WindowStageManagerStrings {
         case .it: return .init(title: "Riserva spazio per Stage Manager", caption: "Impedisce alle finestre di coprire le app recenti di Stage Manager.")
         case .ja: return .init(title: "ステージマネージャの領域を確保", caption: "ウインドウがステージマネージャの最近使ったアプリを覆わないようにします。")
         case .ko: return .init(title: "스테이지 매니저 공간 확보", caption: "윈도우가 스테이지 매니저의 최근 앱을 가리지 않도록 합니다.")
-        case .zhHans: return .init(title: "为台前调度预留空间", caption: "防止窗口遮挡台前调度的最近使用 App。")
-        case .zhTW: return .init(title: "為幕前調度保留空間", caption: "防止視窗遮擋幕前調度的最近使用 App。")
-        case .zhHK: return .init(title: "為幕前調度預留空間", caption: "防止視窗遮擋幕前調度的最近使用 App。")
+        case .zhHans: return .init(title: "为台前调度预留空间", caption: "防止窗口遮挡台前调度的最近使用应用。")
+        case .zhTW: return .init(title: "為幕前調度保留空間", caption: "防止視窗遮擋幕前調度的最近使用應用程式。")
+        case .zhHK: return .init(title: "為幕前調度預留空間", caption: "防止視窗遮擋幕前調度的最近使用應用程式。")
         case .uk: return .init(title: "Залишати місце для Постановника", caption: "Запобігає перекриванню недавніх програм Постановника вікнами.")
         }
     }
