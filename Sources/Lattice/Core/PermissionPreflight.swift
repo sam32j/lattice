@@ -1,8 +1,9 @@
 import ApplicationServices
 import AVFoundation
-import CoreGraphics
-import EventKit
 import CoreBluetooth
+import CoreGraphics
+import CoreLocation
+import EventKit
 
 /// Side-effect-free live checks shared by activation and revocation owners.
 enum PermissionPreflight {
@@ -28,6 +29,12 @@ enum PermissionPreflight {
             case .denied, .restricted: return .denied
             default: return .unverified
             }
+        case .location:
+            switch LocationPermissionAccess.shared.authorization {
+            case .authorizedAlways, .authorized: return .granted
+            case .denied, .restricted: return .denied
+            default: return .unverified
+            }
         }
     }
 
@@ -39,6 +46,7 @@ enum PermissionPreflight {
         case .microphone: return AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         case .calendar: return EKEventStore.authorizationStatus(for: .event) == .fullAccess
         case .bluetooth: return CBManager.authorization == .allowedAlways
+        case .location: return LocationPermissionAccess.shared.isGranted
         }
     }
 }

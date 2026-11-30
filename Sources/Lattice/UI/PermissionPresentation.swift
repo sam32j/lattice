@@ -20,11 +20,9 @@ extension AppPermission {
         case .camera: return FeatureStrings.cameraPreview(L10n.shared.language).permName
         case .appManagement: return SettingsFollowupLabels.text(.appManagement, L10n.shared.language)
         case .bluetooth:
-            switch L10n.shared.language {
-            case .zhHans: return "蓝牙"
-            case .zhTW, .zhHK: return "藍牙"
-            default: return "Bluetooth"
-            }
+            return FeatureStrings.quickStatus(L10n.shared.language).bluetooth
+        case .location:
+            return FeatureStrings.quickStatus(L10n.shared.language).locationPermissionName
         }
     }
 
@@ -45,6 +43,8 @@ extension AppPermission {
         case .camera: return FeatureStrings.cameraPreview(L10n.shared.language).permExplain
         case .appManagement: return hub.explainAppManagement
         case .bluetooth: return SettingsFollowupStrings.text(.bluetoothExplanation, L10n.shared.language)
+        case .location:
+            return FeatureStrings.quickStatus(L10n.shared.language).locationPermissionExplainer
         }
     }
 }

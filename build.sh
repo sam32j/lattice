@@ -522,6 +522,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/BrightnessKeyStepActivation.swift
         Sources/Lattice/Core/PermissionPreflight.swift
         Sources/Lattice/Core/BluetoothPermissionAccess.swift
+        Sources/Lattice/Core/LocationPermissionAccess.swift
         Sources/Lattice/Core/SettingsFollowupStrings.swift
         Sources/Lattice/UI/Settings/PermissionDialogPresentation.swift
         Sources/Lattice/Core/PermissionResetState.swift

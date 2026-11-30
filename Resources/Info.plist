@@ -86,7 +86,11 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Lattice uses system audio to control app volume, show audio visualizer, and record Mac sound.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Lattice uses Bluetooth to access your accessory’s battery level.</string>
+	<string>Lattice uses Bluetooth to show connected devices, control audio modes, and read accessory battery levels.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lattice uses Location Services to read the current Wi-Fi network name and nearby networks in Quick Status. Location data stays on this Mac.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Lattice uses Location Services to read the current Wi-Fi network name and nearby networks in Quick Status. Location data stays on this Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lattice records your microphone only when you turn it on for a screen recording. The audio stays on your Mac unless you choose to create a temporary link.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
