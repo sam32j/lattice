@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.2] - 2026-11-30
+
+### Fixed
+- **Review**: Reconcile unavailable mic mute state and match MP4 drag container
+- **Review**: Address follow-up PR #70 CodeRabbit findings and CI tests
+- **Recorder**: Render pointer track on demand when dragging recordings
+- **Ci**: Add saveSidecars stub and include RecorderLiveQuickLookController in test target
+- **Recorder**: Use live pointer Quick Look player instead of background baking
+- **Recorder**: Bake pointer into stashed recordings while keeping pointer-free master for editor
+- **Recorder**: Preserve pointer and typing sidecars alongside stashed recordings
+- **Recorder**: Restore showsCursor = false to avoid double pointer in composed exports
+- **Review**: Address PR #70 CodeRabbit findings
+- **Notch Hub**: Unify item context menus and fix quick-access edit emergence animation
+- **Settings**: Refine Data & Permissions copy, XDG snapshot wording, and Screen Recording row
+- **Notch Music**: Align empty state, smooth source switching, and refine queue/lyrics UI
+- **Audio**: Avoid muting state changes when active input cannot be muted
+- **Capture**: Fix ghost DI selection, dialog padding, context menu hotkey, and recording drag
+- **Window Management**: Separate gesture ignored apps, polish hints, and suppress search animations
+- **App Manager**: Fix DMG eject, uninstaller UX, and auto-pin during active tasks
+- **Build**: Skip timestamp server when signing with Apple Development identity
+
 ## [3.4.5-d.1] - 2026-11-29
 
 ### Added
