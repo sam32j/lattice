@@ -1411,7 +1411,7 @@ final class NotchService: ObservableObject {
     /// Beside a camera, the Screen Watcher strip keeps its left wing snug to
     /// the eye icon while letting the right wing fit the live reading.
     var watchStripWings: NotchNoticeWings? {
-        guard !peeking, !geometry.floats, compactActivity == .watch else { return nil }
+        guard !peeking, !showsCompactActivityPicker, !geometry.floats, compactActivity == .watch else { return nil }
         let strip = compactActivityGeometry
         let trailing = strip.compactActivityWingWidth
         guard trailing > 0 else { return nil }
@@ -2293,8 +2293,10 @@ final class NotchService: ObservableObject {
                       !self.showsCompactActivityPicker,
                       (self.notice == nil || self.hiddenUntilHover), !self.dragPlaceholder,
                       UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
-                      self.windowHost?.blocksHoverReveal() == false,
-                      self.geometry.contains(NSEvent.mouseLocation, in: self.watchesHiddenHover ? self.geometry.collapsed : self.surfaceSize) else { return }
+                      self.windowHost?.blocksHoverReveal() == false else { return }
+                var hoverGeometry = self.geometry
+                if !self.watchesHiddenHover { hoverGeometry.surfaceShift = self.surfaceShift }
+                guard hoverGeometry.contains(NSEvent.mouseLocation, in: self.watchesHiddenHover ? self.geometry.collapsed : self.surfaceSize) else { return }
                 // Following the closed island ends as it opens or peeks.
                 self.removeHoverExitMonitors()
                 if UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands) {
@@ -3413,7 +3415,7 @@ final class NotchService: ObservableObject {
             let strip = compactActivityGeometry.compactActivitySize
             let stripArea = compactActivityGeometry.activationArea(
                 in: strip, hasHeader: false, compactActivity: true)
-                .offsetBy(dx: (size.width - strip.width) / 2, dy: 0)
+                .offsetBy(dx: (size.width - strip.width) / 2 - surfaceShift, dy: 0)
             activationRect = compactActivity == .timer && geometry.floats
                 ? NotchCapsuleLayout.timerActivationArea(
                     stripArea, geometry: compactActivityGeometry, companion: compactCompanion)
