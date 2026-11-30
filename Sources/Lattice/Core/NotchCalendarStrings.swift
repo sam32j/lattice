@@ -83,7 +83,7 @@ extension FeatureStrings {
             calendars: "Calendars shown")
         case .ptBR: return NotchCalendarStrings(
             title: "Calendário",
-            description: "Veja o mês e seus próximos compromissos no Dynamic Island.",
+            description: "Veja o mês e seus próximos compromissos na Ilha Dinâmica.",
             permission: "Leia seus calendários para mostrar os próximos compromissos. Os eventos ficam neste Mac.",
             allow: "Permitir acesso ao calendário",
             denied: "Permita o acesso ao calendário nos Ajustes do Sistema para ver seus compromissos.",
@@ -116,7 +116,7 @@ extension FeatureStrings {
             calendars: "Calendários exibidos")
         case .es: return NotchCalendarStrings(
             title: "Calendario",
-            description: "Consulta el mes y tus próximas citas en el Dynamic Island.",
+            description: "Consulta el mes y tus próximas citas en la Isla Dinámica.",
             permission: "Lee tus calendarios para mostrar las próximas citas. Los eventos se quedan en este Mac.",
             allow: "Permitir acceso al calendario",
             denied: "Permite el acceso al calendario en Ajustes del Sistema para ver tus citas.",
@@ -149,7 +149,7 @@ extension FeatureStrings {
             calendars: "Calendarios mostrados")
         case .sk: return NotchCalendarStrings(
             title: "Kalendár",
-            description: "Prezerajte mesiac a nadchádzajúce stretnutia v Dynamic Island.",
+            description: "Prezerajte mesiac a nadchádzajúce stretnutia v Dynamickom ostrove.",
             permission: "Číta vaše kalendáre, aby zobrazil nadchádzajúce stretnutia. Udalosti zostávajú na tomto Macu.",
             allow: "Povoliť prístup ku kalendáru",
             denied: "Ak chcete vidieť svoje stretnutia, povoľte prístup ku kalendáru v Systémových nastaveniach.",
@@ -413,7 +413,7 @@ extension FeatureStrings {
             calendars: "표시할 캘린더")
         case .zhHans: return NotchCalendarStrings(
             title: "日历",
-            description: "在Dynamic Island中浏览月历和即将开始的日程。",
+            description: "在灵动岛中浏览月历和即将开始的日程。",
             permission: "读取日历以显示即将开始的日程。日程信息仅保留在此 Mac 上。",
             allow: "允许访问日历",
             denied: "请在系统设置中允许访问日历，以查看日程。",
@@ -446,7 +446,7 @@ extension FeatureStrings {
             calendars: "显示的日历")
         case .zhTW: return NotchCalendarStrings(
             title: "行事曆",
-            description: "在Dynamic Island中瀏覽月曆與即將到來的行程。",
+            description: "在動態島中瀏覽月曆與即將到來的行程。",
             permission: "讀取行事曆以顯示即將到來的行程。行程資訊僅保留在這部 Mac 上。",
             allow: "允許取用行事曆",
             denied: "請在系統設定中允許取用行事曆，以查看行程。",
@@ -479,7 +479,7 @@ extension FeatureStrings {
             calendars: "顯示的行事曆")
         case .zhHK: return NotchCalendarStrings(
             title: "日曆",
-            description: "在Dynamic Island中瀏覽月曆及即將到來的行程。",
+            description: "在動態島中瀏覽月曆及即將到來的行程。",
             permission: "讀取日曆以顯示即將到來的行程。行程資料只保留在此 Mac 上。",
             allow: "允許取用日曆",
             denied: "請在系統設定中允許取用日曆，以查看行程。",
@@ -512,7 +512,7 @@ extension FeatureStrings {
             calendars: "顯示的日曆")
         case .uk: return NotchCalendarStrings(
             title: "Календар",
-            description: "Переглядайте місяць та майбутні події у Dynamic Island.",
+            description: "Переглядайте місяць та майбутні події у Динамічному острові.",
             permission: "Читає ваші календарі, щоб показувати майбутні події. Події залишаються на цьому Mac.",
             allow: "Дозволити доступ до календаря",
             denied: "Дозвольте доступ до календаря в Системних параметрах, щоб бачити свої події.",
@@ -534,7 +534,7 @@ extension FeatureStrings {
             emptyDay: "Цього дня немає подій",
             hasEvents: "Є події",
             countdown: "Відлік до наступної події",
-            countdownHint: "Показує кожну подію з визначеним часом перед її початком. Щоб відлічувати лише деякі, вимкніть цей параметр і клацніть їх правою кнопкою на сторінці «Календар» у Dynamic Island. Назви можуть потрапити на знімки екрана.",
+            countdownHint: "Показує кожну подію з визначеним часом перед її початком. Щоб відлічувати лише деякі, вимкніть цей параметр і клацніть їх правою кнопкою на сторінці «Календар» у Динамічному острові. Назви можуть потрапити на знімки екрана.",
             countdownLead: "Час до події",
             addCountdown: "Додати відлік",
             removeCountdown: "Прибрати відлік",
