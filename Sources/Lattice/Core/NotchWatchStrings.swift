@@ -567,7 +567,7 @@ extension FeatureStrings {
             stripLabel: "Спостерігати",
             enableToggle: "Увімкнути Спостереження за екраном")
         case .zhHans: return NotchWatchStrings(
-            title: "屏幕观察",
+            title: "屏幕监视",
             description: "实时观察任意窗口的任意部分，在它变化、完成或出现你等待的内容时提醒你。",
             setupHint: "选择屏幕上的任意区域进行实时观察。",
             choose: "选择区域",
@@ -575,7 +575,7 @@ extension FeatureStrings {
             purpose: "选择要观察的内容",
             stop: "停止观察",
             watchAgain: "再次观察",
-            permissionHint: "屏幕观察会在 Mac 上读取所选区域，因此需要屏幕录制权限。任何内容都不会离开你的 Mac。",
+            permissionHint: "屏幕监视会在 Mac 上读取所选区域，因此需要屏幕录制权限。任何内容都不会离开你的 Mac。",
             allowAccess: "允许屏幕录制",
             tellMe: "提醒",
             changes: "内容变化",
@@ -604,11 +604,11 @@ extension FeatureStrings {
             sinceFormat: "自 %@ 起观察",
             finishedFormat: "观察结束于 %@",
             sound: "启用通知声音",
-            openAt: "打开屏幕观察于",
+            openAt: "打开屏幕监视于",
             stripLabel: "观察",
-            enableToggle: "启用屏幕观察")
+            enableToggle: "启用屏幕监视")
         case .zhTW: return NotchWatchStrings(
-            title: "螢幕觀察",
+            title: "螢幕監視",
             description: "即時觀察任何視窗的任何部分，在它變化、完成或出現你等待的內容時提醒你。",
             setupHint: "選擇螢幕上的任意區域進行即時觀察。",
             choose: "選擇區域",
@@ -616,7 +616,7 @@ extension FeatureStrings {
             purpose: "選擇要觀察的內容",
             stop: "停止觀察",
             watchAgain: "再次觀察",
-            permissionHint: "螢幕觀察會在 Mac 上讀取所選區域，因此需要螢幕錄製權限。任何內容都不會離開你的 Mac。",
+            permissionHint: "螢幕監視會在 Mac 上讀取所選區域，因此需要螢幕錄製權限。任何內容都不會離開你的 Mac。",
             allowAccess: "允許螢幕錄製",
             tellMe: "提醒",
             changes: "內容變化",
@@ -645,11 +645,11 @@ extension FeatureStrings {
             sinceFormat: "自 %@ 起觀察",
             finishedFormat: "觀察結束於 %@",
             sound: "啟用通知聲音",
-            openAt: "開啟螢幕觀察於",
+            openAt: "開啟螢幕監視於",
             stripLabel: "觀察",
-            enableToggle: "啟用螢幕觀察")
+            enableToggle: "啟用螢幕監視")
         case .zhHK: return NotchWatchStrings(
-            title: "螢幕觀察",
+            title: "螢幕監視",
             description: "即時觀察任何視窗的任何部分，在它變化、完成或出現你等待的內容時提醒你。",
             setupHint: "選擇螢幕上的任意區域進行即時觀察。",
             choose: "選擇區域",
@@ -657,7 +657,7 @@ extension FeatureStrings {
             purpose: "選擇要觀察的內容",
             stop: "停止觀察",
             watchAgain: "再次觀察",
-            permissionHint: "螢幕觀察會在 Mac 上讀取所選區域，因此需要螢幕錄影權限。任何內容都不會離開你的 Mac。",
+            permissionHint: "螢幕監視會在 Mac 上讀取所選區域，因此需要螢幕錄影權限。任何內容都不會離開你的 Mac。",
             allowAccess: "允許螢幕錄影",
             tellMe: "提醒",
             changes: "內容變化",
@@ -686,9 +686,9 @@ extension FeatureStrings {
             sinceFormat: "自 %@ 起觀察",
             finishedFormat: "觀察結束於 %@",
             sound: "啟用通知聲音",
-            openAt: "開啟螢幕觀察於",
+            openAt: "開啟螢幕監視於",
             stripLabel: "觀察",
-            enableToggle: "啟用螢幕觀察")
+            enableToggle: "啟用螢幕監視")
         }
     }
 }
