@@ -52,6 +52,7 @@ final class ScreenCaptureService: ObservableObject {
     }()
     private var selection: ScreenshotSelectionController?
     private var options: ScreenCaptureSelectionOptions?
+    private var pendingWatcherOrigin: CapturePresentationRouting.Origin = .external
 
     var protectedWindowIDs: Set<CGWindowID> {
         selection?.protectedWindowIDs ?? []
@@ -145,8 +146,29 @@ final class ScreenCaptureService: ObservableObject {
         beginSelection(tools: tools, selected: selected, showsCaptureMenu: showsCaptureMenu)
     }
 
+    /// Opens the unified Screenshot selection UI with the Watcher option
+    /// pre-selected in the Scroll/Watcher strip.
+    func captureForWatcher(fromShortcut: Bool = false,
+                           origin: CapturePresentationRouting.Origin = .external) {
+        guard NotchWatchSupport.isEnabled(),
+              selection == nil,
+              !ScreenshotSelectionController.isSessionOnScreen else { return }
+        let available = ScreenCaptureTool.available()
+        guard available.contains(.screenshot) else { return }
+        guard Permissions.shared.screenRecording else {
+            Permissions.shared.requestScreenRecording()
+            return
+        }
+        pendingWatcherOrigin = origin
+        let showsCaptureMenu = ScreenCaptureTool.screenshot.showsCaptureMenu(fromShortcut: fromShortcut)
+        beginSelection(tools: available, selected: .screenshot,
+                       showsCaptureMenu: showsCaptureMenu,
+                       initialScreenWatcherEnabled: true)
+    }
+
     private func beginSelection(tools: [ScreenCaptureTool], selected: ScreenCaptureTool,
-                               showsCaptureMenu: Bool) {
+                               showsCaptureMenu: Bool,
+                               initialScreenWatcherEnabled: Bool = false) {
         guard selection == nil, !ScreenshotSelectionController.isSessionOnScreen else { return }
         let options = ScreenCaptureSelectionOptions(availableTools: tools,
                                                     selectedTool: selected,
@@ -155,10 +177,11 @@ final class ScreenCaptureService: ObservableObject {
             RecorderOverlayController.shared.applyDefaultInputPreferences()
         }
         self.options = options
-        startSelection(options: options)
+        startSelection(options: options, initialScreenWatcherEnabled: initialScreenWatcherEnabled)
     }
 
-    private func startSelection(options: ScreenCaptureSelectionOptions) {
+    private func startSelection(options: ScreenCaptureSelectionOptions,
+                                initialScreenWatcherEnabled: Bool = false) {
         guard selection == nil, !ScreenshotSelectionController.isSessionOnScreen,
               self.options === options else { return }
         let defaults = UserDefaults.standard
@@ -189,6 +212,8 @@ final class ScreenCaptureService: ObservableObject {
             purpose: FeatureStrings.screenshot(L10n.shared.language).screenCaptureTitle,
             mode: policy.usesGeometry ? .geometry : .image,
             supportsScrollingCapture: options.availableTools.contains(.screenshot),
+            supportsScreenWatcher: options.availableTools.contains(.screenshot) && NotchWatchSupport.isEnabled(),
+            initialScreenWatcherEnabled: initialScreenWatcherEnabled,
             screenCaptureOptions: options)
         selection = controller
         controller.begin { [weak self, weak controller, weak options] outcome in
@@ -228,6 +253,14 @@ final class ScreenCaptureService: ObservableObject {
                 return
             }
             ScreenshotService.shared.receiveUnifiedScrollingRegion(region)
+        case .watchRegion(let region):
+            guard selected == .screenshot else {
+                showFailure(for: selected)
+                return
+            }
+            let origin = pendingWatcherOrigin
+            pendingWatcherOrigin = .external
+            NotchWatchService.shared.watchFromUnifiedSelection(region, origin: origin)
         case .color(let color):
             guard selected == .color else {
                 showFailure(for: selected)
@@ -235,8 +268,9 @@ final class ScreenCaptureService: ObservableObject {
             }
             ColorSamplerService.shared.receiveUnifiedColor(color)
         case .cancelled:
-            break
+            pendingWatcherOrigin = .external
         case .failed:
+            pendingWatcherOrigin = .external
             showFailure(for: selected)
         }
     }
@@ -252,6 +286,7 @@ final class ScreenCaptureService: ObservableObject {
     }
 
     private func cancelSelection() {
+        pendingWatcherOrigin = .external
         selection?.cancel()
         selection = nil
         options = nil

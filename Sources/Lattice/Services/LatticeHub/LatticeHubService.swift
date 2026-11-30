@@ -368,9 +368,22 @@ final class LatticeHubService: ObservableObject {
                 NotchService.shared.open(.agents)
             }
         case .watch:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                NotchService.shared.open(.watch)
+            let fromFloatingHUD = isVisible
+            let origin: CapturePresentationRouting.Origin = fromFloatingHUD ? .floatingWindow : .dynamicIsland
+            if NotchWatchSupport.destination(origin: origin) == .dynamicIsland {
+                hide()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    NotchService.shared.open(.watch)
+                }
+            } else if fromFloatingHUD {
+                hide()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .floatingWindow)
+                }
+            } else {
+                NotchService.shared.perform {
+                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .floatingWindow)
+                }
             }
         case .recentCaptures:
             // A click on the floating Hub tile stays floating in Automatic;

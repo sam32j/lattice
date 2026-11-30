@@ -57,6 +57,7 @@ final class ScreenshotSelectionController {
         case captured(Capture)
         case region(RecorderSupport.Region)
         case scrollingRegion(RecorderSupport.Region)
+        case watchRegion(RecorderSupport.Region)
         case color(NSColor)
         case cancelled
         case failed
@@ -92,6 +93,7 @@ final class ScreenshotSelectionController {
     private let otherProtectedWindowIDs: () -> Set<CGWindowID>
     private let baseMode: Mode
     private let supportsScrollingCapture: Bool
+    private let supportsScreenWatcher: Bool
     private let screenCaptureOptions: ScreenCaptureSelectionOptions?
     private var capturePolicy: ScreenshotSupport.UnifiedCapturePolicy
     /// Bumped whenever the source is re-photographed, so a capture that a
@@ -127,8 +129,20 @@ final class ScreenshotSelectionController {
             }
         }
     }
+    fileprivate var screenWatcherEnabled = false {
+        didSet {
+            panels.forEach {
+                $0.overlayView.refreshCaptureGuide()
+                $0.overlayView.refreshFullScreenControlVisibility()
+                $0.overlayView.needsDisplay = true
+            }
+        }
+    }
     fileprivate var offersScrollingCapture: Bool {
         supportsScrollingCapture && activeTool == .screenshot && activeMode == .image
+    }
+    fileprivate var offersScreenWatcher: Bool {
+        supportsScreenWatcher && activeTool == .screenshot && activeMode == .image
     }
     fileprivate var offersFullScreenCapture: Bool {
         acceptsCaptureInput && (activeMode == .image || activeMode == .geometry)
@@ -211,6 +225,8 @@ final class ScreenshotSelectionController {
          purpose: String? = nil,
          mode: Mode = .image,
          supportsScrollingCapture: Bool = false,
+         supportsScreenWatcher: Bool = false,
+         initialScreenWatcherEnabled: Bool = false,
          requiresDraggedRegion: Bool = false,
          screenCaptureOptions: ScreenCaptureSelectionOptions? = nil) {
         self.freeze = freeze
@@ -221,6 +237,8 @@ final class ScreenshotSelectionController {
         self.purpose = purpose
         self.baseMode = mode
         self.supportsScrollingCapture = supportsScrollingCapture
+        self.supportsScreenWatcher = supportsScreenWatcher
+        self.screenWatcherEnabled = supportsScreenWatcher && initialScreenWatcherEnabled
         self.requiresDraggedRegion = requiresDraggedRegion
         self.screenCaptureOptions = screenCaptureOptions
         let defaults = UserDefaults.standard
@@ -423,6 +441,7 @@ final class ScreenshotSelectionController {
         selectedWindows.removeAll()
         multiWindowShiftMonitor.stop()
         scrollingCaptureEnabled = false
+        screenWatcherEnabled = false
         loupeEnabled = isPickingColor
         screenCaptureOptions?.offersRepeatLastRegion = offersRepeatLastRegion
         if isPickingColor, !freeze { loadLiveLoupeImages() }
@@ -586,6 +605,9 @@ final class ScreenshotSelectionController {
                 } else {
                     self.toggleScrollingCapture()
                 }
+            case _ where Self.isScreenWatcherKey(event):
+                guard !self.hasSelectedWindows else { return event }
+                self.toggleScreenWatcher()
             case _ where Self.isMicrophoneKey(event):
                 guard !self.hasSelectedWindows else { return event }
                 if self.activeTool == .recording {
@@ -637,6 +659,10 @@ final class ScreenshotSelectionController {
         matchesShortcutKey(event, character: "s", physicalKeyCode: kVK_ANSI_S)
     }
 
+    private static func isScreenWatcherKey(_ event: NSEvent) -> Bool {
+        matchesShortcutKey(event, character: "w", physicalKeyCode: kVK_ANSI_W)
+    }
+
     private static func isMicrophoneKey(_ event: NSEvent) -> Bool {
         matchesShortcutKey(event, character: "m", physicalKeyCode: kVK_ANSI_M)
     }
@@ -667,6 +693,17 @@ final class ScreenshotSelectionController {
     fileprivate func toggleScrollingCapture() {
         guard offersScrollingCapture else { return }
         scrollingCaptureEnabled.toggle()
+        if scrollingCaptureEnabled { screenWatcherEnabled = false }
+        panels.forEach {
+            $0.overlayView.refreshCaptureGuide()
+            $0.overlayView.refreshPointerState()
+        }
+    }
+
+    fileprivate func toggleScreenWatcher() {
+        guard offersScreenWatcher else { return }
+        screenWatcherEnabled.toggle()
+        if screenWatcherEnabled { scrollingCaptureEnabled = false }
         panels.forEach {
             $0.overlayView.refreshCaptureGuide()
             $0.overlayView.refreshPointerState()
@@ -972,6 +1009,10 @@ final class ScreenshotSelectionController {
             finish(.region(region(fromView: viewRect, on: panel, windowID: nil)))
             return
         }
+        if screenWatcherEnabled {
+            finish(.watchRegion(region(fromView: viewRect, on: panel, windowID: nil)))
+            return
+        }
         if scrollingCaptureEnabled {
             let reg = region(fromView: viewRect, on: panel, windowID: nil)
             let pixelRect = ScreenshotSupport.imagePixelRect(
@@ -1015,6 +1056,10 @@ final class ScreenshotSelectionController {
         markCapturePending()
         if activeMode == .geometry {
             finish(.region(region(fromView: frame, on: panel, windowID: windowID)))
+            return
+        }
+        if screenWatcherEnabled {
+            finish(.watchRegion(region(fromView: frame, on: panel, windowID: windowID)))
             return
         }
         if scrollingCaptureEnabled {
@@ -1071,6 +1116,11 @@ final class ScreenshotSelectionController {
         if activeMode == .geometry {
             let whole = CGRect(origin: .zero, size: panel.screenFrame.size)
             finish(.region(region(fromView: whole, on: panel, windowID: nil)))
+            return
+        }
+        if screenWatcherEnabled {
+            let whole = CGRect(origin: .zero, size: panel.screenFrame.size)
+            finish(.watchRegion(region(fromView: whole, on: panel, windowID: nil)))
             return
         }
         if let frozen = panel.frozenImage {
@@ -1449,10 +1499,12 @@ private final class ScreenshotOverlayView: NSView {
         self.purpose = purpose
         self.screenCaptureOptions = screenCaptureOptions
         guideModel.offersScrollingCapture = controller.offersScrollingCapture
+        guideModel.offersScreenWatcher = controller.offersScreenWatcher
         guideModel.offersRepeatLastRegion = controller.offersRepeatLastRegion
         guideModel.offersFullScreenCapture = controller.offersFullScreenCapture
         guideModel.requiresDraggedRegion = controller.requiresDraggedRegion
         guideModel.scrollingCaptureEnabled = controller.scrollingCaptureEnabled
+        guideModel.screenWatcherEnabled = controller.screenWatcherEnabled
         guideModel.loupeEnabled = controller.loupeEnabled
         guideModel.selectedWindowsCount = controller.selectedWindows.count
         let host = PassThroughHostingView(fixedFrameRootView: CaptureGuideView(
@@ -1466,6 +1518,9 @@ private final class ScreenshotOverlayView: NSView {
             },
             onToggleScrolling: { [weak controller] in
                 controller?.toggleScrollingCapture()
+            },
+            onToggleScreenWatcher: { [weak controller] in
+                controller?.toggleScreenWatcher()
             },
             onToggleLoupe: { [weak controller] in
                 controller?.toggleLoupe()
@@ -1644,10 +1699,12 @@ private final class ScreenshotOverlayView: NSView {
     func refreshCaptureGuide() {
         guard let controller else { return }
         guideModel.offersScrollingCapture = controller.offersScrollingCapture
+        guideModel.offersScreenWatcher = controller.offersScreenWatcher
         guideModel.offersRepeatLastRegion = controller.offersRepeatLastRegion
         guideModel.offersFullScreenCapture = controller.offersFullScreenCapture
         guideModel.requiresDraggedRegion = controller.requiresDraggedRegion
         guideModel.scrollingCaptureEnabled = controller.scrollingCaptureEnabled
+        guideModel.screenWatcherEnabled = controller.screenWatcherEnabled
         guideModel.loupeEnabled = controller.loupeEnabled
         guideModel.selectedWindowsCount = controller.selectedWindows.count
         needsLayout = true

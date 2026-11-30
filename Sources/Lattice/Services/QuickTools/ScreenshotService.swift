@@ -259,6 +259,8 @@ final class ScreenshotService: ObservableObject {
                 self.captureScrolling(region)
             case .scrollingRegion(let region):
                 self.captureScrolling(region)
+            case .watchRegion(let region):
+                NotchWatchService.shared.watchFromUnifiedSelection(region, origin: .external)
             case .color:
                 break
             case .cancelled:
