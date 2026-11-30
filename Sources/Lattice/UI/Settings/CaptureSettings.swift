@@ -226,7 +226,7 @@ struct CaptureSettings: View {
     }
 
     private var screenWatcherCard: some View {
-        SettingsCard(symbol: "eye", title: watcherStrings.title, headerAccessory: {
+        SettingsCard(symbol: "photo.badge.magnifyingglass", title: watcherStrings.title, headerAccessory: {
             PermissionGatedToggle(watcherStrings.enableToggle, isOn: Binding(
                 get: { features.isAvailable(.notchWatch) && watcherEnabled },
                 set: { enabled in
