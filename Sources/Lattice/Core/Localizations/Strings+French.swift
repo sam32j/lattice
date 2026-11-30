@@ -150,7 +150,7 @@ extension Strings {
         switcherWindowlessAppsFinder: "Ne pas masquer le Finder",
         switcherNoOpenWindow: "Sans fenêtre ouverte",
         switcherOtherDesktop: "Autre bureau",
-        dockPreviewName: "Dock Preview",
+        dockPreviewName: "Aperçu du Dock",
         dockPreviewEnable: "Prévisualiser les fenêtres dans le Dock",
         dockPreviewCurrentSpaceOnly: "Afficher uniquement les fenêtres du bureau actuel",
         dockPreviewCurrentSpaceOnlyCaption: "Masquer les fenêtres des autres bureaux.",
@@ -223,7 +223,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Désinstaller l’app sélectionnée dans le Finder",
         uninstallerSelectionUnavailable: "Sélectionnez dans le Finder une app pouvant être supprimée, ou choisissez-en une autre dans la liste.",
 
-        urlCleanerName: "Nettoyeur d’URL",
+        urlCleanerName: "Détraqueur d’URL",
         urlCleanerActiveNow: "Actif en ce moment",
         urlCleanerManualTitle: "Nettoyer maintenant",
         urlCleanerInputPlaceholder: "Collez une URL",
