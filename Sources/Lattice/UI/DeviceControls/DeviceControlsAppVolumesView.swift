@@ -111,13 +111,13 @@ struct DeviceControlsAppVolumesView: View {
 
     private var headerAndFilterBar: some View {
         HStack {
-            Text("\(activeCount) active · \(totalCount) total")
+            Text(String(format: DeviceControlsStrings.localized(l10n.language).activeTotalFormat, activeCount, totalCount))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
 
             Spacer()
 
-            Button(navigation.showInactiveApps ? "Hide inactive apps" : "Show inactive apps") {
+            Button(navigation.showInactiveApps ? DeviceControlsStrings.localized(l10n.language).hideInactiveApps : DeviceControlsStrings.localized(l10n.language).showInactiveApps) {
                 navigation.showInactiveApps.toggle()
             }
             .buttonStyle(.plain)
@@ -141,7 +141,7 @@ struct DeviceControlsAppVolumesView: View {
     }
 
     private var emptyActiveState: some View {
-        Text("No app playing")
+        Text(DeviceControlsStrings.localized(l10n.language).noAppPlaying)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.secondary)
             .offset(y: -(DeviceControlsAppVolumesLayout.headerHeight + DeviceControlsAppVolumesLayout.sectionSpacing) / 2)
@@ -253,7 +253,7 @@ private struct DeviceControlsAppRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     AppVolumeBoostSlider(
-                        title: "\(app.name) volume",
+                        title: String(format: DeviceControlsStrings.localized(l10n.language).appVolumeTitleFormat, app.name),
                         value: Binding(
                             get: { liveVolume ?? app.volume },
                             set: { nextVol in
@@ -386,14 +386,14 @@ private struct DeviceControlsAppRow: View {
 
     private func speakerAccessibilityLabel(for app: MixerApp) -> String {
         if (app.volume * 100).rounded() == 100 {
-            return "Mute \(app.name)"
+            return String(format: DeviceControlsStrings.localized(l10n.language).muteAppFormat, app.name)
         } else {
-            return "Reset \(app.name) volume to 100%"
+            return String(format: DeviceControlsStrings.localized(l10n.language).resetAppVolumeFormat, app.name)
         }
     }
 
     private func outputPicker(for app: MixerApp) -> some View {
-        Picker("Output", selection: outputSelectionBinding(for: app)) {
+        Picker(DeviceControlsStrings.localized(l10n.language).output, selection: outputSelectionBinding(for: app)) {
             Text(l10n.s.mixerOutputDefault)
                 .tag(MixerRoutingSupport.systemDefaultSelectionID)
 

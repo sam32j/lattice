@@ -67,7 +67,7 @@ struct SoftwareDimmingButton: View {
         }
         .buttonStyle(.plain)
         .disabled(service.isDisplayPending(display.id))
-        .accessibilityLabel("\(display.name): \(title)")
+        .accessibilityLabel("\(DeviceControlsStrings.localizedDisplayName(display.name, isBuiltIn: display.isBuiltIn, language: l10n.language)): \(title)")
     }
 }
 

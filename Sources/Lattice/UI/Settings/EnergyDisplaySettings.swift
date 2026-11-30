@@ -68,7 +68,9 @@ struct EnergyDisplaySettings: View {
                 // the switch turns on. Name each screen meanwhile so the card
                 // opens at its final size instead of growing a second time.
                 ForEach(NSScreen.screens, id: \.self) { screen in
-                    Text(screen.localizedName)
+                    let screenID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+                    let isBuiltIn = screenID.map { CGDisplayIsBuiltin($0) != 0 } ?? false
+                    Text(DeviceControlsStrings.localizedDisplayName(screen.localizedName, isBuiltIn: isBuiltIn, language: l10n.language))
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
@@ -150,20 +152,21 @@ struct BrightnessDisplayRow: View {
     }
 
     @ViewBuilder private var nameAndLevel: some View {
-        Text(display.name)
+        let displayName = DeviceControlsStrings.localizedDisplayName(display.name, isBuiltIn: display.isBuiltIn, language: l10n.language)
+        Text(displayName)
             .lineLimit(1)
             .truncationMode(.middle)
             .frame(minWidth: 80, alignment: .leading)
         if display.isActive, display.method != nil {
             Spacer(minLength: 12)
-            SettingsValueSlider(title: display.name, value: Binding(get: { display.brightness },
+            SettingsValueSlider(title: displayName, value: Binding(get: { display.brightness },
                                               set: { BrightnessService.shared.setBrightness($0, for: display.id) }),
                                 range: 0...1, step: 0.01,
                                 readout: "\(Int((display.brightness * 100).rounded()))%",
                                 usesSystemAppearance: true)
                 .frame(width: 140)
                 .disabled(brightness.isDisplayPending(display.id))
-                .accessibilityLabel(display.name)
+                .accessibilityLabel(displayName)
         } else {
             Spacer()
             if !display.isActive {

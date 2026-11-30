@@ -154,7 +154,7 @@ struct AppVolumeBoostSlider: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue(displayedVolume > 1.001 ? "\(percent) percent, boosted" : "\(percent) percent")
+            .accessibilityValue(String(format: displayedVolume > 1.001 ? DeviceControlsStrings.localized(L10n.shared.language).percentBoostedFormat : DeviceControlsStrings.localized(L10n.shared.language).percentFormat, percent))
             .accessibilityAdjustableAction { direction in
                 let step = 0.05
                 let oldVal = min(max(value, 0.0), 2.0)

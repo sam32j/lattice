@@ -151,7 +151,7 @@ struct MixerSection: View {
 
             Spacer(minLength: 6)
 
-            Picker("Play system sound at", selection: systemSoundOutputSelectionBinding) {
+            Picker(DeviceControlsStrings.localized(l10n.language).systemSounds, selection: systemSoundOutputSelectionBinding) {
                 if mixer.currentSystemSoundOutputDeviceUID == nil {
                     Text(l10n.s.mixerOutputUnavailable)
                         .tag(MixerRoutingSupport.systemDefaultSelectionID)
