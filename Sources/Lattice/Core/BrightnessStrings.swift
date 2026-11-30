@@ -150,8 +150,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Aumentar luz de fundo com atalho",
         softwareDimming: "Escurecer a imagem",
         extendedDimming: "Escurecimento extra",
-        islandPromptTitle: "Mostrar o brilho na Dynamic Island?",
-        islandPromptMessage: "A Dynamic Island só mostra mudanças de brilho quando “Controle de telas” está ativado nos ajustes de Telas.",
+        islandPromptTitle: "Mostrar o brilho na Ilha Dinâmica?",
+        islandPromptMessage: "A Ilha Dinâmica só mostra mudanças de brilho quando “Controle de telas” está ativado nos ajustes de Telas.",
         islandPromptKeepOff: "Manter desativado",
         toggleSystemAppearanceShortcut: "Alternar aparência do sistema com atalho"
     )
@@ -185,8 +185,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Kestirmeyle arka ışığı artır",
         softwareDimming: "Görüntüyü karart",
         extendedDimming: "Ek karartma",
-        islandPromptTitle: "Parlaklık Dynamic Island’da gösterilsin mi?",
-        islandPromptMessage: "Dynamic Island, parlaklık değişikliklerini yalnızca Ekranlar ayarlarında “Ekran Denetimi” açıkken gösterir.",
+        islandPromptTitle: "Parlaklık Dinamik Ada’da gösterilsin mi?",
+        islandPromptMessage: "Dinamik Ada, parlaklık değişikliklerini yalnızca Ekranlar ayarlarında “Ekran Denetimi” açıkken gösterir.",
         islandPromptKeepOff: "Kapalı kalsın",
         toggleSystemAppearanceShortcut: "Sistem görünüşünü kestirmeyle değiştir"
     )
@@ -220,8 +220,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Увеличить подсветку сочетанием клавиш",
         softwareDimming: "Затемнять изображение",
         extendedDimming: "Дополнительное затемнение",
-        islandPromptTitle: "Показывать яркость в Dynamic Island?",
-        islandPromptMessage: "Dynamic Island показывает изменения яркости, только когда в настройках «Экраны» включено «Управление экранами».",
+        islandPromptTitle: "Показывать яркость в Динамическом острове?",
+        islandPromptMessage: "Динамический остров показывает изменения яркости, только когда в настройках «Экраны» включено «Управление экранами».",
         islandPromptKeepOff: "Оставить выключенным",
         toggleSystemAppearanceShortcut: "Переключить оформление системы сочетанием клавиш"
     )
@@ -255,8 +255,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Aumentar la retroiluminación con atajo",
         softwareDimming: "Oscurecer la imagen",
         extendedDimming: "Atenuación adicional",
-        islandPromptTitle: "¿Mostrar el brillo en el Dynamic Island?",
-        islandPromptMessage: "El Dynamic Island solo muestra los cambios de brillo cuando “Control de pantallas” está activado en los ajustes de Pantallas.",
+        islandPromptTitle: "¿Mostrar el brillo en la Isla Dinámica?",
+        islandPromptMessage: "La Isla Dinámica solo muestra los cambios de brillo cuando “Control de pantallas” está activado en los ajustes de Pantallas.",
         islandPromptKeepOff: "Mantener desactivado",
         toggleSystemAppearanceShortcut: "Alternar aspecto del sistema con atajo"
     )
@@ -290,8 +290,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Zvýšiť podsvietenie skratkou",
         softwareDimming: "Stmaviť obraz",
         extendedDimming: "Ďalšie stmievanie",
-        islandPromptTitle: "Zobrazovať jas v Dynamic Island?",
-        islandPromptMessage: "Dynamic Island zobrazuje zmeny jasu, len keď je v nastaveniach Displeje zapnuté „Ovládanie displejov“.",
+        islandPromptTitle: "Zobrazovať jas v Dynamickom ostrove?",
+        islandPromptMessage: "Dynamický ostrov zobrazuje zmeny jasu, len keď je v nastaveniach Displeje zapnuté „Ovládanie displejov“.",
         islandPromptKeepOff: "Nechať vypnuté",
         toggleSystemAppearanceShortcut: "Prepnúť vzhľad systému skratkou"
     )
@@ -500,8 +500,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷键提高背光",
         softwareDimming: "调暗画面",
         extendedDimming: "进一步调暗",
-        islandPromptTitle: "在Dynamic Island中显示亮度？",
-        islandPromptMessage: "只有在“显示器”设置中打开“显示器控制”时，Dynamic Island才会显示亮度变化。",
+        islandPromptTitle: "在灵动岛中显示亮度？",
+        islandPromptMessage: "只有在“显示器”设置中打开“显示器控制”时，灵动岛才会显示亮度变化。",
         islandPromptKeepOff: "保持关闭",
         toggleSystemAppearanceShortcut: "使用快捷键切换系统外观"
     )
@@ -535,8 +535,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷鍵提高背光",
         softwareDimming: "調暗畫面",
         extendedDimming: "進一步調暗",
-        islandPromptTitle: "要在Dynamic Island中顯示亮度嗎？",
-        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，Dynamic Island才會顯示亮度變化。",
+        islandPromptTitle: "要在動態島中顯示亮度嗎？",
+        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，動態島才會顯示亮度變化。",
         islandPromptKeepOff: "保持關閉",
         toggleSystemAppearanceShortcut: "使用快速鍵切換系統外觀"
     )
@@ -570,8 +570,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷鍵提高背光",
         softwareDimming: "調暗畫面",
         extendedDimming: "進一步調暗",
-        islandPromptTitle: "要在Dynamic Island中顯示亮度嗎？",
-        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，Dynamic Island才會顯示亮度變化。",
+        islandPromptTitle: "要在動態島中顯示亮度嗎？",
+        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，動態島才會顯示亮度變化。",
         islandPromptKeepOff: "保持關閉",
         toggleSystemAppearanceShortcut: "使用快捷鍵切換系統外觀"
     )
@@ -604,8 +604,8 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Збільшити підсвічування комбінацією клавіш",
         softwareDimming: "Затемнити зображення",
         extendedDimming: "Додаткове затемнення",
-        islandPromptTitle: "Показувати яскравість у Dynamic Island?",
-        islandPromptMessage: "Dynamic Island показує зміни яскравості, лише коли в налаштуваннях «Дисплеї» увімкнено «Керування дисплеями».",
+        islandPromptTitle: "Показувати яскравість у Динамічному острові?",
+        islandPromptMessage: "Динамічний острів показує зміни яскравості, лише коли в налаштуваннях «Дисплеї» увімкнено «Керування дисплеями».",
         islandPromptKeepOff: "Залишити вимкненим",
         toggleSystemAppearanceShortcut: "Змінити вигляд системи комбінацією клавіш"
     )

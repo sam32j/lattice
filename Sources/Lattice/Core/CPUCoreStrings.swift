@@ -174,7 +174,7 @@ extension CPUCoreFeatureStrings {
         superCores: "超级核心",
         performanceCores: "性能核心",
         efficiencyCores: "能效核心",
-        apps: "正在使用 CPU 的 App",
+        apps: "正在使用 CPU 的应用",
         perCore: "每个核心"
     )
 
@@ -185,7 +185,7 @@ extension CPUCoreFeatureStrings {
         superCores: "超級核心",
         performanceCores: "效能核心",
         efficiencyCores: "節能核心",
-        apps: "正使用 CPU 的 App",
+        apps: "正使用 CPU 的應用程式",
         perCore: "每個核心"
     )
 }
