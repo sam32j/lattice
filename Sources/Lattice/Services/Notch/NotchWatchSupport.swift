@@ -20,10 +20,10 @@ enum NotchWatchCondition: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .changes: return "arrow.triangle.2.circlepath"
-        case .settles: return "pause.circle"
-        case .contains: return "character"
-        case .reaches: return "number"
+        case .changes: return "circle.dotted.and.circle"
+        case .settles: return "hourglass"
+        case .contains: return "text.viewfinder"
+        case .reaches: return "gauge.with.needle"
         }
     }
 
@@ -182,6 +182,21 @@ enum NotchWatchSupport {
     static let stripWingRange: ClosedRange<CGFloat> = 56...150
     /// An area without text shows itself, this wide, where its reading would be.
     static let thumbnailWidth: CGFloat = 40
+
+    /// Eye glyph size for the closed Dynamic Island strip. The `eye` SF Symbol
+    /// is roughly 1.5x wider than it is tall, so a larger bounding box keeps its
+    /// visual height balanced with the live reading on the right wing.
+    static func watchIconSize(for height: CGFloat) -> CGFloat {
+        min(22, max(18, (height * 0.56).rounded()))
+    }
+
+    /// Snug leading wing width around the breathing eye icon so the left wing
+    /// does not reserve unnecessary horizontal space.
+    static func watchLeadingWing(in geometry: NotchGeometry) -> CGFloat {
+        let iconSize = watchIconSize(for: geometry.compactActivityContentHeight)
+        let inset = geometry.compactActivityEdgeInset(boxHeight: iconSize, radius: iconSize / 2)
+        return (inset + iconSize + 2 + NotchTimerSupport.stripCameraGap).rounded(.up)
+    }
 
     /// Screen Watcher depends on the Screenshot feature rather than Dynamic Island,
     /// so it continues to work in a floating capsule even when Dynamic Island is off.
