@@ -160,8 +160,10 @@ final class ScreenCaptureService: ObservableObject {
             return
         }
         pendingWatcherOrigin = origin
+        let duringRecording = ScreenRecorderService.shared.hasActiveCapture
+        let tools = duringRecording ? [.screenshot] : available
         let showsCaptureMenu = ScreenCaptureTool.screenshot.showsCaptureMenu(fromShortcut: fromShortcut)
-        beginSelection(tools: available, selected: .screenshot,
+        beginSelection(tools: tools, selected: .screenshot,
                        showsCaptureMenu: showsCaptureMenu,
                        initialScreenWatcherEnabled: true)
     }
@@ -229,6 +231,8 @@ final class ScreenCaptureService: ObservableObject {
     private func route(_ outcome: ScreenshotSelectionController.Outcome,
                        selected: ScreenCaptureTool,
                        recorderAudio: RecorderSelectionAudioOptions) {
+        let watcherOrigin = pendingWatcherOrigin
+        pendingWatcherOrigin = .external
         guard ScreenshotSupport.captureRouteIsAuthorized(selected: selected) else { return }
         switch outcome {
         case .captured(let capture):
@@ -258,9 +262,7 @@ final class ScreenCaptureService: ObservableObject {
                 showFailure(for: selected)
                 return
             }
-            let origin = pendingWatcherOrigin
-            pendingWatcherOrigin = .external
-            NotchWatchService.shared.watchFromUnifiedSelection(region, origin: origin)
+            NotchWatchService.shared.watchFromUnifiedSelection(region, origin: watcherOrigin)
         case .color(let color):
             guard selected == .color else {
                 showFailure(for: selected)
@@ -268,9 +270,8 @@ final class ScreenCaptureService: ObservableObject {
             }
             ColorSamplerService.shared.receiveUnifiedColor(color)
         case .cancelled:
-            pendingWatcherOrigin = .external
+            break
         case .failed:
-            pendingWatcherOrigin = .external
             showFailure(for: selected)
         }
     }
