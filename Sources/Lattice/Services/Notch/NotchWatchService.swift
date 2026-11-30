@@ -45,12 +45,17 @@ final class NotchWatchService: ObservableObject {
     /// The line chosen to show in the island; nil picks one automatically.
     @Published private(set) var headlineLine: Int?
     @Published private(set) var startedAt: Date?
+    @Published private(set) var finishedAt: Date?
     @Published private(set) var condition: NotchWatchCondition = NotchWatchCondition.saved()
+    @Published private(set) var alertsEnabled: Bool = NotchWatchSupport.alertsEnabled()
+    @Published private(set) var settleElapsed: TimeInterval?
     @Published private(set) var matchText = ""
     @Published private(set) var matchNumber: Double?
     /// Screen Recording was turned off while watching: the area stays
     /// hidden until it is allowed again.
     @Published private(set) var permissionMissing = false
+    @Published private(set) var activeDestination: CapturePresentationRouting.Destination = .dynamicIsland
+    @Published private(set) var shortcutRegistrationFailed = false
 
     /// The page is on screen: read more often so the preview feels live.
     var pageVisible = false {
@@ -65,6 +70,8 @@ final class NotchWatchService: ObservableObject {
     private var loop: Task<Void, Never>?
     private var generation = UUID()
     private var fingerprint: [UInt8]?
+    private var changeGrid: [UInt8]?
+    private var unchangedTicks = 0
     private var signature: String?
     private var readAt: Date?
     private var regionCapture: ScreenshotCaptureEngine.RegionCapture?
@@ -72,13 +79,52 @@ final class NotchWatchService: ObservableObject {
     /// A chosen area can still be preparing after its selector closes.
     /// Stopping or choosing again makes that preparation stale.
     private var choiceGeneration = UUID()
-    private lazy var tone = NSSound(contentsOfFile: "/System/Library/Sounds/Glass.aiff", byReference: false)
+    private var pendingOrigin: CapturePresentationRouting.Origin = .dynamicIsland
+    private let hotkey = QuickToolHotkey(id: 28)
+    private lazy var tone = NSSound(contentsOfFile: "/System/Library/Sounds/Ping.aiff", byReference: false)
 
-    private init() {}
+    private init() {
+        hotkey.onPress = { ScreenCaptureService.shared.captureForWatcher(fromShortcut: true) }
+    }
 
     func syncWithPreferences() {
-        guard NotchWatchSupport.isEnabled() else { stop(); return }
+        let enabled = NotchWatchSupport.isEnabled()
+        let shortcutEnabled = enabled
+            && UserDefaults.standard.bool(forKey: DefaultsKey.notchWatchShortcutEnabled)
+        let shortcut = GlobalShortcut.saved(for: DefaultsKey.notchWatchShortcut,
+                                            fallback: .screenWatcherDefault)
+        shortcutRegistrationFailed = !hotkey.sync(enabled: shortcutEnabled,
+                                                  shortcut: shortcut,
+                                                  storageKey: DefaultsKey.notchWatchShortcut)
+        guard enabled else { stop(); return }
+        if isActive, activeDestination == .dynamicIsland, !NotchSupport.isEnabled() {
+            activeDestination = .floatingWindow
+            NotchWatchFloatingController.shared.show()
+        }
         if isActive, loop == nil { restartLoop() }
+    }
+
+    func suspend() {
+        hotkey.unregister()
+    }
+
+    func chooseAreaFromIsland() {
+        pendingOrigin = .dynamicIsland
+        chooseArea()
+    }
+
+    func chooseAreaFromFloatingCapsule() {
+        pendingOrigin = .floatingWindow
+        chooseArea()
+    }
+
+    func watchFromUnifiedSelection(_ region: RecorderSupport.Region,
+                                   origin: CapturePresentationRouting.Origin = .external) {
+        guard NotchWatchSupport.isEnabled() else { return }
+        pendingOrigin = origin
+        let choice = UUID()
+        choiceGeneration = choice
+        Task { @MainActor [weak self] in await self?.watch(region, choice: choice) }
     }
 
     // MARK: Choosing
@@ -146,7 +192,19 @@ final class NotchWatchService: ObservableObject {
         // Another area has other lines: its reading starts automatic again.
         headlineLine = nil
         begin(target)
-        notch.open(.watch, feedback: false)
+        presentAfterSelection()
+    }
+
+    private func presentAfterSelection() {
+        let destination = NotchWatchSupport.destination(origin: pendingOrigin)
+        activeDestination = destination
+        switch destination {
+        case .dynamicIsland:
+            NotchWatchFloatingController.shared.close()
+            NotchService.shared.open(.watch, feedback: false)
+        case .floatingWindow:
+            NotchWatchFloatingController.shared.show()
+        }
     }
 
     // MARK: Watching
@@ -174,18 +232,38 @@ final class NotchWatchService: ObservableObject {
         text = ""
         headline = ""
         startedAt = nil
+        finishedAt = nil
         headlineLine = nil
         regionCapture = nil
         fingerprint = nil
+        changeGrid = nil
+        unchangedTicks = 0
         signature = nil
         readAt = nil
+        settleElapsed = nil
         permissionMissing = false
+        closeFloatingPresentation()
+    }
+
+    private func closeFloatingPresentation() {
+        NotchWatchFloatingController.shared.close()
     }
 
     func setHeadlineLine(_ line: Int?) {
         guard line != headlineLine else { return }
         headlineLine = line
         headline = NotchWatchSupport.headline(from: text, line: line)
+    }
+
+    func setAlertsEnabled(_ enabled: Bool) {
+        guard enabled != alertsEnabled else { return }
+        alertsEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: DefaultsKey.notchWatchAlertsEnabled)
+        if enabled {
+            resetTracker()
+        } else {
+            settleElapsed = nil
+        }
     }
 
     func setCondition(_ condition: NotchWatchCondition) {
@@ -219,9 +297,13 @@ final class NotchWatchService: ObservableObject {
         self.target = target
         state = .watching
         startedAt = Date()
+        finishedAt = nil
         fingerprint = nil
+        changeGrid = nil
+        unchangedTicks = 0
         signature = nil
         readAt = nil
+        settleElapsed = nil
         permissionMissing = false
         text = ""
         headline = ""
@@ -235,7 +317,8 @@ final class NotchWatchService: ObservableObject {
     /// A new rule starts from what the area shows now.
     private func resetTracker() {
         tracker = makeTracker()
-        guard isActive, state == .watching, signature != nil else { return }
+        settleElapsed = nil
+        guard alertsEnabled, isActive, state == .watching, signature != nil else { return }
         if let outcome = tracker.observe(signature: signature, reading: text, at: Date()) { finish(outcome) }
     }
 
@@ -250,11 +333,17 @@ final class NotchWatchService: ObservableObject {
         loop = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self, self.generation == generation, self.isActive else { return }
+                let tickStart = ContinuousClock.now
                 await self.read()
                 guard self.generation == generation, self.isActive else { return }
-                let interval = self.pageVisible && NotchService.shared.expanded
-                    ? NotchWatchSupport.visibleInterval : NotchWatchSupport.backgroundInterval
-                do { try await Task.sleep(for: .seconds(interval)) } catch { return }
+                let elapsed = tickStart.duration(to: .now)
+                let readSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+                let delay = NotchWatchSupport.nextPollDelay(
+                    pageVisible: self.pageVisible
+                        && (self.activeDestination == .floatingWindow || NotchService.shared.expanded),
+                    unchangedTicks: self.unchangedTicks,
+                    readDuration: readSeconds)
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             }
         }
     }
@@ -322,22 +411,29 @@ final class NotchWatchService: ObservableObject {
             return
         }
         if state != .watching { state = .watching }
-        // A whole window can be large: its picture is summed up off the main thread.
-        let picture = await Task.detached(priority: .utility) { NotchWatchSupport.fingerprint(image) }.value
+        // A whole window can be large: its picture and fine change grid are summed up off the main thread.
+        let (picture, detail) = await Task.detached(priority: .utility) {
+            (NotchWatchSupport.fingerprint(image), NotchWatchSupport.changeFingerprint(image))
+        }.value
         guard self.generation == generation, isActive else { return }
-        if signature != nil, NotchWatchSupport.sameFingerprint(picture, fingerprint),
+        let visuallyUnchanged = signature != nil
+            && NotchWatchSupport.sameFingerprint(picture, fingerprint)
+            && NotchWatchSupport.sameChangeFingerprint(detail, changeGrid)
+        if visuallyUnchanged,
            let readAt, Date().timeIntervalSince(readAt) < NotchWatchSupport.rereadInterval {
             // The area looks as it did: no need to read it again, but it
             // confirms a change and lets time settle it.
-            if let outcome = tracker.observe(signature: signature, reading: text, at: Date()) { finish(outcome) }
+            unchangedTicks = min(unchangedTicks + 1, NotchWatchSupport.idleBackoffTicks)
+            if let outcome = tracker.observe(signature: signature, reading: text, at: Date()), alertsEnabled { finish(outcome); return }
+            updateSettleProgress(at: Date())
             return
         }
+        let preferFast = signature != nil
         let languages = MediaSupport.recognitionLanguages(for: L10n.shared.language.rawValue)
         let reading = await Task.detached(priority: .utility) { () -> (CGImage, String)? in
-            let area = NotchWatchSupport.standalone(image)
-            let source = Self.scaledForRecognition(area) ?? area
-            switch ScreenTextService.outcome(for: source, detectQRCodes: false, removeLineBreaks: false,
-                                             fallbackLanguages: languages) {
+            let area = NotchWatchSupport.boundedCopy(image)
+            switch ScreenTextService.outcome(for: area, detectQRCodes: false, removeLineBreaks: false,
+                                             fallbackLanguages: languages, preferFast: preferFast) {
             case .text(let text): return (area, text)
             case .both(_, let text): return (area, text)
             case .qr, .empty: return (area, "")
@@ -348,24 +444,47 @@ final class NotchWatchService: ObservableObject {
         // area marked as read, or a still area would never be read again.
         guard self.generation == generation, isActive else { return }
         guard let (area, recognized) = reading else { return }
+        let previousSignature = signature
         fingerprint = picture
+        changeGrid = detail
         readAt = Date()
         preview = area
         text = recognized
         let headline = NotchWatchSupport.headline(from: recognized, line: headlineLine)
         if headline != self.headline { self.headline = headline }
         signature = NotchWatchSupport.signature(text: recognized, fingerprint: picture)
-        if let outcome = tracker.observe(signature: signature, reading: recognized, at: Date()) { finish(outcome) }
+        if previousSignature != nil, NotchWatchSupport.sameSignature(signature, previousSignature) {
+            unchangedTicks = min(unchangedTicks + 1, NotchWatchSupport.idleBackoffTicks)
+        } else {
+            unchangedTicks = 0
+        }
+        if let outcome = tracker.observe(signature: signature, reading: recognized, at: Date()), alertsEnabled { finish(outcome); return }
+        updateSettleProgress(at: Date())
+    }
+
+    private func updateSettleProgress(at date: Date) {
+        let next = alertsEnabled && state == .watching ? tracker.settleElapsed(at: date) : nil
+        if next != settleElapsed { settleElapsed = next }
     }
 
     private func finish(_ outcome: NotchWatchOutcome) {
         guard let target, isActive else { return }
         cancelLoop()
+        settleElapsed = nil
+        finishedAt = Date()
         state = .finished(outcome)
+        guard alertsEnabled else { return }
         let strings = FeatureStrings.notchWatch(L10n.shared.language)
         let title = strings.outcome(outcome)
         if UserDefaults.standard.bool(forKey: DefaultsKey.notchWatchSound) {
             if let tone { tone.stop(); tone.play() } else { NSSound.beep() }
+        }
+        if activeDestination == .floatingWindow {
+            NotchWatchFloatingController.shared.bringToFront()
+            if !NotchWatchFloatingController.shared.isVisible {
+                Notifier.post(title: title, body: target.windowTitle ?? target.appName)
+            }
+            return
         }
         let notch = NotchService.shared
         let onPage = notch.expanded && notch.selected == .watch
