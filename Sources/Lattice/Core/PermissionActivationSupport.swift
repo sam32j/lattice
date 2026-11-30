@@ -22,7 +22,7 @@ struct PermissionActivationRequest {
 }
 
 enum SettingsPermission: Hashable {
-    case accessibility, screenRecording, camera, microphone, calendar, bluetooth
+    case accessibility, screenRecording, camera, microphone, calendar, bluetooth, location
 }
 
 enum SettingsPermissionResult { case granted, denied, needsSettings }

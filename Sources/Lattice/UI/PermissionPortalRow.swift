@@ -151,6 +151,7 @@ struct PermissionPortalRow: View {
         case .camera: Permissions.shared.openCameraSettings()
         case .appManagement: Permissions.shared.openAppManagementSettings()
         case .bluetooth: BluetoothPermissionAccess.shared.openSettings()
+        case .location: LocationPermissionAccess.shared.openSettings()
         }
     }
 }

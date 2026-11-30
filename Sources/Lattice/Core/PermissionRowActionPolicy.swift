@@ -18,6 +18,7 @@ enum PermissionRowActionPolicy {
         case .camera: return .permission(.camera)
         case .calendar: return .permission(.calendar)
         case .bluetooth: return .permission(.bluetooth)
+        case .location: return .permission(.location)
         case .audioCapture: return .systemAudio
         case .notifications: return .notifications
         case .automationFinder: return .finderAutomation

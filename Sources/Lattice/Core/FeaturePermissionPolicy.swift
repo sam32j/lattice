@@ -202,6 +202,7 @@ extension AppPermission {
         case .camera: return "camera"
         case .appManagement: return "app.badge"
         case .bluetooth: return "dot.radiowaves.left.and.right" // drawn as the Bluetooth rune
+        case .location: return "location"
         }
     }
 }

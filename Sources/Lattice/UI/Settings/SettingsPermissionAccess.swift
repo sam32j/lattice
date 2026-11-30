@@ -98,6 +98,11 @@ enum SettingsPermissionAccess {
                 if case .needsSettings = result { BluetoothPermissionAccess.shared.openSettings() }
                 completion(result)
             }
+        case .location:
+            LocationPermissionAccess.shared.request { result in
+                if case .needsSettings = result { LocationPermissionAccess.shared.openSettings() }
+                completion(result)
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ struct PermissionsPortalSections: View {
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var bluetooth = BluetoothPermissionAccess.shared
+    @ObservedObject private var location = LocationPermissionAccess.shared
     let hub: FeatureHubStrings
     let visiblePermissions: [AppPermission]
     @State private var automation: [Permissions.AutomationTarget: Permissions.AutomationStatus] = [:]
@@ -46,6 +47,7 @@ struct PermissionsPortalSections: View {
             // main thread because the AE round trip can block briefly.
             permissions.refresh()
             bluetooth.refresh()
+            location.refresh()
             if visiblePermissions.contains(.accessibility)
                 || visiblePermissions.contains(.screenRecording) {
                 permissions.setActivePermissionSurface(pollingDemandID, visible: true)
@@ -62,6 +64,7 @@ struct PermissionsPortalSections: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             bluetooth.refresh()
+            location.refresh()
             refreshRequestStatuses()
         }
     }
@@ -73,6 +76,7 @@ struct PermissionsPortalSections: View {
             return audioStatus == .notDetermined
         case .camera: return permissions.camera == .undetermined
         case .bluetooth: return BluetoothAuthorizationPolicy.canRequest(bluetooth.authorization)
+        case .location: return LocationAuthorizationPolicy.canRequest(location.authorization)
         case .notifications: return permissions.notifications == .undetermined
         case .automationFinder: return automation[.finder] == .undetermined
         case .automationSystemEvents: return automation[.systemEvents] == .undetermined
@@ -153,6 +157,12 @@ struct PermissionsPortalSections: View {
             }
         case .bluetooth:
             switch BluetoothAuthorizationPolicy.status(bluetooth.authorization) {
+            case .granted: return .granted
+            case .missing: return .missing
+            case .unknown: return .unknown
+            }
+        case .location:
+            switch LocationAuthorizationPolicy.status(location.authorization) {
             case .granted: return .granted
             case .missing: return .missing
             case .unknown: return .unknown
