@@ -131,17 +131,31 @@ final class ScreenTextService: ObservableObject {
     static func outcome(for image: CGImage,
                         detectQRCodes: Bool,
                         removeLineBreaks: Bool,
-                        fallbackLanguages: [String] = ["en-US"]) -> Outcome {
+                        fallbackLanguages: [String] = ["en-US"],
+                        preferFast: Bool = false) -> Outcome {
         let reading = detectQRCodes ? BarcodeDetector.read(image) : nil
 
-        let accurate = recognizedLines(in: image, level: .accurate,
-            automaticallyDetectLanguage: true, preferredLanguages: fallbackLanguages)
-        var lines = accurate ?? []
-        if lines.isEmpty {
+        var lines: [QuickToolsSupport.RecognizedLine]
+        if preferFast {
             let fast = recognizedLines(in: image, level: .fast,
                 automaticallyDetectLanguage: false, preferredLanguages: fallbackLanguages)
-            if accurate == nil && (fast?.isEmpty ?? true) && reading == nil { return .unavailable }
             lines = fast ?? []
+            if lines.isEmpty {
+                let accurate = recognizedLines(in: image, level: .accurate,
+                    automaticallyDetectLanguage: true, preferredLanguages: fallbackLanguages)
+                if fast == nil && (accurate?.isEmpty ?? true) && reading == nil { return .unavailable }
+                lines = accurate ?? []
+            }
+        } else {
+            let accurate = recognizedLines(in: image, level: .accurate,
+                automaticallyDetectLanguage: true, preferredLanguages: fallbackLanguages)
+            lines = accurate ?? []
+            if lines.isEmpty {
+                let fast = recognizedLines(in: image, level: .fast,
+                    automaticallyDetectLanguage: false, preferredLanguages: fallbackLanguages)
+                if accurate == nil && (fast?.isEmpty ?? true) && reading == nil { return .unavailable }
+                lines = fast ?? []
+            }
         }
         let text = QuickToolsSupport.joinedRecognizedText(lines,
                                                          removingLineBreaks: removeLineBreaks)
