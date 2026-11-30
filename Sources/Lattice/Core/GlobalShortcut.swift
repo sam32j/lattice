@@ -234,6 +234,9 @@ struct GlobalShortcut: Equatable, Hashable {
     // layer, matching how the system numbers its own capture keys.
     static let screenRecorderDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_5),
                                                       modifiers: [.control, .option, .command])
+    // Beside the screenshot's 4 and the recorder's 5 on the same capture layer.
+    static let screenWatcherDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_6),
+                                                     modifiers: [.control, .option, .command])
     static let cleaningModeDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_C),
                                                     modifiers: [.control, .option, .command, .shift])
     // A for Appearance, on the same free control-option-command layer.
@@ -726,6 +729,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case snippetLibrary
     case commandBar
     case screenRecorder
+    case screenWatcher
     case cleaningMode
     case displayBrightnessDecrease
     case displayBrightnessIncrease
@@ -762,6 +766,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return DefaultsKey.snippetLibraryShortcut
         case .commandBar: return DefaultsKey.commandBarShortcut
         case .screenRecorder: return DefaultsKey.recorderShortcut
+        case .screenWatcher: return DefaultsKey.notchWatchShortcut
         case .cleaningMode: return DefaultsKey.cleaningModeShortcut
         case .displayBrightnessDecrease: return DefaultsKey.displayBrightnessDecreaseShortcut
         case .displayBrightnessIncrease: return DefaultsKey.displayBrightnessIncreaseShortcut
@@ -798,6 +803,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return .snippetLibraryDefault
         case .commandBar: return .commandBarDefault
         case .screenRecorder: return .screenRecorderDefault
+        case .screenWatcher: return .screenWatcherDefault
         case .cleaningMode: return .cleaningModeDefault
         case .displayBrightnessDecrease: return .displayBrightnessDecreaseDefault
         case .displayBrightnessIncrease: return .displayBrightnessIncreaseDefault
@@ -858,6 +864,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return FeatureStrings.snippets(L10n.shared.language).libraryTitle
         case .commandBar: return FeatureStrings.commandBar(L10n.shared.language).pageTitle
         case .screenRecorder: return FeatureStrings.recorder(L10n.shared.language).pageTitle
+        case .screenWatcher: return FeatureStrings.notchWatch(L10n.shared.language).title
         case .cleaningMode: return strings.cleaningMenuItem
         case .displayBrightnessDecrease:
             return FeatureStrings.brightness(L10n.shared.language).displayBrightnessDecrease
@@ -918,6 +925,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return [DefaultsKey.snippetLibraryEnabled]
         case .commandBar: return [DefaultsKey.commandBarShortcutEnabled]
         case .screenRecorder: return [DefaultsKey.recorderShortcutEnabled]
+        case .screenWatcher: return [DefaultsKey.notchWatchEnabled, DefaultsKey.notchWatchShortcutEnabled]
         case .cleaningMode: return [DefaultsKey.cleaningModeShortcutEnabled]
         case .displayBrightnessDecrease, .displayBrightnessIncrease:
             return [DefaultsKey.brightnessControlEnabled, DefaultsKey.displayBrightnessShortcutsEnabled]
@@ -954,6 +962,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return .textSnippets
         case .commandBar: return .commandBar
         case .screenRecorder: return .screenRecorder
+        case .screenWatcher: return .notchWatch
         case .cleaningMode: return .cleaningMode
         case .displayBrightnessDecrease, .displayBrightnessIncrease: return .brightness
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .brightness
@@ -1003,6 +1012,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
 
     func isAvailable(using isAvailable: (AppFeature) -> Bool) -> Bool {
         if self == .darkMode || self == .ejectDisks { return true }
+        if self == .screenWatcher { return isAvailable(.screenshot) && isAvailable(.notchWatch) }
         return self != .screenOCR && self != .colorPicker
             && (isKeyboardBrightness ? BrightnessService.keyboardLightIsSupported
                 : availabilityFeatures.contains(where: isAvailable))
@@ -1046,11 +1056,11 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// The features whose shortcuts share one Screen capture group on the
     /// central shortcuts page.
     static let captureFeatures: [AppFeature] =
-        [.screenshot, .screenRecorder, .screenOCR, .colorPicker]
+        [.screenshot, .notchWatch, .screenRecorder, .screenOCR, .colorPicker]
 
     /// Chooser tools first, in chooser order, then shared history and screenshot extras.
     static let captureDisplayOrder: [GlobalShortcutRole] = [
-        .screenshot, .screenRecorder, .screenOCR, .colorPicker,
+        .screenshot, .screenWatcher, .screenRecorder, .screenOCR, .colorPicker,
         .recentCaptures, .screenshotFullScreen, .screenshotLastCapture, .screenshotClipboard,
     ]
 
