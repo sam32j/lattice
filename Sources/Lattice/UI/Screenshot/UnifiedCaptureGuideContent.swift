@@ -12,6 +12,7 @@ struct UnifiedCaptureGuideContent: View {
     @ObservedObject var model: CaptureGuideViewModel
     let onFullScreen: () -> Void
     let onToggleScrolling: () -> Void
+    let onToggleScreenWatcher: () -> Void
     let onToggleLoupe: () -> Void
     let onRepeatLastRegion: () -> Void
     let onToggleMode: () -> Void
@@ -73,43 +74,33 @@ struct UnifiedCaptureGuideContent: View {
                 .opacity(options.selectedTool == .recording ? 1 : 0)
                 .allowsHitTesting(options.selectedTool == .recording)
                 .accessibilityHidden(options.selectedTool != .recording)
-        } else if model.offersScrollingCapture && options.selectedTool == .screenshot {
+        } else if (model.offersScrollingCapture || model.offersScreenWatcher) && options.selectedTool == .screenshot {
             scrollToggleBar
         }
     }
 
     private var scrollToggleBar: some View {
         let isEnabled = !isMultiWindowMode
-        return Button(action: onToggleScrolling) {
-            HStack(spacing: 6) {
-                Image(systemName: "rectangle.stack")
-                    .font(.system(size: 11, weight: .semibold))
-                Text(CaptureWorkflowStrings.localized(l10n.language).scroll)
-                    .font(.system(size: 11, weight: .medium))
+        return HStack(spacing: 3) {
+            if model.offersScrollingCapture {
+                stripOptionButton(
+                    symbol: "rectangle.stack",
+                    title: CaptureWorkflowStrings.localized(l10n.language).scroll,
+                    isActive: model.scrollingCaptureEnabled,
+                    isEnabled: isEnabled,
+                    action: onToggleScrolling
+                )
             }
-            .foregroundStyle(
-                !isEnabled
-                    ? Color.secondary.opacity(0.4)
-                    : (model.scrollingCaptureEnabled ? Color.white : Color.primary)
-            )
-            .padding(.horizontal, 12)
-            .frame(height: 26)
-            .background(
-                !isEnabled
-                    ? Color.primary.opacity(0.02)
-                    : (model.scrollingCaptureEnabled ? Color.accentColor : Color.primary.opacity(0.06)),
-                in: Capsule(style: .continuous)
-            )
-            .overlay {
-                if isEnabled && model.scrollingCaptureEnabled {
-                    Capsule(style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
-                }
+            if model.offersScreenWatcher {
+                stripOptionButton(
+                    symbol: "eye",
+                    title: FeatureStrings.notchWatch(l10n.language).stripLabel,
+                    isActive: model.screenWatcherEnabled,
+                    isEnabled: isEnabled,
+                    action: onToggleScreenWatcher
+                )
             }
         }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .disabled(!isEnabled)
         .padding(3)
         .background(CaptureChromeBackdrop(material: .regularMaterial,
                                           shape: Capsule(style: .continuous)))
@@ -118,6 +109,43 @@ struct UnifiedCaptureGuideContent: View {
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+    }
+
+    private func stripOptionButton(symbol: String,
+                                   title: String,
+                                   isActive: Bool,
+                                   isEnabled: Bool,
+                                   action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(
+                !isEnabled
+                    ? Color.secondary.opacity(0.4)
+                    : (isActive ? Color.white : Color.primary)
+            )
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .background(
+                !isEnabled
+                    ? Color.primary.opacity(0.02)
+                    : (isActive ? Color.accentColor : Color.primary.opacity(0.06)),
+                in: Capsule(style: .continuous)
+            )
+            .overlay {
+                if isEnabled && isActive {
+                    Capsule(style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(!isEnabled)
     }
 
     private var contextualGuide: some View {

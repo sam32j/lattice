@@ -57,8 +57,8 @@ enum RefactorUtilityRenderingProbe {
                 let options = ScreenCaptureSelectionOptions(availableTools: [.screenshot, .recording],
                     selectedTool: .screenshot, showsCaptureMenu: true)
                 let view = CaptureGuideView(strings: FeatureStrings.screenshot(.enUS), purpose: nil, model: model,
-                    screenCaptureOptions: options, onFullScreen: {}, onToggleScrolling: {}, onToggleLoupe: {},
-                    onRepeatLastRegion: {}, onToggleMode: {}, onCancel: {})
+                    screenCaptureOptions: options, onFullScreen: {}, onToggleScrolling: {}, onToggleScreenWatcher: {},
+                    onToggleLoupe: {}, onRepeatLastRegion: {}, onToggleMode: {}, onCancel: {})
                 SettingsRefactorProbe.render("actual-toolbar-overlap-\(overlaps)-dragging-\(dragging)",
                     view: AnyView(ZStack {
                         LinearGradient(colors: [.blue, .yellow, .red], startPoint: .leading, endPoint: .trailing)

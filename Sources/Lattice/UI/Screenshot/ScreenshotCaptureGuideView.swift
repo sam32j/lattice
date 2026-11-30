@@ -9,10 +9,12 @@ final class CaptureGuideViewModel: ObservableObject {
     @Published var overlapsSelection = false
     @Published var isAreaDragging = false
     @Published var offersScrollingCapture = false
+    @Published var offersScreenWatcher = false
     @Published var offersRepeatLastRegion = false
     @Published var offersFullScreenCapture = false
     @Published var requiresDraggedRegion = false
     @Published var scrollingCaptureEnabled = false
+    @Published var screenWatcherEnabled = false
     @Published var loupeEnabled = false
     @Published var selectedWindowsCount = 0
     var onHoverChanged: ((Bool) -> Void)?
@@ -36,6 +38,7 @@ struct CaptureGuideView: View {
     let screenCaptureOptions: ScreenCaptureSelectionOptions?
     let onFullScreen: () -> Void
     let onToggleScrolling: () -> Void
+    let onToggleScreenWatcher: () -> Void
     let onToggleLoupe: () -> Void
     let onRepeatLastRegion: () -> Void
     let onToggleMode: () -> Void
@@ -49,6 +52,7 @@ struct CaptureGuideView: View {
                                        model: model,
                                        onFullScreen: onFullScreen,
                                        onToggleScrolling: onToggleScrolling,
+                                       onToggleScreenWatcher: onToggleScreenWatcher,
                                        onToggleLoupe: onToggleLoupe,
                                        onRepeatLastRegion: onRepeatLastRegion,
                                        onToggleMode: onToggleMode,
