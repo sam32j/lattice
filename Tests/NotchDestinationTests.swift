@@ -521,8 +521,13 @@ enum NotchDestinationContract {
             defaults.set(page.rawValue, forKey: DefaultsKey.notchHiddenModules)
             service.expanded = false
             service.open()
-            suite.expect(service.selected == NotchSupport.modules(in: defaults).first,
-                   "hiding the saved opening page falls back to an available page")
+            if page == .watch {
+                suite.expect(service.selected == .watch,
+                       "legacy hidden watch entry is ignored so Watch stays reachable")
+            } else {
+                suite.expect(service.selected == NotchSupport.modules(in: defaults).first,
+                       "hiding the saved opening page falls back to an available page")
+            }
             defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         }
         for destination in NotchReopeningDestination.allCases {

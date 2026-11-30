@@ -591,9 +591,10 @@ enum DirectCaptureRequirementsComprehensiveTests {
 
         // 3. Separated Scroll control above main tab in screenshot mode
         suite.expect(selectionSource.contains("private var scrollToggleBar: some View")
-                     && selectionSource.contains("Text(CaptureWorkflowStrings.localized(l10n.language).scroll)")
+                     && selectionSource.contains("CaptureWorkflowStrings.localized(l10n.language).scroll")
                      && selectionSource.contains("isScrollingCaptureKey")
-                     && selectionSource.contains("scrollingCaptureEnabled ? Color.white : Color.primary"),
+                     && selectionSource.contains("isActive: model.scrollingCaptureEnabled")
+                     && selectionSource.contains("isActive ? Color.white : Color.primary"),
                      "Scroll control is separated above main tab with 'Scroll' label and shortcut S, dimming text when on")
 
         // 4. Media controls above main tab in record mode
