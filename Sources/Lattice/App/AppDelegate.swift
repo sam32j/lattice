@@ -113,6 +113,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         bindManagers()
 
+        QuickStatusController.shared.onOpenBatteryInfo = { [weak self] button in
+            self?.showMetricPanel(for: .battery, anchoredTo: button)
+        }
+        QuickStatusController.shared.onOpenSettings = { [weak self] in
+            SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
+            self?.openSettingsWindow()
+        }
+        QuickStatusController.shared.syncWithPreferences()
+
         // A marker from an earlier build may name a hotkey id this build no
         // longer owns; give it back before any feature decides what to hold,
         // except the ids the switcher is about to take over again, which stay
@@ -259,6 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
         CommandBarService.shared.restoreBorrowedInputSource()
+        QuickStatusStore.shared.stop()
         if AppFeature.notch.isAvailable { NotchService.shared.stop(restoreCapture: false) }
         // Quitting properly means the start worked, whenever it happened.
         endStartupWatch()
