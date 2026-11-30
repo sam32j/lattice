@@ -2148,7 +2148,7 @@ enum NotchSupport {
             if !NotchSupport.isTestHarness && ($0 == .controls || $0 == .mixer) {
                 return false
             }
-            let isHidden = hidden.contains($0.rawValue) || ($0 == .hub && hidden.contains("tools"))
+            let isHidden = ($0 != .watch && hidden.contains($0.rawValue)) || ($0 == .hub && hidden.contains("tools"))
             return seen.insert($0).inserted && !isHidden && $0.isAvailable(in: defaults)
                 && ($0 != .timer || defaults.bool(forKey: DefaultsKey.notchTimerEnabled))
                 && ($0 != .camera || defaults.bool(forKey: DefaultsKey.notchCameraEnabled))
