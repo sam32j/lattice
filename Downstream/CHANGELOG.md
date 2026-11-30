@@ -2,6 +2,37 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.3] - 2026-11-30
+
+### Added
+- **Watch**: Align asymmetric closed bar, enlarge eye, and swap completion button emphasis
+- **Watch**: Use action-focused condition icons and snug closed island eye wing
+- **Watch**: Refine condition labels, target number placeholder, and setup copy across locales
+- **Capture**: Wire unified Watcher selection and direct Hub launch routing
+- **Capture**: Add Watcher option to unified Screenshot selection strip
+- **Settings**: Add Screen Watcher section and destination picker in Screen Captures
+- **Watch**: Redesign live viewport HUD, blue accent, and scrollable pan gestures
+- **Watch**: Add floating capsule window, Ping sound, hotkey, and finished timestamp
+- **Watch**: Update Screen Watcher branding, copy, and finished timestamp across locales
+- **Watch**: Add Screen Watcher defaults and global shortcut role
+
+### Changed
+- **Settings**: Remove Screen Watcher from Dynamic Island settings
+- **Watch**: Decouple Screen Watcher lifecycle from Dynamic Island
+- **Watch**: Add fast OCR mode, fine change grid, adaptive polling, and updated icons
+
+### Fixed
+- **Watch**: Guard stale choice failures, rule-change reads, floating visibility, and footer drafts
+- **Tests**: Resolve all 5 CI test failures on feat/screen-watcher
+- **Capture**: Exclude Recording during active capture and clear Watcher origin on every route
+- **Watch**: Track per-surface visibility, report failed display capture, avoid stale rule matches, and constrain headline pill
+- **Notch**: Ignore legacy hidden watch entry so Island Watch route always opens
+- **Notch**: Account for Watch surfaceShift in delayed hover and picker activation band
+- **Capture**: Prevent multi-window selection while Watcher mode is active
+- **Hub**: Follow Prefer Lattice opens at for floating HUD watcher live view and update test stubs
+- **Watch**: Restore accurate Vision OCR on all Screen Watcher reads
+- **Settings**: Use photo.badge.magnifyingglass icon for Screen Watcher settings card
+
 ## [3.4.5-d.2] - 2026-11-30
 
 ### Fixed
