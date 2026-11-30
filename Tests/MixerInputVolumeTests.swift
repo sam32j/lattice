@@ -324,7 +324,8 @@ enum MixerInputVolumeContract {
                      && UserDefaults.standard.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) == nil,
                      "reconnecting the unplugged headset restores its saved volume automatically")
 
-        // 4. Lattice's own aggregate devices are skipped; control-less default input shows unsupported HUD.
+        // 4. Control-less default input shows unsupported HUD without changing mute state;
+        // switching back to a controllable input keeps it unmuted, and muting there skips own aggregate devices.
         HAL.reset()
         HAL.devices = [10, 20, 30]
         HAL.current = 30
@@ -334,9 +335,20 @@ enum MixerInputVolumeContract {
         // Device 30 has no volume or mute properties (like Continuity Camera iPhone).
         MicMuteService.shared.setMuted(true)
         DispatchQueue.drain()
-        suite.expect(HAL.levels[HAL.key(10)] == 0 && HAL.levels[HAL.key(20)] == 0.9
+        suite.expect(!MicMuteService.shared.isMuted
+                     && abs((HAL.levels[HAL.key(10)] ?? 0) - 0.5) < 0.001
+                     && HAL.levels[HAL.key(20)] == 0.9
                      && QuickToolHUD.messages == ["cannot mute"] && MicMuteService.shared.warning == nil,
-                     "own aggregate devices are untouched and a control-less default input shows one-shot unsupported HUD")
+                     "a control-less default input shows one-shot unsupported HUD without muting or toggling state")
+        HAL.current = 10
+        MicMuteService.shared.currentInputDidChange()
+        DispatchQueue.drain()
+        suite.expect(!MicMuteService.shared.isMuted && abs((HAL.levels[HAL.key(10)] ?? 0) - 0.5) < 0.001,
+                     "switching back to a controllable input stays unmuted after a blocked mute attempt")
+        MicMuteService.shared.setMuted(true)
+        DispatchQueue.drain()
+        suite.expect(MicMuteService.shared.isMuted && HAL.levels[HAL.key(10)] == 0 && HAL.levels[HAL.key(20)] == 0.9,
+                     "own aggregate devices remain untouched when muting a controllable input")
 
         // 5. Feature unavailable blocks new mute requests and unmutes on preference sync.
         HAL.reset()

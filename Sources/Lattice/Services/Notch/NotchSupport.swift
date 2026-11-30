@@ -812,7 +812,7 @@ enum NotchLayout {
         }
         let header = band > 0 ? band : musicInlineHeaderHeight
         return header + musicHeroTopGap + musicHeroArtworkSize
-            + (playing ? musicHeroTimelineGap + musicHeroTimelineHeight : 0)
+            + musicHeroTimelineGap + musicHeroTimelineHeight
             + musicHeroTransportGap + musicTransportHeight
     }
 

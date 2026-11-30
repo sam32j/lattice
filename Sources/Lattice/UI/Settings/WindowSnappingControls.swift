@@ -198,6 +198,9 @@ struct WindowLayoutShortcutsSettings: View {
                             actionRow(.nextDisplay)
                         }
                         .settingsExpansionAnimation(value: holdToCycleDisplayEnabled)
+
+                        Divider()
+                        WindowLayoutIgnoredAppsList()
                     }
                     .toggleStyle(TrailingSwitchToggleStyle())
                 }

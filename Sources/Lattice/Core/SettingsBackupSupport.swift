@@ -387,10 +387,12 @@ enum SettingsBackupSupport {
 
     private static func portableWindowLayoutIgnoredApps(_ source: [String: Any]) -> [String: Any] {
         var settings = source
-        if let apps = settings[DefaultsKey.windowLayoutIgnoredApps] as? [String] {
-            // Executable paths belong to this Mac; only bundle IDs travel in backups.
-            settings[DefaultsKey.windowLayoutIgnoredApps] = apps.filter {
-                !MouseAppExceptionSupport.isExecutablePathIdentity($0)
+        for key in [DefaultsKey.windowLayoutIgnoredApps, DefaultsKey.windowGestureIgnoredApps] {
+            if let apps = settings[key] as? [String] {
+                // Executable paths belong to this Mac; only bundle IDs travel in backups.
+                settings[key] = apps.filter {
+                    !MouseAppExceptionSupport.isExecutablePathIdentity($0)
+                }
             }
         }
         return settings

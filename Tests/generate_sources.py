@@ -258,7 +258,7 @@ def main():
           + "static func isFindCommand(_ event: NSEvent) -> Bool { "
           + find_command[1] + " && " + find_command[2] + " }\n}\n")
     quick_hotkey = (ROOT / "Sources/Lattice/Services/QuickTools/QuickToolHotkey.swift").read_text()
-    queued_press = re.search(r"DispatchQueue.main.async \{ (.+) \}", quick_hotkey)[1]
+    queued_press = re.search(r"CFRunLoopPerformBlock\(runLoop, CFRunLoopMode\.commonModes\.rawValue\) \{ (.+) \}", quick_hotkey)[1]
     write("PermissionResetHotkey.swift", "import Foundation\nextension PermissionResetHotkeyTests {\n"
           + "static func deliverQueued(_ instance: Instance, released: Bool, id: (id: UInt32, kind: Int) = (1, 0)) { "
           + queued_press + " }\n"
@@ -2387,6 +2387,7 @@ def main():
           + "extension SwitcherScrollContract {\nstruct Strip: View {\n"
           + "@ObservedObject var switcher: Model\n"
           + "var instantSelection = false\n"
+          + "var suppressesAnimation: Bool { instantSelection }\n"
           + "var body: some View {\nif selectedWindow != nil {\nlet appWindows = selectedAppWindows\n"
           + declaration(switcher, "                    ScrollViewReader { proxy in")
           + "}\n}\n"
@@ -2426,7 +2427,7 @@ def main():
     write("LatticeHubBodies.swift", "import AppKit\nimport Foundation\nimport SwiftUI\nimport Carbon.HIToolbox\n" + protocol + "\n\nextension LatticeHubContract {\n"
           + declaration(item_file, "enum LatticeHubItem:")
           + "final class RecentCaptureService {\nstatic let shared = RecentCaptureService()\nfunc showHistoryWindow(origin: CapturePresentationRouting.Origin = .floatingWindow) { events.append(\"recentCaptures.showHistoryWindow\") }\n}\n"
-          + "final class Launcher {\nvar isEditing = false\nvar activeUtility: LatticeHubItem?\nvar recentUtility: LatticeHubItem? { nil }\nvar isPinned = false\nvar isVisible = false\n"
+          + "final class Launcher {\nvar isEditing = false\nvar activeUtility: LatticeHubItem?\nvar recentUtility: LatticeHubItem? { nil }\nvar isPinned = false\nvar keepsSurfaceOpenOnOutsideClick = false\nvar effectivelyPinned: Bool { isPinned || keepsSurfaceOpenOnOutsideClick }\nvar isVisible = false\n"
           + "var hubIslandPage = 0\nvar opensUtilityDirectly = false\n"
           + "var stayAwakeOptionsPresented = false\nvar editingOptionsItem: LatticeHubItem?\nvar selectedIndex: Int?\nvar keyboardIndex: Int?\nvar navigationToken = UUID()\nvar lastKeyboardActionTimestamp: TimeInterval = 0\nvar presentationID = UUID()\nvar typeaheadBuffer = \"\"\nvar typeaheadTimestamp: TimeInterval = 0\nstatic let typeaheadCooldown: TimeInterval = 0.8\n"
           + "var candidates: [LatticeHubItem] = LatticeHubItem.allCases\n"
@@ -2616,6 +2617,7 @@ def main():
         "    private func repeatLastRegion()",
         "    fileprivate func confirmSelectedWindows()",
         "    fileprivate func toggleSelectedWindow(",
+        "    private nonisolated static func runOnMainCommonModes(_ block:",
         "    fileprivate func confirmWindow(",
         "    fileprivate func confirmRegion(",
         "    fileprivate func confirmColor(",

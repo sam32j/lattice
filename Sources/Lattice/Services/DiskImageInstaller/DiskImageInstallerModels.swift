@@ -91,15 +91,6 @@ enum DiskImageRecentInstalls {
     }
 }
 
-extension DiskImageInstallerSupport {
-    /// The mount point `hdiutil attach -plist` reports for the image's volume.
-    static func mountPoint(fromAttachPlist data: Data) -> URL? {
-        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let entities = plist["system-entities"] as? [[String: Any]] else { return nil }
-        return entities.lazy.compactMap { $0["mount-point"] as? String }.first.map { URL(fileURLWithPath: $0) }
-    }
-}
-
 /// Whether double-clicking a disk image opens it in Lattice, which asks
 /// before installing, or in macOS's own Disk Image Mounter.
 enum DiskImageOpenHandler {

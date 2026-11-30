@@ -826,6 +826,9 @@ final class ScreenRecorderService: ObservableObject {
             }
         }
 
+        if let cachedURL {
+            RecorderTakeStore.shared.saveSidecars(from: take, alongside: cachedURL)
+        }
         if opensEditor, openEditor(with: take, preservedRecordingURL: stableURL) {
             return  // The editor retains the master until its window closes.
         }

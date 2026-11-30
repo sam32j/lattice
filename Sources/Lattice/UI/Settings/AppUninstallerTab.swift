@@ -33,6 +33,7 @@ struct AppUninstallerTab: View {
             .onDisappear { uninstaller.clearRefusal() }
             .onChange(of: uninstaller.phase) { _, phase in
                 armed = false
+                if case .done = phase { query = "" }
                 if phase == .empty { catalog.load(force: summary != nil); summary = nil }
                 syncInspection(phase)
             }

@@ -89,21 +89,38 @@ enum ScreenshotCaptureEngine {
     /// are simply absent; the caller decides how to degrade.
     static func captureAllDisplays(includePointer: Bool,
                                    excludingAppWindows: Bool = false,
-                                   protectedWindowIDs: Set<CGWindowID>) async -> [CGDirectDisplayID: CGImage] {
+                                   protectedWindowIDs: Set<CGWindowID>,
+                                   islandWindowIDs: Set<CGWindowID>? = nil,
+                                   screenSpecs: [(displayID: CGDirectDisplayID, scale: CGFloat)]? = nil) async -> [CGDirectDisplayID: CGImage] {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true)
         else { return [:] }
-        let ownWindows = await excludedOwnWindows(in: content,
+        let ownWindows: [SCWindow]
+        if let islandWindowIDs {
+            ownWindows = excludedOwnWindows(in: content,
                                             excludingAppWindows: excludingAppWindows,
-                                            protectedWindowIDs: protectedWindowIDs)
-        let screens = NSScreen.screens
+                                            protectedWindowIDs: protectedWindowIDs,
+                                            islandWindowIDs: islandWindowIDs)
+        } else {
+            ownWindows = await excludedOwnWindows(in: content,
+                                                  excludingAppWindows: excludingAppWindows,
+                                                  protectedWindowIDs: protectedWindowIDs)
+        }
+        let targets: [(displayID: CGDirectDisplayID, scale: CGFloat)]
+        if let screenSpecs {
+            targets = screenSpecs
+        } else {
+            targets = await MainActor.run {
+                NSScreen.screens.map { ($0.displayID, $0.backingScaleFactor) }
+            }
+        }
         return await withTaskGroup(of: (CGDirectDisplayID, CGImage?).self) { group in
-            for screen in screens {
-                let id = screen.displayID
+            for target in targets {
+                let id = target.displayID
                 guard id != 0,
                       let display = content.displays.first(where: { $0.displayID == id })
                 else { continue }
-                let scale = screen.backingScaleFactor
+                let scale = target.scale
                 group.addTask {
                     let image = await captureDisplay(display,
                                                      scale: scale,
@@ -129,19 +146,29 @@ enum ScreenshotCaptureEngine {
                                            excludingAppWindows: Bool = false,
                                            protectedWindowIDs: Set<CGWindowID>,
                                            keepsIslandOut: Bool = false) -> [SCWindow] {
-        let ownWindowIDs = Set(content.windows.compactMap { window in
-            window.owningApplication?.processID == getpid() ? window.windowID : nil
-        })
         // The island has its own preference for captures, independent of
         // excluding the app's ordinary windows. Capture previews stay out,
         // while normal island activities follow the island visibility setting.
         let islandIDs = !keepsIslandOut && NotchSupport.isEnabled()
             ? NotchService.shared.captureVisibleWindowIDs : []
+        return excludedOwnWindows(in: content,
+                                  excludingAppWindows: excludingAppWindows,
+                                  protectedWindowIDs: protectedWindowIDs,
+                                  islandWindowIDs: islandIDs)
+    }
+
+    private static func excludedOwnWindows(in content: SCShareableContent,
+                                           excludingAppWindows: Bool,
+                                           protectedWindowIDs: Set<CGWindowID>,
+                                           islandWindowIDs: Set<CGWindowID>) -> [SCWindow] {
+        let ownWindowIDs = Set(content.windows.compactMap { window in
+            window.owningApplication?.processID == getpid() ? window.windowID : nil
+        })
         let excludedIDs = ScreenshotCapturePolicy.excludedWindowIDs(
             excludingAppWindows: excludingAppWindows,
             ownWindowIDs: ownWindowIDs,
             protectedWindowIDs: protectedWindowIDs,
-            islandWindowIDs: islandIDs)
+            islandWindowIDs: islandWindowIDs)
         return content.windows.filter {
             excludedIDs.contains($0.windowID) || isSystemOverlayWindow($0)
         }
@@ -225,6 +252,12 @@ enum ScreenshotCaptureEngine {
                 return composited
             }
         }
+        // If the window is no longer on screen (e.g. a transient Lattice panel
+        // such as an unpinned Hub subpage that dismissed after the freeze),
+        // return nil so the caller uses the frozen frame instead of an
+        // ordered-out/reset backing buffer. Check raw on-screen window list so
+        // pickable windows above layer 0 (such as modal panels) are still allowed.
+        guard isWindowOnScreen(windowID) else { return nil }
         let capturedImage = await WindowPreviewProvider.captureViaWindowServer(windowID)
         guard !Task.isCancelled else { return nil }
         if let image = capturedImage, !ScreenshotSupport.isImageBlank(image) {
@@ -243,6 +276,12 @@ enum ScreenshotCaptureEngine {
             return (capture, scale)
         }
         return capturedImage.map { ($0, scale) }
+    }
+
+    private static func isWindowOnScreen(_ windowID: CGWindowID) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return false }
+        return list.contains { ($0[kCGWindowNumber as String] as? CGWindowID) == windowID }
     }
 
     /// The window drawn on its own by ScreenCaptureKit, whole wherever it

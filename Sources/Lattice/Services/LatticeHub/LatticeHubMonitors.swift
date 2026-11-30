@@ -60,7 +60,7 @@ extension LatticeHubService {
                 || key == kVK_ANSI_A || key == kVK_ANSI_Z
             let isInsideTextField = (event.window?.firstResponder as? NSTextView) != nil
             if event.keyCode == UInt16(kVK_Space) || (!isInsideTextField && !isTextEditing && key != kVK_ANSI_Comma && key != kVK_ANSI_W) {
-                if !isPinned { hide() }
+                if !effectivelyPinned { hide() }
                 return event
             }
         }
@@ -118,7 +118,7 @@ extension LatticeHubService {
                     || key == kVK_ANSI_A || key == kVK_ANSI_Z
                 let isInsideTextField = (event.window?.firstResponder as? NSTextView) != nil
                 if event.keyCode == UInt16(kVK_Space) || (!isInsideTextField && !isTextEditing && key != kVK_ANSI_Comma && key != kVK_ANSI_W) {
-                    if !self.isPinned { self.hide() }
+                    if !self.effectivelyPinned { self.hide() }
                     return event
                 }
             }
@@ -128,14 +128,14 @@ extension LatticeHubService {
         }
         let mouseEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseEvents) { [weak self, weak panel] event in
-            guard let self, let panel, panel.isVisible, !self.isPinned else { return event }
+            guard let self, let panel, panel.isVisible, !self.effectivelyPinned else { return event }
             if event.window !== panel, !Self.mouseIsInside(panel) {
                 self.hide()
             }
             return event
         }
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseEvents) { [weak self, weak panel] event in
-            guard let self, let panel, panel.isVisible, !self.isPinned else { return }
+            guard let self, let panel, panel.isVisible, !self.effectivelyPinned else { return }
             if event.windowNumber != panel.windowNumber,
                !Self.mouseIsInside(panel),
                !AssistiveKeyboard.ownsCocoaPoint(NSEvent.mouseLocation) {
@@ -143,7 +143,7 @@ extension LatticeHubService {
             }
         }
         globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, !self.isPinned else { return }
+            guard let self, !self.effectivelyPinned else { return }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option])
             guard !modifiers.isEmpty else { return }
             if self.panel?.isVisible == true {
@@ -155,7 +155,7 @@ extension LatticeHubService {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, !self.isPinned, !self.inRestoreGrace, self.panel?.isVisible == true else { return }
+            guard let self, !self.effectivelyPinned, !self.inRestoreGrace, self.panel?.isVisible == true else { return }
             if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == AssistiveKeyboard.bundleID { return }
             self.hide()
         }
@@ -164,7 +164,7 @@ extension LatticeHubService {
             object: nil,
             queue: .main
         ) { [weak self, weak panel] notification in
-            guard let self, let panel, !self.isPinned, !self.inRestoreGrace, panel.isVisible else { return }
+            guard let self, let panel, !self.effectivelyPinned, !self.inRestoreGrace, panel.isVisible else { return }
             if self.stayAwakeOptionsPresented { return }
             if let window = notification.object as? NSWindow,
                window !== panel,
@@ -191,7 +191,7 @@ extension LatticeHubService {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, !self.isPinned, self.panel?.isVisible == true else { return }
+            guard let self, !self.effectivelyPinned, self.panel?.isVisible == true else { return }
             self.hide()
         }
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -204,13 +204,13 @@ extension LatticeHubService {
                   app.processIdentifier != ProcessInfo.processInfo.processIdentifier
             else { return }
             self.previousApp = app
-            if !self.isPinned, !self.inRestoreGrace, self.panel?.isVisible == true {
+            if !self.effectivelyPinned, !self.inRestoreGrace, self.panel?.isVisible == true {
                 self.hide()
             }
         }
         let screen = panel.screen?.frame ?? NSScreen.main?.frame ?? .zero
         let mcTimer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self, !self.isPinned, self.panel?.isVisible == true else { return }
+            guard let self, !self.effectivelyPinned, self.panel?.isVisible == true else { return }
             if NotchFrameProbe.overviewIsVisible(on: screen) {
                 self.hide()
             }

@@ -20,6 +20,7 @@ final class DiskImageInstallerService: ObservableObject {
 
     private struct Candidate {
         let mountURL: URL
+        let devicePath: String?
         let appURL: URL
         let imageURL: URL
         let imageIdentity: FileIdentity
@@ -86,7 +87,13 @@ final class DiskImageInstallerService: ObservableObject {
 
     private func stop() {
         isRunning = false
+        let queued = pending
         pending.removeAll()
+        for candidate in queued {
+            if hiddenMounts.remove(candidate.mountURL.standardizedFileURL.path) != nil {
+                detachInBackground(candidate)
+            }
+        }
         installPrompt?.dismiss(with: .alertThirdButtonReturn)
         detected = nil
     }
@@ -125,7 +132,8 @@ final class DiskImageInstallerService: ObservableObject {
             let attach = Self.run("/usr/bin/hdiutil", arguments: ["attach", "-nobrowse", "-noverify", "-noautofsck",
                                                                   "-plist", url.path])
             let mountURL = attach.status == 0 ? DiskImageInstallerSupport.mountPoint(fromAttachPlist: attach.output) : nil
-            let candidate = mountURL.flatMap { self?.candidate(mountedAt: $0) }
+            let devicePath = attach.status == 0 ? DiskImageInstallerSupport.devicePath(fromAttachPlist: attach.output) : nil
+            let candidate = mountURL.flatMap { self?.candidate(mountedAt: $0, devicePath: devicePath) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 guard let mountURL else {
@@ -200,7 +208,7 @@ final class DiskImageInstallerService: ObservableObject {
         return imagePath == cachePath || imagePath.hasPrefix(cachePath + "/")
     }
 
-    private func candidate(mountedAt mountURL: URL) -> Candidate? {
+    private func candidate(mountedAt mountURL: URL, devicePath: String? = nil) -> Candidate? {
         let fm = FileManager.default
         let info = Self.run("/usr/bin/hdiutil", arguments: ["info", "-plist"])
         guard info.status == 0,
@@ -234,8 +242,11 @@ final class DiskImageInstallerService: ObservableObject {
         else { return nil }
         let replacing = collisionURLs.filter { fm.fileExists(atPath: $0.path) }
 
+        let resolvedDevicePath = devicePath
+            ?? DiskImageInstallerSupport.devicePath(mountedAt: mountURL, hdiutilInfo: info.output)
         let preferredName = Bundle(url: appURL)?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
         return Candidate(mountURL: mountURL,
+                         devicePath: resolvedDevicePath,
                          appURL: appURL,
                          imageURL: imageURL,
                          imageIdentity: imageIdentity,
@@ -297,7 +308,7 @@ final class DiskImageInstallerService: ObservableObject {
                 self.finishCurrentCandidate()
             default:
                 if self.hiddenMounts.remove(candidate.mountURL.standardizedFileURL.path) != nil {
-                    try? NSWorkspace.shared.unmountAndEjectDevice(at: candidate.mountURL)
+                    self.detachInBackground(candidate)
                 }
                 self.finishCurrentCandidate()
             }
@@ -319,6 +330,10 @@ final class DiskImageInstallerService: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.hideProgress()
+                let wasHiddenMount = self.hiddenMounts.remove(candidate.mountURL.standardizedFileURL.path) != nil
+                if !result.outcome.isInstalled, wasHiddenMount {
+                    self.detachInBackground(candidate)
+                }
                 if case let .installed(trashed) = result.outcome, let destination = result.destinationURL {
                     self.record(candidate, version: version, destination: destination, downloadTrashed: trashed)
                 } else if result.outcome.isInstalled, let destination = result.destinationURL {
@@ -502,9 +517,7 @@ final class DiskImageInstallerService: ObservableObject {
         }
 
         report(.ejecting)
-        do {
-            try NSWorkspace.shared.unmountAndEjectDevice(at: candidate.mountURL)
-        } catch {
+        guard Self.detach(mountURL: candidate.mountURL, devicePath: candidate.devicePath) else {
             return InstallResult(outcome: .installedKeepingMount, destinationURL: destinationURL)
         }
 
@@ -654,6 +667,22 @@ final class DiskImageInstallerService: ObservableObject {
               (info.st_mode & S_IFMT) == S_IFREG
         else { return nil }
         return FileIdentity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
+    }
+
+    private func detachInBackground(_ candidate: Candidate) {
+        workQueue.async {
+            _ = Self.detach(mountURL: candidate.mountURL, devicePath: candidate.devicePath)
+        }
+    }
+
+    /// Fully unmounts and detaches the disk image device via `hdiutil detach`
+    /// so no greyed-out disk image media remains attached in Disk Utility.
+    private static func detach(mountURL: URL, devicePath: String?) -> Bool {
+        let target = devicePath ?? mountURL.path
+        if run("/usr/bin/hdiutil", arguments: ["detach", target, "-quiet"]).status == 0 {
+            return true
+        }
+        return run("/usr/bin/hdiutil", arguments: ["detach", target, "-force", "-quiet"]).status == 0
     }
 
     private static func run(_ executable: String, arguments: [String],

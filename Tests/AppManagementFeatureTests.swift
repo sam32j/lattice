@@ -520,11 +520,11 @@ enum AppManagementFeatureTests {
                    "\(path) offers only the apps the shared selection checks accept")
             suite.expect(pickerSource.contains("return uninstaller.select(appURL: app)"),
                    "\(path) springs a refused drop back instead of accepting it")
-            suite.expect(pickerSource.contains("UninstallRefusalNote(refusal: refusal")
+            suite.expect(pickerSource.contains("refusalNoticeBar(refusal)")
                    && pickerSource.contains("l10n.s.uninstallerPickerHiddenNote"),
                    "\(path) says why a drop was refused and why an app is not listed")
-            suite.expect(pickerSource.components(separatedBy: "uninstaller.clearRefusal()").count == 3,
-                   "\(path) drops an old refusal note when it opens and when it closes")
+            suite.expect(pickerSource.components(separatedBy: "uninstaller.clearRefusal()").count >= 3,
+                   "\(path) drops an old refusal note when it opens, closes, or times out")
         }
         let uninstallAppURL = URL(fileURLWithPath: "/Applications/Editor.app")
         suite.expect(UninstallerSupport.isNestedBundle(

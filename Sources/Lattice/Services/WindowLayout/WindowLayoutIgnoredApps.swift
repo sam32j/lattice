@@ -4,7 +4,7 @@
 import Combine
 import Foundation
 
-/// Apps that temporarily turn off every Window Layout input while focused.
+/// Apps that temporarily turn off Window Layout keyboard shortcuts while focused.
 final class WindowLayoutIgnoredApps: ObservableObject {
     static let shared = WindowLayoutIgnoredApps()
 
@@ -51,5 +51,44 @@ final class WindowLayoutIgnoredApps: ObservableObject {
             executablePath: executablePath(),
             readsPath: apps.contains(where: MouseAppExceptionSupport.isExecutablePathIdentity))
             .contains(where: apps.contains)
+    }
+}
+
+/// Apps that temporarily turn off key-down move/resize dragging while focused.
+final class WindowGestureIgnoredApps: ObservableObject {
+    static let shared = WindowGestureIgnoredApps()
+
+    @Published private(set) var apps: [String] = []
+
+    private init() {
+        reload()
+    }
+
+    func reload() {
+        let defaults = UserDefaults.standard
+        let raw = defaults.stringArray(forKey: DefaultsKey.windowGestureIgnoredApps) ?? []
+        let sanitized = Defaults.sanitizedBundleIdentifierList(raw)
+        if raw != sanitized {
+            defaults.set(sanitized, forKey: DefaultsKey.windowGestureIgnoredApps)
+        }
+        apps = sanitized
+    }
+
+    func add(_ bundleID: String) {
+        let updated = Defaults.sanitizedBundleIdentifierList(apps + [bundleID])
+        guard updated != apps else { return }
+        UserDefaults.standard.set(updated, forKey: DefaultsKey.windowGestureIgnoredApps)
+        apps = updated
+    }
+
+    func remove(_ bundleID: String) {
+        guard apps.contains(bundleID) else { return }
+        UserDefaults.standard.set(apps.filter { $0 != bundleID },
+                                  forKey: DefaultsKey.windowGestureIgnoredApps)
+        reload()
+    }
+
+    func contains(bundleID: String?, executablePath: @autoclosure () -> String?) -> Bool {
+        WindowLayoutIgnoredApps.matches(bundleID: bundleID, executablePath: executablePath(), apps: apps)
     }
 }

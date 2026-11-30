@@ -463,26 +463,38 @@ struct NotchWindowBackground: View {
     @AppStorage(DefaultsKey.notchTranslucentBackground) private var translucent = false
     @AppStorage(DefaultsKey.notchLiveEqualizer) private var visualizerEnabled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Hold the outgoing glow palette across the brief `awaitingPlayback` gap
+    /// during a source switch so `NotchMusicWindowGlow` crossfades directly
+    /// from the old source's colors to the new ones instead of cutting to black.
+    @State private var heldPalette: [NotchArtworkTint] = []
+    @State private var heldPlaying = false
 
     private var showsMusicGlow: Bool {
         notch.isMusicPageExpanded
             // The same backdrop component is used by compact mirror islands.
             // Never color their shorter silhouettes when Music is open elsewhere.
             && presentation.contour.boundingRect.height >= 160
-            // Keep the glow view mounted through an empty-palette interval,
-            // so a departing cover fades out instead of cutting to black.
-            && music.playback != nil
+    }
+
+    private var effectivePalette: [NotchArtworkTint] {
+        music.awaitingPlayback ? heldPalette : music.artworkGlowPalette
+    }
+
+    private var effectivePlaying: Bool {
+        music.awaitingPlayback ? heldPlaying : (music.playback?.isPlaying ?? false)
     }
 
     var body: some View {
         NotchSurfaceBackground(presentation: presentation, glass: glass, translucent: translucent)
             .overlay {
-                if showsMusicGlow, let playback = music.playback {
+                if showsMusicGlow {
                     // The backdrop is a separate AppKit hosting view under the
                     // page content, and its contour is the window's exact mask.
                     // A player-local background cannot reach these curved edges.
-                    NotchMusicWindowGlow(palette: music.artworkGlowPalette,
-                                         isPlaying: playback.isPlaying,
+                    // Keeping it mounted across source switches and idle lets
+                    // palette changes crossfade smoothly instead of blinking.
+                    NotchMusicWindowGlow(palette: effectivePalette,
+                                         isPlaying: effectivePlaying,
                                          contour: presentation.contour,
                                          cameraHeight: presentation.stripHeight,
                                          enabled: visualizerEnabled)
@@ -492,6 +504,23 @@ struct NotchWindowBackground: View {
                                    value: visualizerEnabled)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                }
+            }
+            .onAppear {
+                guard !music.awaitingPlayback else { return }
+                heldPalette = music.artworkGlowPalette
+                heldPlaying = music.playback?.isPlaying ?? false
+            }
+            .onChange(of: music.artworkGlowPalette) { _, new in
+                if !music.awaitingPlayback { heldPalette = new }
+            }
+            .onChange(of: music.playback?.isPlaying ?? false) { _, new in
+                if !music.awaitingPlayback { heldPlaying = new }
+            }
+            .onChange(of: music.awaitingPlayback) { _, awaiting in
+                if !awaiting {
+                    heldPalette = music.artworkGlowPalette
+                    heldPlaying = music.playback?.isPlaying ?? false
                 }
             }
     }
@@ -1031,7 +1060,9 @@ final class NotchMenuAnchor: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     func popUp(_ items: [NotchMenuItem], appearance: NSAppearance? = NSAppearance(named: .darkAqua)) {
-        guard let view else { return }
+        let attachedView = (view?.window != nil ? view : nil)
+        let targetView = attachedView ?? NotchService.shared.presentationWindow?.contentView
+        guard let targetView else { return }
         actions = items.map(\.action)
         defer { actions.removeAll() }
         let menu = NSMenu()
@@ -1055,18 +1086,29 @@ final class NotchMenuAnchor: NSObject, ObservableObject, NSMenuDelegate {
         }
         // A menu whose top lands on the menu bar's edge opens scrolled past its
         // first entry, so a button against the bar opens it a little below.
-        var location = NSPoint.zero
-        if let window = view.window, let screen = window.screen {
-            let bottom = window.convertPoint(toScreen: view.convert(location, to: nil)).y
+        var location: NSPoint
+        if attachedView != nil {
+            location = .zero
+        } else if let window = targetView.window {
+            let windowPoint = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+            location = targetView.convert(windowPoint, from: nil)
+        } else {
+            location = .zero
+        }
+        if let window = targetView.window, let screen = window.screen {
+            let bottom = window.convertPoint(toScreen: targetView.convert(location, to: nil)).y
             let edge = screen.visibleFrame.maxY - 3
             if bottom > edge { location.y -= bottom - edge }
         }
-        menu.popUp(positioning: nil, at: location, in: view)
+        menu.popUp(positioning: nil, at: location, in: targetView)
     }
 
     @objc private func choose(_ sender: NSMenuItem) {
         guard actions.indices.contains(sender.tag) else { return }
-        actions[sender.tag]()
+        let action = actions[sender.tag]
+        // Run after NSMenu finishes tearing down its tracking loop so any
+        // SwiftUI hierarchy change cannot detach the anchor mid-popUp.
+        DispatchQueue.main.async(execute: action)
     }
 }
 

@@ -152,6 +152,7 @@ struct HubControlButton: View {
     var tint: Color = .accentColor
     var height: CGFloat = 32
     var iconSize: CGFloat = 13
+    var isNotch: Bool = false
     var isEditing: Bool = false
     var actionRawValue: String? = nil
     var darkModeIsDark = false
@@ -213,9 +214,9 @@ struct HubControlButton: View {
         .buttonStyle(.plain)
         .focusable().focusEffectDisabled()
         .contextMenu {
-            if let onHide {
-                Button(FeatureStrings.hubCustomization(l10n.language).hideFromHub) {
-                    onHide()
+            NotchHubItemContextMenu(kind: .control, isNotch: isNotch, onHide: onHide) {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    LatticeHubService.shared.isEditing = true
                 }
             }
         }
@@ -284,7 +285,7 @@ struct HubQuickControls: View {
                 Group {
                 if action == .keepAwake {
                     HubStayAwakeControl(height: isNotch ? 26 : 32, iconSize: isNotch ? 11 : 13,
-                                        isEditing: isEditing) {
+                                        isNotch: isNotch, isEditing: isEditing) {
                         withAnimation(.easeInOut(duration: 0.22)) { launcher.setControlHidden(.keepAwake, true) }
                     }
                 } else {
@@ -295,6 +296,7 @@ struct HubQuickControls: View {
                                      tint: needsAttention ? .orange : action.tint,
                                      height: isNotch ? 26 : 32,
                                      iconSize: isNotch ? 11 : 13,
+                                     isNotch: isNotch,
                                      isEditing: isEditing,
                                      actionRawValue: action.rawValue,
                                      darkModeIsDark: action == .darkMode

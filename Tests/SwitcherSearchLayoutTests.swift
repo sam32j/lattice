@@ -123,8 +123,11 @@ enum SwitcherSearchLayoutTests {
 
     struct Host: View {
         @ObservedObject var switcher: Model
+        @State var lastSearchQuery = ""
         let l10n = Strings()
         let minimalPreviews = false
+        var isSearchQueryTransition: Bool { switcher.searchQuery != lastSearchQuery }
+        var suppressesAnimation: Bool { !switcher.searchQuery.isEmpty || isSearchQueryTransition }
         var iconRowMode: Bool { switcher.usesIconRowLayout }
         var simpleMode: Bool { switcher.simpleModeEnabled }
         var usesWindowRow: Bool { switcher.usesWindowRow }

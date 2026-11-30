@@ -19,7 +19,21 @@ final class NotchMusicService: ObservableObject {
     @Published private(set) var artworkTint: NotchArtworkTint?
     /// Up to three distinct colors for the local, audio-reactive music glow.
     @Published private(set) var artworkGlowPalette: [NotchArtworkTint] = []
-    @Published private(set) var commandFailed = false
+    @Published private(set) var commandFailed = false {
+        didSet {
+            commandFailedWork?.cancel()
+            commandFailedWork = nil
+            guard commandFailed else { return }
+            let requested = generation
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.generation == requested else { return }
+                self.commandFailed = false
+            }
+            commandFailedWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+        }
+    }
+    private var commandFailedWork: DispatchWorkItem?
     @Published private(set) var commandPending = false
     @Published private(set) var automationAvailability: NotchMusicAutomation.Availability?
     @Published private(set) var requestingAutomation = false
@@ -70,6 +84,7 @@ final class NotchMusicService: ObservableObject {
     private var queueVisible = false
     private var queueRequest: UUID?
     private var queueReply: [String: Any]?
+    private var lastFocusQueueRefreshAt: TimeInterval = -.infinity
     private var process: Process?
     private var output: Pipe?
     private var input: Pipe?
@@ -285,6 +300,9 @@ final class NotchMusicService: ObservableObject {
             trackEnds.send()
         }
         updateArtwork(reading.artwork, tint: reading.tint, palette: reading.palette, playback: reading.playback)
+        if reading.playback?.track != playback?.track || reading.playback == nil {
+            commandFailed = false
+        }
         playback = reading.playback
         sources = reading.sources
         NotchPreferredPlayer.remember(reading.playback, in: reading.sources)
@@ -521,6 +539,7 @@ final class NotchMusicService: ObservableObject {
         artwork = nil
         artworkTint = nil
         artworkGlowPalette = []
+        commandFailed = false
         awaitingPlayback = true
         updateAutomation(for: nil)
         NotchLyricsService.shared.playbackChanged(nil)
@@ -559,6 +578,23 @@ final class NotchMusicService: ObservableObject {
         queueLoading = true
         queueActionFailed = false
         queueActionPending = false
+        if !send(.queue(request)) { queueLoading = false; queueActionFailed = true }
+    }
+
+    /// Quietly refreshes the queue when the Now Playing widget gains focus,
+    /// keeping the current rows on screen while the adapter reads and skipping
+    /// redundant back-to-back refreshes.
+    func refreshQueueOnFocus() {
+        guard queueVisible, NotchQueueSupport.isEnabled(), playback != nil,
+              !queueLoading, !queueActionPending else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastFocusQueueRefreshAt >= 2.0 else { return }
+        lastFocusQueueRefreshAt = now
+        let request = UUID()
+        queueRequest = request
+        commandWriter.setQueueRequest(request)
+        queueLoading = true
+        queueActionFailed = false
         if !send(.queue(request)) { queueLoading = false; queueActionFailed = true }
     }
 

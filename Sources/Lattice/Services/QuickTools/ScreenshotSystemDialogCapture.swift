@@ -5,8 +5,11 @@ enum ScreenshotSystemDialogCapture {
     private static func metadata(_ id: CGWindowID) -> (owner: String, frame: CGRect)? {
         guard let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]])?.first,
               let owner = row[kCGWindowOwnerName as String] as? String,
-              ["UserNotificationCenter", "UserNotificationCenterAgent", "CoreServicesUIAgent"].contains(owner),
               let raw = row[kCGWindowBounds as String] as? [String: CGFloat] else { return nil }
+        let layer = (row[kCGWindowLayer as String] as? Int) ?? 0
+        let isSystemDialog = ["UserNotificationCenter", "UserNotificationCenterAgent", "CoreServicesUIAgent"].contains(owner)
+        let isModalDialog = layer >= Int(CGWindowLevelForKey(.modalPanelWindow))
+        guard isSystemDialog || isModalDialog else { return nil }
         return (owner, CGRect(x: raw["X"] ?? 0, y: raw["Y"] ?? 0,
             width: raw["Width"] ?? 0, height: raw["Height"] ?? 0))
     }

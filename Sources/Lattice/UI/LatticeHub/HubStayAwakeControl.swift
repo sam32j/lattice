@@ -9,6 +9,7 @@ import SwiftUI
 struct HubStayAwakeControl: View {
     var height: CGFloat
     var iconSize: CGFloat
+    var isNotch: Bool = false
     var isEditing: Bool
     var onHide: () -> Void
     @ObservedObject private var awake = KeepAwakeManager.shared
@@ -207,7 +208,9 @@ struct HubStayAwakeControl: View {
             // parent would chase those positions and make the motion lag.
             .transaction { $0.animation = nil }
             .contextMenu {
-                Button(FeatureStrings.hubCustomization(l10n.language).hideFromHub) { onHide() }
+                NotchHubItemContextMenu(kind: .control, isNotch: isNotch, onHide: onHide) {
+                    withAnimation(.easeInOut(duration: 0.22)) { hub.isEditing = true }
+                }
             }
         }
         .background(WindowVisibilityReader { visible in

@@ -118,6 +118,7 @@ final class WindowLayoutService: ObservableObject {
 
     func syncWithPreferences() {
         WindowLayoutIgnoredApps.shared.reload()
+        WindowGestureIgnoredApps.shared.reload()
         let available = AppFeature.windowLayout.isAvailable
         let gestureWanted = UserDefaults.standard.bool(forKey: DefaultsKey.windowGestureEnabled)
         let anyWanted = available || gestureWanted
@@ -137,22 +138,26 @@ final class WindowLayoutService: ObservableObject {
         // The pointer shortcut needs no Accessibility, so it counts on its own.
         let pointerEnabled = available
             && UserDefaults.standard.bool(forKey: DefaultsKey.pointerDisplayEnabled)
-        syncIgnoredAppsActivationObserver(inputsEnabled: shortcutsEnabled || directionalEnabled
-                                          || gestureEnabled || edgeSnapEnabled || pointerEnabled)
+        syncIgnoredAppsActivationObserver(
+            shortcutsInputsEnabled: shortcutsEnabled || directionalEnabled || pointerEnabled,
+            gestureEnabled: gestureEnabled)
         let frontmost = NSWorkspace.shared.frontmostApplication
-        let inputAllowed = !WindowLayoutIgnoredApps.shared.contains(
+        let shortcutsAllowed = !WindowLayoutIgnoredApps.shared.contains(
             bundleID: frontmost?.bundleIdentifier,
             executablePath: frontmost?.executableURL?.path)
-        let wantsShortcuts = shortcutsEnabled && inputAllowed && !ShortcutCapture.isCapturing
+        let gestureAllowed = !WindowGestureIgnoredApps.shared.contains(
+            bundleID: frontmost?.bundleIdentifier,
+            executablePath: frontmost?.executableURL?.path)
+        let wantsShortcuts = shortcutsEnabled && shortcutsAllowed && !ShortcutCapture.isCapturing
         wantsShortcuts ? registerHotkeys() : unregisterHotkeys()
 
         var demand: WindowLayoutPointerDemand = []
-        if gestureEnabled && inputAllowed {
+        if gestureEnabled && gestureAllowed {
             demand.insert(.gesture)
         } else if pointerTapDemand.contains(.gesture) {
             stopGestureTracking()
         }
-        if edgeSnapEnabled && inputAllowed {
+        if edgeSnapEnabled {
             demand.insert(.edgeSnap)
         } else if pointerTapDemand.contains(.edgeSnap) {
             stopEdgeSnapTracking()
@@ -162,7 +167,7 @@ final class WindowLayoutService: ObservableObject {
         syncPointerTap(for: demand)
         isGestureRunning = pointerTapDemand.contains(.gesture)
 
-        let wantsDirectional = directionalEnabled && inputAllowed && !ShortcutCapture.isCapturing
+        let wantsDirectional = directionalEnabled && shortcutsAllowed && !ShortcutCapture.isCapturing
         if wantsDirectional, pointerTap != nil, pointerTap !== previousTap {
             // A replacement goes to the head of the chain. Keep the chord observer
             // or the active keyboard layout ahead of the gesture that can consume clicks.
@@ -182,8 +187,9 @@ final class WindowLayoutService: ObservableObject {
         PointerDisplayService.shared.syncWithPreferences()
     }
 
-    private func syncIgnoredAppsActivationObserver(inputsEnabled: Bool) {
-        let shouldObserve = inputsEnabled && !WindowLayoutIgnoredApps.shared.apps.isEmpty
+    private func syncIgnoredAppsActivationObserver(shortcutsInputsEnabled: Bool, gestureEnabled: Bool) {
+        let shouldObserve = (shortcutsInputsEnabled && !WindowLayoutIgnoredApps.shared.apps.isEmpty)
+            || (gestureEnabled && !WindowGestureIgnoredApps.shared.apps.isEmpty)
         if shouldObserve {
             guard ignoredAppsActivationObserver == nil else { return }
             ignoredAppsActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -1870,13 +1876,9 @@ final class WindowLayoutService: ObservableObject {
         case .moveGestureBegan(let pressOrigin, let initialFrame, let windowID, let processID):
             cancelEdgeSnapTracking()
             // The gesture holds the exact window and moves it from the press
-            // point, so all of it comes from the gesture. The frontmost app
-            // gates the pointer tap. A listed app's window carried in the background
-            // is turned away here.
+            // point, so all of it comes from the gesture.
             guard edgeSnapCanTrack,
-                  let app = NSRunningApplication(processIdentifier: processID),
-                  !WindowLayoutIgnoredApps.shared.contains(bundleID: app.bundleIdentifier,
-                                                           executablePath: app.executableURL?.path)
+                  NSRunningApplication(processIdentifier: processID) != nil
             else { return }
             edgeSnapPressOrigin = pressOrigin
             edgeSnapPressCandidate = WindowServerWindowCandidate(pid: processID,
@@ -2261,9 +2263,7 @@ final class WindowLayoutService: ObservableObject {
     private func edgeSnapWindowIsEligible(_ drag: WindowEdgeSnapDrag) -> Bool {
         guard let app = NSRunningApplication(processIdentifier: drag.key.processID),
               !app.isTerminated,
-              (app.launchDate?.timeIntervalSinceReferenceDate ?? 0) == drag.key.processLaunchTime,
-              !WindowLayoutIgnoredApps.shared.contains(bundleID: app.bundleIdentifier,
-                                                       executablePath: app.executableURL?.path)
+              (app.launchDate?.timeIntervalSinceReferenceDate ?? 0) == drag.key.processLaunchTime
         else { return false }
         return AXWindowResolver.windowID(for: drag.window) == drag.key.windowID
     }

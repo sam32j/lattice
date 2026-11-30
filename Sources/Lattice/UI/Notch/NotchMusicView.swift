@@ -15,6 +15,12 @@ struct NotchMusicView: View {
     @AppStorage(DefaultsKey.notchLyricsEnabled) private var lyricsEnabled = true
     @AppStorage(DefaultsKey.notchQueueEnabled) private var queueEnabled = true
     @State private var extra: MusicExtra?
+    /// Keeps the outgoing player visible (non-interactive) during the brief
+    /// `awaitingPlayback` gap when switching sources so the UI transitions
+    /// smoothly instead of blinking to an empty black frame.
+    @State private var lastDisplayedPlayback: NotchPlayback?
+    @State private var lastDisplayedArtwork: NSImage?
+    @State private var lastDisplayedTint: NotchArtworkTint?
     private enum MusicExtra { case lyrics, queue }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchSettingsPreview) private var preview
@@ -22,7 +28,9 @@ struct NotchMusicView: View {
     private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
     /// The cover's own colour, used for the moving parts that belong to this
     /// track. Neutral covers keep them white.
-    private var accent: Color { service.artworkTint?.color ?? .white }
+    private var accent: Color {
+        (service.playback != nil ? service.artworkTint : lastDisplayedTint)?.color ?? .white
+    }
     private var showsLyrics: Bool { lyricsEnabled && AppFeature.notchLyrics.isAvailable }
     private var showsQueue: Bool { queueEnabled && AppFeature.notchQueue.isAvailable }
     private var openExtra: MusicExtra? {
@@ -45,6 +53,8 @@ struct NotchMusicView: View {
     }
 
     var body: some View {
+        let displayedPlayback = service.playback ?? (service.awaitingPlayback ? lastDisplayedPlayback : nil)
+        let displayedArtwork = service.playback != nil ? service.artwork : lastDisplayedArtwork
         // Both presets grow for extra content while retaining the player.
         let split = NotchLayout.musicSplit(
             height: size.height, extras: extrasHeight,
@@ -57,17 +67,25 @@ struct NotchMusicView: View {
             : band.besideCamera ? bandHeight + NotchLayout.spacing : 28 + NotchLayout.rowSpacing
         VStack(spacing: NotchLayout.rowSpacing) {
             if split.showsPlayer {
-                if let playback = service.playback {
-                    player(playback)
-                } else if !service.awaitingPlayback {
-                    idle
-                } else {
-                    Color.clear.frame(height: split.player)
+                // Keep `player(...)` in a single structural branch across
+                // `awaitingPlayback` so `NotchMusicCrossfadingArtwork` stays
+                // mounted and crossfades smoothly instead of tearing down.
+                ZStack {
+                    if let displayedPlayback {
+                        player(displayedPlayback, artwork: displayedArtwork)
+                            .allowsHitTesting(!service.awaitingPlayback)
+                            .transition(.opacity)
+                    } else {
+                        idle
+                            .allowsHitTesting(!service.awaitingPlayback)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: displayedPlayback == nil)
             } else if band.besideCamera {
                 Color.clear.frame(height: reserve - NotchLayout.rowSpacing)
             } else {
-                inlineHeader(service.playback)
+                inlineHeader(displayedPlayback)
             }
             if let openExtra, let playback = service.playback {
                 Group {
@@ -88,11 +106,19 @@ struct NotchMusicView: View {
         // Keep the playback app on the camera's trailing side. The temporary
         // volume/brightness feedback is positioned separately by NotchView.
         .notchBand(trailing: {
-            if band.besideCamera, let playback = service.playback { sourceMenu(playback) }
+            if band.besideCamera,
+               displayedPlayback != nil || !service.sources.isEmpty || !service.sourceIsAutomatic {
+                sourceMenu(displayedPlayback)
+            }
         })
         .onAppear {
             // A preview in Settings leaves the island's size and extras alone.
             guard !preview else { return }
+            if let playback = service.playback {
+                lastDisplayedPlayback = playback
+                lastDisplayedArtwork = service.artwork
+                lastDisplayedTint = service.artworkTint
+            }
             syncExtras()
             service.refreshAutomation()
             shuffle.refresh(for: service.playback)
@@ -110,10 +136,36 @@ struct NotchMusicView: View {
         }
         .onChange(of: extra) { syncExtras() }
         .onChange(of: service.playback.map(NotchMusicIdentity.init)) {
+            if let playback = service.playback {
+                lastDisplayedPlayback = playback
+                lastDisplayedArtwork = service.artwork
+                lastDisplayedTint = service.artworkTint
+            } else if !service.awaitingPlayback {
+                lastDisplayedPlayback = nil
+                lastDisplayedArtwork = nil
+                lastDisplayedTint = nil
+            }
             syncExtras()
             if !preview {
                 shuffle.refresh(for: service.playback)
                 repeating.refresh(for: service.playback)
+            }
+        }
+        .onChange(of: service.artwork.map(ObjectIdentifier.init)) {
+            if service.playback != nil {
+                lastDisplayedArtwork = service.artwork
+            }
+        }
+        .onChange(of: service.artworkTint) {
+            if service.playback != nil {
+                lastDisplayedTint = service.artworkTint
+            }
+        }
+        .onChange(of: service.awaitingPlayback) { _, awaiting in
+            if !awaiting, service.playback == nil {
+                lastDisplayedPlayback = nil
+                lastDisplayedArtwork = nil
+                lastDisplayedTint = nil
             }
         }
         // Shuffle and the playback buttons share one consent, so a grant
@@ -155,7 +207,9 @@ struct NotchMusicView: View {
                 NotchService.shared.select(.hub)
             }
             Spacer(minLength: 0)
-            if let playback { sourceMenu(playback) }
+            if playback != nil || !service.sources.isEmpty || !service.sourceIsAutomatic {
+                sourceMenu(playback)
+            }
             NotchIconButton(symbol: NotchService.shared.pinned ? "pin.fill" : "pin",
                             title: NotchService.shared.pinned ? FeatureStrings.notch(l10n.language).unpin : FeatureStrings.notch(l10n.language).pin,
                             selected: NotchService.shared.pinned,
@@ -187,25 +241,56 @@ struct NotchMusicView: View {
                 .help(openTitle)
                 .accessibilityLabel(opens ? openTitle : text.mediaNothingPlaying)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    if !service.sources.isEmpty || !service.sourceIsAutomatic {
-                        sourcePicker(nil)
-                    } else {
-                        Text(text.mediaNothingPlaying)
-                            .font(.system(size: 14, weight: .semibold))
-                            .lineLimit(1)
-                    }
-                    if opens {
-                        Text(openTitle)
-                            .font(.system(size: 12))
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Button { NotchPreferredPlayer.open() } label: {
+                            Text(text.mediaNothingPlaying)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!opens)
+                        .help(openTitle)
+                        Text(FeatureStrings.notch(l10n.language).musicHint)
+                            .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
+                    .padding(.top, 9)
+
+                    Spacer(minLength: 0)
+
+                    HStack(spacing: 5) {
+                        if AppFeature.mixer.isAvailable {
+                            NotchMusicOutputButton(compact: true)
+                            NotchMusicVolumeControls()
+                                .frame(width: max(72, min(122, size.width * 0.29)))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 28)
+                    .padding(.bottom, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
+                .frame(height: NotchLayout.musicHeroArtworkSize)
             }
             .frame(height: NotchLayout.musicHeroArtworkSize, alignment: .top)
+            Color.clear.frame(height: NotchLayout.musicHeroTimelineGap)
+            VStack(spacing: 3) {
+                NotchMeter(value: 0, height: 6, tint: .white)
+                HStack {
+                    Text("--:--")
+                    Spacer()
+                    Text("--:--")
+                }
+            }
+            .font(.system(size: 10, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .frame(height: NotchLayout.musicHeroTimelineHeight)
             Color.clear.frame(height: NotchLayout.musicHeroTransportGap)
             Group {
                 if opens {
@@ -273,11 +358,19 @@ struct NotchMusicView: View {
         // An empty place keeps its width: a missing button must not pull the
         // transport off the island's middle.
         return HStack(spacing: 0) {
-            Color.clear.frame(width: slot).overlay { leading() }
+            Color.clear.frame(width: slot).overlay {
+                leading()
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: shuffle.isOffered)
             middle(slot).frame(width: slot * 3)
             Color.clear.frame(width: slot).overlay {
-                if !preview && repeating.isOffered { repeatButton }
+                if !preview && repeating.isOffered {
+                    repeatButton
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                }
             }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: repeating.isOffered)
         }
         .frame(height: NotchLayout.musicTransportHeight)
     }
@@ -285,10 +378,10 @@ struct NotchMusicView: View {
     /// Artwork and all song content sit entirely below the camera row.
     /// The cover is larger than the old 56pt art, but we keep original widths
     /// and all the existing playback symbols and actions.
-    private func redesignedHead(_ playback: NotchPlayback) -> some View {
+    private func redesignedHead(_ playback: NotchPlayback, artwork: NSImage?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Button { RadialNowPlayingApplication.open(playback.track) } label: {
-                NotchMusicCrossfadingArtwork(image: service.artwork, size: artworkSize, source: playback.track)
+                NotchMusicCrossfadingArtwork(image: artwork, size: artworkSize, source: nil)
                     .scaleEffect(playback.isPlaying || reduceMotion ? 1 : 0.96)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: playback.isPlaying)
             }
@@ -298,12 +391,16 @@ struct NotchMusicView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(playback.track.title ?? text.mediaNowPlaying)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .help(playback.track.title ?? text.mediaNowPlaying)
+                    Button { RadialNowPlayingApplication.open(playback.track) } label: {
+                        Text(playback.track.title ?? text.mediaNowPlaying)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .contentTransition(.opacity)
+                    }
+                    .buttonStyle(.plain)
+                    .help(playback.track.title ?? text.mediaNowPlaying)
                     Text(service.commandFailed
                          ? FeatureStrings.notchMusicExtras(l10n.language).playbackFailed
                          : playback.track.artist ?? playback.track.album ?? text.mediaNowPlaying)
@@ -311,7 +408,10 @@ struct NotchMusicView: View {
                         .foregroundStyle(service.commandFailed ? .orange : .secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .contentTransition(.opacity)
                 }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: playback.track)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: service.commandFailed)
                 .padding(.top, 9)
 
                 Spacer(minLength: 0)
@@ -340,7 +440,7 @@ struct NotchMusicView: View {
 
     /// The header's original back/player/pin actions are separate from the
     /// content, so the cover and glow cannot overlap the physical camera.
-    private func player(_ playback: NotchPlayback) -> some View {
+    private func player(_ playback: NotchPlayback, artwork: NSImage?) -> some View {
         VStack(spacing: 0) {
             if band.besideCamera {
                 Color.clear.frame(height: bandHeight)
@@ -348,7 +448,7 @@ struct NotchMusicView: View {
                 inlineHeader(playback)
             }
             Color.clear.frame(height: NotchLayout.musicHeroTopGap)
-            redesignedHead(playback)
+            redesignedHead(playback, artwork: artwork)
             Color.clear.frame(height: NotchLayout.musicHeroTimelineGap)
             NotchMusicTimeline(playback: playback, service: service,
                                tint: .white, timesBeside: false)
@@ -366,11 +466,12 @@ struct NotchMusicView: View {
     }
 
     /// The player the buttons drive, as its icon, opening the same choice.
-    private func sourceMenu(_ playback: NotchPlayback) -> some View {
+    private func sourceMenu(_ playback: NotchPlayback?) -> some View {
         let extras = FeatureStrings.notchMusicExtras(l10n.language)
-        let current = service.sources.first { $0.pid == playback.track.appPID }
-        let app = playback.track.appPID.map { NotchPlayerApps.app(pid: $0, bundle: playback.track.appBundleIdentifier) }
-        let name = current?.displayName ?? app?.name ?? playback.track.appBundleIdentifier ?? extras.playbackSource
+        let pid = playback?.track.appPID ?? service.selectedSourcePID
+        let current = service.sources.first { $0.pid == pid }
+        let app = pid.map { NotchPlayerApps.app(pid: $0, bundle: playback?.track.appBundleIdentifier ?? current?.bundleIdentifier) }
+        let name = current?.displayName ?? app?.name ?? playback?.track.appBundleIdentifier ?? extras.playbackSource
         let icon = app?.icon
         var items = [NotchMenuItem(title: extras.automaticSource, checked: service.sourceIsAutomatic) { service.selectSource(nil) },
                      .separator]
@@ -381,54 +482,24 @@ struct NotchMusicView: View {
             return NotchMenuItem(title: title, checked: source.pid == service.selectedSourcePID) { service.selectSource(source.selection) }
         }
         return NotchMenuButton(title: extras.playbackSource, items: items, cornerRadius: 6) {
-            Group {
+            ZStack {
                 if let icon {
                     Image(nsImage: icon).resizable().interpolation(.high)
+                        .id(pid)
+                        .transition(.opacity)
                 } else {
                     Image(systemName: "app").font(.system(size: 13)).foregroundStyle(.secondary)
+                        .transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: pid)
             .frame(width: 18, height: 18)
             .padding(3)
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .help("\(extras.playbackSource): \(name)")
         .accessibilityValue([service.sourceIsAutomatic ? extras.automaticSource : nil, name].compactMap { $0 }.joined(separator: ", "))
-    }
-
-    private func sourcePicker(_ playback: NotchPlayback?) -> some View {
-        let extras = FeatureStrings.notchMusicExtras(l10n.language)
-        let pid = playback?.track.appPID
-        let name = service.sources.first(where: { $0.pid == pid })?.displayName
-            ?? pid.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
-            ?? playback?.track.appBundleIdentifier ?? extras.playbackSource
-        return Menu {
-            Button { service.selectSource(nil) } label: {
-                if service.sourceIsAutomatic { Label(extras.automaticSource, systemImage: "checkmark") }
-                else { Text(extras.automaticSource) }
-            }
-            Divider()
-            ForEach(service.sources, id: \.pid) { source in
-                let title = source.displayName ?? NSRunningApplication(processIdentifier: source.pid)?.localizedName ?? source.bundleIdentifier
-                Button { service.selectSource(source.selection) } label: {
-                    // The chosen row, even while the automatic player fills its gap.
-                    if source.pid == service.selectedSourcePID {
-                        Label(title, systemImage: "checkmark")
-                    } else { Text(title) }
-                }
-            }
-        } label: {
-            Text(name).lineLimit(1).truncationMode(.tail)
-        }
-        .menuStyle(.borderlessButton)
-        .frame(maxWidth: 110)
-        .fixedSize()
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(.secondary)
-        .accessibilityLabel(extras.playbackSource)
-        .accessibilityValue([service.sourceIsAutomatic ? extras.automaticSource : nil,
-                             playback == nil ? nil : name].compactMap { $0 }.joined(separator: ", "))
-        .help(extras.playbackSource)
+        .id("music-source-menu")
     }
 }
 
@@ -528,10 +599,56 @@ private enum NotchPlayerApps {
 
     static func app(pid: Int32, bundle: String?) -> (name: String?, icon: NSImage?) {
         if let entry = known[pid], bundle == nil || entry.bundle == bundle { return (entry.name, entry.icon) }
-        let running = NSRunningApplication(processIdentifier: pid)
+        let resolved = resolve(pid: pid, bundle: bundle)
         if known.count >= 16 { known.removeAll() }
-        known[pid] = (running?.bundleIdentifier ?? bundle, running?.localizedName, running?.icon)
-        return (running?.localizedName, running?.icon)
+        known[pid] = (resolved.bundle ?? bundle, resolved.name, resolved.icon)
+        return (resolved.name, resolved.icon)
+    }
+
+    /// Resolves the host `.app` bundle rather than a Chromium/Electron helper
+    /// subprocess (whose `NSRunningApplication.icon` is a generic Lego block).
+    private static func resolve(pid: Int32, bundle: String?) -> (bundle: String?, name: String?, icon: NSImage?) {
+        if let bundle, !bundle.isEmpty {
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+                .filter { !$0.isTerminated }
+            if let regular = apps.first(where: { $0.activationPolicy == .regular }) ?? apps.first {
+                if let host = enclosingAppURL(for: regular.bundleURL ?? regular.executableURL) {
+                    let icon = NSWorkspace.shared.icon(forFile: host.path)
+                    let name = regular.localizedName ?? FileManager.default.displayName(atPath: host.path)
+                    return (regular.bundleIdentifier, name, icon)
+                }
+                return (regular.bundleIdentifier, regular.localizedName, regular.icon)
+            }
+            if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
+                let icon = NSWorkspace.shared.icon(forFile: appURL.path)
+                let name = FileManager.default.displayName(atPath: appURL.path)
+                return (bundle, name, icon)
+            }
+        }
+        let running = NSRunningApplication(processIdentifier: pid)
+        if let host = enclosingAppURL(for: running?.bundleURL ?? running?.executableURL) {
+            let icon = NSWorkspace.shared.icon(forFile: host.path)
+            let hostBundle = Bundle(url: host)
+            let name = (hostBundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                ?? (hostBundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                ?? FileManager.default.displayName(atPath: host.path)
+            return (hostBundle?.bundleIdentifier ?? running?.bundleIdentifier, name, icon)
+        }
+        return (running?.bundleIdentifier, running?.localizedName, running?.icon)
+    }
+
+    /// Walks up from a nested helper bundle (e.g. `App.app/Contents/Frameworks/Helper.app`)
+    /// to the outermost `.app` bundle so its real application icon is used.
+    private static func enclosingAppURL(for url: URL?) -> URL? {
+        guard var current = url?.standardizedFileURL else { return nil }
+        var outermost: URL?
+        while current.path != "/" {
+            if current.pathExtension.caseInsensitiveCompare("app") == .orderedSame {
+                outermost = current
+            }
+            current.deleteLastPathComponent()
+        }
+        return outermost
     }
 }
 
@@ -637,10 +754,8 @@ struct NotchMusicIdleTransport: View {
     private var height: CGFloat { compact ? 36 : 44 }
 
     var body: some View {
-        HStack(spacing: slot == nil ? (compact ? 12 : 18) : 0) {
-            button("backward.fill", title: text.mediaPrevious, size: compact ? 16 : 19).frame(width: slot)
+        HStack(spacing: 0) {
             button("play.fill", title: text.mediaPlayPause, size: compact ? 22 : slot == nil ? 26 : 28).frame(width: slot)
-            button("forward.fill", title: text.mediaNext, size: compact ? 16 : 19).frame(width: slot)
         }
         .frame(height: height)
     }
@@ -669,64 +784,82 @@ struct NotchMusicTimeline: View {
     /// island does, which leaves its short row room for the artist.
     var timesBeside = false
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrubPosition: Double?
     @State private var scrubTrack: RadialNowPlayingSnapshot?
     @State private var scrubContext: NotchPlaybackContext?
     @State private var pendingSeek: UUID?
 
     var body: some View {
-        if playback.duration > 0 {
-            TimelineView(.animation(minimumInterval: 1, paused: !playback.isPlaying)) { context in
-                let position = scrubPosition ?? playback.position(at: context.date)
-                Group {
-                    if timesBeside {
-                        HStack(spacing: 8) {
-                            // The song's longest reading holds each side's
-                            // width, so the bar keeps its length as it plays.
-                            ZStack(alignment: .leading) {
-                                Text(timestamp(playback.duration)).hidden()
-                                Text(timestamp(position))
+        let height = timesBeside ? NotchLayout.musicTimelineHeight : NotchLayout.musicHeroTimelineHeight
+        ZStack {
+            if playback.duration > 0 {
+                TimelineView(.animation(minimumInterval: 1, paused: !playback.isPlaying)) { context in
+                    let position = scrubPosition ?? playback.position(at: context.date)
+                    let elapsedText = timestamp(position)
+                    let remainingText = "−" + timestamp(playback.duration - position)
+                    Group {
+                        if timesBeside {
+                            HStack(spacing: 8) {
+                                // The song's longest reading holds each side's
+                                // width, so the bar keeps its length as it plays.
+                                ZStack(alignment: .leading) {
+                                    Text(timestamp(playback.duration)).hidden()
+                                    Text(elapsedText)
+                                        .contentTransition(.numericText())
+                                }
+                                bar(position)
+                                ZStack(alignment: .trailing) {
+                                    Text("−" + timestamp(playback.duration)).hidden()
+                                    Text(remainingText)
+                                        .contentTransition(.numericText())
+                                }
                             }
-                            bar(position)
-                            ZStack(alignment: .trailing) {
-                                Text("−" + timestamp(playback.duration)).hidden()
-                                Text("−" + timestamp(playback.duration - position))
-                            }
-                        }
-                    } else {
-                        VStack(spacing: 3) {
-                            bar(position)
-                            HStack {
-                                Text(timestamp(position))
-                                Spacer()
-                                Text("−" + timestamp(playback.duration - position))
+                        } else {
+                            VStack(spacing: 3) {
+                                bar(position)
+                                HStack {
+                                    Text(elapsedText)
+                                        .contentTransition(.numericText())
+                                    Spacer()
+                                    Text(remainingText)
+                                        .contentTransition(.numericText())
+                                }
                             }
                         }
                     }
+                    .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.25), value: elapsedText)
+                    .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.25), value: remainingText)
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                 }
-                .font(.system(size: 10, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .transition(.opacity)
+            } else {
+                Color.clear
+                    .transition(.opacity)
             }
-            .frame(height: timesBeside ? NotchLayout.musicTimelineHeight : NotchLayout.musicHeroTimelineHeight)
-            .onChange(of: playback.track) { clearScrub() }
-            .onChange(of: playback.commandContext) { clearScrub() }
-            .onChange(of: playback.sampledAt) {
-                if pendingSeek != nil, let scrubPosition,
-                   abs(playback.position(at: Date()) - scrubPosition) <= 2 { clearScrub() }
-            }
-            .task(id: pendingSeek) {
-                guard pendingSeek != nil else { return }
-                // Keep the released thumb still while the player responds,
-                // but always return to observed playback if it ignores seeking.
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                clearScrub()
-            }
+        }
+        .frame(height: height)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: playback.duration > 0)
+        .onChange(of: playback.track) { clearScrub() }
+        .onChange(of: playback.commandContext) { clearScrub() }
+        .onChange(of: playback.sampledAt) {
+            if pendingSeek != nil, let scrubPosition,
+               abs(playback.position(at: Date()) - scrubPosition) <= 2 { clearScrub() }
+        }
+        .task(id: pendingSeek) {
+            guard pendingSeek != nil else { return }
+            // Keep the released thumb still while the player responds,
+            // but always return to observed playback if it ignores seeking.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            clearScrub()
         }
     }
 
     @ViewBuilder private func bar(_ position: TimeInterval) -> some View {
+        let progress = playback.duration > 0 ? position / playback.duration : 0
         if service.canSeek {
             NotchLevelSlider(
                 value: Binding(get: { position }, set: {
@@ -740,6 +873,7 @@ struct NotchMusicTimeline: View {
                 range: 0...playback.duration,
                 tint: tint,
                 valueLabel: timestamp(position),
+                easesChanges: scrubPosition == nil,
                 scrollable: false,
                 onEditingChanged: { editing in
                     if editing {
@@ -752,7 +886,8 @@ struct NotchMusicTimeline: View {
                 .frame(height: 10)
                 .disabled(service.commandPending)
         } else {
-            NotchMeter(value: position / playback.duration, height: 6, tint: tint)
+            NotchMeter(value: progress, height: 6, tint: tint)
+                .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.28), value: progress)
         }
     }
 

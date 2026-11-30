@@ -671,16 +671,21 @@ enum WindowEdgeSnapRuntimeTests {
         suite.expect(sizeWrites == [restoreSize],
                      "the actual settled frame still qualifies when the app clamped the earlier snap")
 
-        for disabled in [true, false] {
-            reset()
-            let gated = Host()
-            prepareRestore(gated)
-            restoreEnabled = !disabled
-            appIgnored = !disabled
-            pullRestorable(gated)
-            suite.expect(sizeWrites.isEmpty && positionWrites.isEmpty,
-                         disabled ? "turning restore off preserves the native drag" : "ignored apps never restore on drag")
-        }
+        reset()
+        let disabledRestore = Host()
+        prepareRestore(disabledRestore)
+        restoreEnabled = false
+        pullRestorable(disabledRestore)
+        suite.expect(sizeWrites.isEmpty && positionWrites.isEmpty,
+                     "turning restore off preserves the native drag")
+
+        reset()
+        let shortcutIgnoredRestore = Host()
+        prepareRestore(shortcutIgnoredRestore)
+        appIgnored = true
+        pullRestorable(shortcutIgnoredRestore)
+        suite.expect(sizeWrites == [restoreSize],
+                     "keyboard-shortcut ignored apps still restore on edge-snap drag")
 
         reset()
         let content = Host()
@@ -1379,8 +1384,8 @@ enum WindowEdgeSnapRuntimeTests {
         DispatchQueue.drainLookups()
         carry(modifierIgnored, move, to: edgePoint)
         drop(modifierIgnored, move, at: edgePoint)
-        suite.expect(modifierIgnored.previews == 0 && modifierIgnored.placements.isEmpty,
-                     "a modifier move of a listed app's window carried in the background never snaps")
+        suite.expect(modifierIgnored.previews == 1 && modifierIgnored.placedActions == [.rightHalf],
+                     "keyboard-shortcut ignored apps do not block edge snapping")
 
         reset()
         let titleBarDuringGesture = Host()

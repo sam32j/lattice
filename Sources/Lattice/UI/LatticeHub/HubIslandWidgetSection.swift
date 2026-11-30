@@ -84,6 +84,13 @@ struct HubIslandWidgetTile: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
+        .contextMenu {
+            NotchHubItemContextMenu(kind: .widget, isNotch: true, onHide: nil) {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    LatticeHubService.shared.isEditing = true
+                }
+            }
+        }
         .help(item.title)
         .accessibilityLabel(item.title)
         .onHover { hovering in

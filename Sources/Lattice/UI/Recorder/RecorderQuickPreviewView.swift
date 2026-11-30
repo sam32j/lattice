@@ -127,7 +127,7 @@ struct RecorderQuickPreviewView: View {
                             .frame(width: canvas.size.width, height: canvas.size.height)
                             .clipped()
                             .onDrag {
-                                NSItemProvider(contentsOf: url) ?? NSItemProvider()
+                                RecorderTakeStore.dragItemProvider(for: url)
                             } preview: {
                                 Image(decorative: image, scale: 1)
                                     .resizable()
@@ -237,7 +237,7 @@ struct RecorderQuickPreviewView: View {
                                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                                 .allowsHitTesting(false)
                         }
-                        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+                        .onDrag { RecorderTakeStore.dragItemProvider(for: url) }
                         .onTapGesture(count: 2, perform: onQuickLook)
                 } else {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)

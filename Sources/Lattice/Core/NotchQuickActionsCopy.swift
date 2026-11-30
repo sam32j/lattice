@@ -46,6 +46,46 @@ enum NotchQuickActionsCopy {
         }
     }
 
+    static func hideThisControlMenu(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Hide this Control"
+        case .ptBR: return "Ocultar este controle"
+        case .es: return "Ocultar este control"
+        case .sk: return "Skryť tento ovládač"
+        case .de: return "Dieses Steuerelement ausblenden"
+        case .fr: return "Masquer ce contrôle"
+        case .it: return "Nascondi questo controllo"
+        case .ru: return "Скрыть этот элемент управления"
+        case .tr: return "Bu denetimi gizle"
+        case .ja: return "このコントロールを非表示"
+        case .ko: return "이 제어기 가리기"
+        case .zhHans: return "隐藏此控制项"
+        case .zhTW: return "隱藏此控制項目"
+        case .zhHK: return "隱藏此控制項目"
+        case .uk: return "Сховати цей елемент керування"
+        }
+    }
+
+    static func hideThisToolMenu(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Hide this Tool"
+        case .ptBR: return "Ocultar esta ferramenta"
+        case .es: return "Ocultar esta herramienta"
+        case .sk: return "Skryť tento nástroj"
+        case .de: return "Dieses Werkzeug ausblenden"
+        case .fr: return "Masquer cet outil"
+        case .it: return "Nascondi questo strumento"
+        case .ru: return "Скрыть этот инструмент"
+        case .tr: return "Bu aracı gizle"
+        case .ja: return "このツールを非表示"
+        case .ko: return "이 도구 가리기"
+        case .zhHans: return "隐藏此工具"
+        case .zhTW: return "隱藏此工具"
+        case .zhHK: return "隱藏此工具"
+        case .uk: return "Сховати цей інструмент"
+        }
+    }
+
     static func instructions(_ language: AppLanguage) -> String {
         switch language {
         case .enUS: return "Drag to rearrange. Use − and + to edit."

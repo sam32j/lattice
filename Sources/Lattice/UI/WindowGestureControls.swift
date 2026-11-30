@@ -468,12 +468,12 @@ struct WindowGestureHints: View {
         HStack(spacing: compact ? 3 : 5) {
             Text(isMove ? chord : resizeChord)
                 .font(.system(size: compact ? 9.5 : 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.accentColor)
             Image(systemName: isMove
                     ? "arrow.up.and.down.and.arrow.left.and.right"
                     : "arrow.up.left.and.arrow.down.right")
                 .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.primary)
                 .frame(width: compact ? 15 : 17, height: compact ? 15 : 17)
                 .accessibilityHidden(true)
             Text(text)

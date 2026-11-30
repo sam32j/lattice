@@ -23,44 +23,57 @@ struct NotchMusicTransport: View {
     private var showsPlaying: Bool { requestedPlaying ?? playback.isPlaying }
 
     var body: some View {
-        if !playback.canSendCommandsDirectly, service.automationAvailability?.access != .granted {
-            HStack(spacing: 10) {
-                toggleButton
-                if service.automationAvailability?.access == .consent {
-                    Button(FeatureStrings.notchMusicExtras(l10n.language).allowPlayback) { service.requestAutomationAccess() }
-                        .disabled(service.requestingAutomation)
-                    if service.requestingAutomation { ProgressView().controlSize(.small) }
-                } else if service.automationAvailability?.access == .denied {
-                    Button(l10n.s.permissionOpenSettings) { Permissions.shared.openAutomationSettings() }
-                    Button { service.refreshAutomation() } label: { Image(systemName: "arrow.clockwise") }
-                        .accessibilityLabel(FeatureStrings.notchMusicExtras(l10n.language).refresh)
-                } else {
-                    Button(FeatureStrings.notchMusicExtras(l10n.language).openPlayer) { RadialNowPlayingApplication.open(playback.track) }
+        let needsAutomation = !playback.canSendCommandsDirectly && service.automationAvailability?.access != .granted
+        ZStack {
+            if needsAutomation {
+                HStack(spacing: 10) {
+                    toggleButton
+                    if service.automationAvailability?.access == .consent {
+                        Button(FeatureStrings.notchMusicExtras(l10n.language).allowPlayback) { service.requestAutomationAccess() }
+                            .disabled(service.requestingAutomation)
+                        if service.requestingAutomation { ProgressView().controlSize(.small) }
+                    } else if service.automationAvailability?.access == .denied {
+                        Button(l10n.s.permissionOpenSettings) { Permissions.shared.openAutomationSettings() }
+                        Button { service.refreshAutomation() } label: { Image(systemName: "arrow.clockwise") }
+                            .accessibilityLabel(FeatureStrings.notchMusicExtras(l10n.language).refresh)
+                    }
                 }
+                .buttonStyle(.borderless).font(.caption).frame(height: height)
+                .transition(.opacity)
+            } else {
+                transportButtons
+                    .transition(.opacity)
             }
-            .buttonStyle(.borderless).font(.caption).frame(height: height)
-        } else {
-            transportButtons
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: needsAutomation)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: service.automationAvailability?.access)
     }
 
     /// The player's own glyphs, white on the island with no plate behind
     /// them, as on the lock screen. Play and pause stand out by size.
     private var transportButtons: some View {
-        HStack(spacing: slot == nil ? (compact ? 12 : 18) : 0) {
-            if !service.lacksTrackSkipping(.previous) {
-                playbackButton("backward.fill", title: text.mediaPrevious, command: .previous).frame(width: slot)
+        let hidesPrevious = service.lacksTrackSkipping(.previous)
+        let hidesNext = service.lacksTrackSkipping(.next)
+        return HStack(spacing: slot == nil ? (compact ? 12 : 18) : 0) {
+            if !hidesPrevious {
+                playbackButton("backward.fill", title: text.mediaPrevious, command: .previous)
+                    .frame(width: slot)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
             } else if let slot {
                 Color.clear.frame(width: slot)
             }
             toggleButton.frame(width: slot)
-            if !service.lacksTrackSkipping(.next) {
-                playbackButton("forward.fill", title: text.mediaNext, command: .next).frame(width: slot)
+            if !hidesNext {
+                playbackButton("forward.fill", title: text.mediaNext, command: .next)
+                    .frame(width: slot)
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
             } else if let slot {
                 Color.clear.frame(width: slot)
             }
         }
         .frame(height: height)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hidesPrevious)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hidesNext)
     }
 
     private var toggleButton: some View {

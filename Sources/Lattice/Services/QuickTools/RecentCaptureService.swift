@@ -378,8 +378,15 @@ final class RecentCaptureService: ObservableObject {
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(baseName))
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(annoName))
                 }
+            } else if let recordingURL = entry.recordingURL {
+                self.removeRecordingSidecars(for: recordingURL)
             }
         }
+    }
+
+    private func removeRecordingSidecars(for recordingURL: URL) {
+        try? manager.removeItem(at: RecorderTakeStore.sidecarPointerURL(for: recordingURL))
+        try? manager.removeItem(at: RecorderTakeStore.sidecarTypingURL(for: recordingURL))
     }
 
     /// Delete a screenshot's Application Support copy and history index on
@@ -446,6 +453,11 @@ final class RecentCaptureService: ObservableObject {
             guard self.store.persist() else {
                 self.store.entries = previous
                 return
+            }
+            for match in matches {
+                if let recordingURL = match.recordingURL {
+                    self.removeRecordingSidecars(for: recordingURL)
+                }
             }
             self.publish()
         }
@@ -609,7 +621,7 @@ final class RecentCaptureService: ObservableObject {
         // A recording drags as its file.
         if entry.kind == .recording {
             guard let url = entry.recordingURL, RecentCaptureStore.isRegularFile(url) else { return nil }
-            return NSItemProvider(contentsOf: url)
+            return RecorderTakeStore.dragItemProvider(for: url)
         }
         guard let name = entry.screenshotName, Self.isSafeRelativePath(name),
               entry.kind == .screenshot, let root = capturesRoot else { return nil }

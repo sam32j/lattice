@@ -18,11 +18,19 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     private var originalLevel: NSWindow.Level?
     private var isTemporaryURL = false
     private var onDismiss: (() -> Void)?
-    var presentationWindow: NSWindow? { previewPanel }
-    var isVisible: Bool { previewPanel?.isVisible == true }
+    var presentationWindow: NSWindow? {
+        RecorderLiveQuickLookController.shared.isVisible
+            ? RecorderLiveQuickLookController.shared.presentationWindow : previewPanel
+    }
+    var isVisible: Bool {
+        RecorderLiveQuickLookController.shared.isVisible || previewPanel?.isVisible == true
+    }
     var protectedWindowIDs: Set<CGWindowID> {
-        guard let previewPanel, previewPanel.isVisible, previewPanel.windowNumber > 0 else { return [] }
-        return [CGWindowID(previewPanel.windowNumber)]
+        var ids = RecorderLiveQuickLookController.shared.protectedWindowIDs
+        if let previewPanel, previewPanel.isVisible, previewPanel.windowNumber > 0 {
+            ids.insert(CGWindowID(previewPanel.windowNumber))
+        }
+        return ids
     }
 
     @discardableResult func show(image: CGImage, scale: CGFloat, owner: NSWindow?,
@@ -43,6 +51,11 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     @discardableResult func show(url: URL, owner: NSWindow? = nil,
                                  onDismiss: (() -> Void)? = nil) -> Bool {
         close()
+        let pointerURL = RecorderTakeStore.sidecarPointerURL(for: url)
+        if FileManager.default.fileExists(atPath: pointerURL.path) {
+            return RecorderLiveQuickLookController.shared.show(
+                url: url, pointerURL: pointerURL, owner: owner, onDismiss: onDismiss)
+        }
         return present(url: url, temporary: false, owner: owner, onDismiss: onDismiss)
     }
 
@@ -139,6 +152,9 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     override func cancelOperation(_ sender: Any?) { close() }
 
     func close() {
+        if RecorderLiveQuickLookController.shared.isVisible {
+            RecorderLiveQuickLookController.shared.close()
+        }
         // Clear this before invoking it; a dismissal callback may open another preview.
         let completion = onDismiss
         onDismiss = nil

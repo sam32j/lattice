@@ -130,8 +130,13 @@ struct HubDragView: NSViewRepresentable {
                   let entry = source(at: convert(event.locationInWindow, from: nil)) else { return nil }
             menuItem = entry.item
             let menu = NSMenu()
-            let item = NSMenuItem(title: FeatureStrings.hubCustomization(L10n.shared.language).hideFromHub,
-                                 action: #selector(hideFromMenu), keyEquivalent: "")
+            let title: String
+            switch entry.item {
+            case .control: title = NotchQuickActionsCopy.hideThisControlMenu(L10n.shared.language)
+            case .tool: title = NotchQuickActionsCopy.hideThisToolMenu(L10n.shared.language)
+            }
+            let item = NSMenuItem(title: title,
+                                  action: #selector(hideFromMenu), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
             return menu

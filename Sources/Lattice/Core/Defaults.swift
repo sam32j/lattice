@@ -368,7 +368,8 @@ enum DefaultsKey {
     static let windowLayoutSideRepeatCyclesThirds = "windowLayoutSideRepeatCyclesThirds" // repeated Left/Right cycles half, 2/3, 1/3 on the same display
     static let windowLayoutHoldToCycleDisplayEnabled = "windowLayoutHoldToCycleDisplayEnabled" // holding shortcut cycles across displays
     static let windowLayoutHoldDelay = "windowLayoutHoldDelay" // "default" or "longer"
-    static let windowLayoutIgnoredApps = "windowLayoutIgnoredApps" // apps that temporarily disable window layout while focused
+    static let windowLayoutIgnoredApps = "windowLayoutIgnoredApps" // apps that temporarily disable window layout keyboard shortcuts while focused
+    static let windowGestureIgnoredApps = "windowGestureIgnoredApps" // apps that temporarily disable key-down move/resize dragging while focused
     static let panelCollapsedSections = "panelCollapsedSections"
     static let panelCollapsedResetVersion = "panelCollapsedResetVersion"
 
@@ -1362,6 +1363,7 @@ enum Defaults {
         DefaultsKey.clipboardHistoryIncludeImagesFiles: true,
         DefaultsKey.clipboardHistoryIgnoredApps: [String](),
         DefaultsKey.windowLayoutIgnoredApps: [String](),
+        DefaultsKey.windowGestureIgnoredApps: [String](),
         DefaultsKey.clipboardHistoryQuickPreview: false,
         DefaultsKey.clipboardHistoryShowSourceAppIcons: false,
         DefaultsKey.clipboardHistoryLayout: ClipboardHistoryLayout.list.rawValue,
