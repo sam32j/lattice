@@ -35,12 +35,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "Show live activity on lock screen")
         case .ptBR:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Abrir o Dynamic Island com atalho",
-                showOn: "Mostrar o Dynamic Island em",
-                dynamicIslandSize: "Tamanho do Dynamic Island",
+                openWithShortcut: "Abrir a Ilha Dinâmica com atalho",
+                showOn: "Mostrar a Ilha Dinâmica em",
+                dynamicIslandSize: "Tamanho da Ilha Dinâmica",
                 useScrollGestures: "Usar gestos de rolagem",
                 turnOnHapticFeedback: "Ativar retorno tátil",
-                showInScreenshots: "Mostrar o Dynamic Island em capturas de tela",
+                showInScreenshots: "Mostrar a Ilha Dinâmica em capturas de tela",
                 onlyShowActivityWhenRoom: "Mostrar atividade ao vivo apenas quando o espaço permitir",
                 onlyShowActivityWhenRoomHint: "Se não houver espaço suficiente na barra de menus, a atividade ao vivo será ocultada.",
                 showActivityInFullscreen: "Mostrar atividade ao vivo em tela cheia",
@@ -48,12 +48,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "Mostrar atividade ao vivo na tela bloqueada")
         case .es:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Abrir Dynamic Island con atajo",
-                showOn: "Mostrar Dynamic Island en",
-                dynamicIslandSize: "Tamaño de Dynamic Island",
+                openWithShortcut: "Abrir Isla Dinámica con atajo",
+                showOn: "Mostrar Isla Dinámica en",
+                dynamicIslandSize: "Tamaño de Isla Dinámica",
                 useScrollGestures: "Usar gestos de desplazamiento",
                 turnOnHapticFeedback: "Activar vibración táctil",
-                showInScreenshots: "Mostrar Dynamic Island en capturas de pantalla",
+                showInScreenshots: "Mostrar Isla Dinámica en capturas de pantalla",
                 onlyShowActivityWhenRoom: "Mostrar actividad en vivo solo cuando el espacio lo permita",
                 onlyShowActivityWhenRoomHint: "Si no hay suficiente espacio en la barra de menús, la actividad en vivo se ocultará.",
                 showActivityInFullscreen: "Mostrar actividad en vivo en pantalla completa",
@@ -61,12 +61,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "Mostrar actividad en vivo en la pantalla de bloqueo")
         case .sk:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Otvoriť Dynamic Island skratkou",
-                showOn: "Zobraziť Dynamic Island na",
-                dynamicIslandSize: "Veľkosť Dynamic Island",
+                openWithShortcut: "Otvoriť Dynamický ostrov skratkou",
+                showOn: "Zobraziť Dynamický ostrov na",
+                dynamicIslandSize: "Veľkosť Dynamický ostrov",
                 useScrollGestures: "Používať gestá posúvania",
                 turnOnHapticFeedback: "Zapnúť haptickú odozvu",
-                showInScreenshots: "Zobraziť Dynamic Island na snímkach obrazovky",
+                showInScreenshots: "Zobraziť Dynamický ostrov na snímkach obrazovky",
                 onlyShowActivityWhenRoom: "Zobrazovať živú aktivitu, len ak to priestor dovoľuje",
                 onlyShowActivityWhenRoomHint: "Ak v lište nie je dostatok miesta, živá aktivita sa skryje.",
                 showActivityInFullscreen: "Zobraziť živú aktivitu na celej obrazovke",
@@ -113,12 +113,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "Mostra attività dal vivo sulla schermata di blocco")
         case .ru:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Открыть Dynamic Island сочетанием клавиш",
-                showOn: "Показывать Dynamic Island на",
-                dynamicIslandSize: "Размер Dynamic Island",
+                openWithShortcut: "Открыть Динамический остров сочетанием клавиш",
+                showOn: "Показывать Динамический остров на",
+                dynamicIslandSize: "Размер Динамический остров",
                 useScrollGestures: "Использовать жесты прокрутки",
                 turnOnHapticFeedback: "Включить тактильный отклик",
-                showInScreenshots: "Показывать Dynamic Island на снимках экрана",
+                showInScreenshots: "Показывать Динамический остров на снимках экрана",
                 onlyShowActivityWhenRoom: "Показывать эфир активности, только если позволяет место",
                 onlyShowActivityWhenRoomHint: "Если в строке меню недостаточно места, эфир активности будет скрыт.",
                 showActivityInFullscreen: "Показывать эфир активности в полноэкранном режиме",
@@ -126,12 +126,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "Показывать эфир активности на экране блокировки")
         case .tr:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Dynamic Island’ı kestirmeyle aç",
-                showOn: "Dynamic Island’ı şurada göster:",
-                dynamicIslandSize: "Dynamic Island Boyutu",
+                openWithShortcut: "Dinamik Ada’yı kestirmeyle aç",
+                showOn: "Dinamik Ada’yı şurada göster:",
+                dynamicIslandSize: "Dinamik Ada Boyutu",
                 useScrollGestures: "Kaydırma hareketlerini kullan",
                 turnOnHapticFeedback: "Dokunsal geri bildirimi aç",
-                showInScreenshots: "Dynamic Island’ı ekran görüntülerinde göster",
+                showInScreenshots: "Dinamik Ada’yı ekran görüntülerinde göster",
                 onlyShowActivityWhenRoom: "Canlı etkinliği yalnızca alan izin verdiğinde göster",
                 onlyShowActivityWhenRoomHint: "Menü çubuğunda yeterli alan yoksa canlı etkinlik gizlenir.",
                 showActivityInFullscreen: "Tam ekranda canlı etkinliği göster",
@@ -204,12 +204,12 @@ extension FeatureStrings {
                 showActivityOnLockScreen: "在鎖定畫面上顯示即時動態")
         case .uk:
             return NotchLiveActivitySettingsStrings(
-                openWithShortcut: "Відкрити Dynamic Island комбінацією клавіш",
-                showOn: "Показувати Dynamic Island на",
-                dynamicIslandSize: "Розмір Dynamic Island",
+                openWithShortcut: "Відкрити Динамічний острів комбінацією клавіш",
+                showOn: "Показувати Динамічний острів на",
+                dynamicIslandSize: "Розмір Динамічний острів",
                 useScrollGestures: "Використовувати жести прокручування",
                 turnOnHapticFeedback: "Увімкнути тактильний відгук",
-                showInScreenshots: "Показувати Dynamic Island на знімках екрана",
+                showInScreenshots: "Показувати Динамічний острів на знімках екрана",
                 onlyShowActivityWhenRoom: "Показувати інтерактивні трансляції, лише якщо дозволяє місце",
                 onlyShowActivityWhenRoomHint: "Якщо в рядку меню недостатньо місця, інтерактивні трансляції будуть приховані.",
                 showActivityInFullscreen: "Показувати інтерактивні трансляції на весь екран",

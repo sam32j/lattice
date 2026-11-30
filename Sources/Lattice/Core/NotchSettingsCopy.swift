@@ -5,8 +5,8 @@ enum NotchSettingsCopy {
     static func idleHint(_ language: AppLanguage) -> String {
         switch language {
         case .enUS: return "What the island shows when there’s no live activity."
-        case .ptBR: return "O que o Dynamic Island mostra quando não há atividade ao vivo."
-        case .es: return "Lo que muestra Dynamic Island cuando no hay actividad en vivo."
+        case .ptBR: return "O que a Ilha Dinâmica mostra quando não há atividade ao vivo."
+        case .es: return "Lo que muestra Isla Dinámica cuando no hay actividad en vivo."
         case .sk: return "Čo ostrov zobrazuje, keď nie je spustená živá aktivita."
         case .de: return "Was die Insel anzeigt, wenn keine Live-Aktivität läuft."
         case .fr: return "Ce que l’îlot affiche lorsqu’aucune activité en direct n’est en cours."
