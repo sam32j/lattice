@@ -377,11 +377,16 @@ final class RecentCaptureService: ObservableObject {
                 if let storeRoot = self.capturesRoot {
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(baseName))
                     try? self.manager.removeItem(at: storeRoot.appendingPathComponent(annoName))
-                    try? self.manager.removeItem(at: storeRoot.appendingPathComponent("\(prefix)\(entry.id.uuidString)-pointer.bin"))
-                    try? self.manager.removeItem(at: storeRoot.appendingPathComponent("\(prefix)\(entry.id.uuidString)-typing.bin"))
                 }
+            } else if let recordingURL = entry.recordingURL {
+                self.removeRecordingSidecars(for: recordingURL)
             }
         }
+    }
+
+    private func removeRecordingSidecars(for recordingURL: URL) {
+        try? manager.removeItem(at: RecorderTakeStore.sidecarPointerURL(for: recordingURL))
+        try? manager.removeItem(at: RecorderTakeStore.sidecarTypingURL(for: recordingURL))
     }
 
     /// Delete a screenshot's Application Support copy and history index on
@@ -448,6 +453,11 @@ final class RecentCaptureService: ObservableObject {
             guard self.store.persist() else {
                 self.store.entries = previous
                 return
+            }
+            for match in matches {
+                if let recordingURL = match.recordingURL {
+                    self.removeRecordingSidecars(for: recordingURL)
+                }
             }
             self.publish()
         }

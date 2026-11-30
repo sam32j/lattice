@@ -97,12 +97,13 @@ final class QuickToolHotkey {
 
     private static func startMenuTrackingKeyMonitors() {
         stopMenuTrackingKeyMonitors()
+        guard !InputEventTap.isBlocked else { return }
         // While an NSMenu tracks in NSEventTrackingRunLoopMode, Carbon's
         // RegisterEventHotKey handler is blocked by the menu's internal loop.
         // A temporary listen-only CGEventTap on `.commonModes` sees the key
         // press before Carbon swallows it so capture shortcuts still fire.
         let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
-        if let tap = CGEvent.tapCreate(
+        if let tap = InputEventTap.create(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .listenOnly,
@@ -110,7 +111,7 @@ final class QuickToolHotkey {
             callback: { _, type, event, _ in
                 if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                     if let tap = QuickToolHotkey.menuKeyTap {
-                        CGEvent.tapEnable(tap: tap, enable: true)
+                        InputEventTap.enable(tap: tap, enable: true)
                     }
                     return Unmanaged.passUnretained(event)
                 }
@@ -132,7 +133,7 @@ final class QuickToolHotkey {
             if let source {
                 CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
             }
-            CGEvent.tapEnable(tap: tap, enable: true)
+            InputEventTap.enable(tap: tap, enable: true)
         }
         menuLocalKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard !event.isARepeat else { return event }
@@ -150,7 +151,7 @@ final class QuickToolHotkey {
             menuKeyRunLoopSource = nil
         }
         if let tap = menuKeyTap {
-            CGEvent.tapEnable(tap: tap, enable: false)
+            InputEventTap.enable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
             menuKeyTap = nil
         }

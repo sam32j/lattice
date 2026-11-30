@@ -63,11 +63,11 @@ struct NotchQueueView: View {
                             .onHover { hovering in
                                 hoveredItemID = hovering ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
                             }
-                            .accessibilityAction(named: text.playNow) {
-                                if queue.canPlay, !service.queueActionPending, !service.upcomingIsHeld {
-                                    service.playQueued(item)
-                                }
-                            }
+                            .modifier(NotchQueuePlayAccessibilityAction(
+                                enabled: queue.canPlay && !service.queueActionPending && !service.upcomingIsHeld,
+                                title: text.playNow,
+                                action: { service.playQueued(item) }
+                            ))
                         }
                     }
                     .padding(.bottom, 6)
@@ -103,6 +103,20 @@ struct NotchQueueView: View {
         }
         .onReceive(NotchService.shared.$panelIsKey.removeDuplicates().filter { $0 }) { _ in
             service.refreshQueueOnFocus()
+        }
+    }
+}
+
+private struct NotchQueuePlayAccessibilityAction: ViewModifier {
+    let enabled: Bool
+    let title: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAction(named: title, action)
+        } else {
+            content
         }
     }
 }

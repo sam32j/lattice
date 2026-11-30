@@ -73,8 +73,7 @@ final class MicMuteService: ObservableObject {
     // MARK: - Public API
 
     func toggle() {
-        let muted = stateLock.withLock { wantsMute }
-        setMuted(!muted)
+        apply(muted: nil, announce: true)
     }
 
     func setMuted(_ muted: Bool) {
@@ -154,17 +153,19 @@ final class MicMuteService: ObservableObject {
 
     // MARK: - Core Apply
 
-    private func apply(muted: Bool, announce: Bool) {
+    private func apply(muted requestedMuted: Bool?, announce: Bool) {
         generation &+= 1
         let currentGen = generation
 
         halQueue.async { [weak self] in
             guard let self else { return }
+            let alreadyWantsMute = self.stateLock.withLock { self.wantsMute }
+            let muted = requestedMuted ?? !alreadyWantsMute
+            if muted && !AppFeature.micMute.isAvailable { return }
             let defaults = UserDefaults.standard
             var saved = defaults.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) as? [String: Double] ?? [:]
 
             if muted {
-                let alreadyWantsMute = self.stateLock.withLock { self.wantsMute }
                 if !alreadyWantsMute,
                    let defaultID = Self.defaultInputDeviceID(),
                    !Self.hasWritableControls(of: defaultID) {
