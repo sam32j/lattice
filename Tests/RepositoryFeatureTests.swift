@@ -1957,8 +1957,8 @@ enum RepositoryFeatureTests {
         }
         let scriptRuleFiles = sudoersRuleFiles(uninstallScriptSource.components(separatedBy: "\n")
             .first { $0.hasPrefix("RULES=(") } ?? "")
-        suite.expect(scriptRuleFiles == [Sudoers.rulePath],
-               "script uninstall looks for the same closed-lid rule files as the app: \(scriptRuleFiles.sorted())")
+        suite.expect(scriptRuleFiles == [Sudoers.rulePath, Sudoers.lowPowerRulePath],
+               "script uninstall looks for the same sudoers rule files as the app: \(scriptRuleFiles.sorted())")
         // Restoring sleep used to be fired and forgotten at both exits. A
         // failure there leaves `pmset disablesleep 1` set system-wide, and
         // removal deletes the flag that launch-time recovery reads before it
