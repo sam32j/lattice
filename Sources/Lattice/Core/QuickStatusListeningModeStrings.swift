@@ -11,15 +11,6 @@ struct QuickStatusListeningModeStrings {
     let noiseCancellation: String
     let transparency: String
     let adaptive: String
-
-    func title(for mode: QuickStatusListeningMode) -> String {
-        switch mode {
-        case .off: return off
-        case .noiseCancellation: return noiseCancellation
-        case .transparency: return transparency
-        case .adaptive: return adaptive
-        }
-    }
 }
 
 extension FeatureStrings {

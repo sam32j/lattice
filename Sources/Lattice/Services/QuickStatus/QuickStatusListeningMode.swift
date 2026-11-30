@@ -38,6 +38,17 @@ enum QuickStatusListeningMode: UInt32, CaseIterable, Equatable, Hashable {
     }
 }
 
+extension QuickStatusListeningModeStrings {
+    func title(for mode: QuickStatusListeningMode) -> String {
+        switch mode {
+        case .off: return off
+        case .noiseCancellation: return noiseCancellation
+        case .transparency: return transparency
+        case .adaptive: return adaptive
+        }
+    }
+}
+
 /// One controllable AirPods endpoint.
 struct QuickStatusListeningModeState: Equatable {
     let audioDeviceID: AudioDeviceID
