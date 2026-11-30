@@ -17,16 +17,16 @@ extension FeatureStrings {
             description: "Open and close the Dynamic Island with scrolling, and swipe to change tracks.",
             hint: "Scroll down to open. Scroll up over the top row to close. Swipe left or right over the music to change tracks. Lists keep their own scrolling.")
         case .ptBR: return NotchGestureStrings(
-            title: "Gestos do Dynamic Island",
-            description: "Abra e feche o Dynamic Island com a rolagem e deslize para trocar de música.",
+            title: "Gestos da Ilha Dinâmica",
+            description: "Abra e feche a Ilha Dinâmica com a rolagem e deslize para trocar de música.",
             hint: "Role para baixo para abrir. Role para cima sobre a faixa superior para fechar. Deslize para os lados sobre a música para trocar de faixa. As listas mantêm a própria rolagem.")
         case .es: return NotchGestureStrings(
-            title: "Gestos del Dynamic Island",
-            description: "Abre y cierra el Dynamic Island al desplazarte y desliza para cambiar de canción.",
+            title: "Gestos de la Isla Dinámica",
+            description: "Abre y cierra la Isla Dinámica al desplazarte y desliza para cambiar de canción.",
             hint: "Desplázate hacia abajo para abrir. Hacia arriba sobre la fila superior para cerrar. Desliza a los lados sobre la música para cambiar de pista. Las listas conservan su desplazamiento.")
         case .sk: return NotchGestureStrings(
-            title: "Gestá Dynamic Island",
-            description: "Otvorte a zatvorte Dynamic Island posúvaním a potiahnutím zmeňte skladbu.",
+            title: "Gestá Dynamický ostrov",
+            description: "Otvorte a zatvorte Dynamický ostrov posúvaním a potiahnutím zmeňte skladbu.",
             hint: "Posunutím nadol otvoríte. Posunutím nahor nad horným riadkom zatvoríte. Potiahnutím doľava alebo doprava nad hudbou zmeníte skladbu. Zoznamy si zachovávajú vlastné posúvanie.")
         case .de: return NotchGestureStrings(
             title: "Dynamic Island-Gesten",
@@ -57,20 +57,20 @@ extension FeatureStrings {
             description: "스크롤로 Dynamic Island를 열고 닫고, 옆으로 쓸어 곡을 바꾸세요.",
             hint: "아래로 스크롤하면 열립니다. 상단 줄에서 위로 스크롤하면 닫힙니다. 음악 위에서 좌우로 쓸면 곡이 바뀝니다. 목록은 기존처럼 스크롤됩니다.")
         case .zhHans: return NotchGestureStrings(
-            title: "Dynamic Island手势",
-            description: "滚动以打开或关闭Dynamic Island，左右轻扫以切换歌曲。",
+            title: "灵动岛手势",
+            description: "滚动以打开或关闭灵动岛，左右轻扫以切换歌曲。",
             hint: "向下滚动以打开，在顶部栏向上滚动以关闭。在音乐上左右轻扫以切换歌曲。列表保持原有滚动方式。")
         case .zhTW: return NotchGestureStrings(
-            title: "Dynamic Island手勢",
-            description: "捲動以打開或關閉Dynamic Island，左右滑動以切換歌曲。",
+            title: "動態島手勢",
+            description: "捲動以打開或關閉動態島，左右滑動以切換歌曲。",
             hint: "向下捲動以打開，在頂部列向上捲動以關閉。在音樂上左右滑動以切換歌曲。列表保留原有的捲動方式。")
         case .zhHK: return NotchGestureStrings(
-            title: "Dynamic Island手勢",
-            description: "捲動以開啟或關閉Dynamic Island，左右滑動以切換歌曲。",
+            title: "動態島手勢",
+            description: "捲動以開啟或關閉動態島，左右滑動以切換歌曲。",
             hint: "向下捲動以開啟，在頂部列向上捲動以關閉。在音樂上左右滑動以切換歌曲。列表保留原有的捲動方式。")
         case .uk: return NotchGestureStrings(
-            title: "Жести Dynamic Island",
-            description: "Відкривайте та закривайте Dynamic Island прокручуванням і змінюйте треки змахуванням.",
+            title: "Жести Динамічний острів",
+            description: "Відкривайте та закривайте Динамічний острів прокручуванням і змінюйте треки змахуванням.",
             hint: "Прокрутіть униз, щоб відкрити, і вгору над верхнім рядком, щоб закрити. Змахніть ліворуч або праворуч над музикою, щоб змінити трек. Списки прокручуються як зазвичай.")
         }
     }
