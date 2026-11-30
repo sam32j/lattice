@@ -22,8 +22,8 @@ enum NotchWatchCondition: String, CaseIterable, Identifiable {
         switch self {
         case .changes: return "arrow.triangle.2.circlepath"
         case .settles: return "pause.circle"
-        case .contains: return "text.magnifyingglass"
-        case .reaches: return "flag.checkered"
+        case .contains: return "character"
+        case .reaches: return "number"
         }
     }
 
@@ -141,16 +141,41 @@ struct NotchWatchTracker {
             return nil
         }
     }
+
+    /// Seconds of stillness elapsed since the last observed change while
+    /// waiting for a `.settles` rule, or nil if no change has occurred yet.
+    func settleElapsed(at date: Date) -> TimeInterval? {
+        guard condition == .settles, sawChange, let lastChange else { return nil }
+        return max(0, min(Self.settleInterval, date.timeIntervalSince(lastChange)))
+    }
 }
 
 enum NotchWatchSupport {
-    /// How often the area is read: often while its page is open, so the
-    /// preview feels live, and less while it only feeds the closed island.
+    /// How often the area is read: often while its page is open or while the
+    /// watched area is actively changing, backing off when idle.
     static let visibleInterval: TimeInterval = 1
     static let backgroundInterval: TimeInterval = 2
+    static let activeBackgroundInterval: TimeInterval = 1
+    static let idleBackgroundInterval: TimeInterval = 2.5
+    static let idleBackoffTicks = 4
     /// A still picture is read again this often: a few changed words in a
     /// large area can move its coarse picture too little to notice.
     static let rereadInterval: TimeInterval = 10
+
+    /// Drift-corrected sleep duration before the next read: tracks ~1s ticks
+    /// while the page is open or the area is changing, and backs off once idle.
+    static func nextPollDelay(pageVisible: Bool, unchangedTicks: Int, readDuration: TimeInterval) -> TimeInterval {
+        let target: TimeInterval
+        if pageVisible {
+            target = visibleInterval
+        } else if unchangedTicks < idleBackoffTicks {
+            target = activeBackgroundInterval
+        } else {
+            target = idleBackgroundInterval
+        }
+        let elapsed = readDuration.isFinite ? max(0, readDuration) : 0
+        return max(0.15, target - elapsed)
+    }
     /// Text recognition gets slower with size and gains nothing past this.
     static let maximumRecognitionSide = 900
     static let headlineLength = 22
@@ -158,10 +183,37 @@ enum NotchWatchSupport {
     /// An area without text shows itself, this wide, where its reading would be.
     static let thumbnailWidth: CGFloat = 40
 
+    /// Screen Watcher depends on the Screenshot feature rather than Dynamic Island,
+    /// so it continues to work in a floating capsule even when Dynamic Island is off.
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
-        NotchSupport.isEnabled(in: defaults) && AppFeature.notchWatch.isAvailable(in: defaults)
+        AppFeature.screenshot.isAvailable(in: defaults)
+            && AppFeature.notchWatch.isAvailable(in: defaults)
             && defaults.bool(forKey: DefaultsKey.notchWatchEnabled)
-            && NotchSupport.modules(in: defaults).contains(.watch)
+    }
+
+    static func presentationPreference(in defaults: UserDefaults = .standard)
+        -> CapturePresentationRouting.Preference {
+        CapturePresentationRouting.Preference(
+            rawValue: defaults.string(forKey: DefaultsKey.notchWatchPresentationDestination) ?? "")
+            ?? .automatic
+    }
+
+    /// Resolves whether Screen Watcher presents in the Dynamic Island or in its
+    /// standalone floating capsule, following the same rules as Capture previews.
+    static func destination(origin: CapturePresentationRouting.Origin,
+                            preference: CapturePresentationRouting.Preference = NotchWatchSupport.presentationPreference(),
+                            islandAvailable: Bool = NotchSupport.isEnabled(),
+                            latticePreference: LauncherShortcutTarget = LauncherShortcutTarget.selected())
+        -> CapturePresentationRouting.Destination {
+        CapturePresentationRouting.destination(
+            origin: origin,
+            preference: preference,
+            islandAvailable: islandAvailable,
+            latticePreference: latticePreference)
+    }
+
+    static func alertsEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: DefaultsKey.notchWatchAlertsEnabled) as? Bool ?? true
     }
 
     /// For comparing and finding words: no case, accents or extra spaces.
@@ -305,6 +357,41 @@ enum NotchWatchSupport {
         return moved == 0 && nudged <= 3
     }
 
+    /// Finer 64 × 32 grayscale grid (2 KB) used to detect trailing-digit or
+    /// small text changes immediately without waiting for `rereadInterval`.
+    static func changeFingerprint(_ image: CGImage) -> [UInt8]? {
+        let width = 64, height = 32
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? pixels.map { $0 / 8 } : nil
+    }
+
+    /// Compares two 64 × 32 change-detection grids with early exit, catching
+    /// single-digit flips while tolerating minor 1-level compression shimmer.
+    static func sameChangeFingerprint(_ lhs: [UInt8]?, _ rhs: [UInt8]?) -> Bool {
+        guard let lhs, let rhs, lhs.count == rhs.count else { return false }
+        var moved = 0
+        var nudged = 0
+        for (a, b) in zip(lhs, rhs) {
+            let diff = abs(Int(a) - Int(b))
+            if diff > 1 {
+                moved += 1
+                if moved > 1 { return false }
+            } else if diff == 1 {
+                nudged += 1
+                if nudged > 6 { return false }
+            }
+        }
+        return true
+    }
+
     static func signature(text: String, fingerprint: [UInt8]?) -> String? {
         let normalized = normalized(text)
         if !normalized.isEmpty { return normalized }
@@ -328,11 +415,23 @@ enum NotchWatchSupport {
     /// The area as an image of its own: a crop keeps the whole window's
     /// pixels alive, and a large window's are many megabytes.
     static func standalone(_ image: CGImage) -> CGImage {
-        guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+        boundedCopy(image, maxSide: max(image.width, image.height))
+    }
+
+    /// Detaches a crop into a single bitmap bounded to `maxSide` pixels on its
+    /// longest edge, serving both OCR and the island preview in one allocation.
+    static func boundedCopy(_ image: CGImage, maxSide: Int = maximumRecognitionSide) -> CGImage {
+        let longest = max(image.width, image.height)
+        guard longest > 0 else { return image }
+        let scale: CGFloat = longest > maxSide ? CGFloat(maxSide) / CGFloat(longest) : 1
+        let width = max(1, Int((CGFloat(image.width) * scale).rounded()))
+        let height = max(1, Int((CGFloat(image.height) * scale).rounded()))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage() ?? image
     }
 
