@@ -418,6 +418,6 @@ enum URLSanitizerTests {
         let slovak = FeatureStrings.urlSanitizer(.sk)
         expectEqual([1, 3, 21].map { slovak.trackerCount($0, .sk) },
                     ["1 sledovač", "3 sledovače", "21 sledovačov"], "Slovak picks the form by the whole number")
-        expectEqual(Strings.enUS.urlCleanerName, "URL Sanitizer", "the page is called URL Sanitizer")
+        expectEqual(Strings.enUS.urlCleanerName, "Detrack URL", "the page is called Detrack URL")
     }
 }
