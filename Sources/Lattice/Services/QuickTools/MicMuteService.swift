@@ -161,9 +161,17 @@ final class MicMuteService: ObservableObject {
             guard let self else { return }
             let alreadyWantsMute = self.stateLock.withLock { self.wantsMute }
             let muted = requestedMuted ?? !alreadyWantsMute
-            if muted && !AppFeature.micMute.isAvailable { return }
             let defaults = UserDefaults.standard
             var saved = defaults.dictionary(forKey: DefaultsKey.micMuteSavedVolumes) as? [String: Double] ?? [:]
+            if muted && !AppFeature.micMute.isAvailable {
+                let hasPendingRestores = !saved.isEmpty
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.generation == currentGen else { return }
+                    if !alreadyWantsMute && !hasPendingRestores { self.removeSystemListeners() }
+                    self.isMuted = alreadyWantsMute
+                }
+                return
+            }
 
             if muted {
                 if !alreadyWantsMute,

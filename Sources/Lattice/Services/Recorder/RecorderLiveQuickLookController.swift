@@ -223,11 +223,11 @@ extension RecorderTakeStore {
         guard FileManager.default.fileExists(atPath: pointerURL.path) else {
             return NSItemProvider(contentsOf: url) ?? NSItemProvider()
         }
-        let type = UTType(filenameExtension: url.pathExtension.lowercased()) ?? .quickTimeMovie
+        let stem = url.deletingPathExtension().lastPathComponent
         let provider = NSItemProvider()
-        provider.suggestedName = url.deletingPathExtension().lastPathComponent
+        provider.suggestedName = stem
         provider.registerFileRepresentation(
-            forTypeIdentifier: type.identifier,
+            forTypeIdentifier: UTType.mpeg4Movie.identifier,
             fileOptions: [],
             visibility: .all
         ) { completion in
@@ -236,10 +236,10 @@ extension RecorderTakeStore {
                 let tempDir = FileManager.default.temporaryDirectory
                     .appendingPathComponent("Lattice-Drag-\(UUID().uuidString)", isDirectory: true)
                 try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-                let outputURL = tempDir.appendingPathComponent(url.lastPathComponent)
+                let outputURL = tempDir.appendingPathComponent("\(stem).mp4")
                 guard let renderTake = RecorderTakeStore.shared.importVideo(at: url) else {
                     try? FileManager.default.removeItem(at: tempDir)
-                    completion(url, false, nil)
+                    completion(nil, false, CocoaError(.fileReadUnknown))
                     return
                 }
                 defer { RecorderTakeStore.shared.delete(renderTake) }
@@ -261,7 +261,7 @@ extension RecorderTakeStore {
                     try? FileManager.default.removeItem(at: tempDir)
                 } else {
                     try? FileManager.default.removeItem(at: tempDir)
-                    completion(url, false, nil)
+                    completion(nil, false, failure ?? CocoaError(.fileWriteUnknown))
                 }
             }
             return progress
