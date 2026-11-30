@@ -613,6 +613,7 @@ final class NotchService: ObservableObject {
 
     var hasWatchActivity: Bool {
         NotchWatchSupport.isEnabled() && NotchWatchService.shared.isActive
+            && NotchWatchService.shared.activeDestination == .dynamicIsland
     }
 
     var hasDownloadActivity: Bool {
@@ -1768,7 +1769,7 @@ final class NotchService: ObservableObject {
         running = false
         NotchTimerService.shared.stop()
         NotchAccessoryService.shared.stop()
-        NotchWatchService.shared.stop()
+        NotchWatchService.shared.syncWithPreferences()
 
         let fallback = restoreCapture ? captureFallback : captureClose
         clearCapture()
@@ -4994,6 +4995,12 @@ final class NotchService: ObservableObject {
         // up over the menu-bar strip collapses the Island instead.
         if captureSurface && !inHeader {
             return !interaction.control && event.hasPreciseScrollingDeltas
+        }
+        let watchSurface = expanded && selected == .watch
+            && !showingSections && !showingCommandBar && selectedMetric == nil
+        if watchSurface && !inHeader {
+            gesture = NotchGestureSupport()
+            return false
         }
         let isHub = expanded && selected == .hub && !showingSections && !showingCommandBar
         // A utility page keeps its body's scrolling; its header strip still
