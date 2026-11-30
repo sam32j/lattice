@@ -14,6 +14,8 @@ struct CaptureSettings: View {
     @ObservedObject private var recordingSharing = RecordingShareService.shared
 
     @AppStorage(DefaultsKey.screenshotEnabled) private var screenshotEnabled = true
+    @AppStorage(DefaultsKey.notchWatchEnabled) private var watcherEnabled = true
+    @AppStorage(DefaultsKey.notchWatchSound) private var watcherSound = true
     @AppStorage(DefaultsKey.screenRecorderEnabled) private var recorderEnabled = true
     @AppStorage(DefaultsKey.screenshotPreviewTakesFocus) private var previewTakesFocus = true
     @AppStorage(DefaultsKey.capturePreviewCloseAfter) private var previewCloseAfter = CapturePreviewClosePolicy.focusLost.rawValue
@@ -51,6 +53,10 @@ struct CaptureSettings: View {
 
     private var screenshotStrings: ScreenshotFeatureStrings {
         FeatureStrings.screenshot(l10n.language)
+    }
+
+    private var watcherStrings: NotchWatchStrings {
+        FeatureStrings.notchWatch(l10n.language)
     }
 
     private var recorderStrings: RecorderFeatureStrings {
@@ -98,6 +104,11 @@ struct CaptureSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 screenshotCard
                     .settingsSectionAnchor(.screenshot, cornerRadius: 16)
+                if screenshotEnabled {
+                    screenWatcherCard
+                        .settingsSectionAnchor(.screenWatcher, cornerRadius: 16)
+                        .transition(.settingsReveal)
+                }
                 recordingCard
                 if screenshotEnabled || recorderEnabled {
                     VStack(alignment: .leading, spacing: 20) {
@@ -167,7 +178,7 @@ struct CaptureSettings: View {
             .frame(maxWidth: .infinity)
             .padding(22)
         }
-        .settingsExpansionAnimation(value: [screenshotEnabled, recorderEnabled,
+        .settingsExpansionAnimation(value: [screenshotEnabled, watcherEnabled, recorderEnabled,
                                            isQuickLinksEnabled, islandEnabled,
                                            showsFloatingPreviewPosition])
     }
@@ -182,6 +193,7 @@ struct CaptureSettings: View {
                     ScreenshotService.shared.syncWithPreferences()
                     ScreenTextService.shared.syncWithPreferences()
                     ScreenCaptureService.shared.syncWithPreferences()
+                    NotchWatchService.shared.syncWithPreferences()
                 }
             ), requiring: [.screenRecording], feature: .screenshot)
                 .labelsHidden()
@@ -207,6 +219,45 @@ struct CaptureSettings: View {
                     }
                     optionRow(copy.screenshotOptions,
                               destination: FeatureSettingsDestination(.captureScreenshotOptions))
+                }
+                .padding(.leading, settingsRowTextInset)
+            }
+        }
+    }
+
+    private var screenWatcherCard: some View {
+        SettingsCard(symbol: "eye", title: watcherStrings.title, headerAccessory: {
+            PermissionGatedToggle(watcherStrings.enableToggle, isOn: Binding(
+                get: { features.isAvailable(.notchWatch) && watcherEnabled },
+                set: { enabled in
+                    watcherEnabled = enabled
+                    features.setAvailable([.notchWatch], enabled)
+                    NotchWatchService.shared.syncWithPreferences()
+                    NotchService.shared.syncWithPreferences()
+                }
+            ), requiring: [.screenRecording], feature: .notchWatch)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .help(watcherStrings.enableToggle)
+        }) {
+            if watcherEnabled && features.isAvailable(.notchWatch) {
+                VStack(alignment: .leading, spacing: 12) {
+                    CompactShortcutPreferenceRow(
+                        title: watcherStrings.title,
+                        role: .screenWatcher,
+                        enabledKey: DefaultsKey.notchWatchShortcutEnabled
+                    ) {
+                        NotchWatchService.shared.syncWithPreferences()
+                    }
+                    if islandEnabled {
+                        SettingsControlRow(title: watcherStrings.openAt) {
+                            ScreenWatcherPresentationPicker()
+                                .labelsHidden()
+                                .fixedSize()
+                        }
+                        .transition(.settingsReveal)
+                    }
+                    SettingsToggleRow(title: watcherStrings.sound, isOn: $watcherSound)
                 }
                 .padding(.leading, settingsRowTextInset)
             }

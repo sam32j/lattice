@@ -38,3 +38,21 @@ struct CapturePresentationPicker: View {
         .pickerStyle(.menu)
     }
 }
+
+/// Independent display preference for Screen Watcher (Dynamic Island vs floating capsule).
+struct ScreenWatcherPresentationPicker: View {
+    @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.notchWatchPresentationDestination) private var destination =
+        CapturePresentationRouting.Preference.automatic.rawValue
+
+    var body: some View {
+        let copy = CaptureInterfaceStrings.localized(l10n.language)
+        let watch = FeatureStrings.notchWatch(l10n.language)
+        Picker(watch.openAt, selection: $destination) {
+            Text(copy.automatic).tag(CapturePresentationRouting.Preference.automatic.rawValue)
+            Text(copy.dynamicIsland).tag(CapturePresentationRouting.Preference.dynamicIsland.rawValue)
+            Text(copy.floatingWindow).tag(CapturePresentationRouting.Preference.floatingWindow.rawValue)
+        }
+        .pickerStyle(.menu)
+    }
+}
