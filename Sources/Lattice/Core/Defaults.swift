@@ -725,10 +725,14 @@ enum DefaultsKey {
     static let notchQueueEnabled = "notchQueueEnabled"
     static let notchDownloadsEnabled = "notchDownloadsEnabled"
     static let notchDownloadsFolderBookmark = "notchDownloadsFolderBookmark"
-    // Watch: any part of any window read live in the island.
+    // Screen Watcher: any part of any window watched live in the island or floating capsule.
     static let notchWatchEnabled = "notchWatchEnabled"
     static let notchWatchSound = "notchWatchSound"
     static let notchWatchCondition = "notchWatchCondition"
+    static let notchWatchAlertsEnabled = "notchWatchAlertsEnabled"
+    static let notchWatchPresentationDestination = "notchWatchPresentationDestination"
+    static let notchWatchShortcutEnabled = "notchWatchShortcutEnabled"
+    static let notchWatchShortcut = "notchWatchShortcut"
     static let notchCalendarEnabled = "notchCalendarEnabled"
     static let notchCalendarCountdown = "notchCalendarCountdown"
     static let notchCalendarCountdownLead = "notchCalendarCountdownLead" // minutes before a start, chosen events included
@@ -1181,6 +1185,10 @@ enum Defaults {
         DefaultsKey.notchWatchEnabled: true,
         DefaultsKey.notchWatchSound: true,
         DefaultsKey.notchWatchCondition: NotchWatchCondition.changes.rawValue,
+        DefaultsKey.notchWatchAlertsEnabled: true,
+        DefaultsKey.notchWatchPresentationDestination: CapturePresentationRouting.Preference.automatic.rawValue,
+        DefaultsKey.notchWatchShortcutEnabled: false,
+        DefaultsKey.notchWatchShortcut: GlobalShortcut.screenWatcherDefault.storageValue,
         DefaultsKey.notchEnabled: false,
         DefaultsKey.notchDisplay: NotchDisplay.automatic.rawValue,
         DefaultsKey.notchSilhouette: NotchSilhouette.capsule.rawValue,
