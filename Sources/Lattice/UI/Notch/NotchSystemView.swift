@@ -138,13 +138,13 @@ struct NotchSystemView: View {
             let charge = power?.chargePercent.map { Double($0) / 100 }
             let discharging = power.map(SystemWidgetDetailContent.batteryIsDischarging) ?? false
             let level = discharging ? charge.map { severity(for: $0, inverted: true) } ?? 0 : 0
-            let hint = power?.timeRemainingSeconds.map { "\(Int($0 / 60)) min left" }
+            let hint = power?.timeRemainingSeconds.map { String(format: SystemMonitorDetailStrings.localized(l10n.language).minLeftFormat, Int($0 / 60)) }
             items.append(TileMetric(kind: .battery, title: l10n.s.batteryLabel,
                                     short: percentString(charge), progress: charge ?? 0,
                                     severity: level, hint: hint))
         } else if kinds.contains(.power) {
             let watts = power?.systemWatts
-            items.append(TileMetric(kind: .power, title: "Energy",
+            items.append(TileMetric(kind: .power, title: SystemMonitorDetailStrings.localized(l10n.language).energy,
                                     short: watts.map(MetricFormat.wattsCompact) ?? "—",
                                     progress: min(1, (watts ?? 0) / 100), severity: 0, hint: nil))
         }
@@ -175,7 +175,7 @@ struct NotchSystemView: View {
             let used = disk?.usedFraction ?? 0
             let s = severity(for: used)
             let free = disk.map { MetricFormat.diskBytes($0.freeBytes) } ?? ""
-            let hint = s > 0 ? "\(free) free" : nil
+            let hint = s > 0 ? String(format: SystemMonitorDetailStrings.localized(l10n.language).freeFormat, free) : nil
             items.append(TileMetric(
                 kind: .disk,
                 title: l10n.s.diskStorageSettings,
@@ -248,7 +248,7 @@ struct NotchSystemView: View {
                         Circle()
                             .fill(Color(red: 0.19, green: 0.82, blue: 0.35))
                             .frame(width: 6, height: 6)
-                        Text("Up for \(SystemInfo.uptimeString())")
+                        Text(String(format: SystemMonitorDetailStrings.localized(l10n.language).upForFormat, SystemInfo.uptimeString()))
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
                     }

@@ -371,6 +371,8 @@ if (( TEST )); then
         Sources/Lattice/Core/WindowLayoutShortcutEditor.swift
         Sources/Lattice/Core/WindowEdgeSnapRestoreStrings.swift
         Sources/Lattice/Core/NotchStrings.swift
+Sources/Lattice/Core/DeviceControlsStrings.swift
+Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchEditorStrings.swift
         Sources/Lattice/Core/NotchWidgetTitleSupport.swift
         Sources/Lattice/Core/NotchLiveActivitySettingsStrings.swift
