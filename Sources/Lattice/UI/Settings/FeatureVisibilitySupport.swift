@@ -44,6 +44,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case pastePlain
     case quickLauncher
     case screenshot
+    case screenWatcher
     case screenRecorder
     case micMute
     case cameraPreview
@@ -82,7 +83,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .autoQuit: return .windowLayout
         case .clipboardHistory, .pastePlain: return .clipboard
         case .quickLauncher, .cameraPreview: return .general
-        case .screenshot:
+        case .screenshot, .screenWatcher:
             return .screenshot
         case .screenRecorder:
             return .screenRecorder
@@ -233,7 +234,8 @@ extension AppFeature {
             return FeatureSettingsDestination(.videoDownloader)
         case .wallpaper:
             return FeatureSettingsDestination(.energy, sectionAnchor: .wallpaper)
-        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch: return FeatureSettingsDestination(.notch)
+        case .notchWatch: return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenWatcher)
+        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents: return FeatureSettingsDestination(.notch)
         case .notchMascot: return FeatureSettingsDestination(.notchMascot)
         case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
@@ -276,12 +278,12 @@ enum FeatureVisibilitySupport {
         case .appManager: return [.diskImageInstaller, .appUpdates, .uninstaller, .homebrew]
         case .killProcess: return [.killProcess]
         case .textSnippets: return [.textSnippets]
-        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch, .notchMascot]
+        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchMascot]
         case .notchMascot: return [.notchMascot]
         case .notchWidget: return [.notch]
         case .radialMenu: return [.radialMenu]
         case .commandBar: return [.commandBar]
-        case .screenshot: return [.screenshot, .screenRecorder, .screenOCR, .colorPicker]
+        case .screenshot: return [.screenshot, .notchWatch, .screenRecorder, .screenOCR, .colorPicker]
         case .captureScreenshotOptions: return [.screenshot]
         case .screenRecorder: return [.screenRecorder]
         case .cameraPreview: return [.cameraPreview]
