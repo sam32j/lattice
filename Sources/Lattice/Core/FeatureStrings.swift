@@ -146,9 +146,9 @@ struct MixerFeatureStrings {
     static let it = MixerFeatureStrings(hideInactiveApps: "Nascondi le app inattive", pin: "Fissa in alto", unpin: "Rimuovi fissaggio", moveUp: "Sposta su", moveDown: "Sposta giù", pinFirst: "Fissa all’inizio", moveLeft: "Sposta a sinistra", moveRight: "Sposta a destra", arrange: "Tieni premuto Command e trascina per riordinare", actions: "Azioni")
     static let ja = MixerFeatureStrings(hideInactiveApps: "非アクティブなアプリを隠す", pin: "一番上に固定", unpin: "固定を解除", moveUp: "上に移動", moveDown: "下に移動", pinFirst: "先頭に固定", moveLeft: "左に移動", moveRight: "右に移動", arrange: "Commandキーを押しながらドラッグして並べ替え", actions: "アクション")
     static let ko = MixerFeatureStrings(hideInactiveApps: "비활성 앱 숨기기", pin: "맨 위에 고정", unpin: "고정 해제", moveUp: "위로 이동", moveDown: "아래로 이동", pinFirst: "맨 앞에 고정", moveLeft: "왼쪽으로 이동", moveRight: "오른쪽으로 이동", arrange: "Command 키를 누른 채 드래그하여 순서 변경", actions: "동작")
-    static let zhHans = MixerFeatureStrings(hideInactiveApps: "隐藏不活跃的 App", pin: "置顶", unpin: "取消置顶", moveUp: "上移", moveDown: "下移", pinFirst: "置于最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 并拖移以重新排列", actions: "操作")
-    static let zhTW = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的 App", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", pinFirst: "置於最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 並拖移以重新排列", actions: "動作")
-    static let zhHK = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的 App", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", pinFirst: "置於最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 並拖移以重新排列", actions: "動作")
+    static let zhHans = MixerFeatureStrings(hideInactiveApps: "隐藏不活跃的应用", pin: "置顶", unpin: "取消置顶", moveUp: "上移", moveDown: "下移", pinFirst: "置于最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 并拖移以重新排列", actions: "操作")
+    static let zhTW = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的應用程式", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", pinFirst: "置於最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 並拖移以重新排列", actions: "動作")
+    static let zhHK = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的應用程式", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", pinFirst: "置於最前", moveLeft: "左移", moveRight: "右移", arrange: "按住 Command 並拖移以重新排列", actions: "動作")
 }
 
 extension SettingsCategoryStrings {
@@ -328,7 +328,7 @@ extension WindowLayoutFeatureStrings {
 extension MonitorAlertFeatureStrings {
     static let ko = MonitorAlertFeatureStrings(
         section: "알림",
-        caption: "선택한 기준에 도달하면 알림이 표시됩니다. CPU 사용량과 온도 알림은 기준을 약 12초 동안 계속 넘어야 하므로 짧은 급증은 무시됩니다. 같은 볼륨의 디스크 공간 알림은 6시간 후에 반복됩니다. 여유 공간이 선택한 기준의 절반 미만으로 줄어들면 한 번 더 일찍 알립니다. 반복 설정은 그 외 알림에 각각 적용됩니다.",
+        caption: "설정한 기준에 도달하면 알리며, 짧은 CPU 급증은 무시합니다.",
         notificationsDenied: "시스템 설정에서 Lattice 알림이 꺼져 있어 경고를 표시할 수 없습니다.",
         cpu: "CPU 사용률",
         cpuTemperature: "CPU 온도",
@@ -1226,7 +1226,7 @@ struct ClipboardFeatureStrings {
         limitUnlimited: "无限制",
         showInPanel: "在面板中显示",
         shortcut: "历史快捷键",
-        shortcutCaption: "打开快速窗口，支持搜索、固定项目，以及用 ⌘1 到 ⌘9 粘贴到上一个 App。",
+        shortcutCaption: "打开快速窗口，支持搜索、固定项目，以及用 ⌘1 到 ⌘9 粘贴到上一个应用。",
         clickRowShortcut: "点击整行",
         pinned: "已固定",
         recent: "最近",
@@ -1282,12 +1282,12 @@ struct ClipboardFeatureStrings {
         caption: "儲存複製過的文字，方便之後再次使用。所有內容都會儲存在這台裝置上，並可隨時清除。",
         localNote: "一切都保留在這台 Mac 上。過大的內容會被略過。",
         skipSensitive: "略過可能含有敏感資料的文字",
-        skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源 App 標記為機密的內容一律不會儲存。",
+        skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源應用程式標記為機密的內容一律不會儲存。",
         limit: "數量上限",
         limitUnlimited: "無限制",
         showInPanel: "在面板中顯示",
         shortcut: "剪貼簿紀錄快速鍵",
-        shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 到 ⌘9 貼到上一個 App。",
+        shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 到 ⌘9 貼到上一個應用程式。",
         clickRowShortcut: "點選整列",
         pinned: "已釘選",
         recent: "最近",
@@ -1334,7 +1334,7 @@ struct ClipboardFeatureStrings {
         historyLayout: "剪貼簿紀錄佈局",
         historyLayoutCards: "卡片",
         historyLayoutList: "列表",
-        showSourceAppIconsInList: "在列表中顯示來源 App 圖示"
+        showSourceAppIconsInList: "在列表中顯示來源應用程式圖示"
     )
 
     static let zhHK = ClipboardFeatureStrings(
@@ -1343,12 +1343,12 @@ struct ClipboardFeatureStrings {
         caption: "儲存複製過的文字，方便之後再次使用。所有內容都會儲存在此裝置上，並可隨時清除。",
         localNote: "一切都保留在這部 Mac 上。過大的內容會被略過。",
         skipSensitive: "略過可能含有敏感資料的文字",
-        skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源 App 標記為機密的內容一律不會儲存。",
+        skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源應用程式標記為機密的內容一律不會儲存。",
         limit: "數量上限",
         limitUnlimited: "無限制",
         showInPanel: "在面板中顯示",
         shortcut: "剪貼簿記錄快捷鍵",
-        shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 至 ⌘9 貼到上一個 App。",
+        shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 至 ⌘9 貼到上一個應用程式。",
         clickRowShortcut: "按一下整列",
         pinned: "已釘選",
         recent: "最近",
@@ -1395,7 +1395,7 @@ struct ClipboardFeatureStrings {
         historyLayout: "剪貼簿記錄佈局",
         historyLayoutCards: "卡片",
         historyLayoutList: "列表",
-        showSourceAppIconsInList: "在列表中顯示來源 App 圖示"
+        showSourceAppIconsInList: "在列表中顯示來源應用程式圖示"
     )
 }
 
@@ -2876,7 +2876,7 @@ struct MonitorAlertFeatureStrings {
 
     static let enUS = MonitorAlertFeatureStrings(
         section: "Alerts",
-        caption: "Alerts fire when their selected limits are reached. CPU use and temperature alerts ignore spikes shorter than about 12 seconds. Alerts for the same disk volume repeat after 6 hours, with one earlier alert if free space drops below half the selected limit. The repeat setting applies separately to each other alert.",
+        caption: "Notify when readings reach your limits, ignoring brief CPU spikes.",
         notificationsDenied: "Notifications for Lattice are off in System Settings, so alerts cannot appear.",
         cpu: "CPU usage",
         cpuTemperature: "CPU temperature",
@@ -2908,7 +2908,7 @@ struct MonitorAlertFeatureStrings {
 
     static let ptBR = MonitorAlertFeatureStrings(
         section: "Alertas",
-        caption: "Os alertas disparam quando os limites escolhidos são atingidos. O uso da CPU e os alertas de temperatura ignoram picos com menos de 12 segundos. O alerta de espaço para o mesmo volume se repete após 6 horas, com um aviso antecipado se o espaço livre cair abaixo da metade do limite escolhido. A opção de repetição vale separadamente para cada outro alerta.",
+        caption: "Notifica ao atingir seus limites, ignorando picos breves da CPU.",
         notificationsDenied: "As notificações do Lattice estão desativadas nos Ajustes do Sistema, então os alertas não aparecem.",
         cpu: "Uso da CPU",
         cpuTemperature: "Temperatura da CPU",
@@ -2940,7 +2940,7 @@ struct MonitorAlertFeatureStrings {
 
     static let tr = MonitorAlertFeatureStrings(
         section: "Uyarılar",
-        caption: "Uyarılar seçilen eşiklere ulaşıldığında gönderilir. CPU kullanımı ve sıcaklık uyarıları yaklaşık 12 saniyeden kısa sıçramaları yok sayar. Aynı disk birimi için uyarılar 6 saat sonra yinelenir. Boş alan, seçilen eşiğin yarısının altına düşerse bir uyarı daha erken gönderilir. Yineleme ayarı diğer her uyarı için ayrı ayrı geçerlidir.",
+        caption: "Değerler sınırlarınıza ulaştığında, kısa CPU sıçramalarını yok sayarak bildirir.",
         notificationsDenied: "Sistem Ayarları’nda Lattice bildirimleri kapalı, bu yüzden uyarılar görünemez.",
         cpu: "CPU kullanımı",
         cpuTemperature: "CPU sıcaklığı",
@@ -2972,7 +2972,7 @@ struct MonitorAlertFeatureStrings {
 
     static let ru = MonitorAlertFeatureStrings(
         section: "Оповещения",
-        caption: "Оповещения появляются при достижении выбранных порогов. Загрузка CPU и температурные оповещения игнорируют скачки короче примерно 12 секунд. Оповещения о месте на одном и том же томе повторяются через 6 часов. Если свободного места станет меньше половины выбранного порога, одно оповещение придёт раньше. Настройка повтора действует отдельно для каждого из остальных оповещений.",
+        caption: "Уведомляет о достижении порогов, игнорируя короткие скачки CPU.",
         notificationsDenied: "Уведомления Lattice выключены в Системных настройках, поэтому оповещения не появятся.",
         cpu: "Загрузка процессора",
         cpuTemperature: "Температура процессора",
@@ -3004,7 +3004,7 @@ struct MonitorAlertFeatureStrings {
 
     static let es = MonitorAlertFeatureStrings(
         section: "Alertas",
-        caption: "Las alertas aparecen cuando se alcanzan los límites elegidos. El uso de CPU y las alertas de temperatura ignoran los picos de menos de unos 12 segundos. Las alertas de espacio para un mismo volumen se repiten tras 6 horas. Si el espacio libre cae por debajo de la mitad del límite elegido, se emite un aviso antes de tiempo. El ajuste de repetición se aplica por separado a cada una de las demás alertas.",
+        caption: "Avisa al alcanzar tus límites, ignorando picos breves de CPU.",
         notificationsDenied: "Las notificaciones de Lattice están desactivadas en Ajustes del Sistema, así que las alertas no aparecen.",
         cpu: "Uso de CPU",
         cpuTemperature: "Temperatura de la CPU",
@@ -3036,7 +3036,7 @@ struct MonitorAlertFeatureStrings {
 
     static let sk = MonitorAlertFeatureStrings(
         section: "Hlásenia",
-        caption: "Hlásenia sa spustia po dosiahnutí vybraných limitov. Hlásenia o vyťažení a teplote CPU ignorujú výkyvy kratšie ako približne 12 sekúnd. Upozornenia na voľné miesto na tom istom zväzku sa opakujú po 6 hodinách. Ak voľné miesto klesne pod polovicu zvoleného limitu, jedno upozornenie príde skôr. Nastavenie opakovania platí osobitne pre každé ďalšie upozornenie.",
+        caption: "Upozorní po dosiahnutí limitov a ignoruje krátke výkyvy CPU.",
         notificationsDenied: "Hlásenia pre Lattice sú vypnuté v Systémových nastaveniach, takže sa nemôžu zobraziť.",
         cpu: "Využitie procesora",
         cpuTemperature: "Teplota procesora",
@@ -3068,7 +3068,7 @@ struct MonitorAlertFeatureStrings {
 
     static let de = MonitorAlertFeatureStrings(
         section: "Warnungen",
-        caption: "Warnungen erscheinen, wenn die gewählten Grenzwerte erreicht werden. CPU-Auslastung und Temperaturwarnungen ignorieren Spitzen, die kürzer als etwa 12 Sekunden dauern. Für dasselbe Volume werden Speicherplatzwarnungen nach 6 Stunden wiederholt. Fällt der freie Speicherplatz unter die Hälfte des gewählten Grenzwerts, kann eine Warnung früher erscheinen. Die Wiederholungseinstellung gilt für jede andere Warnung einzeln.",
+        caption: "Benachrichtigt bei erreichten Grenzwerten und ignoriert kurze CPU-Spitzen.",
         notificationsDenied: "Mitteilungen für Lattice sind in den Systemeinstellungen aus, daher können keine Warnungen erscheinen.",
         cpu: "CPU-Auslastung",
         cpuTemperature: "CPU-Temperatur",
@@ -3100,7 +3100,7 @@ struct MonitorAlertFeatureStrings {
 
     static let fr = MonitorAlertFeatureStrings(
         section: "Alertes",
-        caption: "Les alertes apparaissent lorsque les seuils choisis sont atteints. L’utilisation du processeur et les alertes de température ignorent les pics de moins de 12 secondes environ. Pour un même volume, les alertes d’espace disque se répètent après 6 heures. Une alerte peut s’afficher plus tôt si l’espace libre passe sous la moitié du seuil choisi. Le réglage de répétition s’applique séparément à chaque autre alerte.",
+        caption: "Notifie lorsque vos seuils sont atteints, sans les brefs pics CPU.",
         notificationsDenied: "Les notifications de Lattice sont désactivées dans Réglages Système, les alertes ne peuvent donc pas apparaître.",
         cpu: "Utilisation du processeur",
         cpuTemperature: "Température du processeur",
@@ -3132,7 +3132,7 @@ struct MonitorAlertFeatureStrings {
 
     static let it = MonitorAlertFeatureStrings(
         section: "Avvisi",
-        caption: "Gli avvisi compaiono quando vengono raggiunte le soglie scelte. L’uso della CPU e gli avvisi di temperatura ignorano i picchi più brevi di circa 12 secondi. Gli avvisi sullo spazio libero dello stesso volume si ripetono dopo 6 ore. Se lo spazio libero scende sotto metà della soglia scelta, può comparire un avviso in anticipo. L’impostazione di ripetizione si applica separatamente a ciascun altro avviso.",
+        caption: "Avvisa al raggiungimento delle soglie, ignorando i brevi picchi della CPU.",
         notificationsDenied: "Le notifiche di Lattice sono disattivate in Impostazioni di Sistema, quindi gli avvisi non compaiono.",
         cpu: "Uso CPU",
         cpuTemperature: "Temperatura CPU",
@@ -3164,7 +3164,7 @@ struct MonitorAlertFeatureStrings {
 
     static let ja = MonitorAlertFeatureStrings(
         section: "アラート",
-        caption: "選択したしきい値に達すると通知します。CPU 使用率と温度の通知は約 12 秒未満の短い急上昇を無視します。同じボリュームの空き容量に関する通知は 6 時間後に繰り返されます。空き容量が設定したしきい値の半分を下回ると、1 回だけ早めに通知します。繰り返し設定はその他の通知に個別に適用されます。",
+        caption: "設定したしきい値に達すると通知し、短いCPUの急上昇は無視します。",
         notificationsDenied: "システム設定でLatticeの通知がオフのため、アラートは表示されません。",
         cpu: "CPU使用率",
         cpuTemperature: "CPU温度",
@@ -3196,7 +3196,7 @@ struct MonitorAlertFeatureStrings {
 
     static let zhHans = MonitorAlertFeatureStrings(
         section: "提醒",
-        caption: "达到所选阈值时会发出提醒。CPU 使用率和温度提醒会忽略短于约 12 秒的短暂峰值。同一宗卷的磁盘空间提醒间隔为 6 小时。可用空间降至所选阈值的一半以下时，会提前提醒一次。重复设置分别适用于其他各项提醒。",
+        caption: "达到所选阈值时发送提醒，并忽略短暂的 CPU 峰值。",
         notificationsDenied: "Lattice 的通知已在系统设置中关闭，警报无法显示。",
         cpu: "CPU 使用率",
         cpuTemperature: "CPU 温度",
@@ -3228,7 +3228,7 @@ struct MonitorAlertFeatureStrings {
 
     static let zhTW = MonitorAlertFeatureStrings(
         section: "提醒",
-        caption: "達到所選門檻時會發出提醒。CPU 使用率和溫度提醒會忽略短於約 12 秒的短暫尖峰。同一卷宗的磁碟空間提醒間隔為 6 小時。可用空間降至所選門檻的一半以下時，會提前提醒一次。重複設定分別適用於其他各項提醒。",
+        caption: "達到所選門檻時發送提醒，並忽略短暫的 CPU 尖峰。",
         notificationsDenied: "Lattice 的通知已在系統設定中關閉，警示無法顯示。",
         cpu: "CPU 使用率",
         cpuTemperature: "CPU 溫度",
@@ -3260,7 +3260,7 @@ struct MonitorAlertFeatureStrings {
 
     static let zhHK = MonitorAlertFeatureStrings(
         section: "提示",
-        caption: "達到所選門檻時會發出提示。CPU 使用率和溫度提示會忽略短於約 12 秒的短暫尖峰。同一卷宗的磁碟空間提示相隔 6 小時。可用空間跌至所選門檻的一半以下時，會提早發出一次提示。重複設定分別適用於其他各項提示。",
+        caption: "達到所選門檻時發出提示，並忽略短暫的 CPU 尖峰。",
         notificationsDenied: "Lattice 的通知已在系統設定中關閉，警示無法顯示。",
         cpu: "CPU 使用率",
         cpuTemperature: "CPU 溫度",
@@ -3468,7 +3468,7 @@ extension WindowLayoutFeatureStrings {
 extension MonitorAlertFeatureStrings {
     static let uk = MonitorAlertFeatureStrings(
         section: "Сповіщення",
-        caption: "Сповіщення спрацьовують, коли досягаються вибрані межі. Сповіщення про використання й температуру CPU ігнорують сплески коротші за 12 секунд. Сповіщення про вільне місце на тому самому томі повторюються через 6 годин. Якщо вільного місця залишиться менше половини вибраного порога, одне сповіщення з’явиться раніше. Налаштування повтору діє окремо для кожного іншого сповіщення.",
+        caption: "Сповіщає про досягнення меж, ігноруючи короткі сплески CPU.",
         notificationsDenied: "Сповіщення Lattice вимкнено в Системних параметрах, тому вони не можуть з’являтися.",
         cpu: "Навантаження процесора",
         cpuTemperature: "Температура процесора",
