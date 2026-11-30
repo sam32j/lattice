@@ -77,7 +77,7 @@ extension FeatureStrings {
         case .enUS: return NotchWatchStrings(
             title: "Screen Watcher",
             description: "Watch any part of a window live and get alerted when it changes, finishes, or matches what you are waiting for.",
-            setupHint: "Select any screen area to watch live and get alerted when your condition is met.",
+            setupHint: "Select any screen area to watch live.",
             choose: "Choose Area",
             chooseAgain: "Reselect",
             purpose: "Choose what to watch",
@@ -118,7 +118,7 @@ extension FeatureStrings {
         case .ptBR: return NotchWatchStrings(
             title: "Observador de Tela",
             description: "Acompanhe qualquer parte de uma janela ao vivo e receba um aviso quando mudar, terminar ou mostrar o que você espera.",
-            setupHint: "Selecione qualquer área da tela para acompanhar ao vivo e receber um aviso quando sua condição for atendida.",
+            setupHint: "Selecione qualquer área da tela para acompanhar ao vivo.",
             choose: "Escolher área",
             chooseAgain: "Resselecionar",
             purpose: "Escolha o que observar",
@@ -159,7 +159,7 @@ extension FeatureStrings {
         case .es: return NotchWatchStrings(
             title: "Vigilante de pantalla",
             description: "Observa cualquier parte de una ventana en directo y recibe un aviso cuando cambie, termine o muestre lo que esperas.",
-            setupHint: "Selecciona cualquier área de la pantalla para seguirla en directo y recibir un aviso cuando se cumpla tu condición.",
+            setupHint: "Selecciona cualquier área de la pantalla para verla en directo.",
             choose: "Elegir área",
             chooseAgain: "Volver a seleccionar",
             purpose: "Elige qué observar",
@@ -200,7 +200,7 @@ extension FeatureStrings {
         case .sk: return NotchWatchStrings(
             title: "Sledovanie obrazovky",
             description: "Sledujte ľubovoľnú časť okna naživo a dostávajte upozornenia, keď sa zmení, skončí alebo ukáže, na čo čakáte.",
-            setupHint: "Vyberte ľubovoľnú oblasť obrazovky na živé sledovanie s upozornením po splnení podmienky.",
+            setupHint: "Vyberte ľubovoľnú oblasť obrazovky na živé sledovanie.",
             choose: "Vybrať oblasť",
             chooseAgain: "Vybrať znova",
             purpose: "Vyberte, čo sledovať",
@@ -241,7 +241,7 @@ extension FeatureStrings {
         case .de: return NotchWatchStrings(
             title: "Bildschirmwächter",
             description: "Beobachte einen beliebigen Fensterbereich live und erhalte einen Hinweis, wenn er sich ändert, fertig ist oder zeigt, worauf du wartest.",
-            setupHint: "Wähle einen beliebigen Bildschirmbereich zur Live-Beobachtung und erhalte einen Hinweis, sobald deine Bedingung erfüllt ist.",
+            setupHint: "Wähle einen beliebigen Bildschirmbereich zur Live-Beobachtung.",
             choose: "Bereich wählen",
             chooseAgain: "Neu wählen",
             purpose: "Wähle, was beobachtet wird",
@@ -282,7 +282,7 @@ extension FeatureStrings {
         case .fr: return NotchWatchStrings(
             title: "Surveillance d’écran",
             description: "Surveillez n’importe quelle partie d’une fenêtre en direct et recevez une alerte quand elle change, se termine ou affiche ce que vous attendez.",
-            setupHint: "Sélectionnez n’importe quelle zone de l’écran à surveiller en direct et recevez une alerte dès que votre condition est remplie.",
+            setupHint: "Sélectionnez n’importe quelle zone de l’écran à surveiller en direct.",
             choose: "Choisir une zone",
             chooseAgain: "Resélectionner",
             purpose: "Choisissez quoi surveiller",
@@ -323,7 +323,7 @@ extension FeatureStrings {
         case .it: return NotchWatchStrings(
             title: "Osservatore schermo",
             description: "Osserva qualsiasi parte di una finestra dal vivo e ricevi un avviso quando cambia, finisce o mostra ciò che aspetti.",
-            setupHint: "Seleziona qualsiasi area dello schermo da osservare dal vivo e ricevi un avviso quando la condizione è soddisfatta.",
+            setupHint: "Seleziona qualsiasi area dello schermo da osservare dal vivo.",
             choose: "Scegli area",
             chooseAgain: "Riseleziona",
             purpose: "Scegli cosa osservare",
@@ -364,7 +364,7 @@ extension FeatureStrings {
         case .ru: return NotchWatchStrings(
             title: "Наблюдение за экраном",
             description: "Наблюдайте за любой частью окна в реальном времени и получайте оповещения, когда она изменится, завершится или покажет нужное значение.",
-            setupHint: "Выберите любую область экрана для наблюдения в реальном времени и оповещений при выполнении условия.",
+            setupHint: "Выберите любую область экрана для наблюдения в реальном времени.",
             choose: "Выбрать область",
             chooseAgain: "Выбрать заново",
             purpose: "Выберите, за чем наблюдать",
@@ -405,7 +405,7 @@ extension FeatureStrings {
         case .tr: return NotchWatchStrings(
             title: "Ekran İzleyici",
             description: "Bir pencerenin herhangi bir bölümünü canlı izleyin; değiştiğinde, bittiğinde veya beklediğiniz içeriği gösterdiğinde bildirim alın.",
-            setupHint: "Canlı izlemek ve koşulunuz sağlandığında bildirim almak için ekranda herhangi bir alan seçin.",
+            setupHint: "Canlı izlemek için ekranda herhangi bir alan seçin.",
             choose: "Alan Seç",
             chooseAgain: "Yeniden Seç",
             purpose: "Neyin izleneceğini seçin",
@@ -446,7 +446,7 @@ extension FeatureStrings {
         case .ja: return NotchWatchStrings(
             title: "画面ウォッチャー",
             description: "ウインドウの好きな部分をライブ監視し、変化したとき、終わったとき、待っている内容が表示されたときに通知します。",
-            setupHint: "画面の好きな範囲を選んでライブ監視し、条件を満たしたら通知します。",
+            setupHint: "画面の好きな範囲を選んでライブ監視します。",
             choose: "範囲を選択",
             chooseAgain: "再選択",
             purpose: "ウォッチする範囲を選択",
@@ -487,7 +487,7 @@ extension FeatureStrings {
         case .ko: return NotchWatchStrings(
             title: "화면 감시",
             description: "윈도우의 원하는 부분을 실시간으로 지켜보고, 바뀌거나 끝나거나 기다리던 내용이 나타나면 알려 줍니다.",
-            setupHint: "화면의 원하는 영역을 선택해 실시간으로 지켜보고 조건이 충족되면 알림을 받으세요.",
+            setupHint: "화면의 원하는 영역을 선택해 실시간으로 지켜보세요.",
             choose: "영역 선택",
             chooseAgain: "다시 선택",
             purpose: "지켜볼 영역 선택",
@@ -528,7 +528,7 @@ extension FeatureStrings {
         case .uk: return NotchWatchStrings(
             title: "Спостереження за екраном",
             description: "Спостерігайте за будь-якою частиною вікна наживо та отримуйте сповіщення, коли вона зміниться, завершиться або покаже потрібне значення.",
-            setupHint: "Виберіть будь-яку область екрана для живого спостереження та сповіщень після виконання умови.",
+            setupHint: "Виберіть будь-яку область екрана для живого спостереження.",
             choose: "Вибрати область",
             chooseAgain: "Вибрати знову",
             purpose: "Виберіть, за чим спостерігати",
@@ -569,7 +569,7 @@ extension FeatureStrings {
         case .zhHans: return NotchWatchStrings(
             title: "屏幕观察",
             description: "实时观察任意窗口的任意部分，在它变化、完成或出现你等待的内容时提醒你。",
-            setupHint: "选择屏幕上的任意区域进行实时观察，满足条件时自动提醒。",
+            setupHint: "选择屏幕上的任意区域进行实时观察。",
             choose: "选择区域",
             chooseAgain: "重新选择",
             purpose: "选择要观察的内容",
@@ -610,7 +610,7 @@ extension FeatureStrings {
         case .zhTW: return NotchWatchStrings(
             title: "螢幕觀察",
             description: "即時觀察任何視窗的任何部分，在它變化、完成或出現你等待的內容時提醒你。",
-            setupHint: "選擇螢幕上的任意區域進行即時觀察，符合條件時自動提醒。",
+            setupHint: "選擇螢幕上的任意區域進行即時觀察。",
             choose: "選擇區域",
             chooseAgain: "重新選擇",
             purpose: "選擇要觀察的內容",
@@ -651,7 +651,7 @@ extension FeatureStrings {
         case .zhHK: return NotchWatchStrings(
             title: "螢幕觀察",
             description: "即時觀察任何視窗的任何部分，在它變化、完成或出現你等待的內容時提醒你。",
-            setupHint: "選擇螢幕上的任意區域進行即時觀察，符合條件時自動提醒。",
+            setupHint: "選擇螢幕上的任意區域進行即時觀察。",
             choose: "選擇區域",
             chooseAgain: "重新選擇",
             purpose: "選擇要觀察的內容",
