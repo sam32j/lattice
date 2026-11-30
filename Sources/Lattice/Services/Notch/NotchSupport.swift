@@ -109,7 +109,7 @@ enum NotchModule: String, CaseIterable, Identifiable {
         case .files: return AppFeature.shelf.isAvailable(in: defaults)
         case .scratchpad: return AppFeature.scratchpad.isAvailable(in: defaults)
         case .agents: return AppFeature.notchAgents.isAvailable(in: defaults)
-        case .watch: return AppFeature.notchWatch.isAvailable(in: defaults)
+        case .watch: return AppFeature.screenshot.isAvailable(in: defaults) && AppFeature.notchWatch.isAvailable(in: defaults)
         case .system:
             return [.monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork,
                     .monitorDisk, .monitorPower, .fanControl, .connectedDevices].contains { (feature: AppFeature) in
@@ -302,6 +302,9 @@ enum NotchLayout {
     /// The island stays a wide strip: pages scroll within the preset's budget.
     static let compactContentHeight: CGFloat = 180
     static let spaciousContentHeight: CGFloat = 264
+    /// Minimum content height for Screen Watcher so the live viewport has
+    /// breathing room in Compact while staying within ~330pt total height.
+    static let watchMinimumContentHeight: CGFloat = 242
     /// Surfaces that are vertical by nature (the embedded app panel, a metric
     /// detail, a hosted utility) still get a readable page inside a preset.
     static let pageContentHeight: CGFloat = 320
@@ -2128,7 +2131,7 @@ enum NotchSupport {
     /// Modules available in the Dynamic Island's Widgets section in Settings.
     static let widgetModules: [NotchModule] = [
         .music, .system, .calendar, .notifications,
-        .timer, .downloads, .agents, .watch
+        .timer, .downloads, .agents
     ]
 
     static func isWidgetModule(_ module: NotchModule) -> Bool {
@@ -3107,8 +3110,10 @@ struct NotchGeometry: Equatable {
                 } else {
                     contentHeight = 48
                 }
+            case .watch:
+                contentHeight = max(budget, NotchLayout.watchMinimumContentHeight)
             // Lists and previews fill the chosen content budget.
-            case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .scratchpad, .watch, .snippets:
+            case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .scratchpad, .snippets:
                 contentHeight = budget
             case .camera:
                 let count = toolCount ?? 8

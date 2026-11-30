@@ -97,6 +97,7 @@ extension FeatureRuntime {
             ScreenCaptureService.shared.syncWithPreferences()
             ScreenshotService.shared.syncWithPreferences()
             RecentCaptureService.shared.syncWithPreferences()
+            NotchWatchService.shared.syncWithPreferences()
         },
         .screenRecorder: {
             ScreenCaptureService.shared.syncWithPreferences()
@@ -151,8 +152,8 @@ extension FeatureRuntime {
         },
         .notchWatch: {
             if !AppFeature.notchWatch.isAvailable { NotchWatchService.shared.stop() }
+            NotchWatchService.shared.syncWithPreferences()
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
-            else { NotchWatchService.shared.stop() }
         },
         // Leaving folds the wings it rests in, and coming back greets.
         .notchMascot: {
