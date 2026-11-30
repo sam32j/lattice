@@ -575,6 +575,18 @@ private struct NotchWatchFooter: View {
         .frame(height: 26)
         .onAppear { syncDrafts() }
         .onChange(of: watch.condition) { syncDrafts() }
+        .onChange(of: watch.matchText) { _, next in
+            if !(focused && watch.condition == .contains) {
+                draftText = next
+            }
+        }
+        .onChange(of: watch.matchNumber) { _, next in
+            if !(focused && watch.condition == .reaches) {
+                draftNumber = next.map {
+                    NotchWatchSupport.formatted($0, locale: l10n.language.formattingLocale())
+                } ?? ""
+            }
+        }
     }
 
     @ViewBuilder private var alertGroup: some View {

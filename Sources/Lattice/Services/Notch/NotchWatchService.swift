@@ -81,6 +81,7 @@ final class NotchWatchService: ObservableObject {
     var showsThumbnail: Bool { headline.isEmpty && preview != nil }
 
     private var tracker = NotchWatchTracker(condition: .changes)
+    private var ruleRevision = 0
     private var loop: Task<Void, Never>?
     private var generation = UUID()
     private var fingerprint: [UInt8]?
@@ -194,14 +195,15 @@ final class NotchWatchService: ObservableObject {
             // part of the display as it is.
             // Beside the camera the island would read itself opening and
             // closing as a change, so it stays out whatever captures show.
-            guard let capture = await ScreenshotCaptureEngine.prepareDisplayRegion(
+            let capture = await ScreenshotCaptureEngine.prepareDisplayRegion(
                 displayID: region.displayID, pixelRect: region.pixelRect, includePointer: false,
-                excludingAppWindows: true, protectedWindowIDs: protected, keepsIslandOut: true) else {
+                excludingAppWindows: true, protectedWindowIDs: protected, keepsIslandOut: true)
+            guard choiceGeneration == choice, NotchWatchSupport.isEnabled() else { return }
+            guard let capture else {
                 QuickToolHUD.show(icon: NotchModule.watch.symbol,
                                   message: FeatureStrings.screenshot(L10n.shared.language).captureFailed)
                 return
             }
-            guard choiceGeneration == choice, NotchWatchSupport.isEnabled() else { return }
             regionCapture = capture
             target = NotchWatchTarget(windowID: nil, displayID: region.displayID, crop: region.pixelRect,
                                       appName: FeatureStrings.notchWatch(L10n.shared.language).title,
@@ -325,6 +327,7 @@ final class NotchWatchService: ObservableObject {
         permissionMissing = false
         text = ""
         headline = ""
+        ruleRevision &+= 1
         tracker = makeTracker()
         // The alert falls back to a notification where the island cannot
         // show itself; the system asks once, and only before the first watch.
@@ -335,6 +338,7 @@ final class NotchWatchService: ObservableObject {
     /// A new rule starts from the next fresh read so a stale cached reading
     /// cannot finish the watch immediately when alerts are re-enabled.
     private func resetTracker() {
+        ruleRevision &+= 1
         tracker = makeTracker()
         settleElapsed = nil
     }
@@ -375,6 +379,7 @@ final class NotchWatchService: ObservableObject {
     private func read() async {
         guard let target else { return }
         let generation = self.generation
+        let ruleRevision = self.ruleRevision
         var window: WindowInfo?
         if let windowID = target.windowID {
             guard let info = Self.windowInfo(windowID) else { finish(.closed); return }
@@ -420,7 +425,7 @@ final class NotchWatchService: ObservableObject {
             let region = regionCapture
             image = await WindowPreviewProvider.captureViaScreenCaptureKit { await region?.image() }
         }
-        guard self.generation == generation, isActive else { return }
+        guard self.generation == generation, self.ruleRevision == ruleRevision, isActive else { return }
         guard let image else {
             // A capture refused because this very turn paused captures is no
             // sign of a hidden window either.
@@ -432,7 +437,7 @@ final class NotchWatchService: ObservableObject {
         let (picture, detail) = await Task.detached(priority: .utility) {
             (NotchWatchSupport.fingerprint(image), NotchWatchSupport.changeFingerprint(image))
         }.value
-        guard self.generation == generation, isActive else { return }
+        guard self.generation == generation, self.ruleRevision == ruleRevision, isActive else { return }
         let visuallyUnchanged = signature != nil
             && NotchWatchSupport.sameFingerprint(picture, fingerprint)
             && NotchWatchSupport.sameChangeFingerprint(detail, changeGrid)
@@ -458,7 +463,7 @@ final class NotchWatchService: ObservableObject {
         }.value
         // Kept only once read: a reading dropped halfway must not leave the
         // area marked as read, or a still area would never be read again.
-        guard self.generation == generation, isActive else { return }
+        guard self.generation == generation, self.ruleRevision == ruleRevision, isActive else { return }
         guard let (area, recognized) = reading else { return }
         let previousSignature = signature
         fingerprint = picture
@@ -496,8 +501,9 @@ final class NotchWatchService: ObservableObject {
             if let tone { tone.stop(); tone.play() } else { NSSound.beep() }
         }
         if activeDestination == .floatingWindow {
+            let wasVisible = NotchWatchFloatingController.shared.isVisible
             NotchWatchFloatingController.shared.bringToFront()
-            if !NotchWatchFloatingController.shared.isVisible {
+            if !wasVisible {
                 Notifier.post(title: title, body: target.windowTitle ?? target.appName)
             }
             return
