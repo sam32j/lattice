@@ -119,6 +119,7 @@ enum NotchMusicVisibilityTests {
         var expandedSize: CGSize { geometry.expanded }
         var capsuleSurfaceSize: CGSize? { nil }
         var namedMusicWings: NotchNoticeWings?
+        var watchStripWings: NotchNoticeWings?
         var musicStripHeldSong: NotchPlaybackContext?
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}

@@ -71,9 +71,21 @@ enum LatticeHubContract {
         func summon() { events.append(name + ".summon") }
         func activate() { events.append(name + ".activate") }
         func open(_ module: NotchModule) { events.append(name + ".open" + module.rawValue.capitalized) }
+        func perform(_ action: () -> Void) { action() }
+        func captureForWatcher(fromShortcut: Bool = false,
+                               origin: CapturePresentationRouting.Origin = .external) {
+            events.append(name + ".captureForWatcher")
+        }
     }
     enum NotchModule: String { case agents, watch, system }
+    enum NotchWatchSupport {
+        static var destinationOverride: CapturePresentationRouting.Destination = .dynamicIsland
+        static func destination(origin: CapturePresentationRouting.Origin) -> CapturePresentationRouting.Destination {
+            destinationOverride
+        }
+    }
     enum NotchService { static let shared = Spy(name: "notch") }
+    enum ScreenCaptureService { static let shared = Spy(name: "capture") }
     enum KeepAwakeManager { static let shared = Spy(name: "keepAwake") }
     enum MicMuteService { static let shared = Spy(name: "micMute") }
     enum ScreenshotService { static let shared = Spy(name: "screenshot") }
