@@ -703,7 +703,10 @@ final class ScreenshotSelectionController {
     fileprivate func toggleScreenWatcher() {
         guard offersScreenWatcher else { return }
         screenWatcherEnabled.toggle()
-        if screenWatcherEnabled { scrollingCaptureEnabled = false }
+        if screenWatcherEnabled {
+            scrollingCaptureEnabled = false
+            clearSelectedWindows()
+        }
         panels.forEach {
             $0.overlayView.refreshCaptureGuide()
             $0.overlayView.refreshPointerState()
@@ -1867,7 +1870,7 @@ private final class ScreenshotOverlayView: NSView {
         if clicked {
             if controller.acceptsWindowClick,
                let target = ScreenshotSupport.window(at: point, in: windows) {
-                if controller.activeMode != .geometry && controller.activeTool != .recording && event.modifierFlags.contains(.shift) {
+                if controller.activeMode != .geometry && controller.activeTool != .recording && !controller.screenWatcherEnabled && event.modifierFlags.contains(.shift) {
                     controller.toggleSelectedWindow(target, on: panel)
                 } else if controller.hasSelectedWindows {
                     if controller.selectedWindows[target.windowID] != nil {
