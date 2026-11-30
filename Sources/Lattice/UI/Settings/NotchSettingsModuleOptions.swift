@@ -66,8 +66,7 @@ extension NotchSettings {
         case .agents:
             NotchAgentsSettingsControls()
         case .watch:
-            NotchWatchSettingsControls()
-                .toggleStyle(TrailingSwitchToggleStyle())
+            EmptyView()
         case .videoDownloader:
             VideoDownloaderDestinationRow()
         case .snippets:

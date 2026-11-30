@@ -21,7 +21,7 @@ extension AppFeature {
         case .notchNotifications: router.notchModule = .notifications
         case .notchDownloads: router.notchModule = .downloads
         case .notchAgents: router.notchModule = .agents
-        case .notchWatch: router.notchModule = .watch
+        case .notchWatch: break
         case .notchLyrics, .notchQueue, .notchLiveEqualizer: router.notchModule = .music
         case .notchGestures: router.notchSettingsTab = "behavior"
         case .notchAccessories: router.notchSettingsTab = "activity"
