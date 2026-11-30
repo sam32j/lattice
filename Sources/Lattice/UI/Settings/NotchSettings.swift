@@ -296,7 +296,8 @@ struct NotchSettings: View {
         }
         if homeModule == NotchReopeningDestination.explore.rawValue
             || homeModule == NotchModule.controls.rawValue
-            || homeModule == NotchModule.mixer.rawValue {
+            || homeModule == NotchModule.mixer.rawValue
+            || homeModule == "system" {
             homeModule = NotchModule.hub.rawValue
         }
     }

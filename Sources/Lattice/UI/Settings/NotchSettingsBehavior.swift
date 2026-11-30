@@ -52,7 +52,8 @@ extension NotchSettings {
         Binding(get: {
             guard returnHome else { return "" }
             if homeModule == NotchModule.controls.rawValue || homeModule == NotchModule.mixer.rawValue
-                || homeModule == NotchReopeningDestination.explore.rawValue {
+                || homeModule == NotchReopeningDestination.explore.rawValue
+                || homeModule == "system" {
                 return NotchModule.hub.rawValue
             }
             return NotchModule(rawValue: homeModule)?.rawValue
@@ -149,10 +150,10 @@ extension NotchSettings {
         }
     }
 
-    /// The one feature a page needs; Captures and System accept any of several.
+    /// The one feature a page needs; Captures accepts any of several.
     func moduleFeature(_ module: NotchModule) -> AppFeature? {
         switch module {
-        case .controls, .music, .captures, .system, .videoDownloader: return nil
+        case .controls, .music, .captures, .videoDownloader: return nil
         case .mixer: return .mixer
         case .clipboard: return .clipboardHistory
         case .files: return .shelf

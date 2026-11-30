@@ -182,7 +182,6 @@ final class NotchService: ObservableObject {
     /// A disk image to install or an app to uninstall, while one is dragged in.
     @Published private(set) var appDrop: NotchAppDrop?
     @Published private(set) var targetsAppDrop = false
-    @Published private(set) var selectedMetric: MetricDetailKind?
     @Published var pinned = false
     @Published private(set) var selected: NotchModule = .hub { didSet { if oldValue != selected { musicSwipe.cancel() } } }
     /// Kept for callers outside this file that still guard against the retired gallery.
@@ -230,8 +229,6 @@ final class NotchService: ObservableObject {
     /// reach the app in front instead.
     @Published private(set) var panelIsKey = false
     @Published private var captureContentHeight: CGFloat?
-    /// Kept after closing, so the next Fan Control detail opens at its size.
-    @Published private var fanDetailHeight: CGFloat?
     @Published private(set) var power = PowerReading()
     @Published private var musicDetailVisible = false
     var customBackAction: (() -> Bool)?
@@ -304,11 +301,6 @@ final class NotchService: ObservableObject {
     private var openedByHover = false
     /// A click inside the open island, which may be what brings another app forward.
     private var clickedSinceOpening = false
-    /// Whether the open detail was reached from inside the island, so Escape
-    /// steps back to its page as the Back button does. A detail the island
-    /// opened on, from the menu bar for instance, has nothing behind it and
-    /// closes like the menu panel.
-    private var detailHasPage = false
     /// What a page shows over its own content, such as the mixer's options or
     /// the month grid, and how to close it; Escape closes it before the page.
     private var pageLayers: [NotchModule: () -> Void] = [:]
@@ -383,7 +375,6 @@ final class NotchService: ObservableObject {
     private var inputSourceID: String?
     /// The accepted Command Bar selection awaiting its source-change reading.
     private var ownInputSourceID: String?
-    private var notchNeedsMonitor = false
     private var menuSpaceTimer: Timer?
     private var appFullscreenTimer: Timer?
     private var appFullscreenDisplays: Set<CGDirectDisplayID> = []
@@ -1143,7 +1134,6 @@ final class NotchService: ObservableObject {
     var isMusicPageExpanded: Bool {
         expanded &&
         selected == .music &&
-        selectedMetric == nil &&
         !showingSections &&
         !showingCommandBar
     }
@@ -1154,7 +1144,6 @@ final class NotchService: ObservableObject {
         expanded &&
         selected == .timer &&
         !showingSections &&
-        selectedMetric == nil &&
         !showingCommandBar
     }
 
@@ -1171,8 +1160,6 @@ final class NotchService: ObservableObject {
             return hubRootSize(in: expandedGeometry)
         }
         return pageSize(in: expandedGeometry, module: selected,
-                        detail: selectedMetric != nil,
-                        detailHeight: selectedMetric == .fan ? fanDetailHeight : nil,
                         musicExtraHeight: musicExtras && musicDetailVisible ? geometry.musicExtrasHeight : 0,
                         fileMediaHeight: !choosingFileDropDestination && AppFeature.mediaTools.isAvailable
                             && NotchFileToolsService.shared.mediaPresented ? NotchFileToolsService.shared.mediaContentHeight : nil,
@@ -1184,17 +1171,13 @@ final class NotchService: ObservableObject {
                         hubAvailableCount: launcher.hiddenItems.count + launcher.hiddenControls.count,
                         hubOptionsHeight: optionsHeight,
                         hubActiveUtilityHeight: utilityHeight,
-                        hubWidgetsHeight: isHubPage && launcher.activeUtility == nil && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil,
-                        systemHeight: selectedMetric != .fan && (selected == .system || selectedMetric != nil)
-                            ? systemWidgetHeight(for: SystemMonitor.shared.snapshot) : nil)
+                        hubWidgetsHeight: isHubPage && launcher.activeUtility == nil && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil)
     }
 
     func hubRootSize(in geometry: NotchGeometry) -> CGSize {
         let launcher = LatticeHubService.shared
         let widgetsHeight = modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil
         return pageSize(in: geometry, module: .hub,
-                        detail: false,
-                        detailHeight: nil,
                         musicExtraHeight: 0,
                         fileMediaHeight: nil,
                         toolCount: launcher.visibleItems.count,
@@ -1205,30 +1188,25 @@ final class NotchService: ObservableObject {
                         hubAvailableCount: 0,
                         hubOptionsHeight: 0,
                         hubActiveUtilityHeight: nil,
-                        hubWidgetsHeight: widgetsHeight,
-                        systemHeight: nil)
+                        hubWidgetsHeight: widgetsHeight)
     }
 
     private func systemWidgetHeight(for snapshot: SystemSnapshot) -> CGFloat? {
-        guard !showingSections, selectedMetric != .fan else { return nil }
-        if selectedMetric != nil || ([.hub, .controls, .mixer].contains(selected)
-                                     && LatticeHubService.shared.activeUtility == .system) {
-            return SystemNavigationState.shared.height(for: snapshot)
-        }
-        return selected == .system ? NotchSystemView.contentHeight(for: snapshot) : nil
+        guard !showingSections, [.hub, .controls, .mixer].contains(selected),
+              LatticeHubService.shared.activeUtility == .system else { return nil }
+        return SystemNavigationState.shared.height(for: snapshot)
     }
 
     /// The open island as Settings previews a section: at rest, with no
     /// detail, app panel, capture or media editor in front of the page.
-    func previewSize(for module: NotchModule, systemHeight: CGFloat? = nil) -> CGSize {
+    func previewSize(for module: NotchModule) -> CGSize {
         if module == .camera {
             return hubRootSize(in: previewGeometry(for: .camera))
         }
-        return pageSize(in: previewGeometry(for: module), module: module, detail: false, detailHeight: nil, musicExtraHeight: 0,
+        return pageSize(in: previewGeometry(for: module), module: module, musicExtraHeight: 0,
                  fileMediaHeight: nil, toolCount: LatticeHubService.shared.visibleItems.count, capturePreviewHeight: nil,
                  toolsControlsHeight: module == .hub ? LatticeHubService.shared.notchControlsHeight : nil,
-                 hubWidgetsHeight: module == .hub && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil,
-                 systemHeight: module == .system ? systemHeight : nil)
+                 hubWidgetsHeight: module == .hub && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil)
     }
 
     /// The island around a previewed section, with the top row its page has.
@@ -1251,37 +1229,32 @@ final class NotchService: ObservableObject {
         return count
     }
 
-    /// Keep a single scale even when System shows optional fan and device tiles.
+    /// Keep a single scale across all section previews.
     var previewLargestSize: CGSize {
-        let calendar = previewGeometry(for: .calendar).expandedSize(module: .calendar)
-        let system = previewSize(for: .system, systemHeight: SystemWidgetLayout.summaryHeight(tileCount: 8))
-        return CGSize(width: max(calendar.width, system.width), height: max(calendar.height, system.height))
+        previewGeometry(for: .calendar).expandedSize(module: .calendar)
     }
 
-    private func pageSize(in geometry: NotchGeometry, module: NotchModule, detail: Bool,
-                          detailHeight: CGFloat?, musicExtraHeight: CGFloat, fileMediaHeight: CGFloat?, toolCount: Int?,
+    private func pageSize(in geometry: NotchGeometry, module: NotchModule,
+                          musicExtraHeight: CGFloat, fileMediaHeight: CGFloat?, toolCount: Int?,
                           capturePreviewHeight: CGFloat?, toolsControlsHeight: CGFloat? = nil,
                           hubRecentCaptures: Bool = false,
                           hubIsEditing: Bool = false,
                           hubAvailableCount: Int = 0,
                           hubOptionsHeight: CGFloat = 0,
                           hubActiveUtilityHeight: CGFloat? = nil,
-                          hubWidgetsHeight: CGFloat? = nil,
-                          systemHeight: CGFloat? = nil) -> CGSize {
+                          hubWidgetsHeight: CGFloat? = nil) -> CGSize {
         let controls = NotchSupport.controls()
         let sliders = controls.filter(\.isLevel).count
         let shortcuts = controls.filter { !$0.isLevel && $0 != .music }.count
-        return geometry.expandedSize(module: module, detail: detail, detailHeight: detailHeight,
+        return geometry.expandedSize(module: module,
                                      shortcutCount: shortcuts,
                                      sliderCount: sliders, controlsHaveMusic: controls.contains(.music), musicHasContent: NotchMusicService.shared.playback != nil,
                                      musicExtraHeight: musicExtraHeight, fileMediaHeight: fileMediaHeight,
-                                     systemCards: NotchSupport.systemCardCount(hasBattery: PowerSampler.hasInternalBattery,
-                                                                               fans: SystemMonitor.shared.snapshot.fanSpeeds.count),
                                      toolCount: toolCount, capturePreviewHeight: capturePreviewHeight,
                                      timerHasSession: NotchTimerService.shared.session.hasSession,
                                      timerMode: NotchTimerService.shared.session.hasSession
                                         ? NotchTimerService.shared.session.mode : NotchTimerSupport.savedMode(),
-                                     agentsHeight: module == .agents && !detail
+                                     agentsHeight: module == .agents
                                         ? agentsContentHeight(width: geometry.contentWidth) : nil,
                                      toolsControlsHeight: toolsControlsHeight,
                                      hubRecentCaptures: hubRecentCaptures,
@@ -1289,8 +1262,7 @@ final class NotchService: ObservableObject {
                                      hubAvailableCount: hubAvailableCount,
                                      hubOptionsHeight: hubOptionsHeight,
                                      hubActiveUtilityHeight: hubActiveUtilityHeight,
-                                     hubWidgetsHeight: hubWidgetsHeight,
-                                     systemHeight: systemHeight)
+                                     hubWidgetsHeight: hubWidgetsHeight)
     }
 
     /// The AI page is as tall as the cards it shows; nil while the logs are
@@ -1342,14 +1314,12 @@ final class NotchService: ObservableObject {
         var result = geometry
         // Capture editing has a full toolbar whose actions must stay reachable.
         result.requiresFullWidthHeader = selected == .captures && captureActions != nil
-            && !showingSections && selectedMetric == nil
+            && !showingSections
         result.pageTop = expandedPageTop
         if result.pageTop == .wrapsCamera { result.pageTrailingControls = playerToggleCount }
         // Under a preset each page takes the width it needs, up to the
-        // preset's; the gallery, details and the empty island keep the chosen
-        // width, and lead their row with their own way back instead of the
-        // sections.
-        if !showingSections, selectedMetric == nil, !modules.isEmpty {
+        // preset's; the empty island keeps the chosen width.
+        if !showingSections, !modules.isEmpty {
             result.pageContentWidth = NotchLayout.naturalContentWidth(selected, controls: homeControls,
                                                                       within: geometry.contentWidth)
         } else {
@@ -1357,21 +1327,10 @@ final class NotchService: ObservableObject {
         }
         return result
     }
-    /// The gallery keeps its search in the top row and a detail its way
-    /// back; with no sections the island shows only how to add them.
+    /// With no sections the island shows only how to add them.
     private var expandedPageTop: NotchPageTop {
-        if showingSections || selectedMetric != nil { return .row }
+        if showingSections { return .row }
         return modules.isEmpty ? .none : selected.pageTop
-    }
-    /// A detail's title, or the island's own with no sections.
-    var detailTitle: String {
-        let language = L10n.shared.language
-        guard let metric = selectedMetric else { return FeatureStrings.notch(language).title }
-        if SystemWidgetLayout.isEnergyMetric(metric) {
-            return PowerSampler.hasInternalBattery ? L10n.shared.s.batteryLabel : L10n.shared.s.tabEnergy
-        }
-        // The fan card opens Fan Control, so its page shares that title.
-        return metric == .fan ? FeatureStrings.fanControl(language).title : metric.title(L10n.shared.s)
     }
     var contentSize: CGSize { expandedGeometry.contentSize(for: expandedSize) }
     var usesGlassSurface: Bool {
@@ -1749,7 +1708,7 @@ final class NotchService: ObservableObject {
             }
             let homeKey = DefaultsKey.notchHomeModule
             let savedHome = defaults.string(forKey: homeKey) ?? ""
-            if ["tools", "explore", NotchModule.controls.rawValue,
+            if ["tools", "explore", "system", NotchModule.controls.rawValue,
                 NotchModule.mixer.rawValue].contains(savedHome) {
                 defaults.set(NotchModule.hub.rawValue, forKey: homeKey)
             }
@@ -1760,7 +1719,6 @@ final class NotchService: ObservableObject {
         let fallback = (!NotchSupport.isTestHarness && modules.contains(.hub)) ? .hub : (modules.first ?? .controls)
         let selection = modules.contains(current) ? current : fallback
         if selected != selection { selected = selection }
-        if let selectedMetric, !metricIsAvailable(selectedMetric) { self.selectedMetric = nil }
     }
 
     private func metricIsAvailable(_ metric: MetricDetailKind) -> Bool {
@@ -1853,7 +1811,6 @@ final class NotchService: ObservableObject {
         endFileDrop()
         fileInteractionActive = false
         heldDrag = false
-        selectedMetric = nil
         SystemNavigationState.shared.reset()
         LatticeHubService.shared.hubIslandPage = 0
         pinned = false
@@ -1875,7 +1832,6 @@ final class NotchService: ObservableObject {
         removeHiddenHoverMonitors()
         removeHoverExitMonitors()
         removePointerMonitors()
-        releaseMonitor()
         musicTitleWork?.cancel(); musicTitleWork = nil
         capsuleMusicTitleShown = false
         closeMirrors()
@@ -1947,7 +1903,7 @@ final class NotchService: ObservableObject {
             // root. They must not retain a previously opened utility.
             if saved == NotchModule.hub.rawValue || saved.isEmpty ||
                saved == NotchModule.controls.rawValue || saved == NotchModule.mixer.rawValue ||
-               saved == "tools" || saved == "explore" {
+               saved == "tools" || saved == "explore" || saved == "system" {
                 LatticeHubService.shared.activeUtility = nil
             }
         } else {
@@ -1996,7 +1952,7 @@ final class NotchService: ObservableObject {
     }
 
     func open(_ module: NotchModule? = nil, pinned: Bool = false, takeFocus: Bool = true,
-              metric: MetricDetailKind? = nil, feedback: Bool = false,
+              feedback: Bool = false,
               sections: Bool = false, // Legacy argument; Explore is retired.
               crossfadeContent: Bool = false) {
         guard NotchSupport.isEnabled(), !suspended else { return }
@@ -2013,28 +1969,24 @@ final class NotchService: ObservableObject {
         let targetModule = module.map { (!NotchSupport.isTestHarness && ($0 == .controls || $0 == .mixer)) ? .hub : $0 }
         let rawDestination = targetModule.flatMap { modules.contains($0) ? $0 : nil } ?? reopening.module
         let destination = (!NotchSupport.isTestHarness && (rawDestination == .controls || rawDestination == .mixer)) ? .hub : rawDestination
-        let metric = metric.flatMap { metricIsAvailable($0) ? $0 : nil }
         // Dismiss a completed Timer only when entering its page.
         // A Timer that finishes while its page is already open remains visible
         // until the user explicitly presses Stop.
         let enteringTimerPage =
             destination == .timer &&
-            metric == nil &&
             (!expanded ||
             selected != .timer ||
             showingSections ||
-            showingCommandBar ||
-            selectedMetric != nil)
+            showingCommandBar)
 
-        
         if enteringTimerPage, NotchTimerService.shared.session.mode == .timer, NotchTimerService.shared.session.completed {
             NotchTimerService.shared.cancel()
         }
 
         let closesCommandBar = showingCommandBar
         let changesPresentation = !expanded || selected != destination || closesCommandBar
-            || selectedMetric != metric || crossfadeContent
-        if changesPresentation, destination == .hub, metric == nil {
+            || crossfadeContent
+        if changesPresentation, destination == .hub {
             let launcher = LatticeHubService.shared
             launcher.prepareForPresentation()
             if !expanded, !NotchSupport.isTestHarness, module == nil {
@@ -2047,13 +1999,9 @@ final class NotchService: ObservableObject {
         panel.acceptsKeyFocus = true
         hoverState.open()
         hoverWork?.cancel()
-        // Entering a detail decides what lies behind it; switching details or
-        // passing through the gallery keeps that answer.
         if !expanded {
-            detailHasPage = false
             showsKeyboardFocus = false
         }
-        else if metric != nil, selectedMetric == nil { detailHasPage = true }
         // Following the closed island ends the moment it opens, before a page
         // or a capture preview under the pointer can be told the pointer left.
         // An open page is followed again only from an exit report.
@@ -2062,15 +2010,6 @@ final class NotchService: ObservableObject {
             showingCommandBar = false
             if selected != destination { selected = destination }
             if pinned { self.pinned = true }
-            let navigation = SystemNavigationState.shared
-            if let metric {
-                if !expanded || selectedMetric != metric || navigation.selectedMetric != metric {
-                    navigation.selectMetric(metric)
-                }
-            } else if destination == .system, navigation.selectedMetric != nil {
-                navigation.reset()
-            }
-            selectedMetric = metric
             peeking = false
             openedByHover = !takeFocus
             expanded = true
@@ -2138,7 +2077,6 @@ final class NotchService: ObservableObject {
             expanded = false
             openedByHover = false
             peeking = false
-            selectedMetric = nil
             showingSections = false
             showingCommandBar = false
         }
@@ -2430,7 +2368,7 @@ final class NotchService: ObservableObject {
     /// The floating pad's tab shortcuts work on its page too. With one pad
     /// left, Command-W closes the island the way it hides the pad.
     private func handleScratchpadKey(_ event: NSEvent) -> Bool {
-        guard selected == .scratchpad, !showingSections, selectedMetric == nil else { return false }
+        guard selected == .scratchpad, !showingSections else { return false }
         let pad = ScratchpadService.shared
         let commandOnly = event.modifierFlags.intersection([.command, .control, .option]) == .command
         let shift = event.modifierFlags.contains(.shift)
@@ -2461,7 +2399,7 @@ final class NotchService: ObservableObject {
     }
 
     private func handleClipboardPasteKey(_ event: NSEvent) -> Bool {
-        guard selected == .clipboard, !showingSections, selectedMetric == nil else { return false }
+        guard selected == .clipboard, !showingSections else { return false }
         let commandOnly = event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command
         guard let index = NotchClipboardPastePress.index(keyCode: event.keyCode, commandOnly: commandOnly)
         else { return false }
@@ -2482,7 +2420,7 @@ final class NotchService: ObservableObject {
             case .microphone: MicMuteService.shared.toggle()
             case .screenshot: perform { ScreenshotService.shared.capture() }
             case .recording: perform { ScreenRecorderService.shared.toggle() }
-            case .speedTest: showMetric(.network)
+            case .speedTest: showMetricFromMenuBar(.network)
             case .mixer: select(.hub)
             case .music: select(.music)
             case .timer: select(.timer)
@@ -2521,7 +2459,7 @@ final class NotchService: ObservableObject {
         // leaves AppKit keeping the island as its key window while the panel's
         // own flag is clear. AppKit's record still means the island has the keyboard.
         if toggle, expanded, selected == .scratchpad, !showingSections, !showingCommandBar,
-           selectedMetric == nil, let panel, panel.isKeyWindow || NSApp.keyWindow === panel { collapse() }
+           let panel, panel.isKeyWindow || NSApp.keyWindow === panel { collapse() }
         else { open(.scratchpad) }
         return true
     }
@@ -2532,7 +2470,7 @@ final class NotchService: ObservableObject {
             LatticeHubService.shared.hide()
         }
         if toggle, expanded, selected == defaultDestination.module, !showingSections,
-           !showingCommandBar, selectedMetric == nil { collapse() }
+           !showingCommandBar { collapse() }
         else {
             if !NotchSupport.isTestHarness {
                 openDefault()
@@ -2550,19 +2488,10 @@ final class NotchService: ObservableObject {
         return true
     }
 
-    func showMetric(_ metric: MetricDetailKind, toggle: Bool = false) {
-        guard metricIsAvailable(metric) else { return }
-        if toggle, expanded, selectedMetric == metric, !showingSections, !showingCommandBar { collapse(); return }
-        open(.system, metric: metric)
-        // A metric opened from its menu bar item closes on Escape, like the popover.
-        if toggle { detailHasPage = false }
-    }
-
     /// A menu bar reading's click: the island opens on the Hub with System
     /// at that reading, the same place stepping in through the Hub's System
     /// tool reaches, so it is sized the same way. A second click on the same
-    /// reading closes it. Without the Hub in the island, the System page
-    /// shows the reading instead.
+    /// reading closes it.
     /// What the Hub showed, and remembered as its last tool, before a menu
     /// bar reading took it over. Put back when the island closes, so a
     /// reading's one-off view never becomes the Hub's last place.
@@ -2577,10 +2506,7 @@ final class NotchService: ObservableObject {
             collapse()
             return
         }
-        guard modules.contains(.hub), LatticeHubItem.system.isAvailable() else {
-            showMetric(metric, toggle: true)
-            return
-        }
+        guard modules.contains(.hub), LatticeHubItem.system.isAvailable() else { return }
         if hubStateBeforeMenuBarReading == nil {
             hubStateBeforeMenuBarReading = (launcher.activeUtility,
                                             UserDefaults.standard.string(forKey: DefaultsKey.recentHubUtility))
@@ -2595,28 +2521,6 @@ final class NotchService: ObservableObject {
         refreshPresentation(transitionContent: .page)
     }
 
-    /// Fan Control is a single card, so its detail fits the card instead of
-    /// opening a tall, mostly empty page. A taller card still scrolls in it.
-    func updateFanDetailHeight(_ height: CGFloat) {
-        guard expanded, selectedMetric == .fan, !showingSections,
-              height.isFinite, height > 0 else { return }
-        let measured = ceil(height)
-        guard fanDetailHeight != measured else { return }
-        fanDetailHeight = measured
-        refreshPresentation()
-    }
-
-    func goBack() {
-        if let custom = customBackAction, custom() { return }
-        if selectedMetric == .network, SpeedTest.shared.isRunning { SpeedTest.shared.cancel() }
-        let changesPresentation = selectedMetric != nil
-        mutatePresentation(transitionContent: changesPresentation ? .replace : .none) {
-            selectedMetric = nil
-            SystemNavigationState.shared.reset()
-        }
-        syncVisibleConsumers()
-    }
-
     /// Back-stack navigation for page/detail flows; the Island's Escape
     /// shortcut now uses collapse() directly instead of this helper.
     private func stepBack() {
@@ -2625,10 +2529,7 @@ final class NotchService: ObservableObject {
         if selected == .hub && LatticeHubService.shared.isEditing { return }
         guard !heldDrag else { return }
         if let custom = customBackAction, custom() { return }
-        if selectedMetric != nil {
-            if selectedMetric == .network, SpeedTest.shared.isRunning { SpeedTest.shared.cancel() }
-            if detailHasPage { goBack() } else { collapse() }
-        } else if selected == .hub, let utility = LatticeHubService.shared.activeUtility {
+        if selected == .hub, let utility = LatticeHubService.shared.activeUtility {
             if utility == .deviceControls, DeviceControlsNavigationState.shared.currentSubpage == .appVolumes {
                 DeviceControlsNavigationState.shared.currentSubpage = .main
             } else if utility == .system, SystemNavigationState.shared.selectedMetric != nil {
@@ -2973,13 +2874,25 @@ final class NotchService: ObservableObject {
             }
             return
         }
-        open(selectedNotice.event == .download ? .downloads : selectedNotice.event == .timer ? .timer
-             : selectedNotice.event == .accessory ? .system : selectedNotice.event == .systemNotification ? .notifications
-             : selectedNotice.event == .clipboard ? .clipboard : selectedNotice.event == .agents ? .agents
-             : selectedNotice.event == .track ? .music : selectedNotice.event == .microphone ? .mixer
-             : selectedNotice.event == .watch ? .watch : .controls)
+        if selectedNotice.event == .accessory {
+            openAccessoryNotice()
+        } else {
+            open(selectedNotice.event == .download ? .downloads : selectedNotice.event == .timer ? .timer
+                 : selectedNotice.event == .systemNotification ? .notifications
+                 : selectedNotice.event == .clipboard ? .clipboard : selectedNotice.event == .agents ? .agents
+                 : selectedNotice.event == .track ? .music : selectedNotice.event == .microphone ? .mixer
+                 : selectedNotice.event == .watch ? .watch : .controls)
+        }
         // The notice grows into the page it led to, and stays gone after it closes.
         if expanded, (notice ?? departingNotice)?.clickTarget == selectedNotice.clickTarget { dismissNotice() }
+    }
+
+    private func openAccessoryNotice() {
+        if metricIsAvailable(.connectedDevices), modules.contains(.hub), LatticeHubItem.system.isAvailable() {
+            showMetricFromMenuBar(.connectedDevices)
+        } else {
+            open(.hub)
+        }
     }
 
     /// Skipping through songs, or a title that lands before its artist, shows
@@ -3172,7 +3085,7 @@ final class NotchService: ObservableObject {
 
     func isCaptureVisible(id: UUID) -> Bool {
         acceptsCapturePresentation && expanded && selected == .captures
-            && !showingSections && !showingCommandBar && selectedMetric == nil
+            && !showingSections && !showingCommandBar
             && captureID == id && captureContent != nil
     }
 
@@ -4704,10 +4617,6 @@ final class NotchService: ObservableObject {
                             closeLayer()
                             return nil
                         }
-                        if self.detailHasPage {
-                            self.stepBack()
-                            return nil
-                        }
                         self.collapse()
                         return nil
                     }
@@ -4914,7 +4823,7 @@ final class NotchService: ObservableObject {
     private func musicSwipeEnabled(_ event: NSEvent) -> Bool {
         guard running, !suspended, NotchGestureSupport.isEnabled(), let panel,
               !trackingMenu, !heldDrag,
-              !showingSections, !showingCommandBar, selectedMetric == nil,
+              !showingSections, !showingCommandBar,
               modules.contains(.music), compactMusicSwipeIsVisible || (expanded && selected == .music),
               event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else {
             return false
@@ -4954,7 +4863,7 @@ final class NotchService: ObservableObject {
             height: expanded ? expandedGeometry.headerRowHeight : NotchLayout.headerHeight)
         let enabled = running && !suspended && expanded && selected == .captures && captureContent != nil
             && NotchGestureSupport.isEnabled() && !trackingMenu && !heldDrag
-            && !showingSections && !showingCommandBar && selectedMetric == nil
+            && !showingSections && !showingCommandBar
             && !inHeader && !interaction.control
             && event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
         let completed = captureTrackpadGesture.handle(event, in: view, enabled: enabled)
@@ -5004,7 +4913,7 @@ final class NotchService: ObservableObject {
             && (compactMusicSwipeIsVisible || (expanded && selected == .music && !showingSections
                                           && !showingCommandBar))
         let captureSurface = expanded && selected == .captures && captureContent != nil
-            && !showingSections && !showingCommandBar && selectedMetric == nil
+            && !showingSections && !showingCommandBar
         // The preview has a distance-checked two-finger gesture for History.
         // The header must use the ordinary vertical scroll gesture so swiping
         // up over the menu-bar strip collapses the Island instead.
@@ -5012,7 +4921,7 @@ final class NotchService: ObservableObject {
             return !interaction.control && event.hasPreciseScrollingDeltas
         }
         let watchSurface = expanded && selected == .watch
-            && !showingSections && !showingCommandBar && selectedMetric == nil
+            && !showingSections && !showingCommandBar
         if watchSurface && !inHeader {
             gesture = NotchGestureSupport()
             return false
@@ -5718,13 +5627,12 @@ final class NotchService: ObservableObject {
 
     private func syncVisibleConsumers() {
         syncMenuSpaceMonitoring()
-        guard running, !suspended else { releaseMonitor(); return }
+        guard running, !suspended else { return }
         if fullscreenCompact {
             CameraPreviewService.shared.hideEmbedded()
             // A copy on another display still shows the song playing.
             let copiesShowMusic = showsCopies && NotchSupport.watchesMusicActivity()
             if copiesShowMusic { NotchMusicService.shared.start() } else { NotchMusicService.shared.stop() }
-            releaseMonitor()
             return
         }
         if !NotchCameraSupport.canPresent(expanded: expanded && !showingSections && !showingCommandBar, selected: selected) {
@@ -5735,24 +5643,6 @@ final class NotchService: ObservableObject {
             || ((!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
                 && (NotchSupport.watchesMusicActivity() || NotchSupport.routes(.track))))
         if musicWanted { NotchMusicService.shared.start() } else { NotchMusicService.shared.stop() }
-        let needs = expanded && selected == .system && selectedMetric == nil && modules.contains(.system)
-            && !showingSections && !showingCommandBar
-        var detailNeeds = expanded && !showingSections ? selectedMetric?.monitorNeeds ?? .none : .none
-        if needs, AppFeature.monitorDisk.isAvailable { detailNeeds.disk = true }
-        if needs, AppFeature.fanControl.isAvailable { detailNeeds.fanSpeed = true }
-        if needs, AppFeature.connectedDevices.isAvailable { detailNeeds.connectedDevices = true }
-        SystemMonitor.shared.setNotchDetailNeeds(detailNeeds)
-        if needs != notchNeedsMonitor {
-            notchNeedsMonitor = needs
-            SystemMonitor.shared.setNotchVisible(needs)
-        }
-    }
-
-    private func releaseMonitor() {
-        SystemMonitor.shared.setNotchDetailNeeds(.none)
-        guard notchNeedsMonitor else { return }
-        notchNeedsMonitor = false
-        SystemMonitor.shared.setNotchVisible(false)
     }
 }
 
@@ -6094,7 +5984,6 @@ extension NotchService {
         mutatePresentation(transitionContent: expanded ? .replace : .reveal) {
             showingCommandBar = true
             showingSections = false
-            selectedMetric = nil
             peeking = false
             openedByHover = false
             expanded = true

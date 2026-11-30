@@ -1144,7 +1144,7 @@ enum NotchPresentationProbe {
         for layout: NotchSize in [.compact, .spacious] {
             let shortGeometry = NotchGeometry(screen: screen.frame, safeAreaTop: 32,
                                               cameraWidth: 210, layout: layout)
-            let shortSize = shortGeometry.expandedSize(module: .system, systemCards: 3)
+            let shortSize = shortGeometry.expandedSize(module: .controls, shortcutCount: 0, sliderCount: 0, controlsHaveMusic: false)
             for side: NotchQuickAccessSide in [.left, .right] {
                 let access = NotchQuickAccessConfiguration(side: side, actions: [.explore, .settings, .pin])
                 bubbles.present(size: shortSize, geometry: shortGeometry, animated: true, quickAccess: access)

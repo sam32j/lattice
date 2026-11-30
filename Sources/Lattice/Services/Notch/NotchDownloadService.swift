@@ -150,7 +150,6 @@ final class NotchDownloadService: ObservableObject {
             && NotchSupport.modules().contains(.downloads) && notch.acceptsUserInteraction
             && notch.presentationWindow === window && window.isVisible
             && notch.expanded && notch.selected == .downloads
-            && notch.selectedMetric == nil
     }
 
     func forgetFolder() {
