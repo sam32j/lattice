@@ -363,7 +363,7 @@ extension SystemMonitorSettingsStrings {
         offOption: "关闭",
         onOption: "打开",
         showInMenuBar: "在菜单栏中显示",
-        openAt: "打开系统监视器的位置"
+        openAt: "打开系统监视的位置"
     )
 
     static let zhTW = SystemMonitorSettingsStrings(
@@ -389,7 +389,7 @@ extension SystemMonitorSettingsStrings {
         offOption: "關閉",
         onOption: "開啟",
         showInMenuBar: "在選單列中顯示",
-        openAt: "打開系統監視器的位置"
+        openAt: "打開系統監視的位置"
     )
 
     static let zhHK = SystemMonitorSettingsStrings(
@@ -415,7 +415,7 @@ extension SystemMonitorSettingsStrings {
         offOption: "關閉",
         onOption: "開啟",
         showInMenuBar: "在選單列中顯示",
-        openAt: "打開系統監視器的位置"
+        openAt: "打開系統監視的位置"
     )
 
     static let uk = SystemMonitorSettingsStrings(
