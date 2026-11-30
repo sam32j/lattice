@@ -428,12 +428,11 @@ final class NotchWatchService: ObservableObject {
             updateSettleProgress(at: Date())
             return
         }
-        let preferFast = signature != nil
         let languages = MediaSupport.recognitionLanguages(for: L10n.shared.language.rawValue)
         let reading = await Task.detached(priority: .utility) { () -> (CGImage, String)? in
             let area = NotchWatchSupport.boundedCopy(image)
             switch ScreenTextService.outcome(for: area, detectQRCodes: false, removeLineBreaks: false,
-                                             fallbackLanguages: languages, preferFast: preferFast) {
+                                             fallbackLanguages: languages) {
             case .text(let text): return (area, text)
             case .both(_, let text): return (area, text)
             case .qr, .empty: return (area, "")
