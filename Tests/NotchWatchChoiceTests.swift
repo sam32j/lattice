@@ -48,6 +48,9 @@ enum NotchWatchChoiceTests {
         static let shared = Language()
         struct Language { let language = AppLanguage.enUS }
     }
+    enum QuickToolHUD {
+        static func show(icon: String, message: String) {}
+    }
 
     final class ScreenshotSelectionController {
         enum Mode { case geometry }

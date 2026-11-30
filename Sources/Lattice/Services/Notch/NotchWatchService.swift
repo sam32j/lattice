@@ -57,9 +57,23 @@ final class NotchWatchService: ObservableObject {
     @Published private(set) var activeDestination: CapturePresentationRouting.Destination = .dynamicIsland
     @Published private(set) var shortcutRegistrationFailed = false
 
-    /// The page is on screen: read more often so the preview feels live.
-    var pageVisible = false {
-        didSet { if pageVisible, !oldValue, isActive { restartLoop() } }
+    private var islandPageVisible = false
+    private var floatingPageVisible = false
+
+    /// The active presentation is on screen: read more often so the preview feels live.
+    var pageVisible: Bool {
+        (activeDestination == .floatingWindow && floatingPageVisible)
+            || (activeDestination == .dynamicIsland && islandPageVisible)
+    }
+
+    func setPageVisible(_ visible: Bool, isFloatingCapsule: Bool) {
+        let wasVisible = pageVisible
+        if isFloatingCapsule {
+            floatingPageVisible = visible
+        } else {
+            islandPageVisible = visible
+        }
+        if pageVisible, !wasVisible, isActive { restartLoop() }
     }
 
     var isActive: Bool { target != nil && (state == .watching || state == .hidden) }
@@ -182,7 +196,11 @@ final class NotchWatchService: ObservableObject {
             // closing as a change, so it stays out whatever captures show.
             guard let capture = await ScreenshotCaptureEngine.prepareDisplayRegion(
                 displayID: region.displayID, pixelRect: region.pixelRect, includePointer: false,
-                excludingAppWindows: true, protectedWindowIDs: protected, keepsIslandOut: true) else { return }
+                excludingAppWindows: true, protectedWindowIDs: protected, keepsIslandOut: true) else {
+                QuickToolHUD.show(icon: NotchModule.watch.symbol,
+                                  message: FeatureStrings.screenshot(L10n.shared.language).captureFailed)
+                return
+            }
             guard choiceGeneration == choice, NotchWatchSupport.isEnabled() else { return }
             regionCapture = capture
             target = NotchWatchTarget(windowID: nil, displayID: region.displayID, crop: region.pixelRect,
@@ -314,12 +332,11 @@ final class NotchWatchService: ObservableObject {
         restartLoop()
     }
 
-    /// A new rule starts from what the area shows now.
+    /// A new rule starts from the next fresh read so a stale cached reading
+    /// cannot finish the watch immediately when alerts are re-enabled.
     private func resetTracker() {
         tracker = makeTracker()
         settleElapsed = nil
-        guard alertsEnabled, isActive, state == .watching, signature != nil else { return }
-        if let outcome = tracker.observe(signature: signature, reading: text, at: Date()) { finish(outcome) }
     }
 
     private func makeTracker() -> NotchWatchTracker {

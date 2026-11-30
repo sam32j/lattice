@@ -52,8 +52,8 @@ struct NotchWatchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { if !preview { watch.pageVisible = true } }
-        .onDisappear { if !preview { watch.pageVisible = false } }
+        .onAppear { if !preview { watch.setPageVisible(true, isFloatingCapsule: isFloatingCapsule) } }
+        .onDisappear { if !preview { watch.setPageVisible(false, isFloatingCapsule: isFloatingCapsule) } }
     }
 }
 
@@ -242,18 +242,21 @@ private struct NotchWatchViewport: View {
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
+                    .fixedSize()
             }
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 10)
         .frame(height: 26)
         .background(.black.opacity(0.58), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 1) }
+        .layoutPriority(-1)
         .help(text.inIsland)
         .accessibilityLabel(text.inIsland)
         .accessibilityValue(watch.headline)
