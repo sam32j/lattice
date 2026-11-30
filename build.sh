@@ -496,6 +496,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/BackupStrings.swift
         Sources/Lattice/Core/DataPermissionsStrings.swift
         Sources/Lattice/Core/SnippetStrings.swift
+        Sources/Lattice/Core/QuickStatusStrings.swift
+        Sources/Lattice/Core/QuickStatusListeningModeStrings.swift
         Sources/Lattice/Core/AlertSoundStrings.swift
         Sources/Lattice/Core/BrightnessStrings.swift
         Sources/Lattice/Core/MediaImageStrings.swift
