@@ -2694,11 +2694,12 @@ def main():
           + 'func repeatLastRegion() { actions.append("repeat") }\n'
           + "func selectCaptureTool(for event: NSEvent) -> Bool { false }\n"
           + "static func isScrollingCaptureKey(_ event: NSEvent) -> Bool { event.keyCode == UInt16(kVK_ANSI_S) }\n"
+          + "static func isScreenWatcherKey(_ event: NSEvent) -> Bool { event.keyCode == UInt16(kVK_ANSI_W) }\n"
           + "static func isMicrophoneKey(_ event: NSEvent) -> Bool { event.keyCode == UInt16(kVK_ANSI_M) }\n"
           + "static func isLoupeKey(_ event: NSEvent) -> Bool { false }\n"
           + "static func isCopyColorKey(_ event: NSEvent) -> Bool { false }\n"
           + "static func isNudgeKey(_ event: NSEvent) -> Bool { false }\n"
-          + "func toggleScrollingCapture() {}\nfunc toggleLoupe() {}\nfunc copyLoupeColor() {}\n"
+          + "func toggleScrollingCapture() {}\nfunc toggleScreenWatcher() {}\nfunc toggleLoupe() {}\nfunc copyLoupeColor() {}\n"
           + "func nudgePointer(keyCode: Int, fast: Bool) {}\nfunc attach() { installKeyMonitor() }\n"
           + declaration(selection, "    private static func isRepeatRegionKey(")
           + declaration(selection, "    private static func matchesShortcutKey(")

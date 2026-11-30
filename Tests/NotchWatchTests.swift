@@ -190,9 +190,15 @@ enum NotchWatchTests {
         suite.expect(tracker.observe(signature: nil, reading: "line 2",
                                      at: start.addingTimeInterval(140)) == nil,
                      "a short pause is not the end")
+        suite.expect(tracker.settleElapsed(at: start.addingTimeInterval(140)) == 19,
+                     "settling progress reports seconds of stillness since the last change")
         suite.expect(tracker.observe(signature: "line 2", reading: "line 2",
                                      at: start.addingTimeInterval(121 + NotchWatchTracker.settleInterval)) == .settled,
                      "after a change, the settle interval of stillness ends the watch")
+        var unchanged = NotchWatchTracker(condition: .settles)
+        _ = unchanged.observe(signature: "line 1", reading: "line 1", at: start)
+        suite.expect(unchanged.settleElapsed(at: start.addingTimeInterval(10)) == nil,
+                     "settling progress stays nil until a change has been seen")
         suite.expect(NotchWatchSupport.sameSignature("done", "done") && !NotchWatchSupport.sameSignature("done", nil)
                         && !NotchWatchSupport.sameSignature("done", "image:1.2"),
                      "texts compare exactly, and a text never matches a picture")
@@ -274,6 +280,32 @@ enum NotchWatchTests {
         suite.expect(NotchWatchSupport.signature(text: "  Done ", fingerprint: c) == "done"
                         && NotchWatchSupport.signature(text: "", fingerprint: c)?.hasPrefix("image:") == true,
                      "text decides when there is any, the picture otherwise")
+        // Finer 64x32 change grid catches small localized digit edits.
+        let smallA = image {
+            $0.setFillColor(gray: 0.1, alpha: 1); $0.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+        }
+        let smallB = image {
+            $0.setFillColor(gray: 0.1, alpha: 1); $0.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+            $0.setFillColor(gray: 0.9, alpha: 1); $0.fill(CGRect(x: 56, y: 8, width: 4, height: 14))
+        }
+        let gridA = smallA.flatMap(NotchWatchSupport.changeFingerprint)
+        let gridB = smallB.flatMap(NotchWatchSupport.changeFingerprint)
+        suite.expect(gridA != nil && NotchWatchSupport.sameChangeFingerprint(gridA, gridA)
+                        && !NotchWatchSupport.sameChangeFingerprint(gridA, gridB),
+                     "the finer change grid detects localized trailing-digit changes")
+        // Adaptive drift-corrected poll delay.
+        suite.expect(abs(NotchWatchSupport.nextPollDelay(pageVisible: false, unchangedTicks: 0, readDuration: 0.2) - 0.8) < 0.001
+                        && abs(NotchWatchSupport.nextPollDelay(pageVisible: false, unchangedTicks: NotchWatchSupport.idleBackoffTicks, readDuration: 0.2) - 2.3) < 0.001
+                        && abs(NotchWatchSupport.nextPollDelay(pageVisible: true, unchangedTicks: 10, readDuration: 0.95) - 0.15) < 0.001,
+                     "adaptive polling subtracts read time, ticks at 1s while changing, and backs off when idle")
+        // Single boundedCopy caps large images to maximumRecognitionSide.
+        if let large = CGContext(data: nil, width: 1800, height: 900, bitsPerComponent: 8, bytesPerRow: 0,
+                                 space: CGColorSpaceCreateDeviceRGB(),
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() {
+            let bounded = NotchWatchSupport.boundedCopy(large)
+            suite.expect(bounded.width == 900 && bounded.height == 450,
+                         "boundedCopy downscales large crops in a single allocation")
+        }
     }
 
     private static func gateContracts(_ suite: TestSuite) {
@@ -283,7 +315,13 @@ enum NotchWatchTests {
         defer { defaults.removePersistentDomain(forName: domain) }
         for (key, value) in Defaults.registeredDefaults where key.hasPrefix("notch") { defaults.set(value, forKey: key) }
         for (key, value) in AppFeature.availabilityDefaults { defaults.set(value, forKey: key) }
-        suite.expect(!NotchWatchSupport.isEnabled(in: defaults), "Watch needs the island")
+        suite.expect(NotchWatchSupport.isEnabled(in: defaults),
+                     "Screen Watcher works even when Dynamic Island is disabled")
+        suite.expect(NotchWatchSupport.destination(origin: .external, preference: .dynamicIsland, islandAvailable: false) == .floatingWindow,
+                     "Screen Watcher falls back to the floating capsule when Dynamic Island is off")
+        suite.expect(NotchWatchSupport.destination(origin: .external, preference: .floatingWindow, islandAvailable: true) == .floatingWindow
+                        && NotchWatchSupport.destination(origin: .external, preference: .dynamicIsland, islandAvailable: true) == .dynamicIsland,
+                     "Screen Watcher respects its independent Open Screen Watcher at preference")
         defaults.set(true, forKey: DefaultsKey.notchEnabled)
         suite.expect(NotchWatchSupport.isEnabled(in: defaults) && NotchSupport.routes(.watch, in: defaults)
                         && NotchSupport.modules(in: defaults).contains(.watch),
@@ -291,13 +329,22 @@ enum NotchWatchTests {
         suite.expect(NotchWatchCondition.saved(in: defaults) == .changes, "a first watch speaks up on any change")
         defaults.set("settles", forKey: DefaultsKey.notchWatchCondition)
         suite.expect(NotchWatchCondition.saved(in: defaults) == .settles, "the last rule chosen is kept")
-        defaults.set("watch", forKey: DefaultsKey.notchHiddenModules)
-        suite.expect(!NotchWatchSupport.isEnabled(in: defaults) && !NotchSupport.routes(.watch, in: defaults),
-                     "a hidden page stops watching")
-        defaults.set("", forKey: DefaultsKey.notchHiddenModules)
+        suite.expect(NotchWatchSupport.alertsEnabled(in: defaults), "watch alerts are enabled by default")
+        defaults.set(false, forKey: DefaultsKey.notchWatchAlertsEnabled)
+        suite.expect(!NotchWatchSupport.alertsEnabled(in: defaults), "turning alerts off persists across sessions")
+        defaults.set(true, forKey: DefaultsKey.notchWatchAlertsEnabled)
+        let compactWatch = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                         safeAreaTop: 32, cameraWidth: 180, layout: .compact)
+            .expandedSize(module: .watch)
+        suite.expect(compactWatch.height > 260 && compactWatch.height <= 330,
+                     "compact Screen Watcher expands height for the live viewport while staying within 330pt")
+        defaults.set(false, forKey: AppFeature.screenshot.availabilityKey)
+        suite.expect(!NotchWatchSupport.isEnabled(in: defaults),
+                     "disabling Screenshot disables Screen Watcher")
+        defaults.set(true, forKey: AppFeature.screenshot.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.notchWatchEnabled)
         suite.expect(!NotchWatchSupport.isEnabled(in: defaults) && !NotchSupport.modules(in: defaults).contains(.watch),
-                     "its own switch removes the page")
+                     "its own switch turns Screen Watcher off")
         defaults.set(true, forKey: DefaultsKey.notchWatchEnabled)
         defaults.set(false, forKey: AppFeature.notchWatch.availabilityKey)
         suite.expect(!NotchWatchSupport.isEnabled(in: defaults), "uninstalling the feature turns it off")
@@ -354,5 +401,7 @@ enum NotchWatchTests {
                      && source.contains("if captured == nil, info.onScreen, !displaysAsleep {")
                      && source.contains("guard !displaysAsleep else { return }\n            let region = regionCapture"),
                      "Watch's ScreenCaptureKit readings take a capture turn and wait for the displays to wake")
+        suite.expect(source.contains("/System/Library/Sounds/Ping.aiff"),
+                     "Screen Watcher plays Ping.aiff when finished")
     }
 }
