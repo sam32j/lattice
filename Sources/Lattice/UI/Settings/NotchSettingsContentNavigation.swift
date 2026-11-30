@@ -39,7 +39,7 @@ extension NotchSettings {
                                       isOn: moduleEnableBinding(selectedModule),
                                       requiring: moduleFeature(selectedModule)?.activationPermissions ?? [])
                         .disabled(selectedModule == .hub)
-                    if selectedModule == .captures || selectedModule == .system {
+                    if selectedModule == .captures {
                         VStack(alignment: .leading, spacing: 13) {
                             Divider()
                             ForEach(contentFeatures(selectedModule), id: \.self) { feature in
@@ -124,9 +124,7 @@ extension NotchSettings {
     }
 
     func contentFeatures(_ module: NotchModule) -> [AppFeature] {
-        module == .captures ? [.screenshot, .screenRecorder] :
-            [.monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork,
-             .monitorDisk, .monitorPower, .fanControl, .connectedDevices]
+        module == .captures ? [.screenshot, .screenRecorder] : []
     }
 
     func contentFeatureBinding(_ feature: AppFeature) -> Binding<Bool> {
@@ -144,9 +142,9 @@ extension NotchSettings {
         module.isAvailable() && moduleBinding(module).wrappedValue
     }
 
-    /// The system page and tools arrange themselves in the island or have no extra options card.
+    /// Tools arrange themselves in the island and have no extra options card.
     func hasOptions(_ module: NotchModule) -> Bool {
-        ![.system, .hub].contains(module)
+        module != .hub
     }
 
 

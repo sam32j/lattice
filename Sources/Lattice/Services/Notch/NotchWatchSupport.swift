@@ -407,9 +407,18 @@ enum NotchWatchSupport {
         return true
     }
 
-    static func signature(text: String, fingerprint: [UInt8]?) -> String? {
+    static func signature(text: String, fingerprint: [UInt8]?, changeFingerprint: [UInt8]? = nil) -> String? {
         let normalized = normalized(text)
         if !normalized.isEmpty { return normalized }
+        if let fingerprint, let changeFingerprint {
+            return dualImagePrefix
+                + fingerprint.map(String.init).joined(separator: ".")
+                + "|"
+                + changeFingerprint.map(String.init).joined(separator: ".")
+        }
+        if let changeFingerprint {
+            return fineImagePrefix + changeFingerprint.map(String.init).joined(separator: ".")
+        }
         return fingerprint.map { imagePrefix + $0.map(String.init).joined(separator: ".") }
     }
 
@@ -418,14 +427,28 @@ enum NotchWatchSupport {
     static func sameSignature(_ lhs: String?, _ rhs: String?) -> Bool {
         guard let lhs, let rhs else { return false }
         if lhs == rhs { return true }
-        guard lhs.hasPrefix(imagePrefix), rhs.hasPrefix(imagePrefix) else { return false }
-        func cells(_ signature: String) -> [UInt8] {
-            signature.dropFirst(imagePrefix.count).split(separator: ".").compactMap { UInt8($0) }
+        func cells(_ raw: Substring) -> [UInt8] {
+            raw.split(separator: ".").compactMap { UInt8($0) }
         }
-        return sameFingerprint(cells(lhs), cells(rhs))
+        if lhs.hasPrefix(dualImagePrefix), rhs.hasPrefix(dualImagePrefix) {
+            let leftParts = lhs.dropFirst(dualImagePrefix.count).split(separator: "|", maxSplits: 1)
+            let rightParts = rhs.dropFirst(dualImagePrefix.count).split(separator: "|", maxSplits: 1)
+            guard leftParts.count == 2, rightParts.count == 2 else { return false }
+            return sameFingerprint(cells(leftParts[0]), cells(rightParts[0]))
+                && sameChangeFingerprint(cells(leftParts[1]), cells(rightParts[1]))
+        }
+        if lhs.hasPrefix(fineImagePrefix), rhs.hasPrefix(fineImagePrefix) {
+            return sameChangeFingerprint(cells(lhs.dropFirst(fineImagePrefix.count)),
+                                         cells(rhs.dropFirst(fineImagePrefix.count)))
+        }
+        guard lhs.hasPrefix(imagePrefix), rhs.hasPrefix(imagePrefix) else { return false }
+        return sameFingerprint(cells(lhs.dropFirst(imagePrefix.count)),
+                               cells(rhs.dropFirst(imagePrefix.count)))
     }
 
     private static let imagePrefix = "image:"
+    private static let fineImagePrefix = "image64:"
+    private static let dualImagePrefix = "image2:"
 
     /// The area as an image of its own: a crop keeps the whole window's
     /// pixels alive, and a large window's are many megabytes.

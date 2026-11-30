@@ -79,17 +79,17 @@ enum LatticeHubItem: String, PanelOrderItem, Identifiable {
             switch language {
             case .enUS: return "Window Snapping"
             case .ptBR: return "Ajuste de janelas"
-            case .tr: return "Pencere hizalama"
+            case .tr: return "Pencere yapıştırma"
             case .ru: return "Привязка окон"
             case .es: return "Ajuste de ventanas"
             case .sk: return "Prichytávanie okien"
             case .de: return "Fenster-Snapping"
-            case .fr: return "Alignement des fenêtres"
-            case .it: return "Allineamento finestre"
+            case .fr: return "Ancrage des fenêtres"
+            case .it: return "Aggancio finestre"
             case .ja: return "ウインドウスナップ"
             case .ko: return "윈도우 스냅"
-            case .zhHans: return "窗口贴边"
-            case .zhTW, .zhHK: return "視窗靠齊"
+            case .zhHans: return "窗口吸附"
+            case .zhTW, .zhHK: return "視窗吸附"
             case .uk: return "Прив’язування вікон"
             }
         case .media: return s.mediaName

@@ -96,10 +96,10 @@ extension WindowMaximizerExclusionStrings {
     )
 
     static let ja = WindowMaximizerExclusionStrings(
-        listTitle: "これらのAppではフルスクリーンを維持",
-        addButton: "Appを追加…",
+        listTitle: "これらのアプリではフルスクリーンを維持",
+        addButton: "アプリを追加…",
         removeButton: "削除",
-        caption: "これらのAppでは緑のボタンがmacOS標準の動作のままになり、ゲーム、エミュレータ、ビデオプレーヤーでもフルスクリーンを使えます。"
+        caption: "これらのアプリでは緑のボタンがmacOS標準の動作のままになり、ゲーム、エミュレータ、ビデオプレーヤーでもフルスクリーンを使えます。"
     )
 
     static let ko = WindowMaximizerExclusionStrings(
@@ -116,23 +116,23 @@ extension WindowMaximizerExclusionStrings {
     )
 
     static let zhHans = WindowMaximizerExclusionStrings(
-        listTitle: "在这些 App 中保留全屏",
-        addButton: "添加 App…",
+        listTitle: "在这些应用中保留全屏",
+        addButton: "添加应用…",
         removeButton: "移除",
-        caption: "在这些 App 中，绿色按钮保留 macOS 的原有行为，游戏、模拟器和视频播放器仍可进入全屏。"
+        caption: "在这些应用中，绿色按钮保留 macOS 的原有行为，游戏、模拟器和视频播放器仍可进入全屏。"
     )
 
     static let zhTW = WindowMaximizerExclusionStrings(
-        listTitle: "在這些 App 中保留全螢幕",
-        addButton: "加入 App…",
+        listTitle: "在這些應用程式中保留全螢幕",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "在這些 App 中，綠色按鈕會保留 macOS 原本的行為，遊戲、模擬器和影片播放器仍可進入全螢幕。"
+        caption: "在這些應用程式中，綠色按鈕會保留 macOS 原本的行為，遊戲、模擬器和影片播放器仍可進入全螢幕。"
     )
 
     static let zhHK = WindowMaximizerExclusionStrings(
-        listTitle: "在這些 App 中保留全螢幕",
-        addButton: "加入 App…",
+        listTitle: "在這些應用程式中保留全螢幕",
+        addButton: "加入應用程式…",
         removeButton: "移除",
-        caption: "在這些 App 中，綠色按鈕會保留 macOS 原本的行為，遊戲、模擬器和影片播放器仍然可以進入全螢幕。"
+        caption: "在這些應用程式中，綠色按鈕會保留 macOS 原本的行為，遊戲、模擬器和影片播放器仍然可以進入全螢幕。"
     )
 }

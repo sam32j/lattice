@@ -15,8 +15,6 @@ struct NotchIslandPreview: View {
     private let glass = LiquidGlassSupport.isSupported
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var monitoring = false
-    @State private var systemHeight = NotchSystemView.contentHeight(for: SystemMonitor.shared.snapshot)
     @State private var windowVisible = false
     private var editor: NotchEditorStrings { FeatureStrings.notchEditor(l10n.language) }
     private static let captionHeight: CGFloat = 28
@@ -37,15 +35,6 @@ struct NotchIslandPreview: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(editor.preview)
             .accessibilityValue(module.title(l10n.language) + (hidden ? ", " + editor.hiddenInIsland : ""))
-            .onAppear { monitor(windowVisible && module == .system) }
-            .onChange(of: module) { _, value in monitor(windowVisible && value == .system) }
-            .onChange(of: windowVisible) { _, visible in monitor(visible && module == .system) }
-            .onReceive(SystemMonitor.shared.$snapshot
-                .compactMap { snapshot in
-                    module == .system ? NotchSystemView.contentHeight(for: snapshot) : nil
-                }
-                .removeDuplicates()) { systemHeight = $0 }
-            .onDisappear { monitor(false) }
     }
 
     private var previewSurface: some View {
@@ -58,7 +47,7 @@ struct NotchIslandPreview: View {
 
     private func stage(in stageSize: CGSize) -> some View {
         let geometry = notch.previewGeometry(for: module)
-        let size = notch.previewSize(for: module, systemHeight: systemHeight)
+        let size = notch.previewSize(for: module)
         let scale = Self.scale(in: stageSize)
         return ZStack(alignment: .top) {
             Rectangle()
@@ -82,18 +71,6 @@ struct NotchIslandPreview: View {
             .padding(.bottom, 8)
     }
 
-    /// The system page reads live metrics, which sample only while a surface
-    /// shows them; the preview counts as one, like the menu panel.
-    private func monitor(_ wanted: Bool) {
-        guard wanted != monitoring else { return }
-        monitoring = wanted
-        if wanted {
-            systemHeight = NotchSystemView.contentHeight(for: SystemMonitor.shared.snapshot)
-            SystemMonitor.shared.panelDidAppear()
-        } else {
-            SystemMonitor.shared.panelDidDisappear()
-        }
-    }
 
     private var glassSurface: Bool {
 #if compiler(>=6.2)
@@ -171,7 +148,6 @@ struct NotchPagePreview: View {
         case .captures:
             RecentCapturesView(onClose: nil, notchSize: size).notchBand(trailing: { NotchClearCapturesButton() })
         case .files: NotchFilesView(service: notch)
-        case .system: NotchSystemView { _ in }
         case .hub: LatticeHubView(notchSize: size)
         case .scratchpad: NotchScratchpadStill()
         case .agents:

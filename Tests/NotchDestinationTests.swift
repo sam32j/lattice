@@ -115,7 +115,6 @@ enum NotchDestinationContract {
         var customBackAction: (() -> Bool)?
         var modules: [NotchModule] = []
         var selected = NotchModule.controls
-        var selectedMetric: MetricDetailKind?
         var expanded = false
         var showsKeyboardFocus = false
         var showingSections = false
@@ -145,7 +144,7 @@ enum NotchDestinationContract {
         var captureClose: (() -> Void)?
         func mutatePresentation(transitionContent: NotchContentTransition, _ change: () -> Void) { change() }
         func installEventMonitors() {}
-        func syncVisibleConsumers() { requestedDetail = selectedMetric }
+        func syncVisibleConsumers() {}
         func provideHapticFeedback() {}
         let hotkey = Hotkey()
         var shortcutFailureWrites = 0
@@ -218,37 +217,7 @@ enum NotchDestinationContract {
         }
         defaults.set(NotchIdleContent.music.rawValue, forKey: DefaultsKey.notchIdleContent)
         defaults.set(true, forKey: DefaultsKey.notchShowPlayingMusic)
-        let families: [(MetricDetailKind, AppFeature)] = [
-            (.cpu, .monitorCPU), (.gpu, .monitorGPU), (.memory, .monitorMemory),
-            (.network, .monitorNetwork), (.disk, .monitorDisk),
-            (.battery, .monitorPower), (.power, .monitorPower), (.fan, .fanControl),
-            (.connectedDevices, .connectedDevices),
-        ]
-        for (metric, feature) in families {
-            let service = Service()
-            service.open(.system, pinned: true, metric: metric)
-            suite.expect(service.selectedMetric == metric, "an available metric opens its own detail")
-            defaults.set(false, forKey: feature.availabilityKey)
-            service.syncWithPreferences()
-            suite.expect(service.selectedMetric == nil && service.requestedDetail == nil,
-                   "removing the selected metric clears its detail even when other system families remain")
-            service.open(.system, metric: metric, sections: true)
-            service.open(.system, metric: metric)
-            suite.expect(service.selectedMetric == nil,
-                   "a retained gallery argument cannot restore a metric removed from the hub")
-            defaults.set(true, forKey: feature.availabilityKey)
-        }
         let service = Service()
-        service.open(.system, metric: .cpu)
-        for (_, feature) in families { defaults.set(false, forKey: feature.availabilityKey) }
-        service.syncWithPreferences()
-        suite.expect(!service.modules.contains(.system) && service.selected == .controls
-               && service.selectedMetric == nil && service.requestedDetail == nil,
-               "removing the last system family selects an available module without keeping its old detail")
-        defaults.set(true, forKey: AppFeature.fanControl.availabilityKey)
-        service.open(.system, metric: .fan)
-        suite.expect(service.modules.contains(.system) && service.selectedMetric == .fan,
-               "a separately installed fan feature exposes System and retains its direct detail")
 
         LatticeHubService.shared = LatticeHubContract.Launcher()
         let launcher = LatticeHubService.shared
@@ -296,54 +265,6 @@ enum NotchDestinationContract {
 
     /// Escape steps back through what the island shows, then closes it.
     private static func stepBackContracts(_ suite: TestSuite) {
-        let metric = Service()
-        metric.open(.system)
-        metric.open(.system, metric: .cpu)
-        metric.stepBack()
-        suite.expect(metric.expanded && metric.selected == .system && metric.selectedMetric == nil,
-                     "Escape steps back from a detail opened on its page, as the Back button does")
-        metric.stepBack()
-        suite.expect(!metric.expanded, "Escape closes the island once nothing lies behind the page")
-
-        let direct = Service()
-        direct.open(.system, metric: .cpu)
-        let detail = direct.selectedMetric == .cpu
-        direct.stepBack()
-        suite.expect(detail && !direct.expanded,
-                     "a detail the island opened on closes on Escape")
-
-        let menuBar = Service()
-        menuBar.open(.music)
-        menuBar.showMetric(.cpu, toggle: true)
-        let menuDetail = menuBar.selectedMetric == .cpu
-        menuBar.stepBack()
-        suite.expect(menuDetail && !menuBar.expanded,
-                     "a metric opened from the menu bar over an open island closes on Escape")
-        let tile = Service()
-        tile.open(.system)
-        tile.showMetric(.cpu)
-        tile.stepBack()
-        suite.expect(tile.expanded && tile.selected == .system && tile.selectedMetric == nil,
-                     "a metric opened from its tile inside the island steps back to the page")
-
-        let switched = Service()
-        switched.open(.system, metric: .cpu)
-        switched.open(.system, metric: .memory)
-        let switchedDetail = switched.selectedMetric == .memory && !switched.showingSections
-        switched.stepBack()
-        suite.expect(switchedDetail && !switched.expanded,
-                     "switching details keeps a direct detail closing on Escape")
-
-        let reopened = Service()
-        reopened.open(.system)
-        reopened.open(.system, metric: .cpu)
-        // Capture controls close the island without clearing its detail.
-        reopened.expanded = false
-        reopened.open(.system, metric: .cpu)
-        let reopenedDetail = reopened.expanded && reopened.selectedMetric == .cpu
-        reopened.stepBack()
-        suite.expect(reopenedDetail && !reopened.expanded, "a detail the island reopens on has nothing behind it")
-
         var closes: [NotchModule] = []
         let layered = Service()
         layered.open(.music)
@@ -354,21 +275,12 @@ enum NotchDestinationContract {
         layered.stepBack()
         suite.expect(!layered.expanded && closes == [.music], "only the visible page's layer answers Escape")
 
-        let covered = Service()
-        covered.open(.system)
-        covered.setPageLayer(.system) { closes.append(.system) }
-        covered.open(.system, metric: .cpu)
-        covered.stepBack()
-        suite.expect(covered.selectedMetric == nil && closes == [.music],
-                     "a detail steps back before a layer of the page it covers")
-
         for blocker in ["drag"] {
             let held = Service()
-            held.open(.system)
-            held.open(.system, metric: .cpu)
+            held.open(.music)
             held.heldDrag = true
             held.stepBack()
-            suite.expect(held.expanded && held.selectedMetric == .cpu,
+            suite.expect(held.expanded,
                          "Escape leaves the island as it is during a \(blocker), like closing does")
         }
     }

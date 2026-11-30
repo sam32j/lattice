@@ -118,6 +118,7 @@ struct MetricDetailView: View {
     @AppStorage(DefaultsKey.monitorInterval) private var monitorInterval = 2
     let kind: MetricDetailKind
 
+    private var detailStrings: SystemMonitorDetailStrings { SystemMonitorDetailStrings.localized(l10n.language) }
     private let presentation: Presentation
     private var fitsIsland: Bool { presentation == .island }
     private var showsHeroTitle: Bool { SystemWidgetLayout.showsHeroTitle(kind) }
@@ -364,7 +365,7 @@ struct MetricDetailView: View {
                 ForEach(Array(devices.enumerated()), id: \.element.id) { index, disk in
                     let isSelected = navigation.selectedDiskIndex == index
                     HStack(spacing: 6) {
-                        Text(disk.name.isEmpty ? (disk.isInternal ? "Macintosh HD" : "Disk") : disk.name)
+                        Text(disk.name.isEmpty ? (disk.isInternal ? "Macintosh HD" : detailStrings.diskFallback) : disk.name)
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
                         if disk.canEject {
@@ -375,7 +376,7 @@ struct MetricDetailView: View {
                                     .font(.system(size: 10, weight: .medium))
                             }
                             .buttonStyle(.plain)
-                            .help("Eject")
+                            .help(detailStrings.eject)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -424,7 +425,7 @@ struct MetricDetailView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 if showsHeroTitle {
-                    Text(isWidgetEnergy ? (isDesktopEnergy ? "Energy" : l10n.s.batteryLabel) : kind.title(l10n.s))
+                    Text(isWidgetEnergy ? (isDesktopEnergy ? detailStrings.energy : l10n.s.batteryLabel) : kind.title(l10n.s))
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(1)
                 }
@@ -515,7 +516,7 @@ struct MetricDetailView: View {
                         Circle()
                             .fill(Color(red: 0.37, green: 0.66, blue: 1.0))
                             .frame(width: 6, height: 6)
-                        Text("Read \(MetricFormat.bytesPerSec(activity.read))")
+                        Text(String(format: detailStrings.readFormat, MetricFormat.bytesPerSec(activity.read)))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(colorScheme == .dark ? Color(red: 0.63, green: 0.63, blue: 0.66) : Color.secondary)
                     }
@@ -523,12 +524,12 @@ struct MetricDetailView: View {
                         Circle()
                             .fill(Color(red: 0.19, green: 0.82, blue: 0.35))
                             .frame(width: 6, height: 6)
-                        Text("Write \(MetricFormat.bytesPerSec(activity.write))")
+                        Text(String(format: detailStrings.writeFormat, MetricFormat.bytesPerSec(activity.write)))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(colorScheme == .dark ? Color(red: 0.63, green: 0.63, blue: 0.66) : Color.secondary)
                     }
                     Spacer()
-                    Text("now")
+                    Text(detailStrings.now)
                         .font(.system(size: 11))
                         .foregroundStyle(colorScheme == .dark ? Color(red: 0.44, green: 0.44, blue: 0.47) : Color.secondary)
                 }
@@ -537,7 +538,7 @@ struct MetricDetailView: View {
                 HStack {
                     Text(graphUnit)
                     Spacer()
-                    Text("now")
+                    Text(detailStrings.now)
                 }
                 .font(.system(size: 11))
                 .foregroundStyle(Color(red: 0.44, green: 0.44, blue: 0.47))
@@ -715,7 +716,7 @@ struct MetricDetailView: View {
                             if fitsIsland { NotchService.shared.refreshPresentation() }
                         }
                     } label: {
-                        Text(navigation.showMoreProcesses ? "Show less" : "Show more")
+                        Text(navigation.showMoreProcesses ? detailStrings.showLess : detailStrings.showMore)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(colorScheme == .dark ? Color.white : Color.accentColor)
                     }
@@ -796,7 +797,7 @@ private struct ProcessRowSkeleton: View {
                 HStack(spacing: 8) {
                     Image(systemName: "powermeter")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("Speed test")
+                    Text(detailStrings.speedTest)
                         .font(.system(size: 13, weight: .semibold))
                 }
                 .foregroundStyle(colorScheme == .dark ? Color(white: 0.95) : Color.primary)
@@ -806,7 +807,7 @@ private struct ProcessRowSkeleton: View {
                         .font(.system(size: 12, weight: .regular))
                         .foregroundStyle(colorScheme == .dark ? Color(red: 0.63, green: 0.63, blue: 0.66) : Color.secondary)
                 } else {
-                    Text("Run")
+                    Text(detailStrings.run)
                         .font(.system(size: 12, weight: .regular))
                         .foregroundStyle(colorScheme == .dark ? Color(red: 0.63, green: 0.63, blue: 0.66) : Color.secondary)
                 }
@@ -878,11 +879,11 @@ private struct ProcessRowSkeleton: View {
 
             // Stats row (Latency, Download, Upload)
             HStack {
-                speedStatBlock(title: "Latency", value: speed.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "—", isActive: speed.phase == .latency)
+                speedStatBlock(title: detailStrings.latency, value: speed.latencyMs.map { "\(Int($0.rounded())) ms" } ?? "—", isActive: speed.phase == .latency)
                 Spacer()
-                speedStatBlock(title: "Download", value: speed.downloadMbps.map { "\(Int($0.rounded())) Mbps" } ?? "—", isActive: speed.phase == .download)
+                speedStatBlock(title: detailStrings.download, value: speed.downloadMbps.map { "\(Int($0.rounded())) Mbps" } ?? "—", isActive: speed.phase == .download)
                 Spacer()
-                speedStatBlock(title: "Upload", value: speed.uploadMbps.map { "\(Int($0.rounded())) Mbps" } ?? "—", isActive: speed.phase == .upload)
+                speedStatBlock(title: detailStrings.upload, value: speed.uploadMbps.map { "\(Int($0.rounded())) Mbps" } ?? "—", isActive: speed.phase == .upload)
             }
             .padding(.horizontal, 4)
             .frame(height: SystemWidgetLayout.factRowHeight)
@@ -897,7 +898,7 @@ private struct ProcessRowSkeleton: View {
                             if fitsIsland { NotchService.shared.refreshPresentation() }
                         }
                     } label: {
-                        Text("Cancel")
+                        Text(detailStrings.cancel)
                             .font(.system(size: 13, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
@@ -908,7 +909,7 @@ private struct ProcessRowSkeleton: View {
                     Button {
                         speed.start()
                     } label: {
-                        Text("Run again")
+                        Text(detailStrings.runAgain)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(colorScheme == .dark ? .black : .white)
                             .frame(maxWidth: .infinity)
@@ -926,17 +927,17 @@ private struct ProcessRowSkeleton: View {
     private var speedStatusText: String {
         switch speed.phase {
         case .idle:
-            return "Ready to test"
+            return detailStrings.readyToTest
         case .latency:
-            return "Finding the fastest server…"
+            return detailStrings.findingServer
         case .download:
-            return "Testing download"
+            return detailStrings.testingDownload
         case .upload:
-            return "Testing upload"
+            return detailStrings.testingUpload
         case .done:
-            return "Test complete"
+            return detailStrings.testComplete
         case .failed(let msg):
-            return msg.isEmpty ? "Speed test failed" : msg
+            return msg.isEmpty ? detailStrings.speedTestFailed : msg
         }
     }
 
@@ -990,7 +991,7 @@ private struct ProcessRowSkeleton: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text("More details")
+                        Text(detailStrings.moreDetails)
                             .font(.system(size: 12, weight: .medium))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .bold))
@@ -1038,39 +1039,40 @@ private struct ProcessRowSkeleton: View {
         let snapshot = monitor.snapshot
         if isWidgetEnergy {
             return SystemWidgetDetailContent.energyFacts(power: snapshot.power, hasBattery: !isDesktopEnergy,
-                                                         temperature: snapshot.batteryTemperature.map(formatTemperature))
+                                                         temperature: snapshot.batteryTemperature.map(formatTemperature),
+                                                         language: l10n.language)
         }
         switch kind {
         case .cpu:
             return [
-                ("CPU temp", snapshot.cpuTemperature.map(formatTemperature) ?? "-", nil, nil),
-                ("Performance", coreUsage("Performance"), nil, nil),
-                ("Efficiency", coreUsage("Efficiency"), nil, nil)
+                (detailStrings.cpuTemp, snapshot.cpuTemperature.map(formatTemperature) ?? "-", nil, nil),
+                (detailStrings.performanceCores, coreUsage("Performance"), nil, nil),
+                (detailStrings.efficiencyCores, coreUsage("Efficiency"), nil, nil)
             ]
         case .gpu:
             return [
-                ("GPU temp", snapshot.gpuTemperature.map(formatTemperature) ?? "-", nil, nil),
-                ("GPU power", snapshot.gpuWatts.map(MetricFormat.watts) ?? "-", nil, nil),
-                ("Frequency", snapshot.gpuFrequencyMHz.map { "\(Int($0.rounded())) MHz" } ?? "-", nil, nil)
+                (detailStrings.gpuTemp, snapshot.gpuTemperature.map(formatTemperature) ?? "-", nil, nil),
+                (detailStrings.gpuPower, snapshot.gpuWatts.map(MetricFormat.watts) ?? "-", nil, nil),
+                (detailStrings.frequency, snapshot.gpuFrequencyMHz.map { "\(Int($0.rounded())) MHz" } ?? "-", nil, nil)
             ]
         case .memory:
             return [
-                ("App memory", snapshot.memoryAppUsed.map(formatMemory) ?? "-", nil, nil),
-                ("Wired", snapshot.memoryWired.map(formatMemory) ?? "-", nil, nil),
-                ("Compressed", snapshot.memoryCompressed.map(formatMemory) ?? "-", nil, nil),
-                ("Swap", snapshot.memorySwapUsed.map(formatMemory) ?? "-", nil, nil)
+                (detailStrings.appMemory, snapshot.memoryAppUsed.map(formatMemory) ?? "-", nil, nil),
+                (detailStrings.wired, snapshot.memoryWired.map(formatMemory) ?? "-", nil, nil),
+                (detailStrings.compressed, snapshot.memoryCompressed.map(formatMemory) ?? "-", nil, nil),
+                (detailStrings.swap, snapshot.memorySwapUsed.map(formatMemory) ?? "-", nil, nil)
             ]
         case .battery:
             let power = snapshot.power
             return [
-                ("Charger", power?.externalConnected == true ? (power?.adapterWatts.map(MetricFormat.watts) ?? "Connected") : "None", nil, nil),
-                ("Battery", power?.batteryWatts.map(MetricFormat.watts) ?? batteryFlowText(power), nil, nil),
-                ("System", power?.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil)
+                (detailStrings.charger, power?.externalConnected == true ? (power?.adapterWatts.map(MetricFormat.watts) ?? detailStrings.connected) : detailStrings.none, nil, nil),
+                (detailStrings.battery, power?.batteryWatts.map(MetricFormat.watts) ?? batteryFlowText(power), nil, nil),
+                (detailStrings.system, power?.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil)
             ]
         case .network:
             var list: [(String, String, String?, String?)] = []
             let pub = addressService.publicIP ?? (addressService.isLoadingPublicIP ? "…" : "—")
-            list.append(("Public IP", pub, nil, addressService.publicIP))
+            list.append((detailStrings.publicIP, pub, nil, addressService.publicIP))
 
             let addrs = NetworkAddressService.readLocalAddresses()
             let ifaceName: String
@@ -1084,36 +1086,36 @@ private struct ProcessRowSkeleton: View {
                 ifaceName = "Wi-Fi"
             }
             let suffix = "." + (fullLocalIP.components(separatedBy: ".").last ?? fullLocalIP)
-            list.append(("Local IP (\(ifaceName))", suffix, nil, fullLocalIP))
+            list.append((String(format: detailStrings.localIPFormat, ifaceName), suffix, nil, fullLocalIP))
             return list
         case .disk:
             var list: [(String, String, String?, String?)] = []
             let isAPFS = currentDisk?.fileSystem?.localizedCaseInsensitiveContains("apfs") == true
             if isAPFS, let purgeable = currentDisk?.purgeableBytes {
-                list.append(("Purgeable", MetricFormat.diskBytes(purgeable), nil, nil))
+                list.append((detailStrings.purgeable, MetricFormat.diskBytes(purgeable), nil, nil))
             }
             if let smart = currentDisk?.smart {
                 if let cycles = smart.powerCycles {
-                    list.append(("Disk cycle count", cycles.formatted(), nil, nil))
+                    list.append((detailStrings.diskCycleCount, cycles.formatted(), nil, nil))
                 }
                 if let hours = smart.powerOnHours {
-                    list.append(("Power-on hours", hours.formatted() + " h", nil, nil))
+                    list.append((detailStrings.powerOnHours, hours.formatted() + " h", nil, nil))
                 }
             }
             return list
         case .power:
             return [
-                ("System", snapshot.power?.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil),
-                ("Adapter", adapterText(snapshot.power), nil, nil),
-                ("Battery", batteryFlowText(snapshot.power), nil, nil)
+                (detailStrings.system, snapshot.power?.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil),
+                (detailStrings.adapter, adapterText(snapshot.power), nil, nil),
+                (detailStrings.battery, batteryFlowText(snapshot.power), nil, nil)
             ]
         case .fan:
             return snapshot.fanSpeeds.enumerated().map { index, rpm in
-                ("Fan \(index + 1)", "\(Int(rpm.rounded())) RPM", nil, nil)
+                (String(format: detailStrings.fanIndexFormat, index + 1), "\(Int(rpm.rounded())) RPM", nil, nil)
             }
         case .connectedDevices:
             return snapshot.connectedDevices.prefix(3).map { device in
-                (device.name.isEmpty ? "Device" : device.name, device.vendorName ?? "USB", nil, nil)
+                (device.name.isEmpty ? detailStrings.deviceFallback : device.name, device.vendorName ?? "USB", nil, nil)
             }
         }
     }
@@ -1121,7 +1123,8 @@ private struct ProcessRowSkeleton: View {
     private var moreDetails: [(String, String)] {
         let snapshot = monitor.snapshot
         return SystemWidgetDetailContent.detailRows(for: kind, snapshot: snapshot, disk: currentDisk,
-                                                    formatTemperature: formatTemperature)
+                                                    formatTemperature: formatTemperature,
+                                                    language: l10n.language)
     }
 
     private var heroPrimaryValue: String {
@@ -1162,26 +1165,26 @@ private struct ProcessRowSkeleton: View {
     private var heroSubtitle: String {
         let snapshot = monitor.snapshot
         if isWidgetEnergy {
-            return isDesktopEnergy ? "Plugged in" : SystemWidgetDetailContent.batterySubtitle(snapshot.power)
+            return isDesktopEnergy ? detailStrings.pluggedIn : SystemWidgetDetailContent.batterySubtitle(snapshot.power, language: l10n.language)
         }
         switch kind {
         case .cpu:
             let model = SystemWidgetHardware.cpuModel ?? l10n.s.cpuLabel
-            return "\(model) • \(SystemWidgetHardware.cpuCoreCount) cores"
+            return String(format: detailStrings.coresFormat, model, SystemWidgetHardware.cpuCoreCount)
         case .gpu:
             let hardware = SystemWidgetHardware.gpu
             let model = hardware.model ?? l10n.s.gpuLabel
-            return hardware.coreCount.map { "\(model) • \($0) cores" } ?? model
+            return hardware.coreCount.map { String(format: detailStrings.coresFormat, model, $0) } ?? model
         case .memory:
             let used = snapshot.memoryUsed ?? 0
             let total = snapshot.memoryTotal ?? 0
-            return "\(formatMemory(used)) of \(formatMemory(total))"
+            return String(format: detailStrings.memoryOfFormat, formatMemory(used), formatMemory(total))
         case .network:
             let up = snapshot.netUpBytesPerSec ?? 0
-            return "KB/s · ↑ \(MetricFormat.networkRateCompact(up)) · Active"
+            return String(format: detailStrings.networkActiveFormat, MetricFormat.networkRateCompact(up))
         case .disk:
             guard let disk = currentDisk else { return l10n.s.diskNoDisks }
-            let capacity = "\(MetricFormat.diskBytes(disk.freeBytes)) free of \(MetricFormat.diskBytes(disk.totalBytes))"
+            let capacity = String(format: detailStrings.diskFreeOfFormat, MetricFormat.diskBytes(disk.freeBytes), MetricFormat.diskBytes(disk.totalBytes))
             if let fs = disk.fileSystem, !fs.isEmpty {
                 return "\(capacity) · \(fs)"
             }
@@ -1194,11 +1197,11 @@ private struct ProcessRowSkeleton: View {
             let mins = power.timeRemainingSeconds.map { max(1, Int(round($0 / 60))) }
                 ?? (power.isCharging ? max(1, Int(round((1.0 - charge) * 90))) : max(1, Int(round(charge * 140))))
             if power.isCharging {
-                return "Charging · \(mins) min to full"
+                return String(format: detailStrings.chargingMinToFullFormat, mins)
             } else if power.externalConnected {
-                return (power.chargePercent ?? 0) >= 100 ? "Connected · Fully Charged" : "Connected · Not Charging"
+                return (power.chargePercent ?? 0) >= 100 ? detailStrings.connectedFullyCharged : detailStrings.connectedNotCharging
             } else {
-                return "On battery · \(mins) min left"
+                return String(format: detailStrings.onBatteryMinLeftFormat, mins)
             }
         case .power:
             return powerSubtitle(snapshot.power)
@@ -1214,58 +1217,58 @@ private struct ProcessRowSkeleton: View {
         guard !isWidgetEnergy, kind == .battery, let power = monitor.snapshot.power, power.hasBattery else { return nil }
         var lines: [String] = []
         if let health = power.healthPercent {
-            lines.append("Health \(Int(health.rounded()))%")
+            lines.append(String(format: detailStrings.healthFormat, Int(health.rounded())))
         }
         if let cycles = power.cycleCount {
-            lines.append("\(cycles) cycles")
+            lines.append(String(format: detailStrings.cyclesFormat, cycles.formatted()))
         }
         return lines.isEmpty ? nil : lines
     }
 
     private var graphUnit: String {
-        if isWidgetEnergy { return isDesktopEnergy ? "Power draw, last hour" : "Last hour" }
+        if isWidgetEnergy { return isDesktopEnergy ? detailStrings.powerDrawLastHour : detailStrings.lastHour }
         switch kind {
         case .cpu, .gpu:
-            return "Last \(UsageMetricHistory.windowSeconds) s"
+            return String(format: detailStrings.lastSecondsFormat, UsageMetricHistory.windowSeconds)
         case .memory:
-            return "Last 60 s"
+            return detailStrings.last60s
         case .battery:
-            return "Last hour"
+            return detailStrings.lastHour
         case .network:
             let down = monitor.snapshot.netDownHistory
             let up = monitor.snapshot.netUpHistory
             let peak = max(down.max() ?? 0, up.max() ?? 0, 1024)
-            return "\(MetricFormat.networkRateCompact(peak)) scale"
+            return String(format: detailStrings.scaleFormat, MetricFormat.networkRateCompact(peak))
         case .disk:
-            return "Read / write"
+            return detailStrings.readWrite
         case .power:
             let peak = monitor.snapshot.systemPowerHistory.max() ?? 0
-            return "\(MetricFormat.watts(peak)) scale"
+            return String(format: detailStrings.scaleFormat, MetricFormat.watts(peak))
         case .fan, .connectedDevices:
             return ""
         }
     }
 
     private var emptyProcessText: String {
-        if isWidgetEnergy { return "No app CPU power readings" }
+        if isWidgetEnergy { return detailStrings.noAppCPUPower }
         switch kind {
         case .power, .battery: return l10n.s.energyAppsIdle
         case .network: return l10n.s.networkAppsIdle
-        case .disk: return "No disk activity"
-        default: return "No apps to show"
+        case .disk: return detailStrings.noDiskActivity
+        default: return detailStrings.noAppsToShow
         }
     }
 
     private var processCardHeaderTitle: String {
-        if isWidgetEnergy { return "CPU power by app" }
+        if isWidgetEnergy { return detailStrings.cpuPowerByApp }
         switch kind {
-        case .cpu: return "Using CPU"
-        case .gpu: return "Using GPU"
-        case .memory: return "Using memory"
-        case .battery, .power: return "Using energy"
-        case .network: return "Using network"
-        case .disk: return "Using disk"
-        case .fan, .connectedDevices: return "Processes"
+        case .cpu: return detailStrings.usingCPU
+        case .gpu: return detailStrings.usingGPU
+        case .memory: return detailStrings.usingMemory
+        case .battery, .power: return detailStrings.usingEnergy
+        case .network: return detailStrings.usingNetwork
+        case .disk: return detailStrings.usingDisk
+        case .fan, .connectedDevices: return detailStrings.processes
         }
     }
 
@@ -1441,6 +1444,6 @@ private struct CopyButton: View {
                 .foregroundColor(copied ? Color(red: 0.19, green: 0.82, blue: 0.35) : Color(red: 0.54, green: 0.54, blue: 0.58))
         }
         .buttonStyle(.plain)
-        .help(copied ? "Copied" : "Copy")
+        .help(copied ? SystemMonitorDetailStrings.localized(L10n.shared.language).copied : SystemMonitorDetailStrings.localized(L10n.shared.language).copy)
     }
 }

@@ -45,15 +45,15 @@ struct SettingsAppListDescriptions {
         case .uk: return Self(maximizeWindows: "Програми з цього списку й надалі відкриватимуться в повноекранному просторі.",
             autoQuit: "Програми з цього списку не завершуватимуться автоматично.",
             dockPreview: "Для програм із цього списку не відображатиметься перегляд у Dock.")
-        case .zhHans: return Self(maximizeWindows: "此列表中的 App 仍会在全屏空间中打开。",
-            autoQuit: "此列表中的 App 不会自动退出。",
-            dockPreview: "此列表中的 App 不会显示程序坞预览。")
-        case .zhTW: return Self(maximizeWindows: "此列表中的 App 仍會在全螢幕空間中開啟。",
-            autoQuit: "此列表中的 App 不會自動結束。",
-            dockPreview: "此列表中的 App 不會顯示 Dock 預覽。")
-        case .zhHK: return Self(maximizeWindows: "此列表中的 App 仍會在全螢幕空間中開啟。",
-            autoQuit: "此列表中的 App 不會自動結束。",
-            dockPreview: "此列表中的 App 不會顯示 Dock 預覽。")
+        case .zhHans: return Self(maximizeWindows: "此列表中的应用仍会在全屏空间中打开。",
+            autoQuit: "此列表中的应用不会自动退出。",
+            dockPreview: "此列表中的应用不会显示程序坞预览。")
+        case .zhTW: return Self(maximizeWindows: "此列表中的應用程式仍會在全螢幕空間中開啟。",
+            autoQuit: "此列表中的應用程式不會自動結束。",
+            dockPreview: "此列表中的應用程式不會顯示 Dock 預覽。")
+        case .zhHK: return Self(maximizeWindows: "此列表中的應用程式仍會在全螢幕空間中開啟。",
+            autoQuit: "此列表中的應用程式不會自動結束。",
+            dockPreview: "此列表中的應用程式不會顯示 Dock 預覽。")
         }
     }
 }

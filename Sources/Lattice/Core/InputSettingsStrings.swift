@@ -50,10 +50,10 @@ enum InputSettingsStrings {
         case .de: return "Diese Apps nicht fokussieren"
         case .fr: return "Ne pas activer ces apps"
         case .it: return "Non attivare queste app"
-        case .ja: return "これらのAppにはフォーカスしない"
+        case .ja: return "これらのアプリにはフォーカスしない"
         case .ko: return "이 앱들에는 포커스하지 않기"
-        case .zhHans: return "不聚焦这些 App"
-        case .zhTW, .zhHK: return "不聚焦這些 App"
+        case .zhHans: return "不聚焦这些应用"
+        case .zhTW, .zhHK: return "不聚焦這些應用程式"
         case .uk: return "Не фокусувати ці програми"
         }
     }
@@ -153,20 +153,20 @@ enum InputSettingsStrings {
                                clickTaken: "세 손가락 클릭은 현재 macOS 세 손가락 드래그에서 사용 중입니다.",
                                oneApp: "앱 %d개", manyApps: "앱 %d개")
         case .zhHans:
-            return MiddleClick(clickWith: "点按手指数", ignoredApps: "忽略的 App", configure: "配置…",
+            return MiddleClick(clickWith: "点按手指数", ignoredApps: "忽略的应用", configure: "配置…",
                                tapTaken: "三指轻点目前由 macOS 使用。",
                                clickTaken: "三指点按目前由 macOS 三指拖移使用。",
-                               oneApp: "%d 个 App", manyApps: "%d 个 App")
+                               oneApp: "%d 个应用", manyApps: "%d 个应用")
         case .zhTW:
-            return MiddleClick(clickWith: "按一下手指數", ignoredApps: "忽略的 App", configure: "設定…",
+            return MiddleClick(clickWith: "按一下手指數", ignoredApps: "忽略的應用程式", configure: "設定…",
                                tapTaken: "三指點一下目前由 macOS 使用。",
                                clickTaken: "三指按一下目前由 macOS 三指拖移使用。",
-                               oneApp: "%d 個 App", manyApps: "%d 個 App")
+                               oneApp: "%d 個應用程式", manyApps: "%d 個應用程式")
         case .zhHK:
-            return MiddleClick(clickWith: "點按手指數", ignoredApps: "忽略的 App", configure: "設定…",
+            return MiddleClick(clickWith: "點按手指數", ignoredApps: "忽略的應用程式", configure: "設定…",
                                tapTaken: "三指輕點目前由 macOS 使用。",
                                clickTaken: "三指點按目前由 macOS 三指拖移使用。",
-                               oneApp: "%d 個 App", manyApps: "%d 個 App")
+                               oneApp: "%d 個應用程式", manyApps: "%d 個應用程式")
         case .ru:
             return MiddleClick(clickWith: "Нажатие", ignoredApps: "Игнорируемые приложения", configure: "Настроить…",
                                tapTaken: "Касание тремя пальцами сейчас использует macOS.",
@@ -324,11 +324,11 @@ enum InputSettingsStrings {
         case .ko:
             labels = ["마우스 스크롤 및 이동", "마우스 클릭", "마우스 버튼", "슈퍼 키 활성화", "슈퍼 키", "슈퍼 키 활성 상태", "다른 앱이 같은 키를 사용합니다. 해당 키 매핑을 재설정하세요.", "중복 키 필터 활성 상태", "꺼짐", "이 기능을 사용하려면 손쉬운 사용 접근을 허용하세요.", "비활성 상태입니다. 권한을 확인하고 다시 활성화하세요.", "마우스 엄지 버튼으로 뒤로 및 앞으로 이동합니다."]
         case .zhHans:
-            labels = ["鼠标滚动与移动", "鼠标点击", "鼠标按钮", "启用超级键", "超级键", "超级键已生效", "其他 App 的按键映射正在使用同一个键，请重置该映射。", "重复按键过滤已生效", "已关闭", "请允许辅助功能访问以启用此功能。", "尚未生效，请检查权限后重新启用。", "使用鼠标拇指侧按钮进行后退和前进导航。"]
+            labels = ["鼠标滚动与移动", "鼠标点击", "鼠标按钮", "启用超级键", "超级键", "超级键已生效", "其他应用的按键映射正在使用同一个键，请重置该映射。", "重复按键过滤已生效", "已关闭", "请允许辅助功能访问以启用此功能。", "尚未生效，请检查权限后重新启用。", "使用鼠标拇指侧按钮进行后退和前进导航。"]
         case .zhTW:
-            labels = ["滑鼠捲動與移動", "滑鼠點按", "滑鼠按鈕", "啟用超級鍵", "超級鍵", "超級鍵已生效", "其他 App 的按鍵對應正在使用同一個鍵，請重設該對應。", "重複按鍵過濾已生效", "已關閉", "請允許輔助使用取用權限以啟用此功能。", "尚未生效，請檢查權限後重新啟用。", "使用滑鼠拇指側按鈕進行返回和前進導覽。"]
+            labels = ["滑鼠捲動與移動", "滑鼠點按", "滑鼠按鈕", "啟用超級鍵", "超級鍵", "超級鍵已生效", "其他應用程式的按鍵對應正在使用同一個鍵，請重設該對應。", "重複按鍵過濾已生效", "已關閉", "請允許輔助使用取用權限以啟用此功能。", "尚未生效，請檢查權限後重新啟用。", "使用滑鼠拇指側按鈕進行返回和前進導覽。"]
         case .zhHK:
-            labels = ["滑鼠捲動與移動", "滑鼠點按", "滑鼠按鈕", "啟用超級鍵", "超級鍵", "超級鍵已生效", "其他 App 的按鍵對應正在使用同一個鍵，請重設該對應。", "重複按鍵過濾已生效", "已關閉", "請允許輔助使用取用權限以啟用此功能。", "尚未生效，請檢查權限後重新啟用。", "使用滑鼠拇指側按鈕進行返回和前進導覽。"]
+            labels = ["滑鼠捲動與移動", "滑鼠點按", "滑鼠按鈕", "啟用超級鍵", "超級鍵", "超級鍵已生效", "其他應用程式的按鍵對應正在使用同一個鍵，請重設該對應。", "重複按鍵過濾已生效", "已關閉", "請允許輔助使用取用權限以啟用此功能。", "尚未生效，請檢查權限後重新啟用。", "使用滑鼠拇指側按鈕進行返回和前進導覽。"]
         }
         return labels[key.rawValue]
     }

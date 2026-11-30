@@ -13,11 +13,6 @@ enum NotchPresetSizeTests {
                 suite.expect(area.width == 210 && area.height == cameraHeight
                              && area.midX == geometry.expanded.width / 2,
                              "the collapse target covers only the camera in both presets")
-                let content = geometry.contentSize(for: geometry.expandedSize(module: .system, systemCards: 1))
-                let inset = NotchLayout.systemHoverInset(width: content.width)
-                suite.expect((content.width - inset * 2) * 1.028 <= content.width
-                             && NotchLayout.systemCardHeight * 1.028 <= NotchLayout.systemCardHeight + inset * 2,
-                             "hovering a full-width system card stays within the preset viewport")
             }
         }
         suite.expect(NotchSize.allCases.map(\.rawValue) == ["compact", "spacious"],

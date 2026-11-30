@@ -66,7 +66,7 @@ private struct DeviceControlsBrightnessSection: View {
     var body: some View {
         if hasVisibleDisplayRows || brightness.keyboardLightEnabled != nil {
             VStack(alignment: .leading, spacing: 6) {
-                DeviceControlsSectionHeader(title: "Brightness")
+                DeviceControlsSectionHeader(title: DeviceControlsStrings.localized(l10n.language).brightness)
 
                 VStack(alignment: .leading, spacing: 8) {
                     if hasVisibleDisplayRows {
@@ -105,7 +105,8 @@ private struct DeviceControlsDisplayBrightnessRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 18, alignment: .center)
 
-            Text(showDisplayName ? display.name : "Display")
+            let displayName = DeviceControlsStrings.localizedDisplayName(display.name, isBuiltIn: display.isBuiltIn, language: l10n.language)
+            Text(showDisplayName ? displayName : DeviceControlsStrings.localized(l10n.language).display)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -114,7 +115,7 @@ private struct DeviceControlsDisplayBrightnessRow: View {
 
             if display.isActive, display.method != nil {
                 DeviceControlsSlider(
-                    title: display.name,
+                    title: displayName,
                     value: Binding(
                         get: { display.brightness },
                         set: { BrightnessService.shared.setBrightness($0, for: display.id, announces: false) }
@@ -154,16 +155,16 @@ private struct DeviceControlsKeyboardLightRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Toggle keyboard backlight")
+            .accessibilityLabel(DeviceControlsStrings.localized(l10n.language).toggleKeyboardBacklight)
 
-            Text("Keyboard")
+            Text(DeviceControlsStrings.localized(l10n.language).keyboard)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             DeviceControlsSlider(
-                title: "Keyboard",
+                title: DeviceControlsStrings.localized(l10n.language).keyboard,
                 value: keyboardLightBinding,
                 range: 0...1,
                 step: brightness.keyboardLightSaturated ? 1.0 : 0,
@@ -220,7 +221,7 @@ private struct DeviceControlsAudioOutputSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            DeviceControlsSectionHeader(title: "Audio Output")
+            DeviceControlsSectionHeader(title: DeviceControlsStrings.localized(l10n.language).audioOutput)
 
             VStack(alignment: .leading, spacing: 10) {
                 // Row 1: Output device selector
@@ -249,13 +250,13 @@ private struct DeviceControlsAudioOutputSection: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 18, alignment: .center)
 
-            Text("Output")
+            Text(DeviceControlsStrings.localized(l10n.language).output)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
-            Picker("Output", selection: universalOutputSelectionBinding) {
+            Picker(DeviceControlsStrings.localized(l10n.language).output, selection: universalOutputSelectionBinding) {
                 if mixer.currentOutputDeviceUID == nil {
                     Text(l10n.s.mixerOutputUnavailable)
                         .tag(MixerRoutingSupport.systemDefaultSelectionID)
@@ -288,14 +289,14 @@ private struct DeviceControlsAudioOutputSection: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 18, alignment: .center)
 
-                Text("App Volumes")
+                Text(DeviceControlsStrings.localized(l10n.language).appVolumes)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Spacer(minLength: 8)
 
-                Text("\(activeAppCount) active")
+                Text(String(format: DeviceControlsStrings.localized(l10n.language).activeCountFormat, activeAppCount))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
 
@@ -307,7 +308,7 @@ private struct DeviceControlsAudioOutputSection: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, 1)
-        .accessibilityLabel("App Volumes, \(activeAppCount) active")
+        .accessibilityLabel(String(format: DeviceControlsStrings.localized(l10n.language).appVolumesActiveA11yFormat, activeAppCount))
     }
 
     private var systemSoundsRow: some View {
@@ -317,14 +318,14 @@ private struct DeviceControlsAudioOutputSection: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 18, alignment: .center)
 
-            Text("System Sounds")
+            Text(DeviceControlsStrings.localized(l10n.language).systemSounds)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
                 .frame(minWidth: 105, alignment: .leading)
 
             Spacer(minLength: 6)
 
-            Picker("System Sounds", selection: systemSoundOutputSelectionBinding) {
+            Picker(DeviceControlsStrings.localized(l10n.language).systemSounds, selection: systemSoundOutputSelectionBinding) {
                 if mixer.currentSystemSoundOutputDeviceUID == nil {
                     Text(l10n.s.mixerOutputUnavailable)
                         .tag(MixerRoutingSupport.systemDefaultSelectionID)
@@ -380,6 +381,7 @@ private struct DeviceControlsAudioOutputSection: View {
 }
 
 private struct DeviceControlsOutputVolumeRow: View {
+    @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var mixer = AppVolumeMixer.shared
     @State private var draggingOutputVolume: Double? = nil
     /// While dragging, writes skip publishing on the shared mixer (see
@@ -431,16 +433,16 @@ private struct DeviceControlsOutputVolumeRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isSystemOutputMuted ? "Unmute output" : "Mute output")
+            .accessibilityLabel(isSystemOutputMuted ? DeviceControlsStrings.localized(l10n.language).unmuteOutput : DeviceControlsStrings.localized(l10n.language).muteOutput)
 
-            Text("Volume")
+            Text(DeviceControlsStrings.localized(l10n.language).volume)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             DeviceControlsSlider(
-                title: "Volume",
+                title: DeviceControlsStrings.localized(l10n.language).volume,
                 value: systemOutputVolumeBinding,
                 range: 0...1,
                 step: 0,
@@ -506,7 +508,7 @@ private struct DeviceControlsAudioInputSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            DeviceControlsSectionHeader(title: "Audio Input")
+            DeviceControlsSectionHeader(title: DeviceControlsStrings.localized(l10n.language).audioInput)
 
             VStack(alignment: .leading, spacing: 10) {
                 // Row 1: Microphone selector
@@ -526,7 +528,7 @@ private struct DeviceControlsAudioInputSection: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 18, alignment: .center)
 
-            Text("Microphone")
+            Text(DeviceControlsStrings.localized(l10n.language).microphone)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
 
@@ -538,7 +540,7 @@ private struct DeviceControlsAudioInputSection: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             } else {
-                Picker("Microphone", selection: inputSelectionBinding) {
+                Picker(DeviceControlsStrings.localized(l10n.language).microphone, selection: inputSelectionBinding) {
                     ForEach(inputManager.inputDevices) { device in
                         Text(device.name)
                             .tag(device.uid)
@@ -627,7 +629,7 @@ private struct DeviceControlsInputLevelRow: View {
                     .frame(width: 18, alignment: .center)
             }
 
-            Text("Input level")
+            Text(DeviceControlsStrings.localized(l10n.language).inputLevel)
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
 
@@ -635,7 +637,7 @@ private struct DeviceControlsInputLevelRow: View {
 
             if hasVolume {
                 DeviceControlsSlider(
-                    title: "Input level",
+                    title: DeviceControlsStrings.localized(l10n.language).inputLevel,
                     value: inputVolumeBinding,
                     range: 0...1,
                     step: 0,

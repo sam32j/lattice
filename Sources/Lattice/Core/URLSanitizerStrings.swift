@@ -123,8 +123,8 @@ extension FeatureStrings {
 
 extension URLSanitizerStrings {
     static let enUS = URLSanitizerStrings(
-        settingsButton: "URL Sanitizer settings",
-        mainToggle: "Turn URL Sanitizer on or off",
+        settingsButton: "Detrack URL settings",
+        mainToggle: "Turn Detrack URL on or off",
         autoRemoveTitle: "Remove trackers automatically",
         autoRemoveHelp: "Remove URL trackers automatically as you copy them to the clipboard.",
         cleanTitle: "Clean URL",
@@ -194,8 +194,8 @@ extension URLSanitizerStrings {
     )
 
     static let ptBR = URLSanitizerStrings(
-        settingsButton: "Ajustes do Limpador de URL",
-        mainToggle: "Ativar ou desativar o Limpador de URL",
+        settingsButton: "Ajustes de Remover rastreamento de URL",
+        mainToggle: "Ativar ou desativar Remover rastreamento de URL",
         autoRemoveTitle: "Remover rastreadores automaticamente",
         autoRemoveHelp: "Remove os rastreadores dos links automaticamente quando você os copia para a área de transferência.",
         cleanTitle: "Limpar URL",
@@ -265,8 +265,8 @@ extension URLSanitizerStrings {
     )
 
     static let tr = URLSanitizerStrings(
-        settingsButton: "URL Temizleyici ayarları",
-        mainToggle: "URL Temizleyici’yi aç veya kapat",
+        settingsButton: "URL Takip Temizleyici ayarları",
+        mainToggle: "URL Takip Temizleyici’yi aç veya kapat",
         autoRemoveTitle: "İzleyicileri otomatik kaldır",
         autoRemoveHelp: "Bağlantıları panoya kopyaladığınızda URL izleyicilerini otomatik olarak kaldırır.",
         cleanTitle: "URL temizle",
@@ -336,8 +336,8 @@ extension URLSanitizerStrings {
     )
 
     static let ru = URLSanitizerStrings(
-        settingsButton: "Настройки очистки ссылок",
-        mainToggle: "Включить или выключить очистку ссылок",
+        settingsButton: "Настройки удаления трекеров из URL",
+        mainToggle: "Включить или выключить удаление трекеров из URL",
         autoRemoveTitle: "Удалять трекеры автоматически",
         autoRemoveHelp: "Автоматически удаляет трекеры из ссылок, когда вы копируете их в буфер обмена.",
         cleanTitle: "Очистить URL",
@@ -407,8 +407,8 @@ extension URLSanitizerStrings {
     )
 
     static let es = URLSanitizerStrings(
-        settingsButton: "Ajustes del Limpiador de URL",
-        mainToggle: "Activar o desactivar el Limpiador de URL",
+        settingsButton: "Ajustes de Eliminar rastreo de URL",
+        mainToggle: "Activar o desactivar Eliminar rastreo de URL",
         autoRemoveTitle: "Quitar rastreadores automáticamente",
         autoRemoveHelp: "Quita los rastreadores de los enlaces automáticamente al copiarlos al portapapeles.",
         cleanTitle: "Limpiar URL",
@@ -478,8 +478,8 @@ extension URLSanitizerStrings {
     )
 
     static let sk = URLSanitizerStrings(
-        settingsButton: "Nastavenia čističa URL",
-        mainToggle: "Zapnúť alebo vypnúť čistič URL",
+        settingsButton: "Nastavenia Odstrániť sledovanie URL",
+        mainToggle: "Zapnúť alebo vypnúť Odstrániť sledovanie URL",
         autoRemoveTitle: "Odstraňovať sledovače automaticky",
         autoRemoveHelp: "Automaticky odstraňuje sledovače z odkazov, keď ich skopírujete do schránky.",
         cleanTitle: "Vyčistiť URL",
@@ -549,8 +549,8 @@ extension URLSanitizerStrings {
     )
 
     static let de = URLSanitizerStrings(
-        settingsButton: "URL-Bereiniger-Einstellungen",
-        mainToggle: "URL-Bereiniger ein- oder ausschalten",
+        settingsButton: "Einstellungen für URL-Tracking entfernen",
+        mainToggle: "URL-Tracking entfernen ein- oder ausschalten",
         autoRemoveTitle: "Tracker automatisch entfernen",
         autoRemoveHelp: "Entfernt URL-Tracker automatisch, sobald du Links in die Zwischenablage kopierst.",
         cleanTitle: "URL bereinigen",
@@ -620,8 +620,8 @@ extension URLSanitizerStrings {
     )
 
     static let fr = URLSanitizerStrings(
-        settingsButton: "Réglages du Nettoyeur d’URL",
-        mainToggle: "Activer ou désactiver le Nettoyeur d’URL",
+        settingsButton: "Réglages du Détraqueur d’URL",
+        mainToggle: "Activer ou désactiver le Détraqueur d’URL",
         autoRemoveTitle: "Supprimer les traqueurs automatiquement",
         autoRemoveHelp: "Supprime automatiquement les traqueurs des liens lorsque vous les copiez dans le presse-papiers.",
         cleanTitle: "Nettoyer l’URL",
@@ -691,8 +691,8 @@ extension URLSanitizerStrings {
     )
 
     static let it = URLSanitizerStrings(
-        settingsButton: "Impostazioni di Pulizia URL",
-        mainToggle: "Attiva o disattiva Pulizia URL",
+        settingsButton: "Impostazioni di Rimuovi tracciamento URL",
+        mainToggle: "Attiva o disattiva Rimuovi tracciamento URL",
         autoRemoveTitle: "Rimuovi i tracker automaticamente",
         autoRemoveHelp: "Rimuove automaticamente i tracker dai link quando li copi negli appunti.",
         cleanTitle: "Pulisci URL",
@@ -762,8 +762,8 @@ extension URLSanitizerStrings {
     )
 
     static let ja = URLSanitizerStrings(
-        settingsButton: "URLサニタイザの設定",
-        mainToggle: "URLサニタイザのオン/オフ",
+        settingsButton: "URLトラッキング除去の設定",
+        mainToggle: "URLトラッキング除去のオン/オフ",
         autoRemoveTitle: "トラッカーを自動で削除",
         autoRemoveHelp: "リンクをクリップボードにコピーしたときに、URLのトラッカーを自動で削除します。",
         cleanTitle: "URLをクリーンにする",
@@ -833,8 +833,8 @@ extension URLSanitizerStrings {
     )
 
     static let ko = URLSanitizerStrings(
-        settingsButton: "URL 정리기 설정",
-        mainToggle: "URL 정리기 켜기 또는 끄기",
+        settingsButton: "URL 추적 제거 설정",
+        mainToggle: "URL 추적 제거 켜기 또는 끄기",
         autoRemoveTitle: "추적 요소 자동 제거",
         autoRemoveHelp: "링크를 클립보드에 복사할 때 URL 추적 요소를 자동으로 제거합니다.",
         cleanTitle: "URL 정리",
@@ -904,13 +904,13 @@ extension URLSanitizerStrings {
     )
 
     static let zhHans = URLSanitizerStrings(
-        settingsButton: "URL 净化器设置",
-        mainToggle: "打开或关闭 URL 净化器",
+        settingsButton: "移除链接跟踪项设置",
+        mainToggle: "打开或关闭移除链接跟踪项",
         autoRemoveTitle: "自动移除跟踪参数",
         autoRemoveHelp: "将链接拷贝到剪贴板时，自动移除其中的 URL 跟踪参数。",
-        cleanTitle: "净化 URL",
+        cleanTitle: "清理 URL",
         original: "原始",
-        cleaned: "已净化",
+        cleaned: "已清理",
         originalPlaceholder: "粘贴或输入 URL",
         invalidLink: "请输入以 https:// 开头的完整 URL",
         clearLink: "清除链接",
@@ -933,12 +933,12 @@ extension URLSanitizerStrings {
         allSites: "全部网站",
         everyLink: "所有链接",
         has: "包含 %@",
-        usedByCleanedLink: "正在净化的链接使用了此规则",
+        usedByCleanedLink: "正在清理的链接使用了此规则",
         off: "关",
-        cleanSite: "净化 %@ 链接",
-        recentTitle: "最近净化",
+        cleanSite: "清理 %@ 链接",
+        recentTitle: "最近条目",
         thisSession: "本次会话",
-        recentEmpty: "尚未净化任何链接",
+        recentEmpty: "尚未清理任何链接",
         trackerOne: "%d 个跟踪参数",
         trackerFew: "%d 个跟踪参数",
         trackerMany: "%d 个跟踪参数",
@@ -960,7 +960,7 @@ extension URLSanitizerStrings {
         blockAll: "全部屏蔽",
         blockedHelp: "已屏蔽。点按以在链接中允许。",
         allowedHelp: "已允许。点按以屏蔽。",
-        highlightedHelp: "已屏蔽，并已从正在净化的链接中移除。点按以允许。",
+        highlightedHelp: "已屏蔽，并已从正在清理的链接中移除。点按以允许。",
         wildcardHelp: "匹配所有以 %@ 开头的参数",
         any: "任意",
         tokenBlocked: "%@，已屏蔽",
@@ -975,13 +975,13 @@ extension URLSanitizerStrings {
     )
 
     static let zhTW = URLSanitizerStrings(
-        settingsButton: "URL 淨化器設定",
-        mainToggle: "開啟或關閉 URL 淨化器",
+        settingsButton: "移除連結追蹤項設定",
+        mainToggle: "開啟或關閉移除連結追蹤項",
         autoRemoveTitle: "自動移除追蹤參數",
         autoRemoveHelp: "將連結拷貝到剪貼板時，自動移除其中的 URL 追蹤參數。",
-        cleanTitle: "淨化 URL",
+        cleanTitle: "清理 URL",
         original: "原始",
-        cleaned: "已淨化",
+        cleaned: "已清理",
         originalPlaceholder: "貼上或輸入 URL",
         invalidLink: "請輸入以 https:// 開頭的完整 URL",
         clearLink: "清除連結",
@@ -1004,12 +1004,12 @@ extension URLSanitizerStrings {
         allSites: "所有網站",
         everyLink: "所有連結",
         has: "包含 %@",
-        usedByCleanedLink: "正在淨化的連結使用了此規則",
+        usedByCleanedLink: "正在清理的連結使用了此規則",
         off: "關",
-        cleanSite: "淨化 %@ 連結",
-        recentTitle: "最近淨化",
+        cleanSite: "清理 %@ 連結",
+        recentTitle: "最近項目",
         thisSession: "本次工作階段",
-        recentEmpty: "尚未淨化任何連結",
+        recentEmpty: "尚未清理任何連結",
         trackerOne: "%d 個追蹤參數",
         trackerFew: "%d 個追蹤參數",
         trackerMany: "%d 個追蹤參數",
@@ -1031,7 +1031,7 @@ extension URLSanitizerStrings {
         blockAll: "全部封鎖",
         blockedHelp: "已封鎖。按一下以在連結中允許。",
         allowedHelp: "已允許。按一下以封鎖。",
-        highlightedHelp: "已封鎖，並已從正在淨化的連結中移除。按一下以允許。",
+        highlightedHelp: "已封鎖，並已從正在清理的連結中移除。按一下以允許。",
         wildcardHelp: "符合所有以 %@ 開頭的參數",
         any: "任意",
         tokenBlocked: "%@，已封鎖",
@@ -1046,13 +1046,13 @@ extension URLSanitizerStrings {
     )
 
     static let zhHK = URLSanitizerStrings(
-        settingsButton: "URL 淨化器設定",
-        mainToggle: "開啟或關閉 URL 淨化器",
+        settingsButton: "移除連結追蹤項設定",
+        mainToggle: "開啟或關閉移除連結追蹤項",
         autoRemoveTitle: "自動移除追蹤參數",
         autoRemoveHelp: "將連結拷貝到剪貼板時，自動移除其中的 URL 追蹤參數。",
-        cleanTitle: "淨化 URL",
+        cleanTitle: "清理 URL",
         original: "原始",
-        cleaned: "已淨化",
+        cleaned: "已清理",
         originalPlaceholder: "貼上或輸入 URL",
         invalidLink: "請輸入以 https:// 開頭的完整 URL",
         clearLink: "清除連結",
@@ -1075,12 +1075,12 @@ extension URLSanitizerStrings {
         allSites: "所有網站",
         everyLink: "所有連結",
         has: "包含 %@",
-        usedByCleanedLink: "正在淨化的連結使用了此規則",
+        usedByCleanedLink: "正在清理的連結使用了此規則",
         off: "關",
-        cleanSite: "淨化 %@ 連結",
-        recentTitle: "最近淨化",
+        cleanSite: "清理 %@ 連結",
+        recentTitle: "最近項目",
         thisSession: "今次工作階段",
-        recentEmpty: "仲未淨化任何連結",
+        recentEmpty: "仲未清理任何連結",
         trackerOne: "%d 個追蹤參數",
         trackerFew: "%d 個追蹤參數",
         trackerMany: "%d 個追蹤參數",
@@ -1102,7 +1102,7 @@ extension URLSanitizerStrings {
         blockAll: "全部封鎖",
         blockedHelp: "已封鎖。按一下以在連結中允許。",
         allowedHelp: "已允許。按一下以封鎖。",
-        highlightedHelp: "已封鎖，並已從正在淨化的連結中移除。按一下以允許。",
+        highlightedHelp: "已封鎖，並已從正在清理的連結中移除。按一下以允許。",
         wildcardHelp: "符合所有以 %@ 開頭的參數",
         any: "任意",
         tokenBlocked: "%@，已封鎖",
@@ -1117,8 +1117,8 @@ extension URLSanitizerStrings {
     )
 
     static let uk = URLSanitizerStrings(
-        settingsButton: "Налаштування очищення посилань",
-        mainToggle: "Увімкнути або вимкнути очищення посилань",
+        settingsButton: "Налаштування видалення трекерів з URL",
+        mainToggle: "Увімкнути або вимкнути видалення трекерів з URL",
         autoRemoveTitle: "Видаляти трекери автоматично",
         autoRemoveHelp: "Автоматично видаляє трекери з посилань, коли ви копіюєте їх у буфер обміну.",
         cleanTitle: "Очистити URL",

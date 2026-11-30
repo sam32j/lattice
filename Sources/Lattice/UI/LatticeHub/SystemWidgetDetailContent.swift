@@ -39,38 +39,43 @@ enum SystemWidgetDetailContent {
         !power.isCharging && (!power.externalConnected || (power.batteryWatts ?? 0) < 0)
     }
 
-    static func batterySubtitle(_ power: PowerReading?) -> String {
-        guard let power, power.hasBattery else { return "Reading battery…" }
+    static func batterySubtitle(_ power: PowerReading?, language: AppLanguage = L10n.shared.language) -> String {
+        let s = SystemMonitorDetailStrings.localized(language)
+        guard let power, power.hasBattery else { return s.readingBattery }
         if power.isCharging {
-            return power.timeToFullSeconds.map { "Charging · \(Int($0 / 60)) min to full" } ?? "Charging"
+            return power.timeToFullSeconds.map { String(format: s.chargingMinToFullFormat, Int($0 / 60)) } ?? s.charging
         }
         if batteryIsDischarging(power) {
-            if power.externalConnected { return "Discharging" }
-            return power.timeRemainingSeconds.map { "On battery · \(Int($0 / 60)) min left" } ?? "On battery"
+            if power.externalConnected { return s.discharging }
+            return power.timeRemainingSeconds.map { String(format: s.onBatteryMinLeftFormat, Int($0 / 60)) } ?? s.onBattery
         }
-        return "Plugged in"
+        return s.pluggedIn
     }
 
     static func energyFacts(power: PowerReading?, hasBattery: Bool,
-                            temperature: String?) -> [(String, String, String?, String?)] {
+                            temperature: String?,
+                            language: AppLanguage = L10n.shared.language) -> [(String, String, String?, String?)] {
         guard hasBattery else { return [] }
+        let s = SystemMonitorDetailStrings.localized(language)
         if let power, !batteryIsDischarging(power) {
             let charge = power.batteryWatts.flatMap { $0 > 0 ? $0 : nil }
-            return [("Charger", power.adapterWatts.map(MetricFormat.watts) ?? "-", nil, nil),
-                    ("To battery", charge.map(MetricFormat.watts) ?? "-", nil, nil),
-                    ("System", power.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil)]
+            return [(s.charger, power.adapterWatts.map(MetricFormat.watts) ?? "-", nil, nil),
+                    (s.toBattery, charge.map(MetricFormat.watts) ?? "-", nil, nil),
+                    (s.system, power.systemWatts.map(MetricFormat.watts) ?? "-", nil, nil)]
         }
         let health = power?.healthPercent.map { "\(Int($0.rounded()))%" } ?? "-"
-        let cycles = power?.cycleCount.map { $0.formatted() + " cycles" }
+        let cycles = power?.cycleCount.map { String(format: s.cyclesFormat, $0.formatted()) }
         let draw = power?.batteryWatts.flatMap { $0 < 0 ? -$0 : nil } ?? power?.systemWatts
-        return [("Health", health, cycles, nil),
-                ("Draw", draw.map(MetricFormat.watts) ?? "-", nil, nil),
-                ("Battery temp", temperature ?? "-", nil, nil)]
+        return [(s.health, health, cycles, nil),
+                (s.draw, draw.map(MetricFormat.watts) ?? "-", nil, nil),
+                (s.batteryTemp, temperature ?? "-", nil, nil)]
     }
 
     static func detailRows(for kind: MetricDetailKind, snapshot: SystemSnapshot, disk: DiskDeviceReading?,
-                           formatTemperature: (Double) -> String = { _ in "" }) -> [(String, String)] {
+                           formatTemperature: (Double) -> String = { _ in "" },
+                           language: AppLanguage = L10n.shared.language) -> [(String, String)] {
         if SystemWidgetLayout.isEnergyMetric(kind) { return [] }
+        let s = SystemMonitorDetailStrings.localized(language)
         switch kind {
         case .cpu, .gpu, .memory:
             return []
@@ -78,34 +83,34 @@ enum SystemWidgetDetailContent {
             guard let power = snapshot.power else { return [] }
             var list: [(String, String)] = []
             if let health = power.healthPercent {
-                list.append(("Health", "\(Int(health.rounded()))%"))
+                list.append((s.health, "\(Int(health.rounded()))%"))
             }
             if let temp = snapshot.batteryTemperature {
-                list.append(("Temp", formatTemperature(temp)))
+                list.append((s.temp, formatTemperature(temp)))
             }
             if let cycles = power.cycleCount {
-                list.append(("Power cycles", "\(cycles)"))
+                list.append((s.powerCycles, "\(cycles)"))
             }
             return list
         case .network:
             var list: [(String, String)] = []
-            list.append(("Session downloads", MetricFormat.bytes(snapshot.netTotalDown ?? 0)))
-            list.append(("Session uploads", MetricFormat.bytes(snapshot.netTotalUp ?? 0)))
+            list.append((s.sessionDownloads, MetricFormat.bytes(snapshot.netTotalDown ?? 0)))
+            list.append((s.sessionUploads, MetricFormat.bytes(snapshot.netTotalUp ?? 0)))
             return list
         case .disk:
             guard let disk = disk, let smart = disk.smart else { return [] }
             var list: [(String, String)] = []
             if let h = smart.healthPercent {
-                list.append(("Health", "\(h)%"))
+                list.append((s.health, "\(h)%"))
             }
             if let t = smart.temperatureCelsius {
-                list.append(("Drive temp", formatTemperature(t)))
+                list.append((s.driveTemp, formatTemperature(t)))
             }
             return list
         case .power:
             var list: [(String, String)] = []
             if let maxW = snapshot.power?.adapterMaxWatts {
-                list.append(("Charger rating", MetricFormat.watts(maxW)))
+                list.append((s.chargerRating, MetricFormat.watts(maxW)))
             }
             return list
         case .fan, .connectedDevices:

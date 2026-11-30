@@ -4,7 +4,7 @@ import EventKit
 extension NotchSettings {
     @ViewBuilder func moduleOptions(_ module: NotchModule) -> some View {
         switch module {
-        case .controls, .mixer, .system, .hub:
+        case .controls, .mixer, .hub:
             EmptyView()
         case .music:
             musicModuleOptions

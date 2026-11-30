@@ -130,7 +130,7 @@ extension Strings {
 
         pastePlainName: "일반 텍스트로 붙여넣기",
         pastePlainCaption: "색상, 글꼴, 서식 없이 복사한 내용을 붙여넣습니다. 원본은 클립보드에 유지됩니다.",
-        launcherName: "Lattice Hub",
+        launcherName: "Lattice 허브",
         switcherSection: "앱 전환기",
         switcherNoWindows: "열린 윈도우가 없습니다",
         switcherIconRowMode: "%@을 큰 아이콘으로 표시",
@@ -224,7 +224,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Finder에서 선택한 앱 제거",
         uninstallerSelectionUnavailable: "Finder에서 제거할 수 있는 앱을 선택하거나 목록에서 다른 앱을 선택하세요.",
 
-        urlCleanerName: "URL 정리기",
+        urlCleanerName: "URL 추적 제거",
         urlCleanerActiveNow: "현재 활성화됨",
         urlCleanerManualTitle: "지금 정리",
         urlCleanerInputPlaceholder: "URL 붙여넣기",

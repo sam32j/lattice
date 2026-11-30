@@ -21,9 +21,9 @@ struct SettingsAppListStrings {
         case .ja: return Self(disabledApps: "これらのアプリでは無効にする", edit: "編集…", done: "完了")
         case .ko: return Self(disabledApps: "다음 앱에서 비활성화", edit: "편집…", done: "완료")
         case .uk: return Self(disabledApps: "Вимкнути для цих програм", edit: "Змінити…", done: "Готово")
-        case .zhHans: return Self(disabledApps: "在这些 App 中停用", edit: "编辑…", done: "完成")
-        case .zhTW: return Self(disabledApps: "在這些 App 中停用", edit: "編輯…", done: "完成")
-        case .zhHK: return Self(disabledApps: "在這些 App 停用", edit: "編輯…", done: "完成")
+        case .zhHans: return Self(disabledApps: "在这些应用中停用", edit: "编辑…", done: "完成")
+        case .zhTW: return Self(disabledApps: "在這些應用程式中停用", edit: "編輯…", done: "完成")
+        case .zhHK: return Self(disabledApps: "在這些應用程式停用", edit: "編輯…", done: "完成")
         }
     }
 }

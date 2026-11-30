@@ -19,7 +19,12 @@ extension AppPermission {
         case .calendar: return FeatureStrings.notchCalendar(L10n.shared.language).title
         case .camera: return FeatureStrings.cameraPreview(L10n.shared.language).permName
         case .appManagement: return SettingsFollowupLabels.text(.appManagement, L10n.shared.language)
-        case .bluetooth: return "Bluetooth"
+        case .bluetooth:
+            switch L10n.shared.language {
+            case .zhHans: return "蓝牙"
+            case .zhTW, .zhHK: return "藍牙"
+            default: return "Bluetooth"
+            }
         }
     }
 

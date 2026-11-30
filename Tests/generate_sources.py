@@ -1924,7 +1924,7 @@ def main():
         "    var compactCompanion:",
         "    var surfaceSize:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
-        "    private func syncVisibleConsumers(", "    private func releaseMonitor("])
+        "    private func syncVisibleConsumers("])
     for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
                  "NotchSupport.hiddenShowsActivity"]:
         music_visibility = music_visibility.replace(call + "()", call + "(in: ReviewDefaults.current)")
@@ -1948,12 +1948,6 @@ def main():
                                                 "playback?.isPlaying == true, in: ReviewDefaults.current)")
     music_visibility = music_visibility.replace(
         "NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name", "downloadName")
-    music_visibility = music_visibility.replace("AppFeature.monitorDisk.isAvailable",
-                                                "AppFeature.monitorDisk.isAvailable(in: ReviewDefaults.current)")
-    music_visibility = music_visibility.replace("AppFeature.fanControl.isAvailable",
-                                                "AppFeature.fanControl.isAvailable(in: ReviewDefaults.current)")
-    music_visibility = music_visibility.replace("AppFeature.connectedDevices.isAvailable",
-                                                "AppFeature.connectedDevices.isAvailable(in: ReviewDefaults.current)")
     write("NotchMusicVisibility.swift", "import Foundation\nextension NotchMusicVisibilityTests {\n"
           + "final class Service: State {\nfunc resignPanelKey() { panel?.resignKey() }\n"
           + music_visibility + "}\n}\n")
@@ -1962,6 +1956,7 @@ def main():
           + declaration(notch, "    private func capsuleNoticeSize(").replace("private func", "func", 1)
           + "}\nextension NotchScreenEdgeClickTests {\nfinal class Service: State {\n"
           + "func open(_ module: NotchModule? = nil) { openings += 1; opened = module; expanded = true; syncScreenEdgeClicks() }\n"
+          + "func openAccessoryNotice() { open(.hub) }\n"
           + "func refreshPresentation(animated: Bool) { syncScreenEdgeClicks() }\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    var stripNotice:", "    private var noticeCanPresent:", "    var acceptsUserInteraction:",
@@ -2165,10 +2160,8 @@ def main():
               .replace("NotchSupport.routesShelf()", "NotchSupport.routesShelf(in: ReviewDefaults.current)")
           + declaration(notch, "    func resignPanelKey()")
           # Explore gallery was retired; no toggleSections production method.
-          + declaration(notch, "    func goBack()")
           + declaration(notch, "    private func stepBack()").replace("private func", "func", 1)
           + declaration(notch, "    func setPageLayer(")
-          + declaration(notch, "    func showMetric(")
           + declaration(notch, "    var defaultDestination:")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + declaration(notch, "    var reopeningDestination:")
@@ -2656,7 +2649,7 @@ def main():
           + "final class NotchService {\nstatic var shared = NotchService()\n"
           + "var presentationWindow: NSPanel? = NSPanel()\nvar acceptsSystemFeedback = true\nvar acceptsCapturePresentation = true\n"
           + "var expanded = true\nvar selected = NotchModule.captures\n"
-          + "var showingSections = false\nvar showingCommandBar = false\nvar selectedMetric: Int?\n"
+          + "var showingSections = false\nvar showingCommandBar = false\n"
           + "var captureID: UUID?\nvar captureContent: Bool? = true\n"
           + "var panel: NSPanel? { presentationWindow }\nvar islandWindowIDs: Set<CGWindowID> = [1, 2]\n"
           + declaration("Sources/Lattice/Services/Notch/NotchService.swift", "    var protectedWindowIDs:")

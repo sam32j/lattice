@@ -257,11 +257,6 @@ enum NotchKeyMonitorTests {
         suite.expect(NSEvent.handler?(escape) == nil && actions == ["layer"],
                      "Escape dismisses a nested page layer before collapsing the Island")
         service.pageLayers.removeAll()
-        service.detailHasPage = true
-        actions = []
-        suite.expect(NSEvent.handler?(escape) == nil && actions == ["stepBack"],
-                     "Escape steps back from detail pages before collapsing")
-        service.detailHasPage = false
         // With no settings button in the island, Command-Comma opens its page.
         actions = []
         let commandComma = NSEvent(window: service.panel, keyCode: 43, modifierFlags: .command,

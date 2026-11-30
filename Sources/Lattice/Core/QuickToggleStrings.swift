@@ -444,8 +444,8 @@ extension QuickToggleFeatureStrings {
         displayOffCaption: "螢幕關閉後 Mac 仍繼續運作。",
         screenSaverTitle: "啟動螢幕保護程式",
         screenSaverCaption: "在所有顯示器上立即啟動。",
-        quitAllTitle: "結束所有 App",
-        quitOthersTitle: "結束最前方 App 以外的所有 App",
+        quitAllTitle: "結束所有應用程式",
+        quitOthersTitle: "結束最前方應用程式以外的所有應用程式",
         actionFailed: "無法完成。"
     )
 
@@ -474,8 +474,8 @@ extension QuickToggleFeatureStrings {
         displayOffCaption: "螢幕關閉後 Mac 仍繼續運作。",
         screenSaverTitle: "啟動螢幕保護程式",
         screenSaverCaption: "在所有顯示器上立即啟動。",
-        quitAllTitle: "結束所有 App",
-        quitOthersTitle: "結束最前方 App 以外的所有 App",
+        quitAllTitle: "結束所有應用程式",
+        quitOthersTitle: "結束最前方應用程式以外的所有應用程式",
         actionFailed: "無法完成。"
     )
     static let uk = QuickToggleFeatureStrings(

@@ -287,8 +287,6 @@ struct NotchView: View {
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
     }
 
-    private var showsDetail: Bool { service.selectedMetric != nil }
-
     /// The open island names no page. Its top row holds the page's own
     /// controls, beside the camera where they fit, as a phone's island wraps
     /// its camera, and the page takes the rest; the player wraps the camera
@@ -391,7 +389,7 @@ struct NotchView: View {
     }
 
     private var pageName: String {
-        if showsDetail || service.modules.isEmpty { return service.detailTitle }
+        if service.modules.isEmpty { return FeatureStrings.notch(l10n.language).title }
         return service.selected.title(l10n.language)
     }
 
@@ -402,9 +400,7 @@ struct NotchView: View {
         } else if scrollsVertically {
             ScrollView {
                 content
-                    // Detail content must retain its natural height when the
-                    // display is too short, so scrolling can actually reach it.
-                    .frame(height: contentOverflows && !showsDetail ? pageSize.height : nil)
+                    .frame(height: contentOverflows ? pageSize.height : nil)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(.bottom, 4)
                     .contentShape(Rectangle())
@@ -423,7 +419,7 @@ struct NotchView: View {
         let feedback = headerFeedback
         // Across a full row the home page's levels fill the leading side, so
         // a reading takes the trailing end and they make room for it.
-        let homeRow = !band.besideCamera && service.selected == .controls && !showsDetail
+        let homeRow = !band.besideCamera && service.selected == .controls
             && !service.showingSections && !service.modules.isEmpty
         let homeReading = homeRow
             ? NotchLayout.homeReadingWidth(levels: NotchSupport.controls().filter(\.isLevel).count, side: band.leadingRoom) : nil
@@ -488,9 +484,7 @@ struct NotchView: View {
     }
 
     @ViewBuilder private func bandLeading(_ band: NotchBand) -> some View {
-        if showsDetail {
-            NotchBandBackButton(title: FeatureStrings.notch(l10n.language).system, action: service.goBack)
-        } else if service.selected == .captures {
+        if service.selected == .captures {
             if service.captureContent != nil {
                 // A physical camera gets preview navigation in the upper-left
                 // wing. On other displays keep it in the regular header row.
@@ -555,30 +549,30 @@ struct NotchView: View {
     /// menu of its own. The floating buttons and the keys reach them too.
     @ViewBuilder private var islandMenu: some View {
         let isAlreadyOnHub = (service.selected == .hub || service.selected == .controls || service.selected == .mixer)
-            && !showsDetail && LatticeHubService.shared.activeUtility == nil
+            && LatticeHubService.shared.activeUtility == nil
         if !isAlreadyOnHub {
             Button {
                 SystemNavigationState.shared.reset()
                 LatticeHubService.shared.closeUtility()
                 service.select(.hub)
             } label: {
-                Label("Show All Tools", systemImage: "square.grid.2x2")
+                Label(text.showAllTools, systemImage: "square.grid.2x2")
             }
         }
         Button {
             service.pinned.toggle()
         } label: {
-            Label(service.pinned ? "Unpin Island" : "Pin Island",
+            Label(service.pinned ? text.unpinIsland : text.pinIsland,
                   systemImage: service.pinned ? "pin.slash" : "pin")
         }
         Button(action: service.collapse) {
-            Label("Close Island", systemImage: "xmark")
+            Label(text.closeIsland, systemImage: "xmark")
         }
         Divider()
         Button {
             NSApp.terminate(nil)
         } label: {
-            Label("Quit Lattice", systemImage: "power")
+            Label(text.quitLattice, systemImage: "power")
         }
     }
 
@@ -586,7 +580,6 @@ struct NotchView: View {
     /// The outer silhouette stays unchanged.
     private var pageSize: CGSize {
         var size = service.contentSize
-        guard !showsDetail else { return size }
         switch service.selected {
         case .controls, .mixer:
             break
@@ -628,18 +621,11 @@ struct NotchView: View {
     }
 
     private var contentOverflows: Bool {
-        // Most metric detail pages already size the Island to their measured
-        // content. Only scroll if the available screen height actually clips
-        // that content. (Fan details use a separate measured-height path.)
-        if let metric = service.selectedMetric, metric != .fan {
-            return SystemNavigationState.shared.height(for: SystemMonitor.shared.snapshot)
-                > service.contentSize.height + 1
-        }
-        return pageSize.height > service.contentSize.height
+        pageSize.height > service.contentSize.height
     }
 
     private var scrollsVertically: Bool {
-        contentOverflows || service.selectedMetric == .fan
+        contentOverflows
             || (service.selected == .captures && service.captureContent != nil
                 && !service.captureUsesImageOverlay)
     }
@@ -652,7 +638,7 @@ struct NotchView: View {
         // repeat it. A level key's event shares its name with the level it moves.
         // Brightness moves there only while its slider shows the display the
         // key moved.
-        if service.selected == .controls, !showsDetail, !service.showingSections, !service.modules.isEmpty,
+        if service.selected == .controls, !service.showingSections, !service.modules.isEmpty,
            let level = NotchControlItem(rawValue: notice.event.rawValue),
            NotchSupport.controls().contains(level),
            level != .brightness || BrightnessService.shared.islandSliderShowsFocusedDisplay {
@@ -692,14 +678,7 @@ struct NotchView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let metric = service.selectedMetric {
-            if metric == .fan {
-                NotchFanControlView()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { service.updateFanDetailHeight($0) }
-            } else {
-                MetricDetailView(kind: metric, presentation: .island)
-            }
-        } else if service.modules.isEmpty {
+        if service.modules.isEmpty {
             NotchEmptyView(symbol: "slider.horizontal.3", message: text.empty) {
                 NotchPillButton(title: l10n.s.menuSettings, prominent: true, action: service.openSettings)
             }
@@ -734,8 +713,6 @@ struct NotchView: View {
                         .notchBand(trailing: { NotchClearCapturesButton() })
                 }
             case .files: NotchFilesView(service: service)
-            case .system:
-                NotchSystemView { service.showMetric($0) }
             // The launcher hands the row its own controls, which a row set
             // here would replace.
             case .hub: LatticeHubView(notchSize: pageSize)
@@ -760,14 +737,6 @@ struct NotchClearCapturesButton: View {
     }
 }
 
-/// Read-only RPM telemetry stays available when the protected fan helper fails.
-private struct NotchFanControlView: View {
-    @ObservedObject private var monitor = SystemMonitor.shared
-
-    var body: some View {
-        FanControlSection(collapsible: false, fallbackFanSpeeds: monitor.snapshot.fanSpeeds)
-    }
-}
 
 /// The charge the closed island rests with, beside a camera or in the capsule.
 enum NotchRestingBattery {
@@ -990,7 +959,6 @@ extension NotchModule: PanelOrderItem {
         case .clipboard: return FeatureStrings.clipboard(language).title
         case .captures: return FeatureStrings.recentCaptures(language).title
         case .files: return FeatureStrings.notch(language).files
-        case .system: return FeatureStrings.notch(language).system
         case .hub: return Strings.localized(language).launcherName
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .agents: return FeatureStrings.notchAgents(language).title
