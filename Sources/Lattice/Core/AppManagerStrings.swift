@@ -181,19 +181,19 @@ extension AppManagerStrings {
         tabsLabel: "Sezioni di Gestione app")
 
     static let ja = AppManagerStrings(
-        title: "Appマネージャ",
-        hubDescription: "Appのインストール、アップデート、削除とHomebrewの管理を行います。",
-        emptyDescription: "Appのインストール・アップデート・削除とHomebrew管理を1か所で。",
-        tabInstaller: "Appインストーラ",
-        tabUpdates: "Appアップデート",
-        tabUninstaller: "Appアンインストーラ",
+        title: "アプリマネージャ",
+        hubDescription: "アプリのインストール、アップデート、削除とHomebrewの管理を行います。",
+        emptyDescription: "アプリのインストール・アップデート・削除とHomebrew管理を1か所で。",
+        tabInstaller: "アプリインストーラ",
+        tabUpdates: "アプリアップデート",
+        tabUninstaller: "アプリアンインストーラ",
         tabHomebrew: "Homebrew",
-        helpInstaller: "ディスクイメージからAppをインストール",
-        helpUpdates: "Appのアップデートをまとめて管理",
-        helpUninstaller: "Appとそのデータを削除",
+        helpInstaller: "ディスクイメージからアプリをインストール",
+        helpUpdates: "アプリのアップデートをまとめて管理",
+        helpUninstaller: "アプリとそのデータを削除",
         helpHomebrew: "Homebrewパッケージを管理",
         alwaysOn: "常にオン",
-        tabsLabel: "Appマネージャのセクション")
+        tabsLabel: "アプリマネージャのセクション")
 
     static let ko = AppManagerStrings(
         title: "앱 관리자",
@@ -211,49 +211,49 @@ extension AppManagerStrings {
         tabsLabel: "앱 관리자 섹션")
 
     static let zhHans = AppManagerStrings(
-        title: "App 管理器",
-        hubDescription: "安装、更新和移除 App，并管理 Homebrew。",
-        emptyDescription: "一站式安装、更新、卸载 App 并管理 Homebrew。",
-        tabInstaller: "App 安装器",
-        tabUpdates: "App 更新",
-        tabUninstaller: "App 卸载器",
+        title: "应用管理器",
+        hubDescription: "安装、更新和移除应用，并管理 Homebrew。",
+        emptyDescription: "一站式安装、更新、卸载应用并管理 Homebrew。",
+        tabInstaller: "应用安装器",
+        tabUpdates: "应用更新",
+        tabUninstaller: "应用卸载器",
         tabHomebrew: "Homebrew",
-        helpInstaller: "从磁盘映像安装 App",
-        helpUpdates: "在一处管理 App 更新",
-        helpUninstaller: "移除 App 及其数据",
+        helpInstaller: "从磁盘映像安装应用",
+        helpUpdates: "在一处管理应用更新",
+        helpUninstaller: "移除应用及其数据",
         helpHomebrew: "管理 Homebrew 软件包",
         alwaysOn: "始终开启",
-        tabsLabel: "App 管理器分区")
+        tabsLabel: "应用管理器分区")
 
     static let zhTW = AppManagerStrings(
-        title: "App 管理器",
-        hubDescription: "安裝、更新和移除 App，並管理 Homebrew。",
-        emptyDescription: "一站式安裝、更新、解除安裝 App 並管理 Homebrew。",
-        tabInstaller: "App 安裝器",
-        tabUpdates: "App 更新",
-        tabUninstaller: "App 解除安裝器",
+        title: "應用程式管理器",
+        hubDescription: "安裝、更新和移除應用程式，並管理 Homebrew。",
+        emptyDescription: "一站式安裝、更新、解除安裝應用程式並管理 Homebrew。",
+        tabInstaller: "應用程式安裝器",
+        tabUpdates: "應用程式更新",
+        tabUninstaller: "應用程式解除安裝器",
         tabHomebrew: "Homebrew",
-        helpInstaller: "從磁碟映像檔安裝 App",
-        helpUpdates: "在同一處管理 App 更新",
-        helpUninstaller: "移除 App 及其資料",
+        helpInstaller: "從磁碟映像檔安裝應用程式",
+        helpUpdates: "在同一處管理應用程式更新",
+        helpUninstaller: "移除應用程式及其資料",
         helpHomebrew: "管理 Homebrew 套件",
         alwaysOn: "永遠開啟",
-        tabsLabel: "App 管理器區段")
+        tabsLabel: "應用程式管理器區段")
 
     static let zhHK = AppManagerStrings(
-        title: "App 管理器",
-        hubDescription: "安裝、更新和移除 App，並管理 Homebrew。",
-        emptyDescription: "一站式安裝、更新、解除安裝 App 並管理 Homebrew。",
-        tabInstaller: "App 安裝器",
-        tabUpdates: "App 更新",
-        tabUninstaller: "App 解除安裝器",
+        title: "應用程式管理器",
+        hubDescription: "安裝、更新和移除應用程式，並管理 Homebrew。",
+        emptyDescription: "一站式安裝、更新、解除安裝應用程式並管理 Homebrew。",
+        tabInstaller: "應用程式安裝器",
+        tabUpdates: "應用程式更新",
+        tabUninstaller: "應用程式解除安裝器",
         tabHomebrew: "Homebrew",
-        helpInstaller: "從磁碟映像檔安裝 App",
-        helpUpdates: "在同一處管理 App 更新",
-        helpUninstaller: "移除 App 及其資料",
+        helpInstaller: "從磁碟映像檔安裝應用程式",
+        helpUpdates: "在同一處管理應用程式更新",
+        helpUninstaller: "移除應用程式及其資料",
         helpHomebrew: "管理 Homebrew 套件",
         alwaysOn: "永遠開啟",
-        tabsLabel: "App 管理器區段")
+        tabsLabel: "應用程式管理器區段")
 
     static let uk = AppManagerStrings(
         title: "Менеджер програм",

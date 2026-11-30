@@ -35,11 +35,11 @@ extension FeatureStrings {
         case .de: return AppListActionStrings(addApp: "App hinzufügen …", excludeApp: "App ausschließen …")
         case .fr: return AppListActionStrings(addApp: "Ajouter une app…", excludeApp: "Exclure une app…")
         case .it: return AppListActionStrings(addApp: "Aggiungi app…", excludeApp: "Escludi app…")
-        case .ja: return AppListActionStrings(addApp: "Appを追加…", excludeApp: "Appを除外…")
+        case .ja: return AppListActionStrings(addApp: "アプリを追加…", excludeApp: "アプリを除外…")
         case .ko: return AppListActionStrings(addApp: "앱 추가…", excludeApp: "앱 제외…")
-        case .zhHans: return AppListActionStrings(addApp: "添加 App…", excludeApp: "排除 App…")
-        case .zhTW: return AppListActionStrings(addApp: "加入 App⋯", excludeApp: "排除 App⋯")
-        case .zhHK: return AppListActionStrings(addApp: "加入 App⋯", excludeApp: "排除 App⋯")
+        case .zhHans: return AppListActionStrings(addApp: "添加应用…", excludeApp: "排除应用…")
+        case .zhTW: return AppListActionStrings(addApp: "加入應用程式⋯", excludeApp: "排除應用程式⋯")
+        case .zhHK: return AppListActionStrings(addApp: "加入應用程式⋯", excludeApp: "排除應用程式⋯")
         case .uk: return AppListActionStrings(addApp: "Додати програму…", excludeApp: "Виключити програму…")
         }
     }
