@@ -227,6 +227,17 @@ private struct NotchWatchViewport: View {
         }
     }
 
+    private var showsSettlingPill: Bool {
+        watch.alertsEnabled && watch.condition == .settles
+            && watch.state == .watching && watch.settleElapsed != nil
+    }
+
+    private var maxHeadlineTextWidth: CGFloat {
+        let base = viewportSize.width > 0 ? viewportSize.width : 360
+        let reserved: CGFloat = showsSettlingPill ? 176 : 56
+        return max(88, base - reserved)
+    }
+
     private var headlineMenuPill: some View {
         Menu {
             Section(text.inIsland) {
@@ -243,6 +254,7 @@ private struct NotchWatchViewport: View {
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .frame(maxWidth: maxHeadlineTextWidth, alignment: .leading)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
@@ -251,7 +263,7 @@ private struct NotchWatchViewport: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .fixedSize(horizontal: false, vertical: true)
+        .fixedSize()
         .padding(.horizontal, 10)
         .frame(height: 26)
         .background(.black.opacity(0.58), in: Capsule())

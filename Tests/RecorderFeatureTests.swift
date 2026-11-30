@@ -65,13 +65,13 @@ enum RecorderFeatureTests {
         suite.expect(AppFeature.screenRecorder.energyProfile == .idle,
                "the recorder costs nothing between recordings")
         suite.expect(FeatureVisibilitySupport.features(for: .screenshot)
-                == [.screenshot, .screenRecorder, .screenOCR, .colorPicker]
+                == [.screenshot, .notchWatch, .screenRecorder, .screenOCR, .colorPicker]
                 && FeatureVisibilitySupport.features(for: .screenRecorder) == [.screenRecorder]
                 && pageVisible(.screenRecorder, available: [.screenRecorder])
                 && pageVisible(.screenshot, available: [.screenOCR])
                 && pageVisible(.screenshot, available: [.colorPicker])
                 && pageVisible(.screenshot, available: []),
-               "screen recorder has its own page and screenshot hosts ocr and color picker")
+               "screen recorder has its own page and screenshot hosts watcher, ocr and color picker")
         suite.expect([AppFeature.screenshot, .screenOCR, .colorPicker]
                 .allSatisfy { $0.settingsDestination.page == .screenshot }
                 && AppFeature.screenRecorder.settingsDestination.page == .screenRecorder,
