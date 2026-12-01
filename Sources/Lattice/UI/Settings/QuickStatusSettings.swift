@@ -3,10 +3,10 @@
 
 import SwiftUI
 
-/// Opinionated Quick Status subpage inside System Monitor.
+/// The Quick Status page, opened from General, where Quick Status is
+/// switched on: it only shapes the menu bar icon and the panel.
 struct QuickStatusSettings: View {
     @ObservedObject private var l10n = L10n.shared
-    @AppStorage(DefaultsKey.quickStatusEnabled) private var enabled = false
     @AppStorage(DefaultsKey.quickStatusMiddleSource) private var middleSourceRaw = QuickStatusMiddleSource.bluetoothDevice.rawValue
     @AppStorage(DefaultsKey.quickStatusPrioritizeNetworkErrors) private var prioritizeNetworkErrors = true
     @AppStorage(DefaultsKey.quickStatusVolumeStyle) private var volumeStyleRaw = QuickStatusVolumeStyle.arc.rawValue
@@ -35,16 +35,10 @@ struct QuickStatusSettings: View {
         }
         .toggleStyle(.switch)
         .settingsExpansionAnimation(value: middleSourceRaw)
-        .onChange(of: enabled) { _, _ in
-            QuickStatusController.shared.syncWithPreferences()
-        }
     }
 
     private var iconCard: some View {
-        SettingsCard(title: strings.menuBarIconCardTitle, headerAccessory: {
-            Toggle(strings.enableQuickStatus, isOn: $enabled)
-                .labelsHidden()
-        }) {
+        SettingsCard(title: strings.menuBarIconCardTitle) {
             previewStrip
 
             SettingsControlRow(

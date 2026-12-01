@@ -10,7 +10,7 @@ enum SettingsPage: Hashable {
     case general, features, energy, monitor, cameraPreview, appManager, launcherGrid
     case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
     case shortcuts, dataPermissions, about, videoDownloader
-    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, monitorQuickStatus
+    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
 }
 
 /// Stable, non-localized identities for destinations inside shared Settings
@@ -264,7 +264,7 @@ enum FeatureVisibilitySupport {
     static func features(for page: SettingsPage) -> [AppFeature] {
         switch page {
         case .energy: return [.keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper]
-        case .monitor, .monitorMenuBar, .monitorQuickStatus: return monitorFeatures
+        case .monitor, .monitorMenuBar: return monitorFeatures
         case .dock: return [.dockPreview, .dockClick, .switcher]
         case .windowLayout: return [.windowLayout, .windowMaximizer, .autoQuit, .spacesOrder]
         case .windowLayoutShortcuts: return [.windowLayout]
@@ -288,7 +288,7 @@ enum FeatureVisibilitySupport {
         case .screenRecorder: return [.screenRecorder]
         case .cameraPreview: return [.cameraPreview]
         case .videoDownloader: return [.videoDownloader]
-        case .general, .features, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio, .launcherGrid:
+        case .general, .quickStatus, .features, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio, .launcherGrid:
             return []
         }
     }

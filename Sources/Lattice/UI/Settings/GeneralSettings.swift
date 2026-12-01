@@ -15,6 +15,7 @@ struct GeneralSettings: View {
     @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
     @AppStorage(DefaultsKey.launcherShortcutTarget) private var preferredTarget = LauncherShortcutTarget.automatic.rawValue
     @AppStorage(AppFeature.cameraPreview.availabilityKey) private var cameraPreviewEnabled = false
+    @AppStorage(DefaultsKey.quickStatusEnabled) private var quickStatusEnabled = false
     @State private var dialogWindow = PermissionDialogWindowReference()
     // Seeded from the stored choice so the switch does not flash off while
     // the status read is still on its way.
@@ -38,6 +39,7 @@ struct GeneralSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 basicsCard
                 appearanceCard
+                quickStatusCard
                 cameraCard
                 GeneralSoundSettings()
                 connectionsCard
@@ -58,6 +60,7 @@ struct GeneralSettings: View {
         .settingsExpansionAnimation(value: islandEnabled && features.isAvailable(.notch))
         .settingsExpansionAnimation(value: preferredTarget)
         .settingsExpansionAnimation(value: [cameraPreviewEnabled, cameraChildrenEnabled])
+        .settingsExpansionAnimation(value: quickStatusEnabled)
     }
 
     private var basicsCard: some View {
@@ -154,6 +157,32 @@ struct GeneralSettings: View {
                         .frame(width: 140, alignment: .trailing)
                     }
                 }
+                .transition(.settingsReveal)
+            }
+        }
+    }
+
+    /// Quick Status is switched on here, at the root; its own page only
+    /// shapes the icon and the panel.
+    private var quickStatusCard: some View {
+        let strings = FeatureStrings.quickStatus(l10n.language)
+        return SettingsCard(title: strings.title) {
+            SettingsRow(symbol: "circle.dashed.inset.filled", title: strings.showInMenuBar,
+                        caption: strings.rootCaption) {
+                Toggle(strings.showInMenuBar, isOn: $quickStatusEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .onChange(of: quickStatusEnabled) { _, _ in
+                        QuickStatusController.shared.syncWithPreferences()
+                    }
+            }
+            if quickStatusEnabled {
+                // A child of the switch above: under its title, like the
+                // camera's shortcut row, with no icon or caption of its own.
+                SettingsSubpageRow(title: strings.optionsTitle) {
+                    SettingsRouter.shared.request(FeatureSettingsDestination(.quickStatus))
+                }
+                .padding(.leading, settingsRowTextInset)
                 .transition(.settingsReveal)
             }
         }

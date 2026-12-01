@@ -93,9 +93,13 @@ enum SettingsSidebarSupport {
            items.contains(where: { $0.id == .page(.windowLayout) }) {
             return .page(.windowLayout)
         }
-        if destination.page == .monitorMenuBar || destination.page == .monitorQuickStatus,
+        if destination.page == .monitorMenuBar,
            items.contains(where: { $0.id == .page(.monitor) }) {
             return .page(.monitor)
+        }
+        if destination.page == .quickStatus,
+           items.contains(where: { $0.id == .page(.general) }) {
+            return .page(.general)
         }
         if destination.page == .energy,
            destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
