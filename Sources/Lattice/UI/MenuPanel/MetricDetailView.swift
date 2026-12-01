@@ -1073,6 +1073,10 @@ private struct ProcessRowSkeleton: View {
         if !details.isEmpty {
             VStack(alignment: .leading, spacing: navigation.showMoreDetails ? SystemWidgetLayout.detailsSpacing : 0) {
                 Button {
+                    // The accordion reports its height on every frame; the
+                    // Hub panel follows those frames instead of starting its
+                    // own resize toward each one, which left it lagging.
+                    if !fitsIsland { LatticeHubService.shared.followContentDrivenResize(for: 0.3) }
                     withAnimation(.easeInOut(duration: 0.25)) {
                         navigation.showMoreDetails.toggle()
                         if fitsIsland { NotchService.shared.refreshPresentation() }
@@ -1086,7 +1090,10 @@ private struct ProcessRowSkeleton: View {
                             .rotationEffect(.degrees(navigation.showMoreDetails ? 90 : 0))
                     }
                     .foregroundStyle(Color(red: 0.63, green: 0.63, blue: 0.66))
-                    .frame(height: SystemWidgetLayout.detailsButtonHeight)
+                    // The island's height math reserves a fixed row; the Hub
+                    // panel fits the text, so the page ends under it like the
+                    // other pages end under their last card.
+                    .frame(height: fitsIsland ? SystemWidgetLayout.detailsButtonHeight : nil)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
