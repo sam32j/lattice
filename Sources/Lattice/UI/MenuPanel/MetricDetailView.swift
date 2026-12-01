@@ -715,7 +715,8 @@ struct MetricDetailView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
                 Spacer()
-                if processRows.count > 3 {
+                // Kept while expanded, so a list that shrinks can still fold.
+                if processRows.count > 3 || navigation.showMoreProcesses {
                     Button {
                         withAnimation(.easeInOut(duration: 0.22)) {
                             navigation.showMoreProcesses.toggle()
@@ -740,16 +741,24 @@ struct MetricDetailView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(l10n.s.breakdownMeasuring)
                 } else if processRows.isEmpty {
+                    // Centered in the same room the rows take, so the card
+                    // keeps its size when the last app goes quiet.
                     Text(emptyProcessText)
                         .font(.system(size: 11))
                         .foregroundStyle(Color(red: 0.44, green: 0.44, blue: 0.47))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
-                        .frame(height: SystemWidgetLayout.processRowHeight)
+                        .frame(height: CGFloat(navigation.displayedProcessCount) * SystemWidgetLayout.processRowHeight)
                 } else {
-                    ForEach(processRows.prefix(navigation.processDisplayLimit)) { row in
+                    let rows = Array(processRows.prefix(navigation.processDisplayLimit))
+                    ForEach(rows) { row in
                         ProcessUsageRow(row: row, value: processValue(row))
                             .frame(height: SystemWidgetLayout.processRowHeight)
+                    }
+                    // Fewer apps than rows: still placeholders hold the rest,
+                    // so the card never grows or shrinks with the list.
+                    ForEach(rows.count..<navigation.displayedProcessCount, id: \.self) { _ in
+                        ProcessRowSkeleton(pulses: false)
                     }
                 }
             }
@@ -835,6 +844,8 @@ struct MetricDetailView: View {
     }
 
 private struct ProcessRowSkeleton: View {
+    /// Off for a placeholder that only holds a row's room, not a load.
+    var pulses = true
     @State private var pulse = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -852,7 +863,9 @@ private struct ProcessRowSkeleton: View {
                 .frame(width: 40, height: 11)
         }
         .frame(height: SystemWidgetLayout.processRowHeight)
+        .accessibilityHidden(!pulses)
         .onAppear {
+            guard pulses else { return }
             withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
                 pulse = true
             }
