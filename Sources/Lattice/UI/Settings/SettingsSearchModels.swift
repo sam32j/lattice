@@ -26,6 +26,12 @@ struct SettingsSearchItem: Identifiable {
     /// Parallel to `keywords`: a section that overrides the keyword
     /// feature's usual destination. `nil` keeps the feature's destination.
     var keywordAnchors: [SettingsSectionAnchor?] = []
+    /// Parallel to `keywords`: an explicit destination (including subpages
+    /// like Quick Status or Menu Bar) generated from view annotations.
+    var keywordDestinations: [FeatureSettingsDestination?] = []
+    /// Parallel to `keywords`: optional synonyms that match this specific
+    /// keyword row without appearing as separate rows.
+    var keywordAliases: [[String]] = []
     /// The hub feature this result represents, when it corresponds to exactly
     /// one `AppFeature` — including a dedicated page result such as Homebrew,
     /// whose `id` stays `.page(...)` for identity stability. `nil` for a

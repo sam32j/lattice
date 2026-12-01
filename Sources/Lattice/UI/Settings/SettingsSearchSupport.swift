@@ -14,7 +14,9 @@ enum SettingsSearchSupport {
     /// distinguishable from the containing Clipboard page.
     static func featureItems(language: AppLanguage,
                              title: (AppFeature) -> String) -> [SettingsSearchItem] {
-        AppFeature.allCases.filter { $0.isHardwareSupported && $0 != .screenOCR && $0 != .colorPicker }.map { feature in
+        AppFeature.allCases.filter {
+            $0.isHardwareSupported && $0 != .screenOCR && $0 != .colorPicker && $0 != .quickLauncher
+        }.map { feature in
             SettingsSearchItem(id: .feature(feature),
                                destination: feature.settingsDestination,
                                title: feature == .clipboardHistory
@@ -167,6 +169,8 @@ enum SettingsSearchSupport {
                 fallbackItem.keywordFeatures = []
                 fallbackItem.keywordRequirements = []
                 fallbackItem.keywordAnchors = []
+                fallbackItem.keywordDestinations = []
+                fallbackItem.keywordAliases = []
                 return fallbackItem
             }
             guard FeatureVisibilitySupport.isPageVisible(
@@ -220,7 +224,9 @@ enum SettingsSearchSupport {
                     builders[key]?.parentMatches = true
                 }
                 for (index, keyword) in item.keywords.enumerated()
-                    where fold(keyword).contains(foldedQuery)
+                    where (fold(keyword).contains(foldedQuery)
+                           || (item.keywordAliases.indices.contains(index)
+                               && item.keywordAliases[index].contains { fold($0).contains(foldedQuery) }))
                         && item.keywordIsShown(at: index, isSettingOn: isSettingOn) {
                     let keywordFeature = item.keywordFeatures.indices.contains(index)
                         ? item.keywordFeatures[index] : nil
@@ -233,17 +239,20 @@ enum SettingsSearchSupport {
                         builders[key] = builder
                         continue
                     }
+                    let keywordDestination = item.keywordDestinations.indices.contains(index)
+                        ? item.keywordDestinations[index] : nil
                     let keywordAnchor = item.keywordAnchors.indices.contains(index)
                         ? item.keywordAnchors[index] : nil
-                    let suggestionItem = keywordFeature.map { feature in
-                        SettingsSearchItem(id: .feature(feature),
-                                           destination: keywordAnchor.map {
-                                               FeatureSettingsDestination($0.page, sectionAnchor: $0)
-                                           } ?? feature.settingsDestination,
-                                           title: keyword,
-                                           icon: feature.symbolName,
-                                           feature: feature)
-                    } ?? builder.pageItem
+                    let resolvedDestination = keywordDestination
+                        ?? keywordAnchor.map { FeatureSettingsDestination($0.page, sectionAnchor: $0) }
+                        ?? keywordFeature?.settingsDestination
+                        ?? builder.pageItem.destination
+                    let suggestionItem = SettingsSearchItem(
+                        id: keywordFeature.map(SettingsSearchItem.ID.feature) ?? builder.pageItem.id,
+                        destination: resolvedDestination,
+                        title: keyword,
+                        icon: keywordFeature?.symbolName ?? builder.pageItem.icon,
+                        feature: keywordFeature ?? builder.pageItem.feature)
                     appendSuggestion(
                         SettingsSearchSuggestion(id: .keyword(page, index),
                                                  title: keyword,
@@ -292,9 +301,16 @@ enum SettingsSearchSupport {
 
     static func appendSuggestion(_ suggestion: SettingsSearchSuggestion,
                                          to builder: inout SearchGroupBuilder) {
-        guard !builder.suggestions.contains(where: {
+        if let existingIndex = builder.suggestions.firstIndex(where: {
             fold($0.title) == fold(suggestion.title)
-        }) else { return }
+        }) {
+            let existingHasAnchor = builder.suggestions[existingIndex].item.destination.sectionAnchor != nil
+            let newHasAnchor = suggestion.item.destination.sectionAnchor != nil
+            if !existingHasAnchor && newHasAnchor {
+                builder.suggestions[existingIndex] = suggestion
+            }
+            return
+        }
         builder.suggestions.append(suggestion)
     }
 

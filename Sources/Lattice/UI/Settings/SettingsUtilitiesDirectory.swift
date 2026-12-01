@@ -6,11 +6,11 @@ extension SettingsDirectory {
     static func utilityPages(_ s: Strings, language: AppLanguage) -> [SettingsDirectoryItem] {
         [
                 SettingsDirectoryItem(page: .urlCleaner, title: s.urlCleanerName, icon: "link",
-                                      keywords: [Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers",
-                                                 FeatureStrings.urlSanitizer(language).autoRemoveTitle,
+                                      keywords: [FeatureStrings.urlSanitizer(language).autoRemoveTitle,
                                                  FeatureStrings.urlSanitizer(language).cleanTitle,
                                                  FeatureStrings.urlSanitizer(language).sitesTitle,
-                                                 FeatureStrings.urlSanitizer(language).recentTitle]),
+                                                 FeatureStrings.urlSanitizer(language).recentTitle],
+                                      aliases: [Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers"]),
                 SettingsDirectoryItem(page: .clipboard, title: FeatureStrings.clipboard(language).title,
                                       icon: "doc.on.clipboard",
                                       featureKeywords: [
@@ -35,7 +35,7 @@ extension SettingsDirectory {
                                                  FeatureStrings.snippets(language).soundPickerLabel,
                                                  FeatureStrings.snippets(language).soundToggle]),
                 SettingsDirectoryItem(page: .videoDownloader, title: FeatureStrings.videoDownloader(language).pageTitle, icon: "lattice.video.downloader",
-                                      keywords: ["yt-dlp", "download video", "quality", "ffmpeg"]),
+                                      aliases: ["yt-dlp", "download video", "quality", "ffmpeg"]),
                 SettingsDirectoryItem(page: .scratchpad,
                                       title: FeatureStrings.scratchpad(language).pageTitle,
                                       icon: "note.text",
@@ -43,14 +43,11 @@ extension SettingsDirectory {
                                         (.scratchpad, [FeatureStrings.scratchpad(language).pageTitle]),
                                       ]),
                 SettingsDirectoryItem(page: .media, title: s.mediaName, icon: "lattice.media",
-                                      keywords: ["PDF", "GIF", "PNG", "JPEG", "convert", "resize", "watermark",
-                                                 "rename", "profile", "fit", "fill", "crop",
-                                                 s.mediaStartConvertPDF, s.ocrName]),
+                                      aliases: ["PDF", "GIF", "PNG", "JPEG", "convert", "resize", "watermark",
+                                                "rename", "profile", "fit", "fill", "crop"]),
                 SettingsDirectoryItem(page: .shelf, title: SettingsOwnershipStrings.text(.fileCache, language), icon: "tray.full",
                                       keywords: [s.shelfEnable, s.shelfDropZoneToggle, s.shelfEdgeToggle,
-                                                 s.shelfClearOnClose, s.shelfShortcutFinderSelection,
-                                                 FeatureStrings.notch(language).title,
-                                                 FeatureStrings.notchEditor(language).separate]),
+                                                 s.shelfClearOnClose, s.shelfShortcutFinderSelection]),
         ]
     }
 }

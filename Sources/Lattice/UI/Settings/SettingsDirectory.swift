@@ -130,30 +130,28 @@ enum SettingsDirectory {
     }
 
     /// Destination-aware rows for focused Settings and Command Bar search.
+    /// Page rows come from the real Settings sections; searchable sub-items
+    /// and aliases come exclusively from `SettingsSearchCatalog`, generated at
+    /// build time from `.settingsSearchable(...)` annotations on the SwiftUI views.
     static func searchItems(_ s: Strings,
                             language: AppLanguage,
                             superKeySource: SuperKeySource = SuperKeyService.shared.source) -> [SettingsSearchItem] {
-        let pageItems = sections(s, language: language, superKeySource: superKeySource)
+        sections(s, language: language, superKeySource: superKeySource)
             .flatMap(\.items).map { item in
-                SettingsSearchItem(id: .page(item.page),
-                                   destination: FeatureSettingsDestination(item.page),
-                                   title: item.title,
-                                   icon: item.icon,
-                                   keywords: item.keywords,
-                                   keywordFeatures: item.keywordFeatures,
-                                   keywordRequirements: item.keywordRequirements,
-                                   keywordAnchors: item.keywordAnchors,
-                                   aliases: item.aliases)
+                let entries = SettingsSearchCatalog.entries(for: item.page, strings: s, language: language)
+                return SettingsSearchItem(
+                    id: .page(item.page),
+                    destination: FeatureSettingsDestination(item.page),
+                    title: item.title,
+                    icon: item.icon,
+                    keywords: entries.map(\.title),
+                    keywordFeatures: entries.map(\.feature),
+                    keywordRequirements: entries.map(\.shownWhen),
+                    keywordAnchors: entries.map(\.destination.sectionAnchor),
+                    keywordDestinations: entries.map { Optional($0.destination) },
+                    keywordAliases: entries.map(\.aliases),
+                    aliases: SettingsSearchCatalog.aliases(for: item.page) + entries.flatMap(\.aliases)
+                )
             }
-        let hub = FeatureStrings.hub(language)
-        let featureItems = SettingsSearchSupport.featureItems(language: language) { feature in
-            feature.hubTitle(s, hub: hub, language: language)
-        }
-        var items = SettingsSearchSupport.combinedItems(pageItems: pageItems,
-                                                        featureItems: featureItems)
-        if BrightnessService.keyboardLightIsSupported {
-            items.append(SettingsSearchSupport.keyboardBrightnessShortcutItem(language: language))
-        }
-        return items
     }
 }
