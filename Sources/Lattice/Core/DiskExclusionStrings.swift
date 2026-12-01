@@ -4,8 +4,6 @@
 import Foundation
 
 struct DiskExclusionStrings {
-    let listTitle: String
-    let sheetTitle: String
     let savedSection: String
     let discoverySection: String
     let noSavedDisks: String
@@ -43,8 +41,6 @@ extension FeatureStrings {
 
 extension DiskExclusionStrings {
     static let enUS = DiskExclusionStrings(
-        listTitle: "Don’t eject these disks…",
-        sheetTitle: "Don’t eject these disks…",
         savedSection: "Excluded disks",
         discoverySection: "Connected disks",
         noSavedDisks: "No excluded disks",
@@ -58,8 +54,6 @@ extension DiskExclusionStrings {
     )
 
     static let ptBR = DiskExclusionStrings(
-        listTitle: "Não ejetar estes discos…",
-        sheetTitle: "Não ejetar estes discos…",
         savedSection: "Discos excluídos",
         discoverySection: "Discos conectados",
         noSavedDisks: "Nenhum disco excluído",
@@ -73,8 +67,6 @@ extension DiskExclusionStrings {
     )
 
     static let tr = DiskExclusionStrings(
-        listTitle: "Bu diskleri çıkarma…",
-        sheetTitle: "Bu diskleri çıkarma…",
         savedSection: "Hariç tutulan sürücüler",
         discoverySection: "Bağlı sürücüler",
         noSavedDisks: "Hariç tutulan sürücü yok",
@@ -88,8 +80,6 @@ extension DiskExclusionStrings {
     )
 
     static let ru = DiskExclusionStrings(
-        listTitle: "Не извлекать эти диски…",
-        sheetTitle: "Не извлекать эти диски…",
         savedSection: "Исключённые диски",
         discoverySection: "Подключённые диски",
         noSavedDisks: "Нет исключённых дисков",
@@ -103,8 +93,6 @@ extension DiskExclusionStrings {
     )
 
     static let es = DiskExclusionStrings(
-        listTitle: "No expulsar estos discos…",
-        sheetTitle: "No expulsar estos discos…",
         savedSection: "Discos excluidos",
         discoverySection: "Discos conectados",
         noSavedDisks: "No hay discos excluidos",
@@ -118,8 +106,6 @@ extension DiskExclusionStrings {
     )
 
     static let sk = DiskExclusionStrings(
-        listTitle: "Nevysúvať tieto disky…",
-        sheetTitle: "Nevysúvať tieto disky…",
         savedSection: "Vylúčené disky",
         discoverySection: "Pripojené disky",
         noSavedDisks: "Žiadne vylúčené disky",
@@ -133,8 +119,6 @@ extension DiskExclusionStrings {
     )
 
     static let de = DiskExclusionStrings(
-        listTitle: "Diese Laufwerke nicht auswerfen…",
-        sheetTitle: "Diese Laufwerke nicht auswerfen…",
         savedSection: "Ausgenommene Laufwerke",
         discoverySection: "Verbundene Laufwerke",
         noSavedDisks: "Keine ausgenommenen Laufwerke",
@@ -148,8 +132,6 @@ extension DiskExclusionStrings {
     )
 
     static let fr = DiskExclusionStrings(
-        listTitle: "Ne pas éjecter ces disques…",
-        sheetTitle: "Ne pas éjecter ces disques…",
         savedSection: "Disques exclus",
         discoverySection: "Disques connectés",
         noSavedDisks: "Aucun disque exclu",
@@ -163,8 +145,6 @@ extension DiskExclusionStrings {
     )
 
     static let it = DiskExclusionStrings(
-        listTitle: "Non espellere questi dischi…",
-        sheetTitle: "Non espellere questi dischi…",
         savedSection: "Dischi esclusi",
         discoverySection: "Dischi collegati",
         noSavedDisks: "Nessun disco escluso",
@@ -178,8 +158,6 @@ extension DiskExclusionStrings {
     )
 
     static let ja = DiskExclusionStrings(
-        listTitle: "これらのディスクを取り出さない…",
-        sheetTitle: "これらのディスクを取り出さない…",
         savedSection: "除外するドライブ",
         discoverySection: "接続中のドライブ",
         noSavedDisks: "除外されたドライブはありません",
@@ -193,8 +171,6 @@ extension DiskExclusionStrings {
     )
 
     static let ko = DiskExclusionStrings(
-        listTitle: "이 디스크 추출 안 함…",
-        sheetTitle: "이 디스크 추출 안 함…",
         savedSection: "제외된 드라이브",
         discoverySection: "연결된 드라이브",
         noSavedDisks: "제외된 드라이브 없음",
@@ -208,8 +184,6 @@ extension DiskExclusionStrings {
     )
 
     static let zhHans = DiskExclusionStrings(
-        listTitle: "不推出这些磁盘…",
-        sheetTitle: "不推出这些磁盘…",
         savedSection: "排除的驱动器",
         discoverySection: "已连接的驱动器",
         noSavedDisks: "没有排除的驱动器",
@@ -223,8 +197,6 @@ extension DiskExclusionStrings {
     )
 
     static let zhTW = DiskExclusionStrings(
-        listTitle: "不退出這些磁碟…",
-        sheetTitle: "不退出這些磁碟…",
         savedSection: "排除的磁碟機",
         discoverySection: "已連接的磁碟機",
         noSavedDisks: "沒有排除的磁碟機",
@@ -238,8 +210,6 @@ extension DiskExclusionStrings {
     )
 
     static let zhHK = DiskExclusionStrings(
-        listTitle: "不推出這些磁碟…",
-        sheetTitle: "不推出這些磁碟…",
         savedSection: "排除的磁碟機",
         discoverySection: "已連接的磁碟機",
         noSavedDisks: "沒有排除的磁碟機",
@@ -253,8 +223,6 @@ extension DiskExclusionStrings {
     )
 
     static let uk = DiskExclusionStrings(
-        listTitle: "Не виймати ці диски…",
-        sheetTitle: "Не виймати ці диски…",
         savedSection: "Виключені диски",
         discoverySection: "Підключені диски",
         noSavedDisks: "Немає виключених дисків",
