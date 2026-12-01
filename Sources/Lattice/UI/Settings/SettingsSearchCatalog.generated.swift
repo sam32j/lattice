@@ -61,11 +61,10 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.generalSettings(language).menuBarIconTitle, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: SettingsFollowupStrings.text(.openLatticeShortcut, language), destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: SettingsFollowupStrings.text(.preferOpensAt, language), destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.quickStatus(language).title, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.appearance(language).label, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
-                SettingsSearchEntry(title: SettingsOrganizationStrings.text(.darkMode, language), destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.cameraPreview(language).pageTitle, destination: FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview), feature: .cameraPreview, shownWhen: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.quickToggles(language).ejectTitle, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.quickToggles(language).pageTitle, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.cameraPreview(language).cameraMenuLabel, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.generalSettings(language).sectionConnections, destination: FeatureSettingsDestination(.general), feature: nil, shownWhen: nil, aliases: []),
             ]
         case .keyboard:
             return [
@@ -79,7 +78,6 @@ enum SettingsSearchCatalog {
             ]
         case .monitor:
             return [
-                SettingsSearchEntry(title: FeatureStrings.quickStatus(language).title, destination: FeatureSettingsDestination(.monitorQuickStatus), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).menuBarTitle, destination: FeatureSettingsDestination(.monitorMenuBar), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).refreshTitle, destination: FeatureSettingsDestination(.monitor), feature: nil, shownWhen: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.monitorAlerts(language).section, destination: FeatureSettingsDestination(.monitor), feature: nil, shownWhen: nil, aliases: []),

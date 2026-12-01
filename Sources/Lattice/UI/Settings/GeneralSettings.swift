@@ -15,6 +15,7 @@ struct GeneralSettings: View {
     @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
     @AppStorage(DefaultsKey.launcherShortcutTarget) private var preferredTarget = LauncherShortcutTarget.automatic.rawValue
     @AppStorage(AppFeature.cameraPreview.availabilityKey) private var cameraPreviewEnabled = false
+    @AppStorage(DefaultsKey.quickStatusEnabled) private var quickStatusEnabled = false
     @State private var dialogWindow = PermissionDialogWindowReference()
     // Seeded from the stored choice so the switch does not flash off while
     // the status read is still on its way.
@@ -38,8 +39,10 @@ struct GeneralSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 basicsCard
                 appearanceCard
+                quickStatusCard
+                cameraCard
                 GeneralSoundSettings()
-                quickControlsCard
+                connectionsCard
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
@@ -57,6 +60,7 @@ struct GeneralSettings: View {
         .settingsExpansionAnimation(value: islandEnabled && features.isAvailable(.notch))
         .settingsExpansionAnimation(value: preferredTarget)
         .settingsExpansionAnimation(value: [cameraPreviewEnabled, cameraChildrenEnabled])
+        .settingsExpansionAnimation(value: quickStatusEnabled)
         .settingsSearchAliases(["SF Symbols", "camera", "mirror", "webcam"])
     }
 
@@ -165,6 +169,33 @@ struct GeneralSettings: View {
         }
     }
 
+    /// Quick Status is switched on here, at the root; its own page only
+    /// shapes the icon and the panel.
+    private var quickStatusCard: some View {
+        let strings = FeatureStrings.quickStatus(l10n.language)
+        return SettingsCard(title: strings.title) {
+            SettingsRow(symbol: "circle.dashed.inset.filled", title: strings.showInMenuBar,
+                        caption: strings.rootCaption) {
+                Toggle(strings.showInMenuBar, isOn: $quickStatusEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .onChange(of: quickStatusEnabled) { _, _ in
+                        QuickStatusController.shared.syncWithPreferences()
+                    }
+            }
+            if quickStatusEnabled {
+                // A child of the switch above: under its title, like the
+                // camera's shortcut row, with no icon or caption of its own.
+                SettingsSubpageRow(title: strings.optionsTitle) {
+                    SettingsRouter.shared.request(FeatureSettingsDestination(.quickStatus))
+                }
+                .padding(.leading, settingsRowTextInset)
+                .transition(.settingsReveal)
+            }
+        }
+        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).title, highlightCornerRadius: 16)
+    }
+
     private var appearanceCard: some View {
         SettingsCard(title: appearanceStrings.label) {
             HStack(spacing: 10) {
@@ -180,24 +211,11 @@ struct GeneralSettings: View {
         .settingsSearchable(FeatureStrings.appearance(l10n.language).label, highlightCornerRadius: 16)
     }
 
-    private var quickControlsCard: some View {
-        SettingsCard(title: FeatureStrings.quickToggles(l10n.language).pageTitle) {
-            SettingsRow(symbol: "circle.lefthalf.filled",
-                        title: SettingsOrganizationStrings.text(.darkMode, l10n.language)) {
-                EmptyView()
-            }
-            .settingsSearchable(SettingsOrganizationStrings.text(.darkMode, l10n.language))
-            ShortcutPreferenceRow(role: .darkMode,
-                                  label: FeatureStrings.brightness(l10n.language).toggleSystemAppearanceShortcut) {
-                QuickTogglesService.shared.syncWithPreferences()
-            }
-            .padding(.leading, settingsRowTextInset)
-
-            Divider()
-
+    private var cameraCard: some View {
+        SettingsCard(title: FeatureStrings.cameraPreview(l10n.language).cameraMenuLabel) {
             VStack(alignment: .leading, spacing: SettingsCard<EmptyView>.headerSpacing) {
                 SettingsRow(symbol: AppFeature.cameraPreview.symbolName,
-                            title: cameraPreviewTitle) {
+                            title: SettingsOwnershipStrings.enable(cameraPreviewTitle, l10n.language)) {
                     PermissionGatedToggle(cameraPreviewTitle,
                         isOn: $cameraPreviewEnabled, requiring: cameraRequirements)
                         .labelsHidden()
@@ -218,28 +236,18 @@ struct GeneralSettings: View {
                 }
             }
             .settingsSectionAnchor(.cameraPreview, cornerRadius: 12)
-            .settingsSearchable(FeatureStrings.cameraPreview(l10n.language).pageTitle,
-                                anchor: .cameraPreview, feature: .cameraPreview)
-
-            Divider()
-
-            SettingsRow(symbol: "eject",
-                        title: FeatureStrings.quickToggles(l10n.language).ejectTitle) {
-                EmptyView()
-            }
-            .settingsSearchable(FeatureStrings.quickToggles(l10n.language).ejectTitle)
-            ShortcutPreferenceRow(role: .ejectDisks,
-                                  label: FeatureStrings.quickToggles(l10n.language).ejectWithShortcut) {
-                QuickTogglesService.shared.syncWithPreferences()
-            }
-            .padding(.leading, settingsRowTextInset)
-            DiskExclusionsList()
-                .padding(.leading, settingsRowTextInset)
         }
-        .settingsSearchable(FeatureStrings.quickToggles(l10n.language).pageTitle, highlightCornerRadius: 16)
+        .settingsSearchable(FeatureStrings.cameraPreview(l10n.language).cameraMenuLabel, highlightCornerRadius: 16)
     }
 
-
+    /// What plugs into the Mac. Eject All Disks runs from the Hub, the Radial
+    /// Menu and the Command Bar; the disks it leaves alone are kept here.
+    private var connectionsCard: some View {
+        SettingsCard(title: text.sectionConnections) {
+            DiskExclusionsList()
+        }
+        .settingsSearchable(FeatureStrings.generalSettings(l10n.language).sectionConnections, highlightCornerRadius: 16)
+    }
 
     // Reads come with every visit and activation, so they update the switch
     // quietly; only a change makes it wait. A read that replaces a change's

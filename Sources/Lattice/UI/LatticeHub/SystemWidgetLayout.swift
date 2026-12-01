@@ -55,8 +55,15 @@ enum SystemWidgetLayout {
         kind == .memory ? 4 : 3
     }
 
+    /// Rows the connected device list shows: a few, more when expanded, and
+    /// the rest scroll inside it instead of stretching the page.
+    static func deviceRowCount(total: Int, expanded: Bool) -> Int {
+        min(total, expanded ? 6 : 3)
+    }
+
     static func detailHeight(kind: MetricDetailKind, hasGraph: Bool, factCount: Int, detailsCount: Int,
-                             hasDiskPicker: Bool, navigation: SystemNavigationState) -> CGFloat {
+                             hasDiskPicker: Bool, deviceRowCount: Int = 0,
+                             navigation: SystemNavigationState) -> CGFloat {
         if navigation.showingSpeedTest {
             return topInset + speedHeroHeight + speedGraphHeight + factRowHeight + speedButtonHeight + 3 * spacing
         }
@@ -71,6 +78,10 @@ enum SystemWidgetLayout {
         if kind.processKind != nil {
             height += spacing + processInset * 2 + processHeaderHeight + processSpacing
                 + CGFloat(navigation.displayedProcessCount) * processRowHeight
+        }
+        if deviceRowCount > 0 {
+            height += spacing + processInset * 2 + processHeaderHeight + processSpacing
+                + CGFloat(deviceRowCount) * processRowHeight
         }
         if kind == .network { height += spacing + speedButtonHeight }
         if detailsCount > 0 {

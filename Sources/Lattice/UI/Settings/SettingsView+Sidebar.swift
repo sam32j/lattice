@@ -98,7 +98,7 @@ extension SettingsView {
             return WindowLayoutFeatureStrings.shortcutsPageTitle(l10n.language)
         case .monitorMenuBar:
             return FeatureStrings.systemMonitorSettings(l10n.language).menuBarTitle
-        case .monitorQuickStatus:
+        case .quickStatus:
             return FeatureStrings.quickStatus(l10n.language).title
         default:
             return sidebarItems.first { $0.id == selectedSidebarItem }?.title ?? l10n.s.settingsTitle

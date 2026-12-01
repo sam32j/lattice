@@ -26,7 +26,7 @@ extension SettingsView {
             }
         case .monitor: MonitorSettings()
         case .monitorMenuBar: MonitorMenuBarSettings()
-        case .monitorQuickStatus: QuickStatusSettings()
+        case .quickStatus: QuickStatusSettings()
         case .mouse: MouseSettings()
         case .dock: DockSettings()
         case .keyboard: KeyboardSettings()
