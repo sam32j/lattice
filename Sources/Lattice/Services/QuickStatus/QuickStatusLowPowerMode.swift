@@ -21,7 +21,7 @@ enum QuickStatusLowPowerMode {
         case failed
     }
 
-    static var rulePath: String { Sudoers.lowPowerRulePath }
+    static var rulePath: String { Sudoers.lowPowerRulePath(uid: getuid()) }
 
     private static let pmsetPath = "/usr/bin/pmset"
     /// Serializes writes so a fast double-click can never interleave two
@@ -46,10 +46,13 @@ enum QuickStatusLowPowerMode {
         }
     }
 
+    /// Matches `sudo` authorization/policy denials emitted under `LC_ALL=C`,
+    /// including messages without a `sudo:` prefix (e.g. `<user> is not in the
+    /// sudoers file.` or `Sorry, user <user> is not allowed to execute …`).
     private static func isSudoAuthFailure(_ output: String) -> Bool {
         let lower = output.lowercased()
-        guard lower.contains("sudo:") else { return false }
         return lower.contains("password is required")
+            || lower.contains("not in the sudoers file")
             || lower.contains("not allowed to execute")
             || lower.contains("no tty present")
             || lower.contains("a terminal is required")
@@ -62,11 +65,11 @@ enum QuickStatusLowPowerMode {
 
     private static func applyOnQueue(_ enabled: Bool, prompt: String) -> Outcome {
         let value = enabled ? "1" : "0"
-        // Fast path: execute `sudo -n pmset` directly and distinguish sudo
-        // authentication rejection from a nonzero result returned by `pmset`.
-        // Checking `sudo -n -l` is not reliable when `listpw` allows listing
-        // without a password while command execution still requires one.
-        let direct = Shell.run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "lowpowermode", value])
+        // Fast path: execute `sudo -n pmset` under `LC_ALL=C` so sudo's
+        // diagnostics are untranslated and can be distinguished reliably from
+        // a nonzero exit returned by `pmset` itself.
+        let direct = Shell.run("/usr/bin/env",
+                               ["LC_ALL=C", "/usr/bin/sudo", "-n", pmsetPath, "-a", "lowpowermode", value])
         if direct.status == 0 {
             return .applied
         }
@@ -74,9 +77,9 @@ enum QuickStatusLowPowerMode {
             return .failed
         }
 
-        // One-time setup: validate the rule in a temporary file before installing
-        // it, stop if validation or installation fails, and apply `pmset` in the
-        // same administrator prompt once the rule is in place.
+        // One-time setup: validate the per-UID rule in a temporary file before
+        // installing it, stop if validation or installation fails, and apply
+        // `pmset` in the same administrator prompt once the rule is in place.
         let previousMtime = ruleModificationDate()
         let rule = rule(uid: getuid())
         let tmp = "\(rulePath).tmp.$$"

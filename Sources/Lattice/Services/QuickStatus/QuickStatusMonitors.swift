@@ -467,9 +467,9 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     /// A scan younger than this is reused as is; an older one is shown while a
     /// quiet rescan runs (the store keeps the old list until results differ).
     private static let scanReuseInterval: TimeInterval = 10
-    /// The `CWNetwork` objects from the last scan, keyed by raw-SSID-derived
-    /// item ID, so a join associates with exactly the BSS the list showed.
-    /// `scanQueue` only.
+    /// The `CWNetwork` objects from the last accepted scan, keyed by
+    /// raw-SSID-derived item ID, so a join associates with exactly the BSS the
+    /// list showed. Confined to the main thread alongside `lastScan`.
     private var scannedNetworksByID: [String: CWNetwork] = [:]
 
     func start() {
@@ -642,19 +642,20 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
             let association = self.lastPathAssociation
             self.scanQueue.async { [weak self] in
                 guard let self else { return }
-                let items = self.performScan(path: path, pathAssociation: association)
+                let scan = self.performScan(path: path, pathAssociation: association)
                 DispatchQueue.main.async {
                     if self.inFlightScanGeneration == generation {
                         self.inFlightScanGeneration = nil
                     }
-                    // Only cache and deliver rows when no connection change
-                    // invalidated this generation; stale waiters still fire so
-                    // the store can clear its scanning indicator.
+                    // Only cache rows and commit the BSS lookup when no connection
+                    // change invalidated this generation; stale waiters still fire
+                    // so the store can clear its scanning indicator.
                     let isCurrent = self.scanGeneration == generation
                     if isCurrent {
-                        self.lastScan = items.isEmpty ? nil : (Date(), items)
+                        self.lastScan = scan.items.isEmpty ? nil : (Date(), scan.items)
+                        self.scannedNetworksByID = scan.networksByID
                     }
-                    let result: ScanResult = isCurrent ? .completed(items) : .stale
+                    let result: ScanResult = isCurrent ? .completed(scan.items) : .stale
                     let waiters = self.scanWaitersByGeneration.removeValue(forKey: generation) ?? []
                     waiters.forEach { $0(result) }
                 }
@@ -684,8 +685,9 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         return lhsSSID == rhsSSID
     }
 
-    private func performScan(path: NWPath?, pathAssociation: PathAssociation?) -> [QuickStatusNetworkItem] {
-        guard let iface = wifiClient.interface(), iface.powerOn() else { return [] }
+    private func performScan(path: NWPath?, pathAssociation: PathAssociation?)
+        -> (items: [QuickStatusNetworkItem], networksByID: [String: CWNetwork]) {
+        guard let iface = wifiClient.interface(), iface.powerOn() else { return ([], [:]) }
         let currentSSID = iface.ssid()
         let currentSSIDData = iface.ssidData()
         let currentBSSID = iface.bssid()
@@ -727,8 +729,10 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
                 )
             }
         }
-        scannedNetworksByID = networksByID
-        if let currentSSID, !currentSSID.isEmpty {
+        // Only synthesize a current row when no scanned row is already marked
+        // current (e.g., if `ssid()` returned a name while `ssidData()` returned
+        // nil, a scanned row with bytes may already be matched by name).
+        if let currentSSID, !currentSSID.isEmpty, !itemsByID.values.contains(where: \.isCurrent) {
             let currentID = QuickStatusNetworkItem.identity(ssid: currentSSID, ssidData: currentSSIDData)
             if itemsByID[currentID] == nil {
                 itemsByID[currentID] = QuickStatusNetworkItem(
@@ -744,13 +748,14 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
                 )
             }
         }
-        return itemsByID.values.sorted { lhs, rhs in
+        let sorted = itemsByID.values.sorted { lhs, rhs in
             if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
             if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
             let order = lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid)
             if order != .orderedSame { return order == .orderedAscending }
             return lhs.id < rhs.id
         }
+        return (sorted, networksByID)
     }
 
     // MARK: - Joining
@@ -762,15 +767,18 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         case failed(String)
     }
 
-    /// Joins the selected network from the last scan. With a nil password a known
-    /// network uses the credential macOS already stores for it; a secured network
-    /// without one reports `.needsPassword` so the panel can ask inline.
+    /// Joins the selected network from the last accepted scan. With a nil
+    /// password a known network uses the credential macOS already stores for
+    /// it; a secured network without one reports `.needsPassword` so the panel
+    /// can ask inline. Main thread only.
     func join(networkID: String, ssid: String, ssidData: Data?, password: String?,
               completion: @escaping (JoinOutcome) -> Void) {
+        dispatchPrecondition(condition: .onQueue(.main))
         let strings = FeatureStrings.quickStatus(L10n.shared.language)
+        let cachedNetwork = scannedNetworksByID[networkID]
         scanQueue.async { [weak self] in
             guard let self else { return }
-            let outcome = self.performJoin(networkID: networkID, ssid: ssid, ssidData: ssidData,
+            let outcome = self.performJoin(cachedNetwork: cachedNetwork, ssid: ssid, ssidData: ssidData,
                                            password: password, strings: strings)
             DispatchQueue.main.async {
                 if outcome == .joined { self.invalidateScan() }
@@ -783,13 +791,13 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     private static let joinLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "lattice",
                                         category: "QuickStatusWiFi")
 
-    private func performJoin(networkID: String, ssid: String, ssidData: Data?,
+    private func performJoin(cachedNetwork: CWNetwork?, ssid: String, ssidData: Data?,
                              password: String?, strings: QuickStatusStrings) -> JoinOutcome {
         guard let iface = wifiClient.interface(), iface.powerOn() else {
             return .failed(strings.wifiIsOff)
         }
         if Self.sameSSID(ssid, ssidData, iface.ssid(), iface.ssidData()) { return .joined }
-        var network = scannedNetworksByID[networkID]
+        var network = cachedNetwork
         if network == nil {
             // The cached scan may be gone (Wi-Fi was toggled); look it up directly
             // by raw SSID bytes when available so byte-distinct SSIDs stay distinct.
@@ -1223,7 +1231,7 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         var updated = cached.map { device -> QuickStatusBluetoothDevice in
             let addrKey = normalizedAddress(device.id)
             let isConnected = connectedByAddress[addrKey] ?? device.isConnected
-            var battery = isConnected ? (savedBatteries[addrKey] ?? device.battery) : nil
+            var battery = isConnected ? savedBatteries[addrKey] : nil
             let uniqueName = connectedNameCounts[device.name.lowercased()] == 1
             if isConnected, let live = accessoryBatteries.reading(forAddress: addrKey,
                                                                   name: device.name,
