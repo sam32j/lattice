@@ -38,8 +38,9 @@ struct GeneralSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 basicsCard
                 appearanceCard
+                cameraCard
                 GeneralSoundSettings()
-                quickControlsCard
+                connectionsCard
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
@@ -172,23 +173,11 @@ struct GeneralSettings: View {
         }
     }
 
-    private var quickControlsCard: some View {
-        SettingsCard(title: FeatureStrings.quickToggles(l10n.language).pageTitle) {
-            SettingsRow(symbol: "circle.lefthalf.filled",
-                        title: SettingsOrganizationStrings.text(.darkMode, l10n.language)) {
-                EmptyView()
-            }
-            ShortcutPreferenceRow(role: .darkMode,
-                                  label: FeatureStrings.brightness(l10n.language).toggleSystemAppearanceShortcut) {
-                QuickTogglesService.shared.syncWithPreferences()
-            }
-            .padding(.leading, settingsRowTextInset)
-
-            Divider()
-
+    private var cameraCard: some View {
+        SettingsCard(title: FeatureStrings.cameraPreview(l10n.language).cameraMenuLabel) {
             VStack(alignment: .leading, spacing: SettingsCard<EmptyView>.headerSpacing) {
                 SettingsRow(symbol: AppFeature.cameraPreview.symbolName,
-                            title: cameraPreviewTitle) {
+                            title: SettingsOwnershipStrings.enable(cameraPreviewTitle, l10n.language)) {
                     PermissionGatedToggle(cameraPreviewTitle,
                         isOn: $cameraPreviewEnabled, requiring: cameraRequirements)
                         .labelsHidden()
@@ -209,24 +198,16 @@ struct GeneralSettings: View {
                 }
             }
             .settingsSectionAnchor(.cameraPreview, cornerRadius: 12)
-
-            Divider()
-
-            SettingsRow(symbol: "eject",
-                        title: FeatureStrings.quickToggles(l10n.language).ejectTitle) {
-                EmptyView()
-            }
-            ShortcutPreferenceRow(role: .ejectDisks,
-                                  label: FeatureStrings.quickToggles(l10n.language).ejectWithShortcut) {
-                QuickTogglesService.shared.syncWithPreferences()
-            }
-            .padding(.leading, settingsRowTextInset)
-            DiskExclusionsList()
-                .padding(.leading, settingsRowTextInset)
         }
     }
 
-
+    /// What plugs into the Mac. Eject All Disks runs from the Hub, the Radial
+    /// Menu and the Command Bar; the disks it leaves alone are kept here.
+    private var connectionsCard: some View {
+        SettingsCard(title: text.sectionConnections) {
+            DiskExclusionsList()
+        }
+    }
 
     // Reads come with every visit and activation, so they update the switch
     // quietly; only a change makes it wait. A read that replaces a change's
