@@ -37,45 +37,18 @@ struct DiskExclusionsList: View {
             if protection.excludedVolumes.isEmpty && candidates.isEmpty {
                 ContentUnavailableView(strings.emptyTitle, systemImage: "externaldrive.badge.xmark")
             } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    // Saved excluded section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(strings.savedSection)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
-
+                VStack(alignment: .leading, spacing: 16) {
+                    section(strings.savedSection) {
                         if protection.excludedVolumes.isEmpty {
-                            Text(strings.noSavedDisks)
-                                .font(.callout)
-                                .foregroundStyle(.tertiary)
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 4)
+                            emptyLine(strings.noSavedDisks)
                         } else {
-                            VStack(spacing: 6) {
-                                ForEach(protection.excludedVolumes, id: \.self) { name in
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "externaldrive.fill")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 20)
-                                        Text(name)
-                                            .font(.system(size: 13))
-                                            .lineLimit(1)
-                                        Spacer()
-                                        Button {
-                                            protection.removeExcludedVolume(name)
-                                        } label: {
-                                            Image(systemName: "minus.circle.fill")
-                                                .font(.system(size: 15))
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("\(strings.removeButton): \(name)")
+                            ForEach(protection.excludedVolumes, id: \.self) { name in
+                                diskRow(name, symbol: "externaldrive.fill") {
+                                    Button { protection.removeExcludedVolume(name) } label: {
+                                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                                     }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
-                                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(strings.removeButton): \(name)")
                                 }
                             }
                         }
@@ -83,44 +56,17 @@ struct DiskExclusionsList: View {
 
                     Divider()
 
-                    // Discovered connected disks section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(strings.discoverySection)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
-
+                    section(strings.discoverySection) {
                         if candidates.isEmpty {
-                            Text(strings.noDiscoveredDisks)
-                                .font(.callout)
-                                .foregroundStyle(.tertiary)
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 4)
+                            emptyLine(strings.noDiscoveredDisks)
                         } else {
-                            VStack(spacing: 6) {
-                                ForEach(candidates, id: \.self) { drive in
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "externaldrive")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 20)
-                                        Text(drive)
-                                            .font(.system(size: 13))
-                                            .lineLimit(1)
-                                        Spacer()
-                                        Button {
-                                            protection.addExcludedVolume(drive)
-                                        } label: {
-                                            Image(systemName: "plus.circle.fill")
-                                                .font(.system(size: 15))
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("\(strings.addButton): \(drive)")
+                            ForEach(candidates, id: \.self) { drive in
+                                diskRow(drive, symbol: "externaldrive") {
+                                    Button { protection.addExcludedVolume(drive) } label: {
+                                        Image(systemName: "plus.circle.fill").foregroundStyle(Color.accentColor)
                                     }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
-                                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(strings.addButton): \(drive)")
                                 }
                             }
                         }
@@ -131,6 +77,34 @@ struct DiskExclusionsList: View {
         } footer: {
             EmptyView()
         }
+    }
+
+    // Styled like the other app list sheets: rows sit on the sheet's own
+    // background at body size, under a plain section title.
+    private func section<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) { rows() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func diskRow<Accessory: View>(_ name: String, symbol: String,
+                                          @ViewBuilder accessory: () -> Accessory) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 18, height: 18)
+            Text(name).lineLimit(1)
+            Spacer(minLength: 8)
+            accessory()
+        }
+    }
+
+    private func emptyLine(_ text: String) -> some View {
+        Text(text).foregroundStyle(.secondary)
     }
 
     private var mountedCandidateDrives: [String] {
