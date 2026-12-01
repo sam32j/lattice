@@ -282,6 +282,10 @@ struct MetricDetailView: View {
                         processCard
                     }
 
+                    if kind == .connectedDevices, !monitor.snapshot.connectedDevices.isEmpty {
+                        deviceCard(monitor.snapshot.connectedDevices)
+                    }
+
                     if kind == .network {
                         speedTestRowButton
                             .frame(height: SystemWidgetLayout.speedButtonHeight)
@@ -761,6 +765,75 @@ struct MetricDetailView: View {
         )
     }
 
+    /// The connected devices, styled like the app lists: three rows, six
+    /// when expanded, and any beyond that scroll inside the card so a busy
+    /// dock never turns the page into a long list.
+    private func deviceCard(_ connected: [ConnectedUSBDevice]) -> some View {
+        // Devices with no product name say the least, so they come last.
+        let devices = connected.filter { !$0.name.isEmpty } + connected.filter(\.name.isEmpty)
+        let expanded = navigation.showMoreProcesses
+        let visibleRows = SystemWidgetLayout.deviceRowCount(total: devices.count, expanded: expanded)
+        let shown = expanded ? devices : Array(devices.prefix(visibleRows))
+        return VStack(alignment: .leading, spacing: SystemWidgetLayout.processSpacing) {
+            HStack {
+                Text("USB")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
+                Spacer()
+                if devices.count > 3 {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            navigation.showMoreProcesses.toggle()
+                            if fitsIsland { NotchService.shared.refreshPresentation() }
+                        }
+                    } label: {
+                        Text(expanded ? detailStrings.showLess : detailStrings.showMore)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(colorScheme == .dark ? Color.white : Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(height: SystemWidgetLayout.processHeaderHeight)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(shown) { device in
+                        HStack(spacing: 8) {
+                            Image(systemName: device.symbolName)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.secondary)
+                                .frame(width: 16, height: 16)
+                            Text(device.name.isEmpty ? detailStrings.deviceFallback : device.name)
+                                .font(.system(size: 12, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            Spacer(minLength: 8)
+                            if let vendor = device.vendorName {
+                                Text(vendor)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(height: SystemWidgetLayout.processRowHeight)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.automatic)
+            .frame(height: CGFloat(visibleRows) * SystemWidgetLayout.processRowHeight)
+        }
+        .padding(SystemWidgetLayout.processInset)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
+        )
+    }
+
 private struct ProcessRowSkeleton: View {
     @State private var pulse = false
     @Environment(\.colorScheme) private var colorScheme
@@ -1116,9 +1189,8 @@ private struct ProcessRowSkeleton: View {
                 (String(format: detailStrings.fanIndexFormat, index + 1), "\(Int(rpm.rounded())) RPM", nil, nil)
             }
         case .connectedDevices:
-            return snapshot.connectedDevices.prefix(3).map { device in
-                (device.name.isEmpty ? detailStrings.deviceFallback : device.name, device.vendorName ?? "USB", nil, nil)
-            }
+            // Listed in their own card below the count.
+            return []
         }
     }
 
