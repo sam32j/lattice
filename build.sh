@@ -320,6 +320,14 @@ xcrun clang -O3 -std=c99 -target "$TARGET" -isysroot "$SDK" \
 xcrun clang -O3 -std=c99 -target "$TARGET" -isysroot "$SDK" \
     -c Sources/RecorderGIFCodec/vendor/cgif/cgif_raw.c -o "$GIF_CODEC_OBJECTS[2]"
 
+# Regenerate the Settings Search catalog from mounted `.settingsSearchable(...)`
+# annotations on the Settings SwiftUI views (only rewrites when changed).
+if command -v uv >/dev/null 2>&1; then
+    uv run --no-project --quiet --python "$(command -v python3)" python3 Tools/generate_settings_search.py
+else
+    python3 Tools/generate_settings_search.py
+fi
+
 # Standalone automated tests: pure contracts plus isolated disk, subprocess,
 # keyboard-data and media fixtures. No application windows or device capture.
 if (( TEST )); then
@@ -666,12 +674,14 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/UpdateSettingsStrings.swift
         Sources/Lattice/Services/InstalledApps.swift
         Sources/Lattice/Services/LaunchAtLoginSupport.swift
+        Sources/Lattice/UI/Settings/SettingsSearchAnnotation.swift
         Sources/Lattice/UI/Settings/SettingsSearchSupport.swift
         Sources/Lattice/UI/Settings/SettingsSearchModels.swift
         Sources/Lattice/UI/Settings/SettingsSearchSelection.swift
         Sources/Lattice/UI/Settings/SettingsSidebarSupport.swift
         Sources/Lattice/UI/Settings/FeatureVisibilitySupport.swift
         Sources/Lattice/UI/Settings/SettingsRouter.swift
+        Sources/Lattice/UI/Settings/SettingsSectionFocus.swift
         Sources/Lattice/UI/Settings/SettingsWindow.swift
         Sources/Lattice/UI/Settings/SettingsDetailViewport.swift
         Sources/Lattice/UI/Settings/ReleaseNotesSettings.swift
