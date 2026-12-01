@@ -38,9 +38,9 @@ final class LocationPermissionAccess: NSObject, ObservableObject, CLLocationMana
     @Published private(set) var authorization: CLAuthorizationStatus = .notDetermined
     /// True once Core Location has reported a status at least once.
     @Published private(set) var hasReportedStatus = false
+    @Published private(set) var hasRequestedThisSession = false
     private var manager: CLLocationManager?
     private var completions: [(SettingsPermissionResult) -> Void] = []
-    private var hasRequestedThisSession = false
     private var requestTimeout: DispatchWorkItem?
 
     private override init() {
@@ -57,6 +57,12 @@ final class LocationPermissionAccess: NSObject, ObservableObject, CLLocationMana
 
     var isGranted: Bool {
         LocationAuthorizationPolicy.status(authorization) == .granted
+    }
+
+    var canRequest: Bool {
+        !isGranted
+            && (!hasReportedStatus || LocationAuthorizationPolicy.canRequest(authorization))
+            && !hasRequestedThisSession
     }
 
     /// Kept for callers that refresh on appearance. The delegate already keeps

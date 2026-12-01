@@ -43,12 +43,15 @@ enum QuickStatusPowerUIBridge {
     private static func makeClient() -> NSObject? {
         guard let cls = ensureLoaded() else { return nil }
         let sel = NSSelectorFromString("initWithClientName:")
-        guard let alloc = (cls as? NSObject.Type)?.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
-              alloc.responds(to: sel),
-              let result = alloc.perform(sel, with: "io.github.sam32j.lattice.quickstatus")?.takeUnretainedValue() as? NSObject else {
+        guard let rawAlloc = (cls as? NSObject.Type)?.perform(NSSelectorFromString("alloc")) else {
             return nil
         }
-        return result
+        guard let alloc = rawAlloc.takeUnretainedValue() as? NSObject, alloc.responds(to: sel) else {
+            rawAlloc.release()
+            return nil
+        }
+        // `initWithClientName:` consumes the +1 ownership from `alloc` and returns a +1 object.
+        return alloc.perform(sel, with: "io.github.sam32j.lattice.quickstatus")?.takeRetainedValue() as? NSObject
     }
 
     static func canOverrideChargeHold(battery: QuickStatusBatteryState) -> Bool {
@@ -446,8 +449,9 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     private var isMonitoring = false
 
     /// Scan bookkeeping, confined to the main thread.
-    private var scanInFlight = false
-    private var scanWaiters: [([QuickStatusNetworkItem]) -> Void] = []
+    private var scanGeneration: UInt64 = 0
+    private var inFlightScanGeneration: UInt64?
+    private var scanWaitersByGeneration: [UInt64: [([QuickStatusNetworkItem]) -> Void]] = [:]
     private var lastScan: (date: Date, items: [QuickStatusNetworkItem])?
     /// A scan younger than this is reused as is; an older one is shown while a
     /// quiet rescan runs (the store keeps the old list until results differ).
@@ -491,13 +495,18 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     func linkDidChangeForWiFiInterface(withName interfaceName: String) { connectionChanged() }
 
     private func connectionChanged() {
-        DispatchQueue.main.async { [weak self] in self?.lastScan = nil }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scanGeneration &+= 1
+            self.lastScan = nil
+        }
         publishCurrent()
     }
 
     /// Forgets the cached scan so the next `scanNetworks` scans again.
     func invalidateScan() {
         dispatchPrecondition(condition: .onQueue(.main))
+        scanGeneration &+= 1
         lastScan = nil
     }
 
@@ -551,13 +560,14 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         }
         let rssi = iface.rssiValue()
         let ssid = iface.ssid()
-        let active = iface.serviceActive() || iface.bssid() != nil || ssid != nil
+        let active = iface.bssid() != nil || ssid != nil
+            || (iface.wlanChannel() != nil && iface.transmitRate() > 0)
 
         if !active {
             return (.notAssociated, connection)
         }
         if let path, path.status != .satisfied, !hasWired {
-            return (.noInternet, connection)
+            return (.noInternet(ssid: ssid), connection)
         }
         if isExpensiveWiFi {
             return (.hotspot(ssid: ssid), connection)
@@ -590,35 +600,43 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
                 try? iface.setPower(on)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                self?.lastScan = nil
+                self?.invalidateScan()
                 self?.publishCurrent(force: true)
                 completion()
             }
         }
     }
 
-    /// Scans on demand. Concurrent requests share one scan, and a result younger
-    /// than `scanReuseInterval` is reused unless `force` is set. Main thread only.
+    /// Scans on demand. Concurrent requests within the same connection generation
+    /// share one scan, and a result younger than `scanReuseInterval` is reused
+    /// unless `force` is set. Main thread only.
     func scanNetworks(force: Bool = false, completion: @escaping ([QuickStatusNetworkItem]) -> Void) {
         dispatchPrecondition(condition: .onQueue(.main))
         if !force, let lastScan, Date().timeIntervalSince(lastScan.date) < Self.scanReuseInterval {
             completion(lastScan.items)
             return
         }
-        scanWaiters.append(completion)
-        guard !scanInFlight else { return }
-        scanInFlight = true
-        let path = lastPath
-        scanQueue.async { [weak self] in
+        let generation = scanGeneration
+        scanWaitersByGeneration[generation, default: []].append(completion)
+        guard inFlightScanGeneration != generation else { return }
+        inFlightScanGeneration = generation
+        monitorQueue.async { [weak self] in
             guard let self else { return }
-            let items = self.performScan(path: path)
-            DispatchQueue.main.async {
-                self.scanInFlight = false
-                // An empty scan (radio still coming up) is never reused.
-                self.lastScan = items.isEmpty ? nil : (Date(), items)
-                let waiters = self.scanWaiters
-                self.scanWaiters.removeAll()
-                waiters.forEach { $0(items) }
+            let path = self.lastPath
+            self.scanQueue.async { [weak self] in
+                guard let self else { return }
+                let items = self.performScan(path: path)
+                DispatchQueue.main.async {
+                    if self.inFlightScanGeneration == generation {
+                        self.inFlightScanGeneration = nil
+                    }
+                    // Only cache when no connection change invalidated this generation.
+                    if self.scanGeneration == generation {
+                        self.lastScan = items.isEmpty ? nil : (Date(), items)
+                    }
+                    let waiters = self.scanWaitersByGeneration.removeValue(forKey: generation) ?? []
+                    waiters.forEach { $0(items) }
+                }
             }
         }
     }
@@ -693,7 +711,7 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
             guard let self else { return }
             let outcome = self.performJoin(ssid: ssid, password: password, strings: strings)
             DispatchQueue.main.async {
-                if outcome == .joined { self.lastScan = nil }
+                if outcome == .joined { self.invalidateScan() }
                 self.publishCurrent(force: true)
                 completion(outcome)
             }
@@ -718,29 +736,25 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         }
         let typed = password.flatMap { $0.isEmpty ? nil : $0 }
 
-        if network.supportsSecurity(.none) {
+        // Open networks and user-entered passwords use CoreWLAN's credential API
+        // directly so passwords are never exposed in subprocess arguments.
+        if network.supportsSecurity(.none) || typed != nil {
             var joinError: Error?
-            do { try iface.associate(to: network, password: nil) } catch { joinError = error }
+            do { try iface.associate(to: network, password: typed) } catch { joinError = error }
             if Self.waitForAssociation(ssid: ssid, network: network, interface: iface,
                                        timeout: joinError == nil ? 10 : 4) {
                 return .joined
             }
+            if typed != nil, let joinError, Self.isCredentialRejection(joinError) {
+                return .needsPassword(wrongPassword: true)
+            }
             return .failed(joinError?.localizedDescription ?? String(format: strings.networkOutOfRangeFormat, ssid))
         }
 
-        // Secured networks go through Apple's `networksetup`:
-        //  • without a password it joins with the credential macOS saved for a
-        //    known network or Personal Hotspot (it may read the keychain; an app
-        //    may not), exactly like the Wi-Fi menu;
-        //  • with a password it joins and stores that password in the keychain,
-        //    so the network is remembered next time (CoreWLAN's associate does
-        //    not save it). The password is briefly visible in this child's
-        //    argument list to processes of the same user; `networksetup` takes it
-        //    no other way.
+        // Known secured networks without an inline password use `networksetup`
+        // with no password argument so macOS uses the saved keychain credential.
         guard let name = iface.interfaceName else { return .needsPassword(wrongPassword: false) }
-        var arguments = ["-setairportnetwork", name, ssid]
-        if let typed { arguments.append(typed) }
-        let result = Shell.run("/usr/sbin/networksetup", arguments, timeout: 45)
+        let result = Shell.run("/usr/sbin/networksetup", ["-setairportnetwork", name, ssid], timeout: 45)
         // It exits 0 even on failure and reports problems in its output
         // ("Could not find network …", "Failed to join network … Error: …").
         let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -748,6 +762,7 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         if lower.contains("could not find") {
             return .failed(String(format: strings.networkOutOfRangeFormat, ssid))
         }
+        let timedOut = result.status == -1 || lower.contains("timed out") || lower.contains("timeout")
         let reportedFailure = result.status != 0 || lower.contains("failed") || lower.contains("error")
         if reportedFailure {
             Self.joinLog.notice("networksetup join reported: \(output, privacy: .public) (status \(result.status, privacy: .public))")
@@ -759,21 +774,45 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
                                    timeout: reportedFailure ? 4 : 10) {
             return .joined
         }
-        return .needsPassword(wrongPassword: typed != nil)
+        if timedOut {
+            return .failed(output.isEmpty ? String(format: strings.networkOutOfRangeFormat, ssid) : output)
+        }
+        return .needsPassword(wrongPassword: false)
     }
 
-    /// Waits until the interface is associated with the target network. Uses
-    /// the SSID when it is readable (Location access); otherwise a live link on
-    /// the network's own channel, which CoreWLAN reports without it.
+    private static func isCredentialRejection(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == CWErrorDomain {
+            switch ns.code {
+            case CWErr.cwInvalidParameterErr.rawValue,
+                 CWErr.cwChallengeFailureErr.rawValue,
+                 CWErr.cwInvalidPMKErr.rawValue,
+                 CWErr.cweapolErr.rawValue:
+                return true
+            case CWErr.cwTimeoutErr.rawValue,
+                 CWErr.cwSupplicantTimeoutErr.rawValue:
+                return false
+            default:
+                break
+            }
+        }
+        let lower = ns.localizedDescription.lowercased()
+        return lower.contains("password") || lower.contains("passphrase")
+            || lower.contains("authentication") || lower.contains("credential")
+    }
+
+    /// Waits until the interface is confirmed to be associated with the target
+    /// network by SSID or BSSID. Never accepts link state + channel alone.
     private static func waitForAssociation(ssid: String, network: CWNetwork,
                                            interface iface: CWInterface, timeout: TimeInterval) -> Bool {
-        let targetChannel = network.wlanChannel?.channelNumber
+        let targetBSSID = network.bssid?.lowercased()
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             if let current = iface.ssid(), !current.isEmpty {
                 if current == ssid { return true }
-            } else if iface.serviceActive(), iface.transmitRate() > 0,
-                      targetChannel == nil || iface.wlanChannel()?.channelNumber == targetChannel {
+            } else if let targetBSSID, !targetBSSID.isEmpty,
+                      let currentBSSID = iface.bssid()?.lowercased(),
+                      currentBSSID == targetBSSID {
                 return true
             }
             Thread.sleep(forTimeInterval: 0.25)
@@ -826,6 +865,7 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     private var centralManager: CBCentralManager?
     private var wantsNearbyScan = false
     private var nearbyStopWork: DispatchWorkItem?
+    private var nearbyExpiryWork: DispatchWorkItem?
     private var nearbyByID: [UUID: QuickStatusNearbyAppleDevice] = [:]
     private var lastNearbyPublish: [QuickStatusNearbyAppleDevice] = []
     private var lastNearbyPublishDate = Date.distantPast
@@ -963,6 +1003,7 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     }
 
     private func beginScanIfPossible() {
+        pruneAndPublishNearby()
         guard wantsNearbyScan, let central = centralManager, central.state == .poweredOn else { return }
         if !central.isScanning {
             central.scanForPeripherals(withServices: nil,
@@ -1018,18 +1059,34 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
             guard let self else { return }
             self.nearbyPublishScheduled = false
             self.lastNearbyPublishDate = Date()
-            let cutoff = Date().addingTimeInterval(-Self.nearbyExpiry)
-            self.nearbyByID = self.nearbyByID.filter { $0.value.lastSeen >= cutoff }
-            let list = self.nearbyByID.values.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            // `lastSeen` changes on every sighting; compare what the row shows.
-            let visible = list.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
-            let previous = self.lastNearbyPublish.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
-            guard visible != previous else { return }
-            self.lastNearbyPublish = list
-            DispatchQueue.main.async { [weak self] in self?.onNearbyAppleChange?(list) }
+            self.pruneAndPublishNearby()
         }
+    }
+
+    private func pruneAndPublishNearby() {
+        let now = Date()
+        let cutoff = now.addingTimeInterval(-Self.nearbyExpiry)
+        nearbyByID = nearbyByID.filter { $0.value.lastSeen >= cutoff }
+        scheduleNextNearbyExpiry(now: now)
+        let list = nearbyByID.values.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        // `lastSeen` changes on every sighting; compare what the row shows.
+        let visible = list.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
+        let previous = lastNearbyPublish.map { [$0.id.uuidString, $0.name, String($0.batteryPercent), $0.symbolName] }
+        guard visible != previous else { return }
+        lastNearbyPublish = list
+        DispatchQueue.main.async { [weak self] in self?.onNearbyAppleChange?(list) }
+    }
+
+    private func scheduleNextNearbyExpiry(now: Date) {
+        nearbyExpiryWork?.cancel()
+        nearbyExpiryWork = nil
+        guard let earliest = nearbyByID.values.map(\.lastSeen).min() else { return }
+        let delay = max(0.5, earliest.addingTimeInterval(Self.nearbyExpiry).timeIntervalSince(now) + 0.1)
+        let work = DispatchWorkItem { [weak self] in self?.pruneAndPublishNearby() }
+        nearbyExpiryWork = work
+        scanQueue.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     // MARK: - Bounded `system_profiler -json SPBluetoothDataType` Reader
@@ -1115,6 +1172,8 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     }
 
     private static func deviceKey(_ device: QuickStatusBluetoothDevice) -> String {
+        let address = canonicalAddress(device.id)
+        if !address.isEmpty { return address }
         let name = device.name.lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
             .replacingOccurrences(of: "\u{2018}", with: "'")

@@ -23,19 +23,28 @@ struct MonitorSettings: View {
     private var strings: SystemMonitorSettingsStrings { FeatureStrings.systemMonitorSettings(l10n.language) }
 
     var body: some View {
-        Group {
-            if MonitorModules.anyOn {
-                page
-            } else {
-                SettingsFeatureEmptyState(title: l10n.s.tabMonitor, symbol: "cpu",
-                                          description: strings.emptyDescription) {
-                    Button(SettingsOwnershipStrings.enable(l10n.s.tabMonitor, l10n.language)) {
-                        MonitorModules.setOn(true)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                quickStatusCard
+                if MonitorModules.anyOn {
+                    monitorModuleCards
+                } else {
+                    SettingsFeatureEmptyState(title: l10n.s.tabMonitor, symbol: "cpu",
+                                              description: strings.emptyDescription) {
+                        Button(SettingsOwnershipStrings.enable(l10n.s.tabMonitor, l10n.language)) {
+                            MonitorModules.setOn(true)
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .padding(.top, 24)
                 }
             }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding(22)
         }
+        .toggleStyle(.switch)
+        .onAppear { interval = Defaults.sanitizedMonitorInterval(interval) }
         .toolbar {
             SettingsTitleBarItem(id: "system-monitor-activation") { MonitorTitleBarControls() }
         }
@@ -47,50 +56,43 @@ struct MonitorSettings: View {
                                             alertBattery, alertBatteryTemperature])
     }
 
-    private var page: some View {
-        // A plain stack, not a lazy one: a lazy stack estimates the rows it
-        // has not built yet and kept re-measuring this page without settling.
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SettingsCard {
-                    let qs = FeatureStrings.quickStatus(l10n.language)
-                    MonitorSubpageRow(symbol: "circle.dashed.inset.filled", title: qs.title,
-                                      caption: qs.rootCaption) {
-                        SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
-                    }
-                }
-                SettingsCard {
-                    MonitorSubpageRow(symbol: "menubar.rectangle", title: strings.menuBarTitle,
-                                      caption: strings.menuBarCaption) {
-                        SettingsRouter.shared.request(FeatureSettingsDestination(.monitorMenuBar))
-                    }
-                    Divider()
-                    SettingsRow(symbol: "gauge.with.dots.needle.67percent", title: strings.refreshTitle,
-                                caption: refreshCaption) {
-                        Picker(strings.refreshTitle, selection: $interval) {
-                            ForEach(MonitorRefreshRate.allCases, id: \.self) { rate in
-                                Text(title(for: rate)).tag(rate.rawValue)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
-                }
-                SettingsCard(symbol: "bell.badge", title: FeatureStrings.monitorAlerts(l10n.language).section,
-                             caption: FeatureStrings.monitorAlerts(l10n.language).caption) {
-                    // Under the title text, past the header's icon, so the
-                    // alerts read as the card's contents.
-                    MonitorAlertsControls()
-                        .padding(.leading, MonitorSettings.cardTextInset)
-                }
+    private var quickStatusCard: some View {
+        SettingsCard {
+            let qs = FeatureStrings.quickStatus(l10n.language)
+            MonitorSubpageRow(symbol: "circle.dashed.inset.filled", title: qs.title,
+                              caption: qs.rootCaption) {
+                SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
             }
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .padding(22)
         }
-        .toggleStyle(.switch)
-        .onAppear { interval = Defaults.sanitizedMonitorInterval(interval) }
+    }
+
+    @ViewBuilder
+    private var monitorModuleCards: some View {
+        SettingsCard {
+            MonitorSubpageRow(symbol: "menubar.rectangle", title: strings.menuBarTitle,
+                              caption: strings.menuBarCaption) {
+                SettingsRouter.shared.request(FeatureSettingsDestination(.monitorMenuBar))
+            }
+            Divider()
+            SettingsRow(symbol: "gauge.with.dots.needle.67percent", title: strings.refreshTitle,
+                        caption: refreshCaption) {
+                Picker(strings.refreshTitle, selection: $interval) {
+                    ForEach(MonitorRefreshRate.allCases, id: \.self) { rate in
+                        Text(title(for: rate)).tag(rate.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        SettingsCard(symbol: "bell.badge", title: FeatureStrings.monitorAlerts(l10n.language).section,
+                     caption: FeatureStrings.monitorAlerts(l10n.language).caption) {
+            // Under the title text, past the header's icon, so the
+            // alerts read as the card's contents.
+            MonitorAlertsControls()
+                .padding(.leading, MonitorSettings.cardTextInset)
+        }
     }
 
     /// A card header's icon tile and the gap after it, where its title starts.

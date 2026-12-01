@@ -76,6 +76,12 @@ final class QuickStatusStore: ObservableObject {
     private var fallbackTimer: Timer?
     private var isRunning = false
     private var isPopoverOpen = false
+    private var popoverSessionID = UUID()
+    private var chargeToFullRequestID: UUID?
+    private var chargeToFullTimeout: DispatchWorkItem?
+    private var bluetoothToggleRequestID: UUID?
+    private var bluetoothToggleExpectedConnected: Bool?
+    private var bluetoothToggleTimeout: DispatchWorkItem?
     private var locationObserver: AnyCancellable?
 
     private init() {
@@ -112,12 +118,19 @@ final class QuickStatusStore: ObservableObject {
         bluetoothMonitor.onDevicesChange = { [weak self] powerOn, devices in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                let shouldClearPending: Bool = {
+                    guard let pendingID = self.bluetoothTogglePending else { return false }
+                    if !powerOn { return true }
+                    guard let updated = devices.first(where: { $0.id == pendingID }) else { return true }
+                    return self.bluetoothToggleExpectedConnected == nil
+                        || updated.isConnected == self.bluetoothToggleExpectedConnected
+                }()
                 guard self.bluetoothRadioOn != powerOn || self.bluetoothDevices != devices
-                        || self.bluetoothTogglePending != nil else { return }
+                        || shouldClearPending else { return }
                 QuickStatusMotion.animate {
                     if self.bluetoothRadioOn != powerOn { self.bluetoothRadioOn = powerOn }
                     if self.bluetoothDevices != devices { self.bluetoothDevices = devices }
-                    self.bluetoothTogglePending = nil
+                    if shouldClearPending { self.clearBluetoothTogglePending() }
                 }
             }
         }
@@ -139,9 +152,26 @@ final class QuickStatusStore: ObservableObject {
         guard iconState.battery != battery || (battery.isCharging && chargeToFullInFlight) else { return }
         // The "Charge to Full Now" row can appear or disappear with this change.
         QuickStatusMotion.animate {
-            if battery.isCharging, chargeToFullInFlight { chargeToFullInFlight = false }
+            if battery.isCharging, chargeToFullInFlight {
+                clearChargeToFullPending()
+            }
             if iconState.battery != battery { iconState.battery = battery }
         }
+    }
+
+    private func clearChargeToFullPending() {
+        chargeToFullInFlight = false
+        chargeToFullRequestID = nil
+        chargeToFullTimeout?.cancel()
+        chargeToFullTimeout = nil
+    }
+
+    private func clearBluetoothTogglePending() {
+        bluetoothTogglePending = nil
+        bluetoothToggleRequestID = nil
+        bluetoothToggleExpectedConnected = nil
+        bluetoothToggleTimeout?.cancel()
+        bluetoothToggleTimeout = nil
     }
 
     func start() {
@@ -172,7 +202,10 @@ final class QuickStatusStore: ObservableObject {
                 guard let self else { return }
                 self.batteryMonitor.publishCurrent()
                 self.networkMonitor.publishCurrent(force: true)
-                if self.isPopoverOpen { self.bluetoothMonitor.refreshDevices() }
+                if self.isPopoverOpen {
+                    self.bluetoothMonitor.refreshDevices()
+                    self.listeningModeMonitor.refresh()
+                }
             }
         }
         timer.tolerance = 3
@@ -184,6 +217,9 @@ final class QuickStatusStore: ObservableObject {
         guard isRunning else { return }
         isRunning = false
         isPopoverOpen = false
+        popoverSessionID = UUID()
+        clearChargeToFullPending()
+        clearBluetoothTogglePending()
         fallbackTimer?.invalidate()
         fallbackTimer = nil
         locationObserver = nil
@@ -197,6 +233,7 @@ final class QuickStatusStore: ObservableObject {
     func setPopoverOpen(_ open: Bool) {
         guard isPopoverOpen != open else { return }
         isPopoverOpen = open
+        popoverSessionID = UUID()
         if open {
             batteryMonitor.publishCurrent()
             volumeMonitor.publishCurrent()
@@ -227,14 +264,18 @@ final class QuickStatusStore: ObservableObject {
     }
 
     func refreshNetworks(force: Bool = false) {
-        refreshNetworks(force: force, attempt: 0)
+        refreshNetworks(force: force, attempt: 0, session: popoverSessionID)
     }
 
     /// Scans for networks. Right after Wi-Fi turns on the radio needs a moment
     /// before a scan finds anything, so an empty result while the radio is on
     /// keeps the loading state and retries a few times instead of reporting
     /// "no networks".
-    private func refreshNetworks(force: Bool, attempt: Int) {
+    private func refreshNetworks(force: Bool, attempt: Int, session: UUID) {
+        guard popoverSessionID == session, isPopoverOpen else {
+            if isScanningNetworks { isScanningNetworks = false }
+            return
+        }
         guard iconState.wifi.isRadioOn, LocationPermissionAccess.shared.isGranted else {
             if !scannedNetworks.isEmpty { scannedNetworks = [] }
             if isScanningNetworks { isScanningNetworks = false }
@@ -245,10 +286,11 @@ final class QuickStatusStore: ObservableObject {
         if scannedNetworks.isEmpty, !isScanningNetworks { isScanningNetworks = true }
         networkMonitor.scanNetworks(force: force) { [weak self] items in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, self.popoverSessionID == session else { return }
                 if items.isEmpty, attempt < 5, self.isPopoverOpen, self.iconState.wifi.isRadioOn {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + Double(attempt) * 0.6) { [weak self] in
-                        self?.refreshNetworks(force: true, attempt: attempt + 1)
+                        guard let self, self.popoverSessionID == session, self.isPopoverOpen else { return }
+                        self.refreshNetworks(force: true, attempt: attempt + 1, session: session)
                     }
                     return
                 }
@@ -279,18 +321,29 @@ final class QuickStatusStore: ObservableObject {
 
     func triggerChargeToFullNow() {
         guard !chargeToFullInFlight else { return }
+        let requestID = UUID()
+        chargeToFullRequestID = requestID
+        chargeToFullTimeout?.cancel()
+        chargeToFullTimeout = nil
         QuickStatusMotion.animate { chargeToFullInFlight = true }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let ok = QuickStatusPowerUIBridge.triggerChargeToFullNow()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                guard let self else { return }
-                if !ok { QuickStatusMotion.animate { self.chargeToFullInFlight = false } }
+                guard let self, self.chargeToFullRequestID == requestID else { return }
+                if !ok {
+                    QuickStatusMotion.animate { self.clearChargeToFullPending() }
+                    self.batteryMonitor.publishCurrent()
+                    return
+                }
                 self.batteryMonitor.publishCurrent()
                 // Never leave the button hidden if charging never starts.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-                    guard let self, self.chargeToFullInFlight, !self.iconState.battery.isCharging else { return }
-                    QuickStatusMotion.animate { self.chargeToFullInFlight = false }
+                let timeout = DispatchWorkItem { [weak self] in
+                    guard let self, self.chargeToFullRequestID == requestID,
+                          self.chargeToFullInFlight, !self.iconState.battery.isCharging else { return }
+                    QuickStatusMotion.animate { self.clearChargeToFullPending() }
                 }
+                self.chargeToFullTimeout = timeout
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
             }
         }
     }
@@ -301,12 +354,19 @@ final class QuickStatusStore: ObservableObject {
 
     func toggleBluetoothDevice(_ device: QuickStatusBluetoothDevice) {
         guard bluetoothTogglePending == nil else { return }
+        let requestID = UUID()
         bluetoothTogglePending = device.id
+        bluetoothToggleRequestID = requestID
+        bluetoothToggleExpectedConnected = !device.isConnected
+        bluetoothToggleTimeout?.cancel()
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.bluetoothToggleRequestID == requestID else { return }
+            self.clearBluetoothTogglePending()
+        }
+        bluetoothToggleTimeout = timeout
         bluetoothMonitor.toggleConnection(address: device.id) {}
         // The refresh after the toggle clears this; never leave a row stuck.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            if self?.bluetoothTogglePending == device.id { self?.bluetoothTogglePending = nil }
-        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
     }
 
     func toggleWiFiPower() {
@@ -493,14 +553,7 @@ final class QuickStatusStore: ObservableObject {
     private func matchingBeacon(for device: QuickStatusBluetoothDevice,
                                 in beacons: [QuickStatusNearbyAppleDevice]) -> QuickStatusNearbyAppleDevice? {
         let name = Self.normalizedName(device.name)
-        if let exact = beacons.first(where: { Self.normalizedName($0.name) == name }) { return exact }
-        // Proximity beacons only come from AirPods/Beats. With a single paired
-        // audio accessory of that kind, a beacon that names the same family is it.
-        let audio = bluetoothDevices.filter { $0.isAirPods || $0.name.lowercased().contains("beats") }
-        guard audio.count == 1, audio[0].id == device.id else { return nil }
-        let family = device.isAirPods ? "airpods" : "beats"
-        let candidates = beacons.filter { $0.name.lowercased().contains(family) }
-        return candidates.count == 1 ? candidates[0] : nil
+        return beacons.first { Self.normalizedName($0.name) == name }
     }
 
     private static func normalizedName(_ name: String) -> String {

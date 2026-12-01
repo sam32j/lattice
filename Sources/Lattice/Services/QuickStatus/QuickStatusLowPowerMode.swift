@@ -15,8 +15,10 @@ import Foundation
 enum QuickStatusLowPowerMode {
     enum Outcome: Equatable {
         case applied
-        /// The user cancelled the one-time authorization or it failed.
+        /// The user cancelled the one-time authorization or rule setup failed.
         case notAuthorized
+        /// Authorization is valid, but `pmset` failed to apply the setting.
+        case failed
     }
 
     static var rulePath: String { Sudoers.lowPowerRulePath }
@@ -44,22 +46,33 @@ enum QuickStatusLowPowerMode {
         }
     }
 
+    private static func isAuthorizedFor(_ value: String) -> Bool {
+        Shell.run("/usr/bin/sudo", ["-n", "-l", pmsetPath, "-a", "lowpowermode", value]).status == 0
+    }
+
     private static func applyOnQueue(_ enabled: Bool, prompt: String) -> Outcome {
         let value = enabled ? "1" : "0"
-        // Fast path: the rule is installed, so this never prompts.
-        if Shell.run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "lowpowermode", value]).status == 0 {
-            return .applied
+        // Fast path: check authorization separately so a `pmset` failure under
+        // an already-valid grant never reopens an admin password prompt.
+        if isAuthorizedFor(value) {
+            return Shell.run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "lowpowermode", value]).status == 0
+                ? .applied : .failed
         }
 
-        // One-time setup: install (and validate) the rule, then apply the change
-        // with the same authorization. A rule that fails `visudo` is rolled back,
-        // but the requested change is still applied since the user authorized it.
+        // One-time setup: validate the rule in a temporary file before installing
+        // it, stop if validation or installation fails, and apply `pmset` in the
+        // same administrator prompt once the rule is in place.
         let rule = rule(uid: getuid())
+        let tmp = "\(rulePath).tmp.$$"
         let install = "mkdir -p /etc/sudoers.d && chmod 0755 /etc/sudoers.d"
-            + " && echo '\(rule)' > \(rulePath) && chmod 0440 \(rulePath)"
-            + " && /usr/sbin/visudo -c -f \(rulePath) >/dev/null || rm -f \(rulePath)"
-        let command = "{ \(install); }; \(pmsetPath) -a lowpowermode \(value)"
-        guard AdminShell.runSync(command, prompt: prompt) else { return .notAuthorized }
-        return .applied
+            + " && printf '%s\\n' '\(rule)' > \(tmp) && chmod 0440 \(tmp)"
+            + " && if /usr/sbin/visudo -c -f \(tmp) >/dev/null 2>&1; then mv -f \(tmp) \(rulePath); else rm -f \(tmp); exit 1; fi"
+        let command = "\(install) && \(pmsetPath) -a lowpowermode \(value)"
+        if AdminShell.runSync(command, prompt: prompt) {
+            return .applied
+        }
+        // Distinguish rule-setup failure/cancellation from `pmset` failure after
+        // the rule was successfully installed.
+        return isAuthorizedFor(value) ? .failed : .notAuthorized
     }
 }

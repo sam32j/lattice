@@ -76,7 +76,7 @@ struct PermissionsPortalSections: View {
             return audioStatus == .notDetermined
         case .camera: return permissions.camera == .undetermined
         case .bluetooth: return BluetoothAuthorizationPolicy.canRequest(bluetooth.authorization)
-        case .location: return LocationAuthorizationPolicy.canRequest(location.authorization)
+        case .location: return location.canRequest
         case .notifications: return permissions.notifications == .undetermined
         case .automationFinder: return automation[.finder] == .undetermined
         case .automationSystemEvents: return automation[.systemEvents] == .undetermined
