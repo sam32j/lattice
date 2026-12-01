@@ -106,6 +106,25 @@ enum NotchQuickActionsCopy {
         }
     }
 
+    static func utilityTools(_ language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "Utility Tools"
+        case .ptBR: return "Ferramentas utilitárias"
+        case .es: return "Herramientas de utilidad"
+        case .sk: return "Pomocné nástroje"
+        case .de: return "Dienstprogramme"
+        case .fr: return "Outils utilitaires"
+        case .it: return "Strumenti di utilità"
+        case .ru: return "Утилиты"
+        case .tr: return "Yardımcı Araçlar"
+        case .ja: return "ユーティリティツール"
+        case .ko: return "유틸리티 도구"
+        case .zhHans: return "实用工具"
+        case .zhTW, .zhHK: return "實用工具"
+        case .uk: return "Утиліти"
+        }
+    }
+
     static func caption(_ language: AppLanguage) -> String {
         switch language {
         case .enUS: return "Quick action buttons around your Dynamic Island."

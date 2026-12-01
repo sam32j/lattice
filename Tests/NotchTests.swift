@@ -2241,6 +2241,21 @@ enum NotchTests {
                && !NotchQuickAction.control(.scratchpad).isAvailable(in: defaults),
                "an uninstalled scratchpad leaves no island shortcut")
         defaults.set(true, forKey: AppFeature.scratchpad.availabilityKey)
+        let utilityTools = NotchQuickAction.utilityToolActions
+        let quickControls = NotchQuickAction.quickControlActions
+        suite.expect(Set(utilityTools).count == utilityTools.count
+                     && Set(quickControls).count == quickControls.count
+                     && Set(utilityTools).isDisjoint(with: Set(quickControls)),
+                     "Quick Access Utility Tools and Quick Controls contain no duplicate actions")
+        suite.expect(utilityTools.contains(.utility(.system))
+                     && utilityTools.contains(.utility(.deviceControls))
+                     && utilityTools.contains(.control(.screenshot))
+                     && quickControls.contains(.settings)
+                     && quickControls.contains(.pin)
+                     && quickControls.contains(.quickControl(.darkMode)),
+                     "Quick Access groups utility tools and quick controls cleanly")
+        suite.expect((utilityTools + quickControls).allSatisfy { NotchQuickAction(id: $0.id) == $0 },
+                     "every Quick Access utility tool and quick control round-trips through its action ID")
         defaults.set("mixer,commandBar", forKey: DefaultsKey.notchHiddenControls)
         defaults.set("", forKey: DefaultsKey.notchControlOrder)
         let allModules = NotchModule.allCases
