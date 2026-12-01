@@ -959,7 +959,7 @@ extension NotchModule: PanelOrderItem {
         case .clipboard: return FeatureStrings.clipboard(language).title
         case .captures: return FeatureStrings.recentCaptures(language).title
         case .files: return FeatureStrings.notch(language).files
-        case .hub: return Strings.localized(language).launcherName
+        case .hub: return SettingsFollowupStrings.text(.allTools, language)
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .agents: return FeatureStrings.notchAgents(language).title
         case .watch: return FeatureStrings.notchWatch(language).title
