@@ -701,7 +701,7 @@ enum FeatureCatalogTests {
         suite.expect(AppPermission.allCases.map(\.rawValue) == [
             "accessibility", "screenRecording", "audioCapture", "fullDiskAccess", "filesAndFolders", "notifications",
             "automationFinder", "automationSystemEvents", "automationPlayback", "microphone", "camera",
-            "appManagement", "calendar", "bluetooth",
+            "appManagement", "calendar", "bluetooth", "location",
         ], "permission portal contains every supported permission")
         suite.expect(AppFeature.fanControl.group == .monitor
                 && AppFeature.fanControl.enabledKeys == [DefaultsKey.panelShowFanControl]

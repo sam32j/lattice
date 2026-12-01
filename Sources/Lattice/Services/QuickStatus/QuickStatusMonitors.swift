@@ -434,7 +434,17 @@ final class QuickStatusVolumeMonitor {
 // MARK: - Wi-Fi & Network Monitor (Event-Driven + On-Demand Scan)
 
 final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
-    var onChange: ((QuickStatusWiFiState, QuickStatusConnectionKind) -> Void)?
+    enum ScanResult: Equatable {
+        case completed([QuickStatusNetworkItem])
+        case stale
+    }
+
+    private struct PathAssociation {
+        let ssidData: Data?
+        let bssid: String?
+    }
+
+    var onChange: ((QuickStatusWiFiState, QuickStatusConnectionKind, Data?) -> Void)?
     /// `NWPathMonitor` cannot be restarted once cancelled, so each `start()`
     /// gets a fresh one.
     private var pathMonitor: NWPathMonitor?
@@ -444,21 +454,23 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     private let scanQueue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.wifi-scan", qos: .utility)
     private let wifiClient = CWWiFiClient.shared()
     private var lastPath: NWPath?
-    private var lastPublished: (QuickStatusWiFiState, QuickStatusConnectionKind)?
+    private var lastPathAssociation: PathAssociation?
+    private var lastPublished: (QuickStatusWiFiState, QuickStatusConnectionKind, Data?)?
     private var readScheduled = false
     private var isMonitoring = false
 
     /// Scan bookkeeping, confined to the main thread.
     private var scanGeneration: UInt64 = 0
     private var inFlightScanGeneration: UInt64?
-    private var scanWaitersByGeneration: [UInt64: [([QuickStatusNetworkItem]) -> Void]] = [:]
+    private var scanWaitersByGeneration: [UInt64: [(ScanResult) -> Void]] = [:]
     private var lastScan: (date: Date, items: [QuickStatusNetworkItem])?
     /// A scan younger than this is reused as is; an older one is shown while a
     /// quiet rescan runs (the store keeps the old list until results differ).
     private static let scanReuseInterval: TimeInterval = 10
-    /// The `CWNetwork` objects from the last scan, keyed by SSID, so a join
-    /// associates with exactly the BSS the list showed. `scanQueue` only.
-    private var scannedNetworksBySSID: [String: CWNetwork] = [:]
+    /// The `CWNetwork` objects from the last scan, keyed by raw-SSID-derived
+    /// item ID, so a join associates with exactly the BSS the list showed.
+    /// `scanQueue` only.
+    private var scannedNetworksByID: [String: CWNetwork] = [:]
 
     func start() {
         stop()
@@ -472,8 +484,11 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
 
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            self?.lastPath = path
-            self?.scheduleRead()
+            guard let self else { return }
+            let iface = self.wifiClient.interface()
+            self.lastPath = path
+            self.lastPathAssociation = PathAssociation(ssidData: iface?.ssidData(), bssid: iface?.bssid())
+            self.scheduleRead()
         }
         monitor.start(queue: monitorQueue)
         pathMonitor = monitor
@@ -526,13 +541,13 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
             guard let self else { return }
             self.readScheduled = false
             let current = self.readCurrent()
-            if let last = self.lastPublished, last.0 == current.0, last.1 == current.1 { return }
+            if let last = self.lastPublished, last.0 == current.0, last.1 == current.1, last.2 == current.2 { return }
             self.lastPublished = current
-            DispatchQueue.main.async { self.onChange?(current.0, current.1) }
+            DispatchQueue.main.async { self.onChange?(current.0, current.1, current.2) }
         }
     }
 
-    private func readCurrent() -> (QuickStatusWiFiState, QuickStatusConnectionKind) {
+    private func readCurrent() -> (QuickStatusWiFiState, QuickStatusConnectionKind, Data?) {
         let path = lastPath
         let isSatisfied = path?.status == .satisfied
         let hasWired = path?.usesInterfaceType(.wiredEthernet) == true
@@ -553,27 +568,28 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         }
 
         guard let iface = wifiClient.interface() else {
-            return (.unavailable, connection)
+            return (.unavailable, connection, nil)
         }
         guard iface.powerOn() else {
-            return (.off, connection)
+            return (.off, connection, nil)
         }
         let rssi = iface.rssiValue()
         let ssid = iface.ssid()
-        let active = iface.bssid() != nil || ssid != nil
+        let ssidData = iface.ssidData()
+        let active = iface.bssid() != nil || ssid != nil || ssidData != nil
             || (iface.wlanChannel() != nil && iface.transmitRate() > 0)
 
         if !active {
-            return (.notAssociated, connection)
+            return (.notAssociated, connection, nil)
         }
         if let path, path.status != .satisfied, !hasWired {
-            return (.noInternet(ssid: ssid), connection)
+            return (.noInternet(ssid: ssid), connection, ssidData)
         }
         if isExpensiveWiFi {
-            return (.hotspot(ssid: ssid), connection)
+            return (.hotspot(ssid: ssid), connection, ssidData)
         }
         if let ssid, Self.looksLikeHotspot(ssid) {
-            return (.hotspot(ssid: ssid), connection)
+            return (.hotspot(ssid: ssid), connection, ssidData)
         }
         let bars: Int
         switch rssi {
@@ -591,7 +607,7 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
             default: return nil
             }
         }()
-        return (.connected(bars: bars, ssid: ssid, rssi: rssi, band: band), connection)
+        return (.connected(bars: bars, ssid: ssid, rssi: rssi, band: band), connection, ssidData)
     }
 
     func setWiFiPower(_ on: Bool, completion: @escaping () -> Void) {
@@ -610,10 +626,10 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     /// Scans on demand. Concurrent requests within the same connection generation
     /// share one scan, and a result younger than `scanReuseInterval` is reused
     /// unless `force` is set. Main thread only.
-    func scanNetworks(force: Bool = false, completion: @escaping ([QuickStatusNetworkItem]) -> Void) {
+    func scanNetworks(force: Bool = false, completion: @escaping (ScanResult) -> Void) {
         dispatchPrecondition(condition: .onQueue(.main))
         if !force, let lastScan, Date().timeIntervalSince(lastScan.date) < Self.scanReuseInterval {
-            completion(lastScan.items)
+            completion(.completed(lastScan.items))
             return
         }
         let generation = scanGeneration
@@ -623,73 +639,117 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         monitorQueue.async { [weak self] in
             guard let self else { return }
             let path = self.lastPath
+            let association = self.lastPathAssociation
             self.scanQueue.async { [weak self] in
                 guard let self else { return }
-                let items = self.performScan(path: path)
+                let items = self.performScan(path: path, pathAssociation: association)
                 DispatchQueue.main.async {
                     if self.inFlightScanGeneration == generation {
                         self.inFlightScanGeneration = nil
                     }
-                    // Only cache when no connection change invalidated this generation.
-                    if self.scanGeneration == generation {
+                    // Only cache and deliver rows when no connection change
+                    // invalidated this generation; stale waiters still fire so
+                    // the store can clear its scanning indicator.
+                    let isCurrent = self.scanGeneration == generation
+                    if isCurrent {
                         self.lastScan = items.isEmpty ? nil : (Date(), items)
                     }
+                    let result: ScanResult = isCurrent ? .completed(items) : .stale
                     let waiters = self.scanWaitersByGeneration.removeValue(forKey: generation) ?? []
-                    waiters.forEach { $0(items) }
+                    waiters.forEach { $0(result) }
                 }
             }
         }
     }
 
-    private func performScan(path: NWPath?) -> [QuickStatusNetworkItem] {
+    private static func matchesAssociation(_ association: PathAssociation?,
+                                           ssidData: Data?,
+                                           bssid: String?) -> Bool {
+        guard let association, let ssidData, !ssidData.isEmpty,
+              let pathSSIDData = association.ssidData, pathSSIDData == ssidData else {
+            return false
+        }
+        if let bssid, !bssid.isEmpty, let pathBSSID = association.bssid, !pathBSSID.isEmpty {
+            return bssid.caseInsensitiveCompare(pathBSSID) == .orderedSame
+        }
+        return true
+    }
+
+    private static func sameSSID(_ lhsSSID: String?, _ lhsData: Data?,
+                                 _ rhsSSID: String?, _ rhsData: Data?) -> Bool {
+        if let lhsData, !lhsData.isEmpty, let rhsData, !rhsData.isEmpty {
+            return lhsData == rhsData
+        }
+        guard let lhsSSID, !lhsSSID.isEmpty, let rhsSSID, !rhsSSID.isEmpty else { return false }
+        return lhsSSID == rhsSSID
+    }
+
+    private func performScan(path: NWPath?, pathAssociation: PathAssociation?) -> [QuickStatusNetworkItem] {
         guard let iface = wifiClient.interface(), iface.powerOn() else { return [] }
         let currentSSID = iface.ssid()
-        let currentIsHotspot = path?.isExpensive == true && path?.usesInterfaceType(.wifi) == true
-        var knownSSIDs: Set<String> = Set(
-            (iface.configuration()?.networkProfiles.array as? [CWNetworkProfile] ?? [])
-                .compactMap(\.ssid)
-        )
-        if knownSSIDs.isEmpty {
-            knownSSIDs = Self.preferredNetworksFromNetworksetup(interface: iface.interfaceName)
-        }
-        var itemsBySSID: [String: QuickStatusNetworkItem] = [:]
-        var networksBySSID: [String: CWNetwork] = [:]
+        let currentSSIDData = iface.ssidData()
+        let currentBSSID = iface.bssid()
+        let currentIsHotspot = path?.isExpensive == true
+            && path?.usesInterfaceType(.wifi) == true
+            && Self.matchesAssociation(pathAssociation, ssidData: currentSSIDData, bssid: currentBSSID)
+        let profiles = iface.configuration()?.networkProfiles.array as? [CWNetworkProfile] ?? []
+        let knownSSIDData: Set<Data> = Set(profiles.compactMap(\.ssidData).filter { !$0.isEmpty })
+        let knownSSIDs: Set<String> = knownSSIDData.isEmpty
+            ? Self.preferredNetworksFromNetworksetup(interface: iface.interfaceName)
+            : []
+        var itemsByID: [String: QuickStatusNetworkItem] = [:]
+        var networksByID: [String: CWNetwork] = [:]
         if let networks = try? iface.scanForNetworks(withName: nil) {
             for net in networks {
                 guard let ssid = net.ssid, !ssid.isEmpty else { continue }
+                let ssidData = net.ssidData
+                let itemID = QuickStatusNetworkItem.identity(ssid: ssid, ssidData: ssidData)
                 let rssi = net.rssiValue
-                if let existing = itemsBySSID[ssid], existing.rssi >= rssi { continue }
-                let isCurrent = ssid == currentSSID
-                networksBySSID[ssid] = net
-                itemsBySSID[ssid] = QuickStatusNetworkItem(
-                    id: ssid,
+                if let existing = itemsByID[itemID], existing.rssi >= rssi { continue }
+                let isCurrent = Self.sameSSID(ssid, ssidData, currentSSID, currentSSIDData)
+                let isKnown: Bool = {
+                    if !knownSSIDData.isEmpty {
+                        return ssidData.map { knownSSIDData.contains($0) } ?? false
+                    }
+                    return knownSSIDs.contains(ssid)
+                }()
+                networksByID[itemID] = net
+                itemsByID[itemID] = QuickStatusNetworkItem(
+                    id: itemID,
                     ssid: ssid,
+                    ssidData: ssidData,
                     rssi: rssi,
                     isCurrent: isCurrent,
                     isSecured: !net.supportsSecurity(.none),
                     isEnterprise: Self.isEnterprise(net),
-                    isKnown: knownSSIDs.contains(ssid) || isCurrent,
+                    isKnown: isKnown || isCurrent,
                     isHotspot: (isCurrent && currentIsHotspot) || Self.looksLikeHotspot(ssid)
                 )
             }
         }
-        scannedNetworksBySSID = networksBySSID
-        if let currentSSID, !currentSSID.isEmpty, itemsBySSID[currentSSID] == nil {
-            itemsBySSID[currentSSID] = QuickStatusNetworkItem(
-                id: currentSSID,
-                ssid: currentSSID,
-                rssi: iface.rssiValue(),
-                isCurrent: true,
-                isSecured: true,
-                isEnterprise: false,
-                isKnown: true,
-                isHotspot: currentIsHotspot || Self.looksLikeHotspot(currentSSID)
-            )
+        scannedNetworksByID = networksByID
+        if let currentSSID, !currentSSID.isEmpty {
+            let currentID = QuickStatusNetworkItem.identity(ssid: currentSSID, ssidData: currentSSIDData)
+            if itemsByID[currentID] == nil {
+                itemsByID[currentID] = QuickStatusNetworkItem(
+                    id: currentID,
+                    ssid: currentSSID,
+                    ssidData: currentSSIDData,
+                    rssi: iface.rssiValue(),
+                    isCurrent: true,
+                    isSecured: true,
+                    isEnterprise: false,
+                    isKnown: true,
+                    isHotspot: currentIsHotspot || Self.looksLikeHotspot(currentSSID)
+                )
+            }
         }
-        return itemsBySSID.values.sorted { lhs, rhs in
+        return itemsByID.values.sorted { lhs, rhs in
             if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
             if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
-            return lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid) == .orderedAscending
+            let order = lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.id < rhs.id
         }
     }
 
@@ -702,14 +762,16 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         case failed(String)
     }
 
-    /// Joins `ssid` from the last scan. With a nil password a known network uses
-    /// the credential macOS already stores for it; a secured network without
-    /// one reports `.needsPassword` so the panel can ask inline.
-    func join(ssid: String, password: String?, completion: @escaping (JoinOutcome) -> Void) {
+    /// Joins the selected network from the last scan. With a nil password a known
+    /// network uses the credential macOS already stores for it; a secured network
+    /// without one reports `.needsPassword` so the panel can ask inline.
+    func join(networkID: String, ssid: String, ssidData: Data?, password: String?,
+              completion: @escaping (JoinOutcome) -> Void) {
         let strings = FeatureStrings.quickStatus(L10n.shared.language)
         scanQueue.async { [weak self] in
             guard let self else { return }
-            let outcome = self.performJoin(ssid: ssid, password: password, strings: strings)
+            let outcome = self.performJoin(networkID: networkID, ssid: ssid, ssidData: ssidData,
+                                           password: password, strings: strings)
             DispatchQueue.main.async {
                 if outcome == .joined { self.invalidateScan() }
                 self.publishCurrent(force: true)
@@ -721,15 +783,21 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     private static let joinLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "lattice",
                                         category: "QuickStatusWiFi")
 
-    private func performJoin(ssid: String, password: String?, strings: QuickStatusStrings) -> JoinOutcome {
+    private func performJoin(networkID: String, ssid: String, ssidData: Data?,
+                             password: String?, strings: QuickStatusStrings) -> JoinOutcome {
         guard let iface = wifiClient.interface(), iface.powerOn() else {
             return .failed(strings.wifiIsOff)
         }
-        if iface.ssid() == ssid { return .joined }
-        var network = scannedNetworksBySSID[ssid]
+        if Self.sameSSID(ssid, ssidData, iface.ssid(), iface.ssidData()) { return .joined }
+        var network = scannedNetworksByID[networkID]
         if network == nil {
-            // The cached scan may be gone (Wi-Fi was toggled); look it up directly.
-            network = (try? iface.scanForNetworks(withName: ssid))?.first { $0.ssid == ssid }
+            // The cached scan may be gone (Wi-Fi was toggled); look it up directly
+            // by raw SSID bytes when available so byte-distinct SSIDs stay distinct.
+            if let ssidData, !ssidData.isEmpty {
+                network = (try? iface.scanForNetworks(withSSID: ssidData))?.first { $0.ssidData == ssidData }
+            } else {
+                network = (try? iface.scanForNetworks(withName: ssid))?.first { $0.ssid == ssid }
+            }
         }
         guard let network else {
             return .failed(String(format: strings.networkOutOfRangeFormat, ssid))
@@ -741,7 +809,8 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
         if network.supportsSecurity(.none) || typed != nil {
             var joinError: Error?
             do { try iface.associate(to: network, password: typed) } catch { joinError = error }
-            if Self.waitForAssociation(ssid: ssid, network: network, interface: iface,
+            if Self.waitForAssociation(ssid: ssid, ssidData: ssidData ?? network.ssidData,
+                                       network: network, interface: iface,
                                        timeout: joinError == nil ? 10 : 4) {
                 return .joined
             }
@@ -770,7 +839,8 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
 
         // The join can report an error (typically a timeout) and still complete
         // a moment later. Only where the interface actually lands decides.
-        if Self.waitForAssociation(ssid: ssid, network: network, interface: iface,
+        if Self.waitForAssociation(ssid: ssid, ssidData: ssidData ?? network.ssidData,
+                                   network: network, interface: iface,
                                    timeout: reportedFailure ? 4 : 10) {
             return .joined
         }
@@ -802,14 +872,16 @@ final class QuickStatusNetworkMonitor: NSObject, CWEventDelegate {
     }
 
     /// Waits until the interface is confirmed to be associated with the target
-    /// network by SSID or BSSID. Never accepts link state + channel alone.
-    private static func waitForAssociation(ssid: String, network: CWNetwork,
+    /// network by raw SSID bytes, SSID string, or BSSID. Never accepts link state + channel alone.
+    private static func waitForAssociation(ssid: String, ssidData: Data?, network: CWNetwork,
                                            interface iface: CWInterface, timeout: TimeInterval) -> Bool {
         let targetBSSID = network.bssid?.lowercased()
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            if let current = iface.ssid(), !current.isEmpty {
-                if current == ssid { return true }
+            let currentData = iface.ssidData()
+            let currentSSID = iface.ssid()
+            if (currentData != nil && !(currentData?.isEmpty ?? true)) || (currentSSID != nil && !(currentSSID?.isEmpty ?? true)) {
+                if Self.sameSSID(ssid, ssidData, currentSSID, currentData) { return true }
             } else if let targetBSSID, !targetBSSID.isEmpty,
                       let currentBSSID = iface.bssid()?.lowercased(),
                       currentBSSID == targetBSSID {
@@ -883,7 +955,12 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     private var isRefreshInFlight = false
     private var pendingForce: Bool?
     private var lastProfilerRead: Date?
-    private var lastDevices: [QuickStatusBluetoothDevice]?
+    /// Last successful `system_profiler` snapshot; never overwritten by fallback.
+    private var lastProfilerDevices: [QuickStatusBluetoothDevice]?
+    /// Last successful profiler battery readings keyed by normalized address.
+    /// Reused on profiler failure only for devices live IOBluetooth still reports
+    /// as connected, and cleared on disconnect.
+    private var lastProfilerBatteries: [String: QuickStatusBluetoothBattery] = [:]
     private var lastPowerOn: Bool?
 
     func refreshDevices(force: Bool = false) {
@@ -906,6 +983,8 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
 
         let powerOn = IOBluetoothHostController.default()?.powerState == kBluetoothHCIPowerStateON
         guard powerOn else {
+            lastProfilerDevices = nil
+            lastProfilerBatteries = [:]
             publishDevices(powerOn: false, devices: [])
             return
         }
@@ -917,20 +996,33 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         var devices: [QuickStatusBluetoothDevice]?
         if profilerDue {
             lastProfilerRead = Date()
-            if let json = Self.runSystemProfilerBluetooth() {
-                devices = Self.parseSystemProfilerDevices(json: json, accessoryBatteries: accessoryBatteries)
+            if let json = Self.runSystemProfilerBluetooth(),
+               let parsed = Self.parseSystemProfilerDevices(json: json, accessoryBatteries: accessoryBatteries) {
+                lastProfilerDevices = parsed
+                var snapshot: [String: QuickStatusBluetoothBattery] = [:]
+                for dev in parsed where dev.isConnected {
+                    if let bat = dev.battery, bat.hasAnyLevel {
+                        snapshot[Self.normalizedAddress(dev.id)] = bat
+                    }
+                }
+                lastProfilerBatteries = snapshot
+                devices = parsed
             }
-        } else if let cached = lastDevices {
+        } else if let cached = lastProfilerDevices {
             // Between profiler reads, refresh the cheap parts: connection state
             // from IOBluetooth and battery levels from IOKit.
-            devices = Self.refreshed(cached, accessoryBatteries: accessoryBatteries)
+            devices = Self.refreshed(cached,
+                                     accessoryBatteries: accessoryBatteries,
+                                     savedBatteries: &lastProfilerBatteries)
         }
-        publishDevices(powerOn: true,
-                       devices: devices ?? Self.fallbackIOBluetoothDevices(accessoryBatteries: accessoryBatteries))
+        let output = devices ?? Self.fallbackIOBluetoothDevices(
+            accessoryBatteries: accessoryBatteries,
+            savedBatteries: &lastProfilerBatteries
+        )
+        publishDevices(powerOn: true, devices: output)
     }
 
     private func publishDevices(powerOn: Bool, devices: [QuickStatusBluetoothDevice]) {
-        if powerOn { lastDevices = devices }
         guard powerOn != lastPowerOn || devices != lastPublishedDevices else { return }
         lastPowerOn = powerOn
         lastPublishedDevices = devices
@@ -1110,17 +1202,32 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     /// and battery readings (IOKit), both cheap.
     private static func refreshed(
         _ cached: [QuickStatusBluetoothDevice],
-        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+        accessoryBatteries: AccessoryBatterySnapshot,
+        savedBatteries: inout [String: QuickStatusBluetoothBattery]
     ) -> [QuickStatusBluetoothDevice] {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         var connectedByAddress: [String: Bool] = [:]
         for dev in paired {
             connectedByAddress[normalizedAddress(dev.addressString ?? "")] = dev.isConnected()
         }
+        var connectedNameCounts: [String: Int] = [:]
+        for device in cached {
+            let addrKey = normalizedAddress(device.id)
+            let isConnected = connectedByAddress[addrKey] ?? device.isConnected
+            if isConnected {
+                connectedNameCounts[device.name.lowercased(), default: 0] += 1
+            } else {
+                savedBatteries.removeValue(forKey: addrKey)
+            }
+        }
         var updated = cached.map { device -> QuickStatusBluetoothDevice in
-            let isConnected = connectedByAddress[normalizedAddress(device.id)] ?? device.isConnected
-            var battery = isConnected ? device.battery : nil
-            if isConnected, let live = accessoryBatteries[device.name.lowercased()] {
+            let addrKey = normalizedAddress(device.id)
+            let isConnected = connectedByAddress[addrKey] ?? device.isConnected
+            var battery = isConnected ? (savedBatteries[addrKey] ?? device.battery) : nil
+            let uniqueName = connectedNameCounts[device.name.lowercased()] == 1
+            if isConnected, let live = accessoryBatteries.reading(forAddress: addrKey,
+                                                                  name: device.name,
+                                                                  isNameUniqueAmongConnected: uniqueName) {
                 var merged = battery ?? QuickStatusBluetoothBattery()
                 merged.main = live.main ?? merged.main
                 merged.left = live.left ?? merged.left
@@ -1220,9 +1327,26 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         return pairs.joined(separator: ":")
     }
 
+    private struct AccessoryBatterySnapshot {
+        var byAddress: [String: QuickStatusBluetoothBattery] = [:]
+        var byName: [String: QuickStatusBluetoothBattery] = [:]
+        var ambiguousNames: Set<String> = []
+
+        func reading(forAddress address: String,
+                     name: String,
+                     isNameUniqueAmongConnected: Bool) -> QuickStatusBluetoothBattery? {
+            if !address.isEmpty, let matched = byAddress[address] {
+                return matched
+            }
+            let key = name.lowercased()
+            guard isNameUniqueAmongConnected, !ambiguousNames.contains(key) else { return nil }
+            return byName[key]
+        }
+    }
+
     private static func parseSystemProfilerDevices(
         json: Data,
-        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+        accessoryBatteries: AccessoryBatterySnapshot
     ) -> [QuickStatusBluetoothDevice]? {
         guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let raw = root["SPBluetoothDataType"] else {
@@ -1232,6 +1356,22 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         if let list = raw as? [[String: Any]] { sections = list }
         else if let single = raw as? [String: Any] { sections = [single] }
         else { return nil }
+
+        var connectedNameCounts: [String: Int] = [:]
+        var seenConnectedAddresses = Set<String>()
+        for section in sections {
+            guard let entries = section["device_connected"] as? [[String: Any]] else { continue }
+            for entry in entries {
+                for (name, value) in entry {
+                    guard let props = value as? [String: Any],
+                          let address = props["device_address"] as? String,
+                          !address.isEmpty, !name.isEmpty else { continue }
+                    let addrKey = normalizedAddress(address)
+                    if !addrKey.isEmpty, !seenConnectedAddresses.insert(addrKey).inserted { continue }
+                    connectedNameCounts[name.lowercased(), default: 0] += 1
+                }
+            }
+        }
 
         var devices: [QuickStatusBluetoothDevice] = []
         var seenAddresses = Set<String>()
@@ -1269,8 +1409,12 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
                                 right: right,
                                 caseLevel: caseLevel
                             )
-                            // Merge live IOKit / pmset accessory readings (supplies charging flags & missing L/R/Case/Mouse levels).
-                            if let acc = accessoryBatteries[name.lowercased()] {
+                            // Merge live IOKit accessory readings by address, or by name only
+                            // when unambiguous among both connected devices and IOKit sources.
+                            let uniqueName = connectedNameCounts[name.lowercased()] == 1
+                            if let acc = accessoryBatteries.reading(forAddress: addrKey,
+                                                                    name: name,
+                                                                    isNameUniqueAmongConnected: uniqueName) {
                                 if parsed.main == nil { parsed.main = acc.main }
                                 if parsed.left == nil { parsed.left = acc.left }
                                 if parsed.right == nil { parsed.right = acc.right }
@@ -1311,9 +1455,22 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
     }
 
     private static func fallbackIOBluetoothDevices(
-        accessoryBatteries: [String: QuickStatusBluetoothBattery]
+        accessoryBatteries: AccessoryBatterySnapshot,
+        savedBatteries: inout [String: QuickStatusBluetoothBattery]
     ) -> [QuickStatusBluetoothDevice] {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        var connectedAddresses = Set<String>()
+        var connectedNameCounts: [String: Int] = [:]
+        for dev in paired {
+            guard let name = dev.name, !name.isEmpty, let address = dev.addressString else { continue }
+            if dev.isConnected() {
+                connectedAddresses.insert(normalizedAddress(address))
+                connectedNameCounts[name.lowercased(), default: 0] += 1
+            }
+        }
+        // Drop saved profiler readings for devices that are no longer connected.
+        savedBatteries = savedBatteries.filter { connectedAddresses.contains($0.key) }
+
         var mapped: [QuickStatusBluetoothDevice] = paired.compactMap { dev in
             guard let name = dev.name, !name.isEmpty, let address = dev.addressString else { return nil }
             let lower = name.lowercased()
@@ -1324,7 +1481,29 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
             if !isConnected, [0x00, 0x01, 0x02, 0x1F].contains(Int(major)) { return nil }
             let isAirPods = lower.contains("airpods")
             let isInput = lower.contains("keyboard") || lower.contains("mouse") || lower.contains("trackpad")
-            let battery = isConnected ? accessoryBatteries[lower] : nil
+            let addrKey = normalizedAddress(address)
+            var battery: QuickStatusBluetoothBattery? = nil
+            if isConnected {
+                let saved = savedBatteries[addrKey]
+                let uniqueName = connectedNameCounts[lower] == 1
+                let live = accessoryBatteries.reading(forAddress: addrKey,
+                                                      name: name,
+                                                      isNameUniqueAmongConnected: uniqueName)
+                if let live {
+                    var merged = saved ?? QuickStatusBluetoothBattery()
+                    merged.main = live.main ?? merged.main
+                    merged.left = live.left ?? merged.left
+                    merged.right = live.right ?? merged.right
+                    merged.caseLevel = live.caseLevel ?? merged.caseLevel
+                    merged.mainIsCharging = live.mainIsCharging
+                    merged.leftIsCharging = live.leftIsCharging
+                    merged.rightIsCharging = live.rightIsCharging
+                    merged.caseIsCharging = live.caseIsCharging
+                    battery = merged.hasAnyLevel ? merged : nil
+                } else {
+                    battery = saved
+                }
+            }
             return QuickStatusBluetoothDevice(
                 id: canonicalAddress(address),
                 name: name,
@@ -1339,7 +1518,7 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         return mapped
     }
 
-    // MARK: - Live Accessory Battery Reader (IOKit `IOPSCopyPowerSourcesByType` -> `pmset` fallback)
+    // MARK: - Live Accessory Battery Reader (IOKit `IOPSCopyPowerSourcesByType`)
 
     private typealias CopyPowerSourcesByTypeFn = @convention(c) (Int32) -> Unmanaged<CFTypeRef>?
     private static let copyPowerSourcesByType: CopyPowerSourcesByTypeFn? = {
@@ -1350,41 +1529,65 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         return unsafeBitCast(sym, to: CopyPowerSourcesByTypeFn.self)
     }()
 
-    /// Reads live accessory battery dictionaries directly from IOKit (no subprocess),
-    /// keyed by lowercased accessory name. Supports Left / Right / Case parts + charging flags.
-    private static func readAccessoryPowerSources() -> [String: QuickStatusBluetoothBattery] {
+    /// Reads live accessory battery dictionaries directly from IOKit (no subprocess).
+    /// Matches by Bluetooth address when IOKit supplies one, and tracks ambiguous
+    /// name-only entries so devices sharing a name never overwrite one another.
+    private static func readAccessoryPowerSources() -> AccessoryBatterySnapshot {
         guard let fn = copyPowerSourcesByType,
               let snapshot = fn(0)?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] else {
-            return [:]
+            return AccessoryBatterySnapshot()
         }
 
-        var byName: [String: QuickStatusBluetoothBattery] = [:]
+        var result = AccessoryBatterySnapshot()
+        var nameGroupIDs: [String: String] = [:]
+        var nameSeenParts: [String: Set<String>] = [:]
+
         for item in list {
             guard let doc = IOPSGetPowerSourceDescription(snapshot, item)?.takeUnretainedValue() as? [String: Any],
                   (doc["Type"] as? String) == "Accessory Source" else {
                 continue
             }
+            let parentGroup = (doc["Group Identifier"] as? String)
+                ?? (doc["Accessory Identifier"] as? String)
+                ?? (doc["Serial Number"] as? String)
             if let combined = doc["Combined Parts"] as? [[String: Any]] {
                 let parentName = (doc["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 for part in combined {
                     let name = ((part["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? parentName
-                    mergeAccessoryDoc(part, name: name, into: &byName)
+                    mergeAccessoryDoc(part, name: name, fallbackGroup: parentGroup,
+                                      into: &result, nameGroupIDs: &nameGroupIDs, nameSeenParts: &nameSeenParts)
                 }
             } else {
                 let name = (doc["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                mergeAccessoryDoc(doc, name: name, into: &byName)
+                mergeAccessoryDoc(doc, name: name, fallbackGroup: parentGroup,
+                                  into: &result, nameGroupIDs: &nameGroupIDs, nameSeenParts: &nameSeenParts)
             }
         }
-        return byName
+        return result
+    }
+
+    private static func bluetoothAddress(in doc: [String: Any], fallbackGroup: String?) -> String? {
+        let candidates = [
+            doc["Accessory Identifier"] as? String,
+            doc["Group Identifier"] as? String,
+            fallbackGroup,
+        ]
+        for raw in candidates.compactMap({ $0 }) {
+            let hex = normalizedAddress(raw)
+            if hex.count == 12 { return hex }
+        }
+        return nil
     }
 
     private static func mergeAccessoryDoc(
         _ doc: [String: Any],
         name: String,
-        into map: inout [String: QuickStatusBluetoothBattery]
+        fallbackGroup: String?,
+        into snapshot: inout AccessoryBatterySnapshot,
+        nameGroupIDs: inout [String: String],
+        nameSeenParts: inout [String: Set<String>]
     ) {
-        guard !name.isEmpty else { return }
         let pct: Int? = {
             guard let cur = doc["Current Capacity"] as? Int else { return nil }
             let maxCap = (doc["Max Capacity"] as? Int) ?? 100
@@ -1400,24 +1603,54 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         }()
         guard pct != nil || isCharging else { return }
 
-        let key = name.lowercased()
-        var entry = map[key] ?? QuickStatusBluetoothBattery()
-        let part = (doc["Part Identifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        switch part {
-        case "left":
-            if let pct { entry.left = pct }
-            if isCharging { entry.leftIsCharging = true }
-        case "right":
-            if let pct { entry.right = pct }
-            if isCharging { entry.rightIsCharging = true }
-        case "case":
-            if let pct { entry.caseLevel = pct }
-            if isCharging { entry.caseIsCharging = true }
-        default:
-            if let pct { entry.main = pct }
-            if isCharging { entry.mainIsCharging = true }
+        let part = (doc["Part Identifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "main"
+        func apply(to entry: inout QuickStatusBluetoothBattery) {
+            switch part {
+            case "left":
+                if let pct { entry.left = pct }
+                if isCharging { entry.leftIsCharging = true }
+            case "right":
+                if let pct { entry.right = pct }
+                if isCharging { entry.rightIsCharging = true }
+            case "case":
+                if let pct { entry.caseLevel = pct }
+                if isCharging { entry.caseIsCharging = true }
+            default:
+                if let pct { entry.main = pct }
+                if isCharging { entry.mainIsCharging = true }
+            }
         }
-        map[key] = entry
+
+        if let address = bluetoothAddress(in: doc, fallbackGroup: fallbackGroup) {
+            var entry = snapshot.byAddress[address] ?? QuickStatusBluetoothBattery()
+            apply(to: &entry)
+            snapshot.byAddress[address] = entry
+            return
+        }
+
+        guard !name.isEmpty else { return }
+        let key = name.lowercased()
+        let sourceGroup = (doc["Group Identifier"] as? String)
+            ?? (doc["Accessory Identifier"] as? String)
+            ?? (doc["Serial Number"] as? String)
+            ?? fallbackGroup
+        if let sourceGroup, !sourceGroup.isEmpty {
+            if let existingGroup = nameGroupIDs[key], existingGroup != sourceGroup {
+                snapshot.ambiguousNames.insert(key)
+                snapshot.byName.removeValue(forKey: key)
+                return
+            }
+            nameGroupIDs[key] = sourceGroup
+        } else if nameSeenParts[key]?.contains(part) == true {
+            snapshot.ambiguousNames.insert(key)
+            snapshot.byName.removeValue(forKey: key)
+            return
+        }
+        guard !snapshot.ambiguousNames.contains(key) else { return }
+        nameSeenParts[key, default: []].insert(part)
+        var entry = snapshot.byName[key] ?? QuickStatusBluetoothBattery()
+        apply(to: &entry)
+        snapshot.byName[key] = entry
     }
 
     // MARK: - Device Symbol Mapping (Minor Type + Apple Model Refinement, nil = Bluetooth Rune)

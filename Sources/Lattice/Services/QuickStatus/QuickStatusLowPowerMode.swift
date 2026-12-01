@@ -46,22 +46,38 @@ enum QuickStatusLowPowerMode {
         }
     }
 
-    private static func isAuthorizedFor(_ value: String) -> Bool {
-        Shell.run("/usr/bin/sudo", ["-n", "-l", pmsetPath, "-a", "lowpowermode", value]).status == 0
+    private static func isSudoAuthFailure(_ output: String) -> Bool {
+        let lower = output.lowercased()
+        guard lower.contains("sudo:") else { return false }
+        return lower.contains("password is required")
+            || lower.contains("not allowed to execute")
+            || lower.contains("no tty present")
+            || lower.contains("a terminal is required")
+            || lower.contains("may not run sudo")
+    }
+
+    private static func ruleModificationDate() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: rulePath))?[.modificationDate] as? Date
     }
 
     private static func applyOnQueue(_ enabled: Bool, prompt: String) -> Outcome {
         let value = enabled ? "1" : "0"
-        // Fast path: check authorization separately so a `pmset` failure under
-        // an already-valid grant never reopens an admin password prompt.
-        if isAuthorizedFor(value) {
-            return Shell.run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "lowpowermode", value]).status == 0
-                ? .applied : .failed
+        // Fast path: execute `sudo -n pmset` directly and distinguish sudo
+        // authentication rejection from a nonzero result returned by `pmset`.
+        // Checking `sudo -n -l` is not reliable when `listpw` allows listing
+        // without a password while command execution still requires one.
+        let direct = Shell.run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "lowpowermode", value])
+        if direct.status == 0 {
+            return .applied
+        }
+        if !isSudoAuthFailure(direct.output) {
+            return .failed
         }
 
         // One-time setup: validate the rule in a temporary file before installing
         // it, stop if validation or installation fails, and apply `pmset` in the
         // same administrator prompt once the rule is in place.
+        let previousMtime = ruleModificationDate()
         let rule = rule(uid: getuid())
         let tmp = "\(rulePath).tmp.$$"
         let install = "mkdir -p /etc/sudoers.d && chmod 0755 /etc/sudoers.d"
@@ -72,7 +88,8 @@ enum QuickStatusLowPowerMode {
             return .applied
         }
         // Distinguish rule-setup failure/cancellation from `pmset` failure after
-        // the rule was successfully installed.
-        return isAuthorizedFor(value) ? .failed : .notAuthorized
+        // the rule was newly installed or updated.
+        let currentMtime = ruleModificationDate()
+        return (currentMtime != nil && currentMtime != previousMtime) ? .failed : .notAuthorized
     }
 }
