@@ -44,6 +44,7 @@ final class NotchWatchFloatingController {
 
     private var panel: NotchWatchFloatingPanel?
     private var lastOrigin: CGPoint?
+    private var hiddenForSelection = false
 
     private init() {}
 
@@ -51,12 +52,23 @@ final class NotchWatchFloatingController {
         panel?.isVisible == true
     }
 
-    var protectedWindowIDs: Set<CGWindowID> {
-        guard let panel, panel.isVisible, panel.windowNumber > 0 else { return [] }
-        return [CGWindowID(panel.windowNumber)]
+    @discardableResult
+    func hideForSelection() -> Bool {
+        guard let panel, panel.isVisible else { return false }
+        hiddenForSelection = true
+        panel.orderOut(nil)
+        CATransaction.flush()
+        return true
+    }
+
+    func restoreAfterSelection() {
+        guard hiddenForSelection else { return }
+        hiddenForSelection = false
+        panel?.orderFrontRegardless()
     }
 
     func show() {
+        hiddenForSelection = false
         if let panel {
             panel.orderFrontRegardless()
             return
@@ -75,6 +87,7 @@ final class NotchWatchFloatingController {
     }
 
     func bringToFront() {
+        hiddenForSelection = false
         if let panel, panel.isVisible {
             panel.orderFrontRegardless()
         } else {
@@ -83,6 +96,7 @@ final class NotchWatchFloatingController {
     }
 
     func close() {
+        hiddenForSelection = false
         if let panel {
             lastOrigin = panel.frame.origin
             panel.orderOut(nil)

@@ -108,6 +108,7 @@ final class ScreenshotSelectionController {
     fileprivate let requiresDraggedRegion: Bool
     private var finished = false
     private var cursorPushed = false
+    private var hidFloatingWatchCapsule = false
     /// Read by the overlays so a late event finds a session that is over.
     fileprivate var isOver: Bool { finished }
     fileprivate var spaceIsDown = false
@@ -284,6 +285,7 @@ final class ScreenshotSelectionController {
         Self.isSessionOnScreen = true
         Self.activeSession = self
         self.completion = completion
+        hidFloatingWatchCapsule = NotchWatchFloatingController.shared.hideForSelection()
         screenCaptureOptions?.onSelectionChange = { [weak self] in
             self?.screenCaptureToolDidChange()
         }
@@ -1226,6 +1228,10 @@ final class ScreenshotSelectionController {
             NSCursor.pop()
             cursorPushed = false
         }
+        if hidFloatingWatchCapsule {
+            hidFloatingWatchCapsule = false
+            NotchWatchFloatingController.shared.restoreAfterSelection()
+        }
         if !finished {
             Self.isSessionOnScreen = false
             if Self.activeSession === self { Self.activeSession = nil }
@@ -1274,6 +1280,10 @@ final class ScreenshotSelectionController {
             cursorPushed = false
         }
         NSCursor.arrow.set()
+        if hidFloatingWatchCapsule {
+            hidFloatingWatchCapsule = false
+            NotchWatchFloatingController.shared.restoreAfterSelection()
+        }
         let completion = completion
         self.completion = nil
         completion?(outcome)
