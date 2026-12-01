@@ -22,15 +22,22 @@ struct DisplaySettings: View {
                 if focus == nil || focus == .brightness || focus == .extraBrightness
                     || focus == .wallpaper || focus == .bluetoothSleep {
                     EnergyDisplaySettings()
+                        .settingsSearchable(FeatureStrings.brightness(l10n.language).pageTitle,
+                                            anchor: .brightness, feature: .brightness)
                     wallpaperCard
                         .settingsSectionAnchor(.wallpaper, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.wallpaper(l10n.language).pageTitle,
+                                            anchor: .wallpaper, feature: .wallpaper)
                     bluetoothCard
                         .settingsSectionAnchor(.bluetoothSleep, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.bluetoothSleep(l10n.language).enable,
+                                            anchor: .bluetoothSleep, feature: .bluetoothSleep)
                 }
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .padding(22)
+            .settingsSearchAliases(["brightness"])
         }
         // Shared subviews draw plain toggles; outside a Form those would be
         // checkboxes, so the whole page asks for switches.

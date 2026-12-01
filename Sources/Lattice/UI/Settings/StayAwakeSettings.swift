@@ -40,6 +40,7 @@ struct StayAwakeSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 StayAwakeSessionCard(pickingTime: $pickingTime)
                     .settingsSectionAnchor(.keepAwake, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.keepAwakeTitle, anchor: .keepAwake, feature: .keepAwake)
                 automationCard
                 whileAwakeCard
                 if PowerSampler.hasInternalBattery {

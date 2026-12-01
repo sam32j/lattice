@@ -35,6 +35,7 @@ struct DockSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 dockPreviewCard
                     .settingsSectionAnchor(.dock, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.dockPreviewName, anchor: .dock, feature: .dockPreview)
                 SwitcherSettingsSection()
                 // One set of permission cards for the whole page. The switcher
                 // belongs to this page, so the Accessibility check covers it;
@@ -174,6 +175,8 @@ struct DockSettings: View {
                 Divider()
                 DockClickSettings()
                     .settingsSectionAnchor(.dockClick, cornerRadius: 12)
+                    .settingsSearchable(FeatureStrings.hub(l10n.language).titleDockClick,
+                                        anchor: .dockClick, feature: .dockClick)
             }
         }
     }

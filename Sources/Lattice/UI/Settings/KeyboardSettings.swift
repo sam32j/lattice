@@ -75,16 +75,22 @@ struct KeyboardSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 superKeyCard
                     .settingsSectionAnchor(.superKey, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.superKey(l10n.language).pageTitle,
+                                        anchor: .superKey, feature: .superKey)
 
                 keyboardDebounceCard
 
                 if BrightnessService.keyboardLightIsSupported {
                     KeyboardLightSettings()
                         .settingsSectionAnchor(.keyboardBrightnessShortcuts, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.brightness(l10n.language).keyboardLight,
+                                            anchor: .keyboardBrightnessShortcuts, feature: .brightness)
                 }
 
                 CleaningModeSettings()
                     .settingsSectionAnchor(.cleaningMode, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.cleaningMenuItem,
+                                        anchor: .cleaningMode, feature: .cleaningMode)
 
                 if (quitEnabled || closeEnabled || debounceEnabled || superKeyEnabled || musicBlockEnabled || AppFeature.cleaningMode.isAvailable) && !permissions.accessibility {
                     SettingsCard(title: l10n.s.permissionRequired) {

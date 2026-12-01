@@ -116,6 +116,7 @@ struct ClipboardSettings: View {
                     Text(l10n.s.pastePlainName)
                 }
                 .settingsFormSectionAnchor(.pastePlain)
+                .settingsSearchable(l10n.s.pastePlainName, anchor: .pastePlain, feature: .pastePlain)
                 .disabled(!enabled)
             }
 

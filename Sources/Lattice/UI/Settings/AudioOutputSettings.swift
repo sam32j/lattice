@@ -16,9 +16,12 @@ struct AudioOutputSettings: View {
         VStack(alignment: .leading, spacing: 20) {
             MixerSection(settingsMode: true)
                 .settingsSectionAnchor(.mixer, cornerRadius: 16)
+                .settingsSearchable(l10n.s.mixerSection, anchor: .mixer, feature: .mixer)
 
             outputPriorityAndSwitcherCard
                 .settingsSectionAnchor(.audioOutputPriority, cornerRadius: 16)
+                .settingsSearchable(l10n.s.manageAudioOutputPriorityTitle, anchor: .audioOutputPriority, feature: .audioPriority)
+                .settingsSearchable(l10n.s.soundOutputSwitcherTitle, anchor: .audioOutputPriority, feature: .soundOutputSwitcher)
         }
         .settingsExpansionAnimation(value: [
             volumeMixerEnabled,

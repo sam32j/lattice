@@ -20,11 +20,14 @@ struct AudioInputSettings: View {
         VStack(alignment: .leading, spacing: 20) {
             microphoneCard
                 .settingsSectionAnchor(.micMute, cornerRadius: 16)
+                .settingsSearchable(l10n.s.micMuteName, anchor: .micMute, feature: .micMute)
 
             inputPriorityCard
                 .settingsSectionAnchor(.audioPriority, cornerRadius: 16)
+                .settingsSearchable(l10n.s.manageAudioInputPriorityTitle, anchor: .audioPriority, feature: .audioPriority)
         }
         .settingsExpansionAnimation(value: [microphoneControlEnabled, priority.inputPriorityEnabled])
+        .settingsSearchAliases(["call", "zoom", "teams"])
     }
 
     private var microphoneCard: some View {
