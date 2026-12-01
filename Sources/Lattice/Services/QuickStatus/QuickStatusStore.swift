@@ -296,6 +296,10 @@ final class QuickStatusStore: ObservableObject {
                     if self.isScanningNetworks {
                         QuickStatusMotion.animate { self.isScanningNetworks = false }
                     }
+                    if self.scannedNetworks.isEmpty, self.isPopoverOpen,
+                       self.iconState.wifi.isRadioOn, LocationPermissionAccess.shared.isGranted {
+                        self.refreshNetworks(force: true, attempt: 0, session: session)
+                    }
                 case .completed(let items):
                     guard self.iconState.wifi.isRadioOn else {
                         QuickStatusMotion.animate {

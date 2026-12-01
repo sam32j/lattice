@@ -132,12 +132,32 @@ enum Sudoers {
     /// Quick Status Low Power Mode rule (see `QuickStatusLowPowerMode`).
     static let lowPowerRulePath = "/etc/sudoers.d/lattice-lowpower"
     #endif
+    /// Per-UID drop-in path so multiple accounts on the same Mac preserve each
+    /// other's Low Power Mode grant.
+    static func lowPowerRulePath(uid: uid_t) -> String {
+        "\(lowPowerRulePath)-\(uid)"
+    }
+
     // A separate fork must never remove the upstream app's rules.
     private static let legacyRulePaths: [String] = []
     /// Other narrowly scoped rules this app installs (Quick Status Low Power
-    /// Mode). They are not part of the closed-lid rule, but a full uninstall
-    /// must take them away with it.
-    private static var companionRulePaths: [String] { [lowPowerRulePath] }
+    /// Mode, both legacy single-file and per-UID drop-ins). They are not part
+    /// of the closed-lid rule, but a full uninstall must take them away with it.
+    private static var companionRulePaths: [String] {
+        var paths: [String] = [lowPowerRulePath, lowPowerRulePath(uid: getuid())]
+        let baseName = URL(fileURLWithPath: lowPowerRulePath).lastPathComponent
+        let uidPrefix = baseName + "-"
+        if let entries = try? FileManager.default.contentsOfDirectory(atPath: "/etc/sudoers.d") {
+            for name in entries where name.hasPrefix(uidPrefix) {
+                let suffix = name.dropFirst(uidPrefix.count)
+                if !suffix.isEmpty, suffix.allSatisfy(\.isNumber) {
+                    let full = "/etc/sudoers.d/" + name
+                    if !paths.contains(full) { paths.append(full) }
+                }
+            }
+        }
+        return paths
+    }
 
     /// Serializes native writes and read/reapply probes. Authorization runs
     /// separately with probes suspended, so a probe cannot resurrect a stale
@@ -183,8 +203,9 @@ enum Sudoers {
     }
 
     static func remove(completion: @escaping (Bool) -> Void) {
-        // Also removes the rules left behind by earlier app names.
-        let all = ([rulePath] + legacyRulePaths + companionRulePaths).joined(separator: " ")
+        // Also removes the rules left behind by earlier app names and any per-UID
+        // Low Power Mode drop-ins.
+        let all = ([rulePath] + legacyRulePaths + companionRulePaths + ["\(lowPowerRulePath)-*"]).joined(separator: " ")
         AdminShell.run("rm -f \(all)",
                        prompt: L10n.shared.s.adminPromptSudoersRemove) { ok in
             completion(ok)
