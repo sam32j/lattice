@@ -105,7 +105,7 @@ struct QuickStatusSettings: View {
             ))
             previewChip(label: String(format: strings.previewCriticalFormat, 10), state: QuickStatusIconState(
                 battery: QuickStatusBatteryState(percentage: 10),
-                wifi: .noInternet,
+                wifi: .noInternet(),
                 connection: .wifi,
                 volume: QuickStatusVolumeState(scalar: 0.30, isMuted: false, isBluetoothAudioOutput: true, activeBluetoothSymbol: "airpods.pro")
             ))

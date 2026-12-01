@@ -59,7 +59,7 @@ enum QuickStatusWiFiState: Equatable {
     case temporary(ssid: String?)
     case shared(ssid: String?)
     case notAssociated
-    case noInternet
+    case noInternet(ssid: String? = nil)
     case off
     case unavailable
 
@@ -82,7 +82,8 @@ enum QuickStatusWiFiState: Equatable {
         case .connected(_, let ssid, _, _),
              .hotspot(let ssid),
              .temporary(let ssid),
-             .shared(let ssid):
+             .shared(let ssid),
+             .noInternet(let ssid):
             return ssid
         default:
             return nil

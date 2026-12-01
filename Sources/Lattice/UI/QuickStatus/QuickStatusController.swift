@@ -166,10 +166,15 @@ final class QuickStatusController: NSObject {
             return
         }
         let iconState = state ?? QuickStatusStore.shared.iconState
+        // RSSI changes on every Wi-Fi sample, but the icon only draws bars.
+        var keyState = iconState
+        if case .connected(let bars, let ssid, _, let band) = keyState.wifi {
+            keyState.wifi = .connected(bars: bars, ssid: ssid, rssi: nil, band: band)
+        }
         let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
         let appearance = button.effectiveAppearance
         let key = RenderKey(
-            state: iconState,
+            state: keyState,
             preferences: preferences,
             scale: scale,
             appearanceName: appearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark,
@@ -309,7 +314,9 @@ private final class QuickStatusFloatingPanel: NSPanel {
     private var pendingReveal = false
     private var revealFallback: DispatchWorkItem?
     private var shrinkWork: DispatchWorkItem?
-    /// The card height the content last reported (its animation target).
+    /// The card's unclamped natural height reported by SwiftUI.
+    private var naturalCardHeight: CGFloat = 0
+    /// The card height the content last reported (its clamped animation target).
     private var cardHeight: CGFloat = 0
     /// The card height the window currently has room for.
     private var windowCardHeight: CGFloat = 0
@@ -388,14 +395,15 @@ private final class QuickStatusFloatingPanel: NSPanel {
         }
     }
 
-    /// Receives the card's target height from SwiftUI. Applied on the next
-    /// main-actor turn so the window is never resized during a layout pass.
+    /// Receives the card's natural height from SwiftUI. Applied on the next
+    /// main-actor turn using the current height budget so stale measurements
+    /// cannot restore an obsolete size.
     func scheduleHeightUpdate(_ height: CGFloat) {
         guard height.isFinite, height > 0 else { return }
-        let target = min(height, layoutState.maxHeight).rounded(.up)
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isVisible else { return }
-            self.cardHeight = target
+            self.naturalCardHeight = height
+            self.cardHeight = min(height, self.layoutState.maxHeight).rounded(.up)
             if self.pendingReveal {
                 self.reveal()
             } else {
@@ -475,7 +483,7 @@ private final class QuickStatusFloatingPanel: NSPanel {
     private var cardScreenRect: NSRect {
         let insets = QuickStatusPanelMetrics.self
         let top = frame.maxY - insets.topInset
-        let height = max(cardHeight, 1)
+        let height = max(cardHeight, windowCardHeight, 1)
         return NSRect(x: frame.minX + insets.sideInset, y: top - height,
                       width: insets.cardWidth, height: height)
     }
@@ -556,6 +564,13 @@ private final class QuickStatusFloatingPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, self.isVisible else { return }
                 self.updateMaxHeightBudget()
+                if self.naturalCardHeight > 0 {
+                    self.cardHeight = min(self.naturalCardHeight, self.layoutState.maxHeight).rounded(.up)
+                } else if self.cardHeight > 0 {
+                    self.cardHeight = min(self.cardHeight, self.layoutState.maxHeight).rounded(.up)
+                }
+                self.shrinkWork?.cancel()
+                self.shrinkWork = nil
                 self.windowCardHeight = max(self.cardHeight, 1)
                 self.setFrame(self.placementFrame(cardHeight: self.windowCardHeight), display: true)
             }

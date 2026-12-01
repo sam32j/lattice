@@ -19,6 +19,7 @@ struct QuickStatusPopoverView: View {
     @ObservedObject var store: QuickStatusStore
     @ObservedObject var layoutState: QuickStatusPanelLayoutState
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var bluetoothAccess = BluetoothPermissionAccess.shared
     @ObservedObject private var locationAccess = LocationPermissionAccess.shared
 
@@ -81,6 +82,9 @@ struct QuickStatusPopoverView: View {
             .onChange(of: locationAccess.isGranted) { _, granted in
                 if granted, expanded == .network { store.refreshNetworks(force: true) }
             }
+            .onChange(of: layoutState.maxHeight) { _, _ in
+                reportCardHeight()
+            }
     }
 
     private var card: some View {
@@ -141,7 +145,7 @@ struct QuickStatusPopoverView: View {
 
     private func reportCardHeight() {
         guard sectionsNaturalHeight > 0 else { return }
-        onContentHeightChange(min(sectionsNaturalHeight, maxScrollableSectionsHeight))
+        onContentHeightChange(sectionsNaturalHeight)
     }
 
     private func toggle(_ section: AccordionSection) {
@@ -189,21 +193,23 @@ struct QuickStatusPopoverView: View {
 
                 Spacer(minLength: 4)
 
-                Button(action: onOpenBatteryInfo) {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 14))
-                        .foregroundStyle(hoveredRow == "batteryInfo" ? .primary : .secondary)
-                        .frame(width: 26, height: 26)
-                        .background(
-                            hoveredRow == "batteryInfo" ? Color.primary.opacity(0.08) : Color.clear,
-                            in: Circle()
-                        )
-                        .contentShape(Circle())
+                if AppFeature.monitorPower.isAvailable {
+                    Button(action: onOpenBatteryInfo) {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 14))
+                            .foregroundStyle(hoveredRow == "batteryInfo" ? .primary : .secondary)
+                            .frame(width: 26, height: 26)
+                            .background(
+                                hoveredRow == "batteryInfo" ? Color.primary.opacity(0.08) : Color.clear,
+                                in: Circle()
+                            )
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .onHover { hover("batteryInfo", $0) }
+                    .help(qs.openBatteryInfoHelp)
                 }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .onHover { hover("batteryInfo", $0) }
-                .help(qs.openBatteryInfoHelp)
             }
             .contentShape(Rectangle())
             .contextMenu {
@@ -283,24 +289,33 @@ struct QuickStatusPopoverView: View {
     ) -> some View {
         HStack(spacing: 10) {
             leading()
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            Button(action: onTap) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .lineLimit(1)
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if isEnabled {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                            .transition(.opacity)
+                    }
+                }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 4)
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .accessibilityLabel(title)
+            .accessibilityValue(subtitle)
             accessory()
-            if isEnabled {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .transition(.opacity)
-            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -310,9 +325,7 @@ struct QuickStatusPopoverView: View {
         )
         .padding(.horizontal, -8)
         .padding(.vertical, -6)
-        .contentShape(Rectangle())
         .onHover { hover(id, $0) }
-        .onTapGesture { if isEnabled { onTap() } }
     }
 
     /// A quiet group label aligned with the rows' content edge.
@@ -624,10 +637,10 @@ struct QuickStatusPopoverView: View {
             parts.append(batteryChannelText(prefix: nil, value: main, isCharging: battery.mainIsCharging))
         }
         if let left = battery.left {
-            parts.append(batteryChannelText(prefix: "L ", value: left, isCharging: battery.leftIsCharging))
+            parts.append(batteryChannelText(prefix: "\(qs.leftEarbudShort) ", value: left, isCharging: battery.leftIsCharging))
         }
         if let right = battery.right {
-            parts.append(batteryChannelText(prefix: "R ", value: right, isCharging: battery.rightIsCharging))
+            parts.append(batteryChannelText(prefix: "\(qs.rightEarbudShort) ", value: right, isCharging: battery.rightIsCharging))
         }
         if let caseLevel = battery.caseLevel {
             var run = Text(Image(systemName: "airpods.chargingcase")) + Text(verbatim: " ")
@@ -737,8 +750,7 @@ struct QuickStatusPopoverView: View {
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "Lattice"
 
     private var locationCard: some View {
-        let canAsk = !locationAccess.hasReportedStatus
-            || LocationAuthorizationPolicy.canRequest(locationAccess.authorization)
+        let canAsk = locationAccess.canRequest
         return permissionCard(
             symbol: "location.fill",
             title: qs.showNetworkNamesTitle,

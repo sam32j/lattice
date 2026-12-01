@@ -205,9 +205,17 @@ found_rules=()
 for rule in "${RULES[@]}"; do
     [[ -e "$rule" ]] && found_rules+=("$rule")
 done
+sudoers_left=0
+remaining_rules=()
 if (( ${#found_rules} )); then
     echo "▸ Removing Lattice sudoers rules (asks for your admin password)…"
-    osascript -e "do shell script \"rm -f $found_rules\" with administrator privileges with prompt \"Lattice uninstaller\"" || true
+    if ! osascript -e "do shell script \"rm -f ${found_rules[*]}\" with administrator privileges with prompt \"Lattice uninstaller\""; then
+        :
+    fi
+    for rule in "${found_rules[@]}"; do
+        [[ -e "$rule" ]] && remaining_rules+=("$rule")
+    done
+    (( ${#remaining_rules} )) && sudoers_left=1
 fi
 
 # `--uninstall` restores sleep, but it runs before the app has an
@@ -243,9 +251,13 @@ case "$(spaces_removal_state "$spaces_owed" "$spaces_journal")" in
     unknown) spaces_unknown=1 ;;
 esac
 
-if (( detached == 0 && sleep_stuck == 0 && sleep_unknown == 0 && spaces_stuck == 0 && spaces_unloaded == 0 && spaces_unknown == 0 )); then
+if (( detached == 0 && sudoers_left == 0 && sleep_stuck == 0 && sleep_unknown == 0 && spaces_stuck == 0 && spaces_unloaded == 0 && spaces_unknown == 0 )); then
     echo "✓ Lattice fully removed."
     exit 0
+fi
+if (( sudoers_left )); then
+    echo "⚠ Lattice removed, but its sudoers grant still remains: ${remaining_rules[*]}" >&2
+    echo "  Remove it with: sudo rm -f ${remaining_rules[*]}" >&2
 fi
 if (( detached )); then
     echo "⚠ Lattice removed, but its fan helper is still registered with the system." >&2

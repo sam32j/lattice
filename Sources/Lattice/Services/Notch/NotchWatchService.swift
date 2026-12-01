@@ -112,7 +112,7 @@ final class NotchWatchService: ObservableObject {
                                                   shortcut: shortcut,
                                                   storageKey: DefaultsKey.notchWatchShortcut)
         guard enabled else { stop(); return }
-        if isActive, activeDestination == .dynamicIsland, !NotchSupport.isEnabled() {
+        if target != nil, activeDestination == .dynamicIsland, !NotchSupport.isEnabled() {
             activeDestination = .floatingWindow
             NotchWatchFloatingController.shared.show()
         }

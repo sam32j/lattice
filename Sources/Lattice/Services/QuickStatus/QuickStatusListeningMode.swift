@@ -75,6 +75,7 @@ final class QuickStatusListeningModeMonitor {
                                       qos: .userInitiated)
     // `queue` state.
     private var isRunning = false
+    private var hasPublishedSinceStart = false
     private var devicesListener: AudioObjectPropertyListenerBlock?
     private var modeListeners: [AudioDeviceID: AudioObjectPropertyListenerBlock] = [:]
     private var states: [String: QuickStatusListeningModeState] = [:]
@@ -84,11 +85,18 @@ final class QuickStatusListeningModeMonitor {
         queue.async { [weak self] in
             guard let self, !self.isRunning else { return }
             self.isRunning = true
-            var address = Self.systemDevicesAddress
-            let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.scheduleRefresh() }
-            self.devicesListener = block
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, self.queue, block)
+            self.hasPublishedSinceStart = false
+            self.registerDevicesListenerIfNeeded()
             self.refreshOnQueue()
+        }
+    }
+
+    private func registerDevicesListenerIfNeeded() {
+        guard devicesListener == nil else { return }
+        var address = Self.systemDevicesAddress
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.scheduleRefresh() }
+        if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, block) == noErr {
+            devicesListener = block
         }
     }
 
@@ -96,6 +104,7 @@ final class QuickStatusListeningModeMonitor {
         queue.async { [weak self] in
             guard let self, self.isRunning else { return }
             self.isRunning = false
+            self.hasPublishedSinceStart = false
             if let block = self.devicesListener {
                 var address = Self.systemDevicesAddress
                 AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, self.queue, block)
@@ -107,6 +116,7 @@ final class QuickStatusListeningModeMonitor {
             }
             self.modeListeners.removeAll()
             self.states.removeAll()
+            DispatchQueue.main.async { [weak self] in self?.onChange?([:]) }
         }
     }
 
@@ -152,6 +162,7 @@ final class QuickStatusListeningModeMonitor {
 
     private func refreshOnQueue() {
         guard isRunning else { return }
+        registerDevicesListenerIfNeeded()
         var next: [String: QuickStatusListeningModeState] = [:]
         var seenDevices = Set<AudioDeviceID>()
 
@@ -188,7 +199,8 @@ final class QuickStatusListeningModeMonitor {
             modeListeners[device] = nil
         }
 
-        guard next != states else { return }
+        guard !hasPublishedSinceStart || next != states else { return }
+        hasPublishedSinceStart = true
         states = next
         DispatchQueue.main.async { [weak self] in self?.onChange?(next) }
     }
