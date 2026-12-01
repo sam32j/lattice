@@ -13,6 +13,10 @@ struct NotchWatchTarget: Equatable {
     /// In points from the window's top-left corner; for a display, its
     /// pixels from the display's top-left corner.
     let crop: CGRect
+    /// True when the person picked a whole window rather than a sub-region
+    /// inside it, so resizing the window grows or shrinks the watched area
+    /// with it instead of keeping the original dimensions.
+    var tracksWholeWindow: Bool = false
     let appName: String
     let processID: pid_t?
     let windowTitle: String?
@@ -86,6 +90,7 @@ final class NotchWatchService: ObservableObject {
     private var generation = UUID()
     private var fingerprint: [UInt8]?
     private var changeGrid: [UInt8]?
+    private var lastCapturedSize: CGSize?
     private var unchangedTicks = 0
     private var signature: String?
     private var readAt: Date?
@@ -123,14 +128,17 @@ final class NotchWatchService: ObservableObject {
         hotkey.unregister()
     }
 
-    func chooseAreaFromIsland() {
-        pendingOrigin = .dynamicIsland
+    func chooseArea(origin: CapturePresentationRouting.Origin) {
+        pendingOrigin = origin
         chooseArea()
     }
 
+    func chooseAreaFromIsland() {
+        chooseArea(origin: .dynamicIsland)
+    }
+
     func chooseAreaFromFloatingCapsule() {
-        pendingOrigin = .floatingWindow
-        chooseArea()
+        chooseArea(origin: .floatingWindow)
     }
 
     func watchFromUnifiedSelection(_ region: RecorderSupport.Region,
@@ -172,9 +180,9 @@ final class NotchWatchService: ObservableObject {
         guard choiceGeneration == choice, NotchWatchSupport.isEnabled() else { return }
         let notch = NotchService.shared
         let protected = notch.protectedWindowIDs.union(notch.captureChromeWindowIDs)
-        let picked: (id: CGWindowID, crop: CGRect)?
+        let picked: (id: CGWindowID, crop: CGRect, tracksWholeWindow: Bool)?
         if let windowID = region.windowID, let bounds = Self.windowInfo(windowID)?.bounds {
-            picked = (windowID, CGRect(origin: .zero, size: bounds.size))
+            picked = (windowID, CGRect(origin: .zero, size: bounds.size), true)
         } else {
             // The area in the window server's top-left coordinates, as the
             // window list gives each window's frame.
@@ -183,12 +191,13 @@ final class NotchWatchService: ObservableObject {
                               width: region.anchorRect.width, height: region.anchorRect.height)
             let windows = ScreenshotCaptureEngine.pickableWindows(excludingAppWindows: true,
                                                                   protectedWindowIDs: protected)
-            picked = NotchWatchSupport.windowCrop(for: area, windows: windows)
+            picked = NotchWatchSupport.windowCrop(for: area, windows: windows).map { ($0.id, $0.crop, false) }
         }
         let target: NotchWatchTarget
         if let picked, let info = Self.windowInfo(picked.id) {
             regionCapture = nil
             target = NotchWatchTarget(windowID: picked.id, displayID: region.displayID, crop: picked.crop,
+                                      tracksWholeWindow: picked.tracksWholeWindow,
                                       appName: info.appName, processID: info.processID, windowTitle: info.title)
         } else {
             // Nothing but the desktop or the menu bar under it: read that
@@ -257,6 +266,7 @@ final class NotchWatchService: ObservableObject {
         regionCapture = nil
         fingerprint = nil
         changeGrid = nil
+        lastCapturedSize = nil
         unchangedTicks = 0
         signature = nil
         readAt = nil
@@ -320,6 +330,7 @@ final class NotchWatchService: ObservableObject {
         finishedAt = nil
         fingerprint = nil
         changeGrid = nil
+        lastCapturedSize = nil
         unchangedTicks = 0
         signature = nil
         readAt = nil
@@ -416,8 +427,9 @@ final class NotchWatchService: ObservableObject {
                 }.flatMap { Self.wholeWindow($0, size: info.bounds.size) }
             }
             image = captured.flatMap { full in
-                NotchWatchSupport.pixelCrop(target.crop, windowSize: info.bounds.size,
-                                            imageSize: CGSize(width: full.width, height: full.height))
+                if target.tracksWholeWindow { return full }
+                return NotchWatchSupport.pixelCrop(target.crop, windowSize: info.bounds.size,
+                                                   imageSize: CGSize(width: full.width, height: full.height))
                     .flatMap { full.cropping(to: $0) }
             }
         } else {
@@ -438,7 +450,9 @@ final class NotchWatchService: ObservableObject {
             (NotchWatchSupport.fingerprint(image), NotchWatchSupport.changeFingerprint(image))
         }.value
         guard self.generation == generation, self.ruleRevision == ruleRevision, isActive else { return }
+        let capturedSize = CGSize(width: image.width, height: image.height)
         let visuallyUnchanged = signature != nil
+            && lastCapturedSize == capturedSize
             && NotchWatchSupport.sameFingerprint(picture, fingerprint)
             && NotchWatchSupport.sameChangeFingerprint(detail, changeGrid)
         if visuallyUnchanged,
@@ -468,6 +482,7 @@ final class NotchWatchService: ObservableObject {
         let previousSignature = signature
         fingerprint = picture
         changeGrid = detail
+        lastCapturedSize = capturedSize
         readAt = Date()
         preview = area
         text = recognized

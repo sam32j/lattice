@@ -27,6 +27,7 @@ enum NotchWatchChoiceTests {
         let windowID: CGWindowID?
         let displayID: CGDirectDisplayID
         let crop: CGRect
+        var tracksWholeWindow: Bool = false
         let appName: String
         let processID: pid_t?
         let windowTitle: String?
@@ -97,6 +98,7 @@ enum NotchWatchChoiceTests {
         var headlineLine: Int?
         var fingerprint: [UInt8]?
         var changeGrid: [UInt8]?
+        var lastCapturedSize: CGSize?
         var unchangedTicks = 0
         var signature: String?
         var readAt: Date?
