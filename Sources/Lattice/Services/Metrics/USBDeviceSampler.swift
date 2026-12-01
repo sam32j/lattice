@@ -15,6 +15,35 @@ struct ConnectedUSBDevice: Identifiable, Equatable, Hashable {
     let locationId: UInt32
 }
 
+extension ConnectedUSBDevice {
+    /// What the device is, as an SF Symbol, read from its product and vendor
+    /// names: USB reports no class worth showing for most composite devices.
+    var symbolName: String {
+        let text = "\(name) \(vendorName ?? "")".lowercased()
+        func has(_ words: String...) -> Bool { words.contains { text.contains($0) } }
+        if has("iphone") { return "iphone" }
+        if has("ipad") { return "ipad" }
+        if has("card reader", "sd card", "sdxc", "sdhc") { return "sdcard" }
+        if has("ssd", "drive", "disk", "flash", "sandisk", "storage", "mass storage") { return "externaldrive" }
+        if has("camera", "webcam", "brio", "c920", "facetime") { return "web.camera" }
+        if has("keyboard") { return "keyboard" }
+        if has("mouse", "trackball") { return "computermouse" }
+        if has("trackpad") { return "rectangle.and.hand.point.up.left" }
+        if has("controller", "gamepad", "joystick") { return "gamecontroller" }
+        if has("headset", "headphone", "airpods") { return "headphones" }
+        if has("microphone", "audio", "scarlett", "focusrite", "dac", "sound", "speaker") { return "hifispeaker" }
+        if has("yubikey", "security key", "fido") { return "key" }
+        if has("ethernet", " lan", "network", "rtl8153") { return "network" }
+        if has("tablet", "intuos", "wacom", " pen") { return "pencil.and.scribble" }
+        if has("stream deck", "elgato") { return "square.grid.3x2" }
+        if has("printer") { return "printer" }
+        if has("display", "monitor") { return "display" }
+        if has("arduino", "esp32", "serial", "uart", "ch340", "ftdi") { return "memorychip" }
+        if has("hub", "dock") { return "cable.connector.horizontal" }
+        return "cable.connector"
+    }
+}
+
 /// Samples connected external USB peripherals via IOKit on demand.
 /// Only external, removable devices are reported (built-in peripherals,
 /// internal sensors and root controllers are excluded).
