@@ -149,7 +149,15 @@ final class NotchService: ObservableObject {
 
     @Published private(set) var geometry = NotchGeometry(
         screen: CGRect(x: 0, y: 0, width: 1440, height: 900), safeAreaTop: 0, cameraWidth: 0)
-    @Published private(set) var expanded = false { didSet { if oldValue != expanded { musicSwipe.cancel() } } }
+    @Published private(set) var expanded = false {
+        didSet {
+            if oldValue != expanded {
+                musicSwipe.cancel()
+                if !expanded { quickAccessEditingPopoverID = nil }
+            }
+        }
+    }
+    @Published var quickAccessEditingPopoverID: UUID?
     @Published private(set) var showsKeyboardFocus = false
     /// Extra room below the page's clip while a page shrinks with the island.
     /// The page takes its final size as the outline starts to spring, so
@@ -2413,7 +2421,12 @@ final class NotchService: ObservableObject {
         case .explore: select(.hub) // Legacy Quick Access action
         case .settings: openSettings()
         case .pin: pinned.toggle()
-        case .module(let module): select(module)
+        case .module(let module):
+            if module == .watch, NotchWatchSupport.destination(origin: .dynamicIsland) != .dynamicIsland {
+                perform { ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .floatingWindow) }
+            } else {
+                select(module)
+            }
         case .control(let item):
             switch item {
             case .keepAwake: KeepAwakeManager.shared.toggle()
@@ -2429,6 +2442,26 @@ final class NotchService: ObservableObject {
             case .scratchpad: openScratchpad()
             case .volume, .brightness, .keyboardLight: select(.hub)
             }
+        case .utility(let tool):
+            switch tool {
+            case .recentCaptures:
+                RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
+            case .shelf:
+                if NotchSupport.routesShelf() { select(.files) }
+                else { perform { ShelfService.shared.summon() } }
+            case .textSnippets:
+                if modules.contains(.snippets) { select(.snippets) }
+                else { perform { SnippetLibraryService.shared.show() } }
+            case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
+                 .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
+                let item = tool.hubItem
+                if item == .system { SystemNavigationState.shared.reset() }
+                select(.hub)
+                LatticeHubService.shared.opensUtilityDirectly = false
+                LatticeHubService.shared.activeUtility = item
+            }
+        case .quickControl(let control):
+            control.hubControl.run(onDismiss: { [weak self] in self?.collapse() }, fromNotch: true)
         }
     }
 
@@ -4590,12 +4623,28 @@ final class NotchService: ObservableObject {
             guard let self else { return event }
             guard self.islandConfirmationDepth == 0 else { return event }
             if event.type == .keyDown {
+                let keyModifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                if event.keyCode == 53, keyModifiers.isEmpty,
+                   self.expanded, self.selected == .hub, LatticeHubService.shared.isEditing,
+                   self.ownsWindow(event.window) {
+                    if let editor = event.window?.firstResponder as? NSTextView, editor.hasMarkedText() {
+                        return event
+                    }
+                    if self.quickAccessEditingPopoverID != nil {
+                        self.quickAccessEditingPopoverID = nil
+                    } else if LatticeHubService.shared.editingOptionsItem != nil {
+                        LatticeHubService.shared.editingOptionsItem = nil
+                    } else {
+                        LatticeHubService.shared.isEditing = false
+                    }
+                    return nil
+                }
                 // Esc and Cmd-W dismiss the entire island, not just its current
                 // subpage. Consume the event so Cmd-W cannot close a different
                 // window after this nonactivating panel gives up key focus.
                 if event.window === self.panel {
                     if self.showingCommandBar { return event }
-                    let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                    let modifiers = keyModifiers
                     if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
                         if self.handleScratchpadKey(event) { return nil }
                         self.collapse()
@@ -4610,9 +4659,7 @@ final class NotchService: ObservableObject {
                                (editor.delegate as AnyObject?) is MixerPercentNativeTextField { return event }
                         }
                         if PlainTextEditor.findBarHasKeyboard(in: self.panel) { return event }
-                        // Do not discard an in-progress Hub rearrangement.
                         // Dismiss a modal page layer before the entire Island.
-                        if self.selected == .hub && LatticeHubService.shared.isEditing { return nil }
                         if let closeLayer = self.pageLayers[self.selected] {
                             closeLayer()
                             return nil

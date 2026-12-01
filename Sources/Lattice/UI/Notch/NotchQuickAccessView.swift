@@ -94,7 +94,10 @@ struct NotchQuickAccessView: View {
     @ObservedObject private var microphone = MicMuteService.shared
     @ObservedObject private var recorder = ScreenRecorderService.shared
     @ObservedObject private var launcher = LatticeHubService.shared
-    @State private var editingPopoverID: UUID?
+    @ObservedObject private var toggles = QuickTogglesService.shared
+    @ObservedObject private var brightness = BrightnessService.shared
+    @ObservedObject private var camera = CameraPreviewService.shared
+    @ObservedObject private var cleaning = CleaningModeManager.shared
     @State private var draggedButtonID: UUID?
     @State private var dragTranslation: CGSize = .zero
     private let glass = LiquidGlassSupport.isSupported
@@ -141,6 +144,9 @@ struct NotchQuickAccessView: View {
         .tint(.white)
         .allowsHitTesting(motion.interactive)
         .accessibilityHidden(!motion.interactive)
+        .onChange(of: liveEditing) { _, editing in
+            if !editing { service.quickAccessEditingPopoverID = nil }
+        }
     }
 
     private var liveEditing: Bool {
@@ -165,7 +171,7 @@ struct NotchQuickAccessView: View {
         let button = placement.button
         let isSlot = NotchQuickAccessEditing.placeholderSide(for: button.id) != nil
         ZStack(alignment: .topTrailing) {
-            Button { editingPopoverID = button.id } label: {
+            Button { service.quickAccessEditingPopoverID = button.id } label: {
                 LatticeSymbol(isSlot ? "plus" : (button.action?.symbol ?? "questionmark"))
                     .font(.system(size: 17, weight: .medium))
                     .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
@@ -182,8 +188,8 @@ struct NotchQuickAccessView: View {
                 ? "\(FeatureStrings.notchEditor(l10n.language).addButton) · \(sideName(button.side))"
                 : "\(FeatureStrings.notchEditor(l10n.language).editButton) · \(button.action?.title(l10n) ?? button.label)")
             .popover(isPresented: Binding(
-                get: { editingPopoverID == button.id },
-                set: { if !$0 { editingPopoverID = nil } }
+                get: { service.quickAccessEditingPopoverID == button.id },
+                set: { if !$0, service.quickAccessEditingPopoverID == button.id { service.quickAccessEditingPopoverID = nil } }
             )) {
                 NotchQuickActionPicker(selected: isSlot ? nil : button.action) { action in
                     var configuration = NotchQuickAccessConfiguration.stored()
@@ -194,7 +200,7 @@ struct NotchQuickAccessView: View {
                         configuration.buttons[index].actionID = action.id
                     }
                     saveEditingConfiguration(configuration)
-                    editingPopoverID = nil
+                    service.quickAccessEditingPopoverID = nil
                 }
             }
             if !isSlot {
@@ -220,7 +226,7 @@ struct NotchQuickAccessView: View {
             DragGesture(minimumDistance: 4, coordinateSpace: .named("liveQuickAccessStage"))
                 .onChanged { value in
                     guard !isSlot else { return }
-                    editingPopoverID = nil
+                    service.quickAccessEditingPopoverID = nil
                     draggedButtonID = button.id
                     dragTranslation = value.translation
                 }
@@ -281,13 +287,22 @@ struct NotchQuickAccessView: View {
     private func bubble(_ button: NotchQuickButton) -> some View {
         let action = button.action ?? .explore
         let selected: Bool = {
-            if action == .explore { return service.selected == .hub }
+            if action == .explore { return service.selected == .hub && launcher.activeUtility == nil }
             if action == .pin { return service.pinned }
             if action == .control(.keepAwake) { return awake.isActive }
             if action == .control(.microphone) { return microphone.isMuted }
             if action == .control(.recording) { return recorder.isRecording }
             if case .module(let module) = action {
+                if module == .hub { return service.selected == .hub && launcher.activeUtility == nil }
                 return service.selected == module
+            }
+            if case .utility(let utility) = action {
+                return service.selected == .hub && launcher.activeUtility == utility.hubItem
+            }
+            if case .quickControl(let control) = action {
+                let _ = (toggles.systemAppearanceIsDark, toggles.hiddenFilesShown, toggles.desktopIconsShown,
+                         brightness.keyboardLightEnabled, camera.isVisible, camera.isEmbeddedPresented, cleaning.isActive)
+                return control.hubControl.isActive(colorScheme: .dark)
             }
             return false
         }()
@@ -303,6 +318,9 @@ struct NotchQuickAccessView: View {
             symbol = microphone.controlSymbol
         case .control(.keepAwake) where awake.isActive: symbol = "bolt.fill"
         case .control(.recording) where recorder.isRecording: symbol = "stop.circle.fill"
+        case .quickControl(let control):
+            actionTitle = control.hubControl.title(l10n: l10n, colorScheme: .dark)
+            symbol = control.hubControl.icon(colorScheme: .dark)
         default: break
         }
         let title = button.label.isEmpty ? actionTitle : button.label
@@ -457,6 +475,8 @@ extension NotchQuickAction {
         case .pin: return "pin"
         case .module(let module): return module.symbol
         case .control(let item): return item.symbol
+        case .utility(let tool): return tool.symbol
+        case .quickControl(let control): return control.hubControl.icon(colorScheme: .dark)
         }
     }
 
@@ -467,6 +487,64 @@ extension NotchQuickAction {
         case .pin: return FeatureStrings.notch(l10n.language).pin
         case .module(let module): return module.title(l10n.language)
         case .control(let item): return item.title(l10n)
+        case .utility(let tool): return tool.hubItem.title(language: l10n.language)
+        case .quickControl(let control): return control.hubControl.title(l10n: l10n, colorScheme: .dark)
+        }
+    }
+}
+
+extension NotchQuickUtility {
+    var hubItem: LatticeHubItem {
+        switch self {
+        case .recentCaptures: return .recentCaptures
+        case .shelf: return .shelf
+        case .textSnippets: return .textSnippets
+        case .system: return .system
+        case .deviceControls: return .deviceControls
+        case .windowLayout: return .windowLayout
+        case .media: return .media
+        case .urlCleaner: return .urlCleaner
+        case .appManager: return .appManager
+        case .cleaner: return .cleaner
+        case .killProcess: return .killProcess
+        case .wallpaper: return .wallpaper
+        case .videoDownloader: return .videoDownloader
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .recentCaptures: return "photo.stack"
+        case .shelf: return "tray.full"
+        case .textSnippets: return "text.append"
+        case .system: return "cpu"
+        case .deviceControls: return "slider.horizontal.3"
+        case .windowLayout: return "rectangle.3.group"
+        case .media: return LatticeSymbol.mediaSymbol
+        case .urlCleaner: return "link"
+        case .appManager: return LatticeSymbol.appManagerSymbol
+        case .cleaner: return LatticeSymbol.cleanerSymbol
+        case .killProcess: return "waveform.path.ecg"
+        case .wallpaper: return "photo.tv"
+        case .videoDownloader: return "lattice.video.downloader"
+        }
+    }
+}
+
+extension NotchQuickControl {
+    var hubControl: HubControlAction {
+        switch self {
+        case .darkMode: return .darkMode
+        case .keyboardLight: return .keyboardLight
+        case .hiddenFiles: return .hiddenFiles
+        case .desktopIcons: return .desktopIcons
+        case .cameraPreview: return .cameraPreview
+        case .cleaningMode: return .cleaningMode
+        case .ejectDisks: return .ejectDisks
+        case .emptyTrash: return .emptyTrash
+        case .lockScreen: return .lockScreen
+        case .displayOff: return .displayOff
+        case .screenSaver: return .screenSaver
         }
     }
 }
