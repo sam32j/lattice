@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// The list of drives excluded from "Eject all disks".
+/// The disks "Eject all disks" leaves mounted.
 /// Presents an Application Listing Panel (ALP) style row with an "Edit…" button,
 /// opening a dedicated sheet with saved exclusions and auto-discovered mounted disks.
 struct DiskExclusionsList: View {
@@ -16,7 +16,7 @@ struct DiskExclusionsList: View {
     }
 
     var body: some View {
-        SettingsControlRow(title: strings.listTitle) {
+        SettingsRow(symbol: "externaldrive.badge.checkmark", title: strings.rowTitle, caption: strings.caption) {
             Button(SettingsAppListStrings.text(l10n.language).edit) {
                 showingSheet = true
             }
@@ -30,7 +30,7 @@ struct DiskExclusionsList: View {
         let candidates = mountedCandidateDrives
         return AppListSheet(
             caption: strings.caption,
-            title: strings.sheetTitle,
+            title: strings.rowTitle,
             centersContent: protection.excludedVolumes.isEmpty && candidates.isEmpty,
             onDone: { showingSheet = false }
         ) {
