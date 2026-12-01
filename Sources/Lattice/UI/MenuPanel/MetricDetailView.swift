@@ -1283,7 +1283,8 @@ private struct ProcessRowSkeleton: View {
             let strings = FeatureStrings.fanControl(l10n.language)
             return snapshot.fanSpeeds.isEmpty ? strings.menuBarTitle : String(format: strings.fanNameFormat, 1)
         case .connectedDevices:
-            return FeatureStrings.connectedDevices(l10n.language).formattedCount(snapshot.connectedDevices.count)
+            // The count is the number right above it, so this only says what it counts.
+            return detailStrings.connected
         }
     }
 
