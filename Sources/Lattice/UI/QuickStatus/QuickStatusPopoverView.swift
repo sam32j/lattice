@@ -853,17 +853,17 @@ struct QuickStatusPopoverView: View {
     private func wifiNetworkRow(_ net: QuickStatusNetworkItem) -> some View {
         let join = store.wifiJoin
         let isJoining: Bool = {
-            if case .joining(let ssid, _) = join { return ssid == net.ssid }
+            if case .joining(let id, _, _) = join { return id == net.id }
             return false
         }()
         let isAsking: Bool = {
             switch join {
-            case .askingPassword(let ssid, _), .joining(let ssid, true): return ssid == net.ssid
+            case .askingPassword(let id, _, _), .joining(let id, _, true): return id == net.id
             default: return false
             }
         }()
         let failure: String? = {
-            if case .failed(let ssid, let message) = join, ssid == net.ssid { return message }
+            if case .failed(let id, _, let message) = join, id == net.id { return message }
             return nil
         }()
         let rowID = "wifi:\(net.id)"
@@ -921,10 +921,10 @@ struct QuickStatusPopoverView: View {
                 WiFiPasswordPrompt(
                     ssid: net.ssid,
                     strings: qs,
-                    wrongPassword: { if case .askingPassword(_, let wrong) = join { return wrong }; return false }(),
+                    wrongPassword: { if case .askingPassword(_, _, let wrong) = join { return wrong }; return false }(),
                     isActive: isAsking,
                     isJoining: isJoining,
-                    onSubmit: { store.submitPassword($0, for: net.ssid) },
+                    onSubmit: { store.submitPassword($0, for: net) },
                     onCancel: { store.cancelJoin() }
                 )
                 .padding(.leading, 39)

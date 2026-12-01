@@ -107,6 +107,7 @@ enum QuickStatusConnectionKind: Equatable {
 struct QuickStatusNetworkItem: Identifiable, Equatable {
     let id: String
     let ssid: String
+    let ssidData: Data?
     let rssi: Int
     let isCurrent: Bool
     let isSecured: Bool
@@ -115,8 +116,23 @@ struct QuickStatusNetworkItem: Identifiable, Equatable {
     let isKnown: Bool
     let isHotspot: Bool
 
+    static func identity(ssid: String, ssidData: Data?) -> String {
+        if let ssidData, !ssidData.isEmpty {
+            return "hex:" + ssidData.map { String(format: "%02x", $0) }.joined()
+        }
+        return "ssid:" + ssid
+    }
+
+    func matches(ssid otherSSID: String?, ssidData otherData: Data?) -> Bool {
+        if let ssidData, !ssidData.isEmpty, let otherData, !otherData.isEmpty {
+            return ssidData == otherData
+        }
+        guard let otherSSID, !otherSSID.isEmpty else { return false }
+        return ssid == otherSSID
+    }
+
     func markingCurrent(_ current: Bool) -> QuickStatusNetworkItem {
-        QuickStatusNetworkItem(id: id, ssid: ssid, rssi: rssi, isCurrent: current,
+        QuickStatusNetworkItem(id: id, ssid: ssid, ssidData: ssidData, rssi: rssi, isCurrent: current,
                                isSecured: isSecured, isEnterprise: isEnterprise,
                                isKnown: isKnown || current, isHotspot: isHotspot)
     }
@@ -216,6 +232,7 @@ enum QuickStatusSystemSettingsPane {
 struct QuickStatusIconState: Equatable {
     var battery: QuickStatusBatteryState = .placeholder
     var wifi: QuickStatusWiFiState = .unavailable
+    var currentWiFiSSIDData: Data? = nil
     var connection: QuickStatusConnectionKind = .unknown
     var volume: QuickStatusVolumeState = .placeholder
 

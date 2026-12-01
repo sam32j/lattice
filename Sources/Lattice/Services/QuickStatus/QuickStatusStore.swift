@@ -11,16 +11,16 @@ import SwiftUI
 enum QuickStatusWiFiJoinState: Equatable {
     case idle
     /// A secured network needs a password typed inline.
-    case askingPassword(ssid: String, wrongPassword: Bool)
+    case askingPassword(id: String, ssid: String, wrongPassword: Bool)
     /// `withPassword`: the join came from the inline prompt, which stays open
     /// (disabled) while joining so a wrong password does not collapse it.
-    case joining(ssid: String, withPassword: Bool)
-    case failed(ssid: String, message: String)
+    case joining(id: String, ssid: String, withPassword: Bool)
+    case failed(id: String, ssid: String, message: String)
 
-    var ssid: String? {
+    var networkID: String? {
         switch self {
         case .idle: return nil
-        case .askingPassword(let ssid, _), .joining(let ssid, _), .failed(let ssid, _): return ssid
+        case .askingPassword(let id, _, _), .joining(let id, _, _), .failed(let id, _, _): return id
         }
     }
 }
@@ -94,15 +94,19 @@ final class QuickStatusStore: ObservableObject {
                 self.iconState.volume = volume
             }
         }
-        networkMonitor.onChange = { [weak self] wifi, connection in
+        networkMonitor.onChange = { [weak self] wifi, connection, ssidData in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                guard self.iconState.wifi != wifi || self.iconState.connection != connection else { return }
+                guard self.iconState.wifi != wifi
+                        || self.iconState.connection != connection
+                        || self.iconState.currentWiFiSSIDData != ssidData else { return }
                 let networkChanged = self.iconState.wifi.ssid != wifi.ssid
+                    || self.iconState.currentWiFiSSIDData != ssidData
                     || self.iconState.wifi.isRadioOn != wifi.isRadioOn
                 let radioWasOn = self.iconState.wifi.isRadioOn
                 var next = self.iconState
                 next.wifi = wifi
+                next.currentWiFiSSIDData = ssidData
                 next.connection = connection
                 QuickStatusMotion.animate { self.iconState = next }
                 // The list's "current" mark follows `iconState` live, so a new
@@ -284,19 +288,33 @@ final class QuickStatusStore: ObservableObject {
         // Keep showing the last list while a refresh runs; the loading state is
         // only for a list that has nothing to show yet.
         if scannedNetworks.isEmpty, !isScanningNetworks { isScanningNetworks = true }
-        networkMonitor.scanNetworks(force: force) { [weak self] items in
+        networkMonitor.scanNetworks(force: force) { [weak self] result in
             MainActor.assumeIsolated {
                 guard let self, self.popoverSessionID == session else { return }
-                if items.isEmpty, attempt < 5, self.isPopoverOpen, self.iconState.wifi.isRadioOn {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + Double(attempt) * 0.6) { [weak self] in
-                        guard let self, self.popoverSessionID == session, self.isPopoverOpen else { return }
-                        self.refreshNetworks(force: true, attempt: attempt + 1, session: session)
+                switch result {
+                case .stale:
+                    if self.isScanningNetworks {
+                        QuickStatusMotion.animate { self.isScanningNetworks = false }
                     }
-                    return
-                }
-                QuickStatusMotion.animate {
-                    if self.scannedNetworks != items { self.scannedNetworks = items }
-                    self.isScanningNetworks = false
+                case .completed(let items):
+                    guard self.iconState.wifi.isRadioOn else {
+                        QuickStatusMotion.animate {
+                            if !self.scannedNetworks.isEmpty { self.scannedNetworks = [] }
+                            self.isScanningNetworks = false
+                        }
+                        return
+                    }
+                    if items.isEmpty, attempt < 5, self.isPopoverOpen {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + Double(attempt) * 0.6) { [weak self] in
+                            guard let self, self.popoverSessionID == session, self.isPopoverOpen else { return }
+                            self.refreshNetworks(force: true, attempt: attempt + 1, session: session)
+                        }
+                        return
+                    }
+                    QuickStatusMotion.animate {
+                        if self.scannedNetworks != items { self.scannedNetworks = items }
+                        self.isScanningNetworks = false
+                    }
                 }
             }
         }
@@ -382,7 +400,7 @@ final class QuickStatusStore: ObservableObject {
     // MARK: - Wi-Fi joining
 
     func selectNetwork(_ network: QuickStatusNetworkItem) {
-        if network.isCurrent || isConnected(to: network.ssid) { return }
+        if network.isCurrent || isConnected(to: network) { return }
         if case .joining = wifiJoin { return }
         if network.isEnterprise {
             openSystemSettings(.wifi)
@@ -392,32 +410,31 @@ final class QuickStatusStore: ObservableObject {
         // saved (the prompt only appears if that fails); a new secured network
         // asks inline straight away.
         if network.isSecured && !network.isKnown && !network.isHotspot {
-            setJoin(.askingPassword(ssid: network.ssid, wrongPassword: false))
+            setJoin(.askingPassword(id: network.id, ssid: network.ssid, wrongPassword: false))
             return
         }
-        join(ssid: network.ssid, password: nil)
+        join(network: network, password: nil)
     }
 
-    /// Whether the live connection (what the section header shows) is `ssid`.
-    private func isConnected(to ssid: String) -> Bool {
-        guard let current = iconState.wifi.ssid, !current.isEmpty else { return false }
-        return current == ssid
+    /// Whether the live connection (what the section header shows) is `network`.
+    private func isConnected(to network: QuickStatusNetworkItem) -> Bool {
+        network.matches(ssid: iconState.wifi.ssid, ssidData: iconState.currentWiFiSSIDData)
     }
 
-    private func finishJoined(_ ssid: String) {
+    private func finishJoined(_ network: QuickStatusNetworkItem) {
         // Show the new connection at once.
         QuickStatusMotion.animate {
             wifiJoin = .idle
-            scannedNetworks = scannedNetworks.map { $0.markingCurrent($0.ssid == ssid) }
+            scannedNetworks = scannedNetworks.map { $0.markingCurrent($0.id == network.id) }
         }
         // The header reads the new connection; the list is already right, so
         // there is nothing to rescan.
         networkMonitor.publishCurrent(force: true)
     }
 
-    func submitPassword(_ password: String, for ssid: String) {
+    func submitPassword(_ password: String, for network: QuickStatusNetworkItem) {
         guard !password.isEmpty else { return }
-        join(ssid: ssid, password: password)
+        join(network: network, password: password)
     }
 
     func cancelJoin() {
@@ -430,34 +447,36 @@ final class QuickStatusStore: ObservableObject {
         QuickStatusMotion.animate { wifiJoin = state }
     }
 
-    private func join(ssid: String, password: String?) {
-        setJoin(.joining(ssid: ssid, withPassword: password != nil))
-        networkMonitor.join(ssid: ssid, password: password) { [weak self] outcome in
+    private func join(network: QuickStatusNetworkItem, password: String?) {
+        let expectedJoin = QuickStatusWiFiJoinState.joining(id: network.id, ssid: network.ssid, withPassword: password != nil)
+        setJoin(expectedJoin)
+        networkMonitor.join(networkID: network.id, ssid: network.ssid, ssidData: network.ssidData,
+                            password: password) { [weak self] outcome in
             MainActor.assumeIsolated {
-                guard let self, self.wifiJoin.ssid == ssid else { return }
+                guard let self, self.wifiJoin.networkID == network.id else { return }
                 switch outcome {
                 case .joined:
-                    self.finishJoined(ssid)
+                    self.finishJoined(network)
                 case .needsPassword(let wrong):
                     // The join may have landed even if it could not be confirmed
                     // (macOS redacts network names without Location access):
                     // never ask for a password for the network we are already on.
-                    if self.isConnected(to: ssid) {
-                        self.finishJoined(ssid)
+                    if self.isConnected(to: network) {
+                        self.finishJoined(network)
                     } else {
                         self.networkMonitor.publishCurrent(force: true)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                            guard let self, self.wifiJoin == .joining(ssid: ssid, withPassword: password != nil)
-                                    || self.isConnected(to: ssid) else { return }
-                            if self.isConnected(to: ssid) {
-                                self.finishJoined(ssid)
+                            guard let self, self.wifiJoin == expectedJoin
+                                    || self.isConnected(to: network) else { return }
+                            if self.isConnected(to: network) {
+                                self.finishJoined(network)
                             } else {
-                                self.setJoin(.askingPassword(ssid: ssid, wrongPassword: wrong))
+                                self.setJoin(.askingPassword(id: network.id, ssid: network.ssid, wrongPassword: wrong))
                             }
                         }
                     }
                 case .failed(let message):
-                    self.setJoin(.failed(ssid: ssid, message: message))
+                    self.setJoin(.failed(id: network.id, ssid: network.ssid, message: message))
                 }
             }
         }
@@ -575,17 +594,27 @@ final class QuickStatusStore: ObservableObject {
             default: return nil
             }
         }()
+        let currentData: Data? = {
+            switch wifi {
+            case .connected, .hotspot, .temporary, .shared, .noInternet: return iconState.currentWiFiSSIDData
+            default: return nil
+            }
+        }()
         guard wifi.isRadioOn else { return [] }
         // Without a readable SSID keep what the scan saw.
-        guard let current, !current.isEmpty else {
+        let hasCurrentIdentity = (currentData != nil && !(currentData?.isEmpty ?? true))
+            || (current != nil && !(current?.isEmpty ?? true))
+        guard hasCurrentIdentity else {
             if case .notAssociated = wifi { return scannedNetworks.map { $0.markingCurrent(false) } }
             return scannedNetworks
         }
-        var items = scannedNetworks.map { $0.markingCurrent($0.ssid == current) }
+        var items = scannedNetworks.map { $0.markingCurrent($0.matches(ssid: current, ssidData: currentData)) }
         items.sort { lhs, rhs in
             if lhs.isCurrent != rhs.isCurrent { return lhs.isCurrent }
             if lhs.rssi != rhs.rssi { return lhs.rssi > rhs.rssi }
-            return lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid) == .orderedAscending
+            let order = lhs.ssid.localizedCaseInsensitiveCompare(rhs.ssid)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.id < rhs.id
         }
         return items
     }
