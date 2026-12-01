@@ -1589,7 +1589,7 @@ enum NotchQuickAction: Hashable, Identifiable {
 
     init?(id: String) {
         switch id {
-        case "explore": self = .module(.hub) // Migrate saved Explore buttons.
+        case "explore", "system": self = .module(.hub) // Migrate saved Explore and System buttons.
         case "settings": self = .settings
         case "pin": self = .pin
         default:

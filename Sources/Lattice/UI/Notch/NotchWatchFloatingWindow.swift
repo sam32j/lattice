@@ -51,6 +51,11 @@ final class NotchWatchFloatingController {
         panel?.isVisible == true
     }
 
+    var protectedWindowIDs: Set<CGWindowID> {
+        guard let panel, panel.isVisible, panel.windowNumber > 0 else { return [] }
+        return [CGWindowID(panel.windowNumber)]
+    }
+
     func show() {
         if let panel {
             panel.orderFrontRegardless()

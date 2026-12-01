@@ -10,6 +10,11 @@ enum NotchTests {
     private static func railContracts(_ suite: TestSuite) {
         suite.expect(NotchModule(rawValue: "system") == nil && !NotchSupport.widgetModules.map(\.rawValue).contains("system"),
                      "System Monitor is a standalone Hub utility and not a Dynamic Island widget module")
+        var legacySystemButton = NotchQuickButton(action: .module(.hub), side: .left)
+        legacySystemButton.actionID = "system"
+        suite.expect(NotchQuickAction(id: "system") == .module(.hub)
+                     && NotchQuickAccessConfiguration(buttons: [legacySystemButton]).sanitized().buttons.first?.action == .module(.hub),
+                     "saved System quick-access buttons migrate to Hub instead of being dropped")
 
         suite.expect(NotchLayout.railCapacity(width: 424, itemWidth: 76, spacing: 8) == 5
                && NotchLayout.railCapacity(width: 304, itemWidth: 76, spacing: 8) == 3

@@ -112,6 +112,9 @@ private struct NotchWatchViewport: View {
                 .allowsHitTesting(false)
         }
         .onChange(of: watch.target) { _, _ in panOffset = .zero }
+        .onChange(of: imageSize) { _, next in
+            panOffset = clampedOffset(panOffset, imageSize: next, viewportSize: viewportSize)
+        }
     }
 
     private var previewSurface: some View {
