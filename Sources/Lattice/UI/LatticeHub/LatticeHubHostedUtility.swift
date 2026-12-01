@@ -223,22 +223,24 @@ private struct LatticeHubSystemUtility: View {
             .frame(height: notchSize.height)
         } else if notchSize == nil, navigation.selectedMetric != nil,
                   navigation.selectedMetric != .cpu {
-            // Keep the natural detail height when it fits. Only oversized
-            // floating details get a bounded scroll viewport.
-            ScrollView {
-                content
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        if height > 0, abs(floatingDetailNaturalHeight - height) > 0.5 {
-                            floatingDetailNaturalHeight = height
-                        }
+            // A detail that fits takes its natural height with no viewport,
+            // so a section opening inside it and the panel following it move
+            // in the same frame. Only a detail taller than the panel scrolls.
+            let limit = max(100, launcher.floatingPanelHeightBudget - 92)
+            let measured = content
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0, abs(floatingDetailNaturalHeight - height) > 0.5 {
+                        floatingDetailNaturalHeight = height
                     }
+                }
+            if floatingDetailNaturalHeight > limit {
+                ScrollView { measured }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: limit)
+            } else {
+                measured
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .contentMargins(.vertical, HubScrollEdge.inset, for: .scrollContent)
-            .frame(height: min(floatingDetailNaturalHeight + HubScrollEdge.inset * 2,
-                               max(100, launcher.floatingPanelHeightBudget - 92)))
-            .hubScrollEdgeFade()
         } else {
             content
                 .frame(height: notchSize?.height, alignment: .top)
