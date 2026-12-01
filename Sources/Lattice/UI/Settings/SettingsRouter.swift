@@ -37,6 +37,7 @@ final class SettingsRouter: ObservableObject {
             destination = FeatureSettingsDestination(page)
             sidebarFeature = nil
             pendingDestinationRequest = nil
+            pendingHighlightTitle = nil
             pendingFeatureTarget = nil
             if !isTraversingHistory {
                 history.removeSubrange((historyIndex + 1)..<history.count)
@@ -49,6 +50,9 @@ final class SettingsRouter: ObservableObject {
     @Published private(set) var sidebarFeature: AppFeature?
     @Published private(set) var requestID = UUID()
     @Published private(set) var pendingDestinationRequest: SettingsDestinationRequest?
+    /// One-shot highlight title for `.settingsSearchable(...)` rows/cards that
+    /// have no dedicated `SettingsSectionAnchor`.
+    @Published private(set) var pendingHighlightTitle: String?
     /// One-shot hint for the Features hub: which feature row to reveal once
     /// the requested page lands. Always set (to nil when no target is given)
     /// on every `request`, so a stale target from an earlier search can never
@@ -80,7 +84,8 @@ final class SettingsRouter: ObservableObject {
     /// `replacingVisit` swaps what the current visit shows without adding a
     /// history entry, for a fallback when the visited tool went away.
     func request(_ destination: FeatureSettingsDestination, targetFeature: AppFeature? = nil,
-                 sidebarFeature: AppFeature? = nil, replacingVisit: Bool = false) {
+                 sidebarFeature: AppFeature? = nil, replacingVisit: Bool = false,
+                 highlightTitle: String? = nil) {
         // Preserve historical Screenshot feature deep links after moving the
         // options into their own Settings page.
         if destination.page == .screenshot, destination.sectionAnchor == .screenshot {
@@ -126,6 +131,7 @@ final class SettingsRouter: ObservableObject {
         }
         pendingDestinationRequest = SettingsDestinationRequest(id: requestID,
                                                                destination: destination)
+        pendingHighlightTitle = highlightTitle
         pendingFeatureTarget = targetFeature.map {
             SettingsFeatureTargetRequest(id: requestID, feature: $0)
         }
@@ -219,6 +225,7 @@ final class SettingsRouter: ObservableObject {
     func consumeDestinationRequest(id: UUID) {
         guard pendingDestinationRequest?.id == id else { return }
         pendingDestinationRequest = nil
+        pendingHighlightTitle = nil
     }
 
     /// Clears only the feature target a view actually revealed. Mirrors

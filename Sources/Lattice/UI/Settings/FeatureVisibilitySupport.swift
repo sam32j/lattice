@@ -55,6 +55,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case keyboardBrightnessShortcuts
     case windowMaximizer
     case quitProtection
+    case closeProtection
     case keyboardDebounce
     case superKey
     // The App Manager's tabs.
@@ -74,7 +75,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .scrollDirection, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
              .middleClick, .mouseClickDebounce:
             return .mouse
-        case .quitProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts, .musicBlocking:
+        case .quitProtection, .closeProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts, .musicBlocking:
             return .keyboard
         case .scratchpad:
             return .scratchpad
