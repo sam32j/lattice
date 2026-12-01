@@ -125,10 +125,12 @@ struct DataPermissionsSettings: View {
                             showConfigFileConfirm = true
                         }
                 }
+                .settingsSearchable(FeatureStrings.backup(l10n.language).title, highlightCornerRadius: 16)
                 DataSettingsSection(title: FeatureStrings.hub(l10n.language).tabPermissions) {
                     if let permissionsContent { permissionsContent }
                     else { PermissionsPortalSections(hub: FeatureStrings.hub(l10n.language)) }
                 }
+                .settingsSearchable(FeatureStrings.hub(l10n.language).tabPermissions, highlightCornerRadius: 16)
                 DataSettingsSection(title: DataPermissionsStrings.localized(l10n.language).dangerZone) {
                     PermissionResetSettingsRow(onWorkingChange: { working = $0 }).disabled(working)
                     DataSettingsDivider()
@@ -137,6 +139,8 @@ struct DataPermissionsSettings: View {
                         actionTitle: uninstallActionTitle, actionTone: .destructive,
                         actionRole: .destructive, actionEnabled: !working) { confirmAndUninstall() }
                 }
+                .settingsSearchable(l10n.s.advancedUninstallButton, highlightCornerRadius: 16)
+                .settingsSearchAliases(["xdg", "config file", "dotfiles", "settings file"])
             }
             .padding(22)
         }

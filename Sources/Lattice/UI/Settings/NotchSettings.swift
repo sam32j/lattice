@@ -161,6 +161,19 @@ struct NotchSettings: View {
                             PermissionGatedToggle(text.enable, isOn: islandFeatureBinding(.notch, value: $enabled))
                                 .labelsHidden().toggleStyle(.switch)
                         }
+                        .settingsSearchable(FeatureStrings.notchAgents(l10n.language).title,
+                                            page: .notchWidget(.agents), feature: .notchAgents)
+                        .settingsSearchable(FeatureStrings.notchActivities(l10n.language).timer,
+                                            page: .notchWidget(.timer), feature: .notchTimer)
+                        .settingsSearchable(FeatureStrings.notchCalendar(l10n.language).title,
+                                            page: .notchWidget(.calendar), feature: .notchCalendar)
+                        .settingsSearchable(FeatureStrings.notchNotifications(l10n.language).title,
+                                            page: .notchWidget(.notifications), feature: .notchNotifications)
+                        .settingsSearchable(FeatureStrings.notchFiles(l10n.language).downloadsTitle,
+                                            page: .notchWidget(.downloads), feature: .notchDownloads)
+                        .settingsSearchable(FeatureStrings.notchMascot(l10n.language).title,
+                                            page: .notchMascot, feature: .notchMascot)
+                        .settingsSearchAliases(["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"])
                         if enabled {
                             VStack(alignment: .leading, spacing: 13) {
                                 let labels = FeatureStrings.notchLiveActivitySettings(l10n.language)

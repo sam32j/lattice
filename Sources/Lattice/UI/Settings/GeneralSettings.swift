@@ -57,6 +57,7 @@ struct GeneralSettings: View {
         .settingsExpansionAnimation(value: islandEnabled && features.isAvailable(.notch))
         .settingsExpansionAnimation(value: preferredTarget)
         .settingsExpansionAnimation(value: [cameraPreviewEnabled, cameraChildrenEnabled])
+        .settingsSearchAliases(["SF Symbols", "camera", "mirror", "webcam"])
     }
 
     private var basicsCard: some View {
@@ -76,6 +77,7 @@ struct GeneralSettings: View {
                         .disabled(loginPending)
                 }
             }
+            .settingsSearchable(l10n.s.launchAtLogin)
             if loginRegistration == .needsApproval {
                 Text(l10n.s.launchAtLoginNeedsApproval)
                     .font(.caption)
@@ -100,6 +102,7 @@ struct GeneralSettings: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
             }
+            .settingsSearchable(l10n.s.languageLabel)
             Divider()
             VStack(alignment: .leading, spacing: SettingsCard<EmptyView>.headerSpacing) {
                 SettingsRow(symbol: "menubar.rectangle", title: SettingsFollowupStrings.text(.showMenuIcon, l10n.language)) {
@@ -118,10 +121,12 @@ struct GeneralSettings: View {
                            ))
                         .labelsHidden().toggleStyle(.switch)
                 }
+                .settingsSearchable(SettingsFollowupStrings.text(.showMenuIcon, l10n.language))
                 if !hideMenuIcon {
                     MenuBarIconPickerRow()
                         .padding(.leading, settingsRowTextInset)
                         .transition(.settingsReveal)
+                        .settingsSearchable(FeatureStrings.generalSettings(l10n.language).menuBarIconTitle)
                 }
             }
 
@@ -133,6 +138,7 @@ struct GeneralSettings: View {
                     FeatureRuntime.shared.sync([.quickLauncher])
                 })
             }
+            .settingsSearchable(SettingsFollowupStrings.text(.openLatticeShortcut, l10n.language))
 
             if islandEnabled && features.isAvailable(.notch) {
                 VStack(alignment: .leading, spacing: 13) {
@@ -152,6 +158,7 @@ struct GeneralSettings: View {
                         .labelsHidden()
                         .frame(width: 140, alignment: .trailing)
                     }
+                    .settingsSearchable(SettingsFollowupStrings.text(.preferOpensAt, l10n.language))
                 }
                 .transition(.settingsReveal)
             }
@@ -170,6 +177,7 @@ struct GeneralSettings: View {
                 }
             }
         }
+        .settingsSearchable(FeatureStrings.appearance(l10n.language).label, highlightCornerRadius: 16)
     }
 
     private var quickControlsCard: some View {
@@ -178,6 +186,7 @@ struct GeneralSettings: View {
                         title: SettingsOrganizationStrings.text(.darkMode, l10n.language)) {
                 EmptyView()
             }
+            .settingsSearchable(SettingsOrganizationStrings.text(.darkMode, l10n.language))
             ShortcutPreferenceRow(role: .darkMode,
                                   label: FeatureStrings.brightness(l10n.language).toggleSystemAppearanceShortcut) {
                 QuickTogglesService.shared.syncWithPreferences()
@@ -209,6 +218,8 @@ struct GeneralSettings: View {
                 }
             }
             .settingsSectionAnchor(.cameraPreview, cornerRadius: 12)
+            .settingsSearchable(FeatureStrings.cameraPreview(l10n.language).pageTitle,
+                                anchor: .cameraPreview, feature: .cameraPreview)
 
             Divider()
 
@@ -216,6 +227,7 @@ struct GeneralSettings: View {
                         title: FeatureStrings.quickToggles(l10n.language).ejectTitle) {
                 EmptyView()
             }
+            .settingsSearchable(FeatureStrings.quickToggles(l10n.language).ejectTitle)
             ShortcutPreferenceRow(role: .ejectDisks,
                                   label: FeatureStrings.quickToggles(l10n.language).ejectWithShortcut) {
                 QuickTogglesService.shared.syncWithPreferences()
@@ -224,6 +236,7 @@ struct GeneralSettings: View {
             DiskExclusionsList()
                 .padding(.leading, settingsRowTextInset)
         }
+        .settingsSearchable(FeatureStrings.quickToggles(l10n.language).pageTitle, highlightCornerRadius: 16)
     }
 
 

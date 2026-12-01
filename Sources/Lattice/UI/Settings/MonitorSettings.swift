@@ -64,6 +64,8 @@ struct MonitorSettings: View {
                 SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
             }
         }
+        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).title,
+                            page: .monitorQuickStatus)
     }
 
     @ViewBuilder
@@ -73,6 +75,8 @@ struct MonitorSettings: View {
                               caption: strings.menuBarCaption) {
                 SettingsRouter.shared.request(FeatureSettingsDestination(.monitorMenuBar))
             }
+            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).menuBarTitle,
+                                page: .monitorMenuBar)
             Divider()
             SettingsRow(symbol: "gauge.with.dots.needle.67percent", title: strings.refreshTitle,
                         caption: refreshCaption) {
@@ -85,6 +89,7 @@ struct MonitorSettings: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).refreshTitle)
         }
         SettingsCard(symbol: "bell.badge", title: FeatureStrings.monitorAlerts(l10n.language).section,
                      caption: FeatureStrings.monitorAlerts(l10n.language).caption) {
@@ -93,6 +98,7 @@ struct MonitorSettings: View {
             MonitorAlertsControls()
                 .padding(.leading, MonitorSettings.cardTextInset)
         }
+        .settingsSearchable(FeatureStrings.monitorAlerts(l10n.language).section, highlightCornerRadius: 16)
     }
 
     /// A card header's icon tile and the gap after it, where its title starts.

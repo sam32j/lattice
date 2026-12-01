@@ -104,12 +104,18 @@ struct CaptureSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 screenshotCard
                     .settingsSectionAnchor(.screenshot, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.screenshot(l10n.language).pageTitle,
+                                        anchor: .screenshot, feature: .screenshot)
                 if screenshotEnabled {
                     screenWatcherCard
                         .settingsSectionAnchor(.screenWatcher, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.notchWatch(l10n.language).title,
+                                            anchor: .screenWatcher, feature: .notchWatch)
                         .transition(.settingsReveal)
                 }
                 recordingCard
+                    .settingsSearchable(FeatureStrings.recorder(l10n.language).pageTitle,
+                                        page: .screenRecorder, anchor: .screenRecorder, feature: .screenRecorder)
                 if screenshotEnabled || recorderEnabled {
                     VStack(alignment: .leading, spacing: 20) {
                         CaptureSaveSettingsCard()
@@ -163,6 +169,8 @@ struct CaptureSettings: View {
                         }
                         .padding(.leading, settingsRowTextInset)
                         }
+                        .settingsSearchable(FeatureStrings.recentCaptures(l10n.language).title,
+                                            feature: .screenshot, highlightCornerRadius: 16)
                     }
                     // Fade in the space *below* the master cards. A top-edge
                     // move transition painted these sections over Recording.
@@ -177,6 +185,7 @@ struct CaptureSettings: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .padding(22)
+            .settingsSearchAliases(["ocr", "color picker", "screen text", "scroll capture"])
         }
         .settingsExpansionAnimation(value: [screenshotEnabled, watcherEnabled, recorderEnabled,
                                            isQuickLinksEnabled, islandEnabled,
