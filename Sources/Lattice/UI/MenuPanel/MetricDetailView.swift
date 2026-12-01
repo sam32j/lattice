@@ -121,7 +121,9 @@ struct MetricDetailView: View {
     private var detailStrings: SystemMonitorDetailStrings { SystemMonitorDetailStrings.localized(l10n.language) }
     private let presentation: Presentation
     private var fitsIsland: Bool { presentation == .island }
-    private var showsHeroTitle: Bool { SystemWidgetLayout.showsHeroTitle(kind) }
+    /// The Hub panel's title bar already names the metric, so only the
+    /// island repeats it above the reading.
+    private var showsHeroTitle: Bool { fitsIsland && SystemWidgetLayout.showsHeroTitle(kind) }
     private var isWidgetEnergy: Bool { SystemWidgetLayout.isEnergyMetric(kind) }
     private var isDesktopEnergy: Bool { isWidgetEnergy && !PowerSampler.hasInternalBattery }
     private var processKind: BreakdownKind? { isWidgetEnergy ? .cpuPower : kind.processKind }
@@ -290,7 +292,7 @@ struct MetricDetailView: View {
             }
         }
         .padding(.horizontal, 4)
-        .padding(.top, SystemWidgetLayout.topInset)
+        .padding(.top, fitsIsland ? SystemWidgetLayout.topInset : 0)
         .padding(.bottom, fitsIsland ? 0 : 6)
         .onAppear {
             monitor.panelDidAppear()
