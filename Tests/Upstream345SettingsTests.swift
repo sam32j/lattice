@@ -35,9 +35,9 @@ enum Upstream345SettingsTests {
                      && stayAwake.contains("settingsExpansionAnimation(value: [pickingTime, connectedToPower,"),
                      "StayAwakeSettings reveals the power-loss delay preset picker under Power inside the page animation")
 
-        // U8: Cursor provider row in AI Agents settings.
+        // U8: Cursor provider row in Agents settings.
         let agentsSettings = source("Sources/Lattice/UI/Settings/NotchAgentsSettings.swift")
-        suite.expect(agentsSettings.contains("providerRow(.cursor, isOn: $cursor)"),
+        suite.expect(agentsSettings.contains("providerRow(.cursor, isOn: $cursor"),
                      "NotchAgentsSettings renders the Cursor provider row")
 
         // Simplified Mic Mute settings card uses the card caption and has no inline warning row or call-app toggle.
@@ -81,7 +81,8 @@ enum Upstream345SettingsTests {
         suite.expect(directory.contains("(.keepAwake, DefaultsKey.keepAwakeConnectedToPower,")
                      && directory.contains("powerDisconnectDelay"),
                      "U7 power disconnect delay requires keepAwakeConnectedToPower in Settings Search")
-        suite.expect(directory.contains("\"Cursor\""),
+        let utilitiesDirectory = source("Sources/Lattice/UI/Settings/SettingsUtilitiesDirectory.swift")
+        suite.expect(utilitiesDirectory.contains("\"Cursor\""),
                      "U8 Cursor is indexed in Settings Search")
         suite.expect(directory.contains("aliases: [\"call\", \"zoom\", \"teams\"]"),
                      "Audio settings carries call/zoom/teams aliases in Settings Search")

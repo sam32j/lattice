@@ -201,6 +201,10 @@ struct SettingsView: View {
             .padding(.leading, 10)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("settings-page-title")
+            // A toolbar item takes the mouse-down, so the title bar could be
+            // dragged everywhere but on its own title. The title has no
+            // controls, so a drag view laid over it gives the window back.
+            .overlay(SettingsTitleDragArea())
     }
 
     /// The window's own scrolled toolbar: not on a page whose header bar

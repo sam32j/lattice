@@ -639,12 +639,29 @@ struct AgentLogRoot: Equatable {
         let claude = providers.contains(.claude) ? claudeProfile.logURLs(home: home).map {
             AgentLogRoot(provider: .claude, url: canonical($0))
         } : []
+        var antigravity: [AgentLogRoot] = []
+        if providers.contains(.antigravity) {
+            antigravity.append(AgentLogRoot(provider: .antigravity,
+                                            url: canonical(home.appending(path: ".gemini/antigravity/brain",
+                                                                          directoryHint: .isDirectory))))
+            let acpBase = home.appending(path: ".t3/userdata/providers/antigravity", directoryHint: .isDirectory)
+            if let entries = try? FileManager.default.contentsOfDirectory(
+                at: acpBase, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+                for entry in entries.sorted(by: { $0.path < $1.path }) {
+                    let brain = entry.appending(path: "antigravity-acp/brain", directoryHint: .isDirectory)
+                    var isDir: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: brain.path, isDirectory: &isDir), isDir.boolValue {
+                        antigravity.append(AgentLogRoot(provider: .antigravity, url: canonical(brain)))
+                    }
+                }
+            }
+        }
         return claude + [(AgentProvider.codex, ".codex/sessions"), (.codex, ".codex/archived_sessions"),
          (.opencode, ".local/share/opencode"), (.copilot, ".copilot/session-state"),
          (.cursor, ".cursor/projects")].compactMap { provider, path in
             guard providers.contains(provider) else { return nil }
             return AgentLogRoot(provider: provider, url: canonical(home.appending(path: path, directoryHint: .isDirectory)))
-        }
+        } + antigravity
     }
 
     /// The path the file system reports for `url`; the path as given while
@@ -675,6 +692,10 @@ struct AgentLogRoot: Equatable {
             guard (3...4).contains(parts.count), !parts[0].isEmpty, !parts[0].hasPrefix("."),
                   parts[1] == "agent-transcripts", !parts[2].isEmpty, !parts[2].hasPrefix(".") else { return false }
             return parts.count == 3 || parts[3] == parts[2] + ".jsonl"
+        }
+        if provider == .antigravity {
+            return parts.count == 4 && !parts[0].isEmpty && !parts[0].hasPrefix(".")
+                && parts[1] == ".system_generated" && parts[2] == "logs" && parts[3] == "transcript.jsonl"
         }
         return true
     }
@@ -824,6 +845,7 @@ final class AgentLogCursor {
         let parent = provider == .claude ? AgentLogCursor.parent(of: path) : nil
         self.parent = parent
         if provider == .cursor { CursorReader.adopt(path: path, into: &state) }
+        if provider == .antigravity { state.session = AntigravityReader.sessionID(for: path) }
     }
 
     /// The log whose turn a Codex subagent's responses count toward. It can
@@ -892,11 +914,19 @@ final class AgentLogCursor {
         offset = 0
         pending = Data()
         discarding = false
+        // An Antigravity transcript never names its workspace; the project
+        // comes from Antigravity's own database before the first read, and
+        // a fresh start must keep it or every record loses its project.
+        let antigravityProject = provider == .antigravity ? state.project : ""
         state = AgentLogState()
         cursorPromptFingerprint = nil
         cursorPrefix = CursorTranscriptPrefix()
         cachedCoverage = nil
         if provider == .cursor { CursorReader.adopt(path: path, into: &state) }
+        if provider == .antigravity {
+            state.session = AntigravityReader.sessionID(for: path)
+            state.project = antigravityProject
+        }
         fingerprinted = nil
         codexParentSearch = -1
     }
@@ -1174,6 +1204,14 @@ enum AgentLogReader {
                 let sessions = (try? FileManager.default.contentsOfDirectory(
                     at: root.url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
                 for session in sessions { include(session.appending(path: "events.jsonl"), from: root) }
+                continue
+            }
+            if root.provider == .antigravity {
+                let conversations = (try? FileManager.default.contentsOfDirectory(
+                    at: root.url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+                for conversation in conversations {
+                    include(conversation.appending(path: ".system_generated/logs/transcript.jsonl"), from: root)
+                }
                 continue
             }
             guard let enumerator = FileManager.default.enumerator(at: root.url, includingPropertiesForKeys: keys,

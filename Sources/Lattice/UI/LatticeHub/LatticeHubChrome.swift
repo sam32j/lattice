@@ -40,6 +40,48 @@ struct HubHeaderButtonStyle: ButtonStyle {
     }
 }
 
+/// A choice a HUD tool keeps in the header, as Agents' period and
+/// Wallpaper's source: the current value in a small container with the
+/// chevron after it, opening a native menu. Native pop-ups put their
+/// arrows first and a borderless `Menu` moves images ahead of the title,
+/// so the label is drawn here and the menu comes from `NotchMenuAnchor`.
+struct HubHeaderSelector: View {
+    let title: String
+    let items: [NotchMenuItem]
+    let accessibilityTitle: String
+    @StateObject private var anchor = NotchMenuAnchor()
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Button {
+            anchor.popUp(items, appearance: NSAppearance(named: colorScheme == .light ? .aqua : .darkAqua))
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.leading, 9)
+            .padding(.trailing, 8)
+            .frame(height: 24)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.primary.opacity(anchor.isMenuOpen ? 0.12 : 0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(HubHeaderButtonStyle(isSelected: anchor.isMenuOpen, overrideForeground: .primary))
+        .background(NotchMenuAnchorView(anchor: anchor))
+        .focusable(false)
+        .fixedSize()
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityValue(title)
+    }
+}
+
 struct HubToolsMenuButton: View {
     let customizationText: HubCustomizationStrings
     @ObservedObject var launcher: LatticeHubService
@@ -81,7 +123,7 @@ extension LatticeHubView {
     var header: some View {
         VStack(spacing: 6) {
             ZStack {
-                HubDragHandle()
+                HubDragArea()
                     .frame(height: 30)
                 if let utility = launcher.activeUtility {
                     Text(title(for: utility))
@@ -90,6 +132,9 @@ extension LatticeHubView {
                         .lineLimit(1)
                         .frame(height: 30)
                         .frame(maxWidth: .infinity, alignment: .center)
+                        // The drag area sits behind the title, which lets
+                        // its clicks through to it.
+                        .allowsHitTesting(false)
                 } else {
                     BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
                         .frame(height: 30)
@@ -116,6 +161,12 @@ extension LatticeHubView {
                     if launcher.activeUtility != nil {
                         if launcher.activeUtility == .system {
                             activityMonitorButton
+                        }
+                        if launcher.activeUtility == .aiUsage {
+                            NotchAgentPeriodMenu(surface: .hud)
+                        }
+                        if launcher.activeUtility == .wallpaper {
+                            WallpaperSourceMenu(surface: .hud)
                         }
                         if launcher.activeUtility == .recentCaptures {
                             floatingClearCapturesButton
@@ -387,27 +438,49 @@ extension LatticeHubView {
 
 }
 
-private struct HubDragHandle: NSViewRepresentable {
-    func makeNSView(context: Context) -> DragHandleView {
-        let view = DragHandleView()
+/// Moves the floating HUD by its header. A SwiftUI drag rather than an
+/// AppKit view behind the header: SwiftUI's hit testing never handed that
+/// view its mouse-down, so the window could not be dragged at all. The
+/// header's buttons sit above this layer and keep their clicks.
+private struct HubDragArea: View {
+    @State private var start: (mouse: NSPoint, origin: NSPoint)?
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { _ in
+                        let launcher = LatticeHubService.shared
+                        guard let panel = launcher.panel else { return }
+                        // The screen position, not the gesture's translation:
+                        // the window moves under the gesture's own frame.
+                        let mouse = NSEvent.mouseLocation
+                        if start == nil {
+                            launcher.panelResizer.cancel()
+                            start = (mouse, panel.frame.origin)
+                        }
+                        guard let start else { return }
+                        panel.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x,
+                                                     y: start.origin.y + mouse.y - start.mouse.y))
+                    }
+                    .onEnded { _ in start = nil }
+            )
+            // Where the header is, for the presentation probe; takes no clicks.
+            .background(HubHeaderMarker())
+            .accessibilityHidden(true)
+    }
+}
+
+private struct HubHeaderMarker: NSViewRepresentable {
+    final class MarkerView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    func makeNSView(context: Context) -> MarkerView {
+        let view = MarkerView()
         view.identifier = NSUserInterfaceItemIdentifier("hub-drag-handle")
         return view
     }
-    func updateNSView(_ nsView: DragHandleView, context: Context) {}
-
-    final class DragHandleView: NSView {
-        override var focusRingType: NSFocusRingType { get { .none } set {} }
-        override var mouseDownCanMoveWindow: Bool { true }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            bounds.contains(point) ? self : nil
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            guard let window else { return }
-            window.performDrag(with: event)
-        }
-    }
+    func updateNSView(_ nsView: MarkerView, context: Context) {}
 }
 

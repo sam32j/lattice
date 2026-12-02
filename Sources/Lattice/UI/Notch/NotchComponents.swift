@@ -924,28 +924,28 @@ struct NotchControlSurface: ViewModifier {
         Group {
             if glassSurface {
                 content
-                    .background(.white.opacity(selected ? 0.11 : 0.045), in: shape)
+                    .background(Color.primary.opacity(selected ? 0.11 : 0.045), in: shape)
                     .overlay {
-                        shape.strokeBorder(.white.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
+                        shape.strokeBorder(Color.primary.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
                             .allowsHitTesting(false)
                     }
             } else {
 #if compiler(>=6.2)
                 if #available(macOS 26, *), glass, !reduceTransparency {
-                    content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                    content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
                         .glassEffect(.regular.interactive(interactive), in: shape)
                 } else {
-                    content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                    content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
                         .overlay {
-                            shape.strokeBorder(.white.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
+                            shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
                                                lineWidth: 0.5)
                                 .allowsHitTesting(false)
                         }
                 }
 #else
-                content.background(.white.opacity(selected ? 0.12 : 0.065), in: shape)
+                content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
                     .overlay {
-                        shape.strokeBorder(.white.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
+                        shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
                                            lineWidth: 0.5)
                             .allowsHitTesting(false)
                     }

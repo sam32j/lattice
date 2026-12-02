@@ -754,9 +754,15 @@ enum DefaultsKey {
     static let notchAgentsClaudeProfile = "notchAgentsClaudeProfile"
     static let notchAgentsCodex = "notchAgentsCodex"
     static let notchAgentsCodexProfiles = "notchAgentsCodexProfiles"
+    /// Codex folders the person added, checked or not; the checked ones are
+    /// also in `notchAgentsCodexProfiles`.
+    static let notchAgentsCodexFolders = "notchAgentsCodexFolders"
+    /// Found Codex folders the person removed from the list, one path a line.
+    static let notchAgentsCodexHiddenFolders = "notchAgentsCodexHiddenFolders"
     static let notchAgentsOpenCode = "notchAgentsOpenCode"
     static let notchAgentsCopilot = "notchAgentsCopilot"
     static let notchAgentsCursor = "notchAgentsCursor"
+    static let notchAgentsAntigravity = "notchAgentsAntigravity"
     static let notchAgentsCardOrder = "notchAgentsCardOrder"
     static let notchAgentsHiddenCards = "notchAgentsHiddenCards"
     static let notchAgentsPeriod = "notchAgentsPeriod"
@@ -1167,9 +1173,12 @@ enum Defaults {
         DefaultsKey.notchAgentsClaudeProfile: "",
         DefaultsKey.notchAgentsCodex: true,
         DefaultsKey.notchAgentsCodexProfiles: "",
+        DefaultsKey.notchAgentsCodexFolders: "",
+        DefaultsKey.notchAgentsCodexHiddenFolders: "",
         DefaultsKey.notchAgentsOpenCode: true,
         DefaultsKey.notchAgentsCopilot: true,
         DefaultsKey.notchAgentsCursor: true,
+        DefaultsKey.notchAgentsAntigravity: true,
         DefaultsKey.notchAgentsCardOrder: "",
         DefaultsKey.notchAgentsHiddenCards: "",
         DefaultsKey.notchAgentsPeriod: AgentPeriod.today.rawValue,

@@ -86,6 +86,7 @@ struct AgentPriceList: Equatable {
     let updated: Date
     let claude: [Model]
     var codex: [Model]
+    var google: [Model] = []
     let claudePlans: [Plan]
     let codexPlans: [Plan]
     let webSearch: Double
@@ -93,8 +94,8 @@ struct AgentPriceList: Equatable {
     /// These trailing Codex entries carry explicit tier availability. Older lists omit the section.
     var tieredModelCount: Int?
 
-    static let empty = AgentPriceList(updated: .distantPast, claude: [], codex: [], claudePlans: [], codexPlans: [],
-                                      webSearch: 0, usOnlyMultiplier: 1)
+    static let empty = AgentPriceList(updated: .distantPast, claude: [], codex: [], google: [],
+                                      claudePlans: [], codexPlans: [], webSearch: 0, usOnlyMultiplier: 1)
 
     static func decode(_ data: Data) -> AgentPriceList? {
         guard data.count <= maximumSize,
@@ -110,7 +111,14 @@ struct AgentPriceList: Equatable {
         let tiered = codex["tieredModels"] as? [[String: Any]]
         guard codex["tieredModels"] == nil || tiered != nil,
               let codexModels = models(regular, prefix: nil, tiered: tiered ?? []) else { return nil }
-        return AgentPriceList(updated: updated, claude: claudeModels, codex: codexModels,
+        let googleModels: [Model]
+        if let google = json["google"] as? [String: Any], let raw = google["models"] {
+            guard let parsed = models(raw, prefix: "gemini-") else { return nil }
+            googleModels = parsed
+        } else {
+            googleModels = []
+        }
+        return AgentPriceList(updated: updated, claude: claudeModels, codex: codexModels, google: googleModels,
                               claudePlans: claudePlans, codexPlans: codexPlans, webSearch: webSearch,
                               usOnlyMultiplier: usOnly, tieredModelCount: tiered?.count)
     }
@@ -265,7 +273,9 @@ enum AgentPricing {
     /// never inherits the price of the version it extends.
     static func price(for model: String, in list: AgentPriceList = AgentPricing.list) -> AgentPrice? {
         let id = normalized(model)
-        let table = id.hasPrefix("claude-") ? list.claude : list.codex
+        let table = id.hasPrefix("claude-") ? list.claude
+            : id.hasPrefix("gemini-") ? list.google
+            : list.codex
         guard let match = table.filter({ matches(id, family: $0.id) })
             .max(by: { $0.id.count < $1.id.count }) else { return nil }
         // A smaller, larger or specialized sibling the list does not name is
@@ -342,6 +352,12 @@ enum AgentPricing {
             let version = versions.joined(separator: ".")
             let name = [words.first?.capitalized ?? "", version] + words.dropFirst().map(\.capitalized)
             return name.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        if id.hasPrefix("gemini-") {
+            var parts = id.dropFirst(7).split(separator: "-").map(String.init)
+            parts.removeAll { $0 == "latest" || $0 == "preview" || $0 == "exp" }
+            parts.removeAll { $0.count >= 4 && $0.allSatisfy(\.isNumber) }
+            return (["Gemini"] + parts.map { $0.first?.isNumber == true ? $0 : $0.capitalized }).joined(separator: " ")
         }
         guard id.hasPrefix("gpt-") else { return id }
         var parts = id.dropFirst(4).split(separator: "-").map(String.init)

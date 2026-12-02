@@ -1,0 +1,50 @@
+name: Sync Agent Model Prices
+
+on:
+  schedule:
+    # Weekly on Mondays at 08:00 UTC
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-prices:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync bundled agent-prices.json from models.dev
+        run: python3 Tools/sync_agent_prices.py
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet Resources/agent-prices.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/sync-agent-prices"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add Resources/agent-prices.json
+          git commit -m "chore(agents): sync bundled model prices from models.dev"
+          git push --force origin "$BRANCH"
+          if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+            gh pr create \
+              --base lattice/main \
+              --head "$BRANCH" \
+              --title "chore(agents): sync bundled model prices" \
+              --body "Automated weekly sync of \`Resources/agent-prices.json\` from \`models.dev/api.json\`."
+          fi

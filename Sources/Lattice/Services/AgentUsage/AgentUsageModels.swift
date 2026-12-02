@@ -6,7 +6,7 @@ import Foundation
 /// The coding agents whose session logs the island reads. Their names are
 /// product names and stay untranslated.
 enum AgentProvider: String, CaseIterable, Identifiable, Codable {
-    case claude, codex, opencode, copilot, cursor
+    case claude, codex, opencode, copilot, cursor, antigravity
 
     var id: String { rawValue }
 
@@ -16,7 +16,8 @@ enum AgentProvider: String, CaseIterable, Identifiable, Codable {
         case .codex: return "Codex"
         case .opencode: return "OpenCode"
         case .copilot: return "GitHub Copilot"
-        case .cursor: return "Cursor"
+        case .cursor: return "Grok Build"
+        case .antigravity: return "Antigravity"
         }
     }
 
@@ -26,11 +27,13 @@ enum AgentProvider: String, CaseIterable, Identifiable, Codable {
         case .codex: return "chevron.left.forwardslash.chevron.right"
         case .opencode: return "terminal"
         case .copilot: return "infinity"
-        case .cursor: return "cursorarrow"
+        case .cursor: return "cube.transparent"
+        case .antigravity: return "sparkles"
         }
     }
 
     /// Whether the provider records a plan allowance in its local logs.
+    /// Antigravity's come from its CLI's `/usage` (`AgentAntigravityServer`).
     var reportsLimits: Bool { self != .copilot && self != .cursor }
 }
 
