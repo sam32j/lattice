@@ -92,14 +92,7 @@ struct WallpaperSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
             if showHeader { header }
-            if !inNotch {
-                // The island's band holds the menu; the HUD keeps it in the
-                // page's corner, under its pin and close buttons.
-                HStack {
-                    Spacer(minLength: 0)
-                    WallpaperSourceMenu(surface: .hud)
-                }
-            }
+            // The source menu sits in the island's band or the HUD's header.
             if allItems.isEmpty {
                 emptyState
             } else if service.filter == .own {

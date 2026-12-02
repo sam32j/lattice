@@ -5,6 +5,15 @@ import Foundation
 extension SettingsDirectory {
     static func utilityPages(_ s: Strings, language: AppLanguage) -> [SettingsDirectoryItem] {
         [
+                SettingsDirectoryItem(page: .agents,
+                                      title: FeatureStrings.notchAgents(language).title,
+                                      icon: "sparkles",
+                                      keywords: [FeatureStrings.notchAgents(language).agents,
+                                                 FeatureStrings.notchAgents(language).cardsTitle,
+                                                 FeatureStrings.notchAgents(language).alerts,
+                                                 FeatureStrings.notchAgents(language).resetsCard],
+                                      aliases: ["Claude", "Codex", "OpenCode", "GitHub Copilot", "Grok Build", "Cursor",
+                                                "Antigravity", "agy", "AI", "tokens", "limits"]),
                 SettingsDirectoryItem(page: .urlCleaner, title: s.urlCleanerName, icon: "link",
                                       keywords: [Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers",
                                                  FeatureStrings.urlSanitizer(language).autoRemoveTitle,

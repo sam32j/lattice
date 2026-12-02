@@ -38,15 +38,12 @@ extension SettingsDirectory {
                                                  FeatureStrings.notchActivities(language).keepAwakeActivity,
                                                  FeatureStrings.notchActivities(language).hideTimerCountdown,
                                                  FeatureStrings.notchCalendar(language).weekNumbers,
-                                                 FeatureStrings.notchAgents(language).title,
-                                                 FeatureStrings.notchAgents(language).resetsCard,
                                                  FeatureStrings.notchLockScreen(language).title]
                                           + (NotchSupport.hasNotchedDisplay ? [FeatureStrings.notch(language).cameraFit] : [])
                                           + (NotchSupport.hasDisplayWithoutNotch
                                              ? [FeatureStrings.notch(language).withoutNotch,
                                                 FeatureStrings.notch(language).capsuleFit] : []),
-                                      aliases: ["notch", "dynamic island", "island", "camera", "music", "clipboard",
-                                                "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]),
+                                      aliases: ["notch", "dynamic island", "island", "camera", "music", "clipboard"]),
                 SettingsDirectoryItem(page: .commandBar,
                                       title: FeatureStrings.commandBar(language).pageTitle,
                                       icon: "chevron.right.square",

@@ -11,6 +11,7 @@ enum SettingsPage: Hashable {
     case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
     case shortcuts, dataPermissions, about, videoDownloader
     case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, monitorQuickStatus
+    case agents, agentsDashboard, notchAgentsLiveActivity
 }
 
 /// Stable, non-localized identities for destinations inside shared Settings
@@ -235,7 +236,8 @@ extension AppFeature {
         case .wallpaper:
             return FeatureSettingsDestination(.energy, sectionAnchor: .wallpaper)
         case .notchWatch: return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenWatcher)
-        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents: return FeatureSettingsDestination(.notch)
+        case .notchAgents: return FeatureSettingsDestination(.agents)
+        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads: return FeatureSettingsDestination(.notch)
         case .notchMascot: return FeatureSettingsDestination(.notchMascot)
         case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
@@ -278,7 +280,9 @@ enum FeatureVisibilitySupport {
         case .appManager: return [.diskImageInstaller, .appUpdates, .uninstaller, .homebrew]
         case .killProcess: return [.killProcess]
         case .textSnippets: return [.textSnippets]
-        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchMascot]
+        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchMascot]
+        case .agents, .agentsDashboard: return [.notchAgents]
+        case .notchAgentsLiveActivity: return [.notch, .notchAgents]
         case .notchMascot: return [.notchMascot]
         case .notchWidget: return [.notch]
         case .radialMenu: return [.radialMenu]

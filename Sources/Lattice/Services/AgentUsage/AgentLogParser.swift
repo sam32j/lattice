@@ -358,7 +358,19 @@ enum AgentLogParser {
     /// the repository still belongs to that repository.
     static func projectName(_ path: String) -> String {
         var path = path
-        if let range = path.range(of: "/.claude/worktrees/") { path = String(path[..<range.lowerBound]) }
+        // A worktree counts toward the repository it was made from: one
+        // inside the repository (`.claude/worktrees`, `.worktrees`), or one
+        // a tool keeps by repository name (`~/.t3/worktrees/<repo>/<name>`,
+        // `~/.gemini/antigravity/worktrees/<repo>/<name>`).
+        for marker in ["/.claude/worktrees/", "/.worktrees/"] {
+            if let range = path.range(of: marker) { path = String(path[..<range.lowerBound]) }
+        }
+        for marker in ["/.t3/worktrees/", "/.gemini/antigravity/worktrees/"] {
+            if let range = path.range(of: marker),
+               let repository = path[range.upperBound...].split(separator: "/").first {
+                return native(String(repository))
+            }
+        }
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
         return native((path as NSString).lastPathComponent)
     }

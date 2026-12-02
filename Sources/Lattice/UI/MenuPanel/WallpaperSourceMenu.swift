@@ -26,15 +26,6 @@ struct WallpaperSourceMenu: View {
         }
     }
 
-    private var selectorWidth: CGFloat {
-        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
-        let widest = Self.order
-            .map { (title($0) as NSString).size(withAttributes: [.font: font]).width }
-            .max() ?? 0
-        // the bezel's insets and its up-down chevrons
-        return ceil(widest) + 34
-    }
-
     /// The pop-up's rows: the three sources, then the way to Settings,
     /// which runs instead of becoming the selection.
     private static let manageTag = "manage"
@@ -86,24 +77,15 @@ struct WallpaperSourceMenu: View {
         .accessibilityValue(title(service.filter))
     }
 
+    /// In the HUD's header beside its pin and close buttons, the same
+    /// container as Agents' period.
     private var hudPicker: some View {
-        // The same contained pop-up as the Device Controls output pickers,
-        // which open from both the HUD and the island.
-        Picker(text.sourceMenu, selection: selection) {
-            ForEach(Self.order) { filter in
-                Text(title(filter)).tag(filter.rawValue)
+        HubHeaderSelector(title: title(service.filter), items: Self.order.map { filter in
+            NotchMenuItem(title: title(filter), checked: filter == service.filter) {
+                selection.wrappedValue = filter.rawValue
             }
-            Divider()
-            Text(text.manageWallpapers).tag(Self.manageTag)
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .controlSize(.small)
-        // A pop-up sizes itself to its longest row, but "Manage Wallpapers…"
-        // is an action and never shows closed: fit the three sources only.
-        .frame(width: selectorWidth)
-        .accessibilityLabel(text.sourceMenu)
-        .accessibilityValue(title(service.filter))
+        } + [.separator, NotchMenuItem(title: text.manageWallpapers) { Self.openManagement() }],
+        accessibilityTitle: text.sourceMenu)
     }
 
     /// Closes the island or HUD, pinned or not, and shows the folder list.

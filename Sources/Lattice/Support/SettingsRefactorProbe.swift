@@ -129,7 +129,7 @@ enum SettingsRefactorProbe {
                         ("u4-window-layout", AnyView(WindowLayoutSettings()), 1300),
                         ("u5-data-permissions", AnyView(DataPermissionsSettings()), 900),
                         ("u7-stay-awake", AnyView(StayAwakeSettings()), 1180),
-                        ("u8-agents-settings", AnyView(ScrollView { NotchAgentsSettingsControls().padding(20) }), 760),
+                        ("u8-agents-settings", AnyView(AgentsSettings()), 760),
                         ("u10-u11-u34-audio-input", AnyView(ScrollView { AudioInputSettings().padding(20) }), 860),
                         ("u14-monitor-alerts", AnyView(ScrollView {
                             SettingsCard(title: FeatureStrings.monitorAlerts(language).section,

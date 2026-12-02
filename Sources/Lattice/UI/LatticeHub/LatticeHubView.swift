@@ -180,6 +180,9 @@ struct LatticeHubView: View {
                         if launcher.activeUtility == .system {
                             islandActivityMonitorButton
                         }
+                        if launcher.activeUtility == .aiUsage {
+                            NotchAgentPeriodMenu(surface: .island)
+                        }
                         if launcher.activeUtility == .killProcess {
                             // No search field in the island: the band holds the scope.
                             KillProcessScopeMenu(surface: .island)

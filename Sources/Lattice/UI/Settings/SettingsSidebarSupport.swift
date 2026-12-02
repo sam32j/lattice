@@ -34,7 +34,7 @@ enum SettingsSidebarSupport {
         let pageItem = SettingsSidebarItem(id: .page(page),
                                            destination: FeatureSettingsDestination(page),
                                            title: title, icon: icon)
-        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .scratchpad || page == .appManager {
+        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .scratchpad || page == .appManager || page == .agents {
             return [pageItem]
         }
         var rows = includePage ? [pageItem] : []
@@ -96,6 +96,14 @@ enum SettingsSidebarSupport {
         if destination.page == .monitorMenuBar || destination.page == .monitorQuickStatus,
            items.contains(where: { $0.id == .page(.monitor) }) {
             return .page(.monitor)
+        }
+        if destination.page == .agentsDashboard,
+           items.contains(where: { $0.id == .page(.agents) }) {
+            return .page(.agents)
+        }
+        if destination.page == .notchAgentsLiveActivity,
+           items.contains(where: { $0.id == .page(.notch) }) {
+            return .page(.notch)
         }
         if destination.page == .energy,
            destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
