@@ -703,25 +703,11 @@ struct NotchCalendarView: View {
             NSWorkspace.shared.openApplication(at: application, configuration: configuration)
         }
     }
-}
 
-private struct NotchCalendarDayLabel: View {
-    let day: Date
-    let now: Date
-    let text: NotchCalendarStrings
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if Calendar.current.isDate(day, inSameDayAs: now) {
-                Text(text.today).foregroundStyle(.white)
-            } else {
-                Text(day, format: .dateTime.weekday(.abbreviated))
-            }
-            Text(day, format: .dateTime.day().month(.abbreviated))
-        }
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(.white.opacity(0.5))
-        .lineLimit(1)
+    /// Only a secure link to a known call service reaches here.
+    private func join(_ event: NotchCalendarEvent) {
+        guard let url = event.meetingURL, NotchCalendarSupport.isMeetingURL(url) else { return }
+        if !NSWorkspace.shared.open(url) { NSSound.beep() }
     }
 }
 
