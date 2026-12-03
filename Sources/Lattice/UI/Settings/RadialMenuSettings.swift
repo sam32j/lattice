@@ -99,9 +99,18 @@ struct RadialMenuSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 openCard
+                    .settingsSectionAnchor(.radialMenuTriggers, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.radialMenu(l10n.language).shortcutLabel,
+                                        anchor: .radialMenuTriggers, feature: .radialMenu,
+                                        aliases: ["trackpad tap", "trackpad click", "mouse button", "trigger", "wheel"])
                 if featureOn {
                     if showsPermissionCard { permissionCard }
                     editorCard
+                        .settingsSectionAnchor(.radialMenuProfiles, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.radialMenu(l10n.language).profilesHeader,
+                                            anchor: .radialMenuProfiles, feature: .radialMenu,
+                                            shownWhen: DefaultsKey.radialMenuEnabled,
+                                            aliases: ["submenu", "radial", "pie menu", "actions"])
                 }
             }
             .frame(maxWidth: 760, alignment: .leading)

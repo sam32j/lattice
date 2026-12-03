@@ -49,6 +49,10 @@ struct MonitorMenuBarSettings: View {
         SettingsCard(title: strings.readingsTitle, caption: strings.readingsCaption) {
             MenuBarReadingsList()
         }
+        .settingsSectionAnchor(.monitorMenuBarReadings, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).readingsTitle,
+                            anchor: .monitorMenuBarReadings,
+                            aliases: ["menu bar", "cpu", "gpu", "memory", "network", "disk", "power", "fans"])
     }
 
     /// How the readings are drawn. Each row is one line; what a switch does
@@ -94,5 +98,9 @@ struct MonitorMenuBarSettings: View {
                 .fixedSize()
             }
         }
+        .settingsSectionAnchor(.monitorMenuBarStyle, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).styleTitle,
+                            anchor: .monitorMenuBarStyle,
+                            aliases: ["menu bar spacing", "compact", "bars", "values"])
     }
 }

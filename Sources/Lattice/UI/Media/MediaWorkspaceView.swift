@@ -10,6 +10,8 @@ struct MediaSettings: View {
     var body: some View {
         MediaWorkspaceView(compact: false)
             .padding(16)
+            .settingsSearchAliases(["PDF", "GIF", "PNG", "JPEG", "convert", "resize", "watermark",
+                                    "rename", "profile", "fit", "fill", "crop", "compress"])
     }
 }
 

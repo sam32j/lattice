@@ -63,6 +63,9 @@ struct ClipboardSettings: View {
                     }
                 }
                 .settingsFormSectionAnchor(.clipboardHistory)
+                .settingsSearchable(FeatureStrings.clipboard(l10n.language).title,
+                                    anchor: .clipboardHistory, feature: .clipboardHistory,
+                                    aliases: ["history", "paste", "auto clear", "sensitive", "ignored apps", "limit", "retention"])
 
                 clipboardShortcutSection.disabled(!enabled)
                 clipboardMenuBarPreviewSection

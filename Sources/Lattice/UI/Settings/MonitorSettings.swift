@@ -83,7 +83,10 @@ struct MonitorSettings: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).refreshTitle)
+            .settingsSectionAnchor(.monitorRefresh, cornerRadius: 12)
+            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).refreshTitle,
+                                anchor: .monitorRefresh,
+                                aliases: ["refresh rate", "polling", "interval"])
         }
         SettingsCard(symbol: "bell.badge", title: FeatureStrings.monitorAlerts(l10n.language).section,
                      caption: FeatureStrings.monitorAlerts(l10n.language).caption) {
@@ -92,7 +95,11 @@ struct MonitorSettings: View {
             MonitorAlertsControls()
                 .padding(.leading, MonitorSettings.cardTextInset)
         }
-        .settingsSearchable(FeatureStrings.monitorAlerts(l10n.language).section, highlightCornerRadius: 16)
+        .settingsSectionAnchor(.monitorAlerts, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.monitorAlerts(l10n.language).section,
+                            anchor: .monitorAlerts,
+                            aliases: ["cpu alert", "temperature", "memory alert", "disk alert", "battery alert"])
+        .settingsSearchAliases(["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"])
     }
 
     /// A card header's icon tile and the gap after it, where its title starts.

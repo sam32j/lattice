@@ -81,7 +81,9 @@ struct GeneralSettings: View {
                         .disabled(loginPending)
                 }
             }
-            .settingsSearchable(l10n.s.launchAtLogin)
+            .settingsSectionAnchor(.generalLogin, cornerRadius: 12)
+            .settingsSearchable(l10n.s.launchAtLogin, anchor: .generalLogin,
+                                aliases: ["startup", "start at login", "auto start", "login"])
             if loginRegistration == .needsApproval {
                 Text(l10n.s.launchAtLoginNeedsApproval)
                     .font(.caption)
@@ -106,7 +108,9 @@ struct GeneralSettings: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
             }
-            .settingsSearchable(l10n.s.languageLabel)
+            .settingsSectionAnchor(.generalLanguage, cornerRadius: 12)
+            .settingsSearchable(l10n.s.languageLabel, anchor: .generalLanguage,
+                                aliases: ["locale", "translation"])
             Divider()
             VStack(alignment: .leading, spacing: SettingsCard<EmptyView>.headerSpacing) {
                 SettingsRow(symbol: "menubar.rectangle", title: SettingsFollowupStrings.text(.showMenuIcon, l10n.language)) {
@@ -125,12 +129,14 @@ struct GeneralSettings: View {
                            ))
                         .labelsHidden().toggleStyle(.switch)
                 }
-                .settingsSearchable(SettingsFollowupStrings.text(.showMenuIcon, l10n.language))
+                .settingsSectionAnchor(.generalMenuBar, cornerRadius: 12)
+                .settingsSearchable(SettingsFollowupStrings.text(.showMenuIcon, l10n.language),
+                                    anchor: .generalMenuBar,
+                                    aliases: ["menu bar", "menu bar icon", "status bar", "SF Symbols"])
                 if !hideMenuIcon {
                     MenuBarIconPickerRow()
                         .padding(.leading, settingsRowTextInset)
                         .transition(.settingsReveal)
-                        .settingsSearchable(FeatureStrings.generalSettings(l10n.language).menuBarIconTitle)
                 }
             }
 
@@ -142,7 +148,10 @@ struct GeneralSettings: View {
                     FeatureRuntime.shared.sync([.quickLauncher])
                 })
             }
-            .settingsSearchable(SettingsFollowupStrings.text(.openLatticeShortcut, l10n.language))
+            .settingsSectionAnchor(.generalShortcut, cornerRadius: 12)
+            .settingsSearchable(SettingsFollowupStrings.text(.openLatticeShortcut, l10n.language),
+                                anchor: .generalShortcut,
+                                aliases: ["prefer opens at", "floating window", "open lattice"])
 
             if islandEnabled && features.isAvailable(.notch) {
                 VStack(alignment: .leading, spacing: 13) {
@@ -162,7 +171,6 @@ struct GeneralSettings: View {
                         .labelsHidden()
                         .frame(width: 140, alignment: .trailing)
                     }
-                    .settingsSearchable(SettingsFollowupStrings.text(.preferOpensAt, l10n.language))
                 }
                 .transition(.settingsReveal)
             }
@@ -193,7 +201,10 @@ struct GeneralSettings: View {
                 .transition(.settingsReveal)
             }
         }
-        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).title, highlightCornerRadius: 16)
+        .settingsSectionAnchor(.generalQuickStatus, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).title,
+                            anchor: .generalQuickStatus,
+                            aliases: ["battery", "bluetooth", "wifi", "wi-fi", "volume", "status", "menu bar"])
     }
 
     private var appearanceCard: some View {
@@ -208,7 +219,10 @@ struct GeneralSettings: View {
                 }
             }
         }
-        .settingsSearchable(FeatureStrings.appearance(l10n.language).label, highlightCornerRadius: 16)
+        .settingsSectionAnchor(.generalAppearance, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.appearance(l10n.language).label,
+                            anchor: .generalAppearance,
+                            aliases: ["theme", "dark mode", "light mode", "system"])
     }
 
     private var cameraCard: some View {
@@ -235,9 +249,11 @@ struct GeneralSettings: View {
                     .transition(.settingsReveal)
                 }
             }
-            .settingsSectionAnchor(.cameraPreview, cornerRadius: 12)
         }
-        .settingsSearchable(FeatureStrings.cameraPreview(l10n.language).cameraMenuLabel, highlightCornerRadius: 16)
+        .settingsSectionAnchor(.cameraPreview, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.cameraPreview(l10n.language).cameraMenuLabel,
+                            anchor: .cameraPreview, feature: .cameraPreview,
+                            aliases: ["camera", "mirror", "webcam", "camera preview"])
     }
 
     /// What plugs into the Mac. Eject All Disks runs from the Hub, the Radial
@@ -246,7 +262,10 @@ struct GeneralSettings: View {
         SettingsCard(title: text.sectionConnections) {
             DiskExclusionsList()
         }
-        .settingsSearchable(FeatureStrings.generalSettings(l10n.language).sectionConnections, highlightCornerRadius: 16)
+        .settingsSectionAnchor(.generalConnections, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.generalSettings(l10n.language).sectionConnections,
+                            anchor: .generalConnections,
+                            aliases: ["disks", "eject", "mounted", "disks to keep mounted", "external drive", "usb"])
     }
 
     // Reads come with every visit and activation, so they update the switch

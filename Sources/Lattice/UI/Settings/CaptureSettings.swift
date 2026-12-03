@@ -110,15 +110,23 @@ struct CaptureSettings: View {
                     screenWatcherCard
                         .settingsSectionAnchor(.screenWatcher, cornerRadius: 16)
                         .settingsSearchable(FeatureStrings.notchWatch(l10n.language).title,
-                                            anchor: .screenWatcher, feature: .notchWatch)
+                                            anchor: .screenWatcher, feature: .notchWatch,
+                                            shownWhen: DefaultsKey.screenshotEnabled)
                         .transition(.settingsReveal)
                 }
                 recordingCard
+                    .settingsSectionAnchor(.captureRecording, cornerRadius: 16)
                     .settingsSearchable(FeatureStrings.recorder(l10n.language).pageTitle,
-                                        page: .screenRecorder, anchor: .screenRecorder, feature: .screenRecorder)
+                                        anchor: .captureRecording, feature: .screenRecorder,
+                                        aliases: ["record", "screen recorder", "video capture"])
                 if screenshotEnabled || recorderEnabled {
                     VStack(alignment: .leading, spacing: 20) {
                         CaptureSaveSettingsCard()
+                            .settingsSectionAnchor(.captureSave, cornerRadius: 16)
+                            .settingsSearchable(CaptureSaveStrings.localized(l10n.language).save,
+                                                anchor: .captureSave,
+                                                shownIf: .captureEnabled,
+                                                aliases: ["save location", "folder", "file name", "template"])
                         SettingsCard(symbol: "photo.stack", title: copy.previewRecent) {
                         VStack(alignment: .leading, spacing: 14) {
                             if islandEnabled {
@@ -169,8 +177,11 @@ struct CaptureSettings: View {
                         }
                         .padding(.leading, settingsRowTextInset)
                         }
-                        .settingsSearchable(FeatureStrings.recentCaptures(l10n.language).title,
-                                            feature: .screenshot, highlightCornerRadius: 16)
+                        .settingsSectionAnchor(.capturePreview, cornerRadius: 16)
+                        .settingsSearchable(CaptureInterfaceStrings.localized(l10n.language).previewRecent,
+                                            anchor: .capturePreview,
+                                            shownIf: .captureEnabled,
+                                            aliases: ["recent captures", "preview", "floating preview"])
                     }
                     // Fade in the space *below* the master cards. A top-edge
                     // move transition painted these sections over Recording.
@@ -179,6 +190,11 @@ struct CaptureSettings: View {
                 }
                 if screenshotEnabled || recorderEnabled || activeCreatedLinksCount > 0 {
                     sharingCard
+                        .settingsSectionAnchor(.captureSharing, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).shareSectionTitle,
+                                            anchor: .captureSharing,
+                                            shownIf: .captureEnabled,
+                                            aliases: ["quick links", "share", "upload", "created links"])
                         .transition(.settingsReveal)
                 }
             }

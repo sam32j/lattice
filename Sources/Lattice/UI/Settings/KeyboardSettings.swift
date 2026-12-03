@@ -84,7 +84,9 @@ struct KeyboardSettings: View {
                     KeyboardLightSettings()
                         .settingsSectionAnchor(.keyboardBrightnessShortcuts, cornerRadius: 16)
                         .settingsSearchable(FeatureStrings.brightness(l10n.language).keyboardLight,
-                                            anchor: .keyboardBrightnessShortcuts, feature: .brightness)
+                                            anchor: .keyboardBrightnessShortcuts, feature: .brightness,
+                                            shownIf: .keyboardLightSupported,
+                                            aliases: ["keyboard light", "keyboard backlight", "keyboard brightness"])
                 }
 
                 CleaningModeSettings()

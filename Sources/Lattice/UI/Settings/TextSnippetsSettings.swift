@@ -91,6 +91,10 @@ struct TextSnippetsSettings: View {
             } header: {
                 Text(text.libraryTitle)
             }
+            .settingsFormSectionAnchor(.snippetsLibrary)
+            .settingsSearchable(FeatureStrings.snippets(l10n.language).libraryTitle,
+                                anchor: .snippetsLibrary, feature: .textSnippets,
+                                aliases: ["snippet library", "sound", "trigger", "expansion", "text expansion"])
 
             // The library beeps under secure input whether or not trigger
             // expansion is on, so either toggle earns the explanation. It

@@ -41,7 +41,12 @@ struct WindowLayoutSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 windowsAndSpaces
                 snappingCard
+                    .settingsSectionAnchor(.windowSnapping, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.windowLayout(l10n.language).gestureSection,
+                                        anchor: .windowSnapping, feature: .windowLayout,
+                                        aliases: ["edge snap", "tiling", "Stage Manager", "window gap", "restore on drag", "window shortcuts"])
                 if !permissions.accessibility {
+                    // settings-search-ignore: transient permission prompt card
                     SettingsCard(title: l10n.s.permissionRequired) { PermissionRow(kind: .accessibility) }
                         .transition(.settingsReveal)
                 }

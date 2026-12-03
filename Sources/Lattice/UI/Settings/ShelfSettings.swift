@@ -56,6 +56,10 @@ struct ShelfSettings: View {
                     }
                 }
             }
+            .settingsFormSectionAnchor(.shelfOptions)
+            .settingsSearchable(SettingsOwnershipStrings.text(.fileCache, l10n.language),
+                                anchor: .shelfOptions, feature: .shelf,
+                                aliases: ["shelf", "drop zone", "shake", "edge drag", "finder selection", "clear on close"])
 
                 Section {
                     if shortcutEnabled, shelf.hotkeyRegistrationFailed {

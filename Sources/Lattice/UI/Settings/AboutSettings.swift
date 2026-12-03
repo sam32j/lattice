@@ -19,8 +19,13 @@ struct AboutSettings: View {
             }
 
             UpdatesView()
+                .settingsFormSectionAnchor(.aboutUpdates)
+                .settingsSearchable(UpdateSettingsStrings.localized(l10n.language).changelog,
+                                    anchor: .aboutUpdates,
+                                    aliases: ["updates", "release notes", "version", "check for updates"])
         }
         .formStyle(.grouped)
+        .settingsSearchAliases(["version", "changelog", "release notes", "feedback", "github"])
         .sheet(isPresented: $showingReleaseNotes) {
             ReleaseNotesSettings()
                 .frame(width: 620, height: 600)

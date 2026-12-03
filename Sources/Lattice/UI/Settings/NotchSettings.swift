@@ -257,6 +257,11 @@ struct NotchSettings: View {
 
                             openingCard
                                 .id("behavior")
+                                .settingsSectionAnchor(.notchBehavior, cornerRadius: 16)
+                                .settingsSearchable(FeatureStrings.notchOpening(l10n.language).opening,
+                                                    anchor: .notchBehavior, feature: .notch,
+                                                    shownWhen: DefaultsKey.notchEnabled,
+                                                    aliases: ["hover", "click to open", "silhouette", "capsule", "camera fit"])
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 
@@ -264,6 +269,11 @@ struct NotchSettings: View {
 
                             sectionList
                                 .id("content")
+                                .settingsSectionAnchor(.notchContent, cornerRadius: 16)
+                                .settingsSearchable(FeatureStrings.notchEditor(l10n.language).content,
+                                                    anchor: .notchContent, feature: .notch,
+                                                    shownWhen: DefaultsKey.notchEnabled,
+                                                    aliases: ["widgets", "modules", "music", "calendar", "clipboard", "files"])
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 

@@ -75,6 +75,11 @@ struct QuickStatusSettings: View {
                 .fixedSize()
             }
         }
+        .settingsSectionAnchor(.quickStatusIcon, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).menuBarIconCardTitle,
+                            anchor: .quickStatusIcon,
+                            shownWhen: DefaultsKey.quickStatusEnabled,
+                            aliases: ["quick status", "middle icon", "volume indicator"])
     }
 
     private var previewStrip: some View {
@@ -138,5 +143,10 @@ struct QuickStatusSettings: View {
                 isOn: $showsChargerInputPower
             )
         }
+        .settingsSectionAnchor(.quickStatusPanel, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.quickStatus(l10n.language).panelControlsCardTitle,
+                            anchor: .quickStatusPanel,
+                            shownWhen: DefaultsKey.quickStatusEnabled,
+                            aliases: ["quick status", "low power mode", "charger power"])
     }
 }

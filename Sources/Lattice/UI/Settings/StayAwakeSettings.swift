@@ -40,11 +40,25 @@ struct StayAwakeSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 StayAwakeSessionCard(pickingTime: $pickingTime)
                     .settingsSectionAnchor(.keepAwake, cornerRadius: 16)
-                    .settingsSearchable(l10n.s.keepAwakeTitle, anchor: .keepAwake, feature: .keepAwake)
+                    .settingsSearchable(l10n.s.keepAwakeTitle, anchor: .keepAwake, feature: .keepAwake,
+                                        aliases: ["stay awake", "caffeine", "sleep", "awake", "duration", "countdown"])
                 automationCard
+                    .settingsSectionAnchor(.keepAwakeAutomation, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).autoTitle,
+                                        anchor: .keepAwakeAutomation, feature: .keepAwake,
+                                        aliases: ["external display", "power", "running apps", "disconnect delay"])
                 whileAwakeCard
+                    .settingsSectionAnchor(.keepAwakeWhileAwake, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).whileAwakeTitle,
+                                        anchor: .keepAwakeWhileAwake, feature: .keepAwake,
+                                        aliases: ["display sleep", "pointer", "jiggle", "mouse jiggle", "pause when locked", "screen lock"])
                 if PowerSampler.hasInternalBattery {
                     lidBatteryCard
+                        .settingsSectionAnchor(.keepAwakeLidBattery, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).lidBatteryTitle,
+                                            anchor: .keepAwakeLidBattery, feature: .keepAwake,
+                                            shownIf: .hasInternalBattery,
+                                            aliases: ["lid", "clamshell", "battery", "battery limit"])
                 }
             }
             .frame(maxWidth: 760)

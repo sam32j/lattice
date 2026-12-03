@@ -114,6 +114,7 @@ struct ShortcutsSettings: View {
             }
         }
         .formStyle(.grouped)
+        .settingsSearchAliases(["hotkey", "hotkeys", "keybinding", "keyboard shortcut", "global shortcut"])
         .sheet(isPresented: $showsAppShortcuts) {
             CommandBarAppShortcutsView()
         }

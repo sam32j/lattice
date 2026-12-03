@@ -35,12 +35,35 @@ struct ScreenshotSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 Group {
                     captureBehaviorCard
-                        .settingsSectionAnchor(.screenshot, cornerRadius: 16)
+                        .settingsSectionAnchor(.screenshotBehavior, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).captureBehaviorSection,
+                                            anchor: .screenshotBehavior, feature: .screenshot,
+                                            aliases: ["shutter", "hide pointer", "last region", "freeze", "screenshot options"])
                     zoomCard
+                        .settingsSectionAnchor(.screenshotZoom, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).zoomSection,
+                                            anchor: .screenshotZoom, feature: .screenshot,
+                                            aliases: ["loupe", "magnifier", "zoom"])
                     afterCaptureCard
+                        .settingsSectionAnchor(.screenshotAfterCapture, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).afterCaptureSection,
+                                            anchor: .screenshotAfterCapture, feature: .screenshot,
+                                            aliases: ["copy to clipboard", "save automatically", "open editor"])
                     destinationCard
+                        .settingsSectionAnchor(.screenshotExport, cornerRadius: 16)
+                        .settingsSearchable(CaptureOptionsStrings.text(.screenshotExportFormat, l10n.language),
+                                            anchor: .screenshotExport, feature: .screenshot,
+                                            aliases: ["downscale", "retina", "export"])
                     keyboardShortcutsCard
+                        .settingsSectionAnchor(.screenshotShortcuts, cornerRadius: 16)
+                        .settingsSearchable(CaptureOptionsStrings.text(.keyboardShortcuts, l10n.language),
+                                            anchor: .screenshotShortcuts, feature: .screenshot,
+                                            aliases: ["edit last capture", "edit clipboard image"])
                     toolsCard
+                        .settingsSectionAnchor(.screenshotTools, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).toolShortcutsTitle,
+                                            anchor: .screenshotTools, feature: .screenshot,
+                                            aliases: ["annotation", "pixelate", "blur", "arrow", "pin"])
                 }
                 .disabled(!screenshotInstalled)
                 .opacity(screenshotInstalled ? 1 : 0.55)
