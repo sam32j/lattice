@@ -976,8 +976,7 @@ final class NotchService: ObservableObject {
                             : NotchTimerSupport.stripWingRange.upperBound
                     )
         case .downloads:
-            let name = NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name
-            return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing(for: name, in: geometry))
+            return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing)
         case .agents: return geometry.compactAgentGeometry(wing: agentStripWing(in: geometry))
         case .watch: return geometry.compactWatchGeometry(wing: watchStripWing(in: geometry))
         case .calendar:
@@ -1473,8 +1472,7 @@ final class NotchService: ObservableObject {
                                        downloadPercent: download?.fraction != nil, geometry: geometry, language: language,
                                        calendarLeadTime: NotchCalendarService.shared.countdownLeadTime)
         case .downloads:
-            return layout.downloadSurface(name: download?.name ?? FeatureStrings.notchFiles(language).downloadsTitle,
-                                          hasProgress: download?.fraction != nil, geometry: geometry, language: language)
+            return layout.downloadSurface(geometry: geometry)
         case .agents:
             let reading = NotchAgentSupport.stripReading(AgentUsageService.shared.snapshot, readout: NotchAgentSupport.readout(),
                                                          display: NotchAgentSupport.limitDisplay(),

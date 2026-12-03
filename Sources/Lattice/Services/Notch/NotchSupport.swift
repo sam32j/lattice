@@ -1226,7 +1226,6 @@ enum NotchCapsuleLayout {
     /// Between the pieces of one mark, such as an arrow and its percentage.
     static let markSpacing: CGFloat = 4
     static let calendarDotSide: CGFloat = 6
-    static let downloadMeterWidth: CGFloat = 36
     /// A progress indicator waiting for a download's size.
     static let spinnerWidth: CGFloat = 16
     static let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -1457,13 +1456,10 @@ enum NotchCapsuleLayout {
         return surface(content: content, maximum: Maximum.activity, geometry: geometry)
     }
 
-    /// A download's arrow and name, then its meter and percentage, or a
-    /// spinner until its size is known.
-    static func downloadSurface(name: String, hasProgress: Bool, geometry: NotchGeometry, language: AppLanguage) -> CGSize {
-        let progress = hasProgress ? groupSpacing + downloadMeterWidth + spacing + downloadPercentWidth(language)
-            : spacing + spinnerWidth
-        let content = symbolWidth + spacing + width(name, font: detailFont) + progress
-        return surface(content: content, maximum: Maximum.download, geometry: geometry)
+    /// A download's file icon, then its ring, which shows the progress or
+    /// circles until the size is known.
+    static func downloadSurface(geometry: NotchGeometry) -> CGSize {
+        surface(content: symbolWidth + spacing + symbolWidth, maximum: Maximum.download, geometry: geometry)
     }
 
     /// An event's color and title, then its countdown at its widest and the
@@ -2774,7 +2770,7 @@ struct NotchGeometry: Equatable {
     }
     /// A download keeps its arrow and progress beside the camera. Where the
     /// menus leave room, its name can take a wider wing without a fixed band.
-    func compactDownloadGeometry(wing: CGFloat = 56) -> NotchGeometry {
+    func compactDownloadGeometry(wing: CGFloat = NotchDownloadSupport.compactWing) -> NotchGeometry {
         var compact = self
         let room = compactSideRoom ?? 0
         compact.compactSideRoom = room.isFinite && room >= 44 ? min(wing, room) : 0
