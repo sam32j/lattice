@@ -212,11 +212,10 @@ struct NotchCalendarMonthGrid: View {
     let select: (Date) -> Void
     @Environment(\.locale) private var locale
     @AppStorage(DefaultsKey.notchCalendarWeekNumbers) private var weekNumbers = false
-    private let accent = Color(red: 1, green: 0.36, blue: 0.39)
     private var columns: [GridItem] { NotchCalendarWeekNumber.columns(numbered: weekNumbers) }
 
     private var rowHeight: CGFloat { NotchLayout.calendarMonthRowHeight(height: height) }
-    private var circle: CGFloat { min(24, rowHeight - 3) }
+    private var circle: CGFloat { min(26, rowHeight - 4) }
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 0) {
@@ -226,20 +225,21 @@ struct NotchCalendarMonthGrid: View {
             ForEach(0..<7, id: \.self) { column in
                 let index = (Calendar.current.firstWeekday - 1 + column) % 7
                 Text(weekdaySymbols[index])
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity).frame(height: NotchLayout.calendarMonthWeekdayHeight)
                     .accessibilityHidden(true)
             }
             ForEach(NotchCalendarSupport.monthDays(containing: month), id: \.self) { date in
                 if weekNumbers, NotchCalendarSupport.startsWeek(date) {
-                    NotchCalendarWeekNumber(date: date, text: text, digit: circle, spacing: 0, height: rowHeight)
+                    NotchCalendarWeekNumber(date: date, text: text, digit: circle, spacing: 1, height: rowHeight)
                 }
                 dayButton(date)
             }
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(height: height, alignment: .top)
     }
 
     private var weekdaySymbols: [String] {
@@ -251,38 +251,60 @@ struct NotchCalendarMonthGrid: View {
     private func dayButton(_ date: Date) -> some View {
         let calendar = Calendar.current
         let isToday = calendar.isDate(date, inSameDayAs: now)
-        let selected = selectedDay.map { calendar.isDate(date, inSameDayAs: $0) } ?? false
+        let chosen = calendar.isDate(date, inSameDayAs: selected)
         let inMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         let dayEvents = NotchCalendarSupport.events(events, on: date)
-        let colors = dayEvents.reduce(into: [NotchCalendarColor]()) { result, event in
-            if result.count < 3 && !result.contains(event.color) { result.append(event.color) }
-        }
         return Button { select(date) } label: {
-            VStack(spacing: 0) {
+            NotchCalendarMonthDay(circle: circle, height: rowHeight, chosen: chosen && inMonth) {
                 Text(calendar.component(.day, from: date), format: .number)
-                    .font(.system(size: min(11, circle * 0.62), weight: isToday || selected ? .bold : .medium))
-                    .foregroundStyle(selected && !isToday ? .black : .white.opacity(isToday || inMonth ? 1 : 0.4))
-                    .frame(width: circle, height: circle)
-                    .background(isToday ? accent : selected ? .white : .clear, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(.white.opacity(selected && isToday ? 0.8 : 0), lineWidth: 1.5)
-                    }
-                HStack(spacing: 2) {
-                    ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                        Circle().fill(color.color).frame(width: 3, height: 3)
-                    }
-                }
-                .frame(height: 3)
+                    .font(.system(size: min(NotchCalendarDayStyle.digitSize, circle * 0.6), weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(NotchCalendarDayStyle.numberColor(isToday: isToday, selected: chosen && inMonth,
+                                                                       dimmed: !inMonth))
+            } selection: {
+                NotchCalendarDayStyle.selection(isToday: isToday, chosen: chosen && inMonth)
+            } dots: {
+                NotchCalendarDayStyle.dotRow(NotchCalendarDayStyle.dots(dayEvents), size: 3)
             }
-            .frame(maxWidth: .infinity).frame(height: rowHeight)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(NotchButtonStyle(cornerRadius: 6, lifts: false))
+        .buttonStyle(NotchButtonStyle(lifts: false, highlights: false))
         .help(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(locale)))
         .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
         .accessibilityValue([isToday ? text.today : "", dayEvents.isEmpty ? "" : text.hasEvents]
             .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// A day of the month grid. The pointer lights a circle behind the number,
+/// the shape the chosen day wears, where the strip's wider cells take a
+/// rounded square.
+private struct NotchCalendarMonthDay<Number: View, Selection: View, Dots: View>: View {
+    let circle: CGFloat
+    let height: CGFloat
+    let chosen: Bool
+    @ViewBuilder let number: Number
+    @ViewBuilder let selection: Selection
+    @ViewBuilder let dots: Dots
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 1) {
+            number
+                .frame(width: circle, height: circle)
+                .background {
+                    ZStack {
+                        Circle().fill(.white.opacity(hovered && !chosen ? 0.12 : 0))
+                        selection
+                    }
+                }
+            dots
+        }
+        .frame(maxWidth: .infinity).frame(height: height)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovered)
     }
 }
 
