@@ -3,8 +3,10 @@
 
 import AppKit
 import CoreGraphics
+import CryptoKit
 import Darwin
 import Foundation
+import UniformTypeIdentifiers
 
 struct NotchDownloadItem: Identifiable, Equatable {
     let id: String
@@ -15,6 +17,87 @@ struct NotchDownloadItem: Identifiable, Equatable {
     let completed: Bool
     var active = true
     var date: Date = .distantPast
+    /// The size the browser announced, when it did.
+    var totalBytes: Int64? = nil
+    /// The browser itself reports the transfer paused.
+    var paused = false
+}
+
+/// What a row of the Downloads page says about its file.
+enum NotchDownloadRowState: Equatable {
+    /// Bytes are arriving.
+    case downloading
+    /// The browser reports it paused.
+    case paused
+    /// A partial file that stopped growing a little while ago. The folder
+    /// cannot tell a pause from a stall, so the row only says what it sees.
+    case stalled
+    /// A partial file left alone long enough to be abandoned.
+    case stale
+    case saved
+
+    var inProgress: Bool { self == .downloading || self == .paused || self == .stalled }
+}
+
+/// Bytes a second for each transfer, smoothed so the reading holds still
+/// between ticks, and forgotten once a transfer stops moving.
+struct NotchDownloadRateMeter {
+    private struct Sample {
+        var bytes: Int64
+        var time: TimeInterval
+        var changed: TimeInterval
+    }
+
+    private var samples: [String: Sample] = [:]
+    private(set) var rates: [String: Double] = [:]
+    /// Closer readings than this are noise from one write to the next.
+    static let minimumInterval: TimeInterval = 0.5
+    /// A transfer silent this long has no speed to show.
+    static let silence: TimeInterval = 3
+    /// The share each new reading takes from the smoothed one.
+    static let smoothing = 0.4
+
+    /// Returns whether any rate changed.
+    @discardableResult
+    mutating func record(_ items: [NotchDownloadItem], at time: TimeInterval) -> Bool {
+        let before = rates
+        var seen = Set<String>()
+        for item in items where !item.completed && item.active {
+            guard let bytes = item.receivedBytes else { continue }
+            seen.insert(item.id)
+            guard var sample = samples[item.id] else {
+                samples[item.id] = Sample(bytes: bytes, time: time, changed: time)
+                continue
+            }
+            if bytes < sample.bytes {
+                // Restarted from the beginning: measure anew.
+                samples[item.id] = Sample(bytes: bytes, time: time, changed: time)
+                rates[item.id] = nil
+                continue
+            }
+            let interval = time - sample.time
+            guard interval >= Self.minimumInterval else { continue }
+            let instant = Double(bytes - sample.bytes) / interval
+            if bytes > sample.bytes { sample.changed = time }
+            rates[item.id] = rates[item.id].map { $0 * (1 - Self.smoothing) + instant * Self.smoothing } ?? instant
+            sample.bytes = bytes
+            sample.time = time
+            samples[item.id] = sample
+        }
+        samples = samples.filter { seen.contains($0.key) }
+        rates = rates.filter { seen.contains($0.key) }
+        prune(at: time)
+        return rates != before
+    }
+
+    /// Returns whether a silent transfer lost its speed.
+    @discardableResult
+    mutating func prune(at time: TimeInterval) -> Bool {
+        let silent = samples.filter { time - $0.value.changed >= Self.silence }.keys
+        let dropped = silent.filter { rates[$0] != nil }
+        for id in dropped { rates[id] = nil }
+        return !dropped.isEmpty
+    }
 }
 
 struct NotchPartialDownload: Equatable {
