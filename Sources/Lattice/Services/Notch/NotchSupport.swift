@@ -396,13 +396,33 @@ enum NotchLayout {
     // Retained for compatibility until the old Start button
     // is replaced by the main row's circular Play control.
     static let timerStartHeight: CGFloat = 28
-    /// The month grid a short island opens over its week strip: the weekday
-    /// line and six rows sharing what is left. Its title and arrows are in
-    /// the island's top row.
+    /// The Calendar page: the month's own row with its arrows and Today,
+    /// then the week strip or the month grid, then the day's agenda.
+    static let calendarHeaderHeight: CGFloat = 32
+    static let calendarSectionSpacing: CGFloat = 6
+    static let calendarStripHeight: CGFloat = 62
+    /// Room the Calendar, Downloads and Notifications pages keep from the
+    /// island's sides, inside its own inset.
+    static let pageSideInset: CGFloat = 10
+    /// The month grid: the weekday line and six rows sharing what is left.
     static let calendarMonthWeekdayHeight: CGFloat = 14
-    static var calendarMonthMinimumHeight: CGFloat { calendarMonthWeekdayHeight + 6 * 16 }
+    /// The grid keeps the agenda below it only where both stay readable.
+    static let calendarMonthAgendaRowHeight: CGFloat = 26
+    static let calendarMonthAgendaMinimumHeight: CGFloat = 96
+    static var calendarMonthMinimumHeight: CGFloat {
+        calendarHeaderHeight + calendarSectionSpacing + calendarMonthWeekdayHeight + 6 * 16
+    }
+    /// The height a page leaves the month grid under the month's row.
+    static func calendarMonthGridHeight(page: CGFloat) -> CGFloat {
+        max(0, page - calendarHeaderHeight - calendarSectionSpacing)
+    }
     static func calendarMonthRowHeight(height: CGFloat) -> CGFloat {
-        min(30, max(16, ((height - calendarMonthWeekdayHeight) / 6).rounded(.down)))
+        min(48, max(16, ((height - calendarMonthWeekdayHeight) / 6).rounded(.down)))
+    }
+    /// Whether the grid leaves the agenda readable room beneath it.
+    static func calendarMonthShowsAgenda(gridHeight: CGFloat) -> Bool {
+        gridHeight - calendarMonthWeekdayHeight - 6 * calendarMonthAgendaRowHeight - calendarSectionSpacing
+            >= calendarMonthAgendaMinimumHeight
     }
 
     /// The preview fills the page. A wide strip crops the camera to 16:9 and a
