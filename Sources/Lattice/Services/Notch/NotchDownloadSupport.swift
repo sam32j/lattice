@@ -448,9 +448,15 @@ enum NotchDownloadSupport {
         return min(1, max(0, reportedFraction))
     }
 
+    /// A browser's file in progress: Chrome's .crdownload, Safari's
+    /// .download, Opera's .opdownload, Yab's .yabdownload, Firefox's .part.
+    static func isPartialExtension(_ ext: String) -> Bool {
+        let ext = ext.lowercased()
+        return ext.hasSuffix("download") || ["part", "partial", "filepart"].contains(ext)
+    }
+
     static func expectedURL(for partialURL: URL) -> URL? {
-        guard partialURL.isFileURL,
-              ["crdownload", "download", "part"].contains(partialURL.pathExtension.lowercased()) else { return nil }
+        guard partialURL.isFileURL, isPartialExtension(partialURL.pathExtension) else { return nil }
         let output = partialURL.deletingPathExtension()
         return output.lastPathComponent.isEmpty ? nil : output
     }
