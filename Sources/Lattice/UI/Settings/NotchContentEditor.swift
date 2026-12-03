@@ -139,7 +139,7 @@ struct NotchPagePreview: View {
         case .camera: camera
         // The island hands these rows their clearing from outside the page.
         case .notifications:
-            NotchNotificationsView(size: size).notchBand(trailing: { NotchClearNotificationsButton() })
+            NotchNotificationsView(size: size)
         case .downloads: NotchDownloadsView(size: size)
         case .calendar: NotchCalendarView(size: size)
         case .controls, .mixer: EmptyView()

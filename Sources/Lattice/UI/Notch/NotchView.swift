@@ -689,7 +689,6 @@ struct NotchView: View {
                 NotchCameraView(size: pageSize)
             case .notifications:
                 NotchNotificationsView(size: pageSize)
-                    .notchBand(trailing: { NotchClearNotificationsButton() })
             case .downloads:
                 NotchDownloadsView(size: pageSize)
             case .calendar: NotchCalendarView(size: pageSize)
