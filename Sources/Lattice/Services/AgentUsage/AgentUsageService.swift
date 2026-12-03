@@ -60,14 +60,16 @@ final class AgentUsageService: ObservableObject {
 
     // Main thread.
     private var running = false
-    /// Reading waits while the island is away; what was read stays.
+    /// Reading waits while the island is away or the Mac is locked; what was read stays.
     private var paused = false
+    private var screenLock: AgentScreenLockPause?
     private var session = 0
     private var cancellation = Cancellation()
     private var timer: Timer?
     private var providers: [AgentProvider] = []
     private let claudeAccountQueue = DispatchQueue(label: "io.github.sam32j.lattice.claude-limits", qos: .utility)
     private var claudeAccountRequest: AgentClaudeServer.Request?
+    private var lastClaudeAccountRequest: AgentClaudeServer.Request?
     private var claudeAccountAttempted = Date.distantPast
     /// Antigravity's `/usage` check: one at a time, spaced as Claude's are.
     private var antigravityChecking = false
@@ -141,9 +143,21 @@ final class AgentUsageService: ObservableObject {
             session += 1
             cancellation = Cancellation()
             providers = wanted
+            let lock = AgentScreenLockPause(
+                onPause: { [weak self] in self?.applyPause() },
+                onResume: { [weak self] in
+                    guard let self, self.running, self.paused else { return }
+                    self.resume()
+                    CodexProfileLimitsService.shared.synchronize()
+                    self.refreshClaudeLimits()
+                    self.refreshAntigravityLimits()
+                }
+            )
+            lock.start()
+            screenLock = lock
             start(session: session, providers: Set(wanted), cancellation: cancellation, claudeProfile: profile)
-        } else if paused {
-            resume()
+        } else {
+            screenLock?.setExternalPaused(false)
         }
         refreshClaudeLimits()
         refreshAntigravityLimits()
@@ -153,6 +167,14 @@ final class AgentUsageService: ObservableObject {
     /// the Mac locked, and keeps what was read: reading every log again on the
     /// way back costs far more than the pause saves.
     func pause() {
+        if let screenLock {
+            screenLock.setExternalPaused(true)
+        } else {
+            applyPause()
+        }
+    }
+
+    private func applyPause() {
         CodexProfileLimitsService.shared.pause()
         // A page torn down with the island never reports leaving, so the
         // minute cadence would outlive it.
@@ -195,7 +217,10 @@ final class AgentUsageService: ObservableObject {
         settleArchive(keeping: keeps && NotchAgentSupport.isEnabled())
         guard running else { return }
         running = false
+        screenLock?.stop()
+        screenLock = nil
         cancelClaudeLimits()
+        lastClaudeAccountRequest = nil
         claudeAccountAttempted = .distantPast
         claudeAccountFailure = nil
         claudeAccountUnreachable = 0
@@ -284,12 +309,17 @@ final class AgentUsageService: ObservableObject {
         // A paused reader (the island torn down while Agents stays on) would
         // skip the check the person just asked for; reading resumes first.
         if running, paused { syncWithPreferences() }
-        guard running, !paused, claudeAccountRequest == nil else {
-            Self.claudeLog.notice("check skipped: running=\(self.running) paused=\(self.paused) inFlight=\(self.claudeAccountRequest != nil)")
+        guard running, !paused, providers.contains(.claude), claudeAccountRequest == nil else {
+            Self.claudeLog.notice("check skipped: running=\(self.running) paused=\(self.paused) claude=\(self.providers.contains(.claude)) inFlight=\(self.claudeAccountRequest != nil)")
+            return
+        }
+        guard online else {
+            claudeAccountFailure = .unreachable
+            Self.claudeLog.notice("check skipped: offline")
             return
         }
         claudeAccountAttempted = .distantPast
-        refreshClaudeLimits(pageShows: true)
+        refreshClaudeLimits(pageShows: true, explicit: true)
     }
 
     // MARK: Reading
@@ -577,13 +607,14 @@ final class AgentUsageService: ObservableObject {
             return store.forget(file: path)
         }
         let cursor = cursors[path] ?? AgentLogCursor(path: path, provider: provider)
+        var changed = false
         if provider == .antigravity, cursor.state.project.isEmpty,
            let project = AntigravityReader.project(forTranscript: path) {
             cursor.state.project = project
+            if store.setProject(project, forFile: path) { changed = true }
         }
         cursors[path] = cursor
         let now = Date()
-        var changed = false
         let consume: (Data) -> Void = { [self] line in
             // Apply in log order while the chunk is alive instead of retaining
             // every parsed entry until a potentially multi-gigabyte file ends.
@@ -905,8 +936,8 @@ final class AgentUsageService: ObservableObject {
 
     // Main thread. Every minute only while the page shows; failures back
     // off, and looking at the page does not bypass that.
-    func refreshClaudeLimits(now: Date = Date(), pageShows: Bool = false) {
-        guard claudeLimitsDue(at: now, pageShows: pageShows) else {
+    func refreshClaudeLimits(now: Date = Date(), pageShows: Bool = false, explicit: Bool = false) {
+        guard claudeLimitsDue(at: now, pageShows: pageShows, explicit: explicit) else {
             if pageShows {
                 Self.claudeLog.notice("check not due: running=\(self.running) paused=\(self.paused) online=\(self.online) claude=\(self.providers.contains(.claude)) inFlight=\(self.claudeAccountRequest != nil) inUse=\(NotchAgentSupport.limitsInUse(pageShown: true))")
             }
@@ -917,6 +948,7 @@ final class AgentUsageService: ObservableObject {
         claudeAccountChecking = true
         let request = AgentClaudeServer.Request()
         claudeAccountRequest = request
+        lastClaudeAccountRequest = request
         let session = self.session
         let home = self.home
         let profile = claudeProfile
@@ -937,7 +969,9 @@ final class AgentUsageService: ObservableObject {
                 switch result {
                 case .failure(let failure):
                     Self.claudeLog.notice("check failed: \(String(describing: failure))")
-                    self.claudeAccountChecking = false
+                    if self.lastClaudeAccountRequest === request {
+                        self.claudeAccountChecking = false
+                    }
                     self.noteClaudeCheck(failure)
                 case .success(let summary):
                     Self.claudeLog.notice("check answered: \(summary.limits.windows.count) windows, \(Int(Date().timeIntervalSince(summary.limits.observedAt)))s old")
@@ -945,8 +979,15 @@ final class AgentUsageService: ObservableObject {
                     // "Checking" ends once the new reading is on screen, not
                     // when Claude Code answers: the reading is published at
                     // once rather than on the usual short delay, and the flag
-                    // is cleared on the main thread after that hand-over.
-                    let settle = { DispatchQueue.main.async { self.claudeAccountChecking = false } }
+                    // is cleared on the main thread after that hand-over only
+                    // if no newer request has started in the meantime.
+                    let settle = {
+                        DispatchQueue.main.async {
+                            if self.claudeAccountRequest == nil && self.lastClaudeAccountRequest === request {
+                                self.claudeAccountChecking = false
+                            }
+                        }
+                    }
                     self.queue.async {
                         guard self.readerSession == session, self.enabled.contains(.claude) else { settle(); return }
                         self.readClaudePlan()
@@ -973,6 +1014,7 @@ final class AgentUsageService: ObservableObject {
         guard let request = claudeAccountRequest else { return }
         request.cancel()
         claudeAccountRequest = nil
+        lastClaudeAccountRequest = nil
         claudeAccountChecking = false
         // Resume asks again instead of waiting out a cancelled check; with
         // none in flight, the wait after a failure still holds.
@@ -992,29 +1034,45 @@ final class AgentUsageService: ObservableObject {
         let session = self.session, home = self.home
         let searchPath = ProcessInfo.processInfo.environment["PATH"]
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let reading = AgentAntigravityServer.check(home: home, searchPath: searchPath)
+            let result = AgentAntigravityServer.check(home: home, searchPath: searchPath)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.antigravityChecking = false
                 guard self.running, self.session == session else { return }
-                self.antigravityFailed = reading == nil
-                Self.claudeLog.notice("antigravity check: \(reading.map { "\($0.windows.count) windows" } ?? "no answer")")
-                guard let reading else { return }
-                self.queue.async {
-                    guard self.readerSession == session, self.enabled.contains(.antigravity) else { return }
-                    self.store.setLimits(reading)
-                    self.checkLimits()
-                    self.schedulePublish()
+                switch result {
+                case .reading(let reading):
+                    self.antigravityFailed = false
+                    Self.claudeLog.notice("antigravity check: \(reading.windows.count) windows")
+                    self.queue.async {
+                        guard self.readerSession == session, self.enabled.contains(.antigravity) else { return }
+                        self.store.setLimits(reading)
+                        self.checkLimits()
+                        self.schedulePublish()
+                    }
+                case .empty:
+                    self.antigravityFailed = false
+                    Self.claudeLog.notice("antigravity check: all groups unused")
+                    self.queue.async {
+                        guard self.readerSession == session, self.enabled.contains(.antigravity) else { return }
+                        if self.store.limits[.antigravity] != nil {
+                            self.store.clearLimits(.antigravity)
+                            self.schedulePublish()
+                        }
+                    }
+                case .failed:
+                    self.antigravityFailed = true
+                    Self.claudeLog.notice("antigravity check: no answer")
                 }
             }
         }
     }
 
     /// Never while the feature is off, asleep, offline or already checking,
-    /// nor while nothing shows or alerts on the limits. Main thread.
-    private func claudeLimitsDue(at now: Date, pageShows: Bool) -> Bool {
+    /// nor while nothing shows or alerts on the limits (unless explicitly requested).
+    /// Main thread.
+    private func claudeLimitsDue(at now: Date, pageShows: Bool, explicit: Bool = false) -> Bool {
         guard running, !paused, online, providers.contains(.claude), claudeAccountRequest == nil,
-              NotchAgentSupport.limitsInUse(pageShown: pageVisible || pageShows) else { return false }
+              explicit || NotchAgentSupport.limitsInUse(pageShown: pageVisible || pageShows) else { return false }
         return now.timeIntervalSince(claudeAccountAttempted) >= AgentClaudeServer.interval(
             after: claudeAccountFailure, repeated: claudeAccountUnreachable, pageVisible: pageVisible)
     }

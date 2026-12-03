@@ -179,45 +179,47 @@ struct AgentsSettings: View {
     }
 
     private func providerRow(_ provider: AgentProvider, isOn: Binding<Bool>, configurable: Bool) -> some View {
-        let status = providerStatus(provider, isOn: isOn.wrappedValue)
-        let warn = status.isWarning
-        return HStack(spacing: 12) {
-            NotchAgentMark(provider: provider, size: 13)
-                .frame(width: 28, height: 28)
-                .background(provider.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
-                .accessibilityHidden(true)
+        TimelineView(.periodic(from: .now, by: provider == .claude ? 30 : 3600)) { context in
+            let status = providerStatus(provider, isOn: isOn.wrappedValue, now: context.date)
+            let warn = status.isWarning
+            HStack(spacing: 12) {
+                NotchAgentMark(provider: provider, size: 13)
+                    .frame(width: 28, height: 28)
+                    .background(provider.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(provider.displayName)
-                    .font(.body)
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(status.dotColor)
-                        .frame(width: 6, height: 6)
-                        .accessibilityHidden(true)
-                    Text(status.label)
-                        .font(.caption)
-                        .foregroundStyle(warn ? Color.red : Color.secondary)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(provider.displayName)
+                        .font(.body)
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(status.dotColor)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                        Text(status.label)
+                            .font(.caption)
+                            .foregroundStyle(warn ? Color.red : Color.secondary)
+                            .lineLimit(1)
+                    }
                 }
-            }
 
-            Spacer(minLength: 12)
+                Spacer(minLength: 12)
 
-            if configurable && isOn.wrappedValue {
-                Button(warn ? FeatureStrings.claudeAccount(l10n.language).updateLimits : FeatureStrings.agentsSettings(l10n.language).manage) {
-                    activeSheet = provider == .claude ? .claude : .codex
+                if configurable && isOn.wrappedValue {
+                    Button(warn ? FeatureStrings.claudeAccount(l10n.language).updateLimits : FeatureStrings.agentsSettings(l10n.language).manage) {
+                        activeSheet = provider == .claude ? .claude : .codex
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
                 }
-                .controlSize(.small)
-                .fixedSize()
-            }
 
-            Toggle(provider.displayName, isOn: isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .disabled(isOn.wrappedValue && enabledProviderCount <= 1)
+                Toggle(provider.displayName, isOn: isOn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .disabled(isOn.wrappedValue && enabledProviderCount <= 1)
+            }
+            .padding(.vertical, 7)
         }
-        .padding(.vertical, 7)
     }
 
     private struct ProviderStatus {
@@ -226,9 +228,8 @@ struct AgentsSettings: View {
         let isWarning: Bool
     }
 
-    private func providerStatus(_ provider: AgentProvider, isOn: Bool) -> ProviderStatus {
+    private func providerStatus(_ provider: AgentProvider, isOn: Bool, now: Date = Date()) -> ProviderStatus {
         if provider == .claude && isOn {
-            let now = Date()
             let profile = ClaudeAccountProfile(directory: claudeProfile)
             let strings = FeatureStrings.claudeAccount(l10n.language)
             let name = profile.name(defaultName: strings.defaultAccount)
@@ -507,6 +508,11 @@ struct NotchAgentsLiveActivitySettings: View {
             .padding(22)
         }
         .toggleStyle(.switch)
+        .onAppear {
+            if !features.isAvailable(.notchAgents) {
+                router.request(FeatureSettingsDestination(.notch), replacingVisit: true)
+            }
+        }
         .onChange(of: features.isAvailable(.notchAgents)) { _, available in
             if !available {
                 router.request(FeatureSettingsDestination(.notch), replacingVisit: true)

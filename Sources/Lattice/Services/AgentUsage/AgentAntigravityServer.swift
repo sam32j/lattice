@@ -33,10 +33,22 @@ enum AgentAntigravityServer {
         candidates(home: home, searchPath: searchPath).first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    /// Runs `/usage` once; nil when the CLI is missing, signed out, slow or
-    /// answers with something else. Call off the main thread.
-    static func check(home: URL, searchPath: String?, now: () -> Date = Date.init) -> AgentLimits? {
-        guard let executable = executable(home: home, searchPath: searchPath) else { return nil }
+    enum CheckResult: Equatable {
+        case reading(AgentLimits)
+        case empty
+        case failed
+
+        var limits: AgentLimits? {
+            if case .reading(let limits) = self { return limits }
+            return nil
+        }
+    }
+
+    /// Runs `/usage` once; `.failed` when the CLI is missing, signed out, slow
+    /// or answers with something else, and `.empty` when the CLI succeeded but
+    /// every quota group is unused. Call off the main thread.
+    static func check(home: URL, searchPath: String?, now: () -> Date = Date.init) -> CheckResult {
+        guard let executable = executable(home: home, searchPath: searchPath) else { return .failed }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -50,7 +62,10 @@ enum AgentAntigravityServer {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+        do { try process.run() } catch { return .failed }
+        let deadline = DispatchTime.now() + timeout
         let finished = DispatchSemaphore(value: 0)
         let read = OutputBox()
         let handle = output.fileHandleForReading
@@ -58,12 +73,21 @@ enum AgentAntigravityServer {
             read.data = handle.readDataToEndOfFile()
             finished.signal()
         }
-        if finished.wait(timeout: .now() + timeout) == .timedOut {
+        func abort() -> CheckResult {
             process.terminate()
-            return nil
+            if exited.wait(timeout: .now() + 1) == .timedOut {
+                kill(process.processIdentifier, SIGKILL)
+                _ = exited.wait(timeout: .now() + 1)
+            }
+            return .failed
         }
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
+        if finished.wait(timeout: deadline) == .timedOut {
+            return abort()
+        }
+        if exited.wait(timeout: deadline) == .timedOut {
+            return abort()
+        }
+        guard process.terminationStatus == 0 else { return .failed }
         return limits(from: read.data, observed: now())
     }
 
@@ -73,12 +97,12 @@ enum AgentAntigravityServer {
     /// The groups' weekly and 5-hour buckets. A group never used, every
     /// bucket full with no renewal, is left out so its card shows only
     /// what is being spent.
-    static func limits(from data: Data, observed: Date) -> AgentLimits? {
+    static func limits(from data: Data, observed: Date) -> CheckResult {
         guard data.count <= 1 << 20,
               let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               json["status"] as? String == "SUCCESS",
               let command = json["command"] as? [String: Any], command["name"] as? String == "usage",
-              let groups = (command["data"] as? [String: Any])?["groups"] as? [[String: Any]] else { return nil }
+              let groups = (command["data"] as? [String: Any])?["groups"] as? [[String: Any]] else { return .failed }
         var windows: [AgentLimitWindow] = []
         for group in groups {
             let name = (group["name"] as? String).map(scopeName)
@@ -100,8 +124,8 @@ enum AgentAntigravityServer {
             let unused = parsed.allSatisfy { $0.usedPercent == 0 && $0.resetsAt == nil }
             if !unused { windows += parsed }
         }
-        guard !windows.isEmpty else { return nil }
-        return AgentLimits(provider: .antigravity, windows: windows, observedAt: observed, source: .account)
+        guard !windows.isEmpty else { return .empty }
+        return .reading(AgentLimits(provider: .antigravity, windows: windows, observedAt: observed, source: .account))
     }
 
     /// "Gemini Models" reads "Gemini" on a card that already says limits.

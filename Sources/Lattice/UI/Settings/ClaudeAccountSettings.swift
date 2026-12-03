@@ -274,17 +274,9 @@ struct ClaudeAccountSheet: View {
         let current = selected
         DispatchQueue.global(qos: .utility).async {
             let home = FileManager.default.homeDirectoryForCurrentUser
-            let defaultDir = home.appending(path: ".claude", directoryHint: .isDirectory).standardizedFileURL.path
             let profiles = [ClaudeAccountProfile(), ClaudeAccountProfile(directory: current)]
                 + ClaudeAccountProfile.discover(home: home)
-            var seen = Set<String>()
-            var seenPaths = Set<String>([defaultDir])
-            let found = profiles.filter { profile in
-                guard seen.insert(profile.id).inserted else { return false }
-                if profile.isDefault { return true }
-                let resolved = URL(fileURLWithPath: profile.directory).standardizedFileURL.path
-                return seenPaths.insert(resolved).inserted
-            }.map { profile in
+            let found = ClaudeAccountProfile.deduplicate(profiles, home: home).map { profile in
                 Entry(profile: profile, identity: profile.read(home: home).identity, available: profile.isAvailable(home: home))
             }
             DispatchQueue.main.async {

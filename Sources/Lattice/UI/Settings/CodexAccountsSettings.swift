@@ -60,7 +60,7 @@ struct CodexAccountsSheet: View {
             result.append(RowItem(profile: profile, isEnabled: true, isDiscovered: found.contains(Self.key(profile))))
         }
         for profile in addedProfiles where seen.insert(Self.key(profile)).inserted {
-            result.append(RowItem(profile: profile, isEnabled: false, isDiscovered: false))
+            result.append(RowItem(profile: profile, isEnabled: false, isDiscovered: found.contains(Self.key(profile))))
         }
         for profile in discovered where !hidden.contains(Self.key(profile)) && seen.insert(Self.key(profile)).inserted {
             result.append(RowItem(profile: profile, isEnabled: false, isDiscovered: true))
@@ -143,6 +143,7 @@ struct CodexAccountsSheet: View {
         .padding(24)
         .frame(width: 480)
         .onAppear {
+            order = naturalRows.map(\.id)
             service.synchronize()
             discoverLocal()
         }
@@ -292,9 +293,14 @@ struct CodexAccountsSheet: View {
             list.map { Self.key($0) == row.id ? CodexAccountProfile(id: $0.id, name: name, directory: $0.directory) : $0 }
         }
         if !row.isEnabled, row.isDiscovered {
-            // A found folder keeps its name by being remembered as added.
-            addedRaw = CodexAccountProfile.encode(addedProfiles
-                + [CodexAccountProfile(id: row.profile.id, name: name, directory: row.profile.directory)])
+            // A found folder keeps its name by being remembered as added; update
+            // in place when an added record already exists for this folder.
+            if addedProfiles.contains(where: { Self.key($0) == row.id }) {
+                addedRaw = CodexAccountProfile.encode(renamed(addedProfiles))
+            } else {
+                addedRaw = CodexAccountProfile.encode(addedProfiles
+                    + [CodexAccountProfile(id: row.profile.id, name: name, directory: row.profile.directory)])
+            }
             return
         }
         addedRaw = CodexAccountProfile.encode(renamed(addedProfiles))
@@ -339,8 +345,10 @@ struct CodexAccountsSheet: View {
             DispatchQueue.main.async {
                 discovered = found
                 discovering = false
-                // The order the sheet keeps until it closes.
-                order = naturalRows.map(\.id)
+                // Append newly found rows after the order recorded on open; never replace it.
+                for id in naturalRows.map(\.id) where !order.contains(id) {
+                    order.append(id)
+                }
             }
         }
     }

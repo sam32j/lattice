@@ -18,6 +18,7 @@ import urllib.request
 CATALOG_URL = "https://models.dev/api.json"
 PRICES_PATH = pathlib.Path(__file__).resolve().parent.parent / "Resources" / "agent-prices.json"
 VALID_ID = re.compile(r"^[a-z0-9._-]{1,64}$")
+SNAPSHOT_RE = re.compile(r"^(.+)-(\d{8}|\d{4}-\d{2}-\d{2})$")
 
 
 def fetch_catalog(url: str = CATALOG_URL) -> dict:
@@ -45,15 +46,40 @@ def normalize_entry(model_id: str, cost: dict) -> dict | None:
         "cacheRead": round(float(cache_read), 6),
     }
     cache_write = cost.get("cache_write")
-    if isinstance(cache_write, (int, float)) and 0 <= cache_write <= 1000 and cache_write != inp:
+    if isinstance(cache_write, (int, float)) and 0 <= cache_write <= 1000:
         entry["cacheWrite"] = round(float(cache_write), 6)
     return entry
+
+
+CURATED_FIELDS = ("cacheWriteLong", "longContext", "fastMultiplier", "ultrafast")
+
+
+def same_base_rates(a: dict, b: dict) -> bool:
+    return (
+        a.get("input") == b.get("input")
+        and a.get("output") == b.get("output")
+        and a.get("cacheRead") == b.get("cacheRead")
+        and a.get("cacheWrite", a.get("input")) == b.get("cacheWrite", b.get("input"))
+    )
+
+
+def snapshot_base(model_id: str, family_map: dict[str, dict]) -> dict | None:
+    match = SNAPSHOT_RE.match(model_id)
+    if not match:
+        return None
+    return family_map.get(match.group(1))
 
 
 def merge_models(existing: list[dict], incoming: list[dict], prefix: str | None,
                  exclude_ids: set[str] | None = None) -> list[dict]:
     excluded = exclude_ids or set()
     by_id: dict[str, dict] = {m["id"]: dict(m) for m in existing if m["id"] not in excluded}
+    # Drop redundant dated snapshots whose base family already has the same rates,
+    # so AgentPricing falls back to the family and keeps curated fields like cacheWriteLong.
+    for mid in list(by_id.keys()):
+        base = snapshot_base(mid, by_id)
+        if base is not None and same_base_rates(by_id[mid], base):
+            del by_id[mid]
     for entry in incoming:
         mid = entry["id"]
         if mid in excluded:
@@ -70,7 +96,17 @@ def merge_models(existing: list[dict], incoming: list[dict], prefix: str | None,
             if "cacheWrite" in entry:
                 by_id[mid]["cacheWrite"] = entry["cacheWrite"]
         else:
-            by_id[mid] = entry
+            base = snapshot_base(mid, by_id)
+            if base is not None:
+                if same_base_rates(entry, base):
+                    continue
+                merged = dict(entry)
+                for field in CURATED_FIELDS:
+                    if field in base and field not in merged:
+                        merged[field] = base[field]
+                by_id[mid] = merged
+            else:
+                by_id[mid] = entry
     return sorted(by_id.values(), key=lambda m: m["id"])
 
 

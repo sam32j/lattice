@@ -119,68 +119,172 @@ struct HubToolsMenuButton: View {
     }
 }
 
-extension LatticeHubView {
-    var header: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                HubDragArea()
-                    .frame(height: 30)
-                if let utility = launcher.activeUtility {
-                    Text(title(for: utility))
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .frame(height: 30)
+private struct HubHeaderLeadingWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct HubHeaderTrailingWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Adaptive HUD header bar: keeps the utility title centered within the
+/// symmetric inset `max(leading, trailing) + 8` when it fits, shifts to
+/// leading-aligned between the two control rows when longer, and truncates
+/// cleanly with full-title tooltip if it still overflows.
+private struct HubUtilityTitleOverlay: View {
+    let title: String
+    let leadingWidth: CGFloat
+    let trailingWidth: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let measured = leadingWidth > 0 || trailingWidth > 0
+        let symmetricInset = measured ? max(leadingWidth, trailingWidth) + 8 : 34
+        let leadingInset = leadingWidth + 8
+        let trailingInset = trailingWidth + 8
+        ZStack {
+            Group {
+                if !measured {
+                    titleLabel
                         .frame(maxWidth: .infinity, alignment: .center)
-                        // The drag area sits behind the title, which lets
-                        // its clicks through to it.
-                        .allowsHitTesting(false)
+                        .padding(.horizontal, symmetricInset)
                 } else {
-                    BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
-                        .frame(height: 30)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityHidden(true)
-                        .allowsHitTesting(false)
-                }
-                HStack(spacing: 6) {
-                    if launcher.activeUtility != nil {
-                        backButton
-                    } else if launcher.isEditing {
-                        Text(NotchQuickActionsCopy.editingTools(l10n.language))
-                            .font(.system(size: 13, weight: .semibold))
+                    ViewThatFits(in: .horizontal) {
+                        Text(title)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
-                    } else {
-                        HStack(spacing: 6) {
-                            toolsMenuButton
-                            if updateOffered {
-                                updateButton
-                            }
-                        }
-                    }
-                    Spacer()
-                    if launcher.activeUtility != nil {
-                        if launcher.activeUtility == .system {
-                            activityMonitorButton
-                        }
-                        if launcher.activeUtility == .aiUsage {
-                            NotchAgentPeriodMenu(surface: .hud)
-                        }
-                        if launcher.activeUtility == .wallpaper {
-                            WallpaperSourceMenu(surface: .hud)
-                        }
-                        if launcher.activeUtility == .recentCaptures {
-                            floatingClearCapturesButton
-                        }
-                        pinButton
-                        closeButton
-                    } else if launcher.isEditing {
-                        doneEditingButton
-                    } else {
-                        pinButton
-                        closeButton
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.horizontal, symmetricInset)
+                        titleLabel
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, leadingInset)
+                            .padding(.trailing, trailingInset)
                     }
                 }
             }
+            .id(title)
+            .transition(.opacity)
+            .contentTransition(.opacity)
+        }
+        .frame(height: 30)
+        .animation(reduceMotion ? .easeInOut(duration: 0.14) : .easeInOut(duration: 0.22), value: title)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: leadingWidth)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: trailingWidth)
+        .accessibilityLabel(title)
+        // The drag area sits behind the title, which lets its clicks through to it.
+        .allowsHitTesting(false)
+    }
+
+    private var titleLabel: some View {
+        Text(title)
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.9)
+    }
+}
+
+private struct HubMeasuredHeaderBar<Leading: View, Trailing: View>: View {
+    let utilityTitle: String?
+    let colorScheme: ColorScheme
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @State private var leadingWidth: CGFloat = 0
+    @State private var trailingWidth: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            if let utilityTitle, !utilityTitle.isEmpty {
+                HubDragArea()
+                    .frame(height: 30)
+                    .help(utilityTitle)
+            } else {
+                HubDragArea()
+                    .frame(height: 30)
+            }
+            if let utilityTitle {
+                HubUtilityTitleOverlay(title: utilityTitle,
+                                       leadingWidth: leadingWidth,
+                                       trailingWidth: trailingWidth)
+            } else {
+                BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
+                    .frame(height: 30)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            HStack(spacing: 6) {
+                leading()
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: HubHeaderLeadingWidthKey.self, value: proxy.size.width)
+                    })
+                Spacer(minLength: 0)
+                trailing()
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: HubHeaderTrailingWidthKey.self, value: proxy.size.width)
+                    })
+            }
+        }
+        .onPreferenceChange(HubHeaderLeadingWidthKey.self) { leadingWidth = $0 }
+        .onPreferenceChange(HubHeaderTrailingWidthKey.self) { trailingWidth = $0 }
+    }
+}
+
+extension LatticeHubView {
+    var header: some View {
+        VStack(spacing: 6) {
+            HubMeasuredHeaderBar(
+                utilityTitle: launcher.activeUtility.map { title(for: $0) },
+                colorScheme: colorScheme,
+                leading: {
+                    Group {
+                        if launcher.activeUtility != nil {
+                            backButton
+                        } else if launcher.isEditing {
+                            Text(NotchQuickActionsCopy.editingTools(l10n.language))
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                        } else {
+                            HStack(spacing: 6) {
+                                toolsMenuButton
+                                if updateOffered {
+                                    updateButton
+                                }
+                            }
+                        }
+                    }
+                },
+                trailing: {
+                    HStack(spacing: 6) {
+                        if launcher.activeUtility != nil {
+                            if launcher.activeUtility == .system {
+                                activityMonitorButton
+                            }
+                            if launcher.activeUtility == .aiUsage {
+                                NotchAgentPeriodMenu(surface: .hud)
+                            }
+                            if launcher.activeUtility == .wallpaper {
+                                WallpaperSourceMenu(surface: .hud)
+                            }
+                            if launcher.activeUtility == .recentCaptures {
+                                floatingClearCapturesButton
+                            }
+                            pinButton
+                            closeButton
+                        } else if launcher.isEditing {
+                            doneEditingButton
+                        } else {
+                            pinButton
+                            closeButton
+                        }
+                    }
+                }
+            )
             // The App Manager's tabs belong to the header, so scrolling the
             // page below never takes them away.
             if launcher.activeUtility == .appManager {

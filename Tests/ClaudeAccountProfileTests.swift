@@ -76,6 +76,12 @@ enum ClaudeAccountProfileTests {
         suite.expect(tiles.first?.accountID == "work" && tiles.last?.accountID == nil
                         && NotchAgentSupport.height(of: tiles) == NotchAgentSupport.accountCardHeight,
                      "a selected Claude account has room for its identity, refresh and failure state")
+        let dedupeHome = URL(fileURLWithPath: "/tmp/claude-dedupe-home", isDirectory: true)
+        let explicitDefault = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude").path)
+        let duplicateExplicit = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude/").path)
+        let deduped = ClaudeAccountProfile.deduplicate([ClaudeAccountProfile(), explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(deduped.count == 2 && deduped[0].isDefault && deduped[1] == explicitDefault,
+                     "deduplicating by account file keeps both default (~/.claude.json) and explicit (~/.claude/.claude.json) profiles while collapsing aliases")
     }
 
     private static func saveAccount(_ name: String, to url: URL) throws {

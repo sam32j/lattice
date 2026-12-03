@@ -110,6 +110,19 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
             .filter { $0.isAvailable(home: home) }
     }
 
+    /// Deduplicates candidate profiles by profile ID and resolved account file
+    /// (`profileURL(home:)`) so an explicit `~/.claude` profile using
+    /// `~/.claude/.claude.json` stays distinct from the default `~/.claude.json`.
+    static func deduplicate(_ profiles: [Self], home: URL) -> [Self] {
+        var seenIDs = Set<String>()
+        var seenFiles = Set<String>()
+        return profiles.filter { profile in
+            guard seenIDs.insert(profile.id).inserted else { return false }
+            let file = profile.profileURL(home: home).resolvingSymlinksInPath().standardizedFileURL.path
+            return seenFiles.insert(file).inserted
+        }
+    }
+
     private static func text(_ value: Any?) -> String? {
         guard let value = value as? String else { return nil }
         let clean = value.components(separatedBy: .controlCharacters).joined().trimmingCharacters(in: .whitespacesAndNewlines)

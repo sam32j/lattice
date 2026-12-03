@@ -10,26 +10,36 @@ import SwiftUI
 /// mouse-down and an AppKit view inside SwiftUI never receives it, so this
 /// is a SwiftUI gesture that moves the window itself, as the Hub's header is.
 struct SettingsTitleDragArea: View {
+    private struct DragStart {
+        let mouse: NSPoint
+        let origin: NSPoint
+    }
+
     @State private var window = WindowReference()
-    @State private var start: (mouse: NSPoint, origin: NSPoint)?
+    @GestureState private var start: DragStart?
 
     var body: some View {
         Color.clear
             .contentShape(Rectangle())
             .background(WindowReader(reference: window))
+            .modifier(TitleDragWindowActivation())
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { _ in
+                    .updating($start) { _, state, _ in
                         guard let window = window.value else { return }
                         // The screen position: the window moves under the
                         // gesture's own frame.
                         let mouse = NSEvent.mouseLocation
-                        if start == nil { start = (mouse, window.frame.origin) }
-                        guard let start else { return }
-                        window.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x,
-                                                      y: start.origin.y + mouse.y - start.mouse.y))
+                        let origin: DragStart
+                        if let existing = state {
+                            origin = existing
+                        } else {
+                            origin = DragStart(mouse: mouse, origin: window.frame.origin)
+                            state = origin
+                        }
+                        window.setFrameOrigin(NSPoint(x: origin.origin.x + mouse.x - origin.mouse.x,
+                                                      y: origin.origin.y + mouse.y - origin.mouse.y))
                     }
-                    .onEnded { _ in start = nil }
             )
             .simultaneousGesture(TapGesture(count: 2).onEnded {
                 guard let window = window.value else { return }
@@ -40,6 +50,16 @@ struct SettingsTitleDragArea: View {
                 }
             })
             .accessibilityHidden(true)
+    }
+
+    private struct TitleDragWindowActivation: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(macOS 15.0, *) {
+                content.allowsWindowActivationEvents(true)
+            } else {
+                content
+            }
+        }
     }
 
     final class WindowReference {
