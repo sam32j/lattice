@@ -19,7 +19,14 @@ import sys
 from collections import defaultdict, deque
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SETTINGS_DIR = ROOT / "Sources/Lattice/UI/Settings"
+UI_DIR = ROOT / "Sources/Lattice/UI"
+SETTINGS_DIR = UI_DIR / "Settings"
+SCAN_DIRS = [
+    SETTINGS_DIR,
+    UI_DIR / "Media",
+    UI_DIR / "Cleaner",
+    UI_DIR / "KillProcess",
+]
 DETAIL_FILE = SETTINGS_DIR / "SettingsView+Detail.swift"
 OUTPUT_FILE = SETTINGS_DIR / "SettingsSearchCatalog.generated.swift"
 
@@ -282,15 +289,27 @@ def resolve_file_pages(
                 queue.append(nxt)
 
     file_page: dict[pathlib.Path, str] = {}
+    # 1. Root views defined directly in a file win first.
     for name, (path, _, _) in structs.items():
-        if name in struct_page and path not in file_page:
-            file_page[path] = struct_page[name]
+        if name in roots and path not in file_page:
+            file_page[path] = roots[name]
+    # 2. Extensions of a known root/page view (e.g. RadialMenuSettings+Triggers.swift)
+    #    win over secondary helper structs in the same file.
     for path, names in ext_owners.items():
         if path not in file_page:
             for name in sorted(names):
-                if name in struct_page:
-                    file_page[path] = struct_page[name]
+                if name in roots:
+                    file_page[path] = roots[name]
                     break
+            if path not in file_page:
+                for name in sorted(names):
+                    if name in struct_page:
+                        file_page[path] = struct_page[name]
+                        break
+    # 3. Any remaining child view structs.
+    for name, (path, _, _) in structs.items():
+        if name in struct_page and path not in file_page:
+            file_page[path] = struct_page[name]
     return file_page
 
 
@@ -313,12 +332,15 @@ def normalize_expr(expr: str) -> str:
 def main() -> int:
     raw_files: dict[pathlib.Path, str] = {}
     clean_files: dict[pathlib.Path, str] = {}
-    for path in sorted(SETTINGS_DIR.glob("*.swift")):
-        if path == OUTPUT_FILE or path.name == "SettingsSearchAnnotation.swift":
+    for scan_dir in SCAN_DIRS:
+        if not scan_dir.exists():
             continue
-        raw = path.read_text()
-        raw_files[path] = raw
-        clean_files[path] = strip_comments_and_strings_for_structure(raw)
+        for path in sorted(scan_dir.glob("*.swift")):
+            if path == OUTPUT_FILE or path.name == "SettingsSearchAnnotation.swift":
+                continue
+            raw = path.read_text()
+            raw_files[path] = raw
+            clean_files[path] = strip_comments_and_strings_for_structure(raw)
 
     roots = parse_detail_roots()
     structs = find_view_structs(clean_files)
@@ -348,6 +370,7 @@ def main() -> int:
             anchor: str | None = None
             feature: str | None = None
             shown_when: str | None = None
+            shown_if: str | None = None
             aliases_expr: str | None = None
             for arg in args[1:]:
                 if arg.startswith("page:"):
@@ -358,6 +381,8 @@ def main() -> int:
                     feature = arg.split(":", 1)[1].strip()
                 elif arg.startswith("shownWhen:"):
                     shown_when = arg.split(":", 1)[1].strip()
+                elif arg.startswith("shownIf:"):
+                    shown_if = arg.split(":", 1)[1].strip()
                 elif arg.startswith("aliases:"):
                     aliases_expr = arg.split(":", 1)[1].strip()
 
@@ -376,6 +401,13 @@ def main() -> int:
                 )
                 continue
 
+            if (not anchor or anchor == "nil") and not explicit_page:
+                errors.append(
+                    f"{path.name}: .settingsSearchable({title_expr}) has no `anchor:` and no explicit subpage `page:`; "
+                    "add a mounted SettingsSectionAnchor so search scrolls and highlights reliably"
+                )
+                continue
+
             if target_page.startswith(".notchWidget("):
                 group_page = ".notch"
             else:
@@ -388,6 +420,7 @@ def main() -> int:
                     "anchor": anchor if anchor and anchor != "nil" else None,
                     "feature": feature if feature and feature != "nil" else None,
                     "shown_when": shown_when if shown_when and shown_when != "nil" else None,
+                    "shown_if": shown_if if shown_if and shown_if != "nil" else None,
                     "aliases": aliases_expr,
                     "source": path.name,
                 }
@@ -406,6 +439,160 @@ def main() -> int:
             group_page = SUBPAGE_GROUP_PARENT.get(owner_page, owner_page)
             aliases_by_group[group_page].append(normalize_expr(arg_str.strip()))
 
+    # Regression guard: ensure titled SettingsCard / DataSettingsSection blocks
+    # in primary Settings views are tagged (directly, via inner tags, or via
+    # their helper var/func/struct call site), unless explicitly opted out with
+    # `// settings-search-ignore`.
+    card_guard_skip_files = {
+        "SettingsCard.swift",
+        "DataPermissionsStyle.swift",
+        "DedicatedUtilitySettings.swift",
+        "RadialItemEditor.swift",
+        "AppInstallerTab.swift",
+        "AppUninstallerTab.swift",
+        "HomebrewTab.swift",
+        "NotchMascotSettings.swift",
+        "NotchSettingsContentNavigation.swift",
+        "NotchSettingsModuleOptions.swift",
+        "ScreenshotSettingsActivation.swift",
+        "ScreenRecorderSettingsActivation.swift",
+        "WindowSnappingControls.swift",
+    }
+    all_clean_concat = "\n".join(clean_files.values())
+    tagged_symbols: set[str] = set()
+    for m_tag in re.finditer(r"\.settingsSearchable\s*\(", all_clean_concat):
+        # Walk backwards across chained modifiers (e.g. `.settingsSectionAnchor(...)`)
+        # and balanced parens/braces to find the root view symbol being tagged.
+        idx = m_tag.start()
+        depth_p = depth_b = 0
+        while idx > 0:
+            idx -= 1
+            ch = all_clean_concat[idx]
+            if ch == ")":
+                depth_p += 1
+            elif ch == "(":
+                if depth_p > 0:
+                    depth_p -= 1
+                else:
+                    break
+            elif ch == "}":
+                depth_b += 1
+            elif ch == "{":
+                if depth_b > 0:
+                    depth_b -= 1
+                else:
+                    break
+            elif depth_p == 0 and depth_b == 0 and ch == "\n":
+                # Stop at a line that does not start with a dot modifier or continuation
+                rest = all_clean_concat[idx + 1 : m_tag.start()].lstrip()
+                if rest and not rest.startswith("."):
+                    sym = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", rest)
+                    if sym:
+                        tagged_symbols.add(sym.group(1))
+                    break
+
+    card_pattern = re.compile(r"\b(SettingsCard|DataSettingsSection)\s*\(")
+    for path, clean in clean_files.items():
+        if path.name in card_guard_skip_files or path not in file_pages:
+            continue
+        raw = raw_files[path]
+        for cm in card_pattern.finditer(clean):
+            pos = cm.start()
+            arg_str, close_p = extract_balanced_parens(raw, cm.end() - 1)
+            args = split_top_level_args(arg_str)
+            title_arg = next((a for a in args if a.startswith("title:")), None)
+            if not title_arg or "permissionRequired" in title_arg:
+                continue
+            # Check opt-out comment immediately preceding the card
+            prev_nl = raw.rfind("\n", 0, max(0, pos - 1))
+            prev_prev_nl = raw.rfind("\n", 0, max(0, prev_nl))
+            if "settings-search-ignore" in raw[max(0, prev_prev_nl) : pos]:
+                continue
+            # Find enclosing var/func and struct names to check call-site tagging
+            prefix = clean[:pos]
+            enclosing_names: set[str] = set()
+            last_member = None
+            for em in re.finditer(r"\b(?:var|func)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\bsome\s+View\b", prefix):
+                last_member = em.group(1)
+            if last_member:
+                enclosing_names.add(last_member)
+            last_struct = None
+            for sm in re.finditer(r"\bstruct\s+([A-Z][A-Za-z0-9_]*)\b", prefix):
+                last_struct = sm.group(1)
+            if last_struct:
+                enclosing_names.add(last_struct)
+            if enclosing_names & tagged_symbols:
+                continue
+            # Find end of card trailing closures and check direct/inner tags
+            idx = close_p + 1
+            n = len(clean)
+            last_close = close_p
+            while True:
+                j = idx
+                while j < n and clean[j] in " \t\r\n":
+                    j += 1
+                if j < n and clean[j] == "{":
+                    depth = 0
+                    k = j
+                    in_s = False
+                    while k < n:
+                        c = clean[k]
+                        if in_s:
+                            if c == "\\" and k + 1 < n:
+                                k += 2
+                                continue
+                            if c == '"':
+                                in_s = False
+                        elif c == '"':
+                            in_s = True
+                        elif c == "{":
+                            depth += 1
+                        elif c == "}":
+                            depth -= 1
+                            if depth == 0:
+                                last_close = k
+                                idx = k + 1
+                                break
+                        k += 1
+                    continue
+                lbl = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\{", clean[j:])
+                if lbl:
+                    j = j + lbl.end() - 1
+                    depth = 0
+                    k = j
+                    in_s = False
+                    while k < n:
+                        c = clean[k]
+                        if in_s:
+                            if c == "\\" and k + 1 < n:
+                                k += 2
+                                continue
+                            if c == '"':
+                                in_s = False
+                        elif c == '"':
+                            in_s = True
+                        elif c == "{":
+                            depth += 1
+                        elif c == "}":
+                            depth -= 1
+                            if depth == 0:
+                                last_close = k
+                                idx = k + 1
+                                break
+                        k += 1
+                    continue
+                break
+            # Check inner body and trailing modifier chain (up to next newline with blank/sibling)
+            window_end = min(n, last_close + 400)
+            snippet = clean[pos:window_end]
+            if ".settingsSearchable(" in snippet:
+                continue
+            line_no = clean.count("\n", 0, pos) + 1
+            errors.append(
+                f"{path.name}:{line_no}: untagged {cm.group(1)}({title_arg.strip()}); "
+                "add .settingsSearchable(...) with a mounted anchor or `// settings-search-ignore`"
+            )
+
     if errors:
         for err in errors:
             print(f"error: {err}", file=sys.stderr)
@@ -422,6 +609,7 @@ def main() -> int:
         "    let destination: FeatureSettingsDestination",
         "    let feature: AppFeature?",
         "    let shownWhen: String?",
+        "    let shownIf: SettingsSearchCondition?",
         "    let aliases: [String]",
         "}",
         "",
@@ -442,10 +630,11 @@ def main() -> int:
             )
             feature = entry["feature"] or "nil"
             shown_when = entry["shown_when"] or "nil"
+            shown_if = entry["shown_if"] or "nil"
             aliases = entry["aliases"] or "[]"
             lines.append(
                 f"                SettingsSearchEntry(title: {entry['title']}, "
-                f"destination: {dest}, feature: {feature}, shownWhen: {shown_when}, aliases: {aliases}),"
+                f"destination: {dest}, feature: {feature}, shownWhen: {shown_when}, shownIf: {shown_if}, aliases: {aliases}),"
             )
         lines.append("            ]")
 
