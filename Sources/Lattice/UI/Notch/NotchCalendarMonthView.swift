@@ -3,84 +3,135 @@
 
 import SwiftUI
 
-/// The month beside the agenda of a tall island. Its title, the arrows and
-/// Today are in the island's top row.
-struct NotchCalendarMonthView: View {
-    let month: Date
-    let selectedDay: Date?
-    let now: Date
-    let events: [NotchCalendarEvent]
-    let text: NotchCalendarStrings
-    let select: (Date) -> Void
-    @Environment(\.locale) private var locale
-    @AppStorage(DefaultsKey.notchCalendarWeekNumbers) private var weekNumbers = false
-    private let accent = Color(red: 1, green: 0.36, blue: 0.39)
-    private var columns: [GridItem] { NotchCalendarWeekNumber.columns(numbered: weekNumbers) }
+/// Today's red and the selection's white, shared by the strip and the grid.
+private enum NotchCalendarDayStyle {
+    static let today = Color(red: 1, green: 0.353, blue: 0.373)
 
-    var body: some View {
-        LazyVGrid(columns: columns, spacing: 4) {
-            if weekNumbers { Color.clear.frame(height: 18).accessibilityHidden(true) }
-            ForEach(0..<7, id: \.self) { column in
-                let index = (Calendar.current.firstWeekday - 1 + column) % 7
-                Text(weekdaySymbols[index])
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .frame(maxWidth: .infinity).frame(height: 18)
-                    .accessibilityHidden(true)
-            }
-            ForEach(NotchCalendarSupport.monthDays(containing: month), id: \.self) { date in
-                if weekNumbers, NotchCalendarSupport.startsWeek(date) {
-                    NotchCalendarWeekNumber(date: date, text: text, digit: 24, spacing: 2, height: 30)
-                }
-                dayButton(date)
-            }
-        }
-        .foregroundStyle(.white)
-    }
-
-    private var weekdaySymbols: [String] {
-        var calendar = Calendar.current
-        calendar.locale = locale
-        return calendar.veryShortStandaloneWeekdaySymbols
-    }
-
-    private func dayButton(_ date: Date) -> some View {
-        let calendar = Calendar.current
-        let isToday = calendar.isDate(date, inSameDayAs: now)
-        let selected = selectedDay.map { calendar.isDate(date, inSameDayAs: $0) } ?? false
-        let inMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
-        let dayEvents = NotchCalendarSupport.events(events, on: date)
-        let colors = dayEvents.reduce(into: [NotchCalendarColor]()) { result, event in
+    static func dots(_ events: [NotchCalendarEvent]) -> [NotchCalendarColor] {
+        events.reduce(into: [NotchCalendarColor]()) { result, event in
             if result.count < 3 && !result.contains(event.color) { result.append(event.color) }
         }
-        return Button { select(date) } label: {
-            VStack(spacing: 2) {
-                // The number alone: a formatted day carries the language's suffix,
-                // as 28日 or 28일, which the circle cuts off.
-                Text(calendar.component(.day, from: date), format: .number)
-                    .font(.system(size: 11, weight: isToday || selected ? .bold : .medium))
-                    .foregroundStyle(selected && !isToday ? .black : .white.opacity(isToday || inMonth ? 1 : 0.4))
-                    .frame(width: 24, height: 24)
-                    .background(isToday ? accent : selected ? .white : .clear, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(.white.opacity(selected && isToday ? 0.8 : 0), lineWidth: 1.5)
-                    }
-                HStack(spacing: 2) {
-                    ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                        Circle().fill(color.color).frame(width: 3, height: 3)
-                    }
-                }
-                .frame(height: 3)
+    }
+
+    /// The day's own colors, at most three, under its number.
+    static func dotRow(_ colors: [NotchCalendarColor], size: CGFloat) -> some View {
+        HStack(spacing: 3) {
+            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+                Circle().fill(color.color).frame(width: size, height: size)
             }
-            .frame(maxWidth: .infinity).frame(height: 30)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(NotchButtonStyle(cornerRadius: 8, lifts: false))
-        .help(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(locale)))
-        .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
-        .accessibilityValue([isToday ? text.today : "", dayEvents.isEmpty ? "" : text.hasEvents]
-            .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .frame(height: size)
+        .accessibilityHidden(true)
+    }
+
+    static func numberColor(isToday: Bool, selected: Bool, dimmed: Bool) -> Color {
+        if selected { return isToday ? .white : .black }
+        if isToday { return today }
+        return .white.opacity(dimmed ? 0.35 : 1)
+    }
+
+    /// One size for a day's number in the strip and the grid, so opening
+    /// the month changes nothing but the layout.
+    static let digitSize: CGFloat = 13
+
+    static func fill(isToday: Bool, selected: Bool) -> Color {
+        selected ? (isToday ? today : Color(white: 0.95)) : .clear
+    }
+
+    /// The chosen day's circle. Choosing another day fades it out where it
+    /// was and grows it in at the new day, so it never crosses other numbers.
+    @ViewBuilder
+    static func selection(isToday: Bool, chosen: Bool) -> some View {
+        if chosen {
+            Circle().fill(fill(isToday: isToday, selected: true))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+        }
+    }
+}
+
+/// The pages around the one in view, laid along the row by their number:
+/// a week or a month counted from a fixed start. A slide animates where
+/// they rest, so pages keep their identity as they pass and a slide
+/// overtaken by another carries on from where the pages are. A swipe moves
+/// the position under the pointer. Only the pages in sight are built.
+struct NotchCalendarPager<Page: View>: View, Animatable {
+    /// The page number at rest in the middle, fractional while sliding.
+    var position: Double
+    /// The margin each page keeps at its sides, where a page on the move
+    /// fades out rather than meeting a hard edge.
+    var inset: CGFloat = 0
+    /// A page by its number.
+    @ViewBuilder let page: (Int) -> Page
+
+    var animatableData: Double {
+        get { position }
+        set { position = newValue }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = max(1, proxy.size.width)
+            let lower = Int(position.rounded(.down)) - 1
+            let upper = Int(position.rounded(.up)) + 1
+            ZStack(alignment: .topLeading) {
+                ForEach(lower...upper, id: \.self) { number in
+                    let distance = Double(number) - position
+                    page(number)
+                        .padding(.horizontal, inset)
+                        .frame(width: width, height: proxy.size.height)
+                        .offset(x: CGFloat(distance) * width)
+                        .allowsHitTesting(abs(distance) < 0.5)
+                        .accessibilityHidden(abs(distance) >= 0.5)
+                }
+            }
+            .frame(width: width, height: proxy.size.height, alignment: .topLeading)
+        }
+    }
+}
+
+/// The pager's sides fade over its inset, fixed to the row while the pages
+/// move under them.
+struct NotchCalendarPagerEdges: ViewModifier {
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { proxy in
+                let fade = min(0.5, inset / max(1, proxy.size.width))
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0), .init(color: .black, location: fade),
+                    .init(color: .black, location: 1 - fade), .init(color: .clear, location: 1)
+                ], startPoint: .leading, endPoint: .trailing)
+            }
+        }
+        .clipped()
+    }
+}
+
+/// The month grid unrolling from its top edge: it stays where it is and is
+/// uncovered from the seam down behind a soft edge, so nothing in it moves
+/// and no row is cut by a hard line on the way.
+struct NotchCalendarReveal: ViewModifier, Animatable {
+    var shown: Double
+    /// How tall the soft edge is.
+    var feather: CGFloat = 22
+    var animatableData: Double {
+        get { shown }
+        set { shown = newValue }
+    }
+    func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { proxy in
+                let height = max(1, proxy.size.height)
+                let edge = CGFloat(shown) * (height + feather)
+                let solid = min(1, max(0, (edge - feather) / height))
+                let clear = min(1, max(solid, edge / height))
+                LinearGradient(stops: [
+                    .init(color: .black, location: 0), .init(color: .black, location: solid),
+                    .init(color: .clear, location: clear), .init(color: .clear, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            }
+        }
     }
 }
 
