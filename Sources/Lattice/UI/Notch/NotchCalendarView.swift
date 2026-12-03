@@ -4,58 +4,76 @@
 import SwiftUI
 import EventKit
 
+/// The month's row with its arrows and Today, the week as a strip of days,
+/// and the chosen day's agenda below. The month title opens the month grid
+/// in the strip's place; a swipe or the arrow keys move through the days.
 struct NotchCalendarView: View {
     let size: CGSize
     @Environment(\.notchSettingsPreview) private var preview
+    @Environment(\.notchBand) private var band
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var calendar = NotchCalendarService.shared
     @ObservedObject private var permissions = Permissions.shared
     @AppStorage(DefaultsKey.notchCalendarCountdown) private var countdownForEvery = false
-    @Environment(\.notchBand) private var band
-    /// The day the month grid or the week strip is built around.
-    @State private var focus = Date()
-    @State private var selectedDay: Date?
-    /// The strip's month grid, in place of the strip and the cards.
+    /// The day the agenda shows. The strip, the grid and the events read
+    /// are built around it.
+    @State private var selected = Calendar.current.startOfDay(for: Date())
+    /// Today as of the last minute the page saw, so a selection left on
+    /// today follows it past midnight.
+    @State private var today = Calendar.current.startOfDay(for: Date())
     @State private var showingMonth = false
+    /// The month the grid is showing, browsed apart from the chosen day,
+    /// which stays chosen until a day is picked; nil is the chosen day's
+    /// month. Closing the grid goes back to the chosen day.
+    @State private var browsedMonth: Date?
+    @State private var pageWidth: CGFloat = 0
+    /// Where the pages rest, as a week or month number (see `pageNumber`),
+    /// once a swipe or a slide has moved them; nil rests them on the chosen
+    /// day's page. Every change to it is sprung: a swipe's few large steps
+    /// are smoothed into motion, and a slide that catches another, or a
+    /// swipe that catches a slide, carries on at the speed the pages have.
+    @State private var pagePosition: Double?
+    /// Where the swipe under way took the pages from.
+    @State private var grabbed: Double?
+    /// Reading a browsed month waits for the browsing to rest.
+    @State private var monthRead: Task<Void, Never>?
+    /// How far the grid is uncovered, and how far faded in; it unrolls
+    /// opening and fades closing.
+    @State private var gridReveal: Double = 0
+    @State private var gridOpacity: Double = 0
+    /// The agenda is held back while the strip comes back from the grid.
+    @State private var agendaShown = true
+    @State private var agendaReveal: UUID?
+    /// The view change's curve.
+    private static let slideCurve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.25, y: 0.8),
+                                                     endControlPoint: UnitPoint(x: 0.3, y: 1))
+    /// A drag moved the pages, so the click that ends it chooses no day.
+    @State private var dragged = false
+    /// Slides are coming faster than the title's blur can finish: the title
+    /// changes at once so every month passing stays legible.
+    @State private var titleQuick = false
+    @State private var lastSlide = Date.distantPast
     private var text: NotchCalendarStrings { FeatureStrings.notchCalendar(l10n.language) }
-    /// A month grid needs six rows beside an agenda; anything shorter shows
-    /// the week as a strip above a vertical agenda.
-    private var showsMonth: Bool { size.height >= 300 && size.width >= 420 }
+    private var page: NotchCalendarPageStrings { FeatureStrings.notchCalendarPage(l10n.language) }
+    private var locale: Locale { l10n.language.formattingLocale() }
 
     var body: some View {
         Group {
             if permissions.calendarAccess == .fullAccess {
                 TimelineView(.everyMinute) { context in
-                    Group {
-                        if showsMonth {
-                            HStack(alignment: .top, spacing: 16) {
-                                ScrollView { monthView(now: context.date) }
-                                    .scrollIndicators(.automatic)
-                                    .frame(width: 196)
-                                Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 12) {
-                                    agendaHeader
-                                    agenda(now: context.date)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
-                        } else if showingMonth {
-                            monthGrid(now: context.date)
-                        } else {
-                            VStack(spacing: NotchLayout.rowSpacing) {
-                                weekStrip(now: context.date)
-                                agenda(now: context.date)
-                            }
+                    content(now: context.date)
+                        .onChange(of: Calendar.current.startOfDay(for: context.date), initial: true) { _, day in
+                            guard day != today else { return }
+                            if selected == today { place(day) }
+                            today = day
                         }
-                    }
-                    .onChange(of: Calendar.current.startOfDay(for: context.date)) { _, _ in
-                        if selectedDay == nil { focus = context.date }
-                    }
                 }
-                // The month's name and the way through it head the page from
-                // the island's top row, the same in all three layouts.
-                .notchBand { monthTitle } trailing: { navigation }
+                .notchBand(trailing: {
+                    if rowOpensCalendar {
+                        calendarAppButton
+                    }
+                })
             } else {
                 permissionCard
             }
@@ -63,17 +81,39 @@ struct NotchCalendarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Day and month names follow the app's language; the order of the
         // date and the 12/24-hour clock follow the user's region.
-        .environment(\.locale, l10n.language.formattingLocale())
-        .onAppear { if ownsMonth { calendar.showMonth(focus) } }
-        .onChange(of: focus) { previous, date in
+        .environment(\.locale, locale)
+        .onAppear { if ownsMonth { calendar.showMonth(selected) } }
+        .onChange(of: selected) { previous, date in
             // A month read already covers every week of that month, so
             // moving the strip within it keeps the loaded events.
-            if !Calendar.current.isDate(previous, equalTo: date, toGranularity: .month) { calendar.showMonth(date) }
+            guard !Calendar.current.isDate(previous, equalTo: date, toGranularity: .month) else { return }
+            // Picked in a browsed month, the day is that month's.
+            if let browsedMonth, !Calendar.current.isDate(browsedMonth, equalTo: date, toGranularity: .month) {
+                calendar.showMonth(browsedMonth, keeping: date)
+            } else {
+                calendar.showMonth(date)
+            }
+        }
+        .onChange(of: browsedMonth) { _, month in
+            guard ownsMonth else { return }
+            // Months flicked through quickly are not each read: the read
+            // waits until the browsing rests, so the slides stay smooth.
+            monthRead?.cancel()
+            let chosen = selected
+            monthRead = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(month == nil ? 0 : 220))
+                guard !Task.isCancelled else { return }
+                if let month, !Calendar.current.isDate(month, equalTo: chosen, toGranularity: .month) {
+                    calendar.showMonth(month, keeping: chosen)
+                } else {
+                    calendar.showMonth(chosen)
+                }
+            }
         }
         // Escape returns from the month grid to the strip before the island closes.
-        .onChange(of: showingMonth && !showsMonth) { _, showing in
+        .onChange(of: showingMonth) { _, showing in
             guard !preview else { return }
-            NotchService.shared.setPageLayer(.calendar, close: showing ? { showingMonth = false } : nil)
+            NotchService.shared.setPageLayer(.calendar, close: showing ? { closeMonth() } : nil)
         }
         .onDisappear {
             if ownsMonth { calendar.showMonth(nil) }
@@ -87,193 +127,323 @@ struct NotchCalendarView: View {
         !preview || !(NotchService.shared.expanded && NotchService.shared.selected == .calendar)
     }
 
-    private func monthView(now: Date) -> some View {
-        NotchCalendarMonthView(month: focus, selectedDay: selectedDay, now: now,
-                               events: calendar.events, text: text, select: select)
-    }
+    /// The grid keeps the agenda below it where the island leaves room for
+    /// both; a shorter island shows the grid alone, and choosing a day
+    /// returns to the strip with that day's agenda.
+    private var monthGridHeight: CGFloat { NotchLayout.calendarMonthGridHeight(page: size.height) }
+    private var monthShowsAgenda: Bool { NotchLayout.calendarMonthShowsAgenda(gridHeight: monthGridHeight) }
 
-    private func weekStrip(now: Date) -> some View {
-        NotchCalendarWeekStrip(focus: focus, selectedDay: selectedDay, now: now,
-                               events: calendar.events, text: text, select: select) {
-            selectedDay = nil
-            focus = now
-        }
-    }
-
-    /// Picking a day lands back on the strip with that day.
-    private func monthGrid(now: Date) -> some View {
-        NotchCalendarMonthGrid(month: focus, selectedDay: selectedDay, now: now, height: size.height,
-                               events: calendar.events, text: text) { date in
-            select(date)
-            showingMonth = false
-        }
-    }
-
-    /// The month the page shows, named in the language's own words: in full
-    /// where the row has room, abbreviated where the camera leaves less. Over
-    /// the week strip it opens the month grid, and over that grid it closes it.
-    private var monthTitle: some View {
-        let title = ViewThatFits(in: .horizontal) {
-            Text(focus, format: .dateTime.month(.wide).year())
-            Text(focus, format: .dateTime.month(.abbreviated).year())
-        }
-        .font(.system(size: 13, weight: .semibold))
-        .lineLimit(1)
-        // The row is drawn by the island, outside this page's own locale.
-        .environment(\.locale, l10n.language.formattingLocale())
-        return Group {
-            if showsMonth {
-                title.accessibilityAddTraits(.isHeader)
-            } else {
-                Button { showingMonth.toggle() } label: {
-                    title
-                        .padding(.horizontal, 7)
-                        .frame(height: 28)
-                        .background(.white.opacity(showingMonth ? 0.12 : 0),
-                                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                }
-                .buttonStyle(NotchButtonStyle(cornerRadius: 9))
-                .help(text.month)
-                .accessibilityHint(text.month)
-                .accessibilityAddTraits(showingMonth ? .isSelected : [])
-            }
-        }
-    }
-
-    /// Calendar itself follows the arrows where the row has room for four
-    /// buttons, the last one apart; the island's own update or pin give way
-    /// to it. Elsewhere an empty agenda offers it, and every appointment card
-    /// opens it as well.
-    private var rowOpensCalendar: Bool { !band.besideCamera || band.side >= 28 * 4 + 6 }
-
-    /// The arrows step by week over the strip and by month over a grid,
-    /// around the way back to today, as Calendar's own toolbar does.
-    private var navigation: some View {
-        let byWeek = !showsMonth && !showingMonth
-        return HStack(spacing: 6) {
-            HStack(spacing: 0) {
-                NotchIconButton(symbol: "chevron.left", title: byWeek ? text.previousWeek : text.previousMonth) {
-                    byWeek ? moveWeek(-1) : moveMonth(-1)
-                }
-                NotchIconButton(symbol: "circle.circle", title: text.today) {
-                    today(now: Date())
-                    showingMonth = false
-                }
-                NotchIconButton(symbol: "chevron.right", title: byWeek ? text.nextWeek : text.nextMonth) {
-                    byWeek ? moveWeek(1) : moveMonth(1)
-                }
-            }
-            if rowOpensCalendar {
-                NotchIconButton(symbol: "arrow.up.forward.app", title: text.openCalendar) { openCalendar() }
-            }
-        }
-    }
-
-    private func moveWeek(_ offset: Int) {
-        guard let date = Calendar.current.date(byAdding: .day, value: offset * 7, to: focus) else { return }
-        selectedDay = Calendar.current.startOfDay(for: date)
-        focus = date
-    }
-
-    private func moveMonth(_ offset: Int) {
-        guard let start = Calendar.current.dateInterval(of: .month, for: focus)?.start,
-              let date = Calendar.current.date(byAdding: .month, value: offset, to: start) else { return }
-        selectedDay = date
-        focus = date
-    }
-
-    private func select(_ date: Date) {
-        selectedDay = date
-        focus = date
-    }
-
-    private func today(now: Date) {
-        selectedDay = Calendar.current.startOfDay(for: now)
-        focus = now
-    }
-
-    private var agendaHeader: some View {
-        HStack(spacing: 6) {
-            Group {
-                if let selectedDay {
-                    Text(selectedDay, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                } else {
-                    Text(text.week)
-                }
-            }
-            .font(.system(size: 13, weight: .semibold))
-            .lineLimit(2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if selectedDay != nil {
-                NotchIconButton(symbol: "calendar.badge.clock", title: text.week) {
-                    selectedDay = nil
-                    focus = Date()
-                }
-            }
-        }
-        .frame(minHeight: 32)
-    }
-
-    private struct DayGroup {
-        let day: Date
-        let events: [NotchCalendarEvent]
-    }
-
-    private func groups(now: Date) -> [DayGroup] {
-        let days = selectedDay.map { [$0] } ?? (0..<7).compactMap {
-            Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: now))
-        }
-        let events = selectedDay == nil ? NotchCalendarSupport.upcoming(calendar.events, now: now) : calendar.events
-        return days.map { DayGroup(day: $0, events: NotchCalendarSupport.events(events, on: $0)) }
-            .filter { !$0.events.isEmpty }
-    }
-
-    /// Scrolls once to the countdown's event opened from the closed island,
-    /// after the reload that opening the page starts has finished.
-    private func agenda(now: Date) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView { appointmentList(now: now) }
-                .scrollIndicators(.automatic)
-                .id(selectedDay)
-                .onChange(of: calendar.loading ? nil : calendar.revealing, initial: true) { _, target in
-                    guard !preview, let target else { return }
-                    DispatchQueue.main.async {
-                        guard !calendar.loading, calendar.revealing == target else { return }
-                        calendar.revealing = nil
-                        proxy.scrollTo(target, anchor: .center)
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder private func appointmentList(now: Date) -> some View {
-        let groups = groups(now: now)
-        let next = NotchCalendarSupport.next(calendar.events, now: now)
-        if calendar.loading {
-            ProgressView().controlSize(.small)
-                .frame(maxWidth: .infinity, minHeight: 72)
-        } else if groups.isEmpty {
-            emptyAgenda.frame(maxWidth: .infinity, minHeight: 72)
-        } else {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(groups, id: \.day) { group in
-                    VStack(alignment: .leading, spacing: 7) {
-                        if selectedDay == nil { dayLabel(group.day, now: now) }
-                        ForEach(group.events) { event in
-                            NotchCalendarEventRow(event: event, day: group.day, now: now,
-                                                  isNext: event.id == next?.id, text: text,
-                                                  countdown: countdownChoice(event, now: now),
-                                                  choose: { calendar.setCountdown($0, for: event) }) {
-                                openCalendar(showing: event)
+    private func content(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: NotchLayout.calendarSectionSpacing) {
+            header
+            pager(now: now)
+            if !showingMonth || monthShowsAgenda {
+                // The agenda stays put under the pages: a slide's new day
+                // fades its events in as the page comes.
+                agenda(on: selected, now: now)
+                    .opacity(agendaShown ? 1 : 0)
+                    // Over the week's agenda a sideways swipe moves a day,
+                    // where over the strip it moves a week.
+                    .overlay {
+                        if !showingMonth {
+                            NotchSwipeArea(axis: .horizontal) { step in
+                                if let day = Calendar.current.date(byAdding: .day, value: step, to: selected) {
+                                    select(day)
+                                }
                             }
-                            .id(event.id)
                         }
                     }
-                }
+                    .padding(.top, showingMonth ? 0 : 2)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 10)))
             }
-            .padding(.bottom, 2)
         }
+        .padding(.horizontal, NotchLayout.pageSideInset)
+        .background {
+            if !preview {
+                SnippetKeyMonitor(handleKey: { keyCode, _, modifiers, composing, editing in
+                    handleKey(keyCode, modifiers: modifiers, composing: composing, editing: editing)
+                }, composed: {})
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            monthTitle
+            Spacer(minLength: 4)
+            navigation
+        }
+        .frame(height: NotchLayout.calendarHeaderHeight)
+    }
+
+    /// The month and its year in the language's own order, the year quieter.
+    /// Over the strip it opens the month grid, and over the grid it closes it.
+    private var monthTitle: some View {
+        Button { showingMonth ? closeMonth() : openMonth() } label: {
+            HStack(spacing: 5) {
+                ViewThatFits(in: .horizontal) {
+                    Text(titled(.wide))
+                    Text(titled(.abbreviated))
+                }
+                .lineLimit(1)
+                .id(Calendar.current.dateComponents([.year, .month], from: displayed))
+                .transition(reduceMotion ? .opacity : titleQuick ? .identity : AnyTransition(.blurReplace))
+            }
+            .padding(.horizontal, 7)
+            .frame(height: 28)
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(NotchButtonStyle(cornerRadius: 9))
+        .padding(.leading, -7)
+        .help(showingMonth ? page.showWeek : page.showMonth)
+        .accessibilityHint(showingMonth ? page.showWeek : page.showMonth)
+        .accessibilityAddTraits(showingMonth ? .isSelected : [])
+    }
+
+    private func titled(_ width: Date.FormatStyle.Symbol.Month) -> AttributedString {
+        typealias Field = AttributeScopes.FoundationAttributes.DateFieldAttribute
+        typealias Typeface = AttributeScopes.SwiftUIAttributes.FontAttribute
+        typealias Ink = AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute
+        var title = displayed.formatted(Date.FormatStyle(locale: locale).month(width).year().attributed)
+        title[Typeface.self] = .system(size: 15, weight: .bold)
+        for run in title.runs where run[Field.self] == .year {
+            title[run.range][Typeface.self] = .system(size: 15, weight: .medium)
+            title[run.range][Ink.self] = .white.opacity(0.5)
+        }
+        return title
+    }
+
+    /// The arrows step by week over the strip and by month over the grid,
+    /// around the way back to today, as Calendar's own toolbar does.
+    private var navigation: some View {
+        let byWeek = !showingMonth
+        // Over the grid, a month browsed away from today's also offers the
+        // way back, though the chosen day stays today.
+        let onToday = selected == today
+            && (!showingMonth || Calendar.current.isDate(displayed, equalTo: today, toGranularity: .month))
+        return HStack(spacing: 2) {
+            NotchIconButton(symbol: "chevron.left", title: byWeek ? text.previousWeek : text.previousMonth) {
+                step(-1)
+            }
+            Button { goToday() } label: {
+                Text(text.today)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(.white.opacity(onToday ? 0.05 : 0.12), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(NotchButtonStyle(cornerRadius: 12))
+            .disabled(onToday)
+            .help(text.today)
+            NotchIconButton(symbol: "chevron.right", title: byWeek ? text.nextWeek : text.nextMonth) {
+                step(1)
+            }
+        }
+    }
+
+    // MARK: Pages
+
+    /// The day the header names: where a slide is going, or the chosen day.
+    /// The day or month the page is showing: the chosen day over the strip,
+    /// the browsed month over the grid.
+    private var displayed: Date { showingMonth ? (browsedMonth ?? selected) : selected }
+
+    /// The grid's height: six rows with the agenda below them where the page
+    /// has room for both, or the whole page, its rows sharing it, where not.
+    private var gridHeight: CGFloat {
+        monthShowsAgenda
+            ? NotchLayout.calendarMonthWeekdayHeight + 6 * NotchLayout.calendarMonthAgendaRowHeight
+            : monthGridHeight
+    }
+
+    private var daysHeight: CGFloat { showingMonth ? gridHeight : NotchLayout.calendarStripHeight }
+
+    /// Opening the month, the strip fades where it is and the grid unrolls
+    /// from the seam under the header behind a soft edge, its rows standing
+    /// still, as the room grows and the agenda moves down. Closing it is a
+    /// crossfade in turn: the grid fades as the room shrinks, then the strip
+    /// fades in, then the day's events. Nothing is drawn over anything.
+    ///
+    /// Both views stay built, the hidden one at rest, so a change builds
+    /// nothing and starts on its first frame.
+    private static let openDuration = 0.36
+    /// How long the grid takes to fade on closing, before the strip comes.
+    private static let closeFade = 0.16
+
+    /// The strip or the grid as a row of pages that follows a trackpad swipe
+    /// or a drag and settles on one, as Calendar's own does. The pages run
+    /// out to the island's sides and fade there, so nothing is cut hard at
+    /// the page's inset.
+    private func pager(now: Date) -> some View {
+        ZStack(alignment: .top) {
+            pages(month: false, now: now)
+                .animation(reduceMotion ? nil : showingMonth
+                           ? .easeOut(duration: 0.14)
+                           : .easeOut(duration: 0.2).delay(Self.closeFade)) {
+                    $0.opacity(showingMonth ? 0 : 1).offset(y: showingMonth ? 6 : 0)
+                }
+                .allowsHitTesting(!showingMonth)
+                .accessibilityHidden(showingMonth)
+            pages(month: true, now: now)
+                .modifier(NotchCalendarReveal(shown: gridReveal))
+                .opacity(gridOpacity)
+                .allowsHitTesting(showingMonth)
+                .accessibilityHidden(!showingMonth)
+        }
+        // The month grows from the seam under the header: whatever crosses
+        // the room's lower edge as it grows is cut there.
+        .frame(height: daysHeight, alignment: .top)
+        .clipped()
+        .padding(.horizontal, -NotchLayout.pageSideInset)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        .overlay {
+            NotchSwipeArea(axis: .horizontal, track: { follow($0) }, settle: { settle($0) }) { step($0) }
+        }
+        .simultaneousGesture(pageDrag)
+    }
+
+    /// The strip's pages or the grid's. Weeks and months are numbered apart,
+    /// so each has a pager of its own; the one not in view rests on the
+    /// chosen day's page.
+    private func pages(month: Bool, now: Date) -> some View {
+        let anchor = month ? (browsedMonth ?? selected) : selected
+        let resting = Double(pageNumber(anchor, month: month))
+        return NotchCalendarPager(position: month == showingMonth ? (pagePosition ?? resting) : resting,
+                                  inset: NotchLayout.pageSideInset) { number in
+            let date = shifted(anchor, by: number - pageNumber(anchor, month: month), month: month)
+            if month {
+                monthGrid(date, now: now)
+                    // A page whose month and chosen day have not changed is
+                    // not rebuilt as the pages slide or the day moves.
+                    .equatable()
+                    // Each month is a grid of its own. Months share their
+                    // edge weeks, and cells kept by date would otherwise
+                    // travel from one month's last rows to the next one's.
+                    .id(Calendar.current.dateComponents([.year, .month], from: date))
+                    .transition(.opacity)
+            } else {
+                NotchCalendarWeekStrip(selected: date, now: now, events: calendar.events, text: text,
+                                       select: { if !dragged { select($0) } })
+                    .equatable()
+                    .transition(.opacity)
+            }
+        }
+        .modifier(NotchCalendarPagerEdges(inset: NotchLayout.pageSideInset))
+        .frame(height: month ? gridHeight : NotchLayout.calendarStripHeight)
+    }
+
+    private func monthGrid(_ date: Date, now: Date) -> NotchCalendarMonthGrid {
+        // Only the month holding the chosen day draws its circle, so the
+        // others are left alone when the day moves.
+        NotchCalendarMonthGrid(month: date,
+                               selected: Calendar.current.isDate(selected, equalTo: date, toGranularity: .month)
+                                   ? selected : .distantPast,
+                               now: now, height: gridHeight,
+                               events: calendar.events, text: text) { day in
+            guard !dragged else { return }
+            if monthShowsAgenda {
+                select(day)
+            } else {
+                // The grid alone: the day opens in the strip with its agenda.
+                place(day)
+                closeMonth()
+            }
+        }
+    }
+
+    /// A day's week or month counted from a fixed start, the same for every
+    /// day it holds.
+    private func pageNumber(_ date: Date) -> Int { pageNumber(date, month: showingMonth) }
+
+    private func pageNumber(_ date: Date, month: Bool) -> Int {
+        let calendar = Calendar.current
+        if month {
+            let parts = calendar.dateComponents([.year, .month], from: date)
+            return (parts.year ?? 0) * 12 + (parts.month ?? 0)
+        }
+        let start = NotchCalendarSupport.weekDays(containing: date).first ?? date
+        let days = calendar.dateComponents([.day], from: Self.pageOrigin, to: start).day ?? 0
+        return Int((Double(days) / 7).rounded(.down))
+    }
+
+    private static let pageOrigin = Date(timeIntervalSinceReferenceDate: 0)
+
+    private func shifted(_ date: Date, by pages: Int) -> Date { shifted(date, by: pages, month: showingMonth) }
+
+    private func shifted(_ date: Date, by pages: Int, month: Bool) -> Date {
+        Calendar.current.date(byAdding: month ? .month : .day, value: month ? pages : pages * 7, to: date) ?? date
+    }
+
+    private var pageDrag: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard dragged || abs(value.translation.width) > abs(value.translation.height) else { return }
+                dragged = true
+                follow(Double(min(max(value.translation.width, -pageWidth), pageWidth)))
+            }
+            .onEnded { value in
+                guard dragged else { return }
+                settle(NotchPagerTracking.settle(travel: Double(value.translation.width),
+                                                 velocity: Double(value.velocity.width), extent: Double(pageWidth)))
+                // The click that ends the drag reaches a day's button after this.
+                DispatchQueue.main.async { dragged = false }
+            }
+    }
+
+    // MARK: Agenda
+
+    private func agenda(on day: Date, now: Date) -> some View {
+        let events = NotchCalendarSupport.events(calendar.events, on: day)
+        // A container of its own: a Group would hand the modifiers put on
+        // the agenda, the day swipe among them, to each day's view, and the
+        // swipe would be made afresh on every day it moves to, mid-gesture.
+        return ZStack {
+            if calendar.loading || events.isEmpty {
+                // Nothing to scroll: the message sits in the middle of the room.
+                Group {
+                    if calendar.loading { ProgressView().controlSize(.small) } else { emptyAgenda }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(day)
+                .transition(.opacity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView { appointments(events, day: day, now: now) }
+                        .scrollIndicators(.automatic)
+                        .notchScrollEdgeFade()
+                        .id(day)
+                        .transition(.opacity)
+                        .onChange(of: calendar.loading ? nil : calendar.revealing, initial: true) { _, target in
+                            guard !preview, let target else { return }
+                            reveal(target, proxy: proxy)
+                        }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month(.wide).day()))
+    }
+
+    @ViewBuilder private func appointments(_ events: [NotchCalendarEvent], day: Date, now: Date) -> some View {
+        let next = NotchCalendarSupport.next(calendar.events, now: now)
+        LazyVStack(alignment: .leading, spacing: 8) {
+            ForEach(events) { event in
+                NotchCalendarEventRow(event: event, day: day, now: now,
+                                      isNext: event.id == next?.id, text: text, page: page,
+                                      countdown: countdownChoice(event, now: now),
+                                      choose: { calendar.setCountdown($0, for: event) },
+                                      open: { if !dragged { openCalendar(showing: event) } },
+                                      join: join)
+                    .id(event.id)
+            }
+        }
+        .padding(.bottom, 4)
     }
 
     /// Whether a timed event yet to start counts down on its own, or nil when
@@ -283,27 +453,215 @@ struct NotchCalendarView: View {
         return calendar.isChosen(event)
     }
 
-    private func dayLabel(_ day: Date, now: Date) -> some View {
-        NotchCalendarDayLabel(day: day, now: now, text: text)
-    }
-
     private var emptyAgenda: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(.white.opacity(0.45))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(selectedDay == nil ? text.empty : text.emptyDay)
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
-                    .fixedSize(horizontal: false, vertical: true)
-                // With no card to open it from and no room for it in the row.
-                if !rowOpensCalendar {
-                    NotchPillButton(title: text.openCalendar) { openCalendar() }
-                }
+        VStack(spacing: 4) {
+            Text(page.noEvents)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+            // With no card to open it from and no room for it in the row.
+            if !rowOpensCalendar {
+                NotchPillButton(title: text.openCalendar) { openCalendar() }
+                    .padding(.top, 4)
             }
         }
-        .padding(.horizontal, 12)
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 12)
+    }
+
+    /// Calendar, by its own icon.
+    private var calendarAppButton: some View {
+        Button { openCalendar() } label: {
+            Image(nsImage: Self.calendarIcon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 20, height: 20)
+                .frame(width: 28, height: 28)
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(NotchButtonStyle(cornerRadius: 9))
+        .help(text.openCalendar)
+        .accessibilityLabel(text.openCalendar)
+    }
+
+    private static let calendarIcon: NSImage = {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        return NSImage(systemSymbolName: "calendar", accessibilityDescription: nil) ?? NSImage()
+    }()
+
+    /// Calendar itself takes the row's trailing side where it fits beside
+    /// the pin; elsewhere an empty day offers it, and every card opens it.
+    private var rowOpensCalendar: Bool { !band.besideCamera || band.side >= 28 * 2 + 6 }
+
+    // MARK: Moving through days
+
+    /// A day on the page in view takes the circle to it; a day on another
+    /// page slides that page in first.
+    private func select(_ date: Date) {
+        let day = Calendar.current.startOfDay(for: date)
+        guard day != selected else { return }
+        let samePage = showingMonth
+            ? Calendar.current.isDate(day, equalTo: displayed, toGranularity: .month)
+            : NotchCalendarSupport.weekDays(containing: day).first == NotchCalendarSupport.weekDays(containing: selected).first
+        if samePage {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.26)) { selected = day }
+        } else {
+            slide(to: day)
+        }
+    }
+
+    /// Today chosen, its page brought back into view: over the grid, a month
+    /// browsed away from today's slides back to it.
+    private func goToday() {
+        if selected != today {
+            select(today)
+        } else if showingMonth, !Calendar.current.isDate(displayed, equalTo: today, toGranularity: .month) {
+            slide(to: today, choosing: false)
+        }
+    }
+
+    /// A week over the strip, choosing the same weekday; a month over the
+    /// grid, choosing nothing until a day is picked.
+    private func step(_ offset: Int) {
+        if showingMonth {
+            slide(to: shifted(displayed, by: offset), choosing: false)
+        } else {
+            select(shifted(selected, by: offset))
+        }
+    }
+
+    /// Carries the pages to the day's page, from wherever a swipe or a slide
+    /// still under way has them. The day is chosen at once; only the pages
+    /// travel, further pages a little longer.
+    private func slide(to day: Date, choosing: Bool = true) {
+        guard !reduceMotion, pageWidth > 0 else {
+            if choosing { place(day) } else { browsedMonth = day }
+            return
+        }
+        let started = Date()
+        titleQuick = started.timeIntervalSince(lastSlide) < 0.6
+        lastSlide = started
+        let target = Double(pageNumber(day))
+        let distance = abs(target - (pagePosition ?? Double(pageNumber(displayed))))
+        withAnimation(.spring(response: min(0.5, 0.34 + 0.04 * max(0, distance - 1)), dampingFraction: 1)) {
+            if choosing { selected = day }
+            if showingMonth { browsedMonth = day }
+            pagePosition = target
+        }
+    }
+
+    /// Chooses a day without a slide, the pages resting on its page.
+    private func place(_ day: Date) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        grabbed = nil
+        withTransaction(still) {
+            selected = Calendar.current.startOfDay(for: day)
+            browsedMonth = nil
+            pagePosition = nil
+        }
+    }
+
+    /// The pages follow a swipe or a drag, a short spring behind the
+    /// pointer: a trackpad flick comes in two or three large steps, and the
+    /// spring turns them into motion rather than jumps.
+    private func follow(_ travel: Double) {
+        guard !reduceMotion, pageWidth > 0 else { return }
+        let start = grabbed ?? Double(pageNumber(displayed))
+        grabbed = start
+        withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.9)) {
+            pagePosition = start - travel / Double(pageWidth)
+        }
+    }
+
+    /// Let go: on to the next page the way it was swiped, or back to the
+    /// one it was taken from, sprung from where the pages are.
+    private func settle(_ direction: Int) {
+        let position = pagePosition ?? Double(pageNumber(displayed))
+        grabbed = nil
+        let page: Int
+        switch direction {
+        case 1: page = Int((position - 0.001).rounded(.down)) + 1
+        case -1: page = Int((position + 0.001).rounded(.up)) - 1
+        default: page = Int(position.rounded())
+        }
+        if page == pageNumber(displayed) {
+            guard abs(position - Double(page)) > 0.0001 else { return }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1)) {
+                pagePosition = Double(page)
+            }
+        } else {
+            slide(to: shifted(displayed, by: page - pageNumber(displayed)), choosing: !showingMonth)
+        }
+    }
+
+    private func openMonth() { switchView(month: true) }
+
+    private func closeMonth() { switchView(month: false) }
+
+    /// Weeks and months are numbered apart, so the pages come to rest on the
+    /// chosen day before the other view counts them.
+    private func switchView(month: Bool) {
+        var still = Transaction()
+        still.disablesAnimations = true
+        grabbed = nil
+        // The grid opens on the chosen day's month, and closing it without
+        // picking a day goes back to the day chosen before.
+        withTransaction(still) { pagePosition = nil; browsedMonth = nil }
+        guard !reduceMotion else {
+            showingMonth = month; agendaShown = true
+            gridReveal = month ? 1 : 0; gridOpacity = month ? 1 : 0
+            return
+        }
+        let change = UUID()
+        agendaReveal = change
+        if month {
+            withTransaction(still) { agendaShown = true; gridOpacity = 1; gridReveal = 0 }
+            withAnimation(.timingCurve(Self.slideCurve, duration: Self.openDuration)) {
+                showingMonth = true
+                gridReveal = 1
+            }
+            return
+        }
+        // The events wait for the strip, and come in once it has settled.
+        withTransaction(still) { agendaShown = false }
+        withAnimation(.easeOut(duration: Self.closeFade)) {
+            showingMonth = false
+            gridOpacity = 0
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.closeFade + 0.16) {
+            guard agendaReveal == change, !showingMonth else { return }
+            withTransaction(still) { gridReveal = 0 }
+            withAnimation(.easeOut(duration: 0.22)) { agendaShown = true }
+        }
+    }
+
+    /// Left and right move a day, up and down a week, wherever the page is;
+    /// a typed key or a field's editing is left alone.
+    private func handleKey(_ keyCode: UInt16, modifiers: NSEvent.ModifierFlags, composing: Bool,
+                           editing: Bool) -> Bool {
+        guard !composing, !editing, NotchService.shared.expanded, NotchService.shared.selected == .calendar,
+              modifiers.intersection([.command, .option, .control]).isEmpty,
+              let days = NotchCalendarSupport.keyStep(keyCode: keyCode),
+              let date = Calendar.current.date(byAdding: .day, value: days, to: selected) else { return false }
+        select(date)
+        return true
+    }
+
+    /// The countdown's event opened from the closed island: its day, then
+    /// the card itself once the read that opening the page starts is done.
+    private func reveal(_ target: String, proxy: ScrollViewProxy) {
+        if let event = calendar.events.first(where: { $0.id == target }),
+           !Calendar.current.isDate(event.start, inSameDayAs: selected) {
+            select(event.start)
+        }
+        DispatchQueue.main.async {
+            guard !calendar.loading, calendar.revealing == target else { return }
+            calendar.revealing = nil
+            proxy.scrollTo(target, anchor: .center)
+        }
     }
 
     private var permissionCard: some View {
