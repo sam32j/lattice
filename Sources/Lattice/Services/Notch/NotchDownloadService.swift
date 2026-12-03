@@ -32,6 +32,12 @@ final class NotchDownloadService: ObservableObject {
     @Published private(set) var items: [NotchDownloadItem] = []
     @Published private(set) var folderName: String?
     @Published private(set) var folderUnavailable = false
+    /// Bytes a second for each transfer that is moving, by item id.
+    @Published private(set) var rates: [String: Double] = [:]
+    /// The page's Clear reached files saved up to this moment.
+    @Published private(set) var clearedThrough: Date?
+    /// Digests of the files taken off the page's list one by one.
+    @Published private(set) var hidden: Set<String> = []
     var onArrival: ((NotchDownloadItem) -> Void)?
     /// A download went away unfinished: cancelled or failed.
     var onFailure: (() -> Void)?
@@ -51,6 +57,8 @@ final class NotchDownloadService: ObservableObject {
     private var inactivityExpiry: DispatchWorkItem?
     private var scanWork: DispatchWorkItem?
     private var generation = UUID()
+    private var rateMeter = NotchDownloadRateMeter()
+    private var rateTimer: Timer?
     private var scanning = false
     private var rescan = false
     private var chooser: NSOpenPanel?
@@ -200,6 +208,9 @@ final class NotchDownloadService: ObservableObject {
         partials.removeAll()
         finished.removeAll()
         items = []
+        rateTimer?.invalidate(); rateTimer = nil
+        rateMeter = NotchDownloadRateMeter()
+        rates = [:]
         scanning = false
         rescan = false
     }
@@ -381,5 +392,27 @@ final class NotchDownloadService: ObservableObject {
         }
         let updated = NotchDownloadSupport.mergedItems(active: active, files: folderItems, finished: finished)
         if items != updated { items = updated }
+        measureRates()
+    }
+
+    /// Samples every moving transfer, and keeps a slow tick going while any
+    /// does so a stalled one loses its speed even when nothing else changes.
+    private func measureRates() {
+        if rateMeter.record(items, at: ProcessInfo.processInfo.systemUptime) { rates = rateMeter.rates }
+        let moving = items.contains { $0.active && !$0.completed }
+        if moving, rateTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                if self.rateMeter.record(self.items, at: ProcessInfo.processInfo.systemUptime) {
+                    self.rates = self.rateMeter.rates
+                }
+            }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+            rateTimer = timer
+        } else if !moving, let timer = rateTimer {
+            timer.invalidate()
+            rateTimer = nil
+        }
     }
 }
