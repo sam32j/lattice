@@ -68,6 +68,9 @@ final class NotchCalendarService: NSObject, ObservableObject {
     private var permissionSubscription: AnyCancellable?
     private var generation = UUID()
     private var visibleMonth: Date?
+    /// A chosen day outside the month in view, still read so its agenda
+    /// stays while the grid browses other months.
+    private var keptDay: Date?
     private var countdownEnabled = false
     private var timeLeftEnabled = false
     /// How long before a start the island counts down, from Settings.
@@ -100,9 +103,13 @@ final class NotchCalendarService: NSObject, ObservableObject {
         countdown.ongoing ? timeLeftEnabled : countdownEnabled || isChosen(countdown.event)
     }
 
-    func showMonth(_ month: Date?) {
+    func showMonth(_ month: Date?, keeping day: Date? = nil) {
+        let browsing = day != nil || keptDay != nil
         visibleMonth = month
-        events = []
+        keptDay = day
+        // Browsing keeps what is read until the new month comes, so the
+        // chosen day's agenda does not blink out.
+        if !browsing { events = [] }
         refresh()
     }
 
@@ -160,6 +167,12 @@ final class NotchCalendarService: NSObject, ObservableObject {
         let requested = generation
         let now = Date()
         let interval = NotchCalendarSupport.readInterval(month: visibleMonth, now: now)
+        let keptInterval: DateInterval? = keptDay.flatMap { day in
+            let start = Calendar.current.startOfDay(for: day)
+            guard !interval.contains(start),
+                  let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return nil }
+            return DateInterval(start: start, end: end)
+        }
         let currentInterval = NotchCalendarSupport.readInterval(month: nil, now: now)
         let needsCurrentRead = NotchCalendarSupport.needsCurrentRead(
             visible: interval, current: currentInterval,
@@ -167,7 +180,12 @@ final class NotchCalendarService: NSObject, ObservableObject {
         let excluded = excludedCalendars
         loading = events.isEmpty
         task = Task { @MainActor [weak self] in
-            let result = await reader.read(interval: interval, excluded: excluded)
+            var result = await reader.read(interval: interval, excluded: excluded)
+            if let keptInterval {
+                let kept = await reader.read(interval: keptInterval, excluded: excluded)
+                let ids = Set(result.map(\.id))
+                result += kept.filter { !ids.contains($0.id) }
+            }
             let currentResult = needsCurrentRead
                 ? await reader.read(interval: currentInterval, excluded: excluded) : result
             guard !Task.isCancelled, let self, self.generation == requested,
