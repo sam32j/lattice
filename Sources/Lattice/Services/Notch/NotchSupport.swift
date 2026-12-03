@@ -1609,6 +1609,42 @@ enum NotchQuickUtility: String, CaseIterable, Identifiable {
         case .videoDownloader: return AppFeature.videoDownloader.isAvailable(in: defaults)
         }
     }
+
+    /// Returns the Dynamic Island module this utility opens directly when
+    /// hosted natively in the island, or `nil` when it opens externally or in
+    /// the Hub. Shared between activation and selected-bubble highlighting so
+    /// the two cannot drift.
+    func islandModule(routesShelf: Bool = NotchSupport.routesShelf(),
+                      availableModules: [NotchModule]) -> NotchModule? {
+        switch self {
+        case .shelf:
+            return routesShelf ? .files : nil
+        case .textSnippets:
+            return availableModules.contains(.snippets) ? .snippets : nil
+        default:
+            return nil
+        }
+    }
+
+    var opensInHub: Bool {
+        switch self {
+        case .recentCaptures, .shelf, .textSnippets:
+            return false
+        case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
+             .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
+            return true
+        }
+    }
+
+    func isSelected(selectedModule: NotchModule,
+                    matchesHubItem: Bool,
+                    routesShelf: Bool = NotchSupport.routesShelf(),
+                    availableModules: [NotchModule]) -> Bool {
+        if let module = islandModule(routesShelf: routesShelf, availableModules: availableModules) {
+            return selectedModule == module
+        }
+        return opensInHub && selectedModule == .hub && matchesHubItem
+    }
 }
 
 enum NotchQuickControl: String, CaseIterable, Identifiable {

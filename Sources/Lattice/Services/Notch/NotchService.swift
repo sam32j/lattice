@@ -2445,10 +2445,10 @@ final class NotchService: ObservableObject {
             case .recentCaptures:
                 RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
             case .shelf:
-                if NotchSupport.routesShelf() { select(.files) }
+                if let module = tool.islandModule(availableModules: modules) { select(module) }
                 else { perform { ShelfService.shared.summon() } }
             case .textSnippets:
-                if modules.contains(.snippets) { select(.snippets) }
+                if let module = tool.islandModule(availableModules: modules) { select(module) }
                 else { perform { SnippetLibraryService.shared.show() } }
             case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
                  .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:

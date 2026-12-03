@@ -297,7 +297,9 @@ struct NotchQuickAccessView: View {
                 return service.selected == module
             }
             if case .utility(let utility) = action {
-                return service.selected == .hub && launcher.activeUtility == utility.hubItem
+                return utility.isSelected(selectedModule: service.selected,
+                                          matchesHubItem: launcher.activeUtility == utility.hubItem,
+                                          availableModules: service.modules)
             }
             if case .quickControl(let control) = action {
                 let _ = (toggles.systemAppearanceIsDark, toggles.hiddenFilesShown, toggles.desktopIconsShown,
