@@ -246,6 +246,7 @@ def main():
     discovery = "Sources/Lattice/Services/CommandBar/CommandBarCatalog+Settings.swift"
     discovery_source = declaration(discovery, "    static func settingsEntries(").replace("$0.isAvailable", "$0.isAvailable(in: defaults)")
     discovery_source = discovery_source.replace("where: \\.isAvailable", "where: { $0.isAvailable(in: defaults) }")
+    discovery_source = discovery_source.replace("SettingsSearchCondition.evaluateLive", "{ _ in true }")
     write("PageCommandDiscovery.swift", "import Foundation\nextension PageCommandDiscoveryTests {\nfinal class Catalog: State {\n"
           + "static let pagesCoveredByActions: Set<SettingsPage> = [.general, .cleaner]\n"
           + discovery_source + "}\n}\n")
@@ -408,6 +409,8 @@ def main():
               .replace("BrightnessService.keyboardLightIsSupported", "false")
               .replace("        let hub = FeatureStrings.hub(language)\n", "")
               .replace("feature.hubTitle(s, hub: hub, language: language)", "feature.rawValue")
+          + declaration(directory, "    static func searchItems(")
+              .replace("SuperKeyService.shared.source", ".capsLock")
           + "}\n}\n")
     annotation_editor = "Sources/Lattice/UI/Screenshot/ScreenshotInlineTextEditor.swift"
     write("ScreenshotTextEditor.swift", "import AppKit\nimport SwiftUI\nextension ScreenshotTextEditorTests {\n"

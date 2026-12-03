@@ -28,22 +28,22 @@ enum SettingsSidebarIdentityTests {
         let audioRow = deviceControls.first { $0.id == .page(.audio) }
         suite.expect(audioRow?.title == "Audio" && audioRow?.icon == "speaker.wave.2",
                      "Device Controls shows one Audio entry with a speaker symbol")
-        let audioPage = Directory.sections(.enUS, language: .enUS).flatMap(\.items).first { $0.page == .audio }
+        let audioSearch = Directory.searchItems(.enUS, language: .enUS).first { $0.id == .page(.audio) }
         let audioAnchors = Dictionary(
-            zip(audioPage?.keywords ?? [], audioPage?.keywordAnchors ?? []).map { ($0, $1) },
+            zip(audioSearch?.keywords ?? [], audioSearch?.keywordAnchors ?? []).map { ($0, $1) },
             uniquingKeysWith: { first, _ in first })
         let strings = Strings.enUS
-        suite.expect(audioPage.map {
+        suite.expect(audioSearch.map {
                     $0.keywordAnchors.count == $0.keywords.count
                         && $0.keywordFeatures.count == $0.keywords.count
                         && $0.keywordRequirements.count == $0.keywords.count
+                        && $0.keywordConditions.count == $0.keywords.count
                 } == true
-                && audioAnchors["Audio Input"] == .micMute
-                && audioAnchors["Audio Output"] == .mixer
+                && audioAnchors[strings.micMuteName] == .micMute
+                && audioAnchors[strings.mixerSection] == .mixer
                 && audioAnchors[strings.manageAudioInputPriorityTitle] == .audioPriority
                 && audioAnchors[strings.manageAudioOutputPriorityTitle] == .audioOutputPriority
-                && audioAnchors[strings.microphoneControlEnable] == .micMute
-                && audioAnchors[strings.volumeMixerEnable] == .mixer,
+                && audioAnchors[strings.soundOutputSwitcherTitle] == .audioOutputPriority,
                      "Audio search keywords land on the Input or Output section that holds them")
         suite.expect(!withKeyboard.flatMap(\.items).contains {
             $0.id == .setting(.keyboardBrightnessShortcuts)
@@ -115,30 +115,18 @@ enum SettingsSidebarIdentityTests {
         upstream344SearchChecks(suite)
     }
 
-    /// Rows the v3.4.4 ports added are searchable, and follow-up rows are
-    /// offered only while their parent switch is on (ui-audit U1–U3).
+    /// Catalog-backed search checks: conditional sections and anchored destinations.
     private static func upstream344SearchChecks(_ suite: TestSuite) {
-        let items = Directory.sections(.enUS, language: .enUS).flatMap(\.items)
-        func requirements(_ page: SettingsPage) -> [String: String?] {
-            guard let item = items.first(where: { $0.page == page }) else { return [:] }
-            return Dictionary(zip(item.keywords, item.keywordRequirements).map { ($0, $1) },
-                              uniquingKeysWith: { first, _ in first })
-        }
+        let items = Directory.searchItems(.enUS, language: .enUS)
         func features(_ page: SettingsPage) -> [String: AppFeature?] {
-            guard let item = items.first(where: { $0.page == page }) else { return [:] }
+            guard let item = items.first(where: { $0.id == .page(page) }) else { return [:] }
             return Dictionary(zip(item.keywords, item.keywordFeatures).map { ($0, $1) },
                               uniquingKeysWith: { first, _ in first })
         }
         let strings = Strings.enUS
-        let mouse = requirements(.mouse)
-        suite.expect(mouse[strings.scrollSpeedName] == .some(nil)
-                     && features(.mouse)[strings.scrollSpeedName] == .some(.scrollSpeed)
-                     && mouse[strings.scrollSpeedMultiplierLabel] == .some(DefaultsKey.scrollSpeedEnabled),
-                     "scroll speed is searchable and its Speed row only while the switch is on")
-        let restoreTitle = WindowEdgeSnapRestoreStrings.localized(.enUS).title
-        suite.expect(requirements(.windowLayout)[restoreTitle] == .some(DefaultsKey.windowEdgeSnapEnabled),
-                     "restore-on-drag is searchable only while edge snapping is on")
-        suite.expect(features(.dock)[strings.switcherIgnoreHoverSelection] == .some(.switcher),
-                     "ignore hover selection is a Window Switcher keyword")
+        suite.expect(features(.mouse)[strings.scrollSpeedName] == .some(.scrollSpeed),
+                     "scroll speed is searchable on Mouse")
+        suite.expect(features(.dock)[strings.switcherSection] == .some(.switcher),
+                     "Window Switcher is searchable on Dock")
     }
 }

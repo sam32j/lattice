@@ -674,7 +674,9 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/UpdateSettingsStrings.swift
         Sources/Lattice/Services/InstalledApps.swift
         Sources/Lattice/Services/LaunchAtLoginSupport.swift
+        Sources/Lattice/Core/CaptureSaveStrings.swift
         Sources/Lattice/UI/Settings/SettingsSearchAnnotation.swift
+        Sources/Lattice/UI/Settings/SettingsSearchCatalog.generated.swift
         Sources/Lattice/UI/Settings/SettingsSearchSupport.swift
         Sources/Lattice/UI/Settings/SettingsSearchModels.swift
         Sources/Lattice/UI/Settings/SettingsSearchSelection.swift
