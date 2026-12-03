@@ -501,6 +501,8 @@ private struct NotchDownloadBar: View {
     }
 }
 
+/// The closed island while a file arrives: its name on the leading wing,
+/// and on the trailing wing the ring that fills as it does.
 struct NotchDownloadStrip: View {
     @ObservedObject var service: NotchService
     /// Where the island draws it: its own strip as of the last update, or
@@ -510,64 +512,43 @@ struct NotchDownloadStrip: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var geometry: NotchGeometry { displayGeometry ?? service.compactActivityGeometry }
-    /// The arrow keeps the shared gap from the top and bottom edges too.
-    private var iconSize: CGFloat {
+    /// The ring keeps the shared gap from the top and bottom edges too.
+    private var ringSize: CGFloat {
         min(17, geometry.compactActivityContentHeight - NotchLayout.compactEdgeGap * 2)
     }
-    private var iconInset: CGFloat {
-        geometry.compactActivityEdgeInset(boxHeight: iconSize, radius: iconSize / 2)
+    private var ringInset: CGFloat {
+        geometry.compactActivityEdgeInset(boxHeight: ringSize, radius: ringSize / 2)
     }
 
     var body: some View {
         let item = downloads.items.first { $0.active && !$0.completed }
+        let name = item?.name ?? FeatureStrings.notchFiles(l10n.language).downloadsTitle
         HStack(spacing: 0) {
-            HStack(spacing: 6) {
-                if geometry.compactActivityWingWidth >= 40 {
-                    Button { service.openActivity(.downloads) } label: {
-                        Image(systemName: "arrow.down.circle.fill").font(.system(size: iconSize))
-                    }
-                    .buttonStyle(.plain)
-
-                    if NotchDownloadSupport.showsCompactName(in: geometry) {
-                        Button { service.openDefault() } label: {
-                            Text(item?.name ?? FeatureStrings.notchFiles(l10n.language).downloadsTitle)
-                                .font(.system(size: 11, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                        }
-                        .buttonStyle(.plain)
+            Button { service.openActivity(.downloads) } label: {
+                Group {
+                    if let item {
+                        // The file's kind, not its name: names run long and
+                        // ragged, and the page is a click away.
+                        NotchDownloadFileIcon(name: item.name, size: ringSize + 3)
+                    } else {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: ringSize * 0.62, weight: .bold))
                     }
                 }
+                .padding(.leading, ringInset - 1.5)
+                .padding(.trailing, 4)
+                // Each wing anchors to its own edge, so the silhouette's curve
+                // decides the margin instead of the content's own width.
+                .frame(width: geometry.compactActivityWingWidth, alignment: .leading).clipped()
+                .contentShape(Rectangle())
             }
-            .padding(.leading, geometry.compactActivityWingWidth >= 40 ? iconInset : 0)
-            .padding(.trailing, 4)
-            // Each wing anchors to its own edge, so the silhouette's curve
-            // decides the margin instead of the content's own width.
-            .frame(width: geometry.compactActivityWingWidth, alignment: .leading).clipped()
+            .buttonStyle(.plain)
             Color.clear.frame(width: geometry.compactActivityCameraGap)
             Button { service.openDefault() } label: {
-                HStack(spacing: 6) {
-                    // The name widens both wings; the bar fills the side the
-                    // percentage alone would leave as a band of black.
-                    if NotchDownloadSupport.showsCompactName(in: geometry), let fraction = item?.fraction {
-                        NotchMeter(value: fraction, height: 4).padding(.leading, 4)
-                    } else {
-                        Spacer(minLength: 0)
-                    }
-                    if geometry.compactActivityWingWidth >= 36 {
-                        if let fraction = item?.fraction {
-                            Text(fraction, format: NotchDownloadSupport.percentFormat(l10n.language))
-                                .font(.system(size: NotchDownloadSupport.percentSize, weight: .medium))
-                                .monospacedDigit()
-                                .lineLimit(1).minimumScaleFactor(NotchDownloadSupport.percentMinimumScale)
-                                .layoutPriority(1)
-                        } else {
-                            ProgressView().controlSize(.mini)
-                        }
-                    }
-                }
-                .padding(.trailing, geometry.compactActivityWingWidth >= 36
-                                    ? NotchDownloadSupport.percentInset(in: geometry) : 0)
-                .frame(width: geometry.compactActivityWingWidth, alignment: .trailing).clipped()
-                .contentShape(Rectangle())
+                NotchDownloadRing(fraction: item?.fraction, size: ringSize)
+                    .padding(.trailing, ringInset)
+                    .frame(width: geometry.compactActivityWingWidth, alignment: .trailing).clipped()
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -575,7 +556,10 @@ struct NotchDownloadStrip: View {
         .padding(.horizontal, geometry.compactActivityHorizontalPadding)
         .padding(.top, geometry.compactActivityTopPadding)
         .contentShape(Rectangle())
-        .accessibilityLabel(item?.name ?? FeatureStrings.notchFiles(l10n.language).downloadsTitle)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(name)
+        .accessibilityValue(item?.fraction.map { $0.formatted(NotchDownloadSupport.percentFormat(l10n.language)) }
+                            ?? FeatureStrings.notchFiles(l10n.language).inProgress)
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
     }
 }
