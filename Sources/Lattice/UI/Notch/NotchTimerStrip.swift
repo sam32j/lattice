@@ -202,10 +202,10 @@ struct NotchCompanionMark: View {
     static let timerSpacing: CGFloat = NotchCapsuleLayout.companionTimerSpacing
 
     private var downloadIndicator: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "arrow.down.circle.fill").font(.system(size: 13))
-            if geometry.compactActivityWingWidth >= 80,
-               let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction {
+        let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction
+        return HStack(spacing: 5) {
+            NotchDownloadRing(fraction: fraction, size: 14)
+            if geometry.compactActivityWingWidth >= 80, let fraction {
                 Text(fraction, format: .percent.precision(.fractionLength(0)))
                     .font(.system(size: 10, weight: .medium)).monospacedDigit()
             }
