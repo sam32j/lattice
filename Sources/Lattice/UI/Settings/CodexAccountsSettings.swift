@@ -292,7 +292,7 @@ struct CodexAccountsSheet: View {
         func renamed(_ list: [CodexAccountProfile]) -> [CodexAccountProfile] {
             list.map { Self.key($0) == row.id ? CodexAccountProfile(id: $0.id, name: name, directory: $0.directory) : $0 }
         }
-        if !row.isEnabled, row.isDiscovered {
+        if row.isDiscovered {
             // A found folder keeps its name by being remembered as added; update
             // in place when an added record already exists for this folder.
             if addedProfiles.contains(where: { Self.key($0) == row.id }) {
@@ -300,6 +300,9 @@ struct CodexAccountsSheet: View {
             } else {
                 addedRaw = CodexAccountProfile.encode(addedProfiles
                     + [CodexAccountProfile(id: row.profile.id, name: name, directory: row.profile.directory)])
+            }
+            if row.isEnabled {
+                save(renamed(savedProfiles))
             }
             return
         }
@@ -379,6 +382,10 @@ struct CodexAccountsSheet: View {
             addedRaw = CodexAccountProfile.encode(addedProfiles + [added])
         }
         save(savedProfiles + [added])
+        let key = Self.key(added)
+        if !order.contains(key) {
+            order.append(key)
+        }
         service.refresh(id: added.id, force: true)
     }
 }

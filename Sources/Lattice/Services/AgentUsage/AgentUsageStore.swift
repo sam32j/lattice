@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import CoreGraphics
 import CoreServices
 import Darwin
 import Foundation
@@ -1442,8 +1443,13 @@ final class AgentScreenLockPause {
     static let lockedNotification = Notification.Name("com.apple.screenIsLocked")
     static let unlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
 
+    static func systemScreenLocked() -> Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
     private let center: NotificationCenter
     private let queue: OperationQueue?
+    private let isScreenLocked: () -> Bool
     private let onPause: () -> Void
     private let onResume: () -> Void
     private var observers: [NSObjectProtocol] = []
@@ -1454,10 +1460,12 @@ final class AgentScreenLockPause {
 
     init(center: NotificationCenter = DistributedNotificationCenter.default(),
          queue: OperationQueue? = .main,
+         isScreenLocked: @escaping () -> Bool = AgentScreenLockPause.systemScreenLocked,
          onPause: @escaping () -> Void,
          onResume: @escaping () -> Void) {
         self.center = center
         self.queue = queue
+        self.isScreenLocked = isScreenLocked
         self.onPause = onPause
         self.onResume = onResume
     }
@@ -1473,6 +1481,9 @@ final class AgentScreenLockPause {
             self?.handleLock(false)
         }
         observers = [locked, unlocked]
+        if isScreenLocked() {
+            handleLock(true)
+        }
     }
 
     func setExternalPaused(_ paused: Bool) {
@@ -1501,5 +1512,44 @@ final class AgentScreenLockPause {
         } else if wasPaused && !nowPaused {
             onResume()
         }
+    }
+}
+
+/// Tracks ownership of the Claude plan-limit check spinner across async
+/// settlement and reader stops so stale callbacks never hide a newer spinner,
+/// and stopping between response and settle always clears the spinner.
+struct AgentClaudeCheckState {
+    private(set) var activeRequest: AnyObject?
+    private(set) var lastRequest: AnyObject?
+    private(set) var isChecking = false
+
+    mutating func begin(_ request: AnyObject) {
+        activeRequest = request
+        lastRequest = request
+        isChecking = true
+    }
+
+    mutating func finishRequest(_ request: AnyObject, succeeded: Bool) -> Bool {
+        guard activeRequest === request else { return false }
+        activeRequest = nil
+        if !succeeded && lastRequest === request {
+            isChecking = false
+        }
+        return true
+    }
+
+    mutating func settle(_ request: AnyObject) {
+        if activeRequest == nil && lastRequest === request {
+            isChecking = false
+        }
+    }
+
+    @discardableResult
+    mutating func cancel() -> AnyObject? {
+        let previous = activeRequest
+        activeRequest = nil
+        lastRequest = nil
+        isChecking = false
+        return previous
     }
 }

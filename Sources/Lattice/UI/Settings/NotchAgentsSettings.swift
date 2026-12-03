@@ -497,24 +497,35 @@ struct AgentsDashboardSettings: View {
 struct NotchAgentsLiveActivitySettings: View {
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var router = SettingsRouter.shared
+    @AppStorage(DefaultsKey.notchAgentsEnabled) private var agentsEnabled = false
+
+    private var isActive: Bool {
+        agentsEnabled && features.isAvailable(.notchAgents)
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                NotchAgentsLiveActivityControls()
+        Group {
+            if isActive {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        NotchAgentsLiveActivityControls()
+                    }
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity)
+                    .padding(22)
+                }
+                .toggleStyle(.switch)
+            } else {
+                Color.clear
             }
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .padding(22)
         }
-        .toggleStyle(.switch)
         .onAppear {
-            if !features.isAvailable(.notchAgents) {
+            if !isActive {
                 router.request(FeatureSettingsDestination(.notch), replacingVisit: true)
             }
         }
-        .onChange(of: features.isAvailable(.notchAgents)) { _, available in
-            if !available {
+        .onChange(of: isActive) { _, active in
+            if !active {
                 router.request(FeatureSettingsDestination(.notch), replacingVisit: true)
             }
         }

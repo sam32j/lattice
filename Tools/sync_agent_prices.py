@@ -74,12 +74,10 @@ def merge_models(existing: list[dict], incoming: list[dict], prefix: str | None,
                  exclude_ids: set[str] | None = None) -> list[dict]:
     excluded = exclude_ids or set()
     by_id: dict[str, dict] = {m["id"]: dict(m) for m in existing if m["id"] not in excluded}
-    # Drop redundant dated snapshots whose base family already has the same rates,
-    # so AgentPricing falls back to the family and keeps curated fields like cacheWriteLong.
-    for mid in list(by_id.keys()):
-        base = snapshot_base(mid, by_id)
-        if base is not None and same_base_rates(by_id[mid], base):
-            del by_id[mid]
+    new_snapshots: dict[str, dict] = {}
+
+    # Pass 1: apply every incoming rate update and collect non-snapshot inserts
+    # before making any snapshot deduplication decisions.
     for entry in incoming:
         mid = entry["id"]
         if mid in excluded:
@@ -95,18 +93,29 @@ def merge_models(existing: list[dict], incoming: list[dict], prefix: str | None,
             by_id[mid]["cacheRead"] = entry["cacheRead"]
             if "cacheWrite" in entry:
                 by_id[mid]["cacheWrite"] = entry["cacheWrite"]
+        elif SNAPSHOT_RE.match(mid):
+            new_snapshots[mid] = entry
         else:
-            base = snapshot_base(mid, by_id)
-            if base is not None:
-                if same_base_rates(entry, base):
-                    continue
-                merged = dict(entry)
-                for field in CURATED_FIELDS:
-                    if field in base and field not in merged:
-                        merged[field] = base[field]
-                by_id[mid] = merged
-            else:
-                by_id[mid] = entry
+            by_id[mid] = dict(entry)
+
+    # Pass 2: insert new snapshot entries with missing curated fields inherited
+    # from their base family entry.
+    for mid, entry in new_snapshots.items():
+        merged = dict(entry)
+        base = snapshot_base(mid, by_id)
+        if base is not None:
+            for field in CURATED_FIELDS:
+                if field in base and field not in merged:
+                    merged[field] = base[field]
+        by_id[mid] = merged
+
+    # Pass 3: drop redundant snapshots whose rates equal their family's final rates
+    # so AgentPricing falls back to the family entry cleanly.
+    for mid in list(by_id.keys()):
+        base = snapshot_base(mid, by_id)
+        if base is not None and same_base_rates(by_id[mid], base):
+            del by_id[mid]
+
     return sorted(by_id.values(), key=lambda m: m["id"])
 
 

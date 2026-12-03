@@ -3519,16 +3519,21 @@ enum NotchAgentTests {
         }
         let usageJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.59,"reset_time":"2099-12-08T07:05:50Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.97,"reset_time":"2099-12-02T01:04:39Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
         let unusedJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let malformedOnlyJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":true,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let mixedValidAndMalformedJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.75,"reset_time":"2099-12-08T07:05:50Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":true,"reset_time":"2099-12-02T01:04:39Z"}]}]}}}"#.utf8)
         let agyResult = AgentAntigravityServer.limits(from: usageJSON, observed: Date())
         let agyLimits = agyResult.limits
+        let mixedLimits = AgentAntigravityServer.limits(from: mixedValidAndMalformedJSON, observed: Date()).limits
         suite.expect(agyLimits?.provider == .antigravity && agyLimits?.source == .account
                         && agyLimits?.windows.map(\.kind) == [.weekly, .session]
                         && agyLimits?.windows.map { Int($0.usedPercent.rounded()) } == [41, 3]
                         && agyLimits?.windows.allSatisfy { $0.scope == "Gemini" && $0.resetsAt != nil } == true
                         && AgentAntigravityServer.limits(from: unusedJSON, observed: Date()) == .empty
+                        && AgentAntigravityServer.limits(from: malformedOnlyJSON, observed: Date()) == .failed
+                        && mixedLimits?.windows.map(\.id) == ["antigravity.gemini-weekly"]
                         && AgentAntigravityServer.limits(from: Data(#"{"status":"ERROR"}"#.utf8), observed: Date()) == .failed
                         && AgentProvider.antigravity.reportsLimits,
-                     "Antigravity's /usage reads as used shares per model group, returns .empty when all groups are unused, and .failed on errors")
+                     "Antigravity's /usage reads valid windows, returns .empty when all valid buckets are unused, and .failed when malformed buckets leave no reading")
         suite.expect(AgentBrandMark.mark(for: .claude) == nil && AgentBrandMark.mark(for: .codex) == nil,
                      "Claude and Codex keep the marks their own apps show in the menu bar")
         suite.expect(AgentLogRoot(provider: .antigravity, url: URL(fileURLWithPath: "/tmp"))
@@ -3589,6 +3594,48 @@ enum NotchAgentTests {
         lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
         suite.expect(!lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 2,
                      "stop removes screen lock observers so further lock notifications are ignored")
+
+        // R2-2: starting while already screen-locked immediately pauses until unlock.
+        let initialLockCenter = NotificationCenter()
+        var initialPauses = 0
+        var initialResumes = 0
+        let initiallyLocked = AgentScreenLockPause(
+            center: initialLockCenter,
+            queue: nil,
+            isScreenLocked: { true },
+            onPause: { initialPauses += 1 },
+            onResume: { initialResumes += 1 }
+        )
+        initiallyLocked.start()
+        suite.expect(initiallyLocked.shouldBePaused && initialPauses == 1 && initialResumes == 0,
+                     "starting a screen lock observer while locked pauses immediately without waiting for a new notification")
+        initialLockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!initiallyLocked.shouldBePaused && initialPauses == 1 && initialResumes == 1,
+                     "unlocking after starting while locked resumes Agents reading")
+        initiallyLocked.stop()
+
+        // R2-6: stopping between response and settle clears the spinner, and stale settle never clears a newer spinner.
+        final class RequestToken {}
+        var checkState = AgentClaudeCheckState()
+        let req1 = RequestToken()
+        checkState.begin(req1)
+        let accepted1 = checkState.finishRequest(req1, succeeded: true)
+        checkState.cancel()
+        let checkingAfterStop = checkState.isChecking
+        checkState.settle(req1)
+        suite.expect(accepted1 && !checkingAfterStop && !checkState.isChecking,
+                     "stopping between Claude response and settle clears the checking indicator even when settle arrives later")
+        let req2 = RequestToken()
+        checkState.begin(req1)
+        _ = checkState.finishRequest(req1, succeeded: true)
+        checkState.cancel()
+        checkState.begin(req2)
+        checkState.settle(req1)
+        let stillCheckingDuringReq2 = checkState.isChecking
+        let accepted2 = checkState.finishRequest(req2, succeeded: true)
+        checkState.settle(req2)
+        suite.expect(stillCheckingDuringReq2 && accepted2 && !checkState.isChecking,
+                     "stale settle callback from an earlier request never hides a newer request's spinner")
     }
 }
 
