@@ -9,8 +9,18 @@ import Combine
 /// Native banners are preserved; no notification databases or message stores are read.
 final class NotchNotificationService: ObservableObject {
     static let shared = NotchNotificationService()
-    @Published private var inbox = NotchNotificationInbox()
+    @Published private var inbox = NotchNotificationInbox() {
+        didSet {
+            // A message the inbox let go of has nothing left to be read.
+            guard !readIDs.isEmpty else { return }
+            let kept = readIDs.intersection(inbox.items.map(\.id))
+            if kept != readIDs { readIDs = kept }
+        }
+    }
     var items: [NotchSystemNotification] { inbox.items }
+    /// Messages read on the Notifications page. They move to its archive
+    /// the next time it opens. Kept for this session only, like the inbox.
+    @Published private(set) var readIDs = Set<UUID>()
     @Published private(set) var monitoring = false
     @Published private(set) var openingID: UUID?
     let received = PassthroughSubject<NotchSystemNotification, Never>()
@@ -253,19 +263,35 @@ final class NotchNotificationService: ObservableObject {
         sourceApplications = sourceApplications.filter { ids.contains($0.key) }
     }
 
+    func markRead(_ id: UUID) {
+        guard items.contains(where: { $0.id == id }) else { return }
+        readIDs.insert(id)
+    }
+
+    func markUnread(_ id: UUID) {
+        readIDs.remove(id)
+    }
+
+    func markAllRead() {
+        readIDs.formUnion(items.map(\.id))
+    }
+
+    /// Empties Archived only: the messages still unread stay in the inbox,
+    /// and Notification Center keeps its own. An opening in flight still
+    /// needs its message, so it waits for it.
+    func clearArchived() {
+        guard openingID == nil, !readIDs.isEmpty else { return }
+        let archived = readIDs
+        for id in archived { inbox.dismiss(id) }
+        if let unavailable = unavailableID, archived.contains(unavailable) { unavailableID = nil }
+        trimIcons()
+    }
+
     func dismiss(_ id: UUID) {
         inbox.dismiss(id)
         trimIcons()
     }
 
-    /// Empties the island's inbox only; Notification Center keeps its own.
-    /// An opening in flight still needs its message, so it waits for it.
-    func clearAll() {
-        guard openingID == nil else { return }
-        inbox.clear()
-        unavailableID = nil
-        trimIcons()
-    }
 
     /// The island shows this banner, so its original can leave the screen.
     func hideNative(_ id: UUID) {
