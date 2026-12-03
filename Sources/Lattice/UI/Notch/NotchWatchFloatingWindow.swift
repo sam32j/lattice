@@ -44,7 +44,7 @@ final class NotchWatchFloatingController {
 
     private var panel: NotchWatchFloatingPanel?
     private var lastOrigin: CGPoint?
-    private var hiddenForSelection = false
+    private var visibility = NotchWatchFloatingVisibility()
 
     private init() {}
 
@@ -54,25 +54,57 @@ final class NotchWatchFloatingController {
 
     @discardableResult
     func hideForSelection() -> Bool {
-        guard let panel, panel.isVisible else { return false }
-        hiddenForSelection = true
+        guard visibility.hideForSelection(hasVisiblePanel: panel?.isVisible == true) == .orderOut,
+              let panel else { return false }
         panel.orderOut(nil)
         CATransaction.flush()
         return true
     }
 
     func restoreAfterSelection() {
-        guard hiddenForSelection else { return }
-        hiddenForSelection = false
-        panel?.orderFrontRegardless()
+        switch visibility.restoreAfterSelection(hasPanel: panel != nil) {
+        case .none, .orderOut:
+            return
+        case .orderFront:
+            panel?.orderFrontRegardless()
+        case .createAndShow:
+            createAndShowPanel()
+        }
     }
 
     func show() {
-        hiddenForSelection = false
-        if let panel {
-            panel.orderFrontRegardless()
+        switch visibility.show(hasPanel: panel != nil) {
+        case .none, .orderOut:
             return
+        case .orderFront:
+            panel?.orderFrontRegardless()
+        case .createAndShow:
+            createAndShowPanel()
         }
+    }
+
+    func bringToFront() {
+        switch visibility.bringToFront(hasPanel: panel != nil, isPanelVisible: panel?.isVisible == true) {
+        case .none, .orderOut:
+            return
+        case .orderFront:
+            panel?.orderFrontRegardless()
+        case .createAndShow:
+            createAndShowPanel()
+        }
+    }
+
+    func close() {
+        visibility.close()
+        if let panel {
+            lastOrigin = panel.frame.origin
+            panel.orderOut(nil)
+            panel.contentView = nil
+        }
+        panel = nil
+    }
+
+    private func createAndShowPanel() {
         let size = NotchWatchFloatingPanel.defaultSize
         let origin = initialOrigin(for: size)
         let frame = CGRect(origin: origin, size: size)
@@ -84,25 +116,6 @@ final class NotchWatchFloatingController {
         panel.contentView = hosting
         self.panel = panel
         panel.orderFrontRegardless()
-    }
-
-    func bringToFront() {
-        hiddenForSelection = false
-        if let panel, panel.isVisible {
-            panel.orderFrontRegardless()
-        } else {
-            show()
-        }
-    }
-
-    func close() {
-        hiddenForSelection = false
-        if let panel {
-            lastOrigin = panel.frame.origin
-            panel.orderOut(nil)
-            panel.contentView = nil
-        }
-        panel = nil
     }
 
     private func initialOrigin(for size: CGSize) -> CGPoint {

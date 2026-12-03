@@ -514,3 +514,60 @@ enum NotchWatchSupport {
         return String(text[range]).trimmingCharacters(in: .whitespaces)
     }
 }
+
+/// Coordinates floating Watch capsule visibility across screenshot selection hides
+/// and finish-triggered bring-to-front requests so a finished Watch never pops
+/// over an active screen selection.
+struct NotchWatchFloatingVisibility {
+    enum Action: Equatable {
+        case none
+        case orderOut
+        case orderFront
+        case createAndShow
+    }
+
+    private(set) var hiddenForSelection = false
+    private(set) var pendingShowAfterSelection = false
+
+    mutating func hideForSelection(hasVisiblePanel: Bool) -> Action {
+        guard hasVisiblePanel else { return .none }
+        hiddenForSelection = true
+        pendingShowAfterSelection = false
+        return .orderOut
+    }
+
+    mutating func show(hasPanel: Bool) -> Action {
+        if hiddenForSelection {
+            pendingShowAfterSelection = true
+            return .none
+        }
+        return hasPanel ? .orderFront : .createAndShow
+    }
+
+    mutating func bringToFront(hasPanel: Bool, isPanelVisible: Bool) -> Action {
+        if hiddenForSelection {
+            pendingShowAfterSelection = true
+            return .none
+        }
+        if hasPanel && isPanelVisible {
+            return .orderFront
+        }
+        return hasPanel ? .orderFront : .createAndShow
+    }
+
+    mutating func restoreAfterSelection(hasPanel: Bool) -> Action {
+        guard hiddenForSelection else { return .none }
+        let pending = pendingShowAfterSelection
+        hiddenForSelection = false
+        pendingShowAfterSelection = false
+        if hasPanel {
+            return .orderFront
+        }
+        return pending ? .createAndShow : .none
+    }
+
+    mutating func close() {
+        hiddenForSelection = false
+        pendingShowAfterSelection = false
+    }
+}
