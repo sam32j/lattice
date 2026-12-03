@@ -68,7 +68,73 @@ final class NotchDownloadService: ObservableObject {
     private var chooserInNotch = false
     private let queue = DispatchQueue(label: "io.github.sam32j.lattice.notch.downloads", qos: .utility)
 
-    private init() {}
+    private init() {
+        let defaults = UserDefaults.standard
+        let cleared = defaults.double(forKey: DefaultsKey.notchDownloadsClearedAt)
+        clearedThrough = cleared > 0 ? Date(timeIntervalSince1970: cleared) : nil
+        hidden = Set(defaults.stringArray(forKey: DefaultsKey.notchDownloadsHidden) ?? [])
+    }
+
+    /// The rows the Downloads page lists.
+    func visibleItems(now: Date = Date()) -> [NotchDownloadItem] {
+        NotchDownloadSupport.visibleItems(items, clearedThrough: clearedThrough, hidden: hidden, now: now)
+    }
+
+    /// Takes every finished and abandoned file off the page's list. Files
+    /// saved afterwards show as they arrive; nothing on disk changes.
+    func clearFinished() {
+        let now = Date()
+        // A folder file's date is when it was added, which a clock skewed by
+        // the browser can set slightly ahead; cover what is on show.
+        let latest = visibleItems(now: now).filter { !NotchDownloadSupport.rowState($0, now: now).inProgress }
+            .map(\.date).max() ?? now
+        let through = max(now, latest)
+        clearedThrough = through
+        UserDefaults.standard.set(through.timeIntervalSince1970, forKey: DefaultsKey.notchDownloadsClearedAt)
+    }
+
+    /// Takes one file off the page's list, leaving it on disk.
+    func removeFromList(_ item: NotchDownloadItem) {
+        let key = NotchDownloadSupport.hiddenKey(item)
+        guard !hidden.contains(key) else { return }
+        var order = UserDefaults.standard.stringArray(forKey: DefaultsKey.notchDownloadsHidden) ?? []
+        order.removeAll { $0 == key }
+        order.append(key)
+        if order.count > NotchDownloadSupport.maximumHiddenFiles {
+            order.removeFirst(order.count - NotchDownloadSupport.maximumHiddenFiles)
+        }
+        UserDefaults.standard.set(order, forKey: DefaultsKey.notchDownloadsHidden)
+        hidden = Set(order)
+    }
+
+    /// Moves an abandoned partial file to the Trash, where it can still be
+    /// put back. Anything else stays where it is.
+    func trashPartial(_ item: NotchDownloadItem) {
+        guard let folder, NotchDownloadSupport.rowState(item, now: Date()) == .stale,
+              NotchDownloadSupport.expectedURL(for: item.url) != nil,
+              NotchDownloadSupport.isDirectChild(item.url, of: folder) else { NSSound.beep(); return }
+        let requested = generation
+        queue.async { [weak self] in
+            let moved = (try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil)) != nil
+            DispatchQueue.main.async {
+                guard let self, self.generation == requested else { return }
+                if !moved { NSSound.beep() }
+                self.scheduleScan()
+            }
+        }
+    }
+
+    func openFolder() {
+        guard let folder, NSWorkspace.shared.open(folder) else { NSSound.beep(); return }
+    }
+
+    /// A new folder, or none, starts a fresh list.
+    private func resetListChoices() {
+        clearedThrough = nil
+        hidden = []
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsClearedAt)
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsHidden)
+    }
 
     func syncWithPreferences() {
         guard NotchSupport.isEnabled(), AppFeature.notchDownloads.isAvailable,
@@ -113,6 +179,7 @@ final class NotchDownloadService: ObservableObject {
                     let data = try url.bookmarkData(options: .withSecurityScope,
                                                     includingResourceValuesForKeys: nil, relativeTo: nil)
                     self.stop()
+                    self.resetListChoices()
                     UserDefaults.standard.set(data, forKey: DefaultsKey.notchDownloadsFolderBookmark)
                     UserDefaults.standard.set(true, forKey: DefaultsKey.notchDownloadsEnabled)
                     self.syncWithPreferences()
@@ -162,6 +229,7 @@ final class NotchDownloadService: ObservableObject {
 
     func forgetFolder() {
         stop()
+        resetListChoices()
         UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsFolderBookmark)
         UserDefaults.standard.set(false, forKey: DefaultsKey.notchDownloadsEnabled)
         folderName = nil
