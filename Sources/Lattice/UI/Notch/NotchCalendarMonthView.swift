@@ -337,3 +337,18 @@ struct NotchCalendarWeekNumber: View {
         .frame(width: Self.width, height: height)
     }
 }
+
+/// The strip and the grid are rebuilt only when what they show changes, not
+/// on every frame of a slide; their actions read the page's state when used.
+extension NotchCalendarWeekStrip: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.selected == rhs.selected && lhs.now == rhs.now && lhs.events == rhs.events && lhs.text == rhs.text
+    }
+}
+
+extension NotchCalendarMonthGrid: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.month == rhs.month && lhs.selected == rhs.selected && lhs.now == rhs.now && lhs.height == rhs.height
+            && lhs.events == rhs.events && lhs.text == rhs.text
+    }
+}
