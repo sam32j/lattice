@@ -2143,10 +2143,22 @@ enum FeatureCatalogTests {
         }, "every feature destination is either always visible or gated by that feature")
         suite.expect(AppFeature.allCases.allSatisfy { $0.settingsDestination.hasValidSectionAnchor },
                "every feature anchor belongs to its destination page")
-        suite.expect(Set(AppFeature.allCases.compactMap(\.settingsDestination.sectionAnchor))
-                == Set(SettingsSectionAnchor.allCases).subtracting([
-                    .keyboardBrightnessShortcuts, .audioOutputPriority, .quickLauncher, .closeProtection,
-                ])
+        let featureAnchors = Set(AppFeature.allCases.compactMap(\.settingsDestination.sectionAnchor))
+        let catalogPages: [SettingsPage] = [
+            .general, .notch, .commandBar, .radialMenu, .shortcuts,
+            .dock, .windowLayout, .screenshot, .audio, .keyboard, .mouse, .energy,
+            .urlCleaner, .clipboard, .textSnippets, .videoDownloader, .scratchpad, .media, .shelf,
+            .monitor, .appManager, .cleaner, .killProcess, .about, .dataPermissions,
+        ]
+        let catalogAnchors = Set(catalogPages.flatMap {
+            SettingsSearchCatalog.entries(for: $0, strings: .enUS, language: .enUS)
+                .compactMap(\.destination.sectionAnchor)
+        })
+        suite.expect(featureAnchors.union(catalogAnchors)
+                == Set(SettingsSectionAnchor.allCases).subtracting([.quickLauncher])
+                && SettingsSectionAnchor.allCases.allSatisfy {
+                    FeatureVisibilitySupport.isPageVisible($0.page, isAvailable: { _ in true })
+                }
                 && SettingsSectionAnchor.keyboardBrightnessShortcuts.page == .keyboard,
                "feature anchors and standalone Settings anchors reach their pages")
         suite.expect(AppFeature.dockPreview.settingsDestination
