@@ -135,31 +135,27 @@ struct NotchCalendarReveal: ViewModifier, Animatable {
     }
 }
 
-/// One week as a row of days across the page, for islands too short to hold
-/// the month grid. The month, the arrows and Today are in the island's top
-/// row; a second tap on the selected day returns to the coming week.
+/// One week as a row of days: the weekday's letter, the day's number in a
+/// circle and its events as dots. The month, the arrows and Today are in
+/// the row above.
 struct NotchCalendarWeekStrip: View {
-    static let height: CGFloat = 52
-    let focus: Date
-    let selectedDay: Date?
+    let selected: Date
     let now: Date
     let events: [NotchCalendarEvent]
     let text: NotchCalendarStrings
     let select: (Date) -> Void
-    let week: () -> Void
     @Environment(\.locale) private var locale
-    private let accent = Color(red: 1, green: 0.36, blue: 0.39)
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(NotchCalendarSupport.weekDays(containing: focus), id: \.self) { date in
+        HStack(spacing: 0) {
+            ForEach(NotchCalendarSupport.weekDays(containing: selected), id: \.self) { date in
                 dayButton(date)
             }
         }
-        .frame(height: Self.height)
+        .frame(height: NotchLayout.calendarStripHeight)
         .foregroundStyle(.white)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(focus, format: .dateTime.month(.wide).year()))
+        .accessibilityLabel(Text(selected, format: .dateTime.month(.wide).year()))
     }
 
     private var weekdaySymbols: [String] {
@@ -171,52 +167,44 @@ struct NotchCalendarWeekStrip: View {
     private func dayButton(_ date: Date) -> some View {
         let calendar = Calendar.current
         let isToday = calendar.isDate(date, inSameDayAs: now)
-        let selected = selectedDay.map { calendar.isDate(date, inSameDayAs: $0) } ?? false
+        let chosen = calendar.isDate(date, inSameDayAs: selected)
         let dayEvents = NotchCalendarSupport.events(events, on: date)
-        let colors = dayEvents.reduce(into: [NotchCalendarColor]()) { result, event in
-            if result.count < 3 && !result.contains(event.color) { result.append(event.color) }
-        }
-        // A second tap on the selected day returns to the coming week.
-        return Button { selected ? week() : select(date) } label: {
-            VStack(spacing: 2) {
+        return Button { select(date) } label: {
+            VStack(spacing: 3) {
                 Text(weekdaySymbols[calendar.component(.weekday, from: date) - 1])
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+                // The number alone: a formatted day carries the language's suffix,
+                // as 28日 or 28일, which the circle cuts off.
                 Text(calendar.component(.day, from: date), format: .number)
-                    .font(.system(size: 12, weight: isToday || selected ? .bold : .medium))
-                    .foregroundStyle(selected && !isToday ? .black : .white)
-                    .frame(width: 26, height: 26)
-                    .background(isToday ? accent : selected ? .white : .clear, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(.white.opacity(selected && isToday ? 0.8 : 0), lineWidth: 1.5)
+                    .font(.system(size: NotchCalendarDayStyle.digitSize, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(NotchCalendarDayStyle.numberColor(isToday: isToday, selected: chosen, dimmed: false))
+                    .frame(width: 30, height: 30)
+                    .background {
+                        NotchCalendarDayStyle.selection(isToday: isToday, chosen: chosen)
                     }
-                HStack(spacing: 2) {
-                    ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                        Circle().fill(color.color).frame(width: 3, height: 3)
-                    }
-                }
-                .frame(height: 3)
+                NotchCalendarDayStyle.dotRow(NotchCalendarDayStyle.dots(dayEvents), size: 4)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: Self.height)
+            .frame(height: NotchLayout.calendarStripHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(NotchButtonStyle(cornerRadius: 10, lifts: false))
+        .buttonStyle(NotchButtonStyle(cornerRadius: 12, lifts: false))
         .help(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(locale)))
         .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
         .accessibilityValue([isToday ? text.today : "", dayEvents.isEmpty ? "" : text.hasEvents]
             .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
-/// The month in an island too short for the grid beside the agenda: the
-/// weekday line, then rows sized to what is left, under the island's top row
-/// with the title, the arrows and Today. Choosing a day returns to the week
-/// on that day.
+/// The month in the strip's place: the weekday line, then six rows sharing
+/// the height it is given. Days outside the month stay, dimmed, so every
+/// row is a whole week.
 struct NotchCalendarMonthGrid: View {
     let month: Date
-    let selectedDay: Date?
+    let selected: Date
     let now: Date
     let height: CGFloat
     let events: [NotchCalendarEvent]
