@@ -50,6 +50,23 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    /// `format` filled with `count`, in the one, few or many form the
+    /// language gives that number. Languages with two forms ignore `few`.
+    func counted(_ count: Int, one: String, few: String, many: String) -> String {
+        let format: String
+        switch countAgreement {
+        case .oneAndMany:
+            format = count == 1 ? one : many
+        case .byLastDigits:
+            let lastTwo = abs(count) % 100, last = abs(count) % 10
+            format = last == 1 && lastTwo != 11 ? one
+                : (2...4).contains(last) && !(12...14).contains(lastTwo) ? few : many
+        case .byWholeNumber:
+            format = count == 1 ? one : (2...4).contains(count) ? few : many
+        }
+        return String(format: format, locale: Locale(identifier: rawValue), count)
+    }
+
     /// The language's own name, shown in its own script, the way macOS lists them.
     var displayName: String {
         switch self {
