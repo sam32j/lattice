@@ -168,11 +168,19 @@ final class NotchNotificationService: ObservableObject {
         let sources = Dictionary(uniqueKeysWithValues: Set(live.map { $0.content.app }).map {
             ($0, NotchNotificationSources.source(for: [$0])?.bundleIdentifier)
         })
+        let relayed = Set(live.filter(\.content.relayed).map(\.content.app))
         for (name, identifier) in sources {
-            guard let identifier else { appIcons[name] = nil; continue }
+            guard let identifier else {
+                appIcons[name] = relayed.contains(name) ? appIcons[name] ?? relayedIcon(name) : nil
+                continue
+            }
             if appIcons[name] == nil {
+                // A closed app, or one outside the usual folders, still shows
+                // its own icon rather than a bell.
                 appIcons[name] = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first?.icon
-                    ?? InstalledApps.url(for: identifier).map { NSWorkspace.shared.icon(forFile: $0.path) }
+                    ?? (InstalledApps.url(for: identifier)
+                        ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier))
+                        .map { NSWorkspace.shared.icon(forFile: $0.path) }
             }
         }
         for item in live {
@@ -216,6 +224,25 @@ final class NotchNotificationService: ObservableObject {
         heldWork = work
         let delay = max(retryAfter, check.delay(at: ProcessInfo.processInfo.systemUptime))
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// An app on a nearby iPhone draws its icon from its placeholder in the
+    /// app catalogue. Until the catalogue is read the bell stands in; once
+    /// it is, the icons already on show are filled in.
+    private func relayedIcon(_ name: String) -> NSImage? {
+        let app = NotchRemoteApps.app(named: name) { [weak self] in self?.fillRelayedIcons() }
+        return app.map { NSWorkspace.shared.icon(forFile: $0.path) }
+    }
+
+    private func fillRelayedIcons() {
+        let names = Set((items + inbox.pendingItems).filter(\.content.relayed).map(\.content.app))
+        var changed = false
+        for name in names where appIcons[name] == nil {
+            guard let app = NotchRemoteApps.app(named: name, read: {}) else { continue }
+            appIcons[name] = NSWorkspace.shared.icon(forFile: app.path)
+            changed = true
+        }
+        if changed { objectWillChange.send() }
     }
 
     private func trimIcons() {
