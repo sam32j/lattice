@@ -8,11 +8,27 @@ struct NotchNotificationContent: Equatable, Sendable {
     let title: String
     let subtitle: String
     let body: String
+    /// Relayed from a nearby iPhone: `app` names an app on that device, which
+    /// this Mac has only as a placeholder in its app catalogue.
+    var relayed = false
 
-    var compactTitle: String { title.isEmpty ? app : title }
+    var compactTitle: String { title.isEmpty ? sourceName : title }
+
+    /// The site a website's notification came from, which names it better
+    /// than the browser delivering it.
+    var site: String? {
+        guard app == NotchNotificationSupport.webNotificationSource else { return nil }
+        return [subtitle, title].first(where: NotchNotificationSupport.isWebsiteLabel)
+    }
+
+    /// Who the notification is from, as its header shows it.
+    var sourceName: String { site ?? app }
+
+    /// The subtitle, unless it only repeats the site already in the header.
+    var detailSubtitle: String { site == subtitle ? "" : subtitle }
 
     var compactDetail: String {
-        [subtitle, body].filter { !$0.isEmpty }.joined(separator: " · ")
+        [detailSubtitle, body].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var accessibilityText: String {
