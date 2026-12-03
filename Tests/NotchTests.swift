@@ -3876,6 +3876,30 @@ enum NotchTests {
                "a repeating all-day occurrence keeps its local day")
         suite.expect(link(ended, identifier: "", recurring: false) == nil,
                "an appointment without an identifier falls back to opening Calendar itself")
+
+        // Task 74-2: Quick Access utility button selection matches activation destinations.
+        suite.expect(NotchQuickUtility.shelf.islandModule(routesShelf: true, availableModules: [.hub, .files]) == .files
+                     && NotchQuickUtility.shelf.islandModule(routesShelf: false, availableModules: [.hub, .files]) == nil
+                     && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub, .snippets]) == .snippets
+                     && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub]) == nil,
+                     "Shelf and Text Snippets report their island module only when hosted in the island")
+        suite.expect(NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: true, availableModules: [.hub, .files])
+                     && !NotchQuickUtility.shelf.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: true, availableModules: [.hub, .files])
+                     && !NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .files]),
+                     "Shelf Quick Access button highlights only when hosted in the island and .files is selected")
+        suite.expect(NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .snippets])
+                     && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: false, availableModules: [.hub, .snippets])
+                     && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub]),
+                     "Text Snippets Quick Access button highlights only when .snippets is available and selected")
+        suite.expect(!NotchQuickUtility.recentCaptures.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: false, availableModules: [.hub])
+                     && NotchQuickUtility.system.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: false, availableModules: [.hub])
+                     && !NotchQuickUtility.system.isSelected(selectedModule: .hub, matchesHubItem: false, routesShelf: false, availableModules: [.hub]),
+                     "Hub-hosted utilities highlight when .hub is selected with a matching item, while recentCaptures never highlights as a Hub item")
+
+        // Task 74-3: System widget keeps devices entry height when all ring metrics are off.
+        suite.expect(SystemWidgetLayout.summaryHeight(tileCount: 0, showsDevicesChip: true) == SystemWidgetLayout.summaryDevicesOnlyHeight
+                     && SystemWidgetLayout.summaryHeight(tileCount: 0, showsDevicesChip: false) == SystemWidgetLayout.summaryEmptyHeight,
+                     "System widget reserves compact footer height for connected devices when all ring metrics are off")
     }
 
 }

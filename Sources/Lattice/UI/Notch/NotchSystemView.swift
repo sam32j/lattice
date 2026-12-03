@@ -41,8 +41,10 @@ struct NotchSystemView: View {
     }
 
     static func contentHeight(for snapshot: SystemSnapshot) -> CGFloat {
-        let count = isLoading(snapshot) ? 6 : visibleKinds(in: snapshot).count
-        return SystemWidgetLayout.summaryHeight(tileCount: count)
+        let loading = isLoading(snapshot)
+        let count = loading ? 6 : visibleKinds(in: snapshot).count
+        let hasDevices = !loading && showsDevicesChip(in: snapshot)
+        return SystemWidgetLayout.summaryHeight(tileCount: count, showsDevicesChip: hasDevices)
     }
 
     struct TileMetric: Identifiable {
@@ -216,6 +218,11 @@ struct NotchSystemView: View {
         Group {
             if isLoading {
                 systemSkeletonView
+            } else if tiles.isEmpty && Self.showsDevicesChip(in: snapshot) {
+                summaryFooter(for: snapshot)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, SystemWidgetLayout.summaryTopInset)
+                    .frame(maxWidth: .infinity, alignment: .top)
             } else if tiles.isEmpty {
                 NotchEmptyView(symbol: "cpu", message: l10n.s.monitorUnavailable)
                     .frame(height: SystemWidgetLayout.summaryEmptyHeight)
@@ -233,25 +240,7 @@ struct NotchSystemView: View {
                         }
                     }
 
-                    HStack(spacing: 6) {
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(Color(red: 0.19, green: 0.82, blue: 0.35))
-                                .frame(width: 6, height: 6)
-                            Text(String(format: SystemMonitorDetailStrings.localized(l10n.language).upForFormat, SystemInfo.uptimeString()))
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(Color(red: 0.19, green: 0.82, blue: 0.35))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3.5)
-                        .background(Color(red: 0.19, green: 0.82, blue: 0.35).opacity(0.12), in: Capsule())
-
-                        if Self.showsDevicesChip(in: snapshot) {
-                            devicesChip(count: snapshot.connectedDevices.count)
-                        }
-                    }
-                    .frame(height: SystemWidgetLayout.summaryFooterHeight, alignment: .center)
+                    summaryFooter(for: snapshot)
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, SystemWidgetLayout.summaryTopInset)
@@ -275,6 +264,28 @@ struct NotchSystemView: View {
             monitor.panelDidDisappear()
             monitor.setNotchVisible(false)
         }
+    }
+
+    private func summaryFooter(for snapshot: SystemSnapshot) -> some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Color(red: 0.19, green: 0.82, blue: 0.35))
+                    .frame(width: 6, height: 6)
+                Text(String(format: SystemMonitorDetailStrings.localized(l10n.language).upForFormat, SystemInfo.uptimeString()))
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color(red: 0.19, green: 0.82, blue: 0.35))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3.5)
+            .background(Color(red: 0.19, green: 0.82, blue: 0.35).opacity(0.12), in: Capsule())
+
+            if Self.showsDevicesChip(in: snapshot) {
+                devicesChip(count: snapshot.connectedDevices.count)
+            }
+        }
+        .frame(height: SystemWidgetLayout.summaryFooterHeight, alignment: .center)
     }
 
     private func devicesChip(count: Int) -> some View {
