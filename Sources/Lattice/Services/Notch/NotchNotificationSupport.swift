@@ -184,6 +184,19 @@ enum NotchNotificationSupport {
         return source.isEmpty || source.utf8.count > 256 ? nil : source
     }
 
+    /// A banner relayed from a nearby device describes itself as its app,
+    /// the message, then a short note on the device ("from iPhone", in the
+    /// system's language). The app is whatever comes before the message.
+    static func relayedApplicationLabel(from description: String, content: NotchNotificationContent) -> String? {
+        let message = [content.title, content.subtitle, content.body].filter { !$0.isEmpty }.joined(separator: ", ")
+        guard !message.isEmpty, description.utf8.count <= 50_000,
+              let range = description.range(of: ", " + message + ", ", options: .backwards) else { return nil }
+        let note = description[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !note.isEmpty, note.count <= 48, !note.contains(",") else { return nil }
+        let source = description[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+        return source.isEmpty || source.utf8.count > 256 ? nil : source
+    }
+
     static func dismissesNative(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchDismissNativeNotifications)
     }
@@ -199,6 +212,22 @@ enum NotchNotificationSupport {
             && AppFeature.notchNotifications.isAvailable(in: defaults)
             && defaults.bool(forKey: DefaultsKey.notchNotificationsEnabled)
             && NotchSupport.modules(in: defaults).contains(.notifications)
+    }
+
+    /// The browser macOS delivers websites' notifications through.
+    static let webNotificationSource = "Safari"
+
+    /// A bare site name such as "cleverpush.com" or "news.example.co.uk".
+    static func isWebsiteLabel(_ label: String) -> Bool {
+        let label = label.trimmingCharacters(in: .whitespaces).lowercased()
+        guard label.count <= 253, !label.contains(" "), !label.hasPrefix("."), !label.hasSuffix(".") else { return false }
+        let parts = label.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2, let tld = parts.last, tld.count >= 2,
+              tld.allSatisfy({ $0.isLetter }) else { return false }
+        return parts.allSatisfy { part in
+            !part.isEmpty && part.count <= 63 && !part.hasPrefix("-") && !part.hasSuffix("-")
+                && part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        }
     }
 
     static func content(from texts: [Text]) -> NotchNotificationContent? {
