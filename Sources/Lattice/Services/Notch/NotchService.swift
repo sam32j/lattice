@@ -1152,7 +1152,7 @@ final class NotchService: ObservableObject {
         let utilityHeight = isHubPage ? hubUtilityContentHeight(for: launcher.activeUtility) : nil
         let controlsHeight: CGFloat? = isHubPage && launcher.activeUtility == nil ? launcher.notchControlsHeight : nil
         let optionsHeight: CGFloat = isEditing && (launcher.editingOptionsItem ?? launcher.editingPresentation.outgoingOptions) != nil ? launcher.editingPresentation.optionsHeight + 6 : 0
-        if selected == .camera {
+        if Self.inheritsHubSize(selected) {
             return hubRootSize(in: expandedGeometry)
         }
         return pageSize(in: expandedGeometry, module: selected,
@@ -1168,6 +1168,12 @@ final class NotchService: ObservableObject {
                         hubOptionsHeight: optionsHeight,
                         hubActiveUtilityHeight: utilityHeight,
                         hubWidgetsHeight: isHubPage && launcher.activeUtility == nil && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil)
+    }
+
+    /// Pages that open at the hub's own size, so the island keeps its shape
+    /// going into them and back.
+    static func inheritsHubSize(_ module: NotchModule) -> Bool {
+        [.camera, .calendar, .downloads, .notifications].contains(module)
     }
 
     func hubRootSize(in geometry: NotchGeometry) -> CGSize {
@@ -1196,8 +1202,8 @@ final class NotchService: ObservableObject {
     /// The open island as Settings previews a section: at rest, with no
     /// detail, app panel, capture or media editor in front of the page.
     func previewSize(for module: NotchModule) -> CGSize {
-        if module == .camera {
-            return hubRootSize(in: previewGeometry(for: .camera))
+        if Self.inheritsHubSize(module) {
+            return hubRootSize(in: previewGeometry(for: module))
         }
         return pageSize(in: previewGeometry(for: module), module: module, musicExtraHeight: 0,
                  fileMediaHeight: nil, toolCount: LatticeHubService.shared.visibleItems.count, capturePreviewHeight: nil,
