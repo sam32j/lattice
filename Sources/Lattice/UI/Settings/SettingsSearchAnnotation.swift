@@ -19,6 +19,7 @@ extension View {
         anchor: SettingsSectionAnchor? = nil,
         feature: AppFeature? = nil,
         shownWhen: String? = nil,
+        shownIf: SettingsSearchCondition? = nil,
         aliases: [String] = [],
         highlightCornerRadius: CGFloat = 12
     ) -> some View {

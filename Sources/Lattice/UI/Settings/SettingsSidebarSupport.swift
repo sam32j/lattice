@@ -64,15 +64,15 @@ enum SettingsSidebarSupport {
               !items.contains(where: { $0.destination == destination }) else { return nil }
         switch destination.page {
         case .general:
-            // General still renders Camera Preview's section; keep that visit
-            // anchored so it scrolls there. Other anchors fall back to the page.
-            return destination.sectionAnchor == .cameraPreview ? nil : FeatureSettingsDestination(.general)
+            return items.contains { $0.id == .page(.general) }
+                ? nil : FeatureSettingsDestination(.general)
         case .mouse, .keyboard, .audio, .scratchpad:
             return items.contains { $0.id == .page(destination.page) }
                 ? nil : FeatureSettingsDestination(destination.page)
         case .energy:
-            // These scroll to their own card on the Display & Energy page.
-            if destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
+            if destination.sectionAnchor?.isKeepAwakeSection == true,
+               items.contains(where: { $0.id == .feature(.keepAwake) }) { return nil }
+            if destination.sectionAnchor?.isKeepAwakeSection == false,
                items.contains(where: { $0.id == .feature(.brightness) }) { return nil }
             return items.first { $0.destination.page == destination.page }?.destination
         default:
@@ -102,7 +102,10 @@ enum SettingsSidebarSupport {
             return .page(.general)
         }
         if destination.page == .energy,
-           destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
+           destination.sectionAnchor?.isKeepAwakeSection == true,
+           items.contains(where: { $0.id == .feature(.keepAwake) }) { return .feature(.keepAwake) }
+        if destination.page == .energy,
+           destination.sectionAnchor?.isKeepAwakeSection == false,
            items.contains(where: { $0.id == .feature(.brightness) }) { return .feature(.brightness) }
         if let preferredID,
            items.contains(where: { $0.id == preferredID && $0.destination == destination }) {

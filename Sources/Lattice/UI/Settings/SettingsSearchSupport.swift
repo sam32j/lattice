@@ -135,7 +135,8 @@ enum SettingsSearchSupport {
             switch matchRank(foldedQuery: foldedQuery,
                              title: item.title,
                              keywords: item.keywords,
-                             aliases: item.aliases) {
+                             aliases: item.aliases,
+                             keywordAliases: item.keywordAliases) {
             case .exactTitle: exactTitleMatches.append(item)
             case .title: titleMatches.append(item)
             case .keyword: keywordMatches.append(item)
@@ -151,7 +152,8 @@ enum SettingsSearchSupport {
     static func groupedMatchingItems(query: String,
                                      items: [SettingsSearchItem],
                                      isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
-                                     isSettingOn: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) })
+                                     isSettingOn: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) },
+                                     isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true })
         -> [SettingsSearchGroup] {
         let foldedQuery = fold(query)
         guard !foldedQuery.isEmpty else { return [] }
@@ -168,6 +170,7 @@ enum SettingsSearchSupport {
                 fallbackItem.keywords = []
                 fallbackItem.keywordFeatures = []
                 fallbackItem.keywordRequirements = []
+                fallbackItem.keywordConditions = []
                 fallbackItem.keywordAnchors = []
                 fallbackItem.keywordDestinations = []
                 fallbackItem.keywordAliases = []
@@ -218,23 +221,37 @@ enum SettingsSearchSupport {
             let page = route(for: item, isAvailable: isAvailable).destination.page
             guard pageItems[page] != nil else { continue }
 
-            if case .page(let itemPage) = item.id, itemPage == page {
+            let isStandaloneGroupHeader: Bool = {
+                if case .feature(let feature) = item.id, standaloneSearchGroupFeatures.contains(feature) {
+                    return true
+                }
+                return false
+            }()
+            let isPageGroupHeader: Bool = {
+                if case .page(let itemPage) = item.id, itemPage == page {
+                    return true
+                }
+                return false
+            }()
+
+            if isPageGroupHeader || isStandaloneGroupHeader {
+                let headerFeature: AppFeature? = isStandaloneGroupHeader ? item.feature : nil
                 if matchRank(foldedQuery: foldedQuery, title: item.title, keywords: [], aliases: item.aliases) != nil,
-                   let key = groupKey(page: page, feature: nil) {
+                   let key = groupKey(page: page, feature: headerFeature) {
                     builders[key]?.parentMatches = true
                 }
                 for (index, keyword) in item.keywords.enumerated()
                     where (fold(keyword).contains(foldedQuery)
                            || (item.keywordAliases.indices.contains(index)
                                && item.keywordAliases[index].contains { fold($0).contains(foldedQuery) }))
-                        && item.keywordIsShown(at: index, isSettingOn: isSettingOn) {
+                        && item.keywordIsShown(at: index, isSettingOn: isSettingOn, isConditionMet: isConditionMet) {
                     let keywordFeature = item.keywordFeatures.indices.contains(index)
-                        ? item.keywordFeatures[index] : nil
+                        ? item.keywordFeatures[index] : headerFeature
                     if let keywordFeature, !hasSettingsControl(keywordFeature, isAvailable: isAvailable) { continue }
                     guard let key = groupKey(page: page, feature: keywordFeature),
                           var builder = builders[key] else { continue }
                     let foldedKeyword = fold(keyword)
-                    if fold(builder.pageItem.title).contains(foldedKeyword) {
+                    if fold(builder.pageItem.title) == foldedKeyword {
                         builder.parentMatches = true
                         builders[key] = builder
                         continue
@@ -291,7 +308,7 @@ enum SettingsSearchSupport {
 
     /// Features that sit on a shared page but own a sidebar row of their own.
     /// Search heads their matches with that row instead of the page.
-    static let standaloneSearchGroupFeatures: Set<AppFeature> = []
+    static let standaloneSearchGroupFeatures: Set<AppFeature> = [.keepAwake]
 
     struct SearchGroupBuilder {
         let pageItem: SettingsSearchItem

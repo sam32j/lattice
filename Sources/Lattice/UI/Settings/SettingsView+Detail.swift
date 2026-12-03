@@ -17,7 +17,7 @@ extension SettingsView {
         case .radialMenu: RadialMenuSettings()
         case .commandBar: FeatureConfigurationPage(feature: .commandBar) { CommandBarSettings() }
         case .energy:
-            if router.destination.sectionAnchor == .keepAwake {
+            if router.destination.sectionAnchor?.isKeepAwakeSection == true {
                 FeatureActivationPage(feature: .keepAwake, options: { AnyView(StayAwakeSettingsMenu()) }) {
                     StayAwakeSettings()
                 }

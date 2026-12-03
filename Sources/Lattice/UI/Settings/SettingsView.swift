@@ -100,7 +100,8 @@ struct SettingsView: View {
                         strings: l10n.s, language: l10n.language,
                         superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
                         featureRevision: features.revision),
-                    isAvailable: { features.isAvailable($0) }))
+                    isAvailable: { features.isAvailable($0) },
+                    isConditionMet: SettingsSearchCondition.evaluateLive))
         }()
 
         NavigationSplitView(columnVisibility: .constant(.all)) {

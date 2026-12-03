@@ -39,7 +39,8 @@ extension CommandBarCatalog {
                 title: item.title,
                 subtitle: s.settingsTitle,
                 // Aliases match here as they do in Settings search.
-                keywords: (item.shownKeywords(isSettingOn: { UserDefaults.standard.bool(forKey: $0) })
+                keywords: (item.shownKeywords(isSettingOn: { UserDefaults.standard.bool(forKey: $0) },
+                                              isConditionMet: SettingsSearchCondition.evaluateLive)
                     + item.aliases)
                     .joined(separator: " "),
                 icon: .symbol(item.icon),

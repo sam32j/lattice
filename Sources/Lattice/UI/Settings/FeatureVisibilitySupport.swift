@@ -22,6 +22,9 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case audioOutputPriority
     case musicBlocking
     case keepAwake
+    case keepAwakeAutomation
+    case keepAwakeWhileAwake
+    case keepAwakeLidBattery
     case brightness
     case extraBrightness
     case bluetoothSleep
@@ -63,6 +66,54 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case appUpdates
     case appUninstaller
     case homebrew
+    // General
+    case generalLogin
+    case generalLanguage
+    case generalMenuBar
+    case generalShortcut
+    case generalAppearance
+    case generalQuickStatus
+    case generalSound
+    case generalConnections
+    // Quick Status subpage
+    case quickStatusIcon
+    case quickStatusPanel
+    // Data & Permissions
+    case dataBackup
+    case permissions
+    case clearPermissions
+    case uninstallLattice
+    // Screen Captures & subpages
+    case captureRecording
+    case captureSave
+    case capturePreview
+    case captureSharing
+    case screenshotBehavior
+    case screenshotZoom
+    case screenshotAfterCapture
+    case screenshotExport
+    case screenshotShortcuts
+    case screenshotTools
+    case recorderAfterRecording
+    case recorderExport
+    // Utilities & remaining pages
+    case urlCleanerTest
+    case urlCleanerSites
+    case urlCleanerRecent
+    case aboutUpdates
+    case monitorRefresh
+    case monitorAlerts
+    case monitorMenuBarReadings
+    case monitorMenuBarStyle
+    case windowSnapping
+    case radialMenuTriggers
+    case radialMenuProfiles
+    case shelfOptions
+    case snippetsLibrary
+    case snippetsList
+    case commandBarGeneral
+    case notchBehavior
+    case notchContent
 
     var page: SettingsPage {
         switch self {
@@ -70,7 +121,8 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         // Input and Output are the two segments of one Audio page.
         case .mixer, .soundOutputSwitcher, .audioOutputPriority, .audioPriority, .micMute:
             return .audio
-        case .keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery,
+             .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
             return .energy
         case .scrollDirection, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
              .middleClick, .mouseClickDebounce:
@@ -83,12 +135,40 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .switcher, .dock, .dockClick: return .dock
         case .autoQuit: return .windowLayout
         case .clipboardHistory, .pastePlain: return .clipboard
-        case .quickLauncher, .cameraPreview: return .general
-        case .screenshot, .screenWatcher:
+        case .quickLauncher, .cameraPreview,
+             .generalLogin, .generalLanguage, .generalMenuBar, .generalShortcut,
+             .generalAppearance, .generalQuickStatus, .generalSound, .generalConnections:
+            return .general
+        case .quickStatusIcon, .quickStatusPanel:
+            return .quickStatus
+        case .dataBackup, .permissions, .clearPermissions, .uninstallLattice:
+            return .dataPermissions
+        case .screenshot, .screenWatcher, .captureRecording, .captureSave, .capturePreview, .captureSharing:
             return .screenshot
-        case .screenRecorder:
+        case .screenshotBehavior, .screenshotZoom, .screenshotAfterCapture,
+             .screenshotExport, .screenshotShortcuts, .screenshotTools:
+            return .captureScreenshotOptions
+        case .screenRecorder, .recorderAfterRecording, .recorderExport:
             return .screenRecorder
-        case .windowMaximizer, .spacesOrder: return .windowLayout
+        case .windowMaximizer, .spacesOrder, .windowSnapping: return .windowLayout
+        case .urlCleanerTest, .urlCleanerSites, .urlCleanerRecent: return .urlCleaner
+        case .aboutUpdates: return .about
+        case .monitorRefresh, .monitorAlerts: return .monitor
+        case .monitorMenuBarReadings, .monitorMenuBarStyle: return .monitorMenuBar
+        case .radialMenuTriggers, .radialMenuProfiles: return .radialMenu
+        case .shelfOptions: return .shelf
+        case .snippetsLibrary, .snippetsList: return .textSnippets
+        case .commandBarGeneral: return .commandBar
+        case .notchBehavior, .notchContent: return .notch
+        }
+    }
+
+    var isKeepAwakeSection: Bool {
+        switch self {
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery:
+            return true
+        default:
+            return false
         }
     }
 }
