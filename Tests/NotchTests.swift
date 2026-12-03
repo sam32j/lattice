@@ -779,10 +779,9 @@ enum NotchTests {
                      && short.preferredWings.trailing < short.preferredWings.leading,
                      "a one-word message leaves no band of empty black beside it")
         let wrapping = banner("Ana", "Chego em 10 minutos, me espera na entrada")
-        let wrapped = wrapping.preferredWings(wrapsMessage: true).trailing
         suite.expect(wrapping.preferredWings.trailing == layout.wingRange.upperBound
-                     && wrapped < layout.wingRange.upperBound && wrapped > layout.wingRange.upperBound / 2,
-                     "a message wrapped onto two lines takes the width of its lines, not the whole side")
+                     && layout.messageLines == 1,
+                     "a long message keeps one line at the widest side, at every strip height")
         // The wing is measured with AppKit; SwiftUI draws the text. The air
         // has to cover any difference, in every script a banner can carry.
         for sample in ["done", "Your code is 482913", "会议提醒 项目评审", "🚀🎉 launch", "مرحبا بالعالم", "שלום עולם"] {
@@ -1712,6 +1711,7 @@ enum NotchTests {
         NotchSectionPagingTests.run(suite)
         NotchKeyboardLightTests.run(suite)
         NotchActivityTests.run(suite)
+        NotchPageRedesignTests.run(suite)
         NotchWatchTests.run(suite)
         NotchMascotTests.run(suite)
         NotchMascotHidingContract.run(suite)
@@ -3752,13 +3752,19 @@ enum NotchTests {
         for height in [NotchLayout.compactContentHeight, NotchLayout.spaciousContentHeight, 154] as [CGFloat] {
             let row = NotchLayout.calendarMonthRowHeight(height: height)
             let grid = NotchLayout.calendarMonthWeekdayHeight + row * 6
-            suite.expect(row >= 16 && row <= 30 && row == row.rounded() && grid <= height,
+            suite.expect(row >= 16 && row <= 48 && row == row.rounded() && grid <= height,
                    "the strip's month grid keeps six readable rows inside every preset and the lowest custom height")
         }
-        suite.expect(NotchLayout.calendarMonthMinimumHeight == NotchLayout.calendarMonthWeekdayHeight + 6 * 16
-               && NotchLayout.calendarMonthRowHeight(height: NotchLayout.calendarMonthMinimumHeight) == 16
-               && NotchLayout.calendarMonthRowHeight(height: NotchLayout.compactContentHeight) == 27,
-               "with its title in the island's top row, the month grid gives the freed height to its rows")
+        let minimumGrid = NotchLayout.calendarMonthGridHeight(page: NotchLayout.calendarMonthMinimumHeight)
+        suite.expect(minimumGrid == NotchLayout.calendarMonthWeekdayHeight + 6 * 16
+               && NotchLayout.calendarMonthRowHeight(height: minimumGrid) == 16
+               && NotchLayout.calendarMonthRowHeight(
+                   height: NotchLayout.calendarMonthGridHeight(page: NotchLayout.compactContentHeight)) == 21,
+               "below the page's month header, the shortest grid keeps six 16-point rows and the island's own page fills them")
+        suite.expect(!NotchLayout.calendarMonthShowsAgenda(
+                         gridHeight: NotchLayout.calendarMonthGridHeight(page: NotchLayout.spaciousContentHeight))
+               && NotchLayout.calendarMonthShowsAgenda(gridHeight: 600),
+               "the month grid takes the agenda's place in the island and keeps it below where a page is tall")
         for (firstWeekday, minimumDays) in [(1, 1), (2, 4), (7, 1)] {
             calendar.firstWeekday = firstWeekday
             calendar.minimumDaysInFirstWeek = minimumDays
@@ -3797,13 +3803,13 @@ enum NotchTests {
         let monthView = (try? String(contentsOfFile: "Sources/Lattice/UI/Notch/NotchCalendarMonthView.swift",
                                      encoding: .utf8)) ?? ""
         let weekNumberView = monthView.components(separatedBy: "struct NotchCalendarWeekNumber: View {").last ?? ""
-        suite.expect(monthView.components(separatedBy: "NotchCalendarWeekNumber(date: date, text: text,").count == 3
+        suite.expect(monthView.components(separatedBy: "NotchCalendarWeekNumber(date: date, text: text,").count == 2
                && weekNumberView.contains(".accessibilityLabel(NotchCalendarSupport.weekNumberLabel(of: date, text: text))")
                && !weekNumberView.contains(".accessibilityHidden(true)"),
-               "both month grids give VoiceOver each row's week number")
+               "the month grid gives VoiceOver each row's week number")
         suite.expect(!monthView.contains("Text(date, format: .dateTime.day())")
-               && monthView.components(separatedBy: "Text(calendar.component(.day, from: date), format: .number)").count == 4,
-               "the month grid, the week strip and the short month show each day's number without 日 or 일")
+               && monthView.components(separatedBy: "Text(calendar.component(.day, from: date), format: .number)").count == 3,
+               "the month grid and the week strip show each day's number without 日 or 일")
         let march = NotchCalendarSupport.monthDays(containing: date(2026, 3, 15), calendar: calendar)
         suite.expect(march.contains(date(2026, 3, 8)) && march.contains(date(2026, 3, 9))
                && date(2026, 3, 9).timeIntervalSince(date(2026, 3, 8)) == 23 * 3600,
