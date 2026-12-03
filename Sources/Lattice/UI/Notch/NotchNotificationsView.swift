@@ -774,7 +774,7 @@ struct NotchNotificationPreviewView: View {
         VStack(alignment: .leading, spacing: NotchNotificationPreviewLayout.spacing) {
             HStack(spacing: 8) {
                 NotchNotificationAppIcon(app: content.app, size: NotchNotificationPreviewLayout.iconSize)
-                Text(content.app.isEmpty ? text.title : content.app)
+                Text(content.sourceName.isEmpty ? text.title : content.sourceName)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
@@ -792,8 +792,8 @@ struct NotchNotificationPreviewView: View {
                     .font(Font(NotchNotificationPreviewLayout.titleFont as CTFont))
                     .lineLimit(NotchNotificationPreviewLayout.titleLines)
             }
-            if !content.subtitle.isEmpty {
-                Text(content.subtitle)
+            if !content.detailSubtitle.isEmpty {
+                Text(content.detailSubtitle)
                     .font(Font(NotchNotificationPreviewLayout.subtitleFont as CTFont))
                     .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(NotchNotificationPreviewLayout.subtitleLines)
