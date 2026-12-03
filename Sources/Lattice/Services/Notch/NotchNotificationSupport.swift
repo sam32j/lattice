@@ -261,9 +261,9 @@ enum NotchNotificationSupport {
 }
 
 /// The banner beside the camera: the app's icon and title on one side, the
-/// message on the other. Both sides take the width the longer one needs, so
-/// a short message leaves no band of empty black at the ends, while a long
-/// one keeps the widest banner and wraps or truncates within it.
+/// message on the other, each on a single line. Both sides take the width
+/// the longer one needs, so a short message leaves no band of empty black at
+/// the ends, while a long one keeps the widest banner and truncates within it.
 enum NotchNotificationBannerLayout {
     static let iconSize: CGFloat = 22
     static let spacing: CGFloat = 8
@@ -276,27 +276,19 @@ enum NotchNotificationBannerLayout {
     static let titleFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
     static let messageFont = NSFont.systemFont(ofSize: 11)
 
-    /// A strip tall enough for two lines wraps a long message onto a second.
-    static func messageLines(stripHeight: CGFloat) -> Int { stripHeight >= 30 ? 2 : 1 }
+    /// The closed island reads as one line at every strip height: a second
+    /// line crowded the camera's row and split the message mid-sentence.
+    static let messageLines = 1
 
-    /// The sender and the message each take a side as wide as they need. A
-    /// message that wraps takes the width its lines need once wrapped at the
-    /// widest side, not the whole side.
-    static func wings(for content: NotchNotificationContent, wrapsMessage: Bool = false) -> NotchNoticeWings {
+    /// The sender and the message each take a side as wide as they need.
+    static func wings(for content: NotchNotificationContent) -> NotchNoticeWings {
         func width(_ text: String, _ font: NSFont) -> CGFloat {
             // A line or two is all the banner shows, and the widest wing is
             // reached long before this much text.
             (String(text.prefix(240)) as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
         }
         let title = iconSize + spacing + width(content.compactTitle, titleFont)
-        var detail = width(content.compactDetail, messageFont)
-        let room = wingRange.upperBound - inset - air
-        if wrapsMessage, detail > room {
-            let wrapped = (String(content.compactDetail.prefix(240)) as NSString).boundingRect(
-                with: CGSize(width: room, height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: messageFont])
-            detail = min(room, wrapped.width.rounded(.up))
-        }
+        let detail = width(content.compactDetail, messageFont)
         func fitted(_ side: CGFloat) -> CGFloat { min(wingRange.upperBound, max(wingRange.lowerBound, side + inset + air)) }
         return NotchNoticeWings(leading: fitted(title), trailing: fitted(detail))
     }

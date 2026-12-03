@@ -35,20 +35,17 @@ struct NotchNotice: Equatable {
         return .event(event, title: title, detail: level == nil ? detail : nil)
     }
 
-    /// Each side as wide as what it shows, so neither ends in a band of
-    /// empty black: the island reaches further toward its wider side.
-    var preferredWings: NotchNoticeWings { preferredWings(wrapsMessage: false) }
-
     /// The sides this notice takes beside a camera, as its strip draws them.
     func wings(in geometry: NotchGeometry) -> NotchNoticeWings {
         if event == .track { return NotchMusicNoticeLayout.wings(title: title, artist: detail, geometry: geometry) }
-        return geometry.noticeWings(preferredWings(
-            wrapsMessage: NotchNotificationBannerLayout.messageLines(stripHeight: geometry.stripHeight) > 1))
+        return geometry.noticeWings(preferredWings)
     }
 
-    func preferredWings(wrapsMessage: Bool) -> NotchNoticeWings {
+    /// Each side as wide as what it shows, so neither ends in a band of
+    /// empty black: the island reaches further toward its wider side.
+    var preferredWings: NotchNoticeWings {
         if let notification {
-            let fitted = NotchNotificationBannerLayout.wings(for: notification, wrapsMessage: wrapsMessage)
+            let fitted = NotchNotificationBannerLayout.wings(for: notification)
             return NotchNoticeWings(leading: max(minimumWings.leading, fitted.leading),
                                     trailing: max(minimumWings.trailing, fitted.trailing))
         }

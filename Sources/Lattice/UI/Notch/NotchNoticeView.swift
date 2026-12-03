@@ -155,7 +155,8 @@ struct NotchNoticeView: View {
             Text(content.compactDetail)
                 .font(Font(NotchNotificationBannerLayout.messageFont as CTFont))
                 .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(NotchNotificationBannerLayout.messageLines(stripHeight: geometry.stripHeight))
+                .lineLimit(NotchNotificationBannerLayout.messageLines)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else if let level = notice.level {
             NotchMeter(value: level, height: 5, tint: tint)
