@@ -711,86 +711,164 @@ struct NotchCalendarView: View {
     }
 }
 
+/// One appointment: its calendar's color down the leading edge, then what
+/// it is, when, and where, with Join for a call. The card opens the event in
+/// Calendar; its menu counts down to it on its own.
 private struct NotchCalendarEventRow: View {
     let event: NotchCalendarEvent
     let day: Date
     let now: Date
     let isNext: Bool
     let text: NotchCalendarStrings
+    let page: NotchCalendarPageStrings
     /// Whether the event counts down on its own; nil when it cannot.
     let countdown: Bool?
     let choose: (Bool) -> Void
     let open: () -> Void
+    let join: (NotchCalendarEvent) -> Void
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.locale) private var locale
 
     private var ongoing: Bool { !event.allDay && event.start <= now && event.end > now }
     private var ended: Bool { event.end <= now }
+    private var tint: Color { event.color.color }
+    /// A call yet to end offers Join; one that has ended keeps its label.
+    private var joins: Bool { event.meetingURL != nil && !ended }
+    private static let cornerRadius: CGFloat = 12
 
     var body: some View {
         Button(action: open) { card }
-            .buttonStyle(NotchButtonStyle(cornerRadius: 11, lifts: false))
+            .buttonStyle(NotchButtonStyle(cornerRadius: Self.cornerRadius, lifts: false))
+            // Join sits over the card where its copy in the card holds room,
+            // so a click on it reaches the call, not Calendar.
+            .overlay(alignment: .bottomTrailing) {
+                if joins {
+                    joinButton
+                        .padding(.trailing, 12)
+                        .padding(.bottom, 5)
+                }
+            }
+            .opacity(ended ? 0.5 : 1)
             .help(text.openCalendar)
             .accessibilityHint(text.openCalendar)
             .modifier(NotchCountdownChoice(chosen: countdown, text: text, choose: choose))
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             if ongoing || isNext {
-                Text(ongoing ? text.ongoing : text.next)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(ongoing ? .mint : .white.opacity(0.7))
+                Text(ongoing ? page.now : text.next)
+                    .font(.system(size: 9, weight: .bold))
+                    .textCase(.uppercase)
+                    .tracking(0.4)
+                    .foregroundStyle(tint)
                     .lineLimit(1)
             }
             Text(event.title.isEmpty ? text.untitled : event.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(ended ? 0.65 : 1))
-                .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Group {
-                    if event.allDay {
-                        Text(text.allDay)
-                    } else if Calendar.current.isDate(event.start, inSameDayAs: day)
-                                && Calendar.current.isDate(event.end.addingTimeInterval(-1), inSameDayAs: day) {
-                        Text(event.start, format: .dateTime.hour().minute())
-                            + Text(" · ") + Text(event.end, format: .dateTime.hour().minute())
-                    } else {
-                        Text(event.start, format: .dateTime.day().month(.abbreviated).hour().minute())
-                            + Text(" → ") + Text(event.end, format: .dateTime.day().month(.abbreviated).hour().minute())
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                Text(timeText)
+                    .lineLimit(1)
                 // The mark of an event chosen to count down on its own.
                 if countdown == true {
                     Image(systemName: "timer")
                         .accessibilityLabel(text.countdown)
                 }
             }
-            .font(.system(size: 11)).monospacedDigit()
+            .font(.system(size: 12)).monospacedDigit()
             .foregroundStyle(.white.opacity(0.75))
-            Text(event.calendar)
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-            if !event.location.isEmpty {
-                Label(event.location, systemImage: "mappin")
-                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-            }
+            meta.padding(.top, 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 12)
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2).fill(event.color.color)
-                .frame(width: 3)
+        .padding(.leading, 15)
+        .padding(.trailing, 12)
+        .padding(.vertical, 10)
+        .background(alignment: .leading) {
+            Rectangle().fill(tint).frame(width: 3)
                 .accessibilityHidden(true)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(event.color.color.opacity(ongoing ? 0.2 : 0.1),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(tint.opacity(ongoing ? 0.2 : 0.13))
+        .background(Color(white: 0.045))
+        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(.white.opacity(contrast == .increased ? 0.5 : ongoing ? 0.16 : 0.05), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                .strokeBorder(.white.opacity(contrast == .increased ? 0.5 : ongoing ? 0.14 : 0.04), lineWidth: 0.75)
         }
-        .clipped()
+        .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+    }
+
+    /// The calendar's name, then the place or the call, and Join's room.
+    private var meta: some View {
+        HStack(spacing: 6) {
+            Circle().fill(tint).frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(event.calendar)
+                .lineLimit(1)
+                .layoutPriority(1)
+            if let place = place {
+                Label {
+                    Text(place.text).lineLimit(1).truncationMode(.tail)
+                } icon: {
+                    Image(systemName: place.symbol)
+                }
+                .labelStyle(NotchCalendarMetaLabelStyle())
+            }
+            Spacer(minLength: 0)
+            // Holds Join's width; the button itself is drawn over the card,
+            // centred on this line, so the line keeps its own height.
+            if joins { joinButton.hidden().frame(height: 0).accessibilityHidden(true) }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.white.opacity(0.55))
+    }
+
+    private var place: (text: String, symbol: String)? {
+        if NotchCalendarSupport.locationIsMeeting(event.location, meeting: event.meetingURL), let url = event.meetingURL {
+            return (NotchCalendarSupport.meetingLabel(url), "video")
+        }
+        let location = event.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        return location.isEmpty ? nil : (location, "mappin.and.ellipse")
+    }
+
+    private var joinButton: some View {
+        Button { join(event) } label: {
+            Text(page.join)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.black)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .frame(height: 22)
+                .background(tint, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(NotchButtonStyle(cornerRadius: 11))
+        .help(page.joinHelp)
+        .accessibilityLabel(page.joinHelp)
+    }
+
+    private var timeText: String {
+        let calendar = Calendar.current
+        if event.allDay { return text.allDay }
+        if calendar.isDate(event.start, inSameDayAs: day)
+            && calendar.isDate(event.end.addingTimeInterval(-1), inSameDayAs: day) {
+            return (event.start..<event.end).formatted(
+                Date.IntervalFormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar))
+        }
+        return (event.start..<event.end).formatted(
+            Date.IntervalFormatStyle(locale: locale, calendar: calendar).day().month(.abbreviated).hour().minute())
+    }
+}
+
+/// A place or a call beside the calendar's name: a small glyph, then the text.
+private struct NotchCalendarMetaLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.font(.system(size: 10, weight: .medium))
+            configuration.title
+        }
     }
 }
 
