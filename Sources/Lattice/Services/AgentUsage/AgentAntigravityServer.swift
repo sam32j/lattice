@@ -104,13 +104,18 @@ enum AgentAntigravityServer {
               let command = json["command"] as? [String: Any], command["name"] as? String == "usage",
               let groups = (command["data"] as? [String: Any])?["groups"] as? [[String: Any]] else { return .failed }
         var windows: [AgentLimitWindow] = []
+        var rejectedBuckets = 0
         for group in groups {
             let name = (group["name"] as? String).map(scopeName)
             let buckets = (group["buckets"] as? [[String: Any]]) ?? []
-            let parsed = buckets.compactMap { bucket -> AgentLimitWindow? in
+            var parsed: [AgentLimitWindow] = []
+            for bucket in buckets {
                 guard let id = bucket["id"] as? String, id.utf8.count <= 64,
                       let fraction = bucket["remaining_fraction"] as? NSNumber,
-                      CFGetTypeID(fraction) != CFBooleanGetTypeID(), fraction.doubleValue.isFinite else { return nil }
+                      CFGetTypeID(fraction) != CFBooleanGetTypeID(), fraction.doubleValue.isFinite else {
+                    rejectedBuckets += 1
+                    continue
+                }
                 let window = bucket["window"] as? String
                 let kind: AgentLimitWindow.Kind = window == "weekly" ? .weekly : window == "5h" ? .session : .other
                 let minutes = window == "weekly" ? 10_080 : window == "5h" ? 300 : nil
@@ -118,13 +123,15 @@ enum AgentAntigravityServer {
                 let resets = (bucket["reset_time"] as? String).flatMap(AgentTimestamp.parse)
                     .flatMap { $0.timeIntervalSince1970 > 86_400 ? $0 : nil }
                 let used = min(100, max(0, (1 - fraction.doubleValue) * 100))
-                return AgentLimitWindow(id: "antigravity.\(id)", kind: kind, minutes: minutes, scope: name,
-                                        usedPercent: used, resetsAt: resets.flatMap { $0 > observed ? $0 : nil })
+                parsed.append(AgentLimitWindow(id: "antigravity.\(id)", kind: kind, minutes: minutes, scope: name,
+                                               usedPercent: used, resetsAt: resets.flatMap { $0 > observed ? $0 : nil }))
             }
             let unused = parsed.allSatisfy { $0.usedPercent == 0 && $0.resetsAt == nil }
             if !unused { windows += parsed }
         }
-        guard !windows.isEmpty else { return .empty }
+        if windows.isEmpty {
+            return rejectedBuckets > 0 ? .failed : .empty
+        }
         return .reading(AgentLimits(provider: .antigravity, windows: windows, observedAt: observed, source: .account))
     }
 

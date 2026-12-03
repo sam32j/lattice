@@ -538,5 +538,31 @@ enum AgentUsageArchiveSaveTests {
                      "a log replaced or written again while the app ran is left out of saved progress, as is OpenCode's database")
         suite.expect(host.store.records.count == 1 && AgentUsageArchive.saved.last?.store.records.isEmpty == true,
                      "what OpenCode's database gave stays out of saved progress")
+
+        // R2-3: resolving an Antigravity transcript's project without new bytes invalidates
+        // progressMark and persists the attributed project on saveProgress().
+        let agyLog = folder.appending(path: "conv-r2/.system_generated/logs/transcript.jsonl")
+        try? FileManager.default.createDirectory(at: agyLog.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("{\"type\":\"PLANNER_RESPONSE\"}\n".utf8).write(to: agyLog)
+        let agyCursor = AgentLogCursor(path: agyLog.path, provider: .antigravity)
+        AgentLogReader.readAppended(agyCursor) { _ in }
+        let agyRecord = AgentUsageRecord(provider: .antigravity, date: Date(), model: "gemini-2.5-pro", project: "",
+                                         session: "conv-r2", tokens: AgentTokens(input: 100, output: 20), cost: 0.01, savings: 0)
+        host.store = AgentUsageStore()
+        host.store.apply([.usage(key: "antigravity:conv-r2:1", record: agyRecord, billable: AgentBillable(tokens: agyRecord.tokens))],
+                         file: agyLog.path, provider: .antigravity, tracksTurns: true, modified: Date())
+        host.cursors = [agyLog.path: agyCursor]
+        host.savedMark = nil
+        let saveCountBeforeBackfill = AgentUsageArchive.saved.count
+        host.saveProgress()
+        let markBeforeBackfill = host.progressMark
+        agyCursor.state.project = "Lattice"
+        let didBackfill = host.store.setProject("Lattice", forFile: agyLog.path)
+        let markAfterBackfill = host.progressMark
+        host.saveProgress()
+        suite.expect(didBackfill && markAfterBackfill != markBeforeBackfill
+                        && AgentUsageArchive.saved.count == saveCountBeforeBackfill + 2
+                        && AgentUsageArchive.saved.last?.store.records.first?.record.project == "Lattice",
+                     "resolving an Antigravity project without new log bytes changes progressMark and writes the updated project to the archive")
     }
 }
