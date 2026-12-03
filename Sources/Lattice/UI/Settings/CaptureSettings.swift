@@ -181,20 +181,24 @@ struct CaptureSettings: View {
                         .settingsSearchable(CaptureInterfaceStrings.localized(l10n.language).previewRecent,
                                             anchor: .capturePreview,
                                             shownIf: .captureEnabled,
-                                            aliases: ["recent captures", "preview", "floating preview"])
+                                            aliases: [FeatureStrings.recentCapturesShortcutTitle(l10n.language), "recent captures", "preview", "floating preview"])
                     }
                     // Fade in the space *below* the master cards. A top-edge
                     // move transition painted these sections over Recording.
                     .transition(.opacity)
                     .clipped()
                 }
-                if screenshotEnabled || recorderEnabled || activeCreatedLinksCount > 0 {
+                if SettingsSearchCondition.isCaptureSharingVisible(
+                    screenshotEnabled: screenshotEnabled,
+                    recorderEnabled: recorderEnabled,
+                    activeCreatedLinksCount: activeCreatedLinksCount
+                ) {
                     sharingCard
                         .settingsSectionAnchor(.captureSharing, cornerRadius: 16)
                         .settingsSearchable(FeatureStrings.screenshot(l10n.language).shareSectionTitle,
                                             anchor: .captureSharing,
-                                            shownIf: .captureEnabled,
-                                            aliases: ["quick links", "share", "upload", "created links"])
+                                            shownIf: .captureSharingVisible,
+                                            aliases: [CaptureInterfaceStrings.localized(l10n.language).createdLinks, "quick links", "share", "upload", "created links"])
                         .transition(.settingsReveal)
                 }
             }

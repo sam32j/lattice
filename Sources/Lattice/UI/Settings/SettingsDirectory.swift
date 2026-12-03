@@ -144,11 +144,32 @@ extension SettingsSearchCondition {
         case .captureEnabled:
             return UserDefaults.standard.bool(forKey: DefaultsKey.screenshotEnabled)
                 || UserDefaults.standard.bool(forKey: DefaultsKey.screenRecorderEnabled)
+        case .captureSharingVisible:
+            let screenshotEnabled = UserDefaults.standard.bool(forKey: DefaultsKey.screenshotEnabled)
+            let recorderEnabled = UserDefaults.standard.bool(forKey: DefaultsKey.screenRecorderEnabled)
+            if screenshotEnabled || recorderEnabled {
+                return true
+            }
+            let countActiveLinks: @MainActor () -> Int = {
+                let now = Date()
+                return ScreenshotShareService.shared.records.filter { $0.expiresAt > now }.count
+                    + RecordingShareService.shared.records.filter { $0.expiresAt > now }.count
+            }
+            let activeLinks = Thread.isMainThread
+                ? MainActor.assumeIsolated(countActiveLinks)
+                : DispatchQueue.main.sync { MainActor.assumeIsolated(countActiveLinks) }
+            return isCaptureSharingVisible(
+                screenshotEnabled: screenshotEnabled,
+                recorderEnabled: recorderEnabled,
+                activeCreatedLinksCount: activeLinks
+            )
         case .islandEnabled:
             return UserDefaults.standard.bool(forKey: DefaultsKey.notchEnabled)
                 && FeatureRuntime.shared.isAvailable(.notch)
         case .menuBarIconVisible:
             return !UserDefaults.standard.bool(forKey: DefaultsKey.notchHidesMenuBarIcon)
+        case .menuBarReadingsAvailable:
+            return MenuBarMetric.anyReadingAvailable
         }
     }
 }

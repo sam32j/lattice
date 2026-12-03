@@ -271,7 +271,7 @@ enum SettingsSearchSupport {
                         icon: keywordFeature?.symbolName ?? builder.pageItem.icon,
                         feature: keywordFeature ?? builder.pageItem.feature)
                     appendSuggestion(
-                        SettingsSearchSuggestion(id: .keyword(page, index),
+                        SettingsSearchSuggestion(id: .keyword(key, index),
                                                  title: keyword,
                                                  icon: suggestionItem.icon,
                                                  item: suggestionItem,

@@ -198,5 +198,102 @@ enum SettingsReviewRegressionTests {
                      "Bluetooth no longer heads a search group of its own")
         suite.expect(sleepRow?.icon == "dot.radiowaves.left.and.right",
                      "Bluetooth sleep keyword suggestion uses Bluetooth symbol, not display icon")
+
+        // Round 2 A1: localized row labels in aliases match in non-English languages
+        let esStrings = Strings.localized(.es)
+        let esItems = SettingsSidebarIdentityTests.Directory.searchItems(esStrings, language: .es)
+        let esAwakeCopy = FeatureStrings.stayAwakeSettings(.es)
+        let esPointerGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: esAwakeCopy.pointerTitle, items: esItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        suite.expect(esPointerGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .keepAwakeWhileAwake },
+                     "searching localized Spanish Keep Awake pointer row label lands on .keepAwakeWhileAwake")
+        let esPauseGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: esAwakeCopy.pauseLockedTitle, items: esItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        suite.expect(esPauseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .keepAwakeWhileAwake },
+                     "searching localized Spanish Keep Awake pause-when-locked row label lands on .keepAwakeWhileAwake")
+
+        // Round 2 A2: shownSearchTerms includes visible keyword aliases and omits hidden ones
+        if let keepAwakeItem = searchItems.first(where: { $0.id == .feature(.keepAwake) }) {
+            let withBatteryTerms = keepAwakeItem.shownSearchTerms(
+                isSettingOn: { _ in true },
+                isConditionMet: { $0 == .hasInternalBattery })
+            let desktopTerms = keepAwakeItem.shownSearchTerms(
+                isSettingOn: { _ in true },
+                isConditionMet: { $0 != .hasInternalBattery })
+            suite.expect(withBatteryTerms.contains("clamshell"),
+                         "shownSearchTerms includes 'clamshell' alias when internal battery is present")
+            suite.expect(!desktopTerms.contains("clamshell"),
+                         "shownSearchTerms omits 'clamshell' alias when internal battery is absent")
+        }
+
+        // Round 2 A3: Capture Sharing visibility predicate and .captureSharingVisible condition
+        suite.expect(SettingsSearchCondition.isCaptureSharingVisible(
+            screenshotEnabled: false, recorderEnabled: false, activeCreatedLinksCount: 1),
+                     "Capture Sharing stays visible when active created links exist even if capture toggles are off")
+        suite.expect(!SettingsSearchCondition.isCaptureSharingVisible(
+            screenshotEnabled: false, recorderEnabled: false, activeCreatedLinksCount: 0),
+                     "Capture Sharing hides when screenshot, recorder, and active links are all off/empty")
+        let sharingVisibleGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "quick links", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true },
+            isConditionMet: { $0 == .captureSharingVisible })
+        let sharingHiddenGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "quick links", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true },
+            isConditionMet: { $0 != .captureSharingVisible })
+        suite.expect(sharingVisibleGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .captureSharing },
+                     "searching 'quick links' returns .captureSharing when .captureSharingVisible holds")
+        suite.expect(!sharingHiddenGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .captureSharing },
+                     "searching 'quick links' omits .captureSharing when .captureSharingVisible is false")
+
+        // Round 2 A4: Monitor Menu Bar readings respects .menuBarReadingsAvailable
+        let readingsVisible = SettingsSearchSupport.groupedMatchingItems(
+            query: "Readings", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true },
+            isConditionMet: { $0 == .menuBarReadingsAvailable })
+        let readingsHidden = SettingsSearchSupport.groupedMatchingItems(
+            query: "Readings", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true },
+            isConditionMet: { $0 != .menuBarReadingsAvailable })
+        suite.expect(readingsVisible.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .monitorMenuBarReadings },
+                     "searching 'Readings' includes .monitorMenuBarReadings when readings are available")
+        suite.expect(!readingsHidden.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .monitorMenuBarReadings },
+                     "searching 'Readings' omits .monitorMenuBarReadings when no readings are available")
+
+        // Round 2 A5: Keyword suggestion IDs are unique across .energy and .feature(.keepAwake)
+        let syntheticEnergy = SettingsSearchItem(
+            id: .page(.energy), destination: .init(.energy), title: "Displays & Energy", icon: "display.2",
+            keywords: ["Display Sleep Rule"], keywordFeatures: [nil], keywordAnchors: [.brightness])
+        let syntheticAwake = SettingsSearchItem(
+            id: .feature(.keepAwake), destination: AppFeature.keepAwake.settingsDestination,
+            title: "Stay Awake", icon: AppFeature.keepAwake.symbolName,
+            keywords: ["Display Sleep Awake"], keywordFeatures: [.keepAwake], keywordAnchors: [.keepAwakeWhileAwake],
+            feature: .keepAwake)
+        let splitGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "Display Sleep", items: [syntheticEnergy, syntheticAwake],
+            isAvailable: { _ in true }, isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        let splitSuggestionIDs = splitGroups.flatMap(\.suggestions).map(\.id)
+        suite.expect(splitSuggestionIDs.count == 2 && Set(splitSuggestionIDs).count == 2,
+                     "index-0 keyword suggestions on .energy and .feature(.keepAwake) have distinct IDs")
+
+        // Round 2 A6: Shelf and Text Snippets aliases route to their owning section anchors
+        let clearOnCloseGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "clear on close", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        suite.expect(clearOnCloseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfBehavior },
+                     "searching 'clear on close' routes to Shelf's .shelfBehavior section")
+        let dropZoneGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "edge drag", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        suite.expect(dropZoneGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
+                     "searching 'edge drag' routes to Shelf's .shelfGestures section")
+        let snippetSoundGroups = SettingsSearchSupport.groupedMatchingItems(
+            query: "expansion sound", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { _ in true }, isConditionMet: { _ in true })
+        suite.expect(snippetSoundGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .snippetsGeneral }
+                     && !snippetSoundGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .snippetsLibrary },
+                     "searching 'expansion sound' routes to .snippetsGeneral, not .snippetsLibrary")
     }
 }

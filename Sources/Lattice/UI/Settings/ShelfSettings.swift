@@ -59,7 +59,7 @@ struct ShelfSettings: View {
             .settingsFormSectionAnchor(.shelfOptions)
             .settingsSearchable(SettingsOwnershipStrings.text(.fileCache, l10n.language),
                                 anchor: .shelfOptions, feature: .shelf,
-                                aliases: ["shelf", "drop zone", "shake", "edge drag", "finder selection", "clear on close"])
+                                aliases: ["shelf", "file cache"])
 
                 Section {
                     if shortcutEnabled, shelf.hotkeyRegistrationFailed {
@@ -133,6 +133,10 @@ struct ShelfSettings: View {
                         Label(l10n.s.shelfOpenNow, systemImage: "tray.full")
                     }
                 }.disabled(!enabled)
+                .settingsFormSectionAnchor(.shelfGestures)
+                .settingsSearchable(l10n.s.shelfDropZoneToggle,
+                                    anchor: .shelfGestures, feature: .shelf,
+                                    aliases: [l10n.s.shelfShakeToggle, l10n.s.shelfEdgeToggle, l10n.s.shelfShortcutFinderSelection, "drop zone", "shake", "edge drag", "finder selection"])
 
                 Section(l10n.s.shelfBehaviorTitle) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -154,6 +158,10 @@ struct ShelfSettings: View {
                             .foregroundStyle(.secondary)
                     }
                 }.disabled(!enabled)
+                .settingsFormSectionAnchor(.shelfBehavior)
+                .settingsSearchable(l10n.s.shelfBehaviorTitle,
+                                    anchor: .shelfBehavior, feature: .shelf,
+                                    aliases: [l10n.s.shelfCloseAfterDrop, l10n.s.shelfRemoveAfterDrop, l10n.s.shelfClearOnClose, "close after drop", "remove after drop", "clear on close"])
 
                 Section(l10n.s.shelfExclusionsTitle) {
                     if sortedExclusions.isEmpty {
@@ -187,6 +195,10 @@ struct ShelfSettings: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }.disabled(!enabled)
+                .settingsFormSectionAnchor(.shelfExclusions)
+                .settingsSearchable(l10n.s.shelfExclusionsTitle,
+                                    anchor: .shelfExclusions, feature: .shelf,
+                                    aliases: ["exclusions", "excluded apps", "ignore apps"])
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)

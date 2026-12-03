@@ -26,7 +26,7 @@ struct MonitorMenuBarSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if MenuBarMetric.order(in: .standard).contains(where: { $0.feature.isAvailable && $0.isAvailableOnCurrentHardware }) {
+                if MenuBarMetric.anyReadingAvailable {
                     readingsCard
                         .transition(.settingsReveal)
                 }
@@ -52,6 +52,7 @@ struct MonitorMenuBarSettings: View {
         .settingsSectionAnchor(.monitorMenuBarReadings, cornerRadius: 16)
         .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).readingsTitle,
                             anchor: .monitorMenuBarReadings,
+                            shownIf: .menuBarReadingsAvailable,
                             aliases: ["menu bar", "cpu", "gpu", "memory", "network", "disk", "power", "fans"])
     }
 
@@ -101,6 +102,6 @@ struct MonitorMenuBarSettings: View {
         .settingsSectionAnchor(.monitorMenuBarStyle, cornerRadius: 16)
         .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).styleTitle,
                             anchor: .monitorMenuBarStyle,
-                            aliases: ["menu bar spacing", "compact", "bars", "values"])
+                            aliases: [l10n.s.monitorSeparateMenuBarMetrics, l10n.s.menuBarSpacingLabel, "menu bar spacing", "compact", "bars", "values"])
     }
 }

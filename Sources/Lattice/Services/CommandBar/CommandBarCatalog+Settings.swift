@@ -38,11 +38,11 @@ extension CommandBarCatalog {
                 id: id,
                 title: item.title,
                 subtitle: s.settingsTitle,
-                // Aliases match here as they do in Settings search.
-                keywords: (item.shownKeywords(isSettingOn: { UserDefaults.standard.bool(forKey: $0) },
-                                              isConditionMet: SettingsSearchCondition.evaluateLive)
-                    + item.aliases)
-                    .joined(separator: " "),
+                // Visible row titles, their aliases, and page aliases match here as they do in Settings search.
+                keywords: item.shownSearchTerms(
+                    isSettingOn: { UserDefaults.standard.bool(forKey: $0) },
+                    isConditionMet: SettingsSearchCondition.evaluateLive
+                ).joined(separator: " "),
                 icon: .symbol(item.icon),
                 run: { _ in
                     let routed = SettingsSearchSupport.route(for: item)

@@ -8,8 +8,18 @@ enum SettingsSearchCondition: Hashable {
     case keyboardLightSupported
     case hasInternalBattery
     case captureEnabled
+    case captureSharingVisible
     case islandEnabled
     case menuBarIconVisible
+    case menuBarReadingsAvailable
+
+    /// Shared visibility predicate for the Capture Sharing card so the view
+    /// and search catalog cannot drift apart.
+    static func isCaptureSharingVisible(screenshotEnabled: Bool,
+                                        recorderEnabled: Bool,
+                                        activeCreatedLinksCount: Int) -> Bool {
+        screenshotEnabled || recorderEnabled || activeCreatedLinksCount > 0
+    }
 }
 
 /// One destination-aware Settings search result. Its identity is structural,
@@ -75,6 +85,22 @@ struct SettingsSearchItem: Identifiable {
             keywordIsShown(at: $0, isSettingOn: isSettingOn, isConditionMet: isConditionMet)
         }.map { keywords[$0] }
     }
+
+    func shownKeywordAliases(isSettingOn: (String) -> Bool,
+                             isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> [String] {
+        keywords.indices.filter {
+            keywordIsShown(at: $0, isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+        }.flatMap { index in
+            keywordAliases.indices.contains(index) ? keywordAliases[index] : []
+        }
+    }
+
+    func shownSearchTerms(isSettingOn: (String) -> Bool,
+                          isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> [String] {
+        shownKeywords(isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+            + shownKeywordAliases(isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+            + aliases
+    }
 }
 
 /// One selectable row inside a grouped Settings search result. A page-level
@@ -85,7 +111,7 @@ struct SettingsSearchSuggestion: Identifiable {
     enum ID: Hashable {
         case page(SettingsPage)
         case item(SettingsPage, SettingsSearchItem.ID)
-        case keyword(SettingsPage, Int)
+        case keyword(SettingsSearchItem.ID, Int)
     }
 
     let id: ID

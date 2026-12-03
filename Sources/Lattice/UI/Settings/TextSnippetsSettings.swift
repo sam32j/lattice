@@ -70,6 +70,11 @@ struct TextSnippetsSettings: View {
                     }
                 }
             }
+            .settingsFormSectionAnchor(.snippetsGeneral)
+            .settingsSearchable(FeatureStrings.snippets(l10n.language).soundToggle,
+                                anchor: .snippetsGeneral, feature: .textSnippets,
+                                shownWhen: DefaultsKey.textSnippetsEnabled,
+                                aliases: [FeatureStrings.snippets(l10n.language).soundPickerLabel, "sound", "expansion sound"])
 
             Section {
                 Text(text.libraryCaption)
@@ -94,7 +99,7 @@ struct TextSnippetsSettings: View {
             .settingsFormSectionAnchor(.snippetsLibrary)
             .settingsSearchable(FeatureStrings.snippets(l10n.language).libraryTitle,
                                 anchor: .snippetsLibrary, feature: .textSnippets,
-                                aliases: ["snippet library", "sound", "trigger", "expansion", "text expansion"])
+                                aliases: ["snippet library", "trigger", "expansion", "text expansion"])
 
             // The library beeps under secure input whether or not trigger
             // expansion is on, so either toggle earns the explanation. It
