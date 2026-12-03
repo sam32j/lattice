@@ -326,3 +326,230 @@ enum NotchNotificationPreviewLayout {
         return min(ceil(measured) + 1, line * CGFloat(max(1, lines)) + 1)
     }
 }
+
+/// The Notifications page reads one message at a time. The feed holds what
+/// was unread when the page opened, so a message read now stays in place
+/// until the page next opens, and the rail of dots beside it shows where in
+/// the feed the reader is.
+struct NotchNotificationFeed: Equatable {
+    /// Read before this visit to the page: these wait in the archive.
+    private(set) var archived: Set<UUID>
+    private(set) var activeID: UUID?
+
+    init(read: Set<UUID>) {
+        archived = read
+    }
+
+    func items(_ all: [NotchSystemNotification]) -> [NotchSystemNotification] {
+        archived.isEmpty ? all : all.filter { !archived.contains($0.id) }
+    }
+
+    /// Where the reader is. Keeps to its message as others arrive above it;
+    /// when that message leaves, its neighbour takes its place.
+    func activeIndex(in feed: [NotchSystemNotification], previous: Int = 0) -> Int? {
+        guard !feed.isEmpty else { return nil }
+        if let activeID, let index = feed.firstIndex(where: { $0.id == activeID }) { return index }
+        return min(max(0, previous), feed.count - 1)
+    }
+
+    mutating func select(_ id: UUID?) { activeID = id }
+
+    /// A message restored from the archive returns to the feed.
+    mutating func restore(_ id: UUID) { archived.remove(id) }
+
+    /// A message closed in the reader leaves the feed for the archive.
+    mutating func dismiss(_ id: UUID) { archived.insert(id) }
+
+    /// Dots are this far apart, and the ones beside the current dot stand
+    /// a little further off so it reads as a gap.
+    static let dotSpacing: CGFloat = 13
+    static let dotGap: CGFloat = 5
+    /// A long feed shows the current dot with three on either side, or five
+    /// in all while it sits at an end.
+    static let railLimit = 7
+    static let railEndLimit = 5
+
+    /// The dots in view for a feed of `count` with `active` current.
+    static func railWindow(count: Int, active: Int) -> ClosedRange<Int>? {
+        guard count > 0 else { return nil }
+        let active = min(max(0, active), count - 1)
+        guard count > railLimit else { return 0...(count - 1) }
+        if active == 0 { return 0...(railEndLimit - 1) }
+        if active == count - 1 { return (count - railEndLimit)...(count - 1) }
+        let half = railLimit / 2
+        return max(0, active - half)...min(count - 1, active + half)
+    }
+
+    /// How a dot is drawn: the current one stretched into a bar, its
+    /// neighbours a little larger while it is between two others, the rest
+    /// small. Read messages are dimmer.
+    enum DotStyle: Equatable { case current, near, far }
+
+    static func dotStyle(index: Int, count: Int, active: Int) -> DotStyle {
+        if index == active { return .current }
+        let interior = active > 0 && active < count - 1 && count > 3
+        return abs(index - active) == 1 && interior ? .near : .far
+    }
+
+    /// Each dot's offset from the rail's middle. The window of dots centres
+    /// on the rail, so the current dot keeps to the middle of a long feed
+    /// and moves toward an end only there. Dots outside the window wait just
+    /// past its ends.
+    static func railOffsets(count: Int, active: Int) -> [CGFloat] {
+        guard let window = railWindow(count: count, active: active) else { return [] }
+        let active = min(max(0, active), count - 1)
+        func position(_ index: Int) -> CGFloat {
+            var y = CGFloat(index - window.lowerBound) * dotSpacing
+            if index > active { y += dotGap } else if index < active { y -= dotGap }
+            return y
+        }
+        let middle = (position(window.lowerBound) + position(window.upperBound)) / 2
+        return (0..<count).map { index in
+            if index < window.lowerBound {
+                return position(window.lowerBound) - middle - CGFloat(window.lowerBound - index) * dotSpacing
+            }
+            if index > window.upperBound {
+                return position(window.upperBound) - middle + CGFloat(index - window.upperBound) * dotSpacing
+            }
+            return position(index) - middle
+        }
+    }
+
+    /// The paging slide's length: a step is brisk, a long jump a little
+    /// longer, never slow.
+    static func slideDuration(pages: Int) -> Double {
+        min(0.44, 0.28 + Double(abs(pages)) * 0.06)
+    }
+
+    /// The message a drag along the rail lands on: one message for every
+    /// so many points travelled from where it began.
+    static let scrubStep: CGFloat = 9
+
+    static func scrubTarget(from start: Int, travel: CGFloat, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return min(max(0, start + Int((travel / scrubStep).rounded())), count - 1)
+    }
+
+    /// The keys the feed answers: up and down, k and j, Home and End.
+    enum Move: Equatable { case step(Int), first, last, archive }
+
+    static func move(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Move? {
+        guard modifiers.intersection([.command, .control, .option]).isEmpty else { return nil }
+        switch keyCode {
+        case 125: return .step(1)
+        case 126: return .step(-1)
+        case 115: return .first
+        case 119: return .last
+        default: break
+        }
+        switch characters.lowercased() {
+        case "j": return .step(1)
+        case "k": return .step(-1)
+        case "e": return .archive
+        default: return nil
+        }
+    }
+}
+
+/// The apps of a nearby iPhone as macOS registers them: placeholders in its
+/// app catalogue, each with its name and the path its icon is drawn from.
+/// The catalogue is read from Launch Services' own listing (`lsregister
+/// -dump Bundle`), a line at a time, keeping only those placeholders.
+struct NotchRemoteAppCatalog {
+    struct App: Equatable, Sendable {
+        /// The name the iPhone shows under its icon.
+        let name: String
+        let bundleIdentifier: String
+        let path: String
+        /// Every name a banner may give it: the home-screen name, the
+        /// bundle's own, its file name and each localised name, so a banner
+        /// naming "WeChat" finds the app the home screen calls 微信.
+        var aliases: [String] = []
+    }
+
+    private(set) var apps: [App] = []
+    private var path: String?
+    private var name: String?
+    private var displayName: String?
+    private var identifier: String?
+    private var localized: [String] = []
+    private var remote = false
+
+    /// One line of the listing. Records are parted by a row of dashes; a
+    /// record's own fields start the line, its nested values are indented.
+    mutating func feed(_ line: Substring) {
+        if line.hasPrefix("-----") { flush(); return }
+        guard let first = line.first, first.isLetter else { return }
+        if line.hasPrefix("class:") {
+            remote = line.contains("kLSBundleClassRemotePlaceholder")
+        } else if line.hasPrefix("path:") {
+            var value = Self.value(line)
+            // "…/Slack.app (0x1c52c)": the catalogue's own reference follows.
+            if let mark = value.range(of: " (0x", options: .backwards), value.hasSuffix(")") {
+                value = String(value[..<mark.lowerBound])
+            }
+            path = value
+        } else if line.hasPrefix("displayName:") {
+            displayName = Self.value(line)
+        } else if line.hasPrefix("name:") {
+            name = Self.value(line)
+        } else if line.hasPrefix("identifier:") {
+            identifier = Self.value(line)
+        } else if line.hasPrefix("localizedNames:") || line.hasPrefix("localizedShortNames:") {
+            localized += Self.quoted(Self.value(line))
+        }
+    }
+
+    /// The quoted values of a localised list: `"en" = "WeChat", "ja" = ?`.
+    private static func quoted(_ list: String) -> [String] {
+        var values: [String] = []
+        var rest = Substring(list)
+        while let equals = rest.range(of: "= \"") {
+            rest = rest[equals.upperBound...]
+            guard let close = rest.firstIndex(of: "\"") else { break }
+            values.append(String(rest[..<close]))
+            rest = rest[rest.index(after: close)...]
+        }
+        return values
+    }
+
+    mutating func finish() -> [App] {
+        flush()
+        return apps
+    }
+
+    private mutating func flush() {
+        defer { path = nil; name = nil; displayName = nil; identifier = nil; localized = []; remote = false }
+        guard remote, let path, path.hasSuffix(".app"), let identifier, !identifier.isEmpty,
+              let shown = [displayName, name].compactMap({ $0 }).first(where: { !$0.isEmpty }) else { return }
+        let file = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        var aliases: [String] = []
+        for alias in [shown, name ?? "", file] + localized {
+            let key = Self.key(alias)
+            if !key.isEmpty, !aliases.contains(key) { aliases.append(key) }
+        }
+        apps.append(App(name: shown, bundleIdentifier: identifier, path: path, aliases: aliases))
+    }
+
+    /// A name as compared: case, width, accents, curly apostrophes and the
+    /// trademark signs some apps carry set aside.
+    static func key(_ name: String) -> String {
+        name.replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "\u{2018}", with: "'")
+            .filter { !"®™©".contains($0) }
+            .folding(options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func value(_ line: Substring) -> String {
+        guard let colon = line.firstIndex(of: ":") else { return "" }
+        return line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The app a banner names, by its name as the banner spells it.
+    static func app(named name: String, in apps: [App]) -> App? {
+        let wanted = key(name)
+        guard !wanted.isEmpty else { return nil }
+        return apps.first { $0.aliases.contains(wanted) } ?? apps.first { key($0.name) == wanted }
+    }
+}
