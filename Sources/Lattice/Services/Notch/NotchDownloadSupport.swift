@@ -184,7 +184,10 @@ struct NotchDownloadPublication {
             fraction: completed ? 1 : progress.isFinished ? nil : NotchDownloadSupport.fraction(
                 completed: progress.completedUnitCount, total: progress.totalUnitCount,
                 reportedFraction: progress.fractionCompleted, indeterminate: progress.isIndeterminate),
-            completed: completed, active: !progress.isFinished && !progress.isPaused, date: date)
+            completed: completed, active: !progress.isFinished && !progress.isPaused, date: date,
+            totalBytes: progress.isFile && !progress.isIndeterminate && progress.totalUnitCount > 0
+                ? progress.totalUnitCount : nil,
+            paused: !progress.isFinished && progress.isPaused)
     }
 }
 
