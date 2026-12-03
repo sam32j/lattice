@@ -99,7 +99,6 @@ final class NotchWatchService: ObservableObject {
     /// A chosen area can still be preparing after its selector closes.
     /// Stopping or choosing again makes that preparation stale.
     private var choiceGeneration = UUID()
-    private var pendingOrigin: CapturePresentationRouting.Origin = .dynamicIsland
     private let hotkey = QuickToolHotkey(id: 28)
     private lazy var tone = NSSound(contentsOfFile: "/System/Library/Sounds/Ping.aiff", byReference: false)
 
@@ -128,11 +127,6 @@ final class NotchWatchService: ObservableObject {
         hotkey.unregister()
     }
 
-    func chooseArea(origin: CapturePresentationRouting.Origin) {
-        pendingOrigin = origin
-        chooseArea()
-    }
-
     func chooseAreaFromIsland() {
         chooseArea(origin: .dynamicIsland)
     }
@@ -144,15 +138,14 @@ final class NotchWatchService: ObservableObject {
     func watchFromUnifiedSelection(_ region: RecorderSupport.Region,
                                    origin: CapturePresentationRouting.Origin = .external) {
         guard NotchWatchSupport.isEnabled() else { return }
-        pendingOrigin = origin
         let choice = UUID()
         choiceGeneration = choice
-        Task { @MainActor [weak self] in await self?.watch(region, choice: choice) }
+        Task { @MainActor [weak self] in await self?.watch(region, choice: choice, origin: origin) }
     }
 
     // MARK: Choosing
 
-    func chooseArea() {
+    func chooseArea(origin: CapturePresentationRouting.Origin = .dynamicIsland) {
         guard NotchWatchSupport.isEnabled(), selection == nil, !ScreenshotSelectionController.isSessionOnScreen else { return }
         // Asked of the system: nothing keeps the shared state current for Watch.
         guard CGPreflightScreenCaptureAccess() else {
@@ -171,12 +164,14 @@ final class NotchWatchService: ObservableObject {
             guard let self, self.choiceGeneration == choice else { return }
             self.selection = nil
             guard case .region(let region) = outcome else { return }
-            Task { @MainActor [weak self] in await self?.watch(region, choice: choice) }
+            Task { @MainActor [weak self] in await self?.watch(region, choice: choice, origin: origin) }
         }
     }
 
     @MainActor
-    private func watch(_ region: RecorderSupport.Region, choice: UUID) async {
+    private func watch(_ region: RecorderSupport.Region,
+                       choice: UUID,
+                       origin: CapturePresentationRouting.Origin = .dynamicIsland) async {
         guard choiceGeneration == choice, NotchWatchSupport.isEnabled() else { return }
         let notch = NotchService.shared
         let protected = notch.protectedWindowIDs.union(notch.captureChromeWindowIDs)
@@ -221,11 +216,11 @@ final class NotchWatchService: ObservableObject {
         // Another area has other lines: its reading starts automatic again.
         headlineLine = nil
         begin(target)
-        presentAfterSelection()
+        presentAfterSelection(origin: origin)
     }
 
-    private func presentAfterSelection() {
-        let destination = NotchWatchSupport.destination(origin: pendingOrigin)
+    private func presentAfterSelection(origin: CapturePresentationRouting.Origin) {
+        let destination = NotchWatchSupport.destination(origin: origin)
         activeDestination = destination
         switch destination {
         case .dynamicIsland:

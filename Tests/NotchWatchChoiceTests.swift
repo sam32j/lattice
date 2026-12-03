@@ -106,11 +106,16 @@ enum NotchWatchChoiceTests {
         var permissionMissing = false
         var starts = 0
         var loopStops = 0
-        func CGPreflightScreenCaptureAccess() -> Bool { true }
+        var presentedOrigins: [CapturePresentationRouting.Origin] = []
+        var preflightAllowed = true
+        func CGPreflightScreenCaptureAccess() -> Bool { preflightAllowed }
         static func windowInfo(_ id: CGWindowID) -> WindowInfo? { WindowInfo() }
         func begin(_ target: NotchWatchTarget) { self.target = target; state = .watching; starts += 1 }
         func cancelLoop() { loopStops += 1 }
-        func presentAfterSelection() { NotchService.shared.open(.watch, feedback: false) }
+        func presentAfterSelection(origin: CapturePresentationRouting.Origin) {
+            presentedOrigins.append(origin)
+            NotchService.shared.open(.watch, feedback: false)
+        }
         func closeFloatingPresentation() {}
     }
 
@@ -200,5 +205,37 @@ enum NotchWatchChoiceTests {
         await validPreparation.value
         suite.expect(valid.starts == 1 && valid.regionCapture != nil && valid.target?.windowID == nil && notch.opens == 2,
                      "the current enabled display choice starts watching and opens the island once")
+
+        // Task 74-1: a rejected request must not alter an open selection's origin.
+        let originGuarded = Service()
+        originGuarded.chooseArea(origin: .floatingWindow)
+        let firstSelector = originGuarded.selection
+        originGuarded.chooseArea(origin: .external)
+        suite.expect(originGuarded.selection === firstSelector && originGuarded.presentedOrigins.isEmpty,
+                     "a second chooseArea request while a selection is open is rejected")
+        firstSelector?.completion?(.region(.init(windowID: 9)))
+        let presentedFirst = await waitFor { originGuarded.presentedOrigins.count == 1 }
+        suite.expect(presentedFirst && originGuarded.presentedOrigins == [.floatingWindow],
+                     "the rejected external request leaves the open floating-capsule selection's origin intact")
+
+        let sessionBlocked = Service()
+        sessionBlocked.chooseArea(origin: .floatingWindow)
+        let openSelector = sessionBlocked.selection
+        ScreenshotSelectionController.isSessionOnScreen = true
+        sessionBlocked.chooseArea(origin: .external)
+        ScreenshotSelectionController.isSessionOnScreen = false
+        sessionBlocked.preflightAllowed = false
+        sessionBlocked.chooseArea(origin: .external)
+        sessionBlocked.preflightAllowed = true
+        openSelector?.completion?(.region(.init(windowID: 10)))
+        let presentedBlocked = await waitFor { sessionBlocked.presentedOrigins.count == 1 }
+        suite.expect(presentedBlocked && sessionBlocked.presentedOrigins == [.floatingWindow],
+                     "requests rejected by an on-screen session or missing permission preserve the active selection's origin")
+
+        let unified = Service()
+        unified.watchFromUnifiedSelection(.init(windowID: 11), origin: .floatingWindow)
+        let presentedUnified = await waitFor { unified.presentedOrigins.count == 1 }
+        suite.expect(presentedUnified && unified.presentedOrigins == [.floatingWindow],
+                     "watchFromUnifiedSelection forwards its per-request origin directly")
     }
 }
