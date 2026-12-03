@@ -53,8 +53,8 @@ TAB_MANAGED_ANCHORS: set[str] = {
 }
 
 
-def strip_comments_and_strings_for_structure(text: str) -> str:
-    """Replace comments with spaces (preserving newlines) for structural parsing."""
+def strip_comments_preserving_strings(text: str) -> str:
+    """Replace // and /* */ comments with spaces (preserving newlines and string literals)."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -94,6 +94,180 @@ def strip_comments_and_strings_for_structure(text: str) -> str:
         out.append(ch)
         i += 1
     return "".join(out)
+
+
+def strip_comments_and_strings_for_structure(text: str) -> str:
+    """Replace comments and string literal contents with spaces (preserving offsets/newlines)."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if ch == "\\" and i + 1 < n:
+                out.append(" ")
+                out.append("\n" if text[i + 1] == "\n" else " ")
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+                out.append('"')
+            else:
+                out.append("\n" if ch == "\n" else " ")
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append('"')
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            out.append("  ")
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            if i + 1 < n:
+                out.append("  ")
+                i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def find_matching_brace(text: str, open_brace_index: int) -> int | None:
+    """Return index of matching '}' starting at '{', or None if EOF reached."""
+    depth = 0
+    in_str = False
+    i = open_brace_index
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return None
+
+
+def extract_trailing_modifier_chain(text: str, end_of_expr: int) -> str:
+    """Return only the chained `.modifier(...) { ... }` text attached to an expression."""
+    i = end_of_expr + 1
+    n = len(text)
+    start = i
+    while i < n:
+        j = i
+        while j < n and text[j] in " \t\r\n":
+            j += 1
+        if j >= n or text[j] != ".":
+            break
+        k = j + 1
+        if k >= n or not (text[k].isalpha() or text[k] == "_"):
+            break
+        while k < n and (text[k].isalnum() or text[k] == "_"):
+            k += 1
+        i = k
+        while i < n and text[i] in " \t":
+            i += 1
+        if i < n and text[i] == "(":
+            try:
+                _, close_p = extract_balanced_parens(text, i)
+            except ValueError:
+                break
+            i = close_p + 1
+        while True:
+            t = i
+            while t < n and text[t] in " \t":
+                t += 1
+            if t < n and text[t] == "{":
+                close_b = find_matching_brace(text, t)
+                if close_b is None:
+                    return text[start:n]
+                i = close_b + 1
+                continue
+            lbl = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\{", text[t:])
+            if lbl:
+                close_b = find_matching_brace(text, t + lbl.end() - 1)
+                if close_b is None:
+                    return text[start:n]
+                i = close_b + 1
+                continue
+            break
+    return text[start:i]
+
+
+def normalize_optional_arg(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = strip_comments_preserving_strings(value).strip()
+    return None if not stripped or stripped == "nil" else stripped
+
+
+def parse_searchable_args(arg_str: str) -> tuple[dict[str, str | None], list[str]]:
+    """Parse arguments of `.settingsSearchable(...)` into normalized fields."""
+    errors: list[str] = []
+    args = split_top_level_args(arg_str)
+    if not args:
+        return {}, ["empty .settingsSearchable() call"]
+    title_expr = normalize_expr(strip_comments_preserving_strings(args[0]).strip())
+    parsed: dict[str, str | None] = {
+        "title": title_expr,
+        "page": None,
+        "anchor": None,
+        "feature": None,
+        "shown_when": None,
+        "shown_if": None,
+        "aliases": None,
+    }
+    label_map = {
+        "page": "page",
+        "anchor": "anchor",
+        "feature": "feature",
+        "shownWhen": "shown_when",
+        "shownIf": "shown_if",
+        "aliases": "aliases",
+        "highlightCornerRadius": None,
+    }
+    for raw_arg in args[1:]:
+        cleaned = strip_comments_preserving_strings(raw_arg).strip()
+        if not cleaned:
+            continue
+        if ":" not in cleaned:
+            errors.append(f"unlabeled .settingsSearchable argument `{cleaned}`")
+            continue
+        label, value = cleaned.split(":", 1)
+        label = label.strip()
+        if label not in label_map:
+            errors.append(f"unknown .settingsSearchable argument label `{label}:`")
+            continue
+        key = label_map[label]
+        if key is None:
+            continue
+        if key == "aliases":
+            parsed["aliases"] = normalize_expr(value.strip())
+        else:
+            parsed[key] = normalize_optional_arg(value)
+    return parsed, errors
 
 
 def extract_balanced_parens(text: str, open_paren_index: int) -> tuple[str, int]:
@@ -329,120 +503,17 @@ def normalize_expr(expr: str) -> str:
     return " ".join(expr.split())
 
 
-def main() -> int:
-    raw_files: dict[pathlib.Path, str] = {}
-    clean_files: dict[pathlib.Path, str] = {}
-    for scan_dir in SCAN_DIRS:
-        if not scan_dir.exists():
-            continue
-        for path in sorted(scan_dir.glob("*.swift")):
-            if path == OUTPUT_FILE or path.name == "SettingsSearchAnnotation.swift":
-                continue
-            raw = path.read_text()
-            raw_files[path] = raw
-            clean_files[path] = strip_comments_and_strings_for_structure(raw)
-
-    roots = parse_detail_roots()
-    structs = find_view_structs(clean_files)
-    file_pages = resolve_file_pages(clean_files, roots, structs)
-    mounted_anchors = collect_mounted_anchors(clean_files)
-
-    entries_by_group: dict[str, list[dict[str, str | None]]] = defaultdict(list)
-    aliases_by_group: dict[str, list[str]] = defaultdict(list)
-
-    searchable_re = re.compile(r"\.settingsSearchable\s*\(")
-    aliases_re = re.compile(r"\.settingsSearchAliases\s*\(")
-
+def validate_cards(
+    raw_files: dict[pathlib.Path, str],
+    clean_files: dict[pathlib.Path, str],
+    file_pages: dict[pathlib.Path, str],
+) -> list[str]:
+    """Regression guard: ensure titled SettingsCard / DataSettingsSection blocks
+    in primary Settings views are tagged (directly, via inner tags, or via
+    their helper var/func/struct call site), unless explicitly opted out with
+    `// settings-search-ignore`.
+    """
     errors: list[str] = []
-
-    for path, clean in clean_files.items():
-        raw = raw_files[path]
-        # Scan .settingsSearchable(...)
-        for m in searchable_re.finditer(clean):
-            open_idx = m.end() - 1
-            arg_str, _ = extract_balanced_parens(raw, open_idx)
-            args = split_top_level_args(arg_str)
-            if not args:
-                errors.append(f"{path.name}: empty .settingsSearchable() call")
-                continue
-            title_expr = normalize_expr(args[0])
-            explicit_page: str | None = None
-            anchor: str | None = None
-            feature: str | None = None
-            shown_when: str | None = None
-            shown_if: str | None = None
-            aliases_expr: str | None = None
-            for arg in args[1:]:
-                if arg.startswith("page:"):
-                    explicit_page = arg.split(":", 1)[1].strip()
-                elif arg.startswith("anchor:"):
-                    anchor = arg.split(":", 1)[1].strip()
-                elif arg.startswith("feature:"):
-                    feature = arg.split(":", 1)[1].strip()
-                elif arg.startswith("shownWhen:"):
-                    shown_when = arg.split(":", 1)[1].strip()
-                elif arg.startswith("shownIf:"):
-                    shown_if = arg.split(":", 1)[1].strip()
-                elif arg.startswith("aliases:"):
-                    aliases_expr = arg.split(":", 1)[1].strip()
-
-            owner_page = file_pages.get(path)
-            target_page = explicit_page or owner_page
-            if not target_page:
-                errors.append(
-                    f"{path.name}: cannot resolve owning SettingsPage for .settingsSearchable({title_expr}); "
-                    "pass explicit `page:` or ensure the view is reachable from SettingsView+Detail.swift"
-                )
-                continue
-
-            if anchor and anchor != "nil" and anchor not in mounted_anchors:
-                errors.append(
-                    f"{path.name}: .settingsSearchable({title_expr}) references unmounted anchor `{anchor}`"
-                )
-                continue
-
-            if (not anchor or anchor == "nil") and not explicit_page:
-                errors.append(
-                    f"{path.name}: .settingsSearchable({title_expr}) has no `anchor:` and no explicit subpage `page:`; "
-                    "add a mounted SettingsSectionAnchor so search scrolls and highlights reliably"
-                )
-                continue
-
-            if target_page.startswith(".notchWidget("):
-                group_page = ".notch"
-            else:
-                group_page = SUBPAGE_GROUP_PARENT.get(target_page, target_page)
-            entries_by_group[group_page].append(
-                {
-                    "group": group_page,
-                    "dest_page": target_page,
-                    "title": title_expr,
-                    "anchor": anchor if anchor and anchor != "nil" else None,
-                    "feature": feature if feature and feature != "nil" else None,
-                    "shown_when": shown_when if shown_when and shown_when != "nil" else None,
-                    "shown_if": shown_if if shown_if and shown_if != "nil" else None,
-                    "aliases": aliases_expr,
-                    "source": path.name,
-                }
-            )
-
-        # Scan .settingsSearchAliases([...])
-        for m in aliases_re.finditer(clean):
-            open_idx = m.end() - 1
-            arg_str, _ = extract_balanced_parens(raw, open_idx)
-            owner_page = file_pages.get(path)
-            if not owner_page:
-                errors.append(
-                    f"{path.name}: cannot resolve owning SettingsPage for .settingsSearchAliases(...)"
-                )
-                continue
-            group_page = SUBPAGE_GROUP_PARENT.get(owner_page, owner_page)
-            aliases_by_group[group_page].append(normalize_expr(arg_str.strip()))
-
-    # Regression guard: ensure titled SettingsCard / DataSettingsSection blocks
-    # in primary Settings views are tagged (directly, via inner tags, or via
-    # their helper var/func/struct call site), unless explicitly opted out with
-    # `// settings-search-ignore`.
     card_guard_skip_files = {
         "SettingsCard.swift",
         "DataPermissionsStyle.swift",
@@ -498,7 +569,14 @@ def main() -> int:
         raw = raw_files[path]
         for cm in card_pattern.finditer(clean):
             pos = cm.start()
-            arg_str, close_p = extract_balanced_parens(raw, cm.end() - 1)
+            line_no = clean.count("\n", 0, pos) + 1
+            try:
+                arg_str, close_p = extract_balanced_parens(raw, cm.end() - 1)
+            except ValueError:
+                errors.append(
+                    f"{path.name}:{line_no}: unbalanced parentheses in {cm.group(1)}(...)"
+                )
+                continue
             args = split_top_level_args(arg_str)
             title_arg = next((a for a in args if a.startswith("title:")), None)
             if not title_arg or "permissionRequired" in title_arg:
@@ -512,7 +590,10 @@ def main() -> int:
             prefix = clean[:pos]
             enclosing_names: set[str] = set()
             last_member = None
-            for em in re.finditer(r"\b(?:var|func)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\bsome\s+View\b", prefix):
+            for em in re.finditer(
+                r"\b(?:var|func)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\bsome\s+View\b",
+                prefix,
+            ):
                 last_member = em.group(1)
             if last_member:
                 enclosing_names.add(last_member)
@@ -523,75 +604,150 @@ def main() -> int:
                 enclosing_names.add(last_struct)
             if enclosing_names & tagged_symbols:
                 continue
-            # Find end of card trailing closures and check direct/inner tags
+            # Find end of card trailing closures using find_matching_brace (B2)
             idx = close_p + 1
             n = len(clean)
             last_close = close_p
+            unclosed = False
             while True:
                 j = idx
                 while j < n and clean[j] in " \t\r\n":
                     j += 1
                 if j < n and clean[j] == "{":
-                    depth = 0
-                    k = j
-                    in_s = False
-                    while k < n:
-                        c = clean[k]
-                        if in_s:
-                            if c == "\\" and k + 1 < n:
-                                k += 2
-                                continue
-                            if c == '"':
-                                in_s = False
-                        elif c == '"':
-                            in_s = True
-                        elif c == "{":
-                            depth += 1
-                        elif c == "}":
-                            depth -= 1
-                            if depth == 0:
-                                last_close = k
-                                idx = k + 1
-                                break
-                        k += 1
+                    close_b = find_matching_brace(clean, j)
+                    if close_b is None:
+                        unclosed = True
+                        break
+                    last_close = close_b
+                    idx = close_b + 1
                     continue
                 lbl = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\{", clean[j:])
                 if lbl:
-                    j = j + lbl.end() - 1
-                    depth = 0
-                    k = j
-                    in_s = False
-                    while k < n:
-                        c = clean[k]
-                        if in_s:
-                            if c == "\\" and k + 1 < n:
-                                k += 2
-                                continue
-                            if c == '"':
-                                in_s = False
-                        elif c == '"':
-                            in_s = True
-                        elif c == "{":
-                            depth += 1
-                        elif c == "}":
-                            depth -= 1
-                            if depth == 0:
-                                last_close = k
-                                idx = k + 1
-                                break
-                        k += 1
+                    brace_start = j + lbl.end() - 1
+                    close_b = find_matching_brace(clean, brace_start)
+                    if close_b is None:
+                        unclosed = True
+                        break
+                    last_close = close_b
+                    idx = close_b + 1
                     continue
                 break
-            # Check inner body and trailing modifier chain (up to next newline with blank/sibling)
-            window_end = min(n, last_close + 400)
-            snippet = clean[pos:window_end]
-            if ".settingsSearchable(" in snippet:
+            if unclosed:
+                errors.append(
+                    f"{path.name}:{line_no}: unclosed trailing closure for {cm.group(1)}({title_arg.strip()})"
+                )
                 continue
-            line_no = clean.count("\n", 0, pos) + 1
+            # Check inner body and exact trailing modifier chain (B1 — no arbitrary char window)
+            inner_snippet = clean[pos : last_close + 1]
+            trailing_chain = extract_trailing_modifier_chain(clean, last_close + 1)
+            if ".settingsSearchable(" in inner_snippet or ".settingsSearchable(" in trailing_chain:
+                continue
             errors.append(
                 f"{path.name}:{line_no}: untagged {cm.group(1)}({title_arg.strip()}); "
                 "add .settingsSearchable(...) with a mounted anchor or `// settings-search-ignore`"
             )
+    return errors
+
+
+def main() -> int:
+    raw_files: dict[pathlib.Path, str] = {}
+    clean_files: dict[pathlib.Path, str] = {}
+    for scan_dir in SCAN_DIRS:
+        if not scan_dir.exists():
+            continue
+        for path in sorted(scan_dir.glob("*.swift")):
+            if path == OUTPUT_FILE or path.name == "SettingsSearchAnnotation.swift":
+                continue
+            raw = path.read_text()
+            raw_files[path] = raw
+            clean_files[path] = strip_comments_and_strings_for_structure(raw)
+
+    roots = parse_detail_roots()
+    structs = find_view_structs(clean_files)
+    file_pages = resolve_file_pages(clean_files, roots, structs)
+    mounted_anchors = collect_mounted_anchors(clean_files)
+
+    entries_by_group: dict[str, list[dict[str, str | None]]] = defaultdict(list)
+    aliases_by_group: dict[str, list[str]] = defaultdict(list)
+
+    searchable_re = re.compile(r"\.settingsSearchable\s*\(")
+    aliases_re = re.compile(r"\.settingsSearchAliases\s*\(")
+
+    errors: list[str] = []
+
+    for path, clean in clean_files.items():
+        raw = raw_files[path]
+        # Scan .settingsSearchable(...)
+        for m in searchable_re.finditer(clean):
+            open_idx = m.end() - 1
+            arg_str, _ = extract_balanced_parens(raw, open_idx)
+            parsed, arg_errors = parse_searchable_args(arg_str)
+            if arg_errors:
+                for ae in arg_errors:
+                    errors.append(f"{path.name}: {ae}")
+                continue
+            title_expr = parsed["title"] or ""
+            explicit_page = parsed["page"]
+            anchor = parsed["anchor"]
+            feature = parsed["feature"]
+            shown_when = parsed["shown_when"]
+            shown_if = parsed["shown_if"]
+            aliases_expr = parsed["aliases"]
+
+            owner_page = file_pages.get(path)
+            target_page = explicit_page or owner_page
+            if not target_page:
+                errors.append(
+                    f"{path.name}: cannot resolve owning SettingsPage for .settingsSearchable({title_expr}); "
+                    "pass explicit `page:` or ensure the view is reachable from SettingsView+Detail.swift"
+                )
+                continue
+
+            if anchor and anchor not in mounted_anchors:
+                errors.append(
+                    f"{path.name}: .settingsSearchable({title_expr}) references unmounted anchor `{anchor}`"
+                )
+                continue
+
+            if not anchor and not explicit_page:
+                errors.append(
+                    f"{path.name}: .settingsSearchable({title_expr}) has no `anchor:` and no explicit subpage `page:`; "
+                    "add a mounted SettingsSectionAnchor so search scrolls and highlights reliably"
+                )
+                continue
+
+            if target_page.startswith(".notchWidget("):
+                group_page = ".notch"
+            else:
+                group_page = SUBPAGE_GROUP_PARENT.get(target_page, target_page)
+            entries_by_group[group_page].append(
+                {
+                    "group": group_page,
+                    "dest_page": target_page,
+                    "title": title_expr,
+                    "anchor": anchor,
+                    "feature": feature,
+                    "shown_when": shown_when,
+                    "shown_if": shown_if,
+                    "aliases": aliases_expr,
+                    "source": path.name,
+                }
+            )
+
+        # Scan .settingsSearchAliases([...])
+        for m in aliases_re.finditer(clean):
+            open_idx = m.end() - 1
+            arg_str, _ = extract_balanced_parens(raw, open_idx)
+            owner_page = file_pages.get(path)
+            if not owner_page:
+                errors.append(
+                    f"{path.name}: cannot resolve owning SettingsPage for .settingsSearchAliases(...)"
+                )
+                continue
+            group_page = SUBPAGE_GROUP_PARENT.get(owner_page, owner_page)
+            aliases_by_group[group_page].append(normalize_expr(arg_str.strip()))
+
+    errors.extend(validate_cards(raw_files, clean_files, file_pages))
 
     if errors:
         for err in errors:

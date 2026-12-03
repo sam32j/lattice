@@ -240,6 +240,23 @@ def main() -> int:
                 )
             )
 
+        # Page-level .settingsSearchAliases([...]) calls
+        for m in re.finditer(r"\.settingsSearchAliases\s*\(", clean):
+            ln = line_number(clean, m.start())
+            arg_str, _ = gen.extract_balanced_parens(raw, m.end() - 1)
+            aliases_text = " ".join(gen.strip_comments_preserving_strings(arg_str).split())
+            rows.append(
+                (
+                    page,
+                    f"{path.name}:{ln}",
+                    "ALIASES",
+                    aliases_text,
+                    "YES",
+                    "-",
+                    "-",
+                )
+            )
+
     # Sort by page then file:line
     rows.sort(key=lambda r: (r[0], r[1]))
 
