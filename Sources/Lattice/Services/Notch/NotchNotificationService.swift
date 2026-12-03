@@ -350,7 +350,15 @@ final class NotchNotificationService: ObservableObject {
     }
 
     func canOpen(_ item: NotchSystemNotification) -> Bool {
-        item.canOpen || sourceApplications[item.id] != nil
+        item.canOpen || sourceApplications[item.id] != nil || (item.content.relayed && Self.mirroringURL != nil)
+    }
+
+    /// iPhone Mirroring, where a banner relayed from the iPhone opens. Only
+    /// the iPhone set up for Mirroring relays its notifications to this Mac,
+    /// so every relayed banner comes from the iPhone it shows.
+    private static let mirroringIdentifier = "com.apple.ScreenContinuity"
+    private static var mirroringURL: URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: mirroringIdentifier)
     }
 
     func open(_ id: UUID, completion: @escaping (NotchNotificationReader.ActionResult) -> Void) {
@@ -363,7 +371,12 @@ final class NotchNotificationService: ObservableObject {
             let result = reader.open(id)
             DispatchQueue.main.async {
                 guard let self, self.generation == requested else { completion(.unavailable); return }
-                if result == .unavailable, let identifier = self.sourceApplications[id],
+                let relayed = self.items.first(where: { $0.id == id })?.content.relayed == true
+                // Pressed in Notification Center, a relayed banner opens its
+                // app in iPhone Mirroring; once it has gone from there,
+                // Mirroring itself opens.
+                let fallback = relayed ? Self.mirroringIdentifier : self.sourceApplications[id]
+                if result == .unavailable, let identifier = fallback,
                    let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier),
                    Bundle(url: url)?.bundleIdentifier == identifier {
                     NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] app, _ in
