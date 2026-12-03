@@ -73,7 +73,7 @@ struct AgentUsageRecord: Equatable {
     let provider: AgentProvider
     var date: Date
     var model: String
-    let project: String
+    var project: String
     let session: String
     /// Model requests represented by this record; checkpoints may hold several.
     let requests: Int

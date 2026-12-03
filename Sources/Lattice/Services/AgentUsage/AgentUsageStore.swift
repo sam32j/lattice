@@ -424,6 +424,30 @@ final class AgentUsageStore {
         limits[provider] = nil
     }
 
+    /// Backfills `project` onto records and turns already stored for `file`
+    /// that were read before the provider's summary database recorded the project.
+    @discardableResult
+    func setProject(_ project: String, forFile file: String) -> Bool {
+        guard !project.isEmpty else { return false }
+        var updated = false
+        for position in records.indices where records[position].project.isEmpty && sources[position].contains(file) {
+            records[position].project = project
+            updated = true
+        }
+        if var turn = turns[file], turn.project.isEmpty {
+            turn.project = project
+            turns[file] = turn
+            updated = true
+        }
+        if var turn = waiting[file], turn.project.isEmpty {
+            turn.project = project
+            waiting[file] = turn
+            updated = true
+        }
+        if updated { summary.invalidate() }
+        return updated
+    }
+
     /// A turn that has written nothing for this long is not being worked on:
     /// its process ended without a word, or it waits on something outside.
     /// It waits aside for a while, since work can resume after an approval
@@ -1407,5 +1431,75 @@ final class AgentLogWatcher {
         FSEventStreamInvalidate(stream)
         FSEventStreamRelease(stream)
         self.stream = nil
+    }
+}
+
+/// Coordinates screen-lock pausing (`com.apple.screenIsLocked` and
+/// `com.apple.screenIsUnlocked`) with external pause callers (such as
+/// Dynamic Island tear-down) so Agents pauses on lock even when the island is
+/// off, and unlocking only resumes when no other caller keeps it paused.
+final class AgentScreenLockPause {
+    static let lockedNotification = Notification.Name("com.apple.screenIsLocked")
+    static let unlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
+
+    private let center: NotificationCenter
+    private let queue: OperationQueue?
+    private let onPause: () -> Void
+    private let onResume: () -> Void
+    private var observers: [NSObjectProtocol] = []
+    private(set) var screenLocked = false
+    private(set) var externalPaused = false
+
+    var shouldBePaused: Bool { screenLocked || externalPaused }
+
+    init(center: NotificationCenter = DistributedNotificationCenter.default(),
+         queue: OperationQueue? = .main,
+         onPause: @escaping () -> Void,
+         onResume: @escaping () -> Void) {
+        self.center = center
+        self.queue = queue
+        self.onPause = onPause
+        self.onResume = onResume
+    }
+
+    deinit { stop() }
+
+    func start() {
+        guard observers.isEmpty else { return }
+        let locked = center.addObserver(forName: Self.lockedNotification, object: nil, queue: queue) { [weak self] _ in
+            self?.handleLock(true)
+        }
+        let unlocked = center.addObserver(forName: Self.unlockedNotification, object: nil, queue: queue) { [weak self] _ in
+            self?.handleLock(false)
+        }
+        observers = [locked, unlocked]
+    }
+
+    func setExternalPaused(_ paused: Bool) {
+        let wasPaused = shouldBePaused
+        externalPaused = paused
+        transition(from: wasPaused)
+    }
+
+    func stop() {
+        for token in observers { center.removeObserver(token) }
+        observers.removeAll()
+        screenLocked = false
+        externalPaused = false
+    }
+
+    private func handleLock(_ locked: Bool) {
+        let wasPaused = shouldBePaused
+        screenLocked = locked
+        transition(from: wasPaused)
+    }
+
+    private func transition(from wasPaused: Bool) {
+        let nowPaused = shouldBePaused
+        if !wasPaused && nowPaused {
+            onPause()
+        } else if wasPaused && !nowPaused {
+            onResume()
+        }
     }
 }

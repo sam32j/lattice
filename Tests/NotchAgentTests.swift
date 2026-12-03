@@ -2640,10 +2640,10 @@ enum NotchAgentTests {
                         && NotchAgentSupport.stripReading(short, readout: .limit, display: .remaining, now: now) == "12:34",
                      "a limit reads as left or used, and falls back to the time while none is known")
         suite.expect(NotchAgentSupport.limitShare(window, display: .remaining, text: .enUS)
-                        == "\(AgentFormat.percent(0.21)) left"
+                        == "\(AgentFormat.percent(0.21)) remaining"
                         && NotchAgentSupport.limitShare(window, display: .used, text: .enUS)
                             == "\(AgentFormat.percent(0.79)) used",
-                     "a limit on the card says whether its share is left or used")
+                     "a limit on the card says whether its share is remaining or used")
         suite.expect(NotchAgentSupport.stripSampleSnapshot(limited, provider: .codex, focus: .weekly, now: now) == limited,
                      "settings preview preserves an active provider's real allowance")
         let both = AgentLimits(provider: .claude, windows: [
@@ -3518,14 +3518,17 @@ enum NotchAgentTests {
                          "\(provider.displayName) draws its official mark as a template glyph")
         }
         let usageJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.59,"reset_time":"2099-12-08T07:05:50Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.97,"reset_time":"2099-12-02T01:04:39Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
-        let agyLimits = AgentAntigravityServer.limits(from: usageJSON, observed: Date())
+        let unusedJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let agyResult = AgentAntigravityServer.limits(from: usageJSON, observed: Date())
+        let agyLimits = agyResult.limits
         suite.expect(agyLimits?.provider == .antigravity && agyLimits?.source == .account
                         && agyLimits?.windows.map(\.kind) == [.weekly, .session]
                         && agyLimits?.windows.map { Int($0.usedPercent.rounded()) } == [41, 3]
                         && agyLimits?.windows.allSatisfy { $0.scope == "Gemini" && $0.resetsAt != nil } == true
-                        && AgentAntigravityServer.limits(from: Data(#"{"status":"ERROR"}"#.utf8), observed: Date()) == nil
+                        && AgentAntigravityServer.limits(from: unusedJSON, observed: Date()) == .empty
+                        && AgentAntigravityServer.limits(from: Data(#"{"status":"ERROR"}"#.utf8), observed: Date()) == .failed
                         && AgentProvider.antigravity.reportsLimits,
-                     "Antigravity's /usage reads as used shares per model group, leaving out a group never used")
+                     "Antigravity's /usage reads as used shares per model group, returns .empty when all groups are unused, and .failed on errors")
         suite.expect(AgentBrandMark.mark(for: .claude) == nil && AgentBrandMark.mark(for: .codex) == nil,
                      "Claude and Codex keep the marks their own apps show in the menu bar")
         suite.expect(AgentLogRoot(provider: .antigravity, url: URL(fileURLWithPath: "/tmp"))
@@ -3534,8 +3537,58 @@ enum NotchAgentTests {
                             .accepts("/tmp/abc-123/.system_generated/logs/transcript_full.jsonl"),
                      "Antigravity log root accepts compact transcript.jsonl and skips transcript_full.jsonl")
         suite.expect(AgentPricing.price(for: "gemini-2.5-pro") != nil
-                        && AgentPricing.displayName("gemini-2.5-pro") == "Gemini 2.5 Pro",
-                     "bundled Gemini pricing and display names work for Antigravity models")
+                        && AgentPricing.displayName("gemini-2.5-pro") == "Gemini 2.5 Pro"
+                        && AgentPricing.price(for: "claude-haiku-4-5-20251001")?.cacheWriteLong == 2
+                        && AgentPricing.price(for: "claude-opus-4-5-20251101")?.cacheWriteLong == 10,
+                     "bundled Gemini pricing works and dated Claude snapshots preserve curated cacheWriteLong rates")
+
+        // 75-4: backfilling an Antigravity project re-tags earlier records read before the DB caught up.
+        let projectStore = AgentUsageStore()
+        var lateState = AgentLogState()
+        lateState.session = "late-conv"
+        let lateEntries = reader.parse(line(#"{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-09-21T23:40:05.000Z","model":"gemini-2.5-pro","input_tokens":400,"cache_read_tokens":0,"output_tokens":100,"tool_calls":[]}"#),
+                                       state: &lateState, now: now)
+        let lateFile = "/tmp/late-conv/.system_generated/logs/transcript.jsonl"
+        projectStore.apply(lateEntries, file: lateFile, provider: .antigravity, tracksTurns: true, modified: now, now: now)
+        let beforeProject = projectStore.snapshot(plans: [:], providers: [.antigravity], now: now).usage(.month).projects
+        let backfilled = projectStore.setProject("Lattice", forFile: lateFile)
+        let afterProject = projectStore.snapshot(plans: [:], providers: [.antigravity], now: now).usage(.month).projects
+        suite.expect(beforeProject.isEmpty && backfilled
+                        && afterProject.first?.name == "Lattice"
+                        && afterProject.first?.totals.tokens.total == 500,
+                     "resolving an Antigravity project later counts earlier lines from that transcript toward the project")
+
+        // 75-1: screen lock/unlock pauses and resumes Agents reading directly without Dynamic Island,
+        // while respecting external pause requests until cleared.
+        let lockCenter = NotificationCenter()
+        var lockPauses = 0
+        var lockResumes = 0
+        let lockPause = AgentScreenLockPause(
+            center: lockCenter,
+            queue: nil,
+            onPause: { lockPauses += 1 },
+            onResume: { lockResumes += 1 }
+        )
+        lockPause.start()
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        suite.expect(lockPause.shouldBePaused && lockPauses == 1 && lockResumes == 0,
+                     "screen lock pauses Agents reading directly even when the island is off")
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 1 && lockResumes == 1,
+                     "screen unlock resumes Agents reading when nothing else holds it paused")
+        lockPause.setExternalPaused(true)
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 1,
+                     "unlocking while an external caller keeps Agents paused does not resume prematurely")
+        lockPause.setExternalPaused(false)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 2,
+                     "clearing the external pause resumes Agents reading")
+        lockPause.stop()
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 2,
+                     "stop removes screen lock observers so further lock notifications are ignored")
     }
 }
 

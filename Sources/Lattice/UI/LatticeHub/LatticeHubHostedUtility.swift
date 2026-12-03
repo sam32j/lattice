@@ -142,11 +142,24 @@ private struct HubAgentsUtility: View {
     let budget: CGFloat
     @ObservedObject private var usage = AgentUsageService.shared
     @ObservedObject private var accounts = CodexProfileLimitsService.shared
+    // Mirror every preference read by NotchAgentsView.contentHeight(width:) so
+    // toggling cards or providers updates the HUD height immediately.
+    @AppStorage(DefaultsKey.notchAgentsCardOrder) private var cardOrder = ""
+    @AppStorage(DefaultsKey.notchAgentsHiddenCards) private var hiddenCards = ""
+    @AppStorage(DefaultsKey.notchAgentsClaude) private var claude = true
+    @AppStorage(DefaultsKey.notchAgentsCodex) private var codex = true
+    @AppStorage(DefaultsKey.notchAgentsOpenCode) private var opencode = true
+    @AppStorage(DefaultsKey.notchAgentsCopilot) private var copilot = true
+    @AppStorage(DefaultsKey.notchAgentsCursor) private var cursor = true
+    @AppStorage(DefaultsKey.notchAgentsAntigravity) private var antigravity = true
+    @AppStorage(DefaultsKey.notchAgentsCodexProfiles) private var codexProfiles = ""
+    @AppStorage(DefaultsKey.notchAgentsClaudeProfile) private var claudeProfile = ""
     private static let width: CGFloat = 388
     /// The page while the logs are first read, or with nothing to show.
     private static let placeholderHeight: CGFloat = 140
 
     var body: some View {
+        let _ = (cardOrder, hiddenCards, claude, codex, opencode, copilot, cursor, antigravity, codexProfiles, claudeProfile)
         let cards = NotchAgentsView.contentHeight(width: Self.width) ?? 0
         let height = min(budget, (cards > 0 ? cards : Self.placeholderHeight) + 2 * HubScrollEdge.inset)
         NotchAgentsView(size: CGSize(width: Self.width, height: height - 2 * HubScrollEdge.inset))
