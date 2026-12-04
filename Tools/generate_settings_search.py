@@ -778,10 +778,11 @@ def main() -> int:
 
     for path, clean in clean_files.items():
         raw = raw_files[path]
+        no_comments = strip_comments_preserving_strings(raw)
         # Scan .settingsSearchable(...)
         for m in SEARCHABLE_RE.finditer(clean):
             open_idx = m.end() - 1
-            arg_str, _ = extract_balanced_parens(raw, open_idx)
+            arg_str, _ = extract_balanced_parens(no_comments, open_idx)
             parsed, arg_errors = parse_searchable_args(arg_str)
             if arg_errors:
                 for ae in arg_errors:
@@ -838,7 +839,7 @@ def main() -> int:
         # Scan .settingsSearchAliases([...])
         for m in ALIASES_RE.finditer(clean):
             open_idx = m.end() - 1
-            arg_str, _ = extract_balanced_parens(raw, open_idx)
+            arg_str, _ = extract_balanced_parens(no_comments, open_idx)
             owner_page = file_pages.get(path)
             if not owner_page:
                 errors.append(
@@ -846,8 +847,7 @@ def main() -> int:
                 )
                 continue
             group_page = SUBPAGE_GROUP_PARENT.get(owner_page, owner_page)
-            cleaned_aliases = strip_comments_preserving_strings(arg_str).strip()
-            aliases_by_group[group_page].append(normalize_expr(cleaned_aliases))
+            aliases_by_group[group_page].append(normalize_expr(arg_str.strip()))
 
     errors.extend(validate_cards(raw_files, clean_files, file_pages))
 

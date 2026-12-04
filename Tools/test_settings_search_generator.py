@@ -247,6 +247,24 @@ struct DemoSettings: View {
         errors = gen.validate_cards({path: raw}, {path: clean}, {path: ".general"})
         self.assertEqual(errors, [])
 
+    def test_alias_comment_with_closing_paren_does_not_truncate_extraction(self) -> None:
+        raw = """
+.settingsSearchAliases([
+    "kbd", // alternate )
+    "https://example.com",
+    "keyboard"
+])
+"""
+        clean = gen.strip_comments_and_strings_for_structure(raw)
+        no_comments = gen.strip_comments_preserving_strings(raw)
+        m = gen.ALIASES_RE.search(clean)
+        self.assertIsNotNone(m)
+        arg_str, _ = gen.extract_balanced_parens(no_comments, m.end() - 1)
+        self.assertEqual(
+            gen.normalize_expr(arg_str.strip()),
+            '[ "kbd", "https://example.com", "keyboard" ]',
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
