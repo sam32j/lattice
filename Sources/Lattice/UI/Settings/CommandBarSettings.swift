@@ -123,6 +123,10 @@ struct CommandBarSettings: View {
             } header: {
                 Text(text.pageTitle)
             }
+            .settingsFormSectionAnchor(.commandBarGeneral)
+            .settingsSearchable(FeatureStrings.commandBar(l10n.language).pageTitle,
+                                anchor: .commandBarGeneral, feature: .commandBar,
+                                aliases: ["launcher", "spotlight", "raycast", "calculator", "emoji", "app alias", "sources", "compact mode"])
 
             Section {
                 Button {

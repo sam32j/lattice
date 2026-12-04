@@ -136,6 +136,30 @@ enum AgentClaudeServer {
         return environment
     }
 
+    /// When an answer's numbers were read from the account. Claude Code saves
+    /// what it fetches in `.claude.json`, but a check like this one no longer
+    /// always updates that copy, so an old copy alone does not mean the
+    /// account went unasked: numbers that differ from it were fetched now.
+    /// Numbers that match an old copy may be that copy repeated, so they
+    /// keep its time and age out from there, never passing for newer.
+    static func observed(_ result: [String: Any], saved: ClaudeAccountProfile.Reading,
+                         started: Date, now: Date) -> Date {
+        guard let fetched = saved.usageFetched else { return now }
+        if started.timeIntervalSince(fetched) <= reuse { return min(now, fetched) }
+        let answer = (result["rate_limits"] as? [String: Any]).flatMap(signature)
+        return answer != nil && answer == saved.usageSignature ? min(now, fetched) : now
+    }
+
+    /// Each window's percentage and renewal, in a fixed order.
+    static func signature(_ limits: [String: Any]) -> String? {
+        let parts = ["five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"].compactMap { key -> String? in
+            guard let window = limits[key] as? [String: Any] else { return nil }
+            let percent = (window["utilization_precise"] as? NSNumber ?? window["utilization"] as? NSNumber)?.stringValue ?? "-"
+            return "\(key)=\(percent)@\(window["resets_at"] as? String ?? "-")"
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ";")
+    }
+
     static func limits(_ result: [String: Any], observed: Date) -> AgentLimits? {
         guard result["rate_limits_available"] as? Bool == true,
               let limits = result["rate_limits"] as? [String: Any] else { return nil }
@@ -227,12 +251,8 @@ enum AgentClaudeServer {
                     let saved = profile.read(home: home)
                     guard !self.lock.withLock({ self.cancelled }),
                           identity == saved.identity, profile.isAvailable(home: home) else { return .failure(.unreachable) }
-                    // A copy saved before this check began was answered in place
-                    // of the account, which was not reached.
-                    if let fetched = saved.usageFetched, started.timeIntervalSince(fetched) > AgentClaudeServer.reuse {
-                        return .failure(.unreachable)
-                    }
-                    guard let reading = AgentClaudeServer.limits(result, observed: min(Date(), saved.usageFetched ?? Date()))
+                    let observed = AgentClaudeServer.observed(result, saved: saved, started: started, now: Date())
+                    guard let reading = AgentClaudeServer.limits(result, observed: observed)
                     else { return .failure(.unreachable) }
                     return .success(Summary(limits: reading, identity: identity))
                 }

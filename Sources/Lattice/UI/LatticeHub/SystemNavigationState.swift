@@ -16,7 +16,9 @@ final class SystemNavigationState: ObservableObject {
     @Published private(set) var processCount: Int?
 
     var processDisplayLimit: Int { showMoreProcesses ? 6 : 3 }
-    var displayedProcessCount: Int { max(1, min(processCount ?? 3, processDisplayLimit)) }
+    /// The app list always holds this many rows, padding with placeholders,
+    /// so apps coming and going never resize the card or the page.
+    var displayedProcessCount: Int { processDisplayLimit }
 
     func updateProcessCount(_ count: Int, loading: Bool) {
         let next = loading ? nil : min(count, 6)

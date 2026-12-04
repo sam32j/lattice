@@ -32,6 +32,10 @@ struct DisplayExtraBrightnessSettings: View {
                 .opacity(enabled ? 1 : 0.5)
             }
             .settingsSectionAnchor(.extraBrightness, cornerRadius: 12)
+            .settingsSearchable(l10n.s.extraBrightnessName,
+                                anchor: .extraBrightness,
+                                feature: .extraBrightness,
+                                shownWhen: DefaultsKey.brightnessControlEnabled)
         }
     }
 }

@@ -114,6 +114,10 @@ enum MenuBarMetric: String, CaseIterable, Identifiable {
         }
     }
 
+    static var anyReadingAvailable: Bool {
+        order(in: .standard).contains { $0.feature.isAvailable && $0.isAvailableOnCurrentHardware }
+    }
+
     static func enabled(in defaults: UserDefaults) -> [MenuBarMetric] {
         order(in: defaults).filter {
             defaults.bool(forKey: $0.defaultsKey)

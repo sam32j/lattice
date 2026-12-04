@@ -35,9 +35,9 @@ enum Upstream345SettingsTests {
                      && stayAwake.contains("settingsExpansionAnimation(value: [pickingTime, connectedToPower,"),
                      "StayAwakeSettings reveals the power-loss delay preset picker under Power inside the page animation")
 
-        // U8: Cursor provider row in AI Agents settings.
+        // U8: Cursor provider row in Agents settings.
         let agentsSettings = source("Sources/Lattice/UI/Settings/NotchAgentsSettings.swift")
-        suite.expect(agentsSettings.contains("providerRow(.cursor, isOn: $cursor)"),
+        suite.expect(agentsSettings.contains("providerRow(.cursor, isOn: $cursor"),
                      "NotchAgentsSettings renders the Cursor provider row")
 
         // Simplified Mic Mute settings card uses the card caption and has no inline warning row or call-app toggle.
@@ -73,17 +73,17 @@ enum Upstream345SettingsTests {
         suite.expect(backupKeys.contains(DefaultsKey.keepAwakePowerDisconnectDelay),
                      "new 3.4.5 preferences travel with settings backups")
 
-        // Settings Search keywords, requirements, and aliases.
-        let directory = source("Sources/Lattice/UI/Settings/SettingsDirectoryPages.swift")
-        suite.expect(directory.contains("aliases: [\"xdg\", \"config file\", \"dotfiles\", \"settings file\"]")
-                     && directory.contains("FeatureStrings.backup(language).configFileButton"),
+        // Settings Search keywords, requirements, and aliases (generated catalog).
+        let catalog = source("Sources/Lattice/UI/Settings/SettingsSearchCatalog.generated.swift")
+        suite.expect(catalog.contains("\"xdg\"") && catalog.contains("\"config file\"")
+                     && catalog.contains("\"dotfiles\"") && catalog.contains("\"settings file\""),
                      "U5 XDG settings file carries its Settings Search keywords and aliases")
-        suite.expect(directory.contains("(.keepAwake, DefaultsKey.keepAwakeConnectedToPower,")
-                     && directory.contains("powerDisconnectDelay"),
-                     "U7 power disconnect delay requires keepAwakeConnectedToPower in Settings Search")
-        suite.expect(directory.contains("\"Cursor\""),
+        suite.expect(catalog.contains("keepAwakeAutomation")
+                     && catalog.contains("\"disconnect delay\""),
+                     "U7 power disconnect delay is indexed under Keep Awake automation in Settings Search")
+        suite.expect(catalog.contains("\"Cursor\""),
                      "U8 Cursor is indexed in Settings Search")
-        suite.expect(directory.contains("aliases: [\"call\", \"zoom\", \"teams\"]"),
+        suite.expect(catalog.contains("\"call\", \"zoom\", \"teams\""),
                      "Audio settings carries call/zoom/teams aliases in Settings Search")
 
         // Section D & U15: Lattice branding and no rejected features in shipped copy.

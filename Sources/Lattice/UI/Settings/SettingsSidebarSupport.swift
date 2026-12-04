@@ -34,7 +34,7 @@ enum SettingsSidebarSupport {
         let pageItem = SettingsSidebarItem(id: .page(page),
                                            destination: FeatureSettingsDestination(page),
                                            title: title, icon: icon)
-        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .scratchpad || page == .appManager {
+        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .scratchpad || page == .appManager || page == .agents {
             return [pageItem]
         }
         var rows = includePage ? [pageItem] : []
@@ -64,15 +64,15 @@ enum SettingsSidebarSupport {
               !items.contains(where: { $0.destination == destination }) else { return nil }
         switch destination.page {
         case .general:
-            // General still renders Camera Preview's section; keep that visit
-            // anchored so it scrolls there. Other anchors fall back to the page.
-            return destination.sectionAnchor == .cameraPreview ? nil : FeatureSettingsDestination(.general)
+            return items.contains { $0.id == .page(.general) }
+                ? nil : FeatureSettingsDestination(.general)
         case .mouse, .keyboard, .audio, .scratchpad:
             return items.contains { $0.id == .page(destination.page) }
                 ? nil : FeatureSettingsDestination(destination.page)
         case .energy:
-            // These scroll to their own card on the Display & Energy page.
-            if destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
+            if destination.sectionAnchor?.isKeepAwakeSection == true,
+               items.contains(where: { $0.id == .feature(.keepAwake) }) { return nil }
+            if destination.sectionAnchor?.isKeepAwakeSection == false,
                items.contains(where: { $0.id == .feature(.brightness) }) { return nil }
             return items.first { $0.destination.page == destination.page }?.destination
         default:
@@ -93,12 +93,27 @@ enum SettingsSidebarSupport {
            items.contains(where: { $0.id == .page(.windowLayout) }) {
             return .page(.windowLayout)
         }
-        if destination.page == .monitorMenuBar || destination.page == .monitorQuickStatus,
+        if destination.page == .monitorMenuBar,
            items.contains(where: { $0.id == .page(.monitor) }) {
             return .page(.monitor)
         }
+        if destination.page == .quickStatus,
+           items.contains(where: { $0.id == .page(.general) }) {
+            return .page(.general)
+        }
+        if destination.page == .agentsDashboard,
+           items.contains(where: { $0.id == .page(.agents) }) {
+            return .page(.agents)
+        }
+        if destination.page == .notchAgentsLiveActivity,
+           items.contains(where: { $0.id == .page(.notch) }) {
+            return .page(.notch)
+        }
         if destination.page == .energy,
-           destination.sectionAnchor == .extraBrightness || destination.sectionAnchor == .bluetoothSleep,
+           destination.sectionAnchor?.isKeepAwakeSection == true,
+           items.contains(where: { $0.id == .feature(.keepAwake) }) { return .feature(.keepAwake) }
+        if destination.page == .energy,
+           destination.sectionAnchor?.isKeepAwakeSection == false,
            items.contains(where: { $0.id == .feature(.brightness) }) { return .feature(.brightness) }
         if let preferredID,
            items.contains(where: { $0.id == preferredID && $0.destination == destination }) {

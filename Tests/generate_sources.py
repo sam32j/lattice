@@ -246,6 +246,7 @@ def main():
     discovery = "Sources/Lattice/Services/CommandBar/CommandBarCatalog+Settings.swift"
     discovery_source = declaration(discovery, "    static func settingsEntries(").replace("$0.isAvailable", "$0.isAvailable(in: defaults)")
     discovery_source = discovery_source.replace("where: \\.isAvailable", "where: { $0.isAvailable(in: defaults) }")
+    discovery_source = discovery_source.replace("SettingsSearchCondition.evaluateLive", "{ _ in true }")
     write("PageCommandDiscovery.swift", "import Foundation\nextension PageCommandDiscoveryTests {\nfinal class Catalog: State {\n"
           + "static let pagesCoveredByActions: Set<SettingsPage> = [.general, .cleaner]\n"
           + discovery_source + "}\n}\n")
@@ -408,6 +409,8 @@ def main():
               .replace("BrightnessService.keyboardLightIsSupported", "false")
               .replace("        let hub = FeatureStrings.hub(language)\n", "")
               .replace("feature.hubTitle(s, hub: hub, language: language)", "feature.rawValue")
+          + declaration(directory, "    static func searchItems(")
+              .replace("SuperKeyService.shared.source", ".capsLock")
           + "}\n}\n")
     annotation_editor = "Sources/Lattice/UI/Screenshot/ScreenshotInlineTextEditor.swift"
     write("ScreenshotTextEditor.swift", "import AppKit\nimport SwiftUI\nextension ScreenshotTextEditorTests {\n"
@@ -565,10 +568,20 @@ def main():
           + "}\n}\n")
     write("NotchWatchChoice.swift", "import AppKit\nimport Foundation\n"
           + "extension NotchWatchChoiceTests {\nfinal class Service: Fixture {\n"
-          + declaration(watch, "    func chooseArea()")
+          + declaration(watch, "    func chooseArea(origin:")
+          + declaration(watch, "    func watchFromUnifiedSelection(")
           + declaration(watch, "    private func watch(").replace("private func", "@MainActor func", 1)
           + declaration(watch, "    func stop()")
           + "}\n}\n")
+    sys_layout = "Sources/Lattice/UI/LatticeHub/SystemWidgetLayout.swift"
+    summary_consts = "".join(
+        line for line in (ROOT / sys_layout).read_text().splitlines(keepends=True)
+        if line.startswith("    static let summary")
+    )
+    write("SystemWidgetSummaryLayout.swift", "import Foundation\n\nenum SystemWidgetLayout {\n"
+          + summary_consts
+          + declaration(sys_layout, "    static func summaryHeight(")
+          + "}\n")
     write("SwitcherAccessibilitySnapshot.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
           + "extension SwitcherAccessibilitySnapshotTests.Reader {\n"
           + "".join(declaration("Sources/Lattice/Services/Switcher/WindowEnumerator.swift", prefix)
@@ -2289,33 +2302,7 @@ def main():
           + "var body: some View {\n"
           + declaration("Sources/Lattice/UI/Settings/NotchSettingsModuleOptions.swift",
                         '                    SettingsChoiceRow(symbol: "rectangle.compress.vertical"')
-          + "}\n"
-          + "}\nstruct Limits: View {\nlet language: AppLanguage\n"
-          + "@State var limitDisplay = NotchAgentLimitDisplay.remaining.rawValue\n"
-          + "var text: NotchAgentStrings { FeatureStrings.notchAgents(language) }\n"
-          + "var body: some View {\n"
-          + declaration("Sources/Lattice/UI/Settings/NotchAgentsSettings.swift",
-                        "            SettingsChoiceRow(symbol: NotchAgentCard.limits.symbol")
-          + "}\n}\n"
-          # The AI agents card's menu rows, each with the indent it has there.
-          + "".join(f"struct {name}: View {{\nlet language: AppLanguage\n"
-                    + "@State var readout = NotchAgentReadout.elapsed.rawValue\n"
-                    + "@State var finishMinimum = NotchAgentSupport.defaultFinishMinimum\n"
-                    + "@State var limitThreshold = NotchAgentSupport.defaultLimitThreshold\n"
-                    + "@State var dailyBudget = 0.0\n"
-                    + "@State var limitFocus = NotchAgentLimitFocus.mostUsed.rawValue\n"
-                    + "var text: NotchAgentStrings { FeatureStrings.notchAgents(language) }\n"
-                    + "var locale: Locale { language.formattingLocale() }\n"
-                    + "var body: some View {\nGroup {\n"
-                    + declaration("Sources/Lattice/UI/Settings/NotchAgentsSettings.swift", prefix)
-                    + "}\n" + (".padding(.leading, settingsRowTextInset)\n" if indented else "") + "}\n}\n"
-                    for name, prefix, indented in [
-                        ("Readout", '                    SettingsMenuRow(symbol: "camera.metering.center.weighted"', True),
-                        ("FinishAfter", '                SettingsMenuRow(symbol: "timer"', True),
-                        ("LimitAt", '                SettingsMenuRow(symbol: "gauge.with.dots.needle.67percent"', True),
-                        ("Budget", '            SettingsMenuRow(symbol: "dollarsign.circle"', False),
-                        ("LimitFocus", '            SettingsMenuRow(symbol: "rectangle.topthird.inset.filled"', False)])
-          + "}\n")
+          + "}\n}\n}\n")
     # The clipboard page's size, keys, pointer and highlight handling, on a page that only keeps their state.
     clipboard_view = "Sources/Lattice/UI/Notch/NotchClipboardView.swift"
     write("NotchClipboardPage.swift", "import SwiftUI\nextension NotchClipboardPageTests {\n"

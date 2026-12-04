@@ -51,8 +51,8 @@ enum SettingsDestinationOwnershipTests {
         suite.expect(captureRouter.page == .captureScreenshotOptions,
                      "Back from Recording restores Screenshot Options")
         captureRouter.request(FeatureSettingsDestination(.screenshot, sectionAnchor: .screenshot))
-        suite.expect(captureRouter.page == .captureScreenshotOptions,
-                     "Legacy screenshot deep links open Screenshot Options")
+        suite.expect(captureRouter.page == .screenshot && captureRouter.destination.sectionAnchor == .screenshot,
+                     "Screenshot search result highlights the Screenshot card on Screen Captures instead of opening a subpage")
 
         suite.expect(NotchSettingsStrings.widgetTitle(.music, language: .enUS) == "Now Playing Widget"
                      && NotchSettingsStrings.widgetTitle(.controls, language: .enUS) == "Controls Widget"

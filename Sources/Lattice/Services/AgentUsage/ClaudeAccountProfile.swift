@@ -22,6 +22,9 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
         var identity: Identity?
         var plan: AgentPlan?
         var usageFetched: Date?
+        /// The saved copy's percentages and renewals, to tell an answer Claude
+        /// Code just fetched from one it repeated from that copy.
+        var usageSignature: String?
     }
 
     static func selected(in defaults: UserDefaults = .standard) -> Self {
@@ -79,12 +82,14 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
             AgentPlans.claude(organizationType: $0["organizationType"] as? String,
                              rateLimitTier: $0["organizationRateLimitTier"] as? String ?? $0["userRateLimitTier"] as? String)
         }
-        let fetched = (json["cachedUsageUtilization"] as? [String: Any])?["fetchedAtMs"] as? NSNumber
+        let cached = json["cachedUsageUtilization"] as? [String: Any]
+        let fetched = cached?["fetchedAtMs"] as? NSNumber
+        let signature = (cached?["utilization"] as? [String: Any]).flatMap(AgentClaudeServer.signature)
         let date = fetched.flatMap { value -> Date? in
             guard CFGetTypeID(value) != CFBooleanGetTypeID(), value.doubleValue.isFinite, value.doubleValue > 0 else { return nil }
             return Date(timeIntervalSince1970: value.doubleValue / 1_000)
         }
-        return Reading(identity: identity, plan: plan, usageFetched: date)
+        return Reading(identity: identity, plan: plan, usageFetched: date, usageSignature: signature)
     }
 
     func name(defaultName: String) -> String {
@@ -103,6 +108,19 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
             + [home.appending(path: ".config/claude")]
         return candidates.sorted { $0.path < $1.path }.prefix(32).map { Self(directory: $0.path) }
             .filter { $0.isAvailable(home: home) }
+    }
+
+    /// Deduplicates candidate profiles by profile ID and resolved account file
+    /// (`profileURL(home:)`) so an explicit `~/.claude` profile using
+    /// `~/.claude/.claude.json` stays distinct from the default `~/.claude.json`.
+    static func deduplicate(_ profiles: [Self], home: URL) -> [Self] {
+        var seenIDs = Set<String>()
+        var seenFiles = Set<String>()
+        return profiles.filter { profile in
+            guard seenIDs.insert(profile.id).inserted else { return false }
+            let file = profile.profileURL(home: home).resolvingSymlinksInPath().standardizedFileURL.path
+            return seenFiles.insert(file).inserted
+        }
     }
 
     private static func text(_ value: Any?) -> String? {

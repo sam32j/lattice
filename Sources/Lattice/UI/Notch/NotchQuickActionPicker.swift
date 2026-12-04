@@ -13,17 +13,16 @@ struct NotchQuickActionPicker: View {
 
     private var editor: NotchEditorStrings { FeatureStrings.notchEditor(l10n.language) }
 
-    private var sectionActions: [NotchQuickAction] {
-        let modules = (NotchSupport.widgetModules + [.clipboard]).filter { $0 != .hub }
-        return [.explore, .settings] + modules.map(NotchQuickAction.module)
+    private var utilityToolActions: [NotchQuickAction] {
+        NotchQuickAction.utilityToolActions
     }
 
-    private var controlActions: [NotchQuickAction] {
-        [.pin] + NotchControlItem.allCases.filter { !$0.isLevel }.map(NotchQuickAction.control)
+    private var quickControlActions: [NotchQuickAction] {
+        NotchQuickAction.quickControlActions
     }
 
     private var availableActions: [NotchQuickAction] {
-        sectionActions + controlActions
+        utilityToolActions + quickControlActions
     }
 
     var body: some View {
@@ -39,18 +38,18 @@ struct NotchQuickActionPicker: View {
                     }
 
                     actionSection(
-                        title: editor.sectionActions,
-                        actions: sectionActions
+                        title: NotchQuickActionsCopy.utilityTools(l10n.language),
+                        actions: utilityToolActions
                     )
 
                     actionSection(
-                        title: editor.quickActions,
-                        actions: controlActions
+                        title: FeatureStrings.quickToggles(l10n.language).pageTitle,
+                        actions: quickControlActions
                     )
                 }
                 .padding(.horizontal, 1)
             }
-            .frame(maxHeight: 240)
+            .frame(maxHeight: 280)
         }
         .padding(14)
         .frame(width: 320)
@@ -99,7 +98,7 @@ struct NotchQuickActionPicker: View {
                             onSelect(action)
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: action.symbol)
+                                LatticeSymbol(action.symbol)
                                     .font(.system(size: 12, weight: .medium))
                                     .frame(width: 16)
                                 Text(action.title(l10n))

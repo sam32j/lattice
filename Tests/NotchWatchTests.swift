@@ -17,6 +17,41 @@ enum NotchWatchTests {
         gateContracts(suite)
         readingLoopContracts(suite)
         companionContracts(suite)
+        floatingVisibilityContracts(suite)
+    }
+
+    private static func floatingVisibilityContracts(_ suite: TestSuite) {
+        var visibility = NotchWatchFloatingVisibility()
+        suite.expect(visibility.hideForSelection(hasVisiblePanel: true) == .orderOut
+                     && visibility.hiddenForSelection,
+                     "hiding a visible floating Watch capsule tracks hiddenForSelection")
+        suite.expect(visibility.bringToFront(hasPanel: true, isPanelVisible: false) == .none
+                     && visibility.hiddenForSelection
+                     && visibility.pendingShowAfterSelection,
+                     "bringToFront during a selection defers without clearing hiddenForSelection")
+        suite.expect(visibility.show(hasPanel: true) == .none
+                     && visibility.hiddenForSelection
+                     && visibility.pendingShowAfterSelection,
+                     "show during a selection also defers without clearing hiddenForSelection")
+        suite.expect(visibility.restoreAfterSelection(hasPanel: true) == .orderFront
+                     && !visibility.hiddenForSelection
+                     && !visibility.pendingShowAfterSelection,
+                     "restoreAfterSelection brings the panel back in front once the selection ends")
+
+        var missingPanel = NotchWatchFloatingVisibility()
+        _ = missingPanel.hideForSelection(hasVisiblePanel: true)
+        _ = missingPanel.bringToFront(hasPanel: false, isPanelVisible: false)
+        suite.expect(missingPanel.restoreAfterSelection(hasPanel: false) == .createAndShow
+                     && !missingPanel.hiddenForSelection,
+                     "restoreAfterSelection creates and shows the panel if a deferred show happened with no panel")
+
+        var closed = NotchWatchFloatingVisibility()
+        _ = closed.hideForSelection(hasVisiblePanel: true)
+        _ = closed.bringToFront(hasPanel: true, isPanelVisible: false)
+        closed.close()
+        suite.expect(!closed.hiddenForSelection && !closed.pendingShowAfterSelection
+                     && closed.restoreAfterSelection(hasPanel: true) == .none,
+                     "closing the floating Watch capsule clears hidden and pending restoration state")
     }
 
     private static func companionContracts(_ suite: TestSuite) {

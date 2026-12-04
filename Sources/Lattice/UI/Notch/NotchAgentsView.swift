@@ -3,6 +3,33 @@
 
 import SwiftUI
 
+/// Borderless text-based period dropdown (`Today` / `Week` / `Month`) for
+/// Dynamic Island's toolbar band and Lattice Hub's floating panel header.
+struct NotchAgentPeriodMenu: View {
+    enum Surface { case island, hud }
+    var surface: Surface = .island
+    @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.notchAgentsPeriod) private var period = AgentPeriod.today.rawValue
+
+    private var text: NotchAgentStrings { FeatureStrings.notchAgents(l10n.language) }
+    private var chosenPeriod: AgentPeriod { AgentPeriod(rawValue: period) ?? .today }
+
+    var body: some View {
+        switch surface {
+        case .island:
+            NotchMenuButton(title: text.period(chosenPeriod), items: AgentPeriod.allCases.map { option in
+                NotchMenuItem(title: text.period(option), checked: option == chosenPeriod) { period = option.rawValue }
+            }, cornerRadius: 9) {
+                NotchBandMenuLabel(title: text.period(chosenPeriod))
+            }
+        case .hud:
+            HubHeaderSelector(title: text.period(chosenPeriod), items: AgentPeriod.allCases.map { option in
+                NotchMenuItem(title: text.period(option), checked: option == chosenPeriod) { period = option.rawValue }
+            }, accessibilityTitle: text.period(chosenPeriod))
+        }
+    }
+}
+
 /// The AI page: cards the person picked, paired across the strip.
 struct NotchAgentsView: View {
     let size: CGSize
@@ -19,6 +46,7 @@ struct NotchAgentsView: View {
     @AppStorage(DefaultsKey.notchAgentsOpenCode) private var opencode = true
     @AppStorage(DefaultsKey.notchAgentsCopilot) private var copilot = true
     @AppStorage(DefaultsKey.notchAgentsCursor) private var cursor = true
+    @AppStorage(DefaultsKey.notchAgentsAntigravity) private var antigravity = true
 
     private var text: NotchAgentStrings { FeatureStrings.notchAgents(l10n.language) }
     private var chosenPeriod: AgentPeriod { AgentPeriod(rawValue: period) ?? .today }
@@ -33,7 +61,7 @@ struct NotchAgentsView: View {
     /// Only agents that left something on this Mac, or whose accounts were
     /// added, get cards.
     private var providers: [AgentProvider] {
-        _ = (claude, codex, opencode, copilot, cursor)
+        _ = (claude, codex, opencode, copilot, cursor, antigravity)
         return NotchAgentSupport.pageProviders(snapshot: usage.snapshot, hasCodexAccounts: !codexAccounts.isEmpty,
                                                hasClaudeAccount: !usage.claudeProfile.isDefault)
     }
@@ -91,18 +119,22 @@ struct NotchAgentsView: View {
     }
 
     private var periodMenu: some View {
-        NotchMenuButton(title: text.period(chosenPeriod), items: AgentPeriod.allCases.map { option in
-            NotchMenuItem(title: text.period(option), checked: option == chosenPeriod) { period = option.rawValue }
-        }, cornerRadius: 9) {
-            NotchBandMenuLabel(title: text.period(chosenPeriod))
-        }
+        NotchAgentPeriodMenu(surface: .island)
     }
 
     private func grid(_ rows: [[NotchAgentTile]], now: Date) -> some View {
-        VStack(spacing: NotchAgentSupport.spacing) {
+        let halfWidth = size.width >= NotchAgentSupport.pairWidth
+            ? (size.width - NotchAgentSupport.spacing) / 2 : nil
+        return VStack(spacing: NotchAgentSupport.spacing) {
             ForEach(rows, id: \.first?.id) { row in
                 HStack(spacing: NotchAgentSupport.spacing) {
-                    ForEach(row) { tile in card(tile, now: now) }
+                    if row.count == 1, NotchAgentSupport.staysHalf(row[0].card), let halfWidth {
+                        card(row[0], now: now)
+                            .frame(width: halfWidth)
+                        Spacer(minLength: 0)
+                    } else {
+                        ForEach(row) { tile in card(tile, now: now) }
+                    }
                 }
                 .frame(height: NotchAgentSupport.height(of: row))
             }
@@ -171,9 +203,30 @@ struct NotchAgentsView: View {
     }
 }
 
+extension NotchAgentsView {
+    /// How tall the page is at `width` with the cards a person chose, so the
+    /// island, the HUD and the settings preview fit it without scrolling;
+    /// nil while the logs are first read, 0 with nothing to show.
+    static func contentHeight(width: CGFloat) -> CGFloat? {
+        let usage = AgentUsageService.shared.snapshot
+        // Added Codex accounts have cards before, or without, any log.
+        let accounts = NotchAgentSupport.showsCodexAccounts() ? CodexProfileLimitsService.shared.states.map(\.id) : []
+        let claudeProfile = AgentUsageService.shared.claudeProfile
+        let claudeAccount = claudeProfile.isDefault ? nil : claudeProfile.id
+        guard usage.loaded || !accounts.isEmpty else { return nil }
+        let providers = NotchAgentSupport.pageProviders(snapshot: usage, hasCodexAccounts: !accounts.isEmpty,
+                                                        hasClaudeAccount: claudeAccount != nil)
+        guard !providers.isEmpty else { return 0 }
+        return NotchAgentSupport.contentHeight(NotchAgentSupport.rows(
+            NotchAgentSupport.tiles(cards: NotchAgentSupport.cards(), providers: providers, codexAccounts: accounts,
+                                    claudeAccount: claudeAccount, snapshot: usage),
+            width: width))
+    }
+}
+
 private struct NotchAgentChip: View {
     let text: String
-    var tint: Color = .white
+    var tint: Color = .primary
 
     var body: some View {
         Text(text)
@@ -222,7 +275,7 @@ private struct NotchAgentLimitReading: View {
     private var heading: some View {
         Text(title)
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(Color.primary.opacity(0.85))
             .lineLimit(1)
     }
 
@@ -366,7 +419,7 @@ private struct NotchAgentLimitsCard: View {
         return VStack(alignment: .leading, spacing: 2) {
             NotchAgentLimitReading(title: label(window),
                                   share: NotchAgentSupport.limitShare(window, display: display, text: text),
-                                  countdown: reset, tint: tint == provider.tint ? Color.white : tint)
+                                  countdown: reset, tint: tint == provider.tint ? Color.primary : tint)
             NotchAgentMeter(value: fraction, pace: pace.map { remaining ? 1 - $0.elapsed : $0.elapsed },
                             tint: tint, height: 4)
         }
@@ -415,7 +468,7 @@ private struct NotchAgentLimitsCard: View {
                 HStack(spacing: 5) {
                     Text(text.session)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.primary.opacity(0.85))
                     Label(countdown(to: block.end), systemImage: "arrow.clockwise")
                         .labelStyle(NotchAgentInlineLabel())
                         .font(.system(size: 9.5))
@@ -442,7 +495,7 @@ private struct NotchAgentLimitsCard: View {
                     HStack(spacing: 5) {
                         Text(text.period(.today))
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Color.primary.opacity(0.85))
                         Spacer(minLength: 2)
                         Text(amount)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -582,7 +635,7 @@ private struct NotchAgentSpendCard: View {
             let room = max(0, proxy.size.width - gap * CGFloat(max(0, shown - 1)) - 4 * CGFloat(shown))
             HStack(spacing: gap) {
                 if total <= 0 {
-                    Capsule().fill(.white.opacity(0.13))
+                    Capsule().fill(Color.primary.opacity(0.13))
                 } else {
                     ForEach(providers.indices, id: \.self) { index in
                         if parts[index] > 0 {
@@ -638,35 +691,45 @@ private struct NotchAgentLiveCard: View {
         }
     }
 
+    /// One line a session: the agent's mark, the project, the model, and
+    /// the clock. Tokens and cost are in the tooltip, so every row lines up
+    /// with the idle rows and with the other session.
     private func row(_ session: AgentLiveSession, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 4) {
-                NotchAgentGlyph(provider: session.provider, size: 9)
-                Text(session.project.isEmpty ? session.provider.displayName : session.project)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: 4)
-                Text(AgentFormat.clock(now.timeIntervalSince(session.started)))
-                    .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(session.provider.tint)
-            }
-            // Tokens the agent wrote, as its own window counts them; every
-            // call also reads the whole context again, which the tooltip and
-            // the cost include.
-            if session.provider != .cursor {
-                Text([AgentPricing.displayName(session.model),
-                      session.tokens.output > 0 ? text.written(AgentFormat.tokens(session.tokens.output)) : "",
-                      session.cost > 0 ? AgentFormat.cost(session.cost) : ""]
-                        .filter { !$0.isEmpty }.joined(separator: " · "))
+        let model = session.provider == .cursor ? "" : AgentPricing.displayName(session.model)
+        return HStack(spacing: 5) {
+            NotchAgentGlyph(provider: session.provider, size: 9)
+            Text(session.project.isEmpty ? session.provider.displayName : session.project)
+                .font(.system(size: 10.5, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .layoutPriority(1)
+            if !model.isEmpty {
+                Text(model)
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
+            Spacer(minLength: 4)
+            Text(AgentFormat.clock(now.timeIntervalSince(session.started)))
+                .font(.system(size: 10.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(session.provider.tint)
+                .layoutPriority(2)
         }
-        .help(session.provider == .cursor ? session.provider.displayName : text.tokens(AgentFormat.tokens(session.tokens.total)) + " · "
-              + text.cached(AgentFormat.percent(session.tokens.cacheHitRate ?? 0)))
+        .help(help(session))
+    }
+
+    // Tokens the agent wrote, as its own window counts them; every call also
+    // reads the whole context again, which the total and the cost include.
+    private func help(_ session: AgentLiveSession) -> String {
+        guard session.provider != .cursor else { return session.provider.displayName }
+        return [AgentPricing.displayName(session.model),
+                session.tokens.output > 0 ? text.written(AgentFormat.tokens(session.tokens.output)) : "",
+                text.tokens(AgentFormat.tokens(session.tokens.total)),
+                text.cached(AgentFormat.percent(session.tokens.cacheHitRate ?? 0)),
+                session.cost > 0 ? AgentFormat.cost(session.cost) : ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func idleRow(_ provider: AgentProvider) -> some View {
@@ -791,7 +854,7 @@ private struct NotchAgentShareCard: View {
 
     private func row(_ share: AgentShare, peak: Double) -> some View {
         let weight = share.totals.weight(byCost: byCost)
-        let tint = share.provider?.tint ?? .white
+        let tint = share.provider?.tint ?? .primary
         let tokens = AgentFormat.tokens(share.totals.tokens.total)
         let amount = AgentFormat.cost(share.totals)
         let reading = text.costDescription([share.name, text.tokens(tokens), amount].joined(separator: " · "),
@@ -857,56 +920,70 @@ private struct NotchAgentActivityCard: View {
                     }
                 }
                 GeometryReader { proxy in
-                    let map = NotchAgentHeatmap.width(height: proxy.size.height, days: snapshot.days)
-                    HStack(alignment: .top, spacing: 14) {
-                        NotchAgentHeatmap(days: snapshot.days, byCost: byCost, hovered: $hovered)
-                            .frame(width: map, height: proxy.size.height)
+                    // The card is always half the island's width: the map
+                    // gives up some height so the figures keep a column.
+                    let naturalMap = NotchAgentHeatmap.width(height: proxy.size.height, days: snapshot.days)
+                    let busiest = busiestDay(byCost: byCost)
+                    HStack(alignment: .top, spacing: 10) {
+                        NotchAgentHeatmap(days: snapshot.days, byCost: byCost, hovered: $hovered, marked: busiest?.start)
+                            .frame(width: min(naturalMap, proxy.size.width * 0.6), height: proxy.size.height,
+                                   alignment: .leading)
+                            .help(busiest.map { [text.busiestDay, dayReading($0, byCost: byCost)].joined(separator: " · ") } ?? "")
+                            // The marked cell is the busiest day; VoiceOver reads it out.
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(busiest.map { text.costDescription(dayReading($0, byCost: byCost),
+                                                                                    partial: byCost && $0.total.hasPartialCost) } ?? "")
+                            .accessibilityHint(busiest == nil ? "" : text.busiestDay)
+                            .accessibilityHidden(busiest == nil)
                         figures(total: total, byCost: byCost)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, maxHeight: proxy.size.height, alignment: .topLeading)
                     }
                 }
             }
         }
     }
 
-    /// The total for the whole map, its active days and its busiest day; a
-    /// hovered day takes the place of the busiest one.
+    /// The day with the most use, marked in the map rather than given a line.
+    private func busiestDay(byCost: Bool) -> AgentBucket? {
+        snapshot.days.lazy.filter { $0.total.requests > 0 }
+            .max { $0.total.weight(byCost: byCost) < $1.total.weight(byCost: byCost) }
+    }
+
+    /// A day's date and its use, as the busiest day and a pointed-at day read.
+    private func dayReading(_ day: AgentBucket, byCost: Bool) -> String {
+        let partial = byCost && day.total.hasPartialCost
+        return day.start.formatted(.dateTime.day().month(.abbreviated).locale(locale)) + " · "
+            + value(day.total, byCost: byCost, partial: partial)
+    }
+
+    /// The total and its span, then active days. Pointing at a day shows
+    /// that day in the total's place.
     private func figures(total: AgentTotals, byCost: Bool) -> some View {
         let activeDays = snapshot.days.lazy.filter(hasActivity).count
-        let busiest = snapshot.days.lazy.filter { $0.total.requests > 0 }
-            .max { $0.total.weight(byCost: byCost) < $1.total.weight(byCost: byCost) }
         let pointed = hovered.flatMap { date in snapshot.days.first { $0.start == date } }
-        let partial = byCost && total.hasPartialCost
-        let amount = value(total, byCost: byCost, partial: partial)
-        return VStack(alignment: .leading, spacing: 2) {
+        let partial = byCost && (pointed?.total ?? total).hasPartialCost
+        let amount = value(pointed?.total ?? total, byCost: byCost, partial: partial)
+        let caption = pointed.map { $0.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)) }
+            ?? AgentFormat.span(days: snapshot.days.count, locale: locale)
+        return VStack(alignment: .leading, spacing: 1) {
             Text(amount)
-                .font(.system(size: 17, weight: .medium, design: .rounded))
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .accessibilityLabel(text.costDescription(amount, partial: partial))
-            Text(AgentFormat.span(days: snapshot.days.count, locale: locale))
+                // A pointed-at day is announced with its date.
+                .accessibilityLabel(text.costDescription(pointed.map { dayReading($0, byCost: byCost) } ?? amount,
+                                                         partial: partial))
+            Text(caption)
                 .font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 4)
-            figure(text.activeDays, "\(activeDays)")
-            if let day = pointed ?? busiest {
-                let dayPartial = byCost && day.total.hasPartialCost
-                let date = day.start.formatted(.dateTime.day().month(.abbreviated).locale(locale))
-                figure(pointed == nil ? text.busiestDay : day.start.formatted(.dateTime.weekday(.wide).locale(locale)),
-                       date + " · " + value(day.total, byCost: byCost, partial: dayPartial), partial: dayPartial)
-            }
+            Text("\(activeDays)")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+            Text(text.activeDays)
+                .font(.system(size: 9.5)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.85)
         }
-    }
-
-    private func figure(_ label: String, _ value: String, partial: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            Text(label).foregroundStyle(.secondary).lineLimit(1)
-            Spacer(minLength: 4)
-            Text(value).monospacedDigit().lineLimit(1)
-                .accessibilityLabel(text.costDescription(value, partial: partial))
-        }
-        .font(.system(size: 10, weight: .medium))
-        .minimumScaleFactor(0.85)
     }
 
     private func value(_ totals: AgentTotals, byCost: Bool, partial: Bool) -> String {
@@ -1014,7 +1091,7 @@ private struct NotchAgentResetsCard: View {
                 Text(message)
                     .font(.system(size: 10.5, weight: emphasized ? .medium : .regular))
                     .foregroundStyle(tint.map { AnyShapeStyle($0) }
-                                     ?? (emphasized ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.secondary)))
+                                     ?? (emphasized ? AnyShapeStyle(Color.primary.opacity(0.9)) : AnyShapeStyle(.secondary)))
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1055,7 +1132,7 @@ private struct NotchAgentResetsCard: View {
     private func line(_ message: String, symbol: String? = nil, tint: Color = .secondary) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let symbol { Image(systemName: symbol).foregroundStyle(tint) }
-            Text(message).foregroundStyle(symbol == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white.opacity(0.9)))
+            Text(message).foregroundStyle(symbol == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.primary.opacity(0.9)))
         }
         .font(.system(size: 10.5, weight: .medium))
         .lineLimit(2)
@@ -1072,10 +1149,10 @@ private struct NotchAgentResetsCard: View {
                 Text(title).lineLimit(1).minimumScaleFactor(0.8)
             }
             .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(prominent ? AnyShapeStyle(tint) : AnyShapeStyle(.white.opacity(0.85)))
+            .foregroundStyle(prominent ? AnyShapeStyle(tint) : AnyShapeStyle(Color.primary.opacity(0.85)))
             .padding(.horizontal, 9)
             .frame(height: 20)
-            .background(prominent ? tint.opacity(0.2) : .white.opacity(0.1), in: Capsule(style: .continuous))
+            .background(prominent ? tint.opacity(0.2) : Color.primary.opacity(0.1), in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 10))

@@ -362,11 +362,6 @@ final class LatticeHubService: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 SnippetLibraryService.shared.show()
             }
-        case .aiUsage:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                NotchService.shared.open(.agents)
-            }
         case .watch:
             let fromFloatingHUD = isVisible
             let origin: CapturePresentationRouting.Origin = fromFloatingHUD ? .floatingWindow : .dynamicIsland
@@ -378,7 +373,7 @@ final class LatticeHubService: ObservableObject {
             } else if fromFloatingHUD {
                 hide()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: origin)
+                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .external)
                 }
             } else {
                 NotchService.shared.perform {
@@ -391,7 +386,7 @@ final class LatticeHubService: ObservableObject {
             RecentCaptureService.shared.showHistoryWindow(
                 origin: isVisible ? .floatingWindow : .dynamicIsland)
         case .windowLayout, .media, .urlCleaner, .appManager, .cleaner,
-             .killProcess, .wallpaper, .videoDownloader, .deviceControls, .system:
+             .killProcess, .wallpaper, .videoDownloader, .deviceControls, .system, .aiUsage:
             if item == .system {
                 SystemNavigationState.shared.reset()
             }

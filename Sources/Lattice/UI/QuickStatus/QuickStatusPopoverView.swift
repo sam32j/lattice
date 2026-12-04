@@ -277,24 +277,40 @@ struct QuickStatusPopoverView: View {
 
     /// `isEnabled` is false while the radio is off: the row neither expands nor
     /// highlights, and the chevron is hidden (there is no list to show).
-    private func sectionHeader<Accessory: View>(
+    /// `titleAccessory` sits right after the title while `showsTitleAccessory`
+    /// is true. The header is one button and a button cannot hold another, so
+    /// the title keeps a spot for it and the accessory is drawn over that spot.
+    private func sectionHeader<TitleAccessory: View>(
         id: String,
         isOpen: Bool,
         isEnabled: Bool = true,
         @ViewBuilder leading: () -> some View,
         title: String,
         subtitle: String,
-        @ViewBuilder accessory: () -> Accessory,
+        showsTitleAccessory: Bool = false,
+        @ViewBuilder titleAccessory: () -> TitleAccessory = { EmptyView() },
         onTap: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 10) {
+        // Built here: the overlay below outlives this call.
+        let accessory = titleAccessory()
+        return HStack(spacing: 10) {
             leading()
             Button(action: onTap) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title)
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(title)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .lineLimit(1)
+                            if showsTitleAccessory {
+                                // One point tall, so the title line keeps its
+                                // height; its middle is the title's middle.
+                                Color.clear
+                                    .frame(width: QuickStatusTitleAccessorySlot.width, height: 1)
+                                    .anchorPreference(key: QuickStatusTitleAccessorySlot.self,
+                                                      value: .bounds) { $0 }
+                            }
+                        }
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -315,7 +331,16 @@ struct QuickStatusPopoverView: View {
             .disabled(!isEnabled)
             .accessibilityLabel(title)
             .accessibilityValue(subtitle)
-            accessory()
+        }
+        .overlayPreferenceValue(QuickStatusTitleAccessorySlot.self) { slot in
+            GeometryReader { proxy in
+                if showsTitleAccessory, let slot {
+                    let frame = proxy[slot]
+                    accessory
+                        .position(x: frame.midX, y: frame.midY)
+                        .transition(.opacity)
+                }
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -412,21 +437,22 @@ struct QuickStatusPopoverView: View {
                 subtitle: store.bluetoothRadioOn
                     ? (connectedCount > 0 ? String(format: qs.connectedCountFormat, connectedCount) : qs.on)
                     : qs.off,
-                accessory: {
-                    if isOpen && store.bluetoothRadioOn {
-                        Button {
-                            store.refreshBluetooth()
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
-                        .help(qs.refreshBluetoothHelp)
+                // Beside the title, and only while the list it refreshes is open.
+                showsTitleAccessory: isOpen && store.bluetoothRadioOn,
+                titleAccessory: {
+                    Button {
+                        store.refreshBluetooth()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .help(qs.refreshBluetoothHelp)
+                    .accessibilityLabel(qs.refreshBluetoothHelp)
                 },
                 onTap: { toggle(.bluetooth) }
             )
@@ -720,7 +746,6 @@ struct QuickStatusPopoverView: View {
                 },
                 title: title,
                 subtitle: subtitle,
-                accessory: { EmptyView() },
                 onTap: { toggle(.network) }
             )
             .contextMenu {
@@ -1201,5 +1226,14 @@ private struct ListeningModePicker: View {
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: isSelected)
         .accessibilityLabel(strings.title(for: mode))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Where a section header's title keeps room for the button beside it.
+private struct QuickStatusTitleAccessorySlot: PreferenceKey {
+    static let width: CGFloat = 16
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }

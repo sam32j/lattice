@@ -1590,8 +1590,99 @@ enum NotchQuickAccessSide: String, CaseIterable, Codable {
     case left, right, bottom
 }
 
+enum NotchQuickUtility: String, CaseIterable, Identifiable {
+    case recentCaptures, shelf, textSnippets, system, deviceControls, windowLayout,
+         media, urlCleaner, appManager, cleaner, killProcess, wallpaper, videoDownloader
+
+    var id: String { rawValue }
+
+    func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
+        switch self {
+        case .recentCaptures:
+            return AppFeature.screenshot.isAvailable(in: defaults)
+                || AppFeature.screenRecorder.isAvailable(in: defaults)
+        case .shelf: return AppFeature.shelf.isAvailable(in: defaults)
+        case .textSnippets: return AppFeature.textSnippets.isAvailable(in: defaults)
+        case .system:
+            return ([.monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork,
+                     .monitorDisk, .monitorPower, .fanControl, .connectedDevices] as [AppFeature]).contains {
+                $0.isAvailable(in: defaults)
+            }
+        case .deviceControls:
+            return ([.mixer, .brightness, .extraBrightness, .soundOutputSwitcher, .micMute, .audioPriority] as [AppFeature]).contains {
+                $0.isAvailable(in: defaults)
+            }
+        case .windowLayout: return AppFeature.windowLayout.isAvailable(in: defaults)
+        case .media: return AppFeature.mediaTools.isAvailable(in: defaults)
+        case .urlCleaner: return AppFeature.urlCleaner.isAvailable(in: defaults)
+        case .appManager:
+            return ([.appUpdates, .uninstaller, .homebrew] as [AppFeature]).contains {
+                $0.isAvailable(in: defaults)
+            }
+        case .cleaner: return AppFeature.cleaner.isAvailable(in: defaults)
+        case .killProcess: return AppFeature.killProcess.isAvailable(in: defaults)
+        case .wallpaper: return AppFeature.wallpaper.isAvailable(in: defaults)
+        case .videoDownloader: return AppFeature.videoDownloader.isAvailable(in: defaults)
+        }
+    }
+
+    /// Returns the Dynamic Island module this utility opens directly when
+    /// hosted natively in the island, or `nil` when it opens externally or in
+    /// the Hub. Shared between activation and selected-bubble highlighting so
+    /// the two cannot drift.
+    func islandModule(routesShelf: Bool = NotchSupport.routesShelf(),
+                      availableModules: [NotchModule]) -> NotchModule? {
+        switch self {
+        case .shelf:
+            return routesShelf ? .files : nil
+        case .textSnippets:
+            return availableModules.contains(.snippets) ? .snippets : nil
+        default:
+            return nil
+        }
+    }
+
+    var opensInHub: Bool {
+        switch self {
+        case .recentCaptures, .shelf, .textSnippets:
+            return false
+        case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
+             .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
+            return true
+        }
+    }
+
+    func isSelected(selectedModule: NotchModule,
+                    matchesHubItem: Bool,
+                    routesShelf: Bool = NotchSupport.routesShelf(),
+                    availableModules: [NotchModule]) -> Bool {
+        if let module = islandModule(routesShelf: routesShelf, availableModules: availableModules) {
+            return selectedModule == module
+        }
+        return opensInHub && selectedModule == .hub && matchesHubItem
+    }
+}
+
+enum NotchQuickControl: String, CaseIterable, Identifiable {
+    case darkMode, keyboardLight, hiddenFiles, desktopIcons, cameraPreview,
+         cleaningMode, ejectDisks, emptyTrash, lockScreen, displayOff, screenSaver
+
+    var id: String { rawValue }
+
+    func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
+        switch self {
+        case .keyboardLight: return NotchControlItem.keyboardLightIsSupported()
+        case .cameraPreview: return AppFeature.cameraPreview.isAvailable(in: defaults)
+        case .darkMode, .hiddenFiles, .desktopIcons, .cleaningMode,
+             .ejectDisks, .emptyTrash, .lockScreen, .displayOff, .screenSaver:
+            return true
+        }
+    }
+}
+
 enum NotchQuickAction: Hashable, Identifiable {
-    case explore, settings, pin, module(NotchModule), control(NotchControlItem)
+    case explore, settings, pin, module(NotchModule), control(NotchControlItem),
+         utility(NotchQuickUtility), quickControl(NotchQuickControl)
 
     var id: String {
         switch self {
@@ -1600,6 +1691,8 @@ enum NotchQuickAction: Hashable, Identifiable {
         case .pin: return "pin"
         case .module(let module): return module.rawValue
         case .control(let item): return "control." + item.rawValue
+        case .utility(let tool): return "hub." + tool.rawValue
+        case .quickControl(let control): return "hubControl." + control.rawValue
         }
     }
 
@@ -1611,20 +1704,76 @@ enum NotchQuickAction: Hashable, Identifiable {
         default:
             if id.hasPrefix("control."), let item = NotchControlItem(rawValue: String(id.dropFirst(8))) {
                 self = .control(item)
+            } else if id.hasPrefix("hub."), let tool = NotchQuickUtility(rawValue: String(id.dropFirst(4))) {
+                self = .utility(tool)
+            } else if id.hasPrefix("hubControl."), let control = NotchQuickControl(rawValue: String(id.dropFirst(11))) {
+                self = .quickControl(control)
             } else if let module = NotchModule(rawValue: id) { self = .module(module) }
             else { return nil }
         }
     }
 
+    static var utilityToolActions: [Self] {
+        [
+            .module(.hub),
+            .module(.music),
+            .module(.calendar),
+            .module(.notifications),
+            .module(.timer),
+            .module(.downloads),
+            .module(.agents),
+            .module(.watch),
+            .control(.screenshot),
+            .control(.recording),
+            .utility(.recentCaptures),
+            .module(.clipboard),
+            .control(.scratchpad),
+            .utility(.shelf),
+            .utility(.textSnippets),
+            .utility(.system),
+            .utility(.deviceControls),
+            .utility(.windowLayout),
+            .utility(.media),
+            .utility(.urlCleaner),
+            .utility(.appManager),
+            .utility(.cleaner),
+            .utility(.killProcess),
+            .utility(.wallpaper),
+            .utility(.videoDownloader),
+        ]
+    }
+
+    static var quickControlActions: [Self] {
+        [
+            .pin,
+            .settings,
+            .control(.commandBar),
+            .control(.microphone),
+            .control(.keepAwake),
+            .quickControl(.darkMode),
+            .quickControl(.keyboardLight),
+            .quickControl(.hiddenFiles),
+            .quickControl(.desktopIcons),
+            .quickControl(.cameraPreview),
+            .quickControl(.cleaningMode),
+            .quickControl(.ejectDisks),
+            .quickControl(.emptyTrash),
+            .quickControl(.lockScreen),
+            .quickControl(.displayOff),
+            .quickControl(.screenSaver),
+        ]
+    }
+
     static var optionalActions: [Self] {
-        [.settings, .pin] + NotchModule.allCases.map(Self.module)
-            + NotchControlItem.allCases.filter { !$0.isLevel }.map(Self.control)
+        utilityToolActions + quickControlActions
     }
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
         case .module(let module): return NotchSupport.modules(in: defaults).contains(module)
         case .control(let item): return item.isAvailable(in: defaults)
+        case .utility(let tool): return tool.isAvailable(in: defaults)
+        case .quickControl(let control): return control.isAvailable(in: defaults)
         default: return true
         }
     }
@@ -3062,8 +3211,12 @@ struct NotchGeometry: Equatable {
                     height: budget
                 )
             case .agents:
-                // Only the cards a person chose; a short set leaves a short island.
-                contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
+                // Only the cards a person chose, all of them: a short set
+                // leaves a short island and a long one grows past the preset
+                // rather than scroll, up to what the display has room for.
+                let room = NotchSupport.isTestHarness ? pageBudget
+                    : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+                contentHeight = min(room, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             case .videoDownloader:
                 let dl = VideoDownloader.shared
                 if dl.output != nil || dl.isCompletedSustaining || (dl.info != nil && dl.error != nil) {

@@ -13,6 +13,7 @@ extension AgentProvider {
         case .opencode: return Color(red: 0.06, green: 0.73, blue: 0.51)
         case .copilot: return Color(red: 0.30, green: 0.78, blue: 0.68)
         case .cursor: return Color(red: 0.42, green: 0.48, blue: 0.78)
+        case .antigravity: return Color(red: 0.26, green: 0.52, blue: 0.96)
         }
     }
 }
@@ -60,7 +61,7 @@ struct NotchAgentCardHeader<Accessory: View>: View {
             }
             Text(title)
                 .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Color.primary.opacity(0.9))
                 .lineLimit(1)
             Spacer(minLength: 4)
             accessory
@@ -80,7 +81,7 @@ extension NotchAgentCardHeader where Accessory == EmptyView {
 struct NotchAgentMeter: View {
     let value: Double
     var pace: Double?
-    var tint: Color = .white
+    var tint: Color = .primary
     var height: CGFloat = 5
     var dimmed = false
 
@@ -88,13 +89,13 @@ struct NotchAgentMeter: View {
         let fraction = value.isFinite ? min(1, max(0, value)) : 0
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule(style: .continuous).fill(.white.opacity(0.13))
+                Capsule(style: .continuous).fill(Color.primary.opacity(0.13))
                 Capsule(style: .continuous)
                     .fill(tint.opacity(dimmed ? 0.45 : 0.92))
                     .frame(width: max(fraction > 0 ? height : 0, proxy.size.width * fraction))
                 if let pace, pace.isFinite, pace > 0.02, pace < 0.98 {
                     RoundedRectangle(cornerRadius: 0.75)
-                        .fill(.white.opacity(0.85))
+                        .fill(Color.primary.opacity(0.85))
                         .frame(width: 1.5, height: height + 5)
                         .offset(x: proxy.size.width * pace - 0.75)
                 }
@@ -109,13 +110,13 @@ struct NotchAgentMeter: View {
 /// A small ring for the closed island, filled by what is left.
 struct NotchAgentRing: View {
     let value: Double
-    var tint: Color = .white
+    var tint: Color = .primary
     var lineWidth: CGFloat = 2.5
 
     var body: some View {
         let fraction = value.isFinite ? min(1, max(0, value)) : 0
         ZStack {
-            Circle().stroke(.white.opacity(0.18), lineWidth: lineWidth)
+            Circle().stroke(Color.primary.opacity(0.18), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: fraction)
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -222,7 +223,7 @@ struct NotchAgentBars: View {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         if total <= 0 {
-                            Capsule().fill(.white.opacity(0.1)).frame(height: 2)
+                            Capsule().fill(Color.primary.opacity(0.1)).frame(height: 2)
                         } else {
                             VStack(spacing: 0) {
                                 ForEach(providers.indices.reversed(), id: \.self) { slot in
@@ -253,6 +254,8 @@ struct NotchAgentHeatmap: View {
     let days: [AgentBucket]
     let byCost: Bool
     @Binding var hovered: Date?
+    /// A day drawn with an orange outline: the busiest one.
+    var marked: Date? = nil
     var calendar: Calendar = .autoupdatingCurrent
     static let spacing: CGFloat = 2.5
 
@@ -277,13 +280,19 @@ struct NotchAgentHeatmap: View {
                             if let day = week[row] {
                                 let value = day.total.weight(byCost: byCost)
                                 RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                    .fill(.white.opacity(opacity(value,
+                                    .fill(Color.primary.opacity(opacity(value,
                                                                  observedOnly: day.total.includesUnmeteredCursorActivity,
                                                                  levels: levels)))
                                     .overlay {
-                                        if hovered == day.start || calendar.isDateInToday(day.start) {
+                                        if hovered == day.start {
                                             RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                                .strokeBorder(.white.opacity(hovered == day.start ? 0.9 : 0.45), lineWidth: 1)
+                                                .strokeBorder(Color.primary.opacity(0.9), lineWidth: 1)
+                                        } else if marked == day.start {
+                                            RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
+                                                .strokeBorder(Color.orange, lineWidth: 1.2)
+                                        } else if calendar.isDateInToday(day.start) {
+                                            RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
+                                                .strokeBorder(Color.primary.opacity(0.45), lineWidth: 1)
                                         }
                                     }
                                     .frame(width: cell, height: cell)
@@ -333,10 +342,11 @@ struct NotchAgentHeatmap: View {
     }
 }
 
-/// Each agent's own mark, taken from its maker's app on this Mac: the
-/// monochrome image the app shows in the menu bar, or else the app's icon.
-/// None of that artwork ships with Lattice, so a Mac without the app
-/// keeps a symbol. Looked up once; the strip redraws every second.
+/// Each agent's own mark: the official one bundled for agents whose apps
+/// show none in the menu bar (see `AgentBrandMark`), else the monochrome
+/// image the maker's app shows in the menu bar, else the app's icon. A Mac
+/// without Claude or Codex keeps a symbol for that agent. Looked up once;
+/// the strip redraws every second.
 enum AgentMarks {
     enum Mark {
         /// Drawn in the agent's color, like the symbol it replaces.
@@ -354,6 +364,8 @@ enum AgentMarks {
     }
 
     private static func lookUp(_ provider: AgentProvider) -> Mark? {
+        // Agents whose apps show no menu bar mark use their official one.
+        if let mark = AgentBrandMark.mark(for: provider) { return .template(mark.image) }
         for identifier in provider.appIdentifiers {
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else { continue }
             if let bundle = Bundle(url: url) {
@@ -365,6 +377,14 @@ enum AgentMarks {
                 }
             }
             return .icon(NSWorkspace.shared.icon(forFile: url.path))
+        }
+        for appName in provider.fallbackAppNames {
+            for base in ["/Applications", NSHomeDirectory() + "/Applications"] {
+                let path = "\(base)/\(appName).app"
+                if FileManager.default.fileExists(atPath: path) {
+                    return .icon(NSWorkspace.shared.icon(forFile: path))
+                }
+            }
         }
         return nil
     }
@@ -378,13 +398,23 @@ private extension AgentProvider {
         case .codex: return AgentCodexServer.appIdentifiers
         case .opencode: return ["ai.opencode.desktop", "ai.opencode.desktop.beta", "ai.opencode.desktop.dev"]
         case .copilot: return ["com.github.githubapp"]
-        case .cursor: return ["com.todesktop.230313mzl4w4u92"]
+        case .cursor: return ["com.xai.grok-build", "ai.x.grok-build", "com.grokbuild.desktop", "com.todesktop.230313mzl4w4u92"]
+        case .antigravity: return ["com.google.antigravity", "com.google.antigravity.ide"]
+        }
+    }
+
+    var fallbackAppNames: [String] {
+        switch self {
+        case .cursor: return ["Grok Build", "Cursor"]
+        case .antigravity: return ["Antigravity"]
+        default: return []
         }
     }
 
     /// The menu bar images keep a margin; the spark's thin rays need more
     /// of the box than the knot to look the same size.
-    var markScale: CGFloat { self == .claude ? 1.45 : 1.2 }
+    /// Official marks bundled with Lattice are cropped to the glyph.
+    var markScale: CGFloat { self == .claude ? 1.45 : AgentBrandMark.mark(for: self) != nil ? 1.0 : 1.2 }
 
     /// What those apps name the mark they show in the menu bar.
     var menuBarImageNames: [String] {
@@ -395,6 +425,7 @@ private extension AgentProvider {
         case .opencode: return []
         case .copilot: return []
         case .cursor: return []
+        case .antigravity: return []
         }
     }
 }

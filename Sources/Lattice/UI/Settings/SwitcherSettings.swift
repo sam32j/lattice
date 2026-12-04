@@ -56,6 +56,7 @@ struct SwitcherSettingsSection: View {
     var body: some View {
         switcherCard
             .settingsSectionAnchor(.switcher, cornerRadius: 16)
+            .settingsSearchable(l10n.s.switcherSection, anchor: .switcher, feature: .switcher)
             .toggleStyle(.switch)
             .observesSecureInput(isActive: switcherReplacesSystemShortcuts)
             .onReceive(AppSwitcher.shared.$coversSecureInput) { switcherCoversSecureInput = $0 }

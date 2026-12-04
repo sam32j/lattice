@@ -39,6 +39,7 @@ struct URLSanitizerSettings: View {
                 URLSanitizerTitleBarControls(enabled: $enabled, autoRemove: $autoRemove)
             }
         }
+        .settingsSearchAliases([Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers", "utm", "parameters"])
     }
 
     /// Off, the page is only what the feature is for and a way to turn it on,
@@ -63,8 +64,22 @@ struct URLSanitizerSettings: View {
                 URLSanitizerTestCard(input: $input, result: result, rules: rules,
                                      isPaused: !enabled || !autoRemove,
                                      openSite: { open($0, rules: rules) })
+                    .settingsSectionAnchor(.urlCleanerTest, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).cleanTitle,
+                                        anchor: .urlCleanerTest, feature: .urlCleaner,
+                                        shownWhen: DefaultsKey.urlCleanerEnabled,
+                                        aliases: ["clean url", "test link", "tracking"])
                 sitesCard(rules: rules, result: result)
+                    .settingsSectionAnchor(.urlCleanerSites, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).sitesTitle,
+                                        anchor: .urlCleanerSites, feature: .urlCleaner,
+                                        shownWhen: DefaultsKey.urlCleanerEnabled,
+                                        aliases: ["rules", "trackers", "parameters"])
                 recentCard
+                    .settingsSectionAnchor(.urlCleanerRecent, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).recentTitle,
+                                        anchor: .urlCleanerRecent, feature: .urlCleaner,
+                                        shownWhen: DefaultsKey.urlCleanerEnabled)
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)

@@ -146,7 +146,15 @@ final class NotchService: ObservableObject {
 
     @Published private(set) var geometry = NotchGeometry(
         screen: CGRect(x: 0, y: 0, width: 1440, height: 900), safeAreaTop: 0, cameraWidth: 0)
-    @Published private(set) var expanded = false { didSet { if oldValue != expanded { musicSwipe.cancel() } } }
+    @Published private(set) var expanded = false {
+        didSet {
+            if oldValue != expanded {
+                musicSwipe.cancel()
+                if !expanded { quickAccessEditingPopoverID = nil }
+            }
+        }
+    }
+    @Published var quickAccessEditingPopoverID: UUID?
     @Published private(set) var showsKeyboardFocus = false
     /// Extra room below the page's clip while a page shrinks with the island.
     /// The page takes its final size as the outline starts to spring, so
@@ -1270,19 +1278,7 @@ final class NotchService: ObservableObject {
     /// The AI page is as tall as the cards it shows; nil while the logs are
     /// first read, when the page fills the island with its progress.
     private func agentsContentHeight(width: CGFloat) -> CGFloat? {
-        let usage = AgentUsageService.shared.snapshot
-        // Added Codex accounts have cards before, or without, any log.
-        let accounts = NotchAgentSupport.showsCodexAccounts() ? CodexProfileLimitsService.shared.states.map(\.id) : []
-        let claudeProfile = AgentUsageService.shared.claudeProfile
-        let claudeAccount = claudeProfile.isDefault ? nil : claudeProfile.id
-        guard usage.loaded || !accounts.isEmpty else { return nil }
-        let providers = NotchAgentSupport.pageProviders(snapshot: usage, hasCodexAccounts: !accounts.isEmpty,
-                                                        hasClaudeAccount: claudeAccount != nil)
-        guard !providers.isEmpty else { return 0 }
-        return NotchAgentSupport.contentHeight(NotchAgentSupport.rows(
-            NotchAgentSupport.tiles(cards: NotchAgentSupport.cards(), providers: providers, codexAccounts: accounts,
-                                    claudeAccount: claudeAccount, snapshot: usage),
-            width: width))
+        NotchAgentsView.contentHeight(width: width)
     }
 
     private func hubUtilityContentHeight(for utility: LatticeHubItem?) -> CGFloat? {
@@ -1301,11 +1297,13 @@ final class NotchService: ObservableObject {
         case .deviceControls:
             return DeviceControlsNavigationState.shared.contentHeight
         case .system:
-            // Its scrolling pages keep room at rest for their soft edges.
-            let navigation = SystemNavigationState.shared
-            return navigation.effectiveHeight + SystemIslandEdges.extraHeight(metric: navigation.selectedMetric)
+            return SystemNavigationState.shared.effectiveHeight
         case .windowLayout:
             return WindowSnappingNavigationState.shared.contentHeight
+        case .aiUsage:
+            // As tall as the cards, like the AI page of the island.
+            return NotchAgentsView.contentHeight(width: expandedGeometry.contentWidth)
+                .map { $0 > 0 ? $0 : NotchLayout.emptyHeight }
         case .wallpaper:
             return WallpaperIslandLayout.height(for: WallpaperService.shared)
         default:
@@ -1736,7 +1734,7 @@ final class NotchService: ObservableObject {
         if shortcutRegistrationFailed { shortcutRegistrationFailed = false }
         NotchLyricsService.shared.stop()
         NotchFileToolsService.shared.stop()
-        AgentUsageService.shared.stop()
+        AgentUsageService.shared.syncWithPreferences()
         guard running else { return }
         running = false
         NotchTimerService.shared.stop()
@@ -1799,7 +1797,10 @@ final class NotchService: ObservableObject {
         if !session.showsLockScreen || !NotchLockScreenSupport.isEnabled() {
             NotchDownloadService.shared.stop()
             NotchCalendarService.shared.stop()
-            AgentUsageService.shared.pause()
+            // Agents keeps reading: it shows in the Hub and Settings without
+            // the island, which may be away for a long time (its display
+            // closed or disconnected). A locked Mac still pauses it.
+            if session.locked { AgentUsageService.shared.pause() }
         }
         NotchNotificationService.shared.stop()
         settingsSignature = ""
@@ -2414,7 +2415,12 @@ final class NotchService: ObservableObject {
         case .explore: select(.hub) // Legacy Quick Access action
         case .settings: openSettings()
         case .pin: pinned.toggle()
-        case .module(let module): select(module)
+        case .module(let module):
+            if module == .watch, NotchWatchSupport.destination(origin: .dynamicIsland) != .dynamicIsland {
+                perform { ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .floatingWindow) }
+            } else {
+                select(module)
+            }
         case .control(let item):
             switch item {
             case .keepAwake: KeepAwakeManager.shared.toggle()
@@ -2430,6 +2436,26 @@ final class NotchService: ObservableObject {
             case .scratchpad: openScratchpad()
             case .volume, .brightness, .keyboardLight: select(.hub)
             }
+        case .utility(let tool):
+            switch tool {
+            case .recentCaptures:
+                RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
+            case .shelf:
+                if let module = tool.islandModule(availableModules: modules) { select(module) }
+                else { perform { ShelfService.shared.summon() } }
+            case .textSnippets:
+                if let module = tool.islandModule(availableModules: modules) { select(module) }
+                else { perform { SnippetLibraryService.shared.show() } }
+            case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
+                 .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
+                let item = tool.hubItem
+                if item == .system { SystemNavigationState.shared.reset() }
+                select(.hub)
+                LatticeHubService.shared.opensUtilityDirectly = false
+                LatticeHubService.shared.activeUtility = item
+            }
+        case .quickControl(let control):
+            control.hubControl.run(onDismiss: { [weak self] in self?.collapse() }, fromNotch: true)
         }
     }
 
@@ -4591,12 +4617,28 @@ final class NotchService: ObservableObject {
             guard let self else { return event }
             guard self.islandConfirmationDepth == 0 else { return event }
             if event.type == .keyDown {
+                let keyModifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                if event.keyCode == 53, keyModifiers.isEmpty,
+                   self.expanded, !self.showingCommandBar, self.selected == .hub, LatticeHubService.shared.isEditing,
+                   self.ownsWindow(event.window) {
+                    if let editor = event.window?.firstResponder as? NSTextView, editor.hasMarkedText() {
+                        return event
+                    }
+                    if self.quickAccessEditingPopoverID != nil {
+                        self.quickAccessEditingPopoverID = nil
+                    } else if LatticeHubService.shared.editingOptionsItem != nil {
+                        LatticeHubService.shared.editingOptionsItem = nil
+                    } else {
+                        LatticeHubService.shared.isEditing = false
+                    }
+                    return nil
+                }
                 // Esc and Cmd-W dismiss the entire island, not just its current
                 // subpage. Consume the event so Cmd-W cannot close a different
                 // window after this nonactivating panel gives up key focus.
                 if event.window === self.panel {
                     if self.showingCommandBar { return event }
-                    let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+                    let modifiers = keyModifiers
                     if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
                         if self.handleScratchpadKey(event) { return nil }
                         self.collapse()
@@ -4611,9 +4653,7 @@ final class NotchService: ObservableObject {
                                (editor.delegate as AnyObject?) is MixerPercentNativeTextField { return event }
                         }
                         if PlainTextEditor.findBarHasKeyboard(in: self.panel) { return event }
-                        // Do not discard an in-progress Hub rearrangement.
                         // Dismiss a modal page layer before the entire Island.
-                        if self.selected == .hub && LatticeHubService.shared.isEditing { return nil }
                         if let closeLayer = self.pageLayers[self.selected] {
                             closeLayer()
                             return nil

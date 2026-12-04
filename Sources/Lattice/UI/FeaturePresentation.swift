@@ -20,7 +20,7 @@ extension AppFeature {
         case .notchCalendar: router.notchModule = .calendar
         case .notchNotifications: router.notchModule = .notifications
         case .notchDownloads: router.notchModule = .downloads
-        case .notchAgents: router.notchModule = .agents
+        case .notchAgents: break
         case .notchWatch: break
         case .notchLyrics, .notchQueue, .notchLiveEqualizer: router.notchModule = .music
         case .notchGestures: router.notchSettingsTab = "behavior"
@@ -62,7 +62,7 @@ extension AppFeature {
         case .shelf: return s.shelfName
         case .urlCleaner: return s.urlCleanerName
         case .diskImageInstaller:
-            return FeatureStrings.diskImageInstaller(language).title
+            return FeatureStrings.appManager(language).tabInstaller
         case .mixer: return s.mixerSection
         case .soundOutputSwitcher: return s.soundOutputSwitcherTitle
         case .audioPriority: return hub.titleAudioPriority
@@ -72,7 +72,7 @@ extension AppFeature {
         case .brightness: return FeatureStrings.brightness(language).pageTitle
         case .extraBrightness: return s.extraBrightnessName
         case .bluetoothSleep: return FeatureStrings.bluetoothSleep(language).pageTitle
-        case .quickLauncher: return s.launcherName
+        case .quickLauncher: return SettingsFollowupStrings.text(.allTools, language)
         case .colorPicker: return s.colorPickerName
         case .screenOCR: return s.ocrName
         case .screenshot: return FeatureStrings.screenshot(language).pageTitle

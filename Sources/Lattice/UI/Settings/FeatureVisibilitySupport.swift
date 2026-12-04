@@ -10,7 +10,8 @@ enum SettingsPage: Hashable {
     case general, features, energy, monitor, cameraPreview, appManager, launcherGrid
     case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
     case shortcuts, dataPermissions, about, videoDownloader
-    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, monitorQuickStatus
+    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
+    case agents, agentsDashboard, notchAgentsLiveActivity
 }
 
 /// Stable, non-localized identities for destinations inside shared Settings
@@ -22,6 +23,9 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case audioOutputPriority
     case musicBlocking
     case keepAwake
+    case keepAwakeAutomation
+    case keepAwakeWhileAwake
+    case keepAwakeLidBattery
     case brightness
     case extraBrightness
     case bluetoothSleep
@@ -55,6 +59,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case keyboardBrightnessShortcuts
     case windowMaximizer
     case quitProtection
+    case closeProtection
     case keyboardDebounce
     case superKey
     // The App Manager's tabs.
@@ -62,6 +67,61 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case appUpdates
     case appUninstaller
     case homebrew
+    // General
+    case generalLogin
+    case generalLanguage
+    case generalMenuBar
+    case generalShortcut
+    case generalAppearance
+    case generalQuickStatus
+    case generalSound
+    case generalConnections
+    // Quick Status subpage
+    case quickStatusIcon
+    case quickStatusPanel
+    // Data & Permissions
+    case dataBackup
+    case permissions
+    case clearPermissions
+    case uninstallLattice
+    // Screen Captures & subpages
+    case captureRecording
+    case captureSave
+    case capturePreview
+    case captureSharing
+    case screenshotBehavior
+    case screenshotZoom
+    case screenshotAfterCapture
+    case screenshotExport
+    case screenshotShortcuts
+    case screenshotTools
+    case recorderAfterRecording
+    case recorderExport
+    // Utilities & remaining pages
+    case urlCleanerTest
+    case urlCleanerSites
+    case urlCleanerRecent
+    case aboutUpdates
+    case monitorRefresh
+    case monitorAlerts
+    case monitorMenuBarReadings
+    case monitorMenuBarStyle
+    case windowSnapping
+    case radialMenuTriggers
+    case radialMenuProfiles
+    case shelfOptions
+    case shelfGestures
+    case shelfBehavior
+    case shelfExclusions
+    case snippetsGeneral
+    case snippetsLibrary
+    case commandBarGeneral
+    case notchBehavior
+    case notchContent
+    case agentsProviders
+    case agentsAlerts
+    case agentsDashboardWidgets
+    case agentsLiveActivity
 
     var page: SettingsPage {
         switch self {
@@ -69,12 +129,13 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         // Input and Output are the two segments of one Audio page.
         case .mixer, .soundOutputSwitcher, .audioOutputPriority, .audioPriority, .micMute:
             return .audio
-        case .keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery,
+             .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
             return .energy
         case .scrollDirection, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
              .middleClick, .mouseClickDebounce:
             return .mouse
-        case .quitProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts, .musicBlocking:
+        case .quitProtection, .closeProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts, .musicBlocking:
             return .keyboard
         case .scratchpad:
             return .scratchpad
@@ -82,12 +143,43 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .switcher, .dock, .dockClick: return .dock
         case .autoQuit: return .windowLayout
         case .clipboardHistory, .pastePlain: return .clipboard
-        case .quickLauncher, .cameraPreview: return .general
-        case .screenshot, .screenWatcher:
+        case .quickLauncher, .cameraPreview,
+             .generalLogin, .generalLanguage, .generalMenuBar, .generalShortcut,
+             .generalAppearance, .generalQuickStatus, .generalSound, .generalConnections:
+            return .general
+        case .quickStatusIcon, .quickStatusPanel:
+            return .quickStatus
+        case .dataBackup, .permissions, .clearPermissions, .uninstallLattice:
+            return .dataPermissions
+        case .screenshot, .screenWatcher, .captureRecording, .captureSave, .capturePreview, .captureSharing:
             return .screenshot
-        case .screenRecorder:
+        case .screenshotBehavior, .screenshotZoom, .screenshotAfterCapture,
+             .screenshotExport, .screenshotShortcuts, .screenshotTools:
+            return .captureScreenshotOptions
+        case .screenRecorder, .recorderAfterRecording, .recorderExport:
             return .screenRecorder
-        case .windowMaximizer, .spacesOrder: return .windowLayout
+        case .windowMaximizer, .spacesOrder, .windowSnapping: return .windowLayout
+        case .urlCleanerTest, .urlCleanerSites, .urlCleanerRecent: return .urlCleaner
+        case .aboutUpdates: return .about
+        case .monitorRefresh, .monitorAlerts: return .monitor
+        case .monitorMenuBarReadings, .monitorMenuBarStyle: return .monitorMenuBar
+        case .radialMenuTriggers, .radialMenuProfiles: return .radialMenu
+        case .shelfOptions, .shelfGestures, .shelfBehavior, .shelfExclusions: return .shelf
+        case .snippetsGeneral, .snippetsLibrary: return .textSnippets
+        case .commandBarGeneral: return .commandBar
+        case .notchBehavior, .notchContent: return .notch
+        case .agentsProviders, .agentsAlerts: return .agents
+        case .agentsDashboardWidgets: return .agentsDashboard
+        case .agentsLiveActivity: return .notchAgentsLiveActivity
+        }
+    }
+
+    var isKeepAwakeSection: Bool {
+        switch self {
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery:
+            return true
+        default:
+            return false
         }
     }
 }
@@ -235,7 +327,8 @@ extension AppFeature {
         case .wallpaper:
             return FeatureSettingsDestination(.energy, sectionAnchor: .wallpaper)
         case .notchWatch: return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenWatcher)
-        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents: return FeatureSettingsDestination(.notch)
+        case .notchAgents: return FeatureSettingsDestination(.agents)
+        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads: return FeatureSettingsDestination(.notch)
         case .notchMascot: return FeatureSettingsDestination(.notchMascot)
         case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
@@ -264,7 +357,7 @@ enum FeatureVisibilitySupport {
     static func features(for page: SettingsPage) -> [AppFeature] {
         switch page {
         case .energy: return [.keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper]
-        case .monitor, .monitorMenuBar, .monitorQuickStatus: return monitorFeatures
+        case .monitor, .monitorMenuBar: return monitorFeatures
         case .dock: return [.dockPreview, .dockClick, .switcher]
         case .windowLayout: return [.windowLayout, .windowMaximizer, .autoQuit, .spacesOrder]
         case .windowLayoutShortcuts: return [.windowLayout]
@@ -278,7 +371,9 @@ enum FeatureVisibilitySupport {
         case .appManager: return [.diskImageInstaller, .appUpdates, .uninstaller, .homebrew]
         case .killProcess: return [.killProcess]
         case .textSnippets: return [.textSnippets]
-        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchMascot]
+        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchMascot]
+        case .agents, .agentsDashboard: return [.notchAgents]
+        case .notchAgentsLiveActivity: return [.notch, .notchAgents]
         case .notchMascot: return [.notchMascot]
         case .notchWidget: return [.notch]
         case .radialMenu: return [.radialMenu]
@@ -288,7 +383,7 @@ enum FeatureVisibilitySupport {
         case .screenRecorder: return [.screenRecorder]
         case .cameraPreview: return [.cameraPreview]
         case .videoDownloader: return [.videoDownloader]
-        case .general, .features, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio, .launcherGrid:
+        case .general, .quickStatus, .features, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio, .launcherGrid:
             return []
         }
     }

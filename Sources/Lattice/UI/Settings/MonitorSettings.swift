@@ -23,28 +23,19 @@ struct MonitorSettings: View {
     private var strings: SystemMonitorSettingsStrings { FeatureStrings.systemMonitorSettings(l10n.language) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                quickStatusCard
-                if MonitorModules.anyOn {
-                    monitorModuleCards
-                } else {
-                    SettingsFeatureEmptyState(title: l10n.s.tabMonitor, symbol: "cpu",
-                                              description: strings.emptyDescription) {
-                        Button(SettingsOwnershipStrings.enable(l10n.s.tabMonitor, l10n.language)) {
-                            MonitorModules.setOn(true)
-                        }
-                        .buttonStyle(.borderedProminent)
+        Group {
+            if MonitorModules.anyOn {
+                page
+            } else {
+                SettingsFeatureEmptyState(title: l10n.s.tabMonitor, symbol: "cpu",
+                                          description: strings.emptyDescription) {
+                    Button(SettingsOwnershipStrings.enable(l10n.s.tabMonitor, l10n.language)) {
+                        MonitorModules.setOn(true)
                     }
-                    .padding(.top, 24)
+                    .buttonStyle(.borderedProminent)
                 }
             }
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .padding(22)
         }
-        .toggleStyle(.switch)
-        .onAppear { interval = Defaults.sanitizedMonitorInterval(interval) }
         .toolbar {
             SettingsTitleBarItem(id: "system-monitor-activation") { MonitorTitleBarControls() }
         }
@@ -56,23 +47,30 @@ struct MonitorSettings: View {
                                             alertBattery, alertBatteryTemperature])
     }
 
-    private var quickStatusCard: some View {
-        SettingsCard {
-            let qs = FeatureStrings.quickStatus(l10n.language)
-            MonitorSubpageRow(symbol: "circle.dashed.inset.filled", title: qs.title,
-                              caption: qs.rootCaption) {
-                SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
+    private var page: some View {
+        // A plain stack, not a lazy one: a lazy stack estimates the rows it
+        // has not built yet and kept re-measuring this page without settling.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                monitorModuleCards
             }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding(22)
         }
+        .toggleStyle(.switch)
+        .onAppear { interval = Defaults.sanitizedMonitorInterval(interval) }
     }
 
     @ViewBuilder
     private var monitorModuleCards: some View {
         SettingsCard {
-            MonitorSubpageRow(symbol: "menubar.rectangle", title: strings.menuBarTitle,
+            SettingsSubpageRow(symbol: "menubar.rectangle", title: strings.menuBarTitle,
                               caption: strings.menuBarCaption) {
                 SettingsRouter.shared.request(FeatureSettingsDestination(.monitorMenuBar))
             }
+            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).menuBarTitle,
+                                page: .monitorMenuBar)
             Divider()
             SettingsRow(symbol: "gauge.with.dots.needle.67percent", title: strings.refreshTitle,
                         caption: refreshCaption) {
@@ -85,6 +83,10 @@ struct MonitorSettings: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            .settingsSectionAnchor(.monitorRefresh, cornerRadius: 12)
+            .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).refreshTitle,
+                                anchor: .monitorRefresh,
+                                aliases: ["refresh rate", "polling", "interval"])
         }
         SettingsCard(symbol: "bell.badge", title: FeatureStrings.monitorAlerts(l10n.language).section,
                      caption: FeatureStrings.monitorAlerts(l10n.language).caption) {
@@ -93,6 +95,11 @@ struct MonitorSettings: View {
             MonitorAlertsControls()
                 .padding(.leading, MonitorSettings.cardTextInset)
         }
+        .settingsSectionAnchor(.monitorAlerts, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.monitorAlerts(l10n.language).section,
+                            anchor: .monitorAlerts,
+                            aliases: ["cpu alert", "temperature", "memory alert", "disk alert", "battery alert"])
+        .settingsSearchAliases(["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"])
     }
 
     /// A card header's icon tile and the gap after it, where its title starts.
@@ -229,40 +236,5 @@ private struct MonitorModulesMenu: View {
     private func help(_ feature: AppFeature, hub: FeatureHubStrings) -> String {
         let description = feature.hubDescription(hub)
         return feature.isBeta ? "\(description) \(l10n.s.betaFeatureWarning)" : description
-    }
-}
-
-/// A row that opens a subpage, with its chevron.
-struct MonitorSubpageRow: View {
-    let symbol: String
-    let title: String
-    let caption: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                LatticeSymbol(symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 26, height: 26)
-                    .background(Color.accentColor.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .foregroundStyle(.primary)
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

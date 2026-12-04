@@ -64,7 +64,7 @@ extension NotchSettings {
         case .scratchpad:
             destination(FeatureStrings.scratchpad(l10n.language).pageTitle, symbol: "note.text", value: $scratchpad)
         case .agents:
-            NotchAgentsSettingsControls()
+            NotchAgentsLiveActivityControls()
         case .watch:
             EmptyView()
         case .videoDownloader:
@@ -92,8 +92,8 @@ extension NotchSettings {
                         idleChoice(.battery, title: text.battery, symbol: "battery.75percent")
                     }
                     idleChoice(.agents, title: FeatureStrings.notchAgents(l10n.language).restingTitle, symbol: "sparkles",
-                               reason: "Require “AI Usage”", fix: {
-                        pageAction(.agents, feature: .notchAgents)()
+                               reason: "Require “Agents”", fix: {
+                        router.request(FeatureSettingsDestination(.agents))
                     })
                 }
                 .disabled(hover && hideUntilHover)

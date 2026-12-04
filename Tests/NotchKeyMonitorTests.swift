@@ -79,6 +79,7 @@ enum NotchKeyMonitorTests {
     static var actions: [String] = []
     final class Launcher {
         var isEditing = false
+        var editingOptionsItem: Int?
         var isVisible = false
         var notchControlsHeight: CGFloat = 0
         var visibleItems = [0, 1, 2]
@@ -109,6 +110,7 @@ enum NotchKeyMonitorTests {
         var detailHasPage = false
         var pinned = false
         var expanded = true
+        var quickAccessEditingPopoverID: UUID?
         var peeking = false
         var showingSections = false
         var showingCommandBar = false
@@ -247,10 +249,18 @@ enum NotchKeyMonitorTests {
                      "without the bar, Escape steps back through the island again")
         service.selected = .hub
         LatticeHubService.shared.isEditing = true
+        service.quickAccessEditingPopoverID = UUID()
         actions = []
-        suite.expect(NSEvent.handler?(escape) == nil && actions.isEmpty,
-                     "Escape preserves an active Hub rearrangement")
-        LatticeHubService.shared.isEditing = false
+        suite.expect(NSEvent.handler?(escape) == nil
+                     && service.quickAccessEditingPopoverID == nil
+                     && LatticeHubService.shared.isEditing
+                     && actions.isEmpty,
+                     "Escape closes an open Quick Access selection list before ending edit mode")
+        actions = []
+        suite.expect(NSEvent.handler?(escape) == nil
+                     && !LatticeHubService.shared.isEditing
+                     && actions.isEmpty,
+                     "Escape ends Quick Access edit mode when no selection list is open without collapsing the Island")
         service.selected = .controls
         service.pageLayers[.controls] = { actions.append("layer") }
         actions = []

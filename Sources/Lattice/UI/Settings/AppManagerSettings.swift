@@ -140,6 +140,7 @@ struct AppManagerSettings: View {
             tab = requested
         }
         .onChange(of: tab, initial: true) { _, newTab in Self.lastTab = newTab }
+        .settingsSearchAliases(["dmg", "disk image", "brew", "cask", "uninstall", "leftovers"])
     }
 
     /// The tab on screen: the chosen one while its module is on, otherwise
@@ -153,10 +154,22 @@ struct AppManagerSettings: View {
         let visible = AppManagerModules.visibleTabs
         return ZStack(alignment: .top) {
             switch shownTab {
-            case .installer: AppInstallerTab().transition(.opacity)
-            case .updates: AppUpdatesSettings().transition(.opacity)
-            case .uninstaller: AppUninstallerTab().transition(.opacity)
-            case .homebrew: HomebrewTab().transition(.opacity)
+            case .installer:
+                AppInstallerTab().transition(.opacity)
+                    .settingsSearchable(FeatureStrings.appManager(l10n.language).tabInstaller,
+                                        anchor: .appInstaller, feature: .diskImageInstaller)
+            case .updates:
+                AppUpdatesSettings().transition(.opacity)
+                    .settingsSearchable(FeatureStrings.appManager(l10n.language).tabUpdates,
+                                        anchor: .appUpdates, feature: .appUpdates)
+            case .uninstaller:
+                AppUninstallerTab().transition(.opacity)
+                    .settingsSearchable(FeatureStrings.appManager(l10n.language).tabUninstaller,
+                                        anchor: .appUninstaller, feature: .uninstaller)
+            case .homebrew:
+                HomebrewTab().transition(.opacity)
+                    .settingsSearchable(FeatureStrings.appManager(l10n.language).tabHomebrew,
+                                        anchor: .homebrew, feature: .homebrew)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

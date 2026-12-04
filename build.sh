@@ -320,6 +320,14 @@ xcrun clang -O3 -std=c99 -target "$TARGET" -isysroot "$SDK" \
 xcrun clang -O3 -std=c99 -target "$TARGET" -isysroot "$SDK" \
     -c Sources/RecorderGIFCodec/vendor/cgif/cgif_raw.c -o "$GIF_CODEC_OBJECTS[2]"
 
+# Regenerate the Settings Search catalog from mounted `.settingsSearchable(...)`
+# annotations on the Settings SwiftUI views (only rewrites when changed).
+if command -v uv >/dev/null 2>&1; then
+    uv run --no-project --quiet --python "$(command -v python3)" python3 Tools/generate_settings_search.py
+else
+    python3 Tools/generate_settings_search.py
+fi
+
 # Standalone automated tests: pure contracts plus isolated disk, subprocess,
 # keyboard-data and media fixtures. No application windows or device capture.
 if (( TEST )); then
@@ -417,6 +425,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchAgentStrings.swift
         Sources/Lattice/Core/CodexAccountStrings.swift
         Sources/Lattice/Core/ClaudeAccountStrings.swift
+        Sources/Lattice/Core/AgentsSettingsStrings.swift
         Sources/Lattice/Services/Notch/NotchAgentSupport.swift
         Sources/Lattice/Core/NotchLockScreenStrings.swift
         Sources/Lattice/Services/Notch/NotchLockScreenSupport.swift
@@ -440,12 +449,14 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/AgentUsage/Harness/CopilotReader.swift
         Sources/Lattice/Services/AgentUsage/Harness/CursorReader.swift
         Sources/Lattice/Services/AgentUsage/Harness/CursorTranscriptAccess.swift
+        Sources/Lattice/Services/AgentUsage/Harness/AntigravityReader.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageSummary.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageStore.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageArchive.swift
         Sources/Lattice/Services/AgentUsage/AgentClaudeAppUsage.swift
         Sources/Lattice/Services/AgentUsage/AgentCLIConversation.swift
         Sources/Lattice/Services/AgentUsage/AgentClaudeServer.swift
+        Sources/Lattice/Services/AgentUsage/AgentAntigravityServer.swift
         Sources/Lattice/Services/AgentUsage/ClaudeAccountProfile.swift
         Sources/Lattice/Services/AgentUsage/AgentCodexServer.swift
         Sources/Lattice/Services/AgentUsage/CodexAccountLimits.swift
@@ -475,6 +486,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/UI/Notch/NotchEqualizerBars.swift
         Sources/Lattice/UI/Notch/NotchScrollEdgeFade.swift
         Sources/Lattice/UI/Notch/NotchAgentComponents.swift
+        Sources/Lattice/UI/Notch/AgentBrandMarks.swift
         Sources/Lattice/UI/Notch/NotchAgentAnimationView.swift
         Sources/Lattice/UI/WindowVisibilityReader.swift
         Sources/Lattice/Services/Notch/NotchMusicAutomationSupport.swift
@@ -671,12 +683,16 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/UpdateSettingsStrings.swift
         Sources/Lattice/Services/InstalledApps.swift
         Sources/Lattice/Services/LaunchAtLoginSupport.swift
+        Sources/Lattice/Core/CaptureSaveStrings.swift
+        Sources/Lattice/UI/Settings/SettingsSearchAnnotation.swift
+        Sources/Lattice/UI/Settings/SettingsSearchCatalog.generated.swift
         Sources/Lattice/UI/Settings/SettingsSearchSupport.swift
         Sources/Lattice/UI/Settings/SettingsSearchModels.swift
         Sources/Lattice/UI/Settings/SettingsSearchSelection.swift
         Sources/Lattice/UI/Settings/SettingsSidebarSupport.swift
         Sources/Lattice/UI/Settings/FeatureVisibilitySupport.swift
         Sources/Lattice/UI/Settings/SettingsRouter.swift
+        Sources/Lattice/UI/Settings/SettingsSectionFocus.swift
         Sources/Lattice/UI/Settings/SettingsWindow.swift
         Sources/Lattice/UI/Settings/SettingsDetailViewport.swift
         Sources/Lattice/UI/Settings/ReleaseNotesSettings.swift

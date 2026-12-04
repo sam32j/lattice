@@ -394,9 +394,10 @@ enum UpdateFeatureTests {
             suite.expect(item?.icon == feature.symbolName,
                    "\(settingsFeatureTitles[feature] ?? feature.rawValue) uses its feature symbol")
         }
-        suite.expect(featureSearchItems.count == AppFeature.allCases.count - 2
-                && Set(featureSearchItems.map(\.id)).count == AppFeature.allCases.count - 2,
-               "generated Settings feature results have one stable identity per feature")
+        suite.expect(featureSearchItems.count == AppFeature.allCases.count - 3
+                && Set(featureSearchItems.map(\.id)).count == AppFeature.allCases.count - 3
+                && !featureSearchItems.contains { $0.id == .feature(.quickLauncher) },
+               "generated Settings feature results have one stable identity per visible feature and exclude quickLauncher")
 
         for language in AppLanguage.allCases {
             let pageTitle = FeatureStrings.clipboard(language).title

@@ -34,6 +34,7 @@ struct CleanerView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity)
+            .settingsSearchAliases(["junk", "cache", "caches", "storage", "disk space", "schedule"])
     }
 
     @ViewBuilder

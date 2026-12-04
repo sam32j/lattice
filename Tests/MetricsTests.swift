@@ -22,6 +22,7 @@ struct MetricsTests {
                 BluetoothPermissionLifecycleTests.run(suite)
                 MetricsFeatureTests.run(suite)
                 DiskCapacityTests.run(suite)
+                ConnectedUSBDeviceTests.run(suite)
                 MenuBarBatteryWarningTests.run(suite)
                 ProcessNameContract.run(suite)
                 SystemMonitorCPUTests.run(suite)

@@ -125,18 +125,32 @@ struct DataPermissionsSettings: View {
                             showConfigFileConfirm = true
                         }
                 }
+                .settingsSectionAnchor(.dataBackup, cornerRadius: 16)
+                .settingsSearchable(FeatureStrings.backup(l10n.language).title, anchor: .dataBackup,
+                                    aliases: ["data", "import", "export", "backup", "restore", "xdg", "config file", "dotfiles", "settings file"])
                 DataSettingsSection(title: FeatureStrings.hub(l10n.language).tabPermissions) {
                     if let permissionsContent { permissionsContent }
                     else { PermissionsPortalSections(hub: FeatureStrings.hub(l10n.language)) }
                 }
+                .settingsSectionAnchor(.permissions, cornerRadius: 16)
+                .settingsSearchable(FeatureStrings.hub(l10n.language).tabPermissions, anchor: .permissions,
+                                    aliases: ["Accessibility", "Screen Recording", "Full Disk Access", "Camera", "Microphone", "Bluetooth", "Location", "Automation", "Calendar", "Notifications"])
+                // settings-search-ignore: individual rows inside Danger Zone are anchored and tagged
                 DataSettingsSection(title: DataPermissionsStrings.localized(l10n.language).dangerZone) {
                     PermissionResetSettingsRow(onWorkingChange: { working = $0 }).disabled(working)
+                        .settingsSectionAnchor(.clearPermissions, cornerRadius: 12)
+                        .settingsSearchable(l10n.s.advancedClearButton, anchor: .clearPermissions,
+                                            aliases: ["clear permissions", "reset permissions"])
                     DataSettingsDivider()
                     DataPermissionsRow(symbol: "trash", title: l10n.s.advancedUninstallButton,
                         description: l10n.s.advancedUninstallDescription, tone: .destructive,
                         actionTitle: uninstallActionTitle, actionTone: .destructive,
                         actionRole: .destructive, actionEnabled: !working) { confirmAndUninstall() }
+                        .settingsSectionAnchor(.uninstallLattice, cornerRadius: 12)
+                        .settingsSearchable(l10n.s.advancedUninstallButton, anchor: .uninstallLattice,
+                                            aliases: ["remove lattice", "delete lattice"])
                 }
+                .settingsSearchAliases(["xdg", "config file", "dotfiles", "settings file"])
             }
             .padding(22)
         }

@@ -19,7 +19,8 @@ struct DockQuitOnCloseSettings: View {
                     .transition(.settingsReveal)
             }
         }
-        .settingsSectionAnchor(.autoQuit, cornerRadius: 16)
+        .settingsSectionAnchor(.autoQuit, cornerRadius: 12)
+        .settingsSearchable(l10n.s.autoQuitName, anchor: .autoQuit, feature: .autoQuit)
         .settingsExpansionAnimation(value: enabled)
     }
 }

@@ -15,6 +15,10 @@ struct GeneralSoundSettings: View {
             }
         }
         .toggleStyle(.switch)
+        .settingsSectionAnchor(.generalSound, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.hub(l10n.language).groupSound,
+                            anchor: .generalSound,
+                            aliases: [SettingsFollowupLabels.text(.lockSound, l10n.language), "lock sound", "unlock sound", "sound effects"])
     }
 
     private var title: String {

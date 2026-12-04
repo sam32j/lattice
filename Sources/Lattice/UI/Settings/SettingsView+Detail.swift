@@ -17,7 +17,7 @@ extension SettingsView {
         case .radialMenu: RadialMenuSettings()
         case .commandBar: FeatureConfigurationPage(feature: .commandBar) { CommandBarSettings() }
         case .energy:
-            if router.destination.sectionAnchor == .keepAwake {
+            if router.destination.sectionAnchor?.isKeepAwakeSection == true {
                 FeatureActivationPage(feature: .keepAwake, options: { AnyView(StayAwakeSettingsMenu()) }) {
                     StayAwakeSettings()
                 }
@@ -26,7 +26,10 @@ extension SettingsView {
             }
         case .monitor: MonitorSettings()
         case .monitorMenuBar: MonitorMenuBarSettings()
-        case .monitorQuickStatus: QuickStatusSettings()
+        case .quickStatus: QuickStatusSettings()
+        case .agents: AgentsSettings()
+        case .agentsDashboard: AgentsDashboardSettings()
+        case .notchAgentsLiveActivity: NotchAgentsLiveActivitySettings()
         case .mouse: MouseSettings()
         case .dock: DockSettings()
         case .keyboard: KeyboardSettings()

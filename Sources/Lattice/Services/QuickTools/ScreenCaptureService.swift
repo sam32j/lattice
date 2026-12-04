@@ -146,26 +146,12 @@ final class ScreenCaptureService: ObservableObject {
         beginSelection(tools: tools, selected: selected, showsCaptureMenu: showsCaptureMenu)
     }
 
-    /// Opens the unified Screenshot selection UI with the Watcher option
-    /// pre-selected in the Scroll/Watcher strip.
+    /// Opens the Screen Watcher selection UI directly without the capture
+    /// mode selection strip, routing the live view from `origin`.
     func captureForWatcher(fromShortcut: Bool = false,
                            origin: CapturePresentationRouting.Origin = .external) {
-        guard NotchWatchSupport.isEnabled(),
-              selection == nil,
-              !ScreenshotSelectionController.isSessionOnScreen else { return }
-        let available = ScreenCaptureTool.available()
-        guard available.contains(.screenshot) else { return }
-        guard Permissions.shared.screenRecording else {
-            Permissions.shared.requestScreenRecording()
-            return
-        }
-        pendingWatcherOrigin = origin
-        let duringRecording = ScreenRecorderService.shared.hasActiveCapture
-        let tools = duringRecording ? [.screenshot] : available
-        let showsCaptureMenu = ScreenCaptureTool.screenshot.showsCaptureMenu(fromShortcut: fromShortcut)
-        beginSelection(tools: tools, selected: .screenshot,
-                       showsCaptureMenu: showsCaptureMenu,
-                       initialScreenWatcherEnabled: true)
+        guard selection == nil else { return }
+        NotchWatchService.shared.chooseArea(origin: origin)
     }
 
     private func beginSelection(tools: [ScreenCaptureTool], selected: ScreenCaptureTool,
