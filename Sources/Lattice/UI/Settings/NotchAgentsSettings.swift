@@ -143,7 +143,7 @@ struct AgentsSettings: View {
 
     private var dashboardCard: some View {
         SettingsCard {
-            MonitorSubpageRow(symbol: "square.grid.2x2", title: FeatureStrings.agentsSettings(l10n.language).dashboard, caption: dashboardCaption) {
+            SettingsSubpageRow(symbol: "square.grid.2x2", title: FeatureStrings.agentsSettings(l10n.language).dashboard, caption: dashboardCaption) {
                 router.request(FeatureSettingsDestination(.agentsDashboard))
             }
         }
@@ -176,6 +176,10 @@ struct AgentsSettings: View {
                 providerRow(.antigravity, isOn: $antigravity, configurable: false)
             }
         }
+        .settingsSectionAnchor(.agentsProviders, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.notchAgents(l10n.language).agents,
+                            page: .agents, anchor: .agentsProviders, feature: .notchAgents,
+                            aliases: ["Claude", "Codex", "OpenCode", "GitHub Copilot", "Grok Build", "Cursor", "Antigravity", "agy", "AI", "tokens", "limits"])
     }
 
     private func providerRow(_ provider: AgentProvider, isOn: Binding<Bool>, configurable: Bool) -> some View {
@@ -336,6 +340,10 @@ struct AgentsSettings: View {
             }
             .padding(.leading, MonitorSettings.cardTextInset)
         }
+        .settingsSectionAnchor(.agentsAlerts, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.notchAgents(l10n.language).alerts,
+                            page: .agents, anchor: .agentsAlerts, feature: .notchAgents,
+                            aliases: [FeatureStrings.agentsSettings(l10n.language).finishAlertTitle, FeatureStrings.notchAgents(l10n.language).limitAlert, FeatureStrings.notchAgents(l10n.language).budget, "alerts", "budget", "limit alert"])
     }
 
     private func findRoots() {
@@ -469,6 +477,10 @@ struct AgentsDashboardSettings: View {
                     .toggleStyle(.switch)
             }
         }
+        .settingsSectionAnchor(.agentsDashboardWidgets, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.notchAgents(l10n.language).cardsTitle,
+                            page: .agentsDashboard, anchor: .agentsDashboardWidgets, feature: .notchAgents,
+                            aliases: [FeatureStrings.notchAgents(l10n.language).resetsCard, FeatureStrings.agentsSettings(l10n.language).dashboard, "dashboard", "resets", "cards"])
     }
 
     private func cardBinding(_ card: NotchAgentCard) -> Binding<Bool> {
@@ -599,6 +611,12 @@ struct NotchAgentsLiveActivityControls: View {
                 .transition(.settingsReveal)
             }
         }
+        .settingsSectionAnchor(.agentsLiveActivity, cornerRadius: 16)
+        .settingsSearchable(FeatureStrings.notchAgents(l10n.language).liveTitle,
+                            page: .notchAgentsLiveActivity, anchor: .agentsLiveActivity,
+                            feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled,
+                            shownIf: .agentsEnabled,
+                            aliases: [FeatureStrings.notchAgents(l10n.language).readout, FeatureStrings.notchAgents(l10n.language).limitFocus, "live activity", "agents"])
         .settingsExpansionAnimation(value: liveActivity)
         .onChange(of: [String(liveActivity), readout, limitFocus]) { _, _ in
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }

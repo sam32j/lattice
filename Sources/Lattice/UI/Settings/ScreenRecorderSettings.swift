@@ -39,8 +39,19 @@ struct ScreenRecorderSettings: View {
                 Group {
                     recordingCard
                         .settingsSectionAnchor(.screenRecorder, cornerRadius: 16)
+                        .settingsSearchable(CaptureOptionsStrings.text(.recordingBehavior, l10n.language),
+                                            anchor: .screenRecorder, feature: .screenRecorder,
+                                            aliases: ["recording options", "system audio", "microphone", "camera", "countdown"])
                     afterRecordingCard
+                        .settingsSectionAnchor(.recorderAfterRecording, cornerRadius: 16)
+                        .settingsSearchable(CaptureOptionsStrings.text(.afterRecording, l10n.language),
+                                            anchor: .recorderAfterRecording, feature: .screenRecorder,
+                                            aliases: ["copy recording", "save recording", "open editor"])
                     exportCard
+                        .settingsSectionAnchor(.recorderExport, cornerRadius: 16)
+                        .settingsSearchable(CaptureOptionsStrings.text(.videoExportFormat, l10n.language),
+                                            anchor: .recorderExport, feature: .screenRecorder,
+                                            aliases: ["quality", "frame rate", "fps", "gif"])
                 }
                 .disabled(!screenRecorderInstalled)
                 .opacity(screenRecorderInstalled ? 1 : 0.55)

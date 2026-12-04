@@ -86,6 +86,7 @@ struct VideoDownloaderSettings: View {
         .sheet(isPresented: $model.showWebsiteSessions) {
             VideoWebsiteSessionsSheet(downloader: model)
         }
+        .settingsSearchAliases(["yt-dlp", "download video", "quality", "ffmpeg", "youtube", "video"])
     }
 
     private var page: some View {

@@ -988,6 +988,14 @@ final class SystemMonitor: ObservableObject {
                 next.connectedDevices = self.lastConnectedDevices
             }
 
+            // Off the plan, the drives and USB devices keep their last reading
+            // instead of blanking: a surface that needs them again (System's
+            // grid, back from a detail page) opens on that reading, not on an
+            // empty one that drops the Connected Devices chip and reads 0%
+            // storage until the next sample regrows the page.
+            if !plan.needDisk { next.disk = self.lastDiskReading }
+            if !plan.needConnectedDevices { next.connectedDevices = self.lastConnectedDevices }
+
             next.cpuUsageSamples = self.cpuHistory.publishedSamples(whileVisible: plan.needCPU && foregroundSampling)
             next.gpuUsageSamples = self.gpuHistory.publishedSamples(whileVisible: plan.needGPUUsage && foregroundSampling)
             next.memoryHistory = plan.needMemory

@@ -10,10 +10,12 @@ struct HubAccordion<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        HubAccordionLayout(progress: isExpanded ? 1 : 0) { content }
-            .clipped()
-            .allowsHitTesting(isExpanded)
-            .accessibilityHidden(!isExpanded)
+        HubAccordionLayout(progress: isExpanded ? 1 : 0) {
+            content.modifier(HubAccordionFade(progress: isExpanded ? 1 : 0))
+        }
+        .clipped()
+        .allowsHitTesting(isExpanded)
+        .accessibilityHidden(!isExpanded)
     }
 }
 
@@ -32,5 +34,22 @@ private struct HubAccordionLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, anchor: .topLeading,
                               proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
+/// Clipping alone ends a collapse on a sliver of the section's top edge,
+/// border and corners, still drawn after its button already reads closed.
+/// The content's opacity follows the revealed fraction, so that sliver is
+/// nearly transparent, and an opening section shows as soon as its room
+/// grows, in step with a window that follows the same height.
+private struct HubAccordionFade: ViewModifier, Animatable {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(Double(max(0, min(1, progress))))
     }
 }

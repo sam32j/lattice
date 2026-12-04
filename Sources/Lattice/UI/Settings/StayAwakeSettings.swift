@@ -40,10 +40,25 @@ struct StayAwakeSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 StayAwakeSessionCard(pickingTime: $pickingTime)
                     .settingsSectionAnchor(.keepAwake, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.keepAwakeTitle, anchor: .keepAwake, feature: .keepAwake,
+                                        aliases: [FeatureStrings.stayAwakeSettings(l10n.language).countdownTitle, "stay awake", "caffeine", "sleep", "awake", "duration", "countdown"])
                 automationCard
+                    .settingsSectionAnchor(.keepAwakeAutomation, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).autoTitle,
+                                        anchor: .keepAwakeAutomation, feature: .keepAwake,
+                                        aliases: [FeatureStrings.keepAwakeAutomation(l10n.language).externalDisplayToggle, FeatureStrings.keepAwakeAutomation(l10n.language).powerToggle, FeatureStrings.keepAwakeAutomation(l10n.language).runningAppsToggle, FeatureStrings.keepAwakeAutomation(l10n.language).powerDisconnectDelay, "external display", "power", "running apps", "disconnect delay"])
                 whileAwakeCard
+                    .settingsSectionAnchor(.keepAwakeWhileAwake, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).whileAwakeTitle,
+                                        anchor: .keepAwakeWhileAwake, feature: .keepAwake,
+                                        aliases: [FeatureStrings.stayAwakeSettings(l10n.language).displaySleepTitle, FeatureStrings.stayAwakeSettings(l10n.language).pointerTitle, FeatureStrings.stayAwakeSettings(l10n.language).pointerInterval, FeatureStrings.stayAwakeSettings(l10n.language).pauseLockedTitle, "display sleep", "pointer", "jiggle", "mouse jiggle", "pause when locked", "screen lock"])
                 if PowerSampler.hasInternalBattery {
                     lidBatteryCard
+                        .settingsSectionAnchor(.keepAwakeLidBattery, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).lidBatteryTitle,
+                                            anchor: .keepAwakeLidBattery, feature: .keepAwake,
+                                            shownIf: .hasInternalBattery,
+                                            aliases: [FeatureStrings.stayAwakeSettings(l10n.language).lidTitle, FeatureStrings.stayAwakeSettings(l10n.language).batteryTitle, "lid", "clamshell", "battery", "battery limit"])
                 }
             }
             .frame(maxWidth: 760)

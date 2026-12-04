@@ -10,19 +10,25 @@ extension KeyboardSettings {
                     shortcutSection(shortcut: .quit, enabled: $quitEnabled, mode: $quitMode,
                                     holdDuration: $quitHoldDuration, doubleInterval: $quitDoubleInterval,
                                     extraModifier: $quitExtraModifier, scope: $quitScope, showFeedback: $quitShowFeedback)
+                        .settingsSectionAnchor(.quitProtection, cornerRadius: 12)
+                        .settingsSearchable(SettingsOrganizationStrings.text(.quitBehavior, l10n.language),
+                                            anchor: .quitProtection, feature: .quitWindowProtection)
 
                     Divider()
 
                     shortcutSection(shortcut: .close, enabled: $closeEnabled, mode: $closeMode,
                                     holdDuration: $closeHoldDuration, doubleInterval: $closeDoubleInterval,
                                     extraModifier: $closeExtraModifier, scope: $closeScope, showFeedback: $closeShowFeedback)
+                        .settingsSectionAnchor(.closeProtection, cornerRadius: 12)
+                        .settingsSearchable(SettingsOrganizationStrings.text(.closeBehavior, l10n.language),
+                                            anchor: .closeProtection, feature: .quitWindowProtection)
                 }
-                .settingsSectionAnchor(.quitProtection, cornerRadius: 12)
 
                 Divider()
 
                 MusicBlockingSettings()
                     .settingsSectionAnchor(.musicBlocking, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.musicBlockTitle, anchor: .musicBlocking, feature: .musicBlock)
 
                 Divider()
 
@@ -99,6 +105,8 @@ extension KeyboardSettings {
                     }
                 }
                 .settingsSectionAnchor(.keyboardDebounce, cornerRadius: 12)
+                .settingsSearchable(l10n.s.keyDebounceName, anchor: .keyboardDebounce, feature: .keyboardDebounce)
+                .settingsSearchAliases(["⌘Q", "⌘W", "debounce", "super key", "keyboard backlight"])
             }
             .padding(.leading, settingsRowTextInset)
         }

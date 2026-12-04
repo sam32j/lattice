@@ -104,15 +104,29 @@ struct CaptureSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 screenshotCard
                     .settingsSectionAnchor(.screenshot, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.screenshot(l10n.language).pageTitle,
+                                        anchor: .screenshot, feature: .screenshot)
                 if screenshotEnabled {
                     screenWatcherCard
                         .settingsSectionAnchor(.screenWatcher, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.notchWatch(l10n.language).title,
+                                            anchor: .screenWatcher, feature: .notchWatch,
+                                            shownWhen: DefaultsKey.screenshotEnabled)
                         .transition(.settingsReveal)
                 }
                 recordingCard
+                    .settingsSectionAnchor(.captureRecording, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.recorder(l10n.language).pageTitle,
+                                        anchor: .captureRecording, feature: .screenRecorder,
+                                        aliases: ["record", "screen recorder", "video capture"])
                 if screenshotEnabled || recorderEnabled {
                     VStack(alignment: .leading, spacing: 20) {
                         CaptureSaveSettingsCard()
+                            .settingsSectionAnchor(.captureSave, cornerRadius: 16)
+                            .settingsSearchable(CaptureSaveStrings.localized(l10n.language).save,
+                                                anchor: .captureSave,
+                                                shownIf: .captureEnabled,
+                                                aliases: ["save location", "folder", "file name", "template"])
                         SettingsCard(symbol: "photo.stack", title: copy.previewRecent) {
                         VStack(alignment: .leading, spacing: 14) {
                             if islandEnabled {
@@ -163,20 +177,35 @@ struct CaptureSettings: View {
                         }
                         .padding(.leading, settingsRowTextInset)
                         }
+                        .settingsSectionAnchor(.capturePreview, cornerRadius: 16)
+                        .settingsSearchable(CaptureInterfaceStrings.localized(l10n.language).previewRecent,
+                                            anchor: .capturePreview,
+                                            shownIf: .captureEnabled,
+                                            aliases: [FeatureStrings.recentCapturesShortcutTitle(l10n.language), "recent captures", "preview", "floating preview"])
                     }
                     // Fade in the space *below* the master cards. A top-edge
                     // move transition painted these sections over Recording.
                     .transition(.opacity)
                     .clipped()
                 }
-                if screenshotEnabled || recorderEnabled || activeCreatedLinksCount > 0 {
+                if SettingsSearchCondition.isCaptureSharingVisible(
+                    screenshotEnabled: screenshotEnabled,
+                    recorderEnabled: recorderEnabled,
+                    activeCreatedLinksCount: activeCreatedLinksCount
+                ) {
                     sharingCard
+                        .settingsSectionAnchor(.captureSharing, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.screenshot(l10n.language).shareSectionTitle,
+                                            anchor: .captureSharing,
+                                            shownIf: .captureSharingVisible,
+                                            aliases: [CaptureInterfaceStrings.localized(l10n.language).createdLinks, "quick links", "share", "upload", "created links"])
                         .transition(.settingsReveal)
                 }
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .padding(22)
+            .settingsSearchAliases(["ocr", "color picker", "screen text", "scroll capture"])
         }
         .settingsExpansionAnimation(value: [screenshotEnabled, watcherEnabled, recorderEnabled,
                                            isQuickLinksEnabled, islandEnabled,

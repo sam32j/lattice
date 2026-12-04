@@ -41,7 +41,12 @@ struct WindowLayoutSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 windowsAndSpaces
                 snappingCard
+                    .settingsSectionAnchor(.windowSnapping, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.windowLayout(l10n.language).gestureSection,
+                                        anchor: .windowSnapping, feature: .windowLayout,
+                                        aliases: ["edge snap", "tiling", "Stage Manager", "window gap", "restore on drag", "window shortcuts"])
                 if !permissions.accessibility {
+                    // settings-search-ignore: transient permission prompt card
                     SettingsCard(title: l10n.s.permissionRequired) { PermissionRow(kind: .accessibility) }
                         .transition(.settingsReveal)
                 }
@@ -73,7 +78,8 @@ struct WindowLayoutSettings: View {
                                 .transition(.settingsReveal)
                         }
                     }
-                    .settingsSectionAnchor(.windowMaximizer, cornerRadius: 16)
+                    .settingsSectionAnchor(.windowMaximizer, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.windowMaximizeName, anchor: .windowMaximizer, feature: .windowMaximizer)
                     Divider()
                 }
                 moveAndResizeDragging
@@ -86,11 +92,13 @@ struct WindowLayoutSettings: View {
                         Toggle(l10n.s.spacesOrderName, isOn: $spacesOrderEnabled).labelsHidden()
                             .onChange(of: spacesOrderEnabled) { _, _ in FeatureRuntime.shared.sync([.spacesOrder]) }
                     }
-                    .settingsSectionAnchor(.spacesOrder, cornerRadius: 16)
+                    .settingsSectionAnchor(.spacesOrder, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.spacesOrderName, anchor: .spacesOrder, feature: .spacesOrder)
                 }
             }
             .padding(.leading, settingsRowTextInset)
         }
+        .settingsSearchAliases(["Stage Manager", "window management", "snap"])
     }
 
     var moveAndResizeDragging: some View {

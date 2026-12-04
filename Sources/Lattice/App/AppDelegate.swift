@@ -117,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.showMetricPanel(for: .battery, anchoredTo: button)
         }
         QuickStatusController.shared.onOpenSettings = { [weak self] in
-            SettingsRouter.shared.request(FeatureSettingsDestination(.monitorQuickStatus))
+            SettingsRouter.shared.request(FeatureSettingsDestination(.quickStatus))
             self?.openSettingsWindow()
         }
         QuickStatusController.shared.syncWithPreferences()

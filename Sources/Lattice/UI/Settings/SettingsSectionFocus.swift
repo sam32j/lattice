@@ -3,6 +3,11 @@
 
 import SwiftUI
 
+enum SettingsHighlightTarget: Hashable {
+    case anchor(SettingsSectionAnchor)
+    case title(String)
+}
+
 private struct SettingsSectionBounds {
     let anchor: Anchor<CGRect>
     let cornerRadius: CGFloat
@@ -10,11 +15,11 @@ private struct SettingsSectionBounds {
 }
 
 private struct SettingsSectionBoundsKey: PreferenceKey {
-    static var defaultValue: [SettingsSectionAnchor: [SettingsSectionBounds]] = [:]
+    static var defaultValue: [SettingsHighlightTarget: [SettingsSectionBounds]] = [:]
 
     static func reduce(value: inout Value, nextValue: () -> Value) {
-        for (anchor, bounds) in nextValue() {
-            value[anchor, default: []].append(contentsOf: bounds)
+        for (target, bounds) in nextValue() {
+            value[target, default: []].append(contentsOf: bounds)
         }
     }
 }
@@ -22,15 +27,15 @@ private struct SettingsSectionBoundsKey: PreferenceKey {
 /// A Form distributes modifiers on a Section to its rows. Collect their
 /// bounds so the landing highlight can frame the whole section once.
 private struct SettingsSectionAnchorModifier: ViewModifier {
-    let anchor: SettingsSectionAnchor
+    let target: SettingsHighlightTarget
     let cornerRadius: CGFloat
     let padding: CGFloat
 
     func body(content: Content) -> some View {
         content
-            .id(anchor)
+            .id(target)
             .anchorPreference(key: SettingsSectionBoundsKey.self, value: .bounds) { bounds in
-                [anchor: [SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
+                [target: [SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
                                                 padding: padding)]]
             }
     }
@@ -41,8 +46,8 @@ private struct SettingsSectionFocusModifier: ViewModifier {
 
     @ObservedObject private var router = SettingsRouter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusedAnchor: SettingsSectionAnchor?
-    @State private var lastFocusedAnchor: SettingsSectionAnchor?
+    @State private var focusedTarget: SettingsHighlightTarget?
+    @State private var lastFocusedTarget: SettingsHighlightTarget?
     @State private var highlightID = UUID()
 
     func body(content: Content) -> some View {
@@ -50,8 +55,8 @@ private struct SettingsSectionFocusModifier: ViewModifier {
             content
                 .overlayPreferenceValue(SettingsSectionBoundsKey.self) { sections in
                     GeometryReader { geometry in
-                        if let anchor = lastFocusedAnchor,
-                           let bounds = sections[anchor],
+                        if let target = lastFocusedTarget,
+                           let bounds = sections[target],
                            let first = bounds.first {
                             let boundsRect = bounds.dropFirst().reduce(geometry[first.anchor]) {
                                 $0.union(geometry[$1.anchor])
@@ -66,13 +71,17 @@ private struct SettingsSectionFocusModifier: ViewModifier {
                                 }
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
-                                .opacity(focusedAnchor == anchor ? 1 : 0)
+                                .opacity(focusedTarget == target ? 1 : 0)
                         }
                     }
+                    .clipped()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
                 .onAppear {
+                    consumePendingRequest(using: proxy)
+                }
+                .onChange(of: page) { _, _ in
                     consumePendingRequest(using: proxy)
                 }
                 .onChange(of: router.requestID) { _, _ in
@@ -85,30 +94,33 @@ private struct SettingsSectionFocusModifier: ViewModifier {
         guard let request = router.pendingDestinationRequest,
               request.destination.page == page else { return }
 
+        let target: SettingsHighlightTarget? =
+            request.destination.sectionAnchor.map(SettingsHighlightTarget.anchor)
+            ?? router.pendingHighlightTitle.map(SettingsHighlightTarget.title)
         router.consumeDestinationRequest(id: request.id)
         highlightID = request.id
-        guard let anchor = request.destination.sectionAnchor else {
-            focusedAnchor = nil
+        guard let target else {
+            focusedTarget = nil
             return
         }
-        lastFocusedAnchor = anchor
+        lastFocusedTarget = target
 
-        // A page-changing request publishes before the replacement Form has
-        // completed layout. Retry once after the first run-loop turn because
-        // grouped Forms can register their section IDs on the following pass.
+        // A page-changing request publishes before the replacement view has
+        // completed layout. Retry once after the first run-loop turn so both
+        // ScrollViews and grouped Forms have registered their target IDs.
         DispatchQueue.main.async {
             guard self.highlightID == request.id else { return }
-            focus(anchor, using: proxy)
+            focus(target, using: proxy)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
                 guard self.highlightID == request.id else { return }
-                focus(anchor, using: proxy)
+                focus(target, using: proxy)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
                     guard self.highlightID == request.id else { return }
                     if reduceMotion {
-                        focusedAnchor = nil
+                        focusedTarget = nil
                     } else {
                         withAnimation(.easeOut(duration: 0.4)) {
-                            focusedAnchor = nil
+                            focusedTarget = nil
                         }
                     }
                 }
@@ -118,26 +130,21 @@ private struct SettingsSectionFocusModifier: ViewModifier {
 
     /// Centered, so the section lands in the middle of the eye line rather
     /// than at an edge of the window.
-    private func focus(_ anchor: SettingsSectionAnchor, using proxy: ScrollViewProxy) {
-        // These destinations render just the selected tool at the top.
-        // Scrolling their newly created view twice only delays navigation.
-        if page == .energy {
-            focusedAnchor = nil
-            return
-        }
-        // General's other destinations sit at the top; Camera Preview is in
-        // the last card, so it scrolls like any other section.
-        if page == .general, anchor != .cameraPreview {
-            focusedAnchor = anchor
+    private func focus(_ target: SettingsHighlightTarget, using proxy: ScrollViewProxy) {
+        // Keep Awake renders alone on `.energy` at the top; Displays cards
+        // (Brightness, Extra Brightness, Wallpaper, Bluetooth) share one
+        // ScrollView and scroll/highlight normally.
+        if page == .energy, target == .anchor(.keepAwake) {
+            focusedTarget = nil
             return
         }
         if reduceMotion {
-            proxy.scrollTo(anchor, anchor: .center)
-            focusedAnchor = anchor
+            proxy.scrollTo(target, anchor: .center)
+            focusedTarget = target
         } else {
             withAnimation(.easeInOut(duration: 0.3)) {
-                proxy.scrollTo(anchor, anchor: .center)
-                focusedAnchor = anchor
+                proxy.scrollTo(target, anchor: .center)
+                focusedTarget = target
             }
         }
     }
@@ -145,14 +152,24 @@ private struct SettingsSectionFocusModifier: ViewModifier {
 
 extension View {
     /// Marks a stable destination inside a Settings page. The corner radius
-    /// is the destination's own, so the landing outline hugs it.
-    func settingsSectionAnchor(_ anchor: SettingsSectionAnchor, cornerRadius: CGFloat = 7) -> some View {
-        modifier(SettingsSectionAnchorModifier(anchor: anchor, cornerRadius: cornerRadius, padding: 0))
+    /// is the destination's own, so the landing outline hugs it. Inner-card
+    /// sections (`cornerRadius <= 12`) receive breathing room around their
+    /// unpadded text and controls so the highlight ring never clips them.
+    func settingsSectionAnchor(_ anchor: SettingsSectionAnchor, cornerRadius: CGFloat = 7, padding: CGFloat? = nil) -> some View {
+        let resolvedPadding = padding ?? (cornerRadius <= 12 ? 8 : 0)
+        return modifier(SettingsSectionAnchorModifier(target: .anchor(anchor), cornerRadius: cornerRadius, padding: resolvedPadding))
     }
 
     /// Grouped Forms inset their headers and rows from the section background.
     func settingsFormSectionAnchor(_ anchor: SettingsSectionAnchor) -> some View {
-        modifier(SettingsSectionAnchorModifier(anchor: anchor, cornerRadius: 10, padding: 10))
+        modifier(SettingsSectionAnchorModifier(target: .anchor(anchor), cornerRadius: 10, padding: 10))
+    }
+
+    /// Registers an automatic scroll-and-highlight anchor for a `.settingsSearchable(...)`
+    /// row or card that has no dedicated `SettingsSectionAnchor`.
+    func settingsSearchHighlightAnchor(_ title: String, cornerRadius: CGFloat = 12, padding: CGFloat? = nil) -> some View {
+        let resolvedPadding = padding ?? (cornerRadius <= 12 ? 8 : 0)
+        return modifier(SettingsSectionAnchorModifier(target: .title(title), cornerRadius: cornerRadius, padding: resolvedPadding))
     }
 
     /// Handles one-shot destination requests for one Settings page.

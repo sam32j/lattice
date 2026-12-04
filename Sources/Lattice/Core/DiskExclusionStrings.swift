@@ -4,8 +4,6 @@
 import Foundation
 
 struct DiskExclusionStrings {
-    let listTitle: String
-    let sheetTitle: String
     let savedSection: String
     let discoverySection: String
     let noSavedDisks: String
@@ -15,6 +13,8 @@ struct DiskExclusionStrings {
     let emptyTitle: String
     let emptyDescription: String
     let caption: String
+    /// The settings row that opens the list: what it keeps, not the action.
+    let rowTitle: String
 }
 
 extension FeatureStrings {
@@ -41,8 +41,6 @@ extension FeatureStrings {
 
 extension DiskExclusionStrings {
     static let enUS = DiskExclusionStrings(
-        listTitle: "Don’t eject these disks…",
-        sheetTitle: "Don’t eject these disks…",
         savedSection: "Excluded disks",
         discoverySection: "Connected disks",
         noSavedDisks: "No excluded disks",
@@ -51,12 +49,11 @@ extension DiskExclusionStrings {
         removeButton: "Remove",
         emptyTitle: "No Disks Available",
         emptyDescription: "Connect an external disk to exclude it from being ejected.",
-        caption: "Disks in this list are never unmounted when using Eject all disks."
+        caption: "Disks in this list are never unmounted when using Eject all disks.",
+        rowTitle: "Disks to keep mounted"
     )
 
     static let ptBR = DiskExclusionStrings(
-        listTitle: "Não ejetar estes discos…",
-        sheetTitle: "Não ejetar estes discos…",
         savedSection: "Discos excluídos",
         discoverySection: "Discos conectados",
         noSavedDisks: "Nenhum disco excluído",
@@ -65,12 +62,11 @@ extension DiskExclusionStrings {
         removeButton: "Remover",
         emptyTitle: "Nenhum disco disponível",
         emptyDescription: "Conecte um disco externo para excluí-lo da ejeção.",
-        caption: "Os discos nesta lista nunca são desmontados ao ejetar todos os discos."
+        caption: "Os discos nesta lista nunca são desmontados ao ejetar todos os discos.",
+        rowTitle: "Discos que permanecem montados"
     )
 
     static let tr = DiskExclusionStrings(
-        listTitle: "Bu diskleri çıkarma…",
-        sheetTitle: "Bu diskleri çıkarma…",
         savedSection: "Hariç tutulan sürücüler",
         discoverySection: "Bağlı sürücüler",
         noSavedDisks: "Hariç tutulan sürücü yok",
@@ -79,12 +75,11 @@ extension DiskExclusionStrings {
         removeButton: "Kaldır",
         emptyTitle: "Kullanılabilir Disk Yok",
         emptyDescription: "Çıkarılmasını önlemek için harici bir disk bağlayın.",
-        caption: "Bu listedeki sürücüler Tüm diskleri çıkar kullanılırken hiçbir zaman çıkarılmaz."
+        caption: "Bu listedeki sürücüler Tüm diskleri çıkar kullanılırken hiçbir zaman çıkarılmaz.",
+        rowTitle: "Bağlı kalacak diskler"
     )
 
     static let ru = DiskExclusionStrings(
-        listTitle: "Не извлекать эти диски…",
-        sheetTitle: "Не извлекать эти диски…",
         savedSection: "Исключённые диски",
         discoverySection: "Подключённые диски",
         noSavedDisks: "Нет исключённых дисков",
@@ -93,12 +88,11 @@ extension DiskExclusionStrings {
         removeButton: "Удалить",
         emptyTitle: "Нет доступных дисков",
         emptyDescription: "Подключите внешний диск, чтобы исключить его из извлечения.",
-        caption: "Диски из этого списка никогда не извлекаются при действии «Извлечь все диски»."
+        caption: "Диски из этого списка никогда не извлекаются при действии «Извлечь все диски».",
+        rowTitle: "Диски, которые не извлекаются"
     )
 
     static let es = DiskExclusionStrings(
-        listTitle: "No expulsar estos discos…",
-        sheetTitle: "No expulsar estos discos…",
         savedSection: "Discos excluidos",
         discoverySection: "Discos conectados",
         noSavedDisks: "No hay discos excluidos",
@@ -107,12 +101,11 @@ extension DiskExclusionStrings {
         removeButton: "Quitar",
         emptyTitle: "No hay discos disponibles",
         emptyDescription: "Conecta un disco externo para excluirlo de la expulsión.",
-        caption: "Los discos de esta lista nunca se expulsan al expulsar todos los discos."
+        caption: "Los discos de esta lista nunca se expulsan al expulsar todos los discos.",
+        rowTitle: "Discos que se mantienen montados"
     )
 
     static let sk = DiskExclusionStrings(
-        listTitle: "Nevysúvať tieto disky…",
-        sheetTitle: "Nevysúvať tieto disky…",
         savedSection: "Vylúčené disky",
         discoverySection: "Pripojené disky",
         noSavedDisks: "Žiadne vylúčené disky",
@@ -121,12 +114,11 @@ extension DiskExclusionStrings {
         removeButton: "Odstrániť",
         emptyTitle: "Žiadne dostupné disky",
         emptyDescription: "Pripojte externý disk a vylúčte ho z vysunutia.",
-        caption: "Disky v tomto zozname sa nikdy neodpoja pri použití Vysunúť všetky disky."
+        caption: "Disky v tomto zozname sa nikdy neodpoja pri použití Vysunúť všetky disky.",
+        rowTitle: "Disky, ktoré zostanú pripojené"
     )
 
     static let de = DiskExclusionStrings(
-        listTitle: "Diese Laufwerke nicht auswerfen…",
-        sheetTitle: "Diese Laufwerke nicht auswerfen…",
         savedSection: "Ausgenommene Laufwerke",
         discoverySection: "Verbundene Laufwerke",
         noSavedDisks: "Keine ausgenommenen Laufwerke",
@@ -135,12 +127,11 @@ extension DiskExclusionStrings {
         removeButton: "Entfernen",
         emptyTitle: "Keine Volumes verfügbar",
         emptyDescription: "Schließe ein externes Laufwerk an, um es vom Auswerfen auszuschließen.",
-        caption: "Laufwerke in dieser Liste werden beim Auswerfen aller Festplatten niemals ausgeworfen."
+        caption: "Laufwerke in dieser Liste werden beim Auswerfen aller Festplatten niemals ausgeworfen.",
+        rowTitle: "Festplatten, die verbunden bleiben"
     )
 
     static let fr = DiskExclusionStrings(
-        listTitle: "Ne pas éjecter ces disques…",
-        sheetTitle: "Ne pas éjecter ces disques…",
         savedSection: "Disques exclus",
         discoverySection: "Disques connectés",
         noSavedDisks: "Aucun disque exclu",
@@ -149,12 +140,11 @@ extension DiskExclusionStrings {
         removeButton: "Retirer",
         emptyTitle: "Aucun disque disponible",
         emptyDescription: "Connectez un disque externe pour l’exclure de l’éjection.",
-        caption: "Les disques de cette liste ne sont jamais éjectés lors de l’éjection de tous les disques."
+        caption: "Les disques de cette liste ne sont jamais éjectés lors de l’éjection de tous les disques.",
+        rowTitle: "Disques à garder montés"
     )
 
     static let it = DiskExclusionStrings(
-        listTitle: "Non espellere questi dischi…",
-        sheetTitle: "Non espellere questi dischi…",
         savedSection: "Dischi esclusi",
         discoverySection: "Dischi collegati",
         noSavedDisks: "Nessun disco escluso",
@@ -163,12 +153,11 @@ extension DiskExclusionStrings {
         removeButton: "Rimuovi",
         emptyTitle: "Nessun disco disponibile",
         emptyDescription: "Collega un disco esterno per escluderlo dall’espulsione.",
-        caption: "I dischi in questo elenco non vengono mai espulsi quando si espellono tutti i dischi."
+        caption: "I dischi in questo elenco non vengono mai espulsi quando si espellono tutti i dischi.",
+        rowTitle: "Dischi da mantenere montati"
     )
 
     static let ja = DiskExclusionStrings(
-        listTitle: "これらのディスクを取り出さない…",
-        sheetTitle: "これらのディスクを取り出さない…",
         savedSection: "除外するドライブ",
         discoverySection: "接続中のドライブ",
         noSavedDisks: "除外されたドライブはありません",
@@ -177,12 +166,11 @@ extension DiskExclusionStrings {
         removeButton: "削除",
         emptyTitle: "利用可能なディスクがありません",
         emptyDescription: "取り出しから除外する外部ディスクを接続してください。",
-        caption: "このリストにあるドライブは「すべてのディスクを取り出す」を実行しても取り出されません。"
+        caption: "このリストにあるドライブは「すべてのディスクを取り出す」を実行しても取り出されません。",
+        rowTitle: "マウントしたままにするディスク"
     )
 
     static let ko = DiskExclusionStrings(
-        listTitle: "이 디스크 추출 안 함…",
-        sheetTitle: "이 디스크 추출 안 함…",
         savedSection: "제외된 드라이브",
         discoverySection: "연결된 드라이브",
         noSavedDisks: "제외된 드라이브 없음",
@@ -191,12 +179,11 @@ extension DiskExclusionStrings {
         removeButton: "제거",
         emptyTitle: "사용 가능한 디스크 없음",
         emptyDescription: "추출에서 제외할 외장 디스크를 연결하십시오.",
-        caption: "이 목록에 있는 드라이브는 모든 디스크 추출 시 추출되지 않습니다."
+        caption: "이 목록에 있는 드라이브는 모든 디스크 추출 시 추출되지 않습니다.",
+        rowTitle: "마운트 상태로 유지할 디스크"
     )
 
     static let zhHans = DiskExclusionStrings(
-        listTitle: "不推出这些磁盘…",
-        sheetTitle: "不推出这些磁盘…",
         savedSection: "排除的驱动器",
         discoverySection: "已连接的驱动器",
         noSavedDisks: "没有排除的驱动器",
@@ -205,12 +192,11 @@ extension DiskExclusionStrings {
         removeButton: "移除",
         emptyTitle: "无可用磁盘",
         emptyDescription: "连接外部磁盘以将其排除在推出操作之外。",
-        caption: "使用“推出所有磁盘”时，此列表中的驱动器绝不会被推出。"
+        caption: "使用“推出所有磁盘”时，此列表中的驱动器绝不会被推出。",
+        rowTitle: "保持装载的磁盘"
     )
 
     static let zhTW = DiskExclusionStrings(
-        listTitle: "不退出這些磁碟…",
-        sheetTitle: "不退出這些磁碟…",
         savedSection: "排除的磁碟機",
         discoverySection: "已連接的磁碟機",
         noSavedDisks: "沒有排除的磁碟機",
@@ -219,12 +205,11 @@ extension DiskExclusionStrings {
         removeButton: "移除",
         emptyTitle: "無可用磁碟",
         emptyDescription: "連接外接磁碟以將其排除在退出操作之外。",
-        caption: "使用「退出所有磁碟」時，此列表中的磁碟機絕不會被退出。"
+        caption: "使用「退出所有磁碟」時，此列表中的磁碟機絕不會被退出。",
+        rowTitle: "保持裝載的磁碟"
     )
 
     static let zhHK = DiskExclusionStrings(
-        listTitle: "不推出這些磁碟…",
-        sheetTitle: "不推出這些磁碟…",
         savedSection: "排除的磁碟機",
         discoverySection: "已連接的磁碟機",
         noSavedDisks: "沒有排除的磁碟機",
@@ -233,12 +218,11 @@ extension DiskExclusionStrings {
         removeButton: "移除",
         emptyTitle: "無可用磁碟",
         emptyDescription: "連接外置磁碟以將其排除在退出操作之外。",
-        caption: "使用「推出所有磁碟」時，此清單中的磁碟機絕不會被推出。"
+        caption: "使用「推出所有磁碟」時，此清單中的磁碟機絕不會被推出。",
+        rowTitle: "保持裝載的磁碟"
     )
 
     static let uk = DiskExclusionStrings(
-        listTitle: "Не виймати ці диски…",
-        sheetTitle: "Не виймати ці диски…",
         savedSection: "Виключені диски",
         discoverySection: "Підключені диски",
         noSavedDisks: "Немає виключених дисків",
@@ -247,6 +231,7 @@ extension DiskExclusionStrings {
         removeButton: "Видалити",
         emptyTitle: "Немає доступних дисків",
         emptyDescription: "Підключіть зовнішній диск, щоб виключити його з виймання.",
-        caption: "Диски з цього списку ніколи не демонтуються при використанні «Вийняти всі диски»."
+        caption: "Диски з цього списку ніколи не демонтуються при використанні «Вийняти всі диски».",
+        rowTitle: "Диски, які не вилучаються"
     )
 }

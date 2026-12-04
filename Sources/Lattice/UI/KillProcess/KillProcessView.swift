@@ -107,6 +107,9 @@ struct KillProcessView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .settingsSearchAliases(["process", "processes", "kill", "force kill", "force quit",
+                                "port", "ports", "kill port", "listening", "socket",
+                                "task manager", "activity monitor"])
         .alert(confirmationTitle, isPresented: Binding(
             get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                presenting: confirmation) { pending in

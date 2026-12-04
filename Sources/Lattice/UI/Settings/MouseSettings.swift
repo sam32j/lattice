@@ -62,6 +62,7 @@ struct MouseSettings: View {
                 mouseButtonsCard
                 middleClickCard
                     .settingsSectionAnchor(.middleClick, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.middleClickSection, anchor: .middleClick, feature: .middleClick)
                 if accessibilityNoteVisible {
                     SettingsCard(title: l10n.s.permissionRequired) {
                         PermissionRow(kind: .accessibility)
@@ -72,6 +73,7 @@ struct MouseSettings: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
             .padding(22)
+            .settingsSearchAliases(["scroll faster", "scroll speed", "debounce"])
         }
         .toggleStyle(.switch)
         .onAppear {
@@ -87,15 +89,25 @@ struct MouseSettings: View {
     var mouseScrollingCard: some View {
         SettingsCard(symbol: "pointer.arrow.motionlines", title: InputSettingsStrings.text(.mouseScrolling, l10n.language)) {
             VStack(alignment: .leading, spacing: 13) {
-                scrollControls.settingsSectionAnchor(.scrollDirection, cornerRadius: 12)
+                scrollControls
+                    .settingsSectionAnchor(.scrollDirection, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.invertMouseScroll, anchor: .scrollDirection, feature: .scrollInverter)
+                    .settingsSearchable(l10n.s.scrollHorizontalName, anchor: .scrollDirection, feature: .scrollHorizontal)
                 Divider()
                 scrollSpeedControls.settingsSectionAnchor(.scrollSpeed, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.scrollSpeedName, anchor: .scrollSpeed, feature: .scrollSpeed)
                 Divider()
-                smoothScrollControls.settingsSectionAnchor(.smoothScroll, cornerRadius: 12)
+                smoothScrollControls
+                    .settingsSectionAnchor(.smoothScroll, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.smoothScrollName, anchor: .smoothScroll, feature: .smoothScroll)
                 Divider()
-                linearScrollControls.settingsSectionAnchor(.linearScroll, cornerRadius: 12)
+                linearScrollControls
+                    .settingsSectionAnchor(.linearScroll, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.linearScrollName, anchor: .linearScroll, feature: .linearScroll)
                 Divider()
-                accelerationControls.settingsSectionAnchor(.mouseAcceleration, cornerRadius: 12)
+                accelerationControls
+                    .settingsSectionAnchor(.mouseAcceleration, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.mouseAccelerationName, anchor: .mouseAcceleration, feature: .mouseAcceleration)
             }
             .padding(.leading, settingsRowTextInset)
         }
@@ -104,9 +116,14 @@ struct MouseSettings: View {
     var mouseClicksCard: some View {
         SettingsCard(symbol: "pointer.arrow.click.2", title: InputSettingsStrings.text(.mouseClicks, l10n.language)) {
             VStack(alignment: .leading, spacing: 13) {
-                focusFollowsMouseControls.settingsSectionAnchor(.focusFollowsMouse, cornerRadius: 12)
+                focusFollowsMouseControls
+                    .settingsSectionAnchor(.focusFollowsMouse, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.focusFollowsMouseName, anchor: .focusFollowsMouse, feature: .focusFollowsMouse)
                 Divider()
-                clickFilterControls.settingsSectionAnchor(.mouseClickDebounce, cornerRadius: 12)
+                clickFilterControls
+                    .settingsSectionAnchor(.mouseClickDebounce, cornerRadius: 12)
+                    .settingsSearchable(FeatureStrings.mouseClickDebounce(l10n.language).title,
+                                        anchor: .mouseClickDebounce, feature: .mouseClickDebounce)
             }
             .padding(.leading, settingsRowTextInset)
         }
@@ -115,9 +132,13 @@ struct MouseSettings: View {
     var mouseButtonsCard: some View {
         SettingsCard(symbol: "button.vertical.left.press", title: InputSettingsStrings.text(.mouseButtons, l10n.language)) {
             VStack(alignment: .leading, spacing: 13) {
-                navigationControls.settingsSectionAnchor(.mouseNavigation, cornerRadius: 12)
+                navigationControls
+                    .settingsSectionAnchor(.mouseNavigation, cornerRadius: 12)
+                    .settingsSearchable(l10n.s.mouseNavigationEnable, anchor: .mouseNavigation, feature: .mouseNavigation)
                 Divider()
                 MouseButtonShortcutsSection()
+                    .settingsSearchable(FeatureStrings.mouseButtons(l10n.language).pageTitle,
+                                        anchor: .mouseButtonShortcuts, feature: .mouseButtonShortcuts)
             }
             .padding(.leading, settingsRowTextInset)
         }

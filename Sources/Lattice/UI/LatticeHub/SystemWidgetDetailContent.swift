@@ -30,7 +30,7 @@ enum SystemWidgetDetailContent {
         case .memory: return 4
         case .network: return 2
         case .fan: return snapshot.fanSpeeds.count
-        case .connectedDevices: return min(3, snapshot.connectedDevices.count)
+        case .connectedDevices: return 0
         default: return 3
         }
     }
@@ -132,6 +132,9 @@ extension SystemNavigationState {
             factCount: SystemWidgetDetailContent.factCount(for: kind, snapshot: snapshot, disk: disk),
             detailsCount: SystemWidgetDetailContent.detailRows(for: kind, snapshot: snapshot, disk: disk).count,
             hasDiskPicker: kind == .disk && (snapshot.disk?.devices.contains(where: { !$0.isInternal }) == true),
+            deviceRowCount: kind == .connectedDevices
+                ? SystemWidgetLayout.deviceRowCount(total: snapshot.connectedDevices.count, expanded: showMoreProcesses)
+                : 0,
             navigation: self
         )
     }

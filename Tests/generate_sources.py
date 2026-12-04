@@ -246,6 +246,7 @@ def main():
     discovery = "Sources/Lattice/Services/CommandBar/CommandBarCatalog+Settings.swift"
     discovery_source = declaration(discovery, "    static func settingsEntries(").replace("$0.isAvailable", "$0.isAvailable(in: defaults)")
     discovery_source = discovery_source.replace("where: \\.isAvailable", "where: { $0.isAvailable(in: defaults) }")
+    discovery_source = discovery_source.replace("SettingsSearchCondition.evaluateLive", "{ _ in true }")
     write("PageCommandDiscovery.swift", "import Foundation\nextension PageCommandDiscoveryTests {\nfinal class Catalog: State {\n"
           + "static let pagesCoveredByActions: Set<SettingsPage> = [.general, .cleaner]\n"
           + discovery_source + "}\n}\n")
@@ -408,6 +409,8 @@ def main():
               .replace("BrightnessService.keyboardLightIsSupported", "false")
               .replace("        let hub = FeatureStrings.hub(language)\n", "")
               .replace("feature.hubTitle(s, hub: hub, language: language)", "feature.rawValue")
+          + declaration(directory, "    static func searchItems(")
+              .replace("SuperKeyService.shared.source", ".capsLock")
           + "}\n}\n")
     annotation_editor = "Sources/Lattice/UI/Screenshot/ScreenshotInlineTextEditor.swift"
     write("ScreenshotTextEditor.swift", "import AppKit\nimport SwiftUI\nextension ScreenshotTextEditorTests {\n"
@@ -565,10 +568,20 @@ def main():
           + "}\n}\n")
     write("NotchWatchChoice.swift", "import AppKit\nimport Foundation\n"
           + "extension NotchWatchChoiceTests {\nfinal class Service: Fixture {\n"
-          + declaration(watch, "    func chooseArea()")
+          + declaration(watch, "    func chooseArea(origin:")
+          + declaration(watch, "    func watchFromUnifiedSelection(")
           + declaration(watch, "    private func watch(").replace("private func", "@MainActor func", 1)
           + declaration(watch, "    func stop()")
           + "}\n}\n")
+    sys_layout = "Sources/Lattice/UI/LatticeHub/SystemWidgetLayout.swift"
+    summary_consts = "".join(
+        line for line in (ROOT / sys_layout).read_text().splitlines(keepends=True)
+        if line.startswith("    static let summary")
+    )
+    write("SystemWidgetSummaryLayout.swift", "import Foundation\n\nenum SystemWidgetLayout {\n"
+          + summary_consts
+          + declaration(sys_layout, "    static func summaryHeight(")
+          + "}\n")
     write("SwitcherAccessibilitySnapshot.swift", "import ApplicationServices\nimport CoreGraphics\nimport Foundation\n"
           + "extension SwitcherAccessibilitySnapshotTests.Reader {\n"
           + "".join(declaration("Sources/Lattice/Services/Switcher/WindowEnumerator.swift", prefix)

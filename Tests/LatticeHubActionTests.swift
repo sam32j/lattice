@@ -8,6 +8,7 @@ import Carbon.HIToolbox
 /// methods. Only their environment is replaced: no windows, taps or capture.
 enum LatticeHubContract {
     static var events: [String] = []
+    static var lastWatcherOrigin: CapturePresentationRouting.Origin?
     static var cameraInNotch = false
     enum NSSound {
         static var beeps = 0
@@ -74,6 +75,7 @@ enum LatticeHubContract {
         func perform(_ action: () -> Void) { action() }
         func captureForWatcher(fromShortcut: Bool = false,
                                origin: CapturePresentationRouting.Origin = .external) {
+            LatticeHubContract.lastWatcherOrigin = origin
             events.append(name + ".captureForWatcher")
         }
     }
@@ -165,6 +167,17 @@ enum LatticeHubContract {
             suite.expect(events.isEmpty && launcher.activeUtility == nil,
                          "editing \(item) never activates it")
         }
+        events.removeAll()
+        DispatchQueue.main.jobs.removeAll()
+        lastWatcherOrigin = nil
+        NotchWatchSupport.destinationOverride = .floatingWindow
+        let floatingWatchLauncher = Launcher()
+        floatingWatchLauncher.isVisible = true
+        floatingWatchLauncher.run(.watch)
+        DispatchQueue.main.drain()
+        suite.expect(events == ["hide", "capture.captureForWatcher"] && lastWatcherOrigin == .external,
+                     "launching Watch from the floating Hub starts selection directly and routes via .external (Prefer Lattice opens at)")
+        NotchWatchSupport.destinationOverride = .dynamicIsland
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()
         suite.expect(!LatticeHubItem.allCases.contains { $0.rawValue == "cameraPreview" },

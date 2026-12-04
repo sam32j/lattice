@@ -269,8 +269,6 @@ enum DefaultsKey {
     static let cleaningModeShortcutEnabled = "cleaningModeShortcutEnabled"
     static let darkModeShortcut = "darkModeShortcut"
     static let darkModeShortcutEnabled = "darkModeShortcutEnabled"
-    static let ejectDisksShortcut = "ejectDisksShortcut"
-    static let ejectDisksShortcutEnabled = "ejectDisksShortcutEnabled"
     static let desktopCurtainActive = "desktopCurtainActive"
     static let killProcessSortBy = "killProcessSortBy" // cpu | memory | name | pid
     static let killProcessSortAscending = "killProcessSortAscending"
@@ -1271,8 +1269,6 @@ enum Defaults {
         DefaultsKey.cleaningModeShortcut: GlobalShortcut.cleaningModeDefault.storageValue,
         DefaultsKey.darkModeShortcutEnabled: false,
         DefaultsKey.darkModeShortcut: GlobalShortcut.darkModeDefault.storageValue,
-        DefaultsKey.ejectDisksShortcutEnabled: false,
-        DefaultsKey.ejectDisksShortcut: GlobalShortcut.ejectDisksDefault.storageValue,
         DefaultsKey.killProcessSortBy: "cpu",
         DefaultsKey.killProcessSortAscending: false,
         DefaultsKey.killProcessScopeSettings: KillProcessScope.everything.rawValue,

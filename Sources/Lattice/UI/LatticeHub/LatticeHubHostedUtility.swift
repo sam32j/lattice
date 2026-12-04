@@ -264,29 +264,29 @@ private struct LatticeHubSystemUtility: View {
                 content
             }
             .scrollBounceBehavior(.basedOnSize)
-            .contentMargins(.top, SystemIslandEdges.top(metric: navigation.selectedMetric), for: .scrollContent)
-            .contentMargins(.bottom, SystemIslandEdges.bottom(metric: navigation.selectedMetric), for: .scrollContent)
+            // The island is sized to the page, so a page never scrolls at
+            // rest: no soft edges and no room kept for them, like CPU's.
             .frame(height: notchSize.height)
-            // The grid never scrolls, so it keeps a hard edge and no extra room.
-            .hubScrollEdgeFade(navigation.selectedMetric != nil)
         } else if notchSize == nil, navigation.selectedMetric != nil,
                   navigation.selectedMetric != .cpu {
-            // Keep the natural detail height when it fits. Only oversized
-            // floating details get a bounded scroll viewport.
-            ScrollView {
-                content
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        if height > 0, abs(floatingDetailNaturalHeight - height) > 0.5 {
-                            floatingDetailNaturalHeight = height
-                        }
+            // A detail that fits takes its natural height with no viewport,
+            // so a section opening inside it and the panel following it move
+            // in the same frame. Only a detail taller than the panel scrolls.
+            let limit = max(100, launcher.floatingPanelHeightBudget - 92)
+            let measured = content
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0, abs(floatingDetailNaturalHeight - height) > 0.5 {
+                        floatingDetailNaturalHeight = height
                     }
+                }
+            if floatingDetailNaturalHeight > limit {
+                ScrollView { measured }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: limit)
+            } else {
+                measured
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .contentMargins(.vertical, HubScrollEdge.inset, for: .scrollContent)
-            .frame(height: min(floatingDetailNaturalHeight + HubScrollEdge.inset * 2,
-                               max(100, launcher.floatingPanelHeightBudget - 92)))
-            .hubScrollEdgeFade()
         } else {
             content
                 .frame(height: notchSize?.height, alignment: .top)
@@ -312,22 +312,5 @@ private struct LatticeHubSystemUtility: View {
             }
             .transition(.opacity)
         }
-    }
-}
-
-/// The room System's island pages add for their soft edges: none for the
-/// grid, which never scrolls and keeps a hard edge; the full room at both
-/// ends for a detail page.
-enum SystemIslandEdges {
-    static func top(metric: MetricDetailKind?) -> CGFloat {
-        metric == nil ? 0 : HubScrollEdge.inset
-    }
-
-    static func bottom(metric: MetricDetailKind?) -> CGFloat {
-        metric == nil ? 0 : HubScrollEdge.inset
-    }
-
-    static func extraHeight(metric: MetricDetailKind?) -> CGFloat {
-        metric == .cpu ? 0 : top(metric: metric) + bottom(metric: metric)
     }
 }

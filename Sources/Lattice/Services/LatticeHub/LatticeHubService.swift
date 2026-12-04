@@ -373,7 +373,7 @@ final class LatticeHubService: ObservableObject {
             } else if fromFloatingHUD {
                 hide()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: origin)
+                    ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .external)
                 }
             } else {
                 NotchService.shared.perform {

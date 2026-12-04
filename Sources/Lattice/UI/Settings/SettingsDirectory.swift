@@ -8,57 +8,12 @@ struct SettingsDirectoryItem: Identifiable {
     let page: SettingsPage
     let title: String
     let icon: String
-    /// Labels of options living inside the page, so a search finds a page by
-    /// what it contains, in the user's language.
-    var keywords: [String] = []
-    /// Feature ownership for keyword rows on shared pages. `nil` means the
-    /// setting belongs to the page itself and remains searchable whenever the
-    /// page is visible.
-    var keywordFeatures: [AppFeature?] = []
-    /// Parallel to `keywords`: the Boolean preference a follow-up row is
-    /// shown under, so search only offers rows that are on screen.
-    var keywordRequirements: [String?] = []
-    /// Parallel to `keywords`: the section a keyword row lands on when it is
-    /// not its feature's usual destination, like input priority on Audio.
-    var keywordAnchors: [SettingsSectionAnchor?] = []
-    /// Search aliases that match the containing page, but do not produce separate child suggestion rows.
-    var aliases: [String] = []
     var id: SettingsPage { page }
 
-    /// `followupKeywords` are rows that only appear while the preference in
-    /// `shownWhen` is on, like the options under Enable Display Control.
-    init(page: SettingsPage, title: String, icon: String,
-         keywords: [String] = [],
-         aliases: [String] = [],
-         featureKeywords: [(feature: AppFeature, titles: [String])] = [],
-         followupKeywords: [(feature: AppFeature, shownWhen: String, titles: [String])] = [],
-         anchoredKeywords: [(feature: AppFeature, anchor: SettingsSectionAnchor, titles: [String])] = []) {
+    init(page: SettingsPage, title: String, icon: String) {
         self.page = page
         self.title = title
         self.icon = icon
-        self.keywords = keywords + featureKeywords.flatMap(\.titles) + followupKeywords.flatMap(\.titles)
-            + anchoredKeywords.flatMap(\.titles)
-        self.aliases = aliases
-        keywordFeatures = Array(repeating: nil, count: keywords.count)
-            + featureKeywords.flatMap { entry in
-                Array(repeating: Optional(entry.feature), count: entry.titles.count)
-            }
-            + followupKeywords.flatMap { entry in
-                Array(repeating: Optional(entry.feature), count: entry.titles.count)
-            }
-            + anchoredKeywords.flatMap { entry in
-                Array(repeating: Optional(entry.feature), count: entry.titles.count)
-            }
-        keywordRequirements = Array(repeating: nil, count: keywords.count + featureKeywords.flatMap(\.titles).count)
-            + followupKeywords.flatMap { entry in
-                Array(repeating: Optional(entry.shownWhen), count: entry.titles.count)
-            }
-            + Array(repeating: nil, count: anchoredKeywords.flatMap(\.titles).count)
-        let unanchored = self.keywords.count - anchoredKeywords.flatMap(\.titles).count
-        keywordAnchors = Array(repeating: nil, count: unanchored)
-            + anchoredKeywords.flatMap { entry in
-                Array(repeating: Optional(entry.anchor), count: entry.titles.count)
-            }
     }
 }
 
@@ -83,9 +38,10 @@ enum SettingsDirectory {
             s, language: language, superKeySource: superKeySource
         ).enumerated().compactMap { index, section -> SettingsSidebarSection? in
             let items = section.items.flatMap { pageItem -> [SettingsSidebarItem] in
+                let pageFeatures = FeatureVisibilitySupport.features(for: pageItem.page)
                 var rows = SettingsSidebarSupport.items(
                     page: pageItem.page, title: pageItem.title, icon: pageItem.icon,
-                    preferredFeatures: pageItem.keywordFeatures.compactMap { $0 },
+                    preferredFeatures: pageFeatures,
                     includePage: !toolOnlyPages.contains(pageItem.page),
                     isAvailable: isAvailable) { feature in
                         if feature == .clipboardHistory {
@@ -93,7 +49,7 @@ enum SettingsDirectory {
                         }
                         return feature.hubTitle(s, hub: hub, language: language)
                     }
-                if pageItem.page == .energy, pageItem.keywordFeatures.contains(where: { $0 == .brightness }),
+                if pageItem.page == .energy, pageFeatures.contains(.brightness),
                    AppFeature.extraBrightness.isHardwareSupported,
                    !rows.contains(where: { $0.id == .feature(.brightness) }) {
                     rows.removeAll { $0.id == .page(.energy) }
@@ -130,30 +86,93 @@ enum SettingsDirectory {
     }
 
     /// Destination-aware rows for focused Settings and Command Bar search.
+    /// Page rows come from the real Settings sections; searchable sub-items
+    /// and aliases come exclusively from `SettingsSearchCatalog`, generated at
+    /// build time from `.settingsSearchable(...)` annotations on the SwiftUI views.
     static func searchItems(_ s: Strings,
                             language: AppLanguage,
                             superKeySource: SuperKeySource = SuperKeyService.shared.source) -> [SettingsSearchItem] {
-        let pageItems = sections(s, language: language, superKeySource: superKeySource)
+        var result: [SettingsSearchItem] = sections(s, language: language, superKeySource: superKeySource)
             .flatMap(\.items).map { item in
-                SettingsSearchItem(id: .page(item.page),
-                                   destination: FeatureSettingsDestination(item.page),
-                                   title: item.title,
-                                   icon: item.icon,
-                                   keywords: item.keywords,
-                                   keywordFeatures: item.keywordFeatures,
-                                   keywordRequirements: item.keywordRequirements,
-                                   keywordAnchors: item.keywordAnchors,
-                                   aliases: item.aliases)
+                let allEntries = SettingsSearchCatalog.entries(for: item.page, strings: s, language: language)
+                let entries = item.page == .energy
+                    ? allEntries.filter { $0.feature != .keepAwake }
+                    : allEntries
+                return SettingsSearchItem(
+                    id: .page(item.page),
+                    destination: FeatureSettingsDestination(item.page),
+                    title: item.title,
+                    icon: item.icon,
+                    keywords: entries.map(\.title),
+                    keywordFeatures: entries.map(\.feature),
+                    keywordRequirements: entries.map(\.shownWhen),
+                    keywordConditions: entries.map(\.shownIf),
+                    keywordAnchors: entries.map(\.destination.sectionAnchor),
+                    keywordDestinations: entries.map { Optional($0.destination) },
+                    keywordAliases: entries.map(\.aliases),
+                    aliases: SettingsSearchCatalog.aliases(for: item.page, strings: s, language: language)
+                )
             }
-        let hub = FeatureStrings.hub(language)
-        let featureItems = SettingsSearchSupport.featureItems(language: language) { feature in
-            feature.hubTitle(s, hub: hub, language: language)
+        let keepAwakeEntries = SettingsSearchCatalog.entries(for: .energy, strings: s, language: language)
+            .filter { $0.feature == .keepAwake }
+        result.append(SettingsSearchItem(
+            id: .feature(.keepAwake),
+            destination: AppFeature.keepAwake.settingsDestination,
+            title: s.keepAwakeTitle,
+            icon: AppFeature.keepAwake.symbolName,
+            keywords: keepAwakeEntries.map(\.title),
+            keywordFeatures: keepAwakeEntries.map(\.feature),
+            keywordRequirements: keepAwakeEntries.map(\.shownWhen),
+            keywordConditions: keepAwakeEntries.map(\.shownIf),
+            keywordAnchors: keepAwakeEntries.map(\.destination.sectionAnchor),
+            keywordDestinations: keepAwakeEntries.map { Optional($0.destination) },
+            keywordAliases: keepAwakeEntries.map(\.aliases),
+            feature: .keepAwake,
+            aliases: []
+        ))
+        return result
+    }
+}
+
+extension SettingsSearchCondition {
+    static func evaluateLive(_ condition: SettingsSearchCondition) -> Bool {
+        switch condition {
+        case .keyboardLightSupported:
+            return BrightnessService.keyboardLightIsSupported
+        case .hasInternalBattery:
+            return PowerSampler.hasInternalBattery
+        case .captureEnabled:
+            return UserDefaults.standard.bool(forKey: DefaultsKey.screenshotEnabled)
+                || UserDefaults.standard.bool(forKey: DefaultsKey.screenRecorderEnabled)
+        case .captureSharingVisible:
+            let screenshotEnabled = UserDefaults.standard.bool(forKey: DefaultsKey.screenshotEnabled)
+            let recorderEnabled = UserDefaults.standard.bool(forKey: DefaultsKey.screenRecorderEnabled)
+            if screenshotEnabled || recorderEnabled {
+                return true
+            }
+            let countActiveLinks: @MainActor () -> Int = {
+                let now = Date()
+                return ScreenshotShareService.shared.records.filter { $0.expiresAt > now }.count
+                    + RecordingShareService.shared.records.filter { $0.expiresAt > now }.count
+            }
+            let activeLinks = Thread.isMainThread
+                ? MainActor.assumeIsolated(countActiveLinks)
+                : DispatchQueue.main.sync { MainActor.assumeIsolated(countActiveLinks) }
+            return isCaptureSharingVisible(
+                screenshotEnabled: screenshotEnabled,
+                recorderEnabled: recorderEnabled,
+                activeCreatedLinksCount: activeLinks
+            )
+        case .islandEnabled:
+            return UserDefaults.standard.bool(forKey: DefaultsKey.notchEnabled)
+                && FeatureRuntime.shared.isAvailable(.notch)
+        case .agentsEnabled:
+            return UserDefaults.standard.bool(forKey: DefaultsKey.notchAgentsEnabled)
+                && FeatureRuntime.shared.isAvailable(.notchAgents)
+        case .menuBarIconVisible:
+            return !UserDefaults.standard.bool(forKey: DefaultsKey.notchHidesMenuBarIcon)
+        case .menuBarReadingsAvailable:
+            return MenuBarMetric.anyReadingAvailable
         }
-        var items = SettingsSearchSupport.combinedItems(pageItems: pageItems,
-                                                        featureItems: featureItems)
-        if BrightnessService.keyboardLightIsSupported {
-            items.append(SettingsSearchSupport.keyboardBrightnessShortcutItem(language: language))
-        }
-        return items
     }
 }

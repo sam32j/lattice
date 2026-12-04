@@ -3,6 +3,26 @@
 
 import Foundation
 
+/// Runtime hardware or compound preference condition for conditional Settings sections.
+enum SettingsSearchCondition: Hashable {
+    case keyboardLightSupported
+    case hasInternalBattery
+    case captureEnabled
+    case captureSharingVisible
+    case islandEnabled
+    case agentsEnabled
+    case menuBarIconVisible
+    case menuBarReadingsAvailable
+
+    /// Shared visibility predicate for the Capture Sharing card so the view
+    /// and search catalog cannot drift apart.
+    static func isCaptureSharingVisible(screenshotEnabled: Bool,
+                                        recorderEnabled: Bool,
+                                        activeCreatedLinksCount: Int) -> Bool {
+        screenshotEnabled || recorderEnabled || activeCreatedLinksCount > 0
+    }
+}
+
 /// One destination-aware Settings search result. Its identity is structural,
 /// never derived from localized text or result ordering.
 struct SettingsSearchItem: Identifiable {
@@ -23,9 +43,18 @@ struct SettingsSearchItem: Identifiable {
     /// Parallel to `keywords`: the Boolean preference that must be on for
     /// the row to be on screen. `nil` rows are shown whenever the page is.
     var keywordRequirements: [String?] = []
+    /// Parallel to `keywords`: a runtime hardware or compound condition that
+    /// must hold for the section to be on screen.
+    var keywordConditions: [SettingsSearchCondition?] = []
     /// Parallel to `keywords`: a section that overrides the keyword
     /// feature's usual destination. `nil` keeps the feature's destination.
     var keywordAnchors: [SettingsSectionAnchor?] = []
+    /// Parallel to `keywords`: an explicit destination (including subpages
+    /// like Quick Status or Menu Bar) generated from view annotations.
+    var keywordDestinations: [FeatureSettingsDestination?] = []
+    /// Parallel to `keywords`: optional synonyms that match this specific
+    /// keyword row without appearing as separate rows.
+    var keywordAliases: [[String]] = []
     /// The hub feature this result represents, when it corresponds to exactly
     /// one `AppFeature` — including a dedicated page result such as Homebrew,
     /// whose `id` stays `.page(...)` for identity stability. `nil` for a
@@ -35,14 +64,43 @@ struct SettingsSearchItem: Identifiable {
     var aliases: [String] = []
 
     /// Whether the keyword at `index` names a row currently on screen.
-    func keywordIsShown(at index: Int, isSettingOn: (String) -> Bool) -> Bool {
-        guard keywordRequirements.indices.contains(index),
-              let requirement = keywordRequirements[index] else { return true }
-        return isSettingOn(requirement)
+    func keywordIsShown(at index: Int,
+                        isSettingOn: (String) -> Bool,
+                        isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> Bool {
+        if keywordRequirements.indices.contains(index),
+           let requirement = keywordRequirements[index],
+           !isSettingOn(requirement) {
+            return false
+        }
+        if keywordConditions.indices.contains(index),
+           let condition = keywordConditions[index],
+           !isConditionMet(condition) {
+            return false
+        }
+        return true
     }
 
-    func shownKeywords(isSettingOn: (String) -> Bool) -> [String] {
-        keywords.indices.filter { keywordIsShown(at: $0, isSettingOn: isSettingOn) }.map { keywords[$0] }
+    func shownKeywords(isSettingOn: (String) -> Bool,
+                       isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> [String] {
+        keywords.indices.filter {
+            keywordIsShown(at: $0, isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+        }.map { keywords[$0] }
+    }
+
+    func shownKeywordAliases(isSettingOn: (String) -> Bool,
+                             isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> [String] {
+        keywords.indices.filter {
+            keywordIsShown(at: $0, isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+        }.flatMap { index in
+            keywordAliases.indices.contains(index) ? keywordAliases[index] : []
+        }
+    }
+
+    func shownSearchTerms(isSettingOn: (String) -> Bool,
+                          isConditionMet: (SettingsSearchCondition) -> Bool = { _ in true }) -> [String] {
+        shownKeywords(isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+            + shownKeywordAliases(isSettingOn: isSettingOn, isConditionMet: isConditionMet)
+            + aliases
     }
 }
 
@@ -54,7 +112,7 @@ struct SettingsSearchSuggestion: Identifiable {
     enum ID: Hashable {
         case page(SettingsPage)
         case item(SettingsPage, SettingsSearchItem.ID)
-        case keyword(SettingsPage, Int)
+        case keyword(SettingsSearchItem.ID, Int)
     }
 
     let id: ID

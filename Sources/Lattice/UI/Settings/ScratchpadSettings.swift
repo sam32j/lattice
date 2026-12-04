@@ -92,6 +92,9 @@ struct ScratchpadSettings: View {
                 Text(FeatureStrings.scratchpad(l10n.language).pageTitle)
             }
             .settingsFormSectionAnchor(.scratchpad)
+            .settingsSearchable(FeatureStrings.scratchpad(l10n.language).pageTitle,
+                                anchor: .scratchpad, feature: .scratchpad,
+                                aliases: ["notes", "quick notes", "memo", "retention", "opacity"])
         }
         .formStyle(.grouped)
         .toggleStyle(.switch)

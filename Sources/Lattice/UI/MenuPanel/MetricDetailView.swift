@@ -121,7 +121,9 @@ struct MetricDetailView: View {
     private var detailStrings: SystemMonitorDetailStrings { SystemMonitorDetailStrings.localized(l10n.language) }
     private let presentation: Presentation
     private var fitsIsland: Bool { presentation == .island }
-    private var showsHeroTitle: Bool { SystemWidgetLayout.showsHeroTitle(kind) }
+    /// The Hub panel's title bar already names the metric, so only the
+    /// island repeats it above the reading.
+    private var showsHeroTitle: Bool { fitsIsland && SystemWidgetLayout.showsHeroTitle(kind) }
     private var isWidgetEnergy: Bool { SystemWidgetLayout.isEnergyMetric(kind) }
     private var isDesktopEnergy: Bool { isWidgetEnergy && !PowerSampler.hasInternalBattery }
     private var processKind: BreakdownKind? { isWidgetEnergy ? .cpuPower : kind.processKind }
@@ -280,6 +282,10 @@ struct MetricDetailView: View {
                         processCard
                     }
 
+                    if kind == .connectedDevices, !monitor.snapshot.connectedDevices.isEmpty {
+                        deviceCard(monitor.snapshot.connectedDevices)
+                    }
+
                     if kind == .network {
                         speedTestRowButton
                             .frame(height: SystemWidgetLayout.speedButtonHeight)
@@ -290,7 +296,7 @@ struct MetricDetailView: View {
             }
         }
         .padding(.horizontal, 4)
-        .padding(.top, SystemWidgetLayout.topInset)
+        .padding(.top, fitsIsland ? SystemWidgetLayout.topInset : 0)
         .padding(.bottom, fitsIsland ? 0 : 6)
         .onAppear {
             monitor.panelDidAppear()
@@ -709,7 +715,8 @@ struct MetricDetailView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
                 Spacer()
-                if processRows.count > 3 {
+                // Kept while expanded, so a list that shrinks can still fold.
+                if processRows.count > 3 || navigation.showMoreProcesses {
                     Button {
                         withAnimation(.easeInOut(duration: 0.22)) {
                             navigation.showMoreProcesses.toggle()
@@ -734,16 +741,24 @@ struct MetricDetailView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(l10n.s.breakdownMeasuring)
                 } else if processRows.isEmpty {
+                    // Centered in the same room the rows take, so the card
+                    // keeps its size when the last app goes quiet.
                     Text(emptyProcessText)
                         .font(.system(size: 11))
                         .foregroundStyle(Color(red: 0.44, green: 0.44, blue: 0.47))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
-                        .frame(height: SystemWidgetLayout.processRowHeight)
+                        .frame(height: CGFloat(navigation.displayedProcessCount) * SystemWidgetLayout.processRowHeight)
                 } else {
-                    ForEach(processRows.prefix(navigation.processDisplayLimit)) { row in
+                    let rows = Array(processRows.prefix(navigation.processDisplayLimit))
+                    ForEach(rows) { row in
                         ProcessUsageRow(row: row, value: processValue(row))
                             .frame(height: SystemWidgetLayout.processRowHeight)
+                    }
+                    // Fewer apps than rows: still placeholders hold the rest,
+                    // so the card never grows or shrinks with the list.
+                    ForEach(rows.count..<navigation.displayedProcessCount, id: \.self) { _ in
+                        ProcessRowSkeleton(pulses: false)
                     }
                 }
             }
@@ -759,7 +774,78 @@ struct MetricDetailView: View {
         )
     }
 
+    /// The connected devices, styled like the app lists: three rows, six
+    /// when expanded, and any beyond that scroll inside the card so a busy
+    /// dock never turns the page into a long list.
+    private func deviceCard(_ connected: [ConnectedUSBDevice]) -> some View {
+        // Devices with no product name say the least, so they come last.
+        let devices = connected.filter { !$0.name.isEmpty } + connected.filter(\.name.isEmpty)
+        let expanded = navigation.showMoreProcesses
+        let visibleRows = SystemWidgetLayout.deviceRowCount(total: devices.count, expanded: expanded)
+        let shown = expanded ? devices : Array(devices.prefix(visibleRows))
+        return VStack(alignment: .leading, spacing: SystemWidgetLayout.processSpacing) {
+            HStack {
+                Text("USB")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
+                Spacer()
+                if devices.count > 3 {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            navigation.showMoreProcesses.toggle()
+                            if fitsIsland { NotchService.shared.refreshPresentation() }
+                        }
+                    } label: {
+                        Text(expanded ? detailStrings.showLess : detailStrings.showMore)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(colorScheme == .dark ? Color.white : Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(height: SystemWidgetLayout.processHeaderHeight)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(shown) { device in
+                        HStack(spacing: 8) {
+                            Image(systemName: device.symbolName)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.secondary)
+                                .frame(width: 16, height: 16)
+                            Text(device.name.isEmpty ? detailStrings.deviceFallback : device.name)
+                                .font(.system(size: 12, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            Spacer(minLength: 8)
+                            if let vendor = device.vendorName {
+                                Text(vendor)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color(red: 0.54, green: 0.54, blue: 0.58))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(height: SystemWidgetLayout.processRowHeight)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.automatic)
+            .frame(height: CGFloat(visibleRows) * SystemWidgetLayout.processRowHeight)
+        }
+        .padding(SystemWidgetLayout.processInset)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
+        )
+    }
+
 private struct ProcessRowSkeleton: View {
+    /// Off for a placeholder that only holds a row's room, not a load.
+    var pulses = true
     @State private var pulse = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -777,7 +863,9 @@ private struct ProcessRowSkeleton: View {
                 .frame(width: 40, height: 11)
         }
         .frame(height: SystemWidgetLayout.processRowHeight)
+        .accessibilityHidden(!pulses)
         .onAppear {
+            guard pulses else { return }
             withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
                 pulse = true
             }
@@ -985,6 +1073,10 @@ private struct ProcessRowSkeleton: View {
         if !details.isEmpty {
             VStack(alignment: .leading, spacing: navigation.showMoreDetails ? SystemWidgetLayout.detailsSpacing : 0) {
                 Button {
+                    // The accordion reports its height on every frame; the
+                    // Hub panel follows those frames instead of starting its
+                    // own resize toward each one, which left it lagging.
+                    if !fitsIsland { LatticeHubService.shared.followContentDrivenResize(for: 0.3) }
                     withAnimation(.easeInOut(duration: 0.25)) {
                         navigation.showMoreDetails.toggle()
                         if fitsIsland { NotchService.shared.refreshPresentation() }
@@ -998,7 +1090,10 @@ private struct ProcessRowSkeleton: View {
                             .rotationEffect(.degrees(navigation.showMoreDetails ? 90 : 0))
                     }
                     .foregroundStyle(Color(red: 0.63, green: 0.63, blue: 0.66))
-                    .frame(height: SystemWidgetLayout.detailsButtonHeight)
+                    // The island's height math reserves a fixed row; the Hub
+                    // panel fits the text, so the page ends under it like the
+                    // other pages end under their last card.
+                    .frame(height: fitsIsland ? SystemWidgetLayout.detailsButtonHeight : nil)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1114,9 +1209,8 @@ private struct ProcessRowSkeleton: View {
                 (String(format: detailStrings.fanIndexFormat, index + 1), "\(Int(rpm.rounded())) RPM", nil, nil)
             }
         case .connectedDevices:
-            return snapshot.connectedDevices.prefix(3).map { device in
-                (device.name.isEmpty ? detailStrings.deviceFallback : device.name, device.vendorName ?? "USB", nil, nil)
-            }
+            // Listed in their own card below the count.
+            return []
         }
     }
 
@@ -1209,7 +1303,8 @@ private struct ProcessRowSkeleton: View {
             let strings = FeatureStrings.fanControl(l10n.language)
             return snapshot.fanSpeeds.isEmpty ? strings.menuBarTitle : String(format: strings.fanNameFormat, 1)
         case .connectedDevices:
-            return FeatureStrings.connectedDevices(l10n.language).formattedCount(snapshot.connectedDevices.count)
+            // The count is the number right above it, so this only says what it counts.
+            return detailStrings.connected
         }
     }
 

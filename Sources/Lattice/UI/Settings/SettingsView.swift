@@ -100,7 +100,8 @@ struct SettingsView: View {
                         strings: l10n.s, language: l10n.language,
                         superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
                         featureRevision: features.revision),
-                    isAvailable: { features.isAvailable($0) }))
+                    isAvailable: { features.isAvailable($0) },
+                    isConditionMet: SettingsSearchCondition.evaluateLive))
         }()
 
         NavigationSplitView(columnVisibility: .constant(.all)) {
@@ -279,8 +280,15 @@ struct SettingsView: View {
 
     func requestSearchItem(_ suggestion: SettingsSearchSuggestion) {
         let routed = SettingsSearchSupport.route(for: suggestion)
+        let highlightTitle: String? = {
+            if case .keyword = suggestion.id, routed.destination.sectionAnchor == nil {
+                return suggestion.title
+            }
+            return nil
+        }()
         router.request(routed.destination, targetFeature: routed.targetFeature,
-                       sidebarFeature: suggestion.item.feature)
+                       sidebarFeature: suggestion.item.feature,
+                       highlightTitle: highlightTitle)
     }
 
     /// Legacy destinations fall back to General. Disabling a feature keeps
