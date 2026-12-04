@@ -1802,6 +1802,8 @@ def main():
               .replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/Notch/NotchCalendarView.swift", "private struct NotchCountdownChoice:")
               .replace("private struct", "struct", 1)
+          + declaration("Sources/Lattice/UI/Notch/NotchCalendarView.swift", "private struct NotchCalendarMetaLabelStyle:")
+              .replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/Notch/NotchRail.swift", "struct NotchRail<")
           + declaration("Sources/Lattice/UI/PlainTextEditor.swift", "struct PlainTextEditor:")
               .replace("        private func moveLine(", "        func moveLine(", 1)
@@ -3073,8 +3075,9 @@ def main():
           + "}\n}\n")
     write("NotchDownloadFolderChoice.swift", "import Foundation\n\nextension NotchDownloadFolderChoiceContract {\n"
           + "final class Service {\nvar chooser: NSOpenPanel?\nvar chooserID = UUID()\nvar chooserInNotch = false\n"
-          + "var folderUnavailable = false\nvar syncs = 0\nvar stops = 0\n"
+          + "var folderUnavailable = false\nvar syncs = 0\nvar stops = 0\nvar resets = 0\n"
           + "func syncWithPreferences() { syncs += 1 }\n"
+          + "func resetListChoices() { resets += 1 }\n"
           + "func stop() { stops += 1; cancelFolderChoice() }\n"
           + declaration(downloads, "    func chooseFolder()")
           + declaration(downloads, "    private func folderPickerParent()")

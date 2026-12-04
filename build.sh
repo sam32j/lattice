@@ -408,6 +408,11 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchDownloadProgressObserver.swift
         Sources/Lattice/Core/NotchCalendarStrings.swift
         Sources/Lattice/Core/NotchNotificationStrings.swift
+        Sources/Lattice/Core/NotchCalendarPageStrings.swift
+        Sources/Lattice/Core/NotchDownloadsPageStrings.swift
+        Sources/Lattice/Core/NotchNotificationReaderStrings.swift
+        Sources/Lattice/Services/Notch/NotchPagingSwipe.swift
+        Sources/Lattice/UI/Notch/NotchDownloadRing.swift
         Sources/Lattice/Core/NotchGestureStrings.swift
         Sources/Lattice/Core/NotchAgentStrings.swift
         Sources/Lattice/Core/CodexAccountStrings.swift

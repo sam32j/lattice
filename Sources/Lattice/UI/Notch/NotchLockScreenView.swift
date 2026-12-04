@@ -409,7 +409,7 @@ struct NotchLockScreenActivities: View {
             // Progress without the file's name, which stays off the lock screen.
             let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction
             HStack(spacing: 7) {
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
+                NotchDownloadRing(fraction: fraction, size: 15, tint: .blue)
                 if let fraction {
                     Text(fraction, format: .percent.precision(.fractionLength(0)))
                 } else {

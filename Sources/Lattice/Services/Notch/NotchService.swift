@@ -35,20 +35,17 @@ struct NotchNotice: Equatable {
         return .event(event, title: title, detail: level == nil ? detail : nil)
     }
 
-    /// Each side as wide as what it shows, so neither ends in a band of
-    /// empty black: the island reaches further toward its wider side.
-    var preferredWings: NotchNoticeWings { preferredWings(wrapsMessage: false) }
-
     /// The sides this notice takes beside a camera, as its strip draws them.
     func wings(in geometry: NotchGeometry) -> NotchNoticeWings {
         if event == .track { return NotchMusicNoticeLayout.wings(title: title, artist: detail, geometry: geometry) }
-        return geometry.noticeWings(preferredWings(
-            wrapsMessage: NotchNotificationBannerLayout.messageLines(stripHeight: geometry.stripHeight) > 1))
+        return geometry.noticeWings(preferredWings)
     }
 
-    func preferredWings(wrapsMessage: Bool) -> NotchNoticeWings {
+    /// Each side as wide as what it shows, so neither ends in a band of
+    /// empty black: the island reaches further toward its wider side.
+    var preferredWings: NotchNoticeWings {
         if let notification {
-            let fitted = NotchNotificationBannerLayout.wings(for: notification, wrapsMessage: wrapsMessage)
+            let fitted = NotchNotificationBannerLayout.wings(for: notification)
             return NotchNoticeWings(leading: max(minimumWings.leading, fitted.leading),
                                     trailing: max(minimumWings.trailing, fitted.trailing))
         }
@@ -976,8 +973,7 @@ final class NotchService: ObservableObject {
                             : NotchTimerSupport.stripWingRange.upperBound
                     )
         case .downloads:
-            let name = NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name
-            return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing(for: name, in: geometry))
+            return geometry.compactDownloadGeometry(wing: NotchDownloadSupport.compactWing)
         case .agents: return geometry.compactAgentGeometry(wing: agentStripWing(in: geometry))
         case .watch: return geometry.compactWatchGeometry(wing: watchStripWing(in: geometry))
         case .calendar:
@@ -1156,7 +1152,7 @@ final class NotchService: ObservableObject {
         let utilityHeight = isHubPage ? hubUtilityContentHeight(for: launcher.activeUtility) : nil
         let controlsHeight: CGFloat? = isHubPage && launcher.activeUtility == nil ? launcher.notchControlsHeight : nil
         let optionsHeight: CGFloat = isEditing && (launcher.editingOptionsItem ?? launcher.editingPresentation.outgoingOptions) != nil ? launcher.editingPresentation.optionsHeight + 6 : 0
-        if selected == .camera {
+        if Self.inheritsHubSize(selected) {
             return hubRootSize(in: expandedGeometry)
         }
         return pageSize(in: expandedGeometry, module: selected,
@@ -1172,6 +1168,12 @@ final class NotchService: ObservableObject {
                         hubOptionsHeight: optionsHeight,
                         hubActiveUtilityHeight: utilityHeight,
                         hubWidgetsHeight: isHubPage && launcher.activeUtility == nil && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil)
+    }
+
+    /// Pages that open at the hub's own size, so the island keeps its shape
+    /// going into them and back.
+    static func inheritsHubSize(_ module: NotchModule) -> Bool {
+        [.camera, .calendar, .downloads, .notifications].contains(module)
     }
 
     func hubRootSize(in geometry: NotchGeometry) -> CGSize {
@@ -1200,8 +1202,8 @@ final class NotchService: ObservableObject {
     /// The open island as Settings previews a section: at rest, with no
     /// detail, app panel, capture or media editor in front of the page.
     func previewSize(for module: NotchModule) -> CGSize {
-        if module == .camera {
-            return hubRootSize(in: previewGeometry(for: .camera))
+        if Self.inheritsHubSize(module) {
+            return hubRootSize(in: previewGeometry(for: module))
         }
         return pageSize(in: previewGeometry(for: module), module: module, musicExtraHeight: 0,
                  fileMediaHeight: nil, toolCount: LatticeHubService.shared.visibleItems.count, capturePreviewHeight: nil,
@@ -1465,8 +1467,7 @@ final class NotchService: ObservableObject {
                                        downloadPercent: download?.fraction != nil, geometry: geometry, language: language,
                                        calendarLeadTime: NotchCalendarService.shared.countdownLeadTime)
         case .downloads:
-            return layout.downloadSurface(name: download?.name ?? FeatureStrings.notchFiles(language).downloadsTitle,
-                                          hasProgress: download?.fraction != nil, geometry: geometry, language: language)
+            return layout.downloadSurface(geometry: geometry)
         case .agents:
             let reading = NotchAgentSupport.stripReading(AgentUsageService.shared.snapshot, readout: NotchAgentSupport.readout(),
                                                          display: NotchAgentSupport.limitDisplay(),

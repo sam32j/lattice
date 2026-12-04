@@ -407,16 +407,32 @@ final class NotchNotificationReaderCore<Access: NotchNotificationAccess> {
         }
         guard usable, let content = NotchNotificationSupport.content(from: texts) else { return nil }
         guard content.app.isEmpty else { return content }
-        if let description = string(root, "AXAttributedDescription"),
-           let label = NotchNotificationSupport.applicationLabel(from: description, content: content),
-           let source = sourceApplicationName([label]), usable {
-            return NotchNotificationContent(app: source, title: content.title, subtitle: content.subtitle, body: content.body)
+        if let description = string(root, "AXAttributedDescription") {
+            if let label = NotchNotificationSupport.applicationLabel(from: description, content: content),
+               let source = sourceApplicationName([label]), usable {
+                return NotchNotificationContent(app: source, title: content.title, subtitle: content.subtitle,
+                                                body: content.body)
+            }
+            // Relayed from a nearby iPhone: the app may exist only there, so
+            // its name is kept as the banner gives it, and the service finds
+            // its icon among the iPhone's apps.
+            if let label = NotchNotificationSupport.relayedApplicationLabel(from: description, content: content),
+               usable {
+                return NotchNotificationContent(app: sourceApplicationName([label]) ?? label, title: content.title,
+                                                subtitle: content.subtitle, body: content.body, relayed: true)
+            }
         }
         let messageText = [content.title, content.subtitle, content.body]
         let sourceLabels = imageLabels.filter { label in
             !messageText.contains { $0.compare(label, options: .caseInsensitive) == .orderedSame }
         }
-        guard usable, let source = sourceApplicationName(sourceLabels) else { return usable ? content : nil }
+        // A website's notification names its site where an app's names its
+        // sender, and leaves out the browser delivering it: Safari's.
+        let source = sourceApplicationName(sourceLabels)
+            ?? (NotchNotificationSupport.isWebsiteLabel(content.subtitle)
+                || NotchNotificationSupport.isWebsiteLabel(content.title)
+                ? sourceApplicationName([NotchNotificationSupport.webNotificationSource]) : nil)
+        guard usable, let source else { return usable ? content : nil }
         return NotchNotificationContent(app: source, title: content.title, subtitle: content.subtitle, body: content.body)
     }
 

@@ -351,8 +351,10 @@ private struct NotchCapsuleCompanionMark: View {
         switch companion {
         case .downloads:
             HStack(spacing: CapsuleLayout.markSpacing) {
-                NotchCapsuleSymbol(name: "arrow.down.circle.fill")
-                if let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction {
+                let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction
+                NotchDownloadRing(fraction: fraction, size: CapsuleLayout.symbolWidth - 2)
+                    .frame(width: CapsuleLayout.symbolWidth)
+                if let fraction {
                     Text(fraction, format: NotchDownloadSupport.percentFormat(l10n.language))
                         .font(Font(CapsuleLayout.smallFont as CTFont)).lineLimit(1)
                         .frame(width: CapsuleLayout.downloadPercentWidth(l10n.language), alignment: .trailing)
@@ -438,7 +440,7 @@ struct NotchCapsuleAgentStrip: View {
     }
 }
 
-/// A download: its arrow and name, its progress and the percentage.
+/// A download: its file's icon, then the ring that fills as it arrives.
 struct NotchCapsuleDownloadStrip: View {
     @ObservedObject var service: NotchService
     let size: CGSize
@@ -453,23 +455,18 @@ struct NotchCapsuleDownloadStrip: View {
         NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
             HStack(spacing: CapsuleLayout.spacing) {
                 Button { service.openActivity(.downloads) } label: {
-                    NotchCapsuleSymbol(name: "arrow.down.circle.fill")
-                }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
-                    HStack(spacing: CapsuleLayout.spacing) {
-                        Text(name).font(Font(CapsuleLayout.detailFont as CTFont)).lineLimit(1).truncationMode(.middle)
-                        if let fraction = item?.fraction {
-                            NotchMeter(value: fraction, height: CapsuleLayout.meterHeight)
-                                .frame(width: CapsuleLayout.downloadMeterWidth)
-                                .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
-                            Text(fraction, format: NotchDownloadSupport.percentFormat(l10n.language))
-                                .font(Font(CapsuleLayout.smallFont as CTFont))
-                                .lineLimit(1)
-                                .frame(width: CapsuleLayout.downloadPercentWidth(l10n.language), alignment: .trailing)
+                    Group {
+                        if let item {
+                            NotchDownloadFileIcon(name: item.name, size: CapsuleLayout.symbolWidth + 2)
                         } else {
-                            ProgressView().controlSize(.mini).frame(width: CapsuleLayout.spinnerWidth)
+                            Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold))
                         }
                     }
+                    .frame(width: CapsuleLayout.symbolWidth)
+                }.buttonStyle(.plain)
+                Button { service.openDefault() } label: {
+                    NotchDownloadRing(fraction: item?.fraction, size: CapsuleLayout.symbolWidth - 2)
+                        .frame(width: CapsuleLayout.symbolWidth)
                 }.buttonStyle(.plain)
             }
         }

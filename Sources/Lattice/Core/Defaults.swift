@@ -732,6 +732,11 @@ enum DefaultsKey {
     static let notchQueueEnabled = "notchQueueEnabled"
     static let notchDownloadsEnabled = "notchDownloadsEnabled"
     static let notchDownloadsFolderBookmark = "notchDownloadsFolderBookmark"
+    // What the Downloads page was cleared through, and the digests of the files
+    // removed from its list one by one. Unregistered, so they stay out of
+    // backups: they describe one Mac's folder.
+    static let notchDownloadsClearedAt = "notchDownloadsClearedAt"
+    static let notchDownloadsHidden = "notchDownloadsHidden"
     // Screen Watcher: any part of any window watched live in the island or floating capsule.
     static let notchWatchEnabled = "notchWatchEnabled"
     static let notchWatchSound = "notchWatchSound"

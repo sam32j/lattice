@@ -134,19 +134,19 @@ enum NotchNotificationTests {
         inbox.dismiss(kept.id)
         suite.expect(inbox.items.map(\.id) == [expired.id, onScreen.id],
                "dismissing one mirror leaves the others in place")
-        inbox.clear()
-        suite.expect(inbox.items.isEmpty, "clear all empties live and expired mirrors together")
+        inbox.dismissAll()
+        suite.expect(inbox.items.isEmpty, "dismissing every mirror empties live and expired mirrors together")
         let next = item()
         suite.expect(inbox.update([kept, onScreen, next]).map(\.id) == [next.id] && inbox.items.map(\.id) == [next.id],
-               "the first pass after clearing mirrors a new notification without restoring the cleared ones")
+               "the first pass after dismissing them mirrors a new notification without restoring the dismissed ones")
         let later = item()
         suite.expect(inbox.update([onScreen, next, later]).map(\.id) == [later.id]
                && inbox.items.map(\.id) == [later.id, next.id],
-               "banners still on screen stay cleared while later notifications keep arriving")
-        inbox.clear()
-        inbox.clear()
+               "banners still on screen stay dismissed while later notifications keep arriving")
+        inbox.dismissAll()
+        inbox.dismissAll()
         suite.expect(inbox.items.isEmpty && inbox.update([]).isEmpty,
-               "clearing an empty inbox is harmless")
+               "dismissing from an empty inbox is harmless")
 
         let domain = "io.github.sam32j.lattice.tests.notch-notifications"
         let defaults = UserDefaults(suiteName: domain)!
@@ -226,5 +226,12 @@ enum NotchNotificationTests {
         expect(narrowSize.width == max(400, narrow.cameraWidth + 200) && narrowSize.width <= narrow.expandedWidth
                && narrow.screen.contains(narrow.frame(for: narrowSize)),
                "a wide camera keeps its clearance on either side of the card within a narrow display")
+    }
+}
+
+extension NotchNotificationInbox {
+    /// Every message dismissed in turn, as emptying Archived does.
+    mutating func dismissAll() {
+        for id in items.map(\.id) + pendingItems.map(\.id) { dismiss(id) }
     }
 }

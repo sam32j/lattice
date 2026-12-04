@@ -401,7 +401,8 @@ struct LatticeHubView: View {
     private var notificationSymbol: String {
         if dnd.isActive {
             return "moon.fill"
-        } else if !notifications.items.isEmpty {
+        } else if notifications.items.contains(where: { !notifications.readIDs.contains($0.id) }) {
+            // The dot stands for messages not yet read, not for any at all.
             return "bell.badge.fill"
         } else {
             return "bell"

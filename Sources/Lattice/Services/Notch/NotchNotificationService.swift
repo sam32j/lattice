@@ -9,8 +9,18 @@ import Combine
 /// Native banners are preserved; no notification databases or message stores are read.
 final class NotchNotificationService: ObservableObject {
     static let shared = NotchNotificationService()
-    @Published private var inbox = NotchNotificationInbox()
+    @Published private var inbox = NotchNotificationInbox() {
+        didSet {
+            // A message the inbox let go of has nothing left to be read.
+            guard !readIDs.isEmpty else { return }
+            let kept = readIDs.intersection(inbox.items.map(\.id))
+            if kept != readIDs { readIDs = kept }
+        }
+    }
     var items: [NotchSystemNotification] { inbox.items }
+    /// Messages read on the Notifications page. They move to its archive
+    /// the next time it opens. Kept for this session only, like the inbox.
+    @Published private(set) var readIDs = Set<UUID>()
     @Published private(set) var monitoring = false
     @Published private(set) var openingID: UUID?
     let received = PassthroughSubject<NotchSystemNotification, Never>()
@@ -168,11 +178,19 @@ final class NotchNotificationService: ObservableObject {
         let sources = Dictionary(uniqueKeysWithValues: Set(live.map { $0.content.app }).map {
             ($0, NotchNotificationSources.source(for: [$0])?.bundleIdentifier)
         })
+        let relayed = Set(live.filter(\.content.relayed).map(\.content.app))
         for (name, identifier) in sources {
-            guard let identifier else { appIcons[name] = nil; continue }
+            guard let identifier else {
+                appIcons[name] = relayed.contains(name) ? appIcons[name] ?? relayedIcon(name) : nil
+                continue
+            }
             if appIcons[name] == nil {
+                // A closed app, or one outside the usual folders, still shows
+                // its own icon rather than a bell.
                 appIcons[name] = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first?.icon
-                    ?? InstalledApps.url(for: identifier).map { NSWorkspace.shared.icon(forFile: $0.path) }
+                    ?? (InstalledApps.url(for: identifier)
+                        ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier))
+                        .map { NSWorkspace.shared.icon(forFile: $0.path) }
             }
         }
         for item in live {
@@ -218,6 +236,25 @@ final class NotchNotificationService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
+    /// An app on a nearby iPhone draws its icon from its placeholder in the
+    /// app catalogue. Until the catalogue is read the bell stands in; once
+    /// it is, the icons already on show are filled in.
+    private func relayedIcon(_ name: String) -> NSImage? {
+        let app = NotchRemoteApps.app(named: name) { [weak self] in self?.fillRelayedIcons() }
+        return app.map { NSWorkspace.shared.icon(forFile: $0.path) }
+    }
+
+    private func fillRelayedIcons() {
+        let names = Set((items + inbox.pendingItems).filter(\.content.relayed).map(\.content.app))
+        var changed = false
+        for name in names where appIcons[name] == nil {
+            guard let app = NotchRemoteApps.app(named: name, read: {}) else { continue }
+            appIcons[name] = NSWorkspace.shared.icon(forFile: app.path)
+            changed = true
+        }
+        if changed { objectWillChange.send() }
+    }
+
     private func trimIcons() {
         let retained = items + inbox.pendingItems
         let sources = Set(retained.map { $0.content.app })
@@ -226,19 +263,35 @@ final class NotchNotificationService: ObservableObject {
         sourceApplications = sourceApplications.filter { ids.contains($0.key) }
     }
 
+    func markRead(_ id: UUID) {
+        guard items.contains(where: { $0.id == id }) else { return }
+        readIDs.insert(id)
+    }
+
+    func markUnread(_ id: UUID) {
+        readIDs.remove(id)
+    }
+
+    func markAllRead() {
+        readIDs.formUnion(items.map(\.id))
+    }
+
+    /// Empties Archived only: the messages still unread stay in the inbox,
+    /// and Notification Center keeps its own. An opening in flight still
+    /// needs its message, so it waits for it.
+    func clearArchived() {
+        guard openingID == nil, !readIDs.isEmpty else { return }
+        let archived = readIDs
+        for id in archived { inbox.dismiss(id) }
+        if let unavailable = unavailableID, archived.contains(unavailable) { unavailableID = nil }
+        trimIcons()
+    }
+
     func dismiss(_ id: UUID) {
         inbox.dismiss(id)
         trimIcons()
     }
 
-    /// Empties the island's inbox only; Notification Center keeps its own.
-    /// An opening in flight still needs its message, so it waits for it.
-    func clearAll() {
-        guard openingID == nil else { return }
-        inbox.clear()
-        unavailableID = nil
-        trimIcons()
-    }
 
     /// The island shows this banner, so its original can leave the screen.
     func hideNative(_ id: UUID) {
@@ -297,7 +350,15 @@ final class NotchNotificationService: ObservableObject {
     }
 
     func canOpen(_ item: NotchSystemNotification) -> Bool {
-        item.canOpen || sourceApplications[item.id] != nil
+        item.canOpen || sourceApplications[item.id] != nil || (item.content.relayed && Self.mirroringURL != nil)
+    }
+
+    /// iPhone Mirroring, where a banner relayed from the iPhone opens. Only
+    /// the iPhone set up for Mirroring relays its notifications to this Mac,
+    /// so every relayed banner comes from the iPhone it shows.
+    private static let mirroringIdentifier = "com.apple.ScreenContinuity"
+    private static var mirroringURL: URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: mirroringIdentifier)
     }
 
     func open(_ id: UUID, completion: @escaping (NotchNotificationReader.ActionResult) -> Void) {
@@ -310,7 +371,12 @@ final class NotchNotificationService: ObservableObject {
             let result = reader.open(id)
             DispatchQueue.main.async {
                 guard let self, self.generation == requested else { completion(.unavailable); return }
-                if result == .unavailable, let identifier = self.sourceApplications[id],
+                let relayed = self.items.first(where: { $0.id == id })?.content.relayed == true
+                // Pressed in Notification Center, a relayed banner opens its
+                // app in iPhone Mirroring; once it has gone from there,
+                // Mirroring itself opens.
+                let fallback = relayed ? Self.mirroringIdentifier : self.sourceApplications[id]
+                if result == .unavailable, let identifier = fallback,
                    let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier),
                    Bundle(url: url)?.bundleIdentifier == identifier {
                     NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] app, _ in

@@ -26,6 +26,8 @@ struct NotchCalendarEvent: Equatable, Identifiable, Sendable {
     /// How a countdown chosen from the event's menu remembers it; see
     /// `NotchCalendarSupport.countdownKey`.
     var countdownKey = ""
+    /// The video call the event's card joins; see `NotchCalendarSupport.meetingURL`.
+    var meetingURL: URL? = nil
 }
 
 /// What the closed island counts down to: an event's start or, while the
@@ -359,6 +361,66 @@ enum NotchCalendarSupport {
             path += formatter.string(from: event.start) + "/"
         }
         return URL(string: path + identifier + "?method=show&options=more")
+    }
+
+    /// Services whose links join a call. Only a secure link to one of them
+    /// becomes the card's Join button, so no other link in an invitation
+    /// opens from the island.
+    static let meetingHosts = ["zoom.us", "zoom.com", "zoomgov.com", "meet.google.com", "teams.microsoft.com",
+                               "teams.live.com", "webex.com", "whereby.com", "meet.jit.si", "facetime.apple.com",
+                               "chime.aws", "meet.goto.com", "gotomeeting.com", "around.co", "bluejeans.com"]
+    /// An invitation's notes can be long; links to a call sit near the top.
+    static let meetingScanLimit = 16_384
+
+    static func isMeetingURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
+              url.path.count > 1 else { return false }
+        return meetingHosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    /// The call an event joins: its own link first, then the first call link
+    /// in its location and then in its notes.
+    static func meetingURL(url: URL?, location: String, notes: String?) -> URL? {
+        if let url, isMeetingURL(url) { return url }
+        for text in [location, notes ?? ""] where !text.isEmpty {
+            let scanned = String(text.prefix(meetingScanLimit))
+            let range = NSRange(scanned.startIndex..., in: scanned)
+            let found = linkDetector?.matches(in: scanned, range: range).lazy
+                .compactMap(\.url).first(where: isMeetingURL)
+            if let found { return found }
+        }
+        return nil
+    }
+
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+    /// A call's link as the card reads it: where it goes, without the scheme,
+    /// a leading www or the query that carries its passcode.
+    static func meetingLabel(_ url: URL) -> String {
+        var host = url.host ?? ""
+        if host.lowercased().hasPrefix("www.") { host.removeFirst(4) }
+        let path = url.path == "/" ? "" : url.path
+        return host + path
+    }
+
+    /// Whether a location only repeats the call's link, so the card names the
+    /// call instead of a place.
+    static func locationIsMeeting(_ location: String, meeting: URL?) -> Bool {
+        guard let meeting else { return false }
+        let trimmed = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.contains(meeting.absoluteString)
+            || URL(string: trimmed).map(isMeetingURL) == true
+    }
+
+    /// The page's arrow keys: left and right a day, up and down a week.
+    static func keyStep(keyCode: UInt16) -> Int? {
+        switch keyCode {
+        case 123: return -1
+        case 124: return 1
+        case 125: return 7
+        case 126: return -7
+        default: return nil
+        }
     }
 
     static func nextRefresh(_ events: [NotchCalendarEvent], now: Date,

@@ -3,8 +3,10 @@
 
 import AppKit
 import CoreGraphics
+import CryptoKit
 import Darwin
 import Foundation
+import UniformTypeIdentifiers
 
 struct NotchDownloadItem: Identifiable, Equatable {
     let id: String
@@ -15,6 +17,87 @@ struct NotchDownloadItem: Identifiable, Equatable {
     let completed: Bool
     var active = true
     var date: Date = .distantPast
+    /// The size the browser announced, when it did.
+    var totalBytes: Int64? = nil
+    /// The browser itself reports the transfer paused.
+    var paused = false
+}
+
+/// What a row of the Downloads page says about its file.
+enum NotchDownloadRowState: Equatable {
+    /// Bytes are arriving.
+    case downloading
+    /// The browser reports it paused.
+    case paused
+    /// A partial file that stopped growing a little while ago. The folder
+    /// cannot tell a pause from a stall, so the row only says what it sees.
+    case stalled
+    /// A partial file left alone long enough to be abandoned.
+    case stale
+    case saved
+
+    var inProgress: Bool { self == .downloading || self == .paused || self == .stalled }
+}
+
+/// Bytes a second for each transfer, smoothed so the reading holds still
+/// between ticks, and forgotten once a transfer stops moving.
+struct NotchDownloadRateMeter {
+    private struct Sample {
+        var bytes: Int64
+        var time: TimeInterval
+        var changed: TimeInterval
+    }
+
+    private var samples: [String: Sample] = [:]
+    private(set) var rates: [String: Double] = [:]
+    /// Closer readings than this are noise from one write to the next.
+    static let minimumInterval: TimeInterval = 0.5
+    /// A transfer silent this long has no speed to show.
+    static let silence: TimeInterval = 3
+    /// The share each new reading takes from the smoothed one.
+    static let smoothing = 0.4
+
+    /// Returns whether any rate changed.
+    @discardableResult
+    mutating func record(_ items: [NotchDownloadItem], at time: TimeInterval) -> Bool {
+        let before = rates
+        var seen = Set<String>()
+        for item in items where !item.completed && item.active {
+            guard let bytes = item.receivedBytes else { continue }
+            seen.insert(item.id)
+            guard var sample = samples[item.id] else {
+                samples[item.id] = Sample(bytes: bytes, time: time, changed: time)
+                continue
+            }
+            if bytes < sample.bytes {
+                // Restarted from the beginning: measure anew.
+                samples[item.id] = Sample(bytes: bytes, time: time, changed: time)
+                rates[item.id] = nil
+                continue
+            }
+            let interval = time - sample.time
+            guard interval >= Self.minimumInterval else { continue }
+            let instant = Double(bytes - sample.bytes) / interval
+            if bytes > sample.bytes { sample.changed = time }
+            rates[item.id] = rates[item.id].map { $0 * (1 - Self.smoothing) + instant * Self.smoothing } ?? instant
+            sample.bytes = bytes
+            sample.time = time
+            samples[item.id] = sample
+        }
+        samples = samples.filter { seen.contains($0.key) }
+        rates = rates.filter { seen.contains($0.key) }
+        prune(at: time)
+        return rates != before
+    }
+
+    /// Returns whether a silent transfer lost its speed.
+    @discardableResult
+    mutating func prune(at time: TimeInterval) -> Bool {
+        let silent = samples.filter { time - $0.value.changed >= Self.silence }.keys
+        let dropped = silent.filter { rates[$0] != nil }
+        for id in dropped { rates[id] = nil }
+        return !dropped.isEmpty
+    }
 }
 
 struct NotchPartialDownload: Equatable {
@@ -101,7 +184,10 @@ struct NotchDownloadPublication {
             fraction: completed ? 1 : progress.isFinished ? nil : NotchDownloadSupport.fraction(
                 completed: progress.completedUnitCount, total: progress.totalUnitCount,
                 reportedFraction: progress.fractionCompleted, indeterminate: progress.isIndeterminate),
-            completed: completed, active: !progress.isFinished && !progress.isPaused, date: date)
+            completed: completed, active: !progress.isFinished && !progress.isPaused, date: date,
+            totalBytes: progress.isFile && !progress.isIndeterminate && progress.totalUnitCount > 0
+                ? progress.totalUnitCount : nil,
+            paused: !progress.isFinished && progress.isPaused)
     }
 }
 
@@ -178,64 +264,166 @@ enum NotchDownloadSupport {
         }
     }
 
+    /// A partial file untouched this long has been left behind.
+    static let staleInterval: TimeInterval = 60 * 60
+    /// Files taken off the list one by one, remembered by digest.
+    static let maximumHiddenFiles = 500
+
+    static func rowState(_ item: NotchDownloadItem, now: Date) -> NotchDownloadRowState {
+        if item.completed { return .saved }
+        if item.active { return .downloading }
+        if item.paused { return .paused }
+        return now.timeIntervalSince(item.date) >= staleInterval ? .stale : .stalled
+    }
+
+    /// How a file is remembered as taken off the list: a digest of its path,
+    /// so no file name is written to the preferences.
+    static func hiddenKey(_ item: NotchDownloadItem) -> String {
+        SHA256.hash(data: Data(item.url.standardizedFileURL.path.utf8))
+            .prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Transfers under way always show. A finished or abandoned file leaves
+    /// the list once it is cleared through or taken off on its own.
+    static func visibleItems(_ items: [NotchDownloadItem], clearedThrough: Date?, hidden: Set<String>,
+                             now: Date) -> [NotchDownloadItem] {
+        items.filter { item in
+            if rowState(item, now: now).inProgress { return true }
+            if let clearedThrough, item.date <= clearedThrough { return false }
+            return hidden.isEmpty || !hidden.contains(hiddenKey(item))
+        }
+    }
+
+    /// Seconds until a transfer of known size finishes at its current speed.
+    static func timeLeft(_ item: NotchDownloadItem, rate: Double?) -> TimeInterval? {
+        guard let rate, rate > 0, let total = item.totalBytes, let received = item.receivedBytes,
+              total > received else { return nil }
+        return Double(total - received) / rate
+    }
+
+    /// A short duration in the language's own units: "18 s", "4 min", "2 h".
+    static func durationText(_ seconds: TimeInterval, locale: Locale) -> String {
+        let seconds = max(1, seconds.rounded(.up))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = seconds < 60 ? [.seconds]
+            : seconds < 3600 ? [.minutes] : [.hours]
+        return Duration.seconds(seconds).formatted(.units(allowed: units, width: .abbreviated,
+            maximumUnitCount: 1, fractionalPart: .hide(rounded: .up)).locale(locale))
+    }
+
+    static func byteText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+    }
+
+    static func rateText(_ rate: Double) -> String {
+        byteText(Int64(rate.rounded())) + "/s"
+    }
+
+    /// What kind of file a row's tile stands for, by its extension.
+    enum FileKind: Equatable { case installer, archive, document, code, image, media, other }
+
+    static func fileKind(_ name: String) -> FileKind {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "dmg", "pkg", "mpkg", "iso", "app", "exe", "msi": return .installer
+        case "zip", "rar", "7z", "tar", "gz", "tgz", "xz", "bz2", "zst": return .archive
+        case "pdf", "doc", "docx", "pages", "key", "ppt", "pptx", "xls", "xlsx", "numbers", "rtf", "epub":
+            return .document
+        case "patch", "diff", "json", "swift", "js", "ts", "py", "sh", "html", "css", "xml", "yml", "yaml",
+             "csv", "md", "txt", "log": return .code
+        case "png", "jpg", "jpeg", "gif", "heic", "webp", "svg", "tiff", "bmp", "psd", "sketch", "fig":
+            return .image
+        case "mp3", "m4a", "wav", "aiff", "flac", "mp4", "mov", "m4v", "mkv", "webm", "avi": return .media
+        default: return .other
+        }
+    }
+
+    /// The extension the tile shows: at most four letters, or none.
+    static func tileLabel(_ name: String) -> String {
+        let ext = (name as NSString).pathExtension
+        guard !ext.isEmpty, ext.count <= 4 else { return "" }
+        return ext.uppercased()
+    }
+
+    /// The name split so its end, the extension and a little before it, stays
+    /// in view while the middle gives way.
+    static func nameParts(_ name: String) -> (head: String, tail: String) {
+        let ext = (name as NSString).pathExtension
+        guard !ext.isEmpty, ext.count <= 8 else { return (name, "") }
+        let keep = min(ext.count + 1 + 3, name.count / 2)
+        guard keep > ext.count else { return (name, "") }
+        return (String(name.dropLast(keep)), String(name.suffix(keep)))
+    }
+
+    /// The line under a row's name: sizes, speed and time left for a
+    /// transfer, size and when for a saved file.
+    static func statLine(_ item: NotchDownloadItem, state: NotchDownloadRowState, rate: Double?, now: Date,
+                         text: NotchDownloadsPageStrings, locale: Locale) -> String {
+        let received = item.receivedBytes.map(byteText)
+        let amount: String? = {
+            guard let received else { return nil }
+            guard let total = item.totalBytes else { return received }
+            return String(format: text.sizeOfTotalFormat, locale: locale, received, byteText(total))
+        }()
+        var parts: [String] = []
+        switch state {
+        case .downloading:
+            parts = [amount].compactMap { $0 }
+            if let rate, rate > 0 { parts.append(rateText(rate)) }
+            if let left = timeLeft(item, rate: rate) {
+                parts.append(String(format: text.timeLeftFormat, locale: locale, durationText(left, locale: locale)))
+            }
+        case .paused, .stalled:
+            parts = [state == .paused ? text.paused : text.notGrowing] + [amount].compactMap { $0 }
+        case .stale:
+            parts = [text.incomplete] + [received].compactMap { $0 }
+                + [String(format: text.noActivityFormat, locale: locale,
+                          durationText(now.timeIntervalSince(item.date), locale: locale))]
+        case .saved:
+            parts = [received].compactMap { $0 } + [savedText(item.date, now: now, text: text, locale: locale)]
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    static func savedText(_ date: Date, now: Date, text: NotchDownloadsPageStrings, locale: Locale) -> String {
+        guard now.timeIntervalSince(date) >= 60 else { return text.savedJustNow }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.unitsStyle = .short
+        formatter.formattingContext = .middleOfSentence
+        return String(format: text.savedFormat, locale: locale, formatter.localizedString(for: date, relativeTo: now))
+    }
+
+    /// Beside In progress: how many files arrive and how many wait. Each
+    /// row reads its own speed.
+    static func summary(_ items: [NotchDownloadItem], now: Date,
+                        text: NotchDownloadsPageStrings, language: AppLanguage) -> String {
+        let states = items.map { rowState($0, now: now) }
+        let moving = states.filter { $0 == .downloading }.count
+        let waiting = states.filter { $0 == .paused || $0 == .stalled }.count
+        var parts: [String] = []
+        if moving > 0 { parts.append(text.downloading(moving, language)) }
+        if waiting > 0 { parts.append(text.pausedCount(waiting, language)) }
+        return parts.joined(separator: " · ")
+    }
+
     static let maximumObservedFiles = 32
     /// Folder entries the page lists, newest first.
     static let maximumListedFiles = 200
-    static let percentSize: CGFloat = 10
-    static let compactNameWingThreshold: CGFloat = 94
-    private static let compactNameMinimumWing: CGFloat = 64
-    private static let compactNameMaximumWing: CGFloat = 160
-    /// Progress rounds up to a full hundred near the end, and four of the
-    /// languages part the number from its sign, so the narrowest wing cannot
-    /// hold the widest reading at full size. It shrinks rather than wrap or
-    /// lose a digit.
-    static let percentMinimumScale: CGFloat = 0.75
+    /// Each wing beside the camera: the file's icon on one side, the ring
+    /// on the other, both small and the same width.
+    static let compactWing: CGFloat = 48
 
     static func percentFormat(_ language: AppLanguage) -> FloatingPointFormatStyle<Double>.Percent {
         .percent.precision(.fractionLength(0)).locale(Locale(identifier: language.rawValue))
     }
 
-    /// Digits carry no descenders, so their ink is about the cap height.
-    static func percentInset(in geometry: NotchGeometry) -> CGFloat {
-        geometry.compactActivityEdgeInset(boxHeight: percentSize * 0.72, radius: 0)
-    }
-
-    /// Restore the file name only when menus leave a readable wing. Otherwise
-    /// the arrow and percent keep their short strip beside the camera.
-    static func compactWing(for name: String?, in geometry: NotchGeometry) -> CGFloat {
-        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
-              let room = geometry.compactSideRoom, room.isFinite,
-              room >= compactNameWingThreshold else { return 56 }
-        let provisional = geometry.compactDownloadGeometry(wing: compactNameWingThreshold)
-        let icon = min(17, provisional.compactActivityContentHeight - NotchLayout.compactEdgeGap * 2)
-        let inset = provisional.compactActivityEdgeInset(boxHeight: icon, radius: icon / 2)
-        return min(compactNameMaximumWing,
-                   max(compactNameMinimumWing, (inset + compactNameContentWidth(name, icon: icon) + 4).rounded(.up)))
-    }
-
-    /// The island asks for its geometry on every layout and progress tick, so
-    /// the one name on show is measured once rather than each time.
-    private static var measuredCompactName: (name: String, icon: CGFloat, width: CGFloat)?
-
-    private static func compactNameContentWidth(_ name: String, icon: CGFloat) -> CGFloat {
-        if let measured = measuredCompactName, measured.name == name, measured.icon == icon {
-            return measured.width
-        }
-        // The symbol draws wider than its point size; measuring the size alone
-        // left every name a few points short and cut it in the middle.
-        let symbol = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: icon, weight: .regular))?
-            .size.width ?? icon + 3
-        let title = (name as NSString).size(withAttributes: [
-            .font: NSFont.systemFont(ofSize: 11, weight: .medium)
-        ]).width.rounded(.up)
-        let width = max(icon, symbol) + 6 + title
-        measuredCompactName = (name, icon, width)
-        return width
-    }
-
-    static func showsCompactName(in geometry: NotchGeometry) -> Bool {
-        geometry.compactActivityWingWidth >= compactNameMinimumWing
+    /// The kind of file a download will be, read from its name once the
+    /// browser's partial extension (.download, .crdownload, .part) is off.
+    static func fileType(for name: String) -> UTType {
+        var base = name as NSString
+        if isPartialExtension(base.pathExtension) { base = base.deletingPathExtension as NSString }
+        let ext = base.pathExtension
+        guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return .data }
+        return type
     }
 
     struct FileSnapshot: Equatable {
@@ -260,9 +448,15 @@ enum NotchDownloadSupport {
         return min(1, max(0, reportedFraction))
     }
 
+    /// A browser's file in progress: Chrome's .crdownload, Safari's
+    /// .download, Opera's .opdownload, Yab's .yabdownload, Firefox's .part.
+    static func isPartialExtension(_ ext: String) -> Bool {
+        let ext = ext.lowercased()
+        return ext.hasSuffix("download") || ["part", "partial", "filepart"].contains(ext)
+    }
+
     static func expectedURL(for partialURL: URL) -> URL? {
-        guard partialURL.isFileURL,
-              ["crdownload", "download", "part"].contains(partialURL.pathExtension.lowercased()) else { return nil }
+        guard partialURL.isFileURL, isPartialExtension(partialURL.pathExtension) else { return nil }
         let output = partialURL.deletingPathExtension()
         return output.lastPathComponent.isEmpty ? nil : output
     }
