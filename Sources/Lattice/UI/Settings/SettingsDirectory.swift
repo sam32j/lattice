@@ -166,6 +166,9 @@ extension SettingsSearchCondition {
         case .islandEnabled:
             return UserDefaults.standard.bool(forKey: DefaultsKey.notchEnabled)
                 && FeatureRuntime.shared.isAvailable(.notch)
+        case .agentsEnabled:
+            return UserDefaults.standard.bool(forKey: DefaultsKey.notchAgentsEnabled)
+                && FeatureRuntime.shared.isAvailable(.notchAgents)
         case .menuBarIconVisible:
             return !UserDefaults.standard.bool(forKey: DefaultsKey.notchHidesMenuBarIcon)
         case .menuBarReadingsAvailable:

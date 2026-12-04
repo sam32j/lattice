@@ -121,7 +121,7 @@ enum SettingsSearchCatalog {
             ]
         case .notch:
             return [
-                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).liveTitle, destination: FeatureSettingsDestination(.notchAgentsLiveActivity, sectionAnchor: .agentsLiveActivity), feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled, shownIf: nil, aliases: [FeatureStrings.notchAgents(language).readout, FeatureStrings.notchAgents(language).limitFocus, "live activity", "agents"]),
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).liveTitle, destination: FeatureSettingsDestination(.notchAgentsLiveActivity, sectionAnchor: .agentsLiveActivity), feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled, shownIf: .agentsEnabled, aliases: [FeatureStrings.notchAgents(language).readout, FeatureStrings.notchAgents(language).limitFocus, "live activity", "agents"]),
                 SettingsSearchEntry(title: FeatureStrings.notchAgents(language).title, destination: FeatureSettingsDestination(.notchWidget(.agents)), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchActivities(language).timer, destination: FeatureSettingsDestination(.notchWidget(.timer)), feature: .notchTimer, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchCalendar(language).title, destination: FeatureSettingsDestination(.notchWidget(.calendar)), feature: .notchCalendar, shownWhen: nil, shownIf: nil, aliases: []),

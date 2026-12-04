@@ -615,6 +615,7 @@ struct NotchAgentsLiveActivityControls: View {
         .settingsSearchable(FeatureStrings.notchAgents(l10n.language).liveTitle,
                             page: .notchAgentsLiveActivity, anchor: .agentsLiveActivity,
                             feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled,
+                            shownIf: .agentsEnabled,
                             aliases: [FeatureStrings.notchAgents(l10n.language).readout, FeatureStrings.notchAgents(l10n.language).limitFocus, "live activity", "agents"])
         .settingsExpansionAnimation(value: liveActivity)
         .onChange(of: [String(liveActivity), readout, limitFocus]) { _, _ in

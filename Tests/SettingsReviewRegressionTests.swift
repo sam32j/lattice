@@ -295,5 +295,19 @@ enum SettingsReviewRegressionTests {
         suite.expect(snippetSoundGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .snippetsGeneral }
                      && !snippetSoundGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .snippetsLibrary },
                      "searching 'expansion sound' routes to .snippetsGeneral, not .snippetsLibrary")
+
+        // Agents Live Activity requires both notchAgentsEnabled and .agentsEnabled availability
+        let liveVisible = SettingsSearchSupport.groupedMatchingItems(
+            query: "live activity", items: searchItems, isAvailable: { _ in true },
+            isSettingOn: { $0 == DefaultsKey.notchAgentsEnabled },
+            isConditionMet: { $0 == .agentsEnabled })
+        let liveUnavailable = SettingsSearchSupport.groupedMatchingItems(
+            query: "live activity", items: searchItems, isAvailable: { $0 != .notchAgents },
+            isSettingOn: { $0 == DefaultsKey.notchAgentsEnabled },
+            isConditionMet: { $0 != .agentsEnabled })
+        suite.expect(liveVisible.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .agentsLiveActivity },
+                     "searching 'live activity' includes .agentsLiveActivity when Agents is enabled and available")
+        suite.expect(!liveUnavailable.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .agentsLiveActivity },
+                     "searching 'live activity' omits .agentsLiveActivity when .notchAgents is unavailable even if notchAgentsEnabled is true")
     }
 }
