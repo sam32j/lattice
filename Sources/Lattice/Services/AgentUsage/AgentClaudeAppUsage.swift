@@ -21,11 +21,6 @@ enum AgentClaudeAppUsage {
         home.appending(path: "Library/Application Support/Claude/plan-usage-history.json", directoryHint: .notDirectory)
     }
 
-    /// When the app last saved its limits, straight from the file.
-    static func lastCheck(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Date? {
-        (try? Data(contentsOf: historyURL(home: home))).flatMap(samples)?.last?.date
-    }
-
     struct Sample: Equatable {
         let date: Date
         let organization: String?

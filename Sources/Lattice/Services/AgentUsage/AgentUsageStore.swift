@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import CoreGraphics
 import CoreServices
 import Darwin
 import Foundation
@@ -424,6 +425,30 @@ final class AgentUsageStore {
         limits[provider] = nil
     }
 
+    /// Backfills `project` onto records and turns already stored for `file`
+    /// that were read before the provider's summary database recorded the project.
+    @discardableResult
+    func setProject(_ project: String, forFile file: String) -> Bool {
+        guard !project.isEmpty else { return false }
+        var updated = false
+        for position in records.indices where records[position].project.isEmpty && sources[position].contains(file) {
+            records[position].project = project
+            updated = true
+        }
+        if var turn = turns[file], turn.project.isEmpty {
+            turn.project = project
+            turns[file] = turn
+            updated = true
+        }
+        if var turn = waiting[file], turn.project.isEmpty {
+            turn.project = project
+            waiting[file] = turn
+            updated = true
+        }
+        if updated { summary.invalidate() }
+        return updated
+    }
+
     /// A turn that has written nothing for this long is not being worked on:
     /// its process ended without a word, or it waits on something outside.
     /// It waits aside for a while, since work can resume after an approval
@@ -639,12 +664,29 @@ struct AgentLogRoot: Equatable {
         let claude = providers.contains(.claude) ? claudeProfile.logURLs(home: home).map {
             AgentLogRoot(provider: .claude, url: canonical($0))
         } : []
+        var antigravity: [AgentLogRoot] = []
+        if providers.contains(.antigravity) {
+            antigravity.append(AgentLogRoot(provider: .antigravity,
+                                            url: canonical(home.appending(path: ".gemini/antigravity/brain",
+                                                                          directoryHint: .isDirectory))))
+            let acpBase = home.appending(path: ".t3/userdata/providers/antigravity", directoryHint: .isDirectory)
+            if let entries = try? FileManager.default.contentsOfDirectory(
+                at: acpBase, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+                for entry in entries.sorted(by: { $0.path < $1.path }) {
+                    let brain = entry.appending(path: "antigravity-acp/brain", directoryHint: .isDirectory)
+                    var isDir: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: brain.path, isDirectory: &isDir), isDir.boolValue {
+                        antigravity.append(AgentLogRoot(provider: .antigravity, url: canonical(brain)))
+                    }
+                }
+            }
+        }
         return claude + [(AgentProvider.codex, ".codex/sessions"), (.codex, ".codex/archived_sessions"),
          (.opencode, ".local/share/opencode"), (.copilot, ".copilot/session-state"),
          (.cursor, ".cursor/projects")].compactMap { provider, path in
             guard providers.contains(provider) else { return nil }
             return AgentLogRoot(provider: provider, url: canonical(home.appending(path: path, directoryHint: .isDirectory)))
-        }
+        } + antigravity
     }
 
     /// The path the file system reports for `url`; the path as given while
@@ -675,6 +717,10 @@ struct AgentLogRoot: Equatable {
             guard (3...4).contains(parts.count), !parts[0].isEmpty, !parts[0].hasPrefix("."),
                   parts[1] == "agent-transcripts", !parts[2].isEmpty, !parts[2].hasPrefix(".") else { return false }
             return parts.count == 3 || parts[3] == parts[2] + ".jsonl"
+        }
+        if provider == .antigravity {
+            return parts.count == 4 && !parts[0].isEmpty && !parts[0].hasPrefix(".")
+                && parts[1] == ".system_generated" && parts[2] == "logs" && parts[3] == "transcript.jsonl"
         }
         return true
     }
@@ -824,6 +870,7 @@ final class AgentLogCursor {
         let parent = provider == .claude ? AgentLogCursor.parent(of: path) : nil
         self.parent = parent
         if provider == .cursor { CursorReader.adopt(path: path, into: &state) }
+        if provider == .antigravity { state.session = AntigravityReader.sessionID(for: path) }
     }
 
     /// The log whose turn a Codex subagent's responses count toward. It can
@@ -892,11 +939,19 @@ final class AgentLogCursor {
         offset = 0
         pending = Data()
         discarding = false
+        // An Antigravity transcript never names its workspace; the project
+        // comes from Antigravity's own database before the first read, and
+        // a fresh start must keep it or every record loses its project.
+        let antigravityProject = provider == .antigravity ? state.project : ""
         state = AgentLogState()
         cursorPromptFingerprint = nil
         cursorPrefix = CursorTranscriptPrefix()
         cachedCoverage = nil
         if provider == .cursor { CursorReader.adopt(path: path, into: &state) }
+        if provider == .antigravity {
+            state.session = AntigravityReader.sessionID(for: path)
+            state.project = antigravityProject
+        }
         fingerprinted = nil
         codexParentSearch = -1
     }
@@ -1176,6 +1231,14 @@ enum AgentLogReader {
                 for session in sessions { include(session.appending(path: "events.jsonl"), from: root) }
                 continue
             }
+            if root.provider == .antigravity {
+                let conversations = (try? FileManager.default.contentsOfDirectory(
+                    at: root.url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+                for conversation in conversations {
+                    include(conversation.appending(path: ".system_generated/logs/transcript.jsonl"), from: root)
+                }
+                continue
+            }
             guard let enumerator = FileManager.default.enumerator(at: root.url, includingPropertiesForKeys: keys,
                                                                   options: [.skipsPackageDescendants]) else { continue }
             for case let url as URL in enumerator where url.path.hasSuffix(".jsonl") {
@@ -1369,5 +1432,124 @@ final class AgentLogWatcher {
         FSEventStreamInvalidate(stream)
         FSEventStreamRelease(stream)
         self.stream = nil
+    }
+}
+
+/// Coordinates screen-lock pausing (`com.apple.screenIsLocked` and
+/// `com.apple.screenIsUnlocked`) with external pause callers (such as
+/// Dynamic Island tear-down) so Agents pauses on lock even when the island is
+/// off, and unlocking only resumes when no other caller keeps it paused.
+final class AgentScreenLockPause {
+    static let lockedNotification = Notification.Name("com.apple.screenIsLocked")
+    static let unlockedNotification = Notification.Name("com.apple.screenIsUnlocked")
+
+    static func systemScreenLocked() -> Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    private let center: NotificationCenter
+    private let queue: OperationQueue?
+    private let isScreenLocked: () -> Bool
+    private let onPause: () -> Void
+    private let onResume: () -> Void
+    private var observers: [NSObjectProtocol] = []
+    private(set) var screenLocked = false
+    private(set) var externalPaused = false
+
+    var shouldBePaused: Bool { screenLocked || externalPaused }
+
+    init(center: NotificationCenter = DistributedNotificationCenter.default(),
+         queue: OperationQueue? = .main,
+         isScreenLocked: @escaping () -> Bool = AgentScreenLockPause.systemScreenLocked,
+         onPause: @escaping () -> Void,
+         onResume: @escaping () -> Void) {
+        self.center = center
+        self.queue = queue
+        self.isScreenLocked = isScreenLocked
+        self.onPause = onPause
+        self.onResume = onResume
+    }
+
+    deinit { stop() }
+
+    func start() {
+        guard observers.isEmpty else { return }
+        let locked = center.addObserver(forName: Self.lockedNotification, object: nil, queue: queue) { [weak self] _ in
+            self?.handleLock(true)
+        }
+        let unlocked = center.addObserver(forName: Self.unlockedNotification, object: nil, queue: queue) { [weak self] _ in
+            self?.handleLock(false)
+        }
+        observers = [locked, unlocked]
+        if isScreenLocked() {
+            handleLock(true)
+        }
+    }
+
+    func setExternalPaused(_ paused: Bool) {
+        let wasPaused = shouldBePaused
+        externalPaused = paused
+        transition(from: wasPaused)
+    }
+
+    func stop() {
+        for token in observers { center.removeObserver(token) }
+        observers.removeAll()
+        screenLocked = false
+        externalPaused = false
+    }
+
+    private func handleLock(_ locked: Bool) {
+        let wasPaused = shouldBePaused
+        screenLocked = locked
+        transition(from: wasPaused)
+    }
+
+    private func transition(from wasPaused: Bool) {
+        let nowPaused = shouldBePaused
+        if !wasPaused && nowPaused {
+            onPause()
+        } else if wasPaused && !nowPaused {
+            onResume()
+        }
+    }
+}
+
+/// Tracks ownership of the Claude plan-limit check spinner across async
+/// settlement and reader stops so stale callbacks never hide a newer spinner,
+/// and stopping between response and settle always clears the spinner.
+struct AgentClaudeCheckState {
+    private(set) var activeRequest: AnyObject?
+    private(set) var lastRequest: AnyObject?
+    private(set) var isChecking = false
+
+    mutating func begin(_ request: AnyObject) {
+        activeRequest = request
+        lastRequest = request
+        isChecking = true
+    }
+
+    mutating func finishRequest(_ request: AnyObject, succeeded: Bool) -> Bool {
+        guard activeRequest === request else { return false }
+        activeRequest = nil
+        if !succeeded && lastRequest === request {
+            isChecking = false
+        }
+        return true
+    }
+
+    mutating func settle(_ request: AnyObject) {
+        if activeRequest == nil && lastRequest === request {
+            isChecking = false
+        }
+    }
+
+    @discardableResult
+    mutating func cancel() -> AnyObject? {
+        let previous = activeRequest
+        activeRequest = nil
+        lastRequest = nil
+        isChecking = false
+        return previous
     }
 }

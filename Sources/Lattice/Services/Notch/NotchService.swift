@@ -1276,19 +1276,7 @@ final class NotchService: ObservableObject {
     /// The AI page is as tall as the cards it shows; nil while the logs are
     /// first read, when the page fills the island with its progress.
     private func agentsContentHeight(width: CGFloat) -> CGFloat? {
-        let usage = AgentUsageService.shared.snapshot
-        // Added Codex accounts have cards before, or without, any log.
-        let accounts = NotchAgentSupport.showsCodexAccounts() ? CodexProfileLimitsService.shared.states.map(\.id) : []
-        let claudeProfile = AgentUsageService.shared.claudeProfile
-        let claudeAccount = claudeProfile.isDefault ? nil : claudeProfile.id
-        guard usage.loaded || !accounts.isEmpty else { return nil }
-        let providers = NotchAgentSupport.pageProviders(snapshot: usage, hasCodexAccounts: !accounts.isEmpty,
-                                                        hasClaudeAccount: claudeAccount != nil)
-        guard !providers.isEmpty else { return 0 }
-        return NotchAgentSupport.contentHeight(NotchAgentSupport.rows(
-            NotchAgentSupport.tiles(cards: NotchAgentSupport.cards(), providers: providers, codexAccounts: accounts,
-                                    claudeAccount: claudeAccount, snapshot: usage),
-            width: width))
+        NotchAgentsView.contentHeight(width: width)
     }
 
     private func hubUtilityContentHeight(for utility: LatticeHubItem?) -> CGFloat? {
@@ -1310,6 +1298,10 @@ final class NotchService: ObservableObject {
             return SystemNavigationState.shared.effectiveHeight
         case .windowLayout:
             return WindowSnappingNavigationState.shared.contentHeight
+        case .aiUsage:
+            // As tall as the cards, like the AI page of the island.
+            return NotchAgentsView.contentHeight(width: expandedGeometry.contentWidth)
+                .map { $0 > 0 ? $0 : NotchLayout.emptyHeight }
         case .wallpaper:
             return WallpaperIslandLayout.height(for: WallpaperService.shared)
         default:
@@ -1741,7 +1733,7 @@ final class NotchService: ObservableObject {
         if shortcutRegistrationFailed { shortcutRegistrationFailed = false }
         NotchLyricsService.shared.stop()
         NotchFileToolsService.shared.stop()
-        AgentUsageService.shared.stop()
+        AgentUsageService.shared.syncWithPreferences()
         guard running else { return }
         running = false
         NotchTimerService.shared.stop()
@@ -1804,7 +1796,10 @@ final class NotchService: ObservableObject {
         if !session.showsLockScreen || !NotchLockScreenSupport.isEnabled() {
             NotchDownloadService.shared.stop()
             NotchCalendarService.shared.stop()
-            AgentUsageService.shared.pause()
+            // Agents keeps reading: it shows in the Hub and Settings without
+            // the island, which may be away for a long time (its display
+            // closed or disconnected). A locked Mac still pauses it.
+            if session.locked { AgentUsageService.shared.pause() }
         }
         NotchNotificationService.shared.stop()
         settingsSignature = ""

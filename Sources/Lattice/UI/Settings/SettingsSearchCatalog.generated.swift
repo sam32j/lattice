@@ -19,6 +19,12 @@ enum SettingsSearchCatalog {
             return [
                 SettingsSearchEntry(title: UpdateSettingsStrings.localized(language).changelog, destination: FeatureSettingsDestination(.about, sectionAnchor: .aboutUpdates), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["updates", "release notes", "version", "check for updates"]),
             ]
+        case .agents:
+            return [
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).agents, destination: FeatureSettingsDestination(.agents, sectionAnchor: .agentsProviders), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: ["Claude", "Codex", "OpenCode", "GitHub Copilot", "Grok Build", "Cursor", "Antigravity", "agy", "AI", "tokens", "limits"]),
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).alerts, destination: FeatureSettingsDestination(.agents, sectionAnchor: .agentsAlerts), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.agentsSettings(language).finishAlertTitle, FeatureStrings.notchAgents(language).limitAlert, FeatureStrings.notchAgents(language).budget, "alerts", "budget", "limit alert"]),
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).cardsTitle, destination: FeatureSettingsDestination(.agentsDashboard, sectionAnchor: .agentsDashboardWidgets), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.notchAgents(language).resetsCard, FeatureStrings.agentsSettings(language).dashboard, "dashboard", "resets", "cards"]),
+            ]
         case .appManager:
             return [
                 SettingsSearchEntry(title: FeatureStrings.appManager(language).tabInstaller, destination: FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller), feature: .diskImageInstaller, shownWhen: nil, shownIf: nil, aliases: []),
@@ -115,6 +121,7 @@ enum SettingsSearchCatalog {
             ]
         case .notch:
             return [
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).liveTitle, destination: FeatureSettingsDestination(.notchAgentsLiveActivity, sectionAnchor: .agentsLiveActivity), feature: .notch, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.notchAgents(language).readout, FeatureStrings.notchAgents(language).limitFocus, "live activity", "agents"]),
                 SettingsSearchEntry(title: FeatureStrings.notchAgents(language).title, destination: FeatureSettingsDestination(.notchWidget(.agents)), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchActivities(language).timer, destination: FeatureSettingsDestination(.notchWidget(.timer)), feature: .notchTimer, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchCalendar(language).title, destination: FeatureSettingsDestination(.notchWidget(.calendar)), feature: .notchCalendar, shownWhen: nil, shownIf: nil, aliases: []),

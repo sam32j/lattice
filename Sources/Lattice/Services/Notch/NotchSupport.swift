@@ -3195,8 +3195,12 @@ struct NotchGeometry: Equatable {
                     height: budget
                 )
             case .agents:
-                // Only the cards a person chose; a short set leaves a short island.
-                contentHeight = min(budget, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
+                // Only the cards a person chose, all of them: a short set
+                // leaves a short island and a long one grows past the preset
+                // rather than scroll, up to what the display has room for.
+                let room = NotchSupport.isTestHarness ? pageBudget
+                    : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+                contentHeight = min(room, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             case .videoDownloader:
                 let dl = VideoDownloader.shared
                 if dl.output != nil || dl.isCompletedSustaining || (dl.info != nil && dl.error != nil) {

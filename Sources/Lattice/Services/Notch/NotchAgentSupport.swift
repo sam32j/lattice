@@ -24,8 +24,12 @@ enum NotchAgentCard: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Charts need the island's width; everything else pairs up.
-    var fullWidth: Bool { self == .trend || self == .activity }
+    /// The trend's bars can take the island's width; everything else pairs
+    /// up. Whether the trend does depends on the cards beside it, see `rows`.
+    var fullWidth: Bool { self == .trend }
+
+    /// Cards whose row is chart height: the trend's bars and the activity map.
+    var tall: Bool { self == .trend || self == .activity }
 
     /// Cards that cover the period chosen in the island's top row.
     var followsPeriod: Bool { self == .spend || self == .trend || self == .models || self == .projects }
@@ -75,14 +79,14 @@ enum NotchAgentSupport {
     static let idleTurn: TimeInterval = 10 * 60
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
-        NotchSupport.isEnabled(in: defaults) && sectionShows(in: defaults)
+        AppFeature.notchAgents.isAvailable(in: defaults)
+            && defaults.bool(forKey: DefaultsKey.notchAgentsEnabled)
     }
 
-    /// The AI section is installed, switched on and shown, whether or not the
-    /// island itself is.
+    /// Whether Agents is enabled as a standalone utility, independent of
+    /// Dynamic Island.
     static func sectionShows(in defaults: UserDefaults = .standard) -> Bool {
-        AppFeature.notchAgents.isAvailable(in: defaults) && defaults.bool(forKey: DefaultsKey.notchAgentsEnabled)
-            && NotchSupport.modules(in: defaults).contains(.agents)
+        isEnabled(in: defaults)
     }
 
     static func providers(in defaults: UserDefaults = .standard) -> [AgentProvider] {
@@ -108,6 +112,7 @@ enum NotchAgentSupport {
         case .opencode: return DefaultsKey.notchAgentsOpenCode
         case .copilot: return DefaultsKey.notchAgentsCopilot
         case .cursor: return DefaultsKey.notchAgentsCursor
+        case .antigravity: return DefaultsKey.notchAgentsAntigravity
         }
     }
 
@@ -181,7 +186,8 @@ enum NotchAgentSupport {
     }
 
     static func showsLiveActivity(in defaults: UserDefaults = .standard) -> Bool {
-        isEnabled(in: defaults) && (defaults.object(forKey: DefaultsKey.notchAgentsLiveActivity) as? Bool ?? true)
+        NotchSupport.isEnabled(in: defaults) && isEnabled(in: defaults)
+            && (defaults.object(forKey: DefaultsKey.notchAgentsLiveActivity) as? Bool ?? true)
     }
 
     static func readout(in defaults: UserDefaults = .standard) -> NotchAgentReadout {
@@ -307,8 +313,9 @@ enum NotchAgentSupport {
     static let accountCardHeight: CGFloat = 116
     /// An account card's reading, checked every five minutes, has missed two.
     static let accountStaleness: TimeInterval = 10 * 60
-    /// Below this width every card takes a row of its own.
-    static let pairWidth: CGFloat = 390
+    /// Below this width every card takes a row of its own. The floating
+    /// HUD's 388-point page pairs cards as the island does.
+    static let pairWidth: CGFloat = 360
 
     static func hasMeteredCursorHistory(in snapshot: AgentUsageSnapshot) -> Bool {
         snapshot.days.contains { ($0.byProvider[.cursor]?.tokens.total ?? 0) > 0 }
@@ -330,10 +337,7 @@ enum NotchAgentSupport {
                 guard provider == .codex, !codexAccounts.isEmpty else { return [NotchAgentTile(card: .limits, provider: provider)] }
                 return codexAccounts.map { NotchAgentTile(card: .limits, provider: provider, accountID: $0) }
             }
-            // Banked resets belong to a Codex account: the default one, which
-            // the card names once others have cards.
-            case .resets: return providers.contains(.codex)
-                ? [NotchAgentTile(card: .resets, provider: .codex, namesDefaultAccount: !codexAccounts.isEmpty)] : []
+            case .resets: return []
             case .live:
                 let working = snapshot.live.contains { providers.contains($0.provider) }
                 return [NotchAgentTile(card: .live, provider: nil, idleProviderCount: working ? 0 : providers.count)]
@@ -342,31 +346,38 @@ enum NotchAgentSupport {
         }
     }
 
-    /// Cards pair up in reading order; a chart, or a card left without a
-    /// partner, takes the whole row.
+    /// Cards pair up in reading order. A card that a full-width trend cut
+    /// off from its partner keeps its half free, and the next card that
+    /// pairs fills it, so no half row sits empty while a later card stands
+    /// alone. The trend takes half a row when the other cards leave one
+    /// half free, and the whole row when they pair up evenly.
     static func rows(_ tiles: [NotchAgentTile], width: CGFloat) -> [[NotchAgentTile]] {
         let pairs = width >= pairWidth
+        let halves = tiles.filter { !$0.card.fullWidth }.count
+        let trendPairs = halves % 2 == 1
         var rows: [[NotchAgentTile]] = []
-        var waiting: NotchAgentTile?
+        var open: Int?
         for tile in tiles {
-            if tile.card.fullWidth || !pairs {
-                if let waiting { rows.append([waiting]) }
-                waiting = nil
+            if !pairs || (tile.card.fullWidth && !trendPairs) {
                 rows.append([tile])
-            } else if let partner = waiting {
-                rows.append([partner, tile])
-                waiting = nil
+            } else if let index = open {
+                rows[index].append(tile)
+                open = nil
             } else {
-                waiting = tile
+                rows.append([tile])
+                open = rows.count - 1
             }
         }
-        if let waiting { rows.append([waiting]) }
         return rows
     }
 
+    /// Cards drawn at half the island's width even with no partner: their
+    /// content has nothing to fill a whole row with.
+    static func staysHalf(_ card: NotchAgentCard) -> Bool { card == .live || card == .activity }
+
     static func height(of row: [NotchAgentTile]) -> CGFloat {
-        if row.contains(where: \.card.fullWidth) { return chartHeight }
-        let base = row.contains { $0.accountID != nil || $0.namesDefaultAccount } ? accountCardHeight : cardHeight
+        let base = row.contains(where: \.card.tall) ? chartHeight
+            : row.contains { $0.accountID != nil || $0.namesDefaultAccount } ? accountCardHeight : cardHeight
         guard let count = row.first(where: { $0.idleProviderCount > 0 })?.idleProviderCount else { return base }
         // Vertical padding, header and header gap take 44 points. Each idle
         // mark needs 15 points, with a 5-point gap between providers.

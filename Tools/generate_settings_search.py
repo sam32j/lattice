@@ -40,6 +40,8 @@ SUBPAGE_GROUP_PARENT: dict[str, str] = {
     ".windowLayoutShortcuts": ".windowLayout",
     ".notchMascot": ".notch",
     ".notchCompanion": ".notch",
+    ".notchAgentsLiveActivity": ".notch",
+    ".agentsDashboard": ".agents",
     ".wallpaper": ".energy",
 }
 

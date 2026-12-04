@@ -62,8 +62,8 @@ enum ClaudeAccountProfileTests {
         } catch { suite.expect(false, "Claude account profiles: \(error)") }
         for language in AppLanguage.allCases {
             let text = FeatureStrings.claudeAccount(language)
-            suite.expect([text.title, text.defaultAccount, text.chooseFolder, text.explanation, text.invalidFolder,
-                          text.unknownAccount, text.noLimits, text.signInHelp].allSatisfy { !$0.isEmpty },
+            suite.expect([text.title, text.defaultAccount, text.chooseFolder, text.invalidFolder,
+                          text.unknownAccount, text.noLimits, text.signInHelp, text.checkingLimits, text.checkFailed, text.notChecked].allSatisfy { !$0.isEmpty },
                          "Claude account selection is localized in \(language.rawValue)")
         }
         let payload: [String: Any] = [SettingsBackupSupport.formatVersionKey: SettingsBackupSupport.formatVersion,
@@ -76,6 +76,12 @@ enum ClaudeAccountProfileTests {
         suite.expect(tiles.first?.accountID == "work" && tiles.last?.accountID == nil
                         && NotchAgentSupport.height(of: tiles) == NotchAgentSupport.accountCardHeight,
                      "a selected Claude account has room for its identity, refresh and failure state")
+        let dedupeHome = URL(fileURLWithPath: "/tmp/claude-dedupe-home", isDirectory: true)
+        let explicitDefault = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude").path)
+        let duplicateExplicit = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude/").path)
+        let deduped = ClaudeAccountProfile.deduplicate([ClaudeAccountProfile(), explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(deduped.count == 2 && deduped[0].isDefault && deduped[1] == explicitDefault,
+                     "deduplicating by account file keeps both default (~/.claude.json) and explicit (~/.claude/.claude.json) profiles while collapsing aliases")
     }
 
     private static func saveAccount(_ name: String, to url: URL) throws {

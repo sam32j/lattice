@@ -6,6 +6,7 @@ import Foundation
 extension SettingsDirectory {
     static func utilityPages(_ s: Strings, language: AppLanguage) -> [SettingsDirectoryItem] {
         [
+            SettingsDirectoryItem(page: .agents, title: FeatureStrings.notchAgents(language).title, icon: "sparkles"),
             SettingsDirectoryItem(page: .urlCleaner, title: s.urlCleanerName, icon: "link"),
             SettingsDirectoryItem(page: .clipboard, title: FeatureStrings.clipboard(language).title, icon: "doc.on.clipboard"),
             SettingsDirectoryItem(page: .textSnippets, title: FeatureStrings.snippets(language).pageTitle, icon: "text.append"),

@@ -420,6 +420,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchAgentStrings.swift
         Sources/Lattice/Core/CodexAccountStrings.swift
         Sources/Lattice/Core/ClaudeAccountStrings.swift
+        Sources/Lattice/Core/AgentsSettingsStrings.swift
         Sources/Lattice/Services/Notch/NotchAgentSupport.swift
         Sources/Lattice/Core/NotchLockScreenStrings.swift
         Sources/Lattice/Services/Notch/NotchLockScreenSupport.swift
@@ -443,12 +444,14 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/AgentUsage/Harness/CopilotReader.swift
         Sources/Lattice/Services/AgentUsage/Harness/CursorReader.swift
         Sources/Lattice/Services/AgentUsage/Harness/CursorTranscriptAccess.swift
+        Sources/Lattice/Services/AgentUsage/Harness/AntigravityReader.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageSummary.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageStore.swift
         Sources/Lattice/Services/AgentUsage/AgentUsageArchive.swift
         Sources/Lattice/Services/AgentUsage/AgentClaudeAppUsage.swift
         Sources/Lattice/Services/AgentUsage/AgentCLIConversation.swift
         Sources/Lattice/Services/AgentUsage/AgentClaudeServer.swift
+        Sources/Lattice/Services/AgentUsage/AgentAntigravityServer.swift
         Sources/Lattice/Services/AgentUsage/ClaudeAccountProfile.swift
         Sources/Lattice/Services/AgentUsage/AgentCodexServer.swift
         Sources/Lattice/Services/AgentUsage/CodexAccountLimits.swift
@@ -478,6 +481,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/UI/Notch/NotchEqualizerBars.swift
         Sources/Lattice/UI/Notch/NotchScrollEdgeFade.swift
         Sources/Lattice/UI/Notch/NotchAgentComponents.swift
+        Sources/Lattice/UI/Notch/AgentBrandMarks.swift
         Sources/Lattice/UI/Notch/NotchAgentAnimationView.swift
         Sources/Lattice/UI/WindowVisibilityReader.swift
         Sources/Lattice/Services/Notch/NotchMusicAutomationSupport.swift

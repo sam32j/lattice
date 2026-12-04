@@ -69,6 +69,18 @@ enum AgentClaudeServerTests {
                         && limits?.windows.first?.resetsAt == AgentTimestamp.parse("2026-10-15T10:39:59.973389Z")
                         && limits?.windows.first?.estimatedResetsAt == nil,
                      "structured CLI usage preserves account-wide percentages, model windows and exact resets")
+        let fresh = result(), started = now.addingTimeInterval(-2)
+        let oldCopy = now.addingTimeInterval(-600)
+        let savedSame = ClaudeAccountProfile.Reading(usageFetched: oldCopy,
+            usageSignature: AgentClaudeServer.signature(fresh["rate_limits"] as! [String: Any]))
+        let savedOther = ClaudeAccountProfile.Reading(usageFetched: oldCopy,
+            usageSignature: AgentClaudeServer.signature(result(61, resets: "2026-10-15T10:39:59.100000+00:00")["rate_limits"] as! [String: Any]))
+        let savedNow = ClaudeAccountProfile.Reading(usageFetched: now.addingTimeInterval(-1))
+        suite.expect(AgentClaudeServer.observed(fresh, saved: savedOther, started: started, now: now) == now
+                        && AgentClaudeServer.observed(fresh, saved: savedSame, started: started, now: now) == oldCopy
+                        && AgentClaudeServer.observed(fresh, saved: savedNow, started: started, now: now) == now.addingTimeInterval(-1)
+                        && AgentClaudeServer.observed(fresh, saved: ClaudeAccountProfile.Reading(), started: started, now: now) == now,
+                     "an answer Claude Code did not save is read as new, and one that repeats an old saved copy keeps its time")
         suite.expect(AgentClaudeServer.limits(["rate_limits_available": false], observed: now) == nil
                         && AgentClaudeServer.limits(["rate_limits_available": true, "rate_limits": NSNull()], observed: now) == nil,
                      "unsupported or unavailable accounts never produce invented limits")
@@ -135,25 +147,33 @@ enum AgentClaudeServerTests {
             suite.expect(run("old") == .failure(.outdated) && run("unsupported") == .failure(.outdated)
                             && run("signedOut") == .failure(.needsSignIn) && run("unavailable") == .failure(.unreachable),
                          "old CLIs, signed-out accounts and temporary failures retain distinct outcomes")
-            // After a failed fetch Claude Code answers from the copy it saved,
-            // which is no new reading; one saved as it exits is.
+            // After a failed fetch Claude Code answers from the copy it saved:
+            // the same numbers keep that copy's time. A check no longer always
+            // saves what it fetched, so numbers unlike an old copy are new.
             let saved = folder.appending(path: ".claude.json")
-            func save(fetched: Date) throws {
+            let standInUsage: [String: Any] = ["five_hour": ["utilization": 100, "resets_at": "2099-10-15T10:40:00Z"],
+                                               "seven_day": ["utilization": 9, "resets_at": "2099-10-17T23:00:00Z"]]
+            func save(fetched: Date, utilization: [String: Any] = [:]) throws {
                 try JSONSerialization.data(withJSONObject: ["cachedUsageUtilization":
-                    ["fetchedAtMs": fetched.timeIntervalSince1970 * 1_000, "utilization": [:] as [String: Any]]]).write(to: saved)
+                    ["fetchedAtMs": fetched.timeIntervalSince1970 * 1_000, "utilization": utilization]]).write(to: saved)
             }
-            try save(fetched: Date().addingTimeInterval(-30 * 60))
-            let seeded = run("ok")
+            let old = Date().addingTimeInterval(-30 * 60)
+            try save(fetched: old, utilization: standInUsage)
+            let repeated = try? run("ok").get()
+            try save(fetched: old, utilization: ["five_hour": ["utilization": 80, "resets_at": "2099-10-15T10:40:00Z"]])
+            let unsaved = Date()
+            let fetchedNow = try? run("ok").get()
             let checked = Date()
             let exited = try? run("saves").get()
             let recent = Date().addingTimeInterval(-5)
             try save(fetched: recent)
             let reused = try? run("ok").get()
             try? FileManager.default.removeItem(at: saved)
-            suite.expect(seeded == .failure(.unreachable)
+            suite.expect(abs((repeated?.limits.observedAt ?? .distantPast).timeIntervalSince(old)) < 0.01
+                            && (fetchedNow?.limits.observedAt).map { $0 >= unsaved.addingTimeInterval(-1) } == true
                             && (exited?.limits.observedAt).map { $0 > checked.addingTimeInterval(-1) && $0 <= Date() } == true
                             && abs((reused?.limits.observedAt ?? .distantPast).timeIntervalSince(recent)) < 0.01,
-                         "an answer from Claude Code's saved copy keeps its own time and an old copy is a failure")
+                         "a repeated saved copy keeps its own time, and numbers Claude Code fetched without saving are new")
             let began = Date()
             suite.expect(run("silent", timeout: 0.15) == .failure(.unreachable)
                             && run("exit") == .failure(.unreachable) && Date().timeIntervalSince(began) < 2,

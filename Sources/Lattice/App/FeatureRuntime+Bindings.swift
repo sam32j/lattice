@@ -147,8 +147,8 @@ extension FeatureRuntime {
         },
         .notchAgents: {
             if !AppFeature.notchAgents.isAvailable { AgentUsageService.shared.stop() }
+            AgentUsageService.shared.syncWithPreferences()
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
-            else { AgentUsageService.shared.stop() }
         },
         .notchWatch: {
             if !AppFeature.notchWatch.isAvailable { NotchWatchService.shared.stop() }

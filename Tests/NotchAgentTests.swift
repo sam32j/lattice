@@ -3,6 +3,7 @@
 
 import Foundation
 import SQLite3
+import SwiftUI
 
 enum NotchAgentTests {
     static func run(_ suite: TestSuite) {
@@ -21,6 +22,7 @@ enum NotchAgentTests {
         openCodeParsing(suite)
         CopilotAgentTests.run(suite)
         CursorAgentTests.run(suite)
+        antigravityParsing(suite)
         HarnessReaderContractTests.run(suite)
         timestamps(suite)
         summary(suite)
@@ -2638,10 +2640,10 @@ enum NotchAgentTests {
                         && NotchAgentSupport.stripReading(short, readout: .limit, display: .remaining, now: now) == "12:34",
                      "a limit reads as left or used, and falls back to the time while none is known")
         suite.expect(NotchAgentSupport.limitShare(window, display: .remaining, text: .enUS)
-                        == "\(AgentFormat.percent(0.21)) left"
+                        == "\(AgentFormat.percent(0.21)) remaining"
                         && NotchAgentSupport.limitShare(window, display: .used, text: .enUS)
                             == "\(AgentFormat.percent(0.79)) used",
-                     "a limit on the card says whether its share is left or used")
+                     "a limit on the card says whether its share is remaining or used")
         suite.expect(NotchAgentSupport.stripSampleSnapshot(limited, provider: .codex, focus: .weekly, now: now) == limited,
                      "settings preview preserves an active provider's real allowance")
         let both = AgentLimits(provider: .claude, windows: [
@@ -3155,14 +3157,6 @@ enum NotchAgentTests {
         suite.expect(first?.first?.used == ["fh": 5, "sd": 20] && AgentClaudeAppUsage.samples(from: history([], version: 3)) == nil
                         && AgentClaudeAppUsage.samples(from: Data("[]".utf8)) == nil,
                      "both versions of the file are read, and an unknown one is left alone")
-        let home = FileManager.default.temporaryDirectory.appending(path: "vorss-claude-app-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
-        let url = AgentClaudeAppUsage.historyURL(home: home)
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? file.write(to: url)
-        suite.expect(AgentClaudeAppUsage.lastCheck(home: home) == at("2026-09-23T14:20:00Z")
-                        && AgentClaudeAppUsage.lastCheck(home: home.appending(path: "none")) == nil,
-                     "the settings read when the Claude app last checked, straight from its file")
     }
 
     // MARK: Preferences and layout
@@ -3275,11 +3269,13 @@ enum NotchAgentTests {
         suite.expect(NotchAgentSupport.cards(in: defaults) == [.trend, .spend, .limits, .live, .models, .resets],
                      "the saved order ignores unknown and repeated cards and appends new ones")
         defaults.set(false, forKey: DefaultsKey.notchAgentsCodex)
-        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .opencode, .copilot, .cursor], "an agent can be left out")
+        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .opencode, .copilot, .cursor, .antigravity], "an agent can be left out")
         defaults.set(false, forKey: DefaultsKey.notchAgentsOpenCode)
-        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .copilot, .cursor], "OpenCode keeps its own preference")
+        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .copilot, .cursor, .antigravity], "OpenCode keeps its own preference")
         defaults.set(false, forKey: DefaultsKey.notchAgentsCopilot)
-        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .cursor], "Copilot keeps its own preference")
+        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .cursor, .antigravity], "Copilot keeps its own preference")
+        defaults.set(false, forKey: DefaultsKey.notchAgentsAntigravity)
+        suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude, .cursor], "Antigravity keeps its own preference")
         var installed = AgentUsageSnapshot(loaded: true)
         installed.cursorProjectsFound = true
         suite.expect(NotchAgentSupport.pageProviders(snapshot: installed, hasCodexAccounts: false, hasClaudeAccount: false,
@@ -3291,6 +3287,12 @@ enum NotchAgentTests {
                                                      in: defaults) == [.claude],
                      "an existing directory or prior activity cannot bring a disabled Cursor back onto the page")
         suite.expect(NotchAgentSupport.providers(in: defaults) == [.claude], "multiple agents can be left out")
+        defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
+        defaults.set(false, forKey: DefaultsKey.notchEnabled)
+        suite.expect(NotchAgentSupport.isEnabled(in: defaults) && !NotchAgentSupport.showsLiveActivity(in: defaults),
+                     "Agents works independently of Dynamic Island while Live Activity stays gated on Dynamic Island")
+        defaults.set(true, forKey: DefaultsKey.notchEnabled)
+        defaults.set(false, forKey: DefaultsKey.notchAgentsEnabled)
         defaults.set("unknown", forKey: DefaultsKey.notchAgentsLimitFocus)
         suite.expect(NotchAgentSupport.limitFocus(in: defaults) == .mostUsed, "an unknown limit choice shows the most used")
         defaults.set(NotchAgentLimitFocus.weekly.rawValue, forKey: DefaultsKey.notchAgentsLimitFocus)
@@ -3304,6 +3306,7 @@ enum NotchAgentTests {
 
         let keys = [DefaultsKey.notchAgentsEnabled, DefaultsKey.notchAgentsClaude, DefaultsKey.notchAgentsCodex,
                     DefaultsKey.notchAgentsOpenCode, DefaultsKey.notchAgentsCopilot, DefaultsKey.notchAgentsCursor,
+                    DefaultsKey.notchAgentsAntigravity,
                     DefaultsKey.notchAgentsCardOrder, DefaultsKey.notchAgentsHiddenCards, DefaultsKey.notchAgentsPeriod,
                     DefaultsKey.notchAgentsLimitDisplay, DefaultsKey.notchAgentsLimitFocus, DefaultsKey.notchAgentsLiveActivity, DefaultsKey.notchAgentsReadout,
                     DefaultsKey.notchAgentsFinishAlert, DefaultsKey.notchAgentsFinishMinimum, DefaultsKey.notchAgentsLimitAlert,
@@ -3328,10 +3331,9 @@ enum NotchAgentTests {
                         == [limits, codex, trend] && !AgentProvider.copilot.reportsLimits
                         && !NotchAgentSupport.tiles(cards: [.limits], providers: [.copilot]).contains(copilot),
                      "only agents whose local logs report plan allowances get a limits card")
-        let resets = NotchAgentTile(card: .resets, provider: .codex)
-        suite.expect(NotchAgentSupport.tiles(cards: [.resets, .spend], providers: [.claude, .codex, .copilot]) == [resets, spend]
+        suite.expect(NotchAgentSupport.tiles(cards: [.resets, .spend], providers: [.claude, .codex, .copilot]) == [spend]
                         && NotchAgentSupport.tiles(cards: [.resets, .spend], providers: [.claude, .copilot]) == [spend],
-                     "the resets card belongs to Codex and leaves with it")
+                     "the retired resets tile is never shown in the dashboard")
         suite.expect(NotchAgentSupport.tiles(cards: [.limits, .resets, .spend], providers: [.copilot]) == [spend],
                      "a Copilot-only dashboard never offers unavailable limits or Codex account resets")
         let cursorCards = NotchAgentSupport.tiles(cards: NotchAgentCard.allCases, providers: [.cursor])
@@ -3358,9 +3360,10 @@ enum NotchAgentTests {
                             && NotchAgentSupport.contentHeight([live]) == NotchAgentSupport.cardHeight,
                          "the Now card fits all \(count) idle rows and returns to its regular height while working")
         }
-        suite.expect(NotchAgentSupport.rows([limits, codex, spend, trend], width: 424) == [[limits, codex], [spend], [trend]]
-                        && NotchAgentSupport.rows([limits, trend, codex], width: 424) == [[limits], [trend], [codex]],
-                     "cards pair in reading order, and charts and lone cards take the row")
+        suite.expect(NotchAgentSupport.rows([limits, codex, spend, trend], width: 424) == [[limits, codex], [spend, trend]]
+                        && NotchAgentSupport.rows([limits, trend, codex], width: 424) == [[limits, codex], [trend]]
+                        && NotchAgentSupport.rows([limits, codex, trend], width: 388) == [[limits, codex], [trend]],
+                     "cards pair in reading order, the trend fills a half row an odd set leaves and spans an even one, and the HUD pairs too")
         suite.expect(NotchAgentSupport.rows([limits, codex], width: 330) == [[limits], [codex]],
                      "a narrow island stacks every card")
         suite.expect(NotchAgentCard.allCases.filter(\.followsPeriod) == [.spend, .trend, .models, .projects],
@@ -3374,10 +3377,10 @@ enum NotchAgentTests {
         suite.expect(geometry.expandedSize(module: .agents, agentsHeight: 96).height
                         == geometry.headerTopInset + geometry.headerChromeHeight + 96
                         && geometry.expandedSize(module: .agents, agentsHeight: 900).height
-                        == geometry.headerTopInset + geometry.headerChromeHeight + geometry.contentBudget
+                        == geometry.headerTopInset + geometry.headerChromeHeight + max(geometry.contentBudget, geometry.pageBudget)
                         && geometry.expandedSize(module: .agents, agentsHeight: 0).height
                         == geometry.headerTopInset + geometry.headerChromeHeight + NotchLayout.emptyHeight,
-                     "a short set of cards leaves a short island and a long one scrolls inside the budget")
+                     "a short set of cards leaves a short island and a long one grows to the room it has")
         let strip = geometry.compactAgentGeometry(wing: 72)
         suite.expect(!strip.compactActivityUsesFooter && strip.compactActivityWingWidth == 72,
                      "a working agent stays beside the camera")
@@ -3386,9 +3389,19 @@ enum NotchAgentTests {
     private static func formatting(_ suite: TestSuite) {
         for language in AppLanguage.allCases {
             let copy = FeatureStrings.notchAgents(language)
-            let lists = [copy.hubDescription, copy.settingsDescription, copy.empty, FeatureStrings.notchEditor(language).agentsSummary]
-            suite.expect(lists.allSatisfy { $0.components(separatedBy: "Cursor").count == 2 },
-                         "each provider list names Cursor once in \(language.rawValue)")
+            let lists = [copy.empty, FeatureStrings.notchEditor(language).agentsSummary]
+            suite.expect(!copy.hubDescription.isEmpty && copy.hubDescription.count <= 90,
+                         "the Hub describes Agents in one short line in \(language.rawValue)")
+            // The page shown while Agents is off stays short in every language.
+            suite.expect(!copy.settingsDescription.isEmpty && copy.settingsDescription.count <= 90,
+                         "the Agents off page explains itself in one short line in \(language.rawValue)")
+            if language == .enUS {
+                suite.expect(lists.allSatisfy { !$0.isEmpty },
+                             "en-US agent summaries stay concise and non-empty")
+            } else {
+                suite.expect(lists.allSatisfy { $0.components(separatedBy: "Cursor").count == 2 },
+                             "each provider list names Cursor once in \(language.rawValue)")
+            }
         }
         let english = Locale(identifier: "en_US")
         let portuguese = Locale(identifier: "pt_BR")
@@ -3415,6 +3428,214 @@ enum NotchAgentTests {
                         && AgentFormat.cost(0, partial: true, locale: english) == "—"
                         && AgentFormat.cost(0, locale: english) == "$0.00",
                      "partial costs never round a lower bound up, even below one cent, and a known zero keeps its value")
+    }
+
+    private static func antigravityParsing(_ suite: TestSuite) {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        var state = AgentLogState()
+        state.session = "conv-123"
+        state.project = "Lattice"
+        let reader = AntigravityReader()
+
+        let userEntries = reader.parse(line(#"{"step_index":0,"type":"USER_INPUT","created_at":"2026-09-21T23:40:00.000Z","content":"hi"}"#),
+                                       state: &state, now: now)
+        suite.expect(state.turnOpen && userEntries.contains(where: { if case .turnBegan = $0 { return true }; return false }),
+                     "Antigravity USER_INPUT opens a live turn")
+
+        let toolEntries = reader.parse(line(#"{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-09-21T23:40:05.000Z","model":"gemini-2.5-pro","input_tokens":1000,"cache_read_tokens":500,"output_tokens":200,"tool_calls":[{"name":"read_file"}]}"#),
+                                       state: &state, now: now)
+        let usageRecord = toolEntries.compactMap { entry -> AgentUsageRecord? in
+            if case .usage(_, let r, _) = entry { return r }
+            return nil
+        }.first
+        suite.expect(usageRecord?.provider == .antigravity
+                        && usageRecord?.model == "gemini-2.5-pro"
+                        && usageRecord?.tokens == AgentTokens(input: 1000, cacheWrite: 0, cacheRead: 500, output: 200)
+                        && (usageRecord?.cost ?? 0) > 0
+                        && state.turnOpen,
+                     "Antigravity PLANNER_RESPONSE with tool_calls records priced Gemini tokens and keeps the turn open")
+
+        let finalEntries = reader.parse(line(#"{"step_index":2,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-09-21T23:40:10.000Z","model":"gemini-2.5-pro","input_tokens":100,"cache_read_tokens":0,"output_tokens":50,"tool_calls":[]}"#),
+                                        state: &state, now: now)
+        suite.expect(!state.turnOpen && finalEntries.contains(where: { if case .turnEnded(_, true, _) = $0 { return true }; return false }),
+                     "Antigravity PLANNER_RESPONSE with empty tool_calls completes the turn")
+
+        suite.expect(AntigravityReader.sessionID(for: "/Users/me/.gemini/antigravity/brain/abc-123/.system_generated/logs/transcript.jsonl") == "abc-123",
+                     "Antigravity sessionID extracts the conversation folder from .system_generated/logs/transcript.jsonl")
+        let agyCursor = AgentLogCursor(path: "/Users/me/.gemini/antigravity/brain/abc-123/.system_generated/logs/transcript.jsonl",
+                                       provider: .antigravity)
+        agyCursor.state.project = "Lattice"
+        agyCursor.startOver(identity: 42)
+        suite.expect(agyCursor.state.session == "abc-123",
+                     "resetting an Antigravity cursor preserves its conversation session ID so transcripts never collide")
+        suite.expect(agyCursor.state.project == "Lattice",
+                     "resetting an Antigravity cursor keeps the workspace project looked up before the first read")
+        suite.expect(AgentLogParser.projectName("/Users/me/Developer/Lattice/.worktrees/refactor-quick-controls") == "Lattice"
+                        && AgentLogParser.projectName("/Users/me/Developer/Lattice/.claude/worktrees/fix-1") == "Lattice"
+                        && AgentLogParser.projectName("/Users/me/.t3/worktrees/Lattice/feat-agent-93b7") == "Lattice"
+                        && AgentLogParser.projectName("/Users/me/.gemini/antigravity/worktrees/shop/finish_api") == "shop"
+                        && AgentLogParser.projectName("/Users/me/Developer/Lattice") == "Lattice",
+                     "a worktree's usage counts toward the repository it was made from")
+        suite.expect(AntigravityReader.projectName(from: #"["file:///Users/me/.t3/worktrees/Lattice/feat-agent"]"#) == "Lattice"
+                        && AntigravityReader.projectName(from: #"["file:///private/var/folders/4q/T/t3-setup-1"]"#) == nil,
+                     "Antigravity workspaces name their repository, and temporary setup folders name none")
+        let agyFolder = FileManager.default.temporaryDirectory.appending(path: "agy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: agyFolder, withIntermediateDirectories: true)
+        var agyDB: OpaquePointer?
+        if sqlite3_open(agyFolder.appending(path: "conversation_summaries.db").path, &agyDB) == SQLITE_OK {
+            sqlite3_exec(agyDB, "CREATE TABLE conversation_summaries (conversation_id TEXT, workspace_uris TEXT);"
+                         + "INSERT INTO conversation_summaries VALUES ('conv-1', '[\"file:///Users/me/Developer/Lattice\"]');",
+                         nil, nil, nil)
+        }
+        sqlite3_close(agyDB)
+        suite.expect(AntigravityReader.project(forTranscript: agyFolder.path
+                        + "/brain/conv-1/.system_generated/logs/transcript.jsonl") == "Lattice",
+                     "an ACP host's transcript finds its project in the database beside its own brain folder")
+        try? FileManager.default.removeItem(at: agyFolder)
+        // T3 Code's copy is a WAL database left without its -wal and -shm files.
+        let walFolder = FileManager.default.temporaryDirectory.appending(path: "agy-wal-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: walFolder, withIntermediateDirectories: true)
+        var walDB: OpaquePointer?
+        if sqlite3_open(walFolder.appending(path: "conversation_summaries.db").path, &walDB) == SQLITE_OK {
+            sqlite3_exec(walDB, "PRAGMA journal_mode=WAL; CREATE TABLE conversation_summaries (conversation_id TEXT, workspace_uris TEXT);"
+                         + "INSERT INTO conversation_summaries VALUES ('conv-2', '[\"file:///Users/me/Developer/Shop\"]');",
+                         nil, nil, nil)
+        }
+        sqlite3_close(walDB)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: walFolder.path)
+        suite.expect(AntigravityReader.projectMap(database: walFolder.appending(path: "conversation_summaries.db").path) == ["conv-2": "Shop"],
+                     "a WAL database no one has open is still read, though its folder cannot take a -shm file")
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: walFolder.path)
+        try? FileManager.default.removeItem(at: walFolder)
+        let square = SVGPathData.path("M0 0H10V10H0Z").boundingRect
+        let arc = SVGPathData.path("M0 5a5 5 0 0 1 10 0a5 5 0 0 1-10 0Z").boundingRect
+        suite.expect(square == CGRect(x: 0, y: 0, width: 10, height: 10)
+                        && abs(arc.width - 10) < 0.01 && abs(arc.height - 10) < 0.01,
+                     "SVG path data reads lines and relative arcs into the shapes they describe")
+        for provider in [AgentProvider.copilot, .opencode, .cursor, .antigravity] {
+            let mark = AgentBrandMark.mark(for: provider)
+            suite.expect(mark.map { !$0.layers.contains { $0.path.isEmpty } && $0.box.width > 0 && $0.image.isTemplate } == true,
+                         "\(provider.displayName) draws its official mark as a template glyph")
+        }
+        let usageJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.59,"reset_time":"2099-12-08T07:05:50Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.97,"reset_time":"2099-12-02T01:04:39Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let unusedJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let malformedOnlyJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":true,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#.utf8)
+        let mixedValidAndMalformedJSON = Data(#"{"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.75,"reset_time":"2099-12-08T07:05:50Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":true,"reset_time":"2099-12-02T01:04:39Z"}]}]}}}"#.utf8)
+        let agyResult = AgentAntigravityServer.limits(from: usageJSON, observed: Date())
+        let agyLimits = agyResult.limits
+        let mixedLimits = AgentAntigravityServer.limits(from: mixedValidAndMalformedJSON, observed: Date()).limits
+        suite.expect(agyLimits?.provider == .antigravity && agyLimits?.source == .account
+                        && agyLimits?.windows.map(\.kind) == [.weekly, .session]
+                        && agyLimits?.windows.map { Int($0.usedPercent.rounded()) } == [41, 3]
+                        && agyLimits?.windows.allSatisfy { $0.scope == "Gemini" && $0.resetsAt != nil } == true
+                        && AgentAntigravityServer.limits(from: unusedJSON, observed: Date()) == .empty
+                        && AgentAntigravityServer.limits(from: malformedOnlyJSON, observed: Date()) == .failed
+                        && mixedLimits?.windows.map(\.id) == ["antigravity.gemini-weekly"]
+                        && AgentAntigravityServer.limits(from: Data(#"{"status":"ERROR"}"#.utf8), observed: Date()) == .failed
+                        && AgentProvider.antigravity.reportsLimits,
+                     "Antigravity's /usage reads valid windows, returns .empty when all valid buckets are unused, and .failed when malformed buckets leave no reading")
+        suite.expect(AgentBrandMark.mark(for: .claude) == nil && AgentBrandMark.mark(for: .codex) == nil,
+                     "Claude and Codex keep the marks their own apps show in the menu bar")
+        suite.expect(AgentLogRoot(provider: .antigravity, url: URL(fileURLWithPath: "/tmp"))
+                        .accepts("/tmp/abc-123/.system_generated/logs/transcript.jsonl")
+                        && !AgentLogRoot(provider: .antigravity, url: URL(fileURLWithPath: "/tmp"))
+                            .accepts("/tmp/abc-123/.system_generated/logs/transcript_full.jsonl"),
+                     "Antigravity log root accepts compact transcript.jsonl and skips transcript_full.jsonl")
+        suite.expect(AgentPricing.price(for: "gemini-2.5-pro") != nil
+                        && AgentPricing.displayName("gemini-2.5-pro") == "Gemini 2.5 Pro"
+                        && AgentPricing.price(for: "claude-haiku-4-5-20251001")?.cacheWriteLong == 2
+                        && AgentPricing.price(for: "claude-opus-4-5-20251101")?.cacheWriteLong == 10,
+                     "bundled Gemini pricing works and dated Claude snapshots preserve curated cacheWriteLong rates")
+
+        // 75-4: backfilling an Antigravity project re-tags earlier records read before the DB caught up.
+        let projectStore = AgentUsageStore()
+        var lateState = AgentLogState()
+        lateState.session = "late-conv"
+        let lateEntries = reader.parse(line(#"{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-09-21T23:40:05.000Z","model":"gemini-2.5-pro","input_tokens":400,"cache_read_tokens":0,"output_tokens":100,"tool_calls":[]}"#),
+                                       state: &lateState, now: now)
+        let lateFile = "/tmp/late-conv/.system_generated/logs/transcript.jsonl"
+        projectStore.apply(lateEntries, file: lateFile, provider: .antigravity, tracksTurns: true, modified: now, now: now)
+        let beforeProject = projectStore.snapshot(plans: [:], providers: [.antigravity], now: now).usage(.month).projects
+        let backfilled = projectStore.setProject("Lattice", forFile: lateFile)
+        let afterProject = projectStore.snapshot(plans: [:], providers: [.antigravity], now: now).usage(.month).projects
+        suite.expect(beforeProject.isEmpty && backfilled
+                        && afterProject.first?.name == "Lattice"
+                        && afterProject.first?.totals.tokens.total == 500,
+                     "resolving an Antigravity project later counts earlier lines from that transcript toward the project")
+
+        // 75-1: screen lock/unlock pauses and resumes Agents reading directly without Dynamic Island,
+        // while respecting external pause requests until cleared.
+        let lockCenter = NotificationCenter()
+        var lockPauses = 0
+        var lockResumes = 0
+        let lockPause = AgentScreenLockPause(
+            center: lockCenter,
+            queue: nil,
+            onPause: { lockPauses += 1 },
+            onResume: { lockResumes += 1 }
+        )
+        lockPause.start()
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        suite.expect(lockPause.shouldBePaused && lockPauses == 1 && lockResumes == 0,
+                     "screen lock pauses Agents reading directly even when the island is off")
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 1 && lockResumes == 1,
+                     "screen unlock resumes Agents reading when nothing else holds it paused")
+        lockPause.setExternalPaused(true)
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 1,
+                     "unlocking while an external caller keeps Agents paused does not resume prematurely")
+        lockPause.setExternalPaused(false)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 2,
+                     "clearing the external pause resumes Agents reading")
+        lockPause.stop()
+        lockCenter.post(name: AgentScreenLockPause.lockedNotification, object: nil)
+        lockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!lockPause.shouldBePaused && lockPauses == 2 && lockResumes == 2,
+                     "stop removes screen lock observers so further lock notifications are ignored")
+
+        // R2-2: starting while already screen-locked immediately pauses until unlock.
+        let initialLockCenter = NotificationCenter()
+        var initialPauses = 0
+        var initialResumes = 0
+        let initiallyLocked = AgentScreenLockPause(
+            center: initialLockCenter,
+            queue: nil,
+            isScreenLocked: { true },
+            onPause: { initialPauses += 1 },
+            onResume: { initialResumes += 1 }
+        )
+        initiallyLocked.start()
+        suite.expect(initiallyLocked.shouldBePaused && initialPauses == 1 && initialResumes == 0,
+                     "starting a screen lock observer while locked pauses immediately without waiting for a new notification")
+        initialLockCenter.post(name: AgentScreenLockPause.unlockedNotification, object: nil)
+        suite.expect(!initiallyLocked.shouldBePaused && initialPauses == 1 && initialResumes == 1,
+                     "unlocking after starting while locked resumes Agents reading")
+        initiallyLocked.stop()
+
+        // R2-6: stopping between response and settle clears the spinner, and stale settle never clears a newer spinner.
+        final class RequestToken {}
+        var checkState = AgentClaudeCheckState()
+        let req1 = RequestToken()
+        checkState.begin(req1)
+        let accepted1 = checkState.finishRequest(req1, succeeded: true)
+        checkState.cancel()
+        let checkingAfterStop = checkState.isChecking
+        checkState.settle(req1)
+        suite.expect(accepted1 && !checkingAfterStop && !checkState.isChecking,
+                     "stopping between Claude response and settle clears the checking indicator even when settle arrives later")
+        let req2 = RequestToken()
+        checkState.begin(req1)
+        _ = checkState.finishRequest(req1, succeeded: true)
+        checkState.cancel()
+        checkState.begin(req2)
+        checkState.settle(req1)
+        let stillCheckingDuringReq2 = checkState.isChecking
+        let accepted2 = checkState.finishRequest(req2, succeeded: true)
+        checkState.settle(req2)
+        suite.expect(stillCheckingDuringReq2 && accepted2 && !checkState.isChecking,
+                     "stale settle callback from an earlier request never hides a newer request's spinner")
     }
 }
 

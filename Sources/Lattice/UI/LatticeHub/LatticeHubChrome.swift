@@ -40,6 +40,48 @@ struct HubHeaderButtonStyle: ButtonStyle {
     }
 }
 
+/// A choice a HUD tool keeps in the header, as Agents' period and
+/// Wallpaper's source: the current value in a small container with the
+/// chevron after it, opening a native menu. Native pop-ups put their
+/// arrows first and a borderless `Menu` moves images ahead of the title,
+/// so the label is drawn here and the menu comes from `NotchMenuAnchor`.
+struct HubHeaderSelector: View {
+    let title: String
+    let items: [NotchMenuItem]
+    let accessibilityTitle: String
+    @StateObject private var anchor = NotchMenuAnchor()
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Button {
+            anchor.popUp(items, appearance: NSAppearance(named: colorScheme == .light ? .aqua : .darkAqua))
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.leading, 9)
+            .padding(.trailing, 8)
+            .frame(height: 24)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.primary.opacity(anchor.isMenuOpen ? 0.12 : 0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(HubHeaderButtonStyle(isSelected: anchor.isMenuOpen, overrideForeground: .primary))
+        .background(NotchMenuAnchorView(anchor: anchor))
+        .focusable(false)
+        .fixedSize()
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityValue(title)
+    }
+}
+
 struct HubToolsMenuButton: View {
     let customizationText: HubCustomizationStrings
     @ObservedObject var launcher: LatticeHubService
@@ -77,59 +119,172 @@ struct HubToolsMenuButton: View {
     }
 }
 
-extension LatticeHubView {
-    var header: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                HubDragHandle()
-                    .frame(height: 30)
-                if let utility = launcher.activeUtility {
-                    Text(title(for: utility))
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .frame(height: 30)
+private struct HubHeaderLeadingWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct HubHeaderTrailingWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Adaptive HUD header bar: keeps the utility title centered within the
+/// symmetric inset `max(leading, trailing) + 8` when it fits, shifts to
+/// leading-aligned between the two control rows when longer, and truncates
+/// cleanly with full-title tooltip if it still overflows.
+private struct HubUtilityTitleOverlay: View {
+    let title: String
+    let leadingWidth: CGFloat
+    let trailingWidth: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let measured = leadingWidth > 0 || trailingWidth > 0
+        let symmetricInset = measured ? max(leadingWidth, trailingWidth) + 8 : 34
+        let leadingInset = leadingWidth + 8
+        let trailingInset = trailingWidth + 8
+        ZStack {
+            Group {
+                if !measured {
+                    titleLabel
                         .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.horizontal, symmetricInset)
                 } else {
-                    BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
-                        .frame(height: 30)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityHidden(true)
-                        .allowsHitTesting(false)
-                }
-                HStack(spacing: 6) {
-                    if launcher.activeUtility != nil {
-                        backButton
-                    } else if launcher.isEditing {
-                        Text(NotchQuickActionsCopy.editingTools(l10n.language))
-                            .font(.system(size: 13, weight: .semibold))
+                    ViewThatFits(in: .horizontal) {
+                        Text(title)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
-                    } else {
-                        HStack(spacing: 6) {
-                            toolsMenuButton
-                            if updateOffered {
-                                updateButton
-                            }
-                        }
-                    }
-                    Spacer()
-                    if launcher.activeUtility != nil {
-                        if launcher.activeUtility == .system {
-                            activityMonitorButton
-                        }
-                        if launcher.activeUtility == .recentCaptures {
-                            floatingClearCapturesButton
-                        }
-                        pinButton
-                        closeButton
-                    } else if launcher.isEditing {
-                        doneEditingButton
-                    } else {
-                        pinButton
-                        closeButton
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.horizontal, symmetricInset)
+                        titleLabel
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, leadingInset)
+                            .padding(.trailing, trailingInset)
                     }
                 }
             }
+            .id(title)
+            .transition(.opacity)
+            .contentTransition(.opacity)
+        }
+        .frame(height: 30)
+        .animation(reduceMotion ? .easeInOut(duration: 0.14) : .easeInOut(duration: 0.22), value: title)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: leadingWidth)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: trailingWidth)
+        .accessibilityLabel(title)
+        // The drag area sits behind the title, which lets its clicks through to it.
+        .allowsHitTesting(false)
+    }
+
+    private var titleLabel: some View {
+        Text(title)
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.9)
+    }
+}
+
+private struct HubMeasuredHeaderBar<Leading: View, Trailing: View>: View {
+    let utilityTitle: String?
+    let colorScheme: ColorScheme
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @State private var leadingWidth: CGFloat = 0
+    @State private var trailingWidth: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            if let utilityTitle, !utilityTitle.isEmpty {
+                HubDragArea()
+                    .frame(height: 30)
+                    .help(utilityTitle)
+            } else {
+                HubDragArea()
+                    .frame(height: 30)
+            }
+            if let utilityTitle {
+                HubUtilityTitleOverlay(title: utilityTitle,
+                                       leadingWidth: leadingWidth,
+                                       trailingWidth: trailingWidth)
+            } else {
+                BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
+                    .frame(height: 30)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            HStack(spacing: 6) {
+                leading()
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: HubHeaderLeadingWidthKey.self, value: proxy.size.width)
+                    })
+                Spacer(minLength: 0)
+                trailing()
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: HubHeaderTrailingWidthKey.self, value: proxy.size.width)
+                    })
+            }
+        }
+        .onPreferenceChange(HubHeaderLeadingWidthKey.self) { leadingWidth = $0 }
+        .onPreferenceChange(HubHeaderTrailingWidthKey.self) { trailingWidth = $0 }
+    }
+}
+
+extension LatticeHubView {
+    var header: some View {
+        VStack(spacing: 6) {
+            HubMeasuredHeaderBar(
+                utilityTitle: launcher.activeUtility.map { title(for: $0) },
+                colorScheme: colorScheme,
+                leading: {
+                    Group {
+                        if launcher.activeUtility != nil {
+                            backButton
+                        } else if launcher.isEditing {
+                            Text(NotchQuickActionsCopy.editingTools(l10n.language))
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                        } else {
+                            HStack(spacing: 6) {
+                                toolsMenuButton
+                                if updateOffered {
+                                    updateButton
+                                }
+                            }
+                        }
+                    }
+                },
+                trailing: {
+                    HStack(spacing: 6) {
+                        if launcher.activeUtility != nil {
+                            if launcher.activeUtility == .system {
+                                activityMonitorButton
+                            }
+                            if launcher.activeUtility == .aiUsage {
+                                NotchAgentPeriodMenu(surface: .hud)
+                            }
+                            if launcher.activeUtility == .wallpaper {
+                                WallpaperSourceMenu(surface: .hud)
+                            }
+                            if launcher.activeUtility == .recentCaptures {
+                                floatingClearCapturesButton
+                            }
+                            pinButton
+                            closeButton
+                        } else if launcher.isEditing {
+                            doneEditingButton
+                        } else {
+                            pinButton
+                            closeButton
+                        }
+                    }
+                }
+            )
             // The App Manager's tabs belong to the header, so scrolling the
             // page below never takes them away.
             if launcher.activeUtility == .appManager {
@@ -387,27 +542,49 @@ extension LatticeHubView {
 
 }
 
-private struct HubDragHandle: NSViewRepresentable {
-    func makeNSView(context: Context) -> DragHandleView {
-        let view = DragHandleView()
+/// Moves the floating HUD by its header. A SwiftUI drag rather than an
+/// AppKit view behind the header: SwiftUI's hit testing never handed that
+/// view its mouse-down, so the window could not be dragged at all. The
+/// header's buttons sit above this layer and keep their clicks.
+private struct HubDragArea: View {
+    @State private var start: (mouse: NSPoint, origin: NSPoint)?
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { _ in
+                        let launcher = LatticeHubService.shared
+                        guard let panel = launcher.panel else { return }
+                        // The screen position, not the gesture's translation:
+                        // the window moves under the gesture's own frame.
+                        let mouse = NSEvent.mouseLocation
+                        if start == nil {
+                            launcher.panelResizer.cancel()
+                            start = (mouse, panel.frame.origin)
+                        }
+                        guard let start else { return }
+                        panel.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x,
+                                                     y: start.origin.y + mouse.y - start.mouse.y))
+                    }
+                    .onEnded { _ in start = nil }
+            )
+            // Where the header is, for the presentation probe; takes no clicks.
+            .background(HubHeaderMarker())
+            .accessibilityHidden(true)
+    }
+}
+
+private struct HubHeaderMarker: NSViewRepresentable {
+    final class MarkerView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    func makeNSView(context: Context) -> MarkerView {
+        let view = MarkerView()
         view.identifier = NSUserInterfaceItemIdentifier("hub-drag-handle")
         return view
     }
-    func updateNSView(_ nsView: DragHandleView, context: Context) {}
-
-    final class DragHandleView: NSView {
-        override var focusRingType: NSFocusRingType { get { .none } set {} }
-        override var mouseDownCanMoveWindow: Bool { true }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            bounds.contains(point) ? self : nil
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            guard let window else { return }
-            window.performDrag(with: event)
-        }
-    }
+    func updateNSView(_ nsView: MarkerView, context: Context) {}
 }
 

@@ -130,7 +130,7 @@ enum LatticeHubContract {
             (.videoDownloader, .videoDownloader, nil, nil),
             (.recentCaptures, .screenshot, "recentCaptures.showHistoryWindow", nil),
             (.deviceControls, .mixer, nil, nil),
-            (.aiUsage, .notchAgents, "notch.openAgents", 0.1),
+            (.aiUsage, .notchAgents, nil, nil),
             (.watch, .notchWatch, "notch.openWatch", 0.1),
             (.system, .monitorCPU, nil, nil),
         ]

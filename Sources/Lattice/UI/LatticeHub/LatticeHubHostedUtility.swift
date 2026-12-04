@@ -75,6 +75,16 @@ struct LatticeHubHostedUtility: View {
                 .frame(height: viewportHeight)
         } else if item == .system {
             LatticeHubSystemUtility(notchSize: notchSize)
+        } else if item == .aiUsage {
+            if let notchSize {
+                // The island is sized to the cards (NotchService), so the
+                // page fills it exactly.
+                NotchAgentsView(size: notchSize)
+                    .frame(height: notchSize.height, alignment: .top)
+                    .environment(\.colorScheme, .dark)
+            } else {
+                HubAgentsUtility(budget: max(100, launcher.floatingPanelHeightBudget - 92))
+            }
         } else if item == .wallpaper, let notchSize {
             // The island is sized to the page (WallpaperIslandLayout), which
             // pages sideways itself; an outer scroll view would only steal
@@ -121,6 +131,42 @@ struct LatticeHubHostedUtility: View {
             .frame(height: viewportHeight)
             .hubScrollEdgeFade()
         }
+    }
+}
+
+/// The floating HUD's agent dashboard: as tall as its cards, so it never
+/// scrolls while the display has room, with the Hub's soft edges top and
+/// bottom so no card meets the header with a hard cut. Pairs cards as the
+/// island does.
+private struct HubAgentsUtility: View {
+    let budget: CGFloat
+    @ObservedObject private var usage = AgentUsageService.shared
+    @ObservedObject private var accounts = CodexProfileLimitsService.shared
+    // Mirror every preference read by NotchAgentsView.contentHeight(width:) so
+    // toggling cards or providers updates the HUD height immediately.
+    @AppStorage(DefaultsKey.notchAgentsCardOrder) private var cardOrder = ""
+    @AppStorage(DefaultsKey.notchAgentsHiddenCards) private var hiddenCards = ""
+    @AppStorage(DefaultsKey.notchAgentsClaude) private var claude = true
+    @AppStorage(DefaultsKey.notchAgentsCodex) private var codex = true
+    @AppStorage(DefaultsKey.notchAgentsOpenCode) private var opencode = true
+    @AppStorage(DefaultsKey.notchAgentsCopilot) private var copilot = true
+    @AppStorage(DefaultsKey.notchAgentsCursor) private var cursor = true
+    @AppStorage(DefaultsKey.notchAgentsAntigravity) private var antigravity = true
+    @AppStorage(DefaultsKey.notchAgentsCodexProfiles) private var codexProfiles = ""
+    @AppStorage(DefaultsKey.notchAgentsClaudeProfile) private var claudeProfile = ""
+    private static let width: CGFloat = 388
+    /// The page while the logs are first read, or with nothing to show.
+    private static let placeholderHeight: CGFloat = 140
+
+    var body: some View {
+        let _ = (cardOrder, hiddenCards, claude, codex, opencode, copilot, cursor, antigravity, codexProfiles, claudeProfile)
+        let cards = NotchAgentsView.contentHeight(width: Self.width) ?? 0
+        let height = min(budget, (cards > 0 ? cards : Self.placeholderHeight) + 2 * HubScrollEdge.inset)
+        NotchAgentsView(size: CGSize(width: Self.width, height: height - 2 * HubScrollEdge.inset))
+            .padding(.vertical, HubScrollEdge.inset)
+            .frame(height: height, alignment: .top)
+            .hubScrollEdgeFade()
+            // Follows the HUD's appearance; the island keeps its own dark one.
     }
 }
 
