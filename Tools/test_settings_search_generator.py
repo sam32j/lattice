@@ -153,6 +153,100 @@ struct BrokenSettings: View {
             '[FeatureStrings.stayAwakeSettings(language).pointerTitle, s.displaySleep, "jiggler"]',
         )
 
+    def test_nested_block_comments_are_fully_masked(self) -> None:
+        raw = '/* outer /* inner */ .settingsSearchable("Disabled", anchor: .foo) */ let ok = 1'
+        stripped_keep = gen.strip_comments_preserving_strings(raw)
+        stripped_struct = gen.strip_comments_and_strings_for_structure(raw)
+        self.assertEqual(len(stripped_keep), len(raw))
+        self.assertEqual(len(stripped_struct), len(raw))
+        self.assertNotIn("settingsSearchable", stripped_keep)
+        self.assertNotIn("settingsSearchable", stripped_struct)
+        self.assertIn("let ok = 1", stripped_struct)
+
+    def test_normalize_expr_preserves_string_literals(self) -> None:
+        expr = '[FeatureStrings.stayAwakeSettings(l10n.language).title, "A  B", "l10n.language", "l10n.s.foo"]'
+        self.assertEqual(
+            gen.normalize_expr(expr),
+            '[FeatureStrings.stayAwakeSettings(language).title, "A  B", "l10n.language", "l10n.s.foo"]',
+        )
+
+    def test_ignore_directive_requires_real_comment(self) -> None:
+        raw = """
+struct DemoSettings: View {
+    var body: some View {
+        Text("settings-search-ignore")
+        SettingsCard(title: "Untagged") {
+            Text("Body")
+        }
+    }
+}
+"""
+        path = pathlib.Path("DemoSettings.swift")
+        clean = gen.strip_comments_and_strings_for_structure(raw)
+        errors = gen.validate_cards({path: raw}, {path: clean}, {path: ".general"})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Untagged", errors[0])
+
+    def test_comment_before_card_title_is_detected(self) -> None:
+        raw = """
+struct DemoSettings: View {
+    var body: some View {
+        SettingsCard(/* Display copy */ title: "Language") {
+            Text("Body")
+        }
+    }
+}
+"""
+        path = pathlib.Path("DemoSettings.swift")
+        clean = gen.strip_comments_and_strings_for_structure(raw)
+        errors = gen.validate_cards({path: raw}, {path: clean}, {path: ".general"})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Language", errors[0])
+
+    def test_helper_call_site_tag_is_scoped_to_file(self) -> None:
+        gen_raw = """
+struct GeneralSettings: View {
+    var body: some View {
+        helperCard.settingsSearchable("General Helper", anchor: .generalLanguage)
+    }
+    private var helperCard: some View {
+        SettingsCard(title: "General Helper") { Text("A") }
+    }
+}
+"""
+        mon_raw = """
+struct MonitorSettings: View {
+    var body: some View {
+        helperCard
+    }
+    private var helperCard: some View {
+        SettingsCard(title: "Monitor Helper") { Text("B") }
+    }
+}
+"""
+        p1, p2 = pathlib.Path("GeneralSettings.swift"), pathlib.Path("MonitorSettings.swift")
+        raw_files = {p1: gen_raw, p2: mon_raw}
+        clean_files = {p: gen.strip_comments_and_strings_for_structure(r) for p, r in raw_files.items()}
+        errors = gen.validate_cards(raw_files, clean_files, {p1: ".general", p2: ".monitor"})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("MonitorHelper".replace("MonitorH", "Monitor H"), errors[0])
+
+    def test_comment_between_settingsSearchable_and_paren_passes(self) -> None:
+        raw = """
+struct DemoSettings: View {
+    var body: some View {
+        SettingsCard(title: "Tagged") {
+            Text("Body")
+        }
+        .settingsSearchable /* comment */ ("Tagged", anchor: .demoAnchor)
+    }
+}
+"""
+        path = pathlib.Path("DemoSettings.swift")
+        clean = gen.strip_comments_and_strings_for_structure(raw)
+        errors = gen.validate_cards({path: raw}, {path: clean}, {path: ".general"})
+        self.assertEqual(errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

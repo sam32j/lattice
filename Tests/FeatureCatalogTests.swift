@@ -2145,17 +2145,18 @@ enum FeatureCatalogTests {
                "every feature anchor belongs to its destination page")
         let featureAnchors = Set(AppFeature.allCases.compactMap(\.settingsDestination.sectionAnchor))
         let catalogPages: [SettingsPage] = [
-            .general, .notch, .commandBar, .radialMenu, .shortcuts,
+            .general, .notch, .commandBar, .radialMenu, .shortcuts, .agents,
             .dock, .windowLayout, .screenshot, .audio, .keyboard, .mouse, .energy,
             .urlCleaner, .clipboard, .textSnippets, .videoDownloader, .scratchpad, .media, .shelf,
             .monitor, .appManager, .cleaner, .killProcess, .about, .dataPermissions,
         ]
-        let catalogAnchors = Set(catalogPages.flatMap {
+        let catalogEntries = catalogPages.flatMap {
             SettingsSearchCatalog.entries(for: $0, strings: .enUS, language: .enUS)
-                .compactMap(\.destination.sectionAnchor)
-        })
+        }
+        let catalogAnchors = Set(catalogEntries.compactMap(\.destination.sectionAnchor))
         suite.expect(featureAnchors.union(catalogAnchors)
                 == Set(SettingsSectionAnchor.allCases).subtracting([.quickLauncher])
+                && catalogEntries.allSatisfy(\.destination.hasValidSectionAnchor)
                 && SettingsSectionAnchor.allCases.allSatisfy {
                     FeatureVisibilitySupport.isPageVisible($0.page, isAvailable: { _ in true })
                 }

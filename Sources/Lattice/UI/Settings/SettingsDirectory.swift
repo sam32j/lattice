@@ -110,7 +110,7 @@ enum SettingsDirectory {
                     keywordAnchors: entries.map(\.destination.sectionAnchor),
                     keywordDestinations: entries.map { Optional($0.destination) },
                     keywordAliases: entries.map(\.aliases),
-                    aliases: SettingsSearchCatalog.aliases(for: item.page)
+                    aliases: SettingsSearchCatalog.aliases(for: item.page, strings: s, language: language)
                 )
             }
         let keepAwakeEntries = SettingsSearchCatalog.entries(for: .energy, strings: s, language: language)

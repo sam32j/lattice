@@ -4618,7 +4618,7 @@ final class NotchService: ObservableObject {
             if event.type == .keyDown {
                 let keyModifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
                 if event.keyCode == 53, keyModifiers.isEmpty,
-                   self.expanded, self.selected == .hub, LatticeHubService.shared.isEditing,
+                   self.expanded, !self.showingCommandBar, self.selected == .hub, LatticeHubService.shared.isEditing,
                    self.ownsWindow(event.window) {
                     if let editor = event.window?.firstResponder as? NSTextView, editor.hasMarkedText() {
                         return event

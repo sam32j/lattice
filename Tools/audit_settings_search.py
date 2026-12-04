@@ -4,10 +4,10 @@
 
 """Inventory script for Settings Search audit.
 
-Lists every SettingsCard, DataSettingsSection, Section, section anchor,
-subpage push, segmented tab, and .settingsSearchable/.settingsSearchAliases
-annotation across Settings views (including dedicated UI views mounted by
-SettingsView+Detail.swift).
+Lists every SettingsCard, DataSettingsSection, .settingsSearchable, and
+.settingsSearchAliases annotation across Settings views (including dedicated
+UI views mounted by SettingsView+Detail.swift), along with any section anchors
+and visibility conditions attached to each card or tag.
 """
 
 from __future__ import annotations
@@ -90,7 +90,13 @@ def extract_modifier_chain(clean: str, raw: str, end_of_expr: int) -> tuple[str,
     return clean[start:i], raw[start:i]
 
 
-def find_card_blocks(clean: str, raw: str) -> list[dict[str, object]]:
+def find_card_blocks(
+    path: pathlib.Path,
+    clean: str,
+    raw: str,
+    tagged_member_symbols: set[tuple[str, str]],
+    tagged_struct_symbols: set[str],
+) -> list[dict[str, object]]:
     """Find SettingsCard(...) { ... } and DataSettingsSection(...) { ... } blocks."""
     results: list[dict[str, object]] = []
     pattern = re.compile(r"\b(SettingsCard|DataSettingsSection)\s*(?:\(|(?=\{))")
@@ -102,7 +108,7 @@ def find_card_blocks(clean: str, raw: str) -> list[dict[str, object]]:
         idx = m.end() - 1
         if clean[idx] == "(":
             arg_str, close_p = gen.extract_balanced_parens(raw, idx)
-            args = gen.split_top_level_args(arg_str)
+            args = gen.split_top_level_args(gen.strip_comments_preserving_strings(arg_str))
             for arg in args:
                 if arg.startswith("title:"):
                     title = " ".join(arg.split(":", 1)[1].strip().split())
@@ -134,24 +140,32 @@ def find_card_blocks(clean: str, raw: str) -> list[dict[str, object]]:
         mod_clean, mod_raw = extract_modifier_chain(clean, raw, last_close)
         # Also inspect inner body for anchors/tags
         inner_clean = clean[pos : last_close + 1]
-        has_tag_outer = ".settingsSearchable(" in mod_clean
-        has_tag_inner = ".settingsSearchable(" in inner_clean
+        has_tag_outer = bool(gen.SEARCHABLE_RE.search(mod_clean))
+        has_tag_inner = bool(gen.SEARCHABLE_RE.search(inner_clean))
+        has_tag_call_site = gen.is_card_call_site_tagged(
+            path, clean, pos, tagged_member_symbols, tagged_struct_symbols
+        )
         anchors = re.findall(r"\.settings(?:Form)?SectionAnchor\(\s*(\.[A-Za-z0-9_]+)", mod_clean)
         inner_anchors = re.findall(r"\.settings(?:Form)?SectionAnchor\(\s*(\.[A-Za-z0-9_]+)", inner_clean)
         shown_when = re.findall(r"shownWhen:\s*([^,\)]+)", mod_raw)
         shown_if = re.findall(r"shownIf:\s*([^,\)]+)", mod_raw)
-        # Check for opt-out comment on line before or same line
-        prev_line_start = raw.rfind("\n", 0, max(0, pos - 1))
-        prev_prev = raw.rfind("\n", 0, max(0, prev_line_start))
-        context_before = raw[max(0, prev_prev) : pos]
-        opt_out = "settings-search-ignore" in context_before
+        opt_out = gen.has_ignore_directive(raw, pos)
+
+        if has_tag_outer:
+            tagged_state = "outer"
+        elif has_tag_inner:
+            tagged_state = "inner-only"
+        elif has_tag_call_site:
+            tagged_state = "call-site"
+        else:
+            tagged_state = "NO"
 
         results.append(
             {
                 "line": ln,
                 "kind": kind,
                 "title": title or "(untitled)",
-                "tagged": "outer" if has_tag_outer else ("inner-only" if has_tag_inner else "NO"),
+                "tagged": tagged_state,
                 "anchors": anchors or ([f"inner:{a}" for a in inner_anchors] if inner_anchors else []),
                 "conditions": shown_when + shown_if,
                 "opt_out": opt_out,
@@ -181,6 +195,7 @@ def main() -> int:
     roots = gen.parse_detail_roots()
     structs = gen.find_view_structs(clean_files)
     file_pages = gen.resolve_file_pages(clean_files, roots, structs)
+    tagged_file_symbols, tagged_struct_symbols = gen.collect_tagged_symbols(clean_files)
 
     rows: list[tuple[str, str, str, str, str, str, str]] = []
     untagged_count = 0
@@ -193,7 +208,7 @@ def main() -> int:
         rel = str(path.relative_to(ROOT))
 
         # Cards
-        for card in find_card_blocks(clean, raw):
+        for card in find_card_blocks(path, clean, raw, tagged_file_symbols, tagged_struct_symbols):
             total_cards += 1
             tagged = str(card["tagged"])
             if tagged == "NO" and not card["opt_out"]:
@@ -213,21 +228,18 @@ def main() -> int:
             )
 
         # Standalone .settingsSearchable calls (summary check for anchor-less tags)
-        for m in re.finditer(r"\.settingsSearchable\s*\(", clean):
+        for m in gen.SEARCHABLE_RE.finditer(clean):
             ln = line_number(clean, m.start())
             arg_str, _ = gen.extract_balanced_parens(raw, m.end() - 1)
-            args = gen.split_top_level_args(arg_str)
-            title = " ".join(args[0].split()) if args else ""
-            anchor = "-"
+            parsed, _ = gen.parse_searchable_args(arg_str)
+            title = parsed.get("title") or ""
+            anchor = parsed.get("anchor") or "-"
+            dest_page = parsed.get("page") or page
             cond = []
-            dest_page = page
-            for a in args[1:]:
-                if a.startswith("anchor:"):
-                    anchor = a.split(":", 1)[1].strip()
-                elif a.startswith("page:"):
-                    dest_page = a.split(":", 1)[1].strip()
-                elif a.startswith("shownWhen:") or a.startswith("shownIf:"):
-                    cond.append(a.strip())
+            if parsed.get("shown_when"):
+                cond.append(f"shownWhen: {parsed['shown_when']}")
+            if parsed.get("shown_if"):
+                cond.append(f"shownIf: {parsed['shown_if']}")
             rows.append(
                 (
                     dest_page,

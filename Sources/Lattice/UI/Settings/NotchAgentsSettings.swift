@@ -613,7 +613,8 @@ struct NotchAgentsLiveActivityControls: View {
         }
         .settingsSectionAnchor(.agentsLiveActivity, cornerRadius: 16)
         .settingsSearchable(FeatureStrings.notchAgents(l10n.language).liveTitle,
-                            page: .notchAgentsLiveActivity, anchor: .agentsLiveActivity, feature: .notch,
+                            page: .notchAgentsLiveActivity, anchor: .agentsLiveActivity,
+                            feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled,
                             aliases: [FeatureStrings.notchAgents(l10n.language).readout, FeatureStrings.notchAgents(l10n.language).limitFocus, "live activity", "agents"])
         .settingsExpansionAnimation(value: liveActivity)
         .onChange(of: [String(liveActivity), readout, limitFocus]) { _, _ in

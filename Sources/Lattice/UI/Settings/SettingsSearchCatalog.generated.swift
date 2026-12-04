@@ -121,7 +121,7 @@ enum SettingsSearchCatalog {
             ]
         case .notch:
             return [
-                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).liveTitle, destination: FeatureSettingsDestination(.notchAgentsLiveActivity, sectionAnchor: .agentsLiveActivity), feature: .notch, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.notchAgents(language).readout, FeatureStrings.notchAgents(language).limitFocus, "live activity", "agents"]),
+                SettingsSearchEntry(title: FeatureStrings.notchAgents(language).liveTitle, destination: FeatureSettingsDestination(.notchAgentsLiveActivity, sectionAnchor: .agentsLiveActivity), feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled, shownIf: nil, aliases: [FeatureStrings.notchAgents(language).readout, FeatureStrings.notchAgents(language).limitFocus, "live activity", "agents"]),
                 SettingsSearchEntry(title: FeatureStrings.notchAgents(language).title, destination: FeatureSettingsDestination(.notchWidget(.agents)), feature: .notchAgents, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchActivities(language).timer, destination: FeatureSettingsDestination(.notchWidget(.timer)), feature: .notchTimer, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchCalendar(language).title, destination: FeatureSettingsDestination(.notchWidget(.calendar)), feature: .notchCalendar, shownWhen: nil, shownIf: nil, aliases: []),
@@ -188,7 +188,7 @@ enum SettingsSearchCatalog {
         }
     }
 
-    static func aliases(for page: SettingsPage) -> [String] {
+    static func aliases(for page: SettingsPage, strings s: Strings, language: AppLanguage) -> [String] {
         switch page {
         case .about: return ["version", "changelog", "release notes", "feedback", "github"]
         case .appManager: return ["dmg", "disk image", "brew", "cask", "uninstall", "leftovers"]

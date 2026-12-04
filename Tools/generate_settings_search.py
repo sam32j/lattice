@@ -55,8 +55,12 @@ TAB_MANAGED_ANCHORS: set[str] = {
 }
 
 
+SEARCHABLE_RE = re.compile(r"\.settingsSearchable\s*\(")
+ALIASES_RE = re.compile(r"\.settingsSearchAliases\s*\(")
+
+
 def strip_comments_preserving_strings(text: str) -> str:
-    """Replace // and /* */ comments with spaces (preserving newlines and string literals)."""
+    """Replace // and /* */ comments with spaces (preserving newlines, nested block comments, and string literals)."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -86,12 +90,19 @@ def strip_comments_preserving_strings(text: str) -> str:
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
             out.append("  ")
             i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
-                out.append("\n" if text[i] == "\n" else " ")
-                i += 1
-            if i + 1 < n:
-                out.append("  ")
-                i += 2
+            block_depth = 1
+            while i < n and block_depth > 0:
+                if i + 1 < n and text[i] == "/" and text[i + 1] == "*":
+                    out.append("  ")
+                    i += 2
+                    block_depth += 1
+                elif i + 1 < n and text[i] == "*" and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    block_depth -= 1
+                else:
+                    out.append("\n" if text[i] == "\n" else " ")
+                    i += 1
             continue
         out.append(ch)
         i += 1
@@ -99,7 +110,7 @@ def strip_comments_preserving_strings(text: str) -> str:
 
 
 def strip_comments_and_strings_for_structure(text: str) -> str:
-    """Replace comments and string literal contents with spaces (preserving offsets/newlines)."""
+    """Replace comments and string literal contents with spaces (preserving offsets, newlines, and nested block comments)."""
     out: list[str] = []
     i = 0
     n = len(text)
@@ -132,12 +143,19 @@ def strip_comments_and_strings_for_structure(text: str) -> str:
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
             out.append("  ")
             i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
-                out.append("\n" if text[i] == "\n" else " ")
-                i += 1
-            if i + 1 < n:
-                out.append("  ")
-                i += 2
+            block_depth = 1
+            while i < n and block_depth > 0:
+                if i + 1 < n and text[i] == "/" and text[i + 1] == "*":
+                    out.append("  ")
+                    i += 2
+                    block_depth += 1
+                elif i + 1 < n and text[i] == "*" and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    block_depth -= 1
+                else:
+                    out.append("\n" if text[i] == "\n" else " ")
+                    i += 1
             continue
         out.append(ch)
         i += 1
@@ -499,10 +517,142 @@ def collect_mounted_anchors(files: dict[pathlib.Path, str]) -> set[str]:
 
 
 def normalize_expr(expr: str) -> str:
-    """Rewrite view-local l10n references into catalog parameters (s, language)."""
-    expr = re.sub(r"\bl10n\.s\b", "s", expr)
-    expr = re.sub(r"\bl10n\.language\b", "language", expr)
-    return " ".join(expr.split())
+    """Rewrite view-local l10n references into catalog parameters (s, language)
+    and collapse whitespace only in Swift code tokens, preserving string literal text verbatim.
+    """
+    out: list[str] = []
+    code_buf: list[str] = []
+    i = 0
+    n = len(expr)
+
+    def flush_code() -> None:
+        if not code_buf:
+            return
+        seg = "".join(code_buf)
+        code_buf.clear()
+        seg = re.sub(r"\bl10n\.s\b", "s", seg)
+        seg = re.sub(r"\bl10n\.language\b", "language", seg)
+        seg = re.sub(r"\s+", " ", seg)
+        out.append(seg)
+
+    while i < n:
+        ch = expr[i]
+        if ch == '"':
+            flush_code()
+            start = i
+            i += 1
+            while i < n:
+                if expr[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if expr[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            out.append(expr[start:i])
+        else:
+            code_buf.append(ch)
+            i += 1
+    flush_code()
+    return "".join(out).strip()
+
+
+def has_ignore_directive(raw: str, pos: int) -> bool:
+    """Return True if a real comment immediately preceding `pos` contains `settings-search-ignore`."""
+    prev_nl = raw.rfind("\n", 0, max(0, pos - 1))
+    prev_prev_nl = raw.rfind("\n", 0, max(0, prev_nl))
+    start = prev_prev_nl + 1 if prev_prev_nl >= 0 else 0
+    snippet = raw[start:pos]
+    stripped = strip_comments_preserving_strings(snippet)
+    comment_only = "".join(ch if stripped[idx] != ch else " " for idx, ch in enumerate(snippet))
+    return "settings-search-ignore" in comment_only
+
+
+def _enclosing_type_name(clean: str, pos: int, fallback: str) -> str:
+    """Return the nearest preceding top-level `struct` or `extension` type name before `pos`."""
+    enclosing = fallback
+    for m in re.finditer(
+        r"^(?:(?:private|fileprivate|internal|public)\s+)?(?:struct|extension)\s+([A-Z][A-Za-z0-9_]*)\b",
+        clean[:pos],
+        re.MULTILINE,
+    ):
+        enclosing = m.group(1)
+    return enclosing
+
+
+def collect_tagged_symbols(
+    clean_files: dict[pathlib.Path, str],
+) -> tuple[set[tuple[str, str]], set[str]]:
+    """Collect symbols annotated at call sites with `.settingsSearchable(...)`.
+
+    Helper `var`/`func` names (lowercase) are scoped to their enclosing type
+    (`struct` or `extension` name) so a private helper in one view type cannot
+    exempt an untagged helper with the same name in another view type, while
+    still supporting `extension FooSettings` split across files.
+    Capitalized view `struct` names are matched across files.
+    """
+    member_symbols: set[tuple[str, str]] = set()
+    struct_symbols: set[str] = set()
+    for path, clean in clean_files.items():
+        for m_tag in SEARCHABLE_RE.finditer(clean):
+            idx = m_tag.start()
+            depth_p = depth_b = 0
+            while idx > 0:
+                idx -= 1
+                ch = clean[idx]
+                if ch == ")":
+                    depth_p += 1
+                elif ch == "(":
+                    if depth_p > 0:
+                        depth_p -= 1
+                    else:
+                        break
+                elif ch == "}":
+                    depth_b += 1
+                elif ch == "{":
+                    if depth_b > 0:
+                        depth_b -= 1
+                    else:
+                        break
+                elif depth_p == 0 and depth_b == 0 and ch == "\n":
+                    rest = clean[idx + 1 : m_tag.start()].lstrip()
+                    if rest and not rest.startswith("."):
+                        sym = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", rest)
+                        if sym:
+                            name = sym.group(1)
+                            if name[0].isupper():
+                                struct_symbols.add(name)
+                            else:
+                                owner_type = _enclosing_type_name(clean, idx, path.name)
+                                member_symbols.add((owner_type, name))
+                        break
+    return member_symbols, struct_symbols
+
+
+def is_card_call_site_tagged(
+    path: pathlib.Path,
+    clean: str,
+    pos: int,
+    tagged_member_symbols: set[tuple[str, str]],
+    tagged_struct_symbols: set[str],
+) -> bool:
+    """Return True if the enclosing helper var/func (same type) or view struct is tagged at its call site."""
+    prefix = clean[:pos]
+    owner_type = _enclosing_type_name(clean, pos, path.name)
+    last_member = None
+    for em in re.finditer(
+        r"\b(?:var|func)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\bsome\s+View\b",
+        prefix,
+    ):
+        last_member = em.group(1)
+    if last_member and (owner_type, last_member) in tagged_member_symbols:
+        return True
+    last_struct = None
+    for sm in re.finditer(r"\bstruct\s+([A-Z][A-Za-z0-9_]*)\b", prefix):
+        last_struct = sm.group(1)
+    if last_struct and last_struct in tagged_struct_symbols:
+        return True
+    return False
 
 
 def validate_cards(
@@ -531,38 +681,7 @@ def validate_cards(
         "ScreenRecorderSettingsActivation.swift",
         "WindowSnappingControls.swift",
     }
-    all_clean_concat = "\n".join(clean_files.values())
-    tagged_symbols: set[str] = set()
-    for m_tag in re.finditer(r"\.settingsSearchable\s*\(", all_clean_concat):
-        # Walk backwards across chained modifiers (e.g. `.settingsSectionAnchor(...)`)
-        # and balanced parens/braces to find the root view symbol being tagged.
-        idx = m_tag.start()
-        depth_p = depth_b = 0
-        while idx > 0:
-            idx -= 1
-            ch = all_clean_concat[idx]
-            if ch == ")":
-                depth_p += 1
-            elif ch == "(":
-                if depth_p > 0:
-                    depth_p -= 1
-                else:
-                    break
-            elif ch == "}":
-                depth_b += 1
-            elif ch == "{":
-                if depth_b > 0:
-                    depth_b -= 1
-                else:
-                    break
-            elif depth_p == 0 and depth_b == 0 and ch == "\n":
-                # Stop at a line that does not start with a dot modifier or continuation
-                rest = all_clean_concat[idx + 1 : m_tag.start()].lstrip()
-                if rest and not rest.startswith("."):
-                    sym = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", rest)
-                    if sym:
-                        tagged_symbols.add(sym.group(1))
-                    break
+    tagged_file_symbols, tagged_struct_symbols = collect_tagged_symbols(clean_files)
 
     card_pattern = re.compile(r"\b(SettingsCard|DataSettingsSection)\s*\(")
     for path, clean in clean_files.items():
@@ -579,32 +698,15 @@ def validate_cards(
                     f"{path.name}:{line_no}: unbalanced parentheses in {cm.group(1)}(...)"
                 )
                 continue
-            args = split_top_level_args(arg_str)
+            args = split_top_level_args(strip_comments_preserving_strings(arg_str))
             title_arg = next((a for a in args if a.startswith("title:")), None)
             if not title_arg or "permissionRequired" in title_arg:
                 continue
             # Check opt-out comment immediately preceding the card
-            prev_nl = raw.rfind("\n", 0, max(0, pos - 1))
-            prev_prev_nl = raw.rfind("\n", 0, max(0, prev_nl))
-            if "settings-search-ignore" in raw[max(0, prev_prev_nl) : pos]:
+            if has_ignore_directive(raw, pos):
                 continue
-            # Find enclosing var/func and struct names to check call-site tagging
-            prefix = clean[:pos]
-            enclosing_names: set[str] = set()
-            last_member = None
-            for em in re.finditer(
-                r"\b(?:var|func)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\bsome\s+View\b",
-                prefix,
-            ):
-                last_member = em.group(1)
-            if last_member:
-                enclosing_names.add(last_member)
-            last_struct = None
-            for sm in re.finditer(r"\bstruct\s+([A-Z][A-Za-z0-9_]*)\b", prefix):
-                last_struct = sm.group(1)
-            if last_struct:
-                enclosing_names.add(last_struct)
-            if enclosing_names & tagged_symbols:
+            # Check enclosing helper var/func (file-scoped) or struct call-site tagging
+            if is_card_call_site_tagged(path, clean, pos, tagged_file_symbols, tagged_struct_symbols):
                 continue
             # Find end of card trailing closures using find_matching_brace (B2)
             idx = close_p + 1
@@ -642,7 +744,7 @@ def validate_cards(
             # Check inner body and exact trailing modifier chain (B1 — no arbitrary char window)
             inner_snippet = clean[pos : last_close + 1]
             trailing_chain = extract_trailing_modifier_chain(clean, last_close + 1)
-            if ".settingsSearchable(" in inner_snippet or ".settingsSearchable(" in trailing_chain:
+            if SEARCHABLE_RE.search(inner_snippet) or SEARCHABLE_RE.search(trailing_chain):
                 continue
             errors.append(
                 f"{path.name}:{line_no}: untagged {cm.group(1)}({title_arg.strip()}); "
@@ -672,15 +774,12 @@ def main() -> int:
     entries_by_group: dict[str, list[dict[str, str | None]]] = defaultdict(list)
     aliases_by_group: dict[str, list[str]] = defaultdict(list)
 
-    searchable_re = re.compile(r"\.settingsSearchable\s*\(")
-    aliases_re = re.compile(r"\.settingsSearchAliases\s*\(")
-
     errors: list[str] = []
 
     for path, clean in clean_files.items():
         raw = raw_files[path]
         # Scan .settingsSearchable(...)
-        for m in searchable_re.finditer(clean):
+        for m in SEARCHABLE_RE.finditer(clean):
             open_idx = m.end() - 1
             arg_str, _ = extract_balanced_parens(raw, open_idx)
             parsed, arg_errors = parse_searchable_args(arg_str)
@@ -737,7 +836,7 @@ def main() -> int:
             )
 
         # Scan .settingsSearchAliases([...])
-        for m in aliases_re.finditer(clean):
+        for m in ALIASES_RE.finditer(clean):
             open_idx = m.end() - 1
             arg_str, _ = extract_balanced_parens(raw, open_idx)
             owner_page = file_pages.get(path)
@@ -747,7 +846,8 @@ def main() -> int:
                 )
                 continue
             group_page = SUBPAGE_GROUP_PARENT.get(owner_page, owner_page)
-            aliases_by_group[group_page].append(normalize_expr(arg_str.strip()))
+            cleaned_aliases = strip_comments_preserving_strings(arg_str).strip()
+            aliases_by_group[group_page].append(normalize_expr(cleaned_aliases))
 
     errors.extend(validate_cards(raw_files, clean_files, file_pages))
 
@@ -803,7 +903,7 @@ def main() -> int:
             "        }",
             "    }",
             "",
-            "    static func aliases(for page: SettingsPage) -> [String] {",
+            "    static func aliases(for page: SettingsPage, strings s: Strings, language: AppLanguage) -> [String] {",
             "        switch page {",
         ]
     )
