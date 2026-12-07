@@ -132,8 +132,8 @@ enum NotchFullscreenTests {
                      && !service.heldDrag && !service.dragPlaceholder
                      && !service.hoverEmphasized && hover.isCancelled && service.departures == 1,
                      "entering fullscreen clears hover emphasis, pending reveals, departing notices and drags")
-        suite.expect(service.notice == true && !notice.isCancelled,
-                     "an indicator showing as fullscreen begins stays until it ends on its own")
+        suite.expect(service.notice == nil && notice.isCancelled,
+                     "entering fullscreen dismisses an active indicator so it transits directly to hidden")
         suite.expect(BrightnessService.shared.syncs == brightnessSyncs + 1,
                      "entering fullscreen re-syncs brightness key routing")
         service.updateFullscreenVisibility(displayID: 2)

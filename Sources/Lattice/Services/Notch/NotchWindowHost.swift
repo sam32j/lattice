@@ -970,17 +970,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         missionControlMouseEvents = mouseEventsBeforeHide ?? panel.ignoresMouseEvents
         panel.ignoresMouseEvents = true
-#if LATTICE_DEVELOPMENT
-        let concealStart = CACurrentMediaTime()
-#endif
-        completeMissionControlConcealment()
-#if LATTICE_DEVELOPMENT
-        NotchTrace.log("concealment handler took \(Int((CACurrentMediaTime() - concealStart) * 1000))ms")
-#endif
         if panel.isVisible {
             // Mission Control's zoom holds the island's last frame on screen
             // until it ends; motion begun meanwhile showed only as a jump to
-            // wherever it had got to. The island draws in once the zoom is done.
+            // wherever it had got to. Keep any active indicator intact until
+            // the island has shrunk out of sight so it never flashes through
+            // the closed island state before hiding.
             missionControlShrinkGeneration += 1
             let shrink = missionControlShrinkGeneration
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.missionControlZoomHold) { [weak self] in
@@ -989,6 +984,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                 self.shrinkForMissionControl()
             }
         } else {
+            completeMissionControlConcealment()
             panel.alphaValue = 0
             syncMissionControlMonitoring()
         }
@@ -999,14 +995,15 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     static let missionControlZoomHold: TimeInterval = 0.42
 
     private func restoreFromMissionControl() {
+        // Run deferred notice/panel cleanup while still concealed so any
+        // resulting refresh updates restoration size/geometry silently instead
+        // of flashing an intermediate presentation before restore runs.
+        completeMissionControlConcealment()
         concealedForMissionControl = false
         // A shrink still waiting for the zoom to end has nothing to do now.
         missionControlShrinkGeneration += 1
         desktopReadings = 0
         panel.ignoresMouseEvents = hidesWhenSettled ? true : missionControlMouseEvents
-        // If the fade completion hasn't executed yet because Mission Control was exited quickly,
-        // run notice dismissal now so restoration restores the compact live activity.
-        completeMissionControlConcealment()
         let restoreSize = missionControlRestorationSize
         let restoreGeometry = missionControlRestorationGeometry ?? currentGeometry
         let usesGlass = missionControlRestorationUsesGlass
@@ -1058,7 +1055,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 #endif
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !hidesWhenSettled,
               !relocationHidden, drawn != hidden else {
-            fadeMissionControl(to: 0)
+            fadeMissionControl(to: 0) { [weak self] in
+                self?.completeMissionControlConcealment()
+            }
             return
         }
         // Into the camera itself: a notice reaching toward its wider side has
@@ -1080,6 +1079,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         whenSettled { [weak self] in
             guard let self, self.concealedForMissionControl, self.panel.alphaValue > 0,
                   shrink == self.missionControlShrinkGeneration else { return }
+            self.completeMissionControlConcealment()
             guard !self.currentGeometry.floats else { self.fadeMissionControl(to: 0); return }
             let cutout = self.currentGeometry.bareCutout
             let tucked = CGSize(width: max(0, cutout.width - 8), height: max(0, cutout.height - 4))

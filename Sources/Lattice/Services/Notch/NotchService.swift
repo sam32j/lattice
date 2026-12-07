@@ -1403,7 +1403,6 @@ final class NotchService: ObservableObject {
             && !dragPlaceholder
             && !showsCompactActivityPicker
             && notice == nil
-            && stripNotice == nil
             && UserDefaults.standard.bool(forKey: DefaultsKey.micMuteMenuBarIndicator)
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
@@ -4427,11 +4426,14 @@ final class NotchService: ObservableObject {
             hoverEmphasized = false
             heldDrag = false
             dragPlaceholder = false
-            // An indicator showing as full screen begins stays to its end.
+            // Dismiss any active indicator immediately so the island shrinks
+            // directly from the held indicator snapshot to hidden without
+            // flashing through the closed desktop strip.
+            noticeWork?.cancel(); noticeWork = nil
+            notice = nil
             endDeparture()
             noticeExpanded = false
             collapse()
-            restartNoticeDismissalIfHeld()
         }
         // Space changes do not run a full preference sync. Re-sync volume and
         // brightness key routing with the island's new state.
