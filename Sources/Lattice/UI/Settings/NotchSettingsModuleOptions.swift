@@ -2,221 +2,302 @@ import SwiftUI
 import EventKit
 
 extension NotchSettings {
-    @ViewBuilder func moduleOptions(_ module: NotchModule) -> some View {
-        switch module {
-        case .controls, .mixer, .hub:
-            EmptyView()
-        case .music:
-            musicModuleOptions
-        case .notifications:
-            notificationsModuleOptions
-        case .downloads:
-            NotchDownloadsSettingsControls()
-                .toggleStyle(TrailingSwitchToggleStyle())
-        case .calendar:
-            calendarModuleOptions
-        case .timer:
-            let activities = FeatureStrings.notchActivities(l10n.language)
-            switchRow("eye.slash", activities.hideTimerCountdown,
-                      isOn: $hideTimerCountdown)
-                .disabled(!AppFeature.notchTimer.isAvailable)
-            switchRow("speaker.wave.2", activities.soundEnabled, isOn: $timerSoundEnabled)
-                .disabled(!AppFeature.notchTimer.isAvailable)
-        case .camera:
-            Text(FeatureStrings.notchActivities(l10n.language).cameraHint).font(.callout).foregroundStyle(.secondary)
-            if permissions.camera == .granted {
-                Label(l10n.s.permissionGranted, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            } else {
-                Button(l10n.s.permissionRequest, action: permissions.requestCamera)
-                Button(l10n.s.permissionOpenSettings, action: permissions.openCameraSettings)
+    var widgetsAndLiveActivitiesCard: some View {
+        let widgetsDisabled = hover && hideUntilHover
+        let liveActivityStrings = FeatureStrings.notchLiveActivitySettings(l10n.language)
+        let copy = FeatureStrings.notchModernSettings(l10n.language)
+        let agentsMounted = agentsEnabled && features.isAvailable(.notchAgents)
+        let stayAwakeMounted = features.isAvailable(.keepAwake)
+        return SettingsCard(title: copy.widgetsAndLiveActivities, headerAccessory: {
+            if widgetsDisabled {
+                Text(copy.hiddenWhileIdle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-        case .files:
-            destination(text.files, symbol: "tray.full", value: $shelfWindow, available: AppFeature.shelf.isAvailable)
-            if shelfWindow { switchRow("hand.draw", text.dragReveal, isOn: $dragReveal) }
-            if AppFeature.mediaTools.isAvailable {
-                Text(FeatureStrings.notchFiles(l10n.language).optimizeDropHint)
-                    .font(.caption).foregroundStyle(.secondary)
+        }) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(copy.showWhenNothingActive)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 10) {
+                    idleChoice(.none, title: text.idleNone, symbol: "minus")
+                    if PowerSampler.hasInternalBattery {
+                        idleChoice(.battery, title: text.battery, symbol: "battery.75percent")
+                    }
+                    if agentsMounted {
+                        idleChoice(.agents, title: FeatureStrings.notchAgents(l10n.language).restingTitle, symbol: "sparkles")
+                    }
+                }
             }
-        case .clipboard:
-            destination(FeatureStrings.clipboard(l10n.language).title, symbol: "doc.on.clipboard", value: $clipboardWindow, available: AppFeature.clipboardHistory.isAvailable)
-            switchRow("doc.on.clipboard", text.clipboardActivity, caption: text.privacy, isOn: $clipboard)
-            if clipboardWindow, AppFeature.clipboardHistory.isAvailable {
-                let size = FeatureStrings.notchClipboardSize(l10n.language)
-                VStack(alignment: .leading, spacing: 6) {
+            .opacity(widgetsDisabled ? 0.45 : 1)
+            .disabled(widgetsDisabled)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 13) {
+                // Music
+                NotchWidgetActivityRow(
+                    symbol: "waveform",
+                    title: NotchModule.music.title(l10n.language),
+                    summary: musicLiveSummary,
+                    isOn: Binding(
+                        get: { isShown(.music) },
+                        set: { on in
+                            if !on, activePopover == .music { activePopover = nil }
+                            moduleEnableBinding(.music).wrappedValue = on
+                        }
+                    ),
+                    settingsTooltip: copy.settingsTooltip(NotchModule.music.title(l10n.language)),
+                    popoverPresented: Binding(
+                        get: { activePopover == .music },
+                        set: { activePopover = $0 ? .music : (activePopover == .music ? nil : activePopover) }
+                    ),
+                    popoverContent: { musicPopoverContent }
+                )
+
+                // Calendar
+                NotchWidgetActivityRow(
+                    symbol: "calendar",
+                    title: NotchModule.calendar.title(l10n.language),
+                    summary: calendarLiveSummary,
+                    isOn: calendarActionBinding,
+                    permissionWarning: calendarPermissionFailed && !calendarActionBinding.wrappedValue,
+                    permissionWarningHelp: copy.calendarPermissionRetry,
+                    settingsTooltip: copy.settingsTooltip(NotchModule.calendar.title(l10n.language)),
+                    onRetryPermission: requestCalendarPermission,
+                    popoverPresented: Binding(
+                        get: { activePopover == .calendar },
+                        set: { activePopover = $0 ? .calendar : (activePopover == .calendar ? nil : activePopover) }
+                    ),
+                    popoverContent: { calendarPopoverContent }
+                )
+
+                // Timer
+                NotchWidgetActivityRow(
+                    symbol: "timer",
+                    title: NotchModule.timer.title(l10n.language),
+                    summary: timerLiveSummary,
+                    isOn: Binding(
+                        get: { isShown(.timer) },
+                        set: { on in
+                            if !on, activePopover == .timer { activePopover = nil }
+                            moduleEnableBinding(.timer).wrappedValue = on
+                        }
+                    ),
+                    settingsTooltip: copy.settingsTooltip(NotchModule.timer.title(l10n.language)),
+                    popoverPresented: Binding(
+                        get: { activePopover == .timer },
+                        set: { activePopover = $0 ? .timer : (activePopover == .timer ? nil : activePopover) }
+                    ),
+                    popoverContent: { timerPopoverContent }
+                )
+
+                // Downloads — single coupled switch, baked to ~/Downloads, no popover, no subtitle
+                NotchWidgetActivityRow(
+                    symbol: "arrow.down.circle",
+                    title: NotchModule.downloads.title(l10n.language),
+                    summary: nil,
+                    isOn: downloadsCoupledBinding,
+                    hasSettings: false,
+                    popoverPresented: .constant(false),
+                    popoverContent: { EmptyView() }
+                )
+
+                if agentsMounted {
+                    // Agent Activities — plain navigation row to Utilities → Agents
+                    SettingsSubpageRow(
+                        symbol: "sparkles",
+                        title: copy.agentActivities,
+                        caption: copy.manageInAgents
+                    ) {
+                        router.request(FeatureSettingsDestination(.agents, sectionAnchor: .agentsLiveActivity))
+                    }
+                }
+
+                if stayAwakeMounted {
+                    // Stay Awake Session — plain navigation row to Utilities → Stay Awake
+                    SettingsSubpageRow(
+                        symbol: NotchControlItem.keepAwake.symbol,
+                        title: copy.stayAwakeSession,
+                        caption: copy.manageInStayAwake
+                    ) {
+                        router.request(FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLiveActivity))
+                    }
+                }
+            }
+
+            Divider()
+
+            switchRow("menubar.rectangle",
+                      liveActivityStrings.onlyShowActivityWhenRoom,
+                      isOn: Binding(get: { !coversMenus }, set: { coversMenus = !$0 }))
+            switchRow("arrow.up.left.and.arrow.down.right",
+                      liveActivityStrings.showActivityInFullscreen,
+                      isOn: $showActivityInFullscreen)
+            switchRow("lock.display",
+                      liveActivityStrings.showActivityOnLockScreen,
+                      isOn: $lockScreen)
+        }
+    }
+
+    var indicatorsCard: some View {
+        let volumeAvailable = AppFeature.mixer.isAvailable
+        let brightnessAvailable = AppFeature.brightness.isAvailable && brightnessControlEnabled
+        let microphoneAvailable = AppFeature.micMute.isAvailable
+        let hasBattery = PowerSampler.hasInternalBattery
+        let musicAvailable = NotchSupport.modules().contains(.music)
+        let accessoryBinding = islandFeatureBinding(.notchAccessories, value: $accessoriesEnabled)
+
+        return SettingsCard(title: editor.feedback) {
+            VStack(spacing: 0) {
+                IndicatorListRow(symbol: "speaker.wave.2", title: text.volume,
+                                 subtitle: "Require “Audio Output Control”",
+                                 available: volumeAvailable, isOn: $volume,
+                                 unavailableAction: { AppFeature.mixer.showInFeatures() })
+                Divider()
+                IndicatorListRow(symbol: "sun.max", title: text.brightness,
+                                 subtitle: "Require “Display Control”",
+                                 available: brightnessAvailable, isOn: $brightness,
+                                 unavailableAction: {
+                                     router.request(FeatureSettingsDestination(.energy, sectionAnchor: .brightness))
+                                 })
+                Divider()
+                IndicatorListRow(symbol: "light.max", title: FeatureStrings.brightness(l10n.language).keyboardLight,
+                                 available: true, isOn: $keyboardLight)
+                Divider()
+                IndicatorListRow(symbol: "mic", title: l10n.language == .enUS ? "Mute Status" : l10n.s.mixerInputTitle,
+                                 subtitle: "Require “Audio Input Control”",
+                                 available: microphoneAvailable, isOn: $microphone,
+                                 unavailableAction: { AppFeature.micMute.showInFeatures() })
+                if hasBattery {
+                    Divider()
+                    IndicatorListRow(symbol: "battery.75percent", title: text.battery,
+                                     available: true, isOn: $battery)
+                }
+                Divider()
+                IndicatorListRow(symbol: LatticeSymbol.bluetoothSymbol, title: FeatureStrings.notchActivities(l10n.language).accessories,
+                                 available: true, isOn: accessoryBinding)
+                Divider()
+                IndicatorListRow(
+                    symbol: "bell.badge",
+                    title: FeatureStrings.notchNotifications(l10n.language).title,
+                    available: true,
+                    isOn: notificationsActionBinding,
+                    permissionWarning: notificationsPermissionFailed && !notificationsActionBinding.wrappedValue,
+                    permissionWarningHelp: FeatureStrings.notchModernSettings(l10n.language).accessibilityPermissionRetry,
+                    onRetryPermission: requestNotificationsPermission
+                )
+                Divider()
+                IndicatorListRow(symbol: "doc.on.clipboard",
+                                 title: SettingsFollowupLabels.text(.clipboardActivity, l10n.language),
+                                 available: true, isOn: $clipboard)
+                Divider()
+                IndicatorListRow(symbol: "waveform", title: text.newTrack,
+                                 subtitle: "Require “Music”",
+                                 available: musicAvailable, isOn: $trackChange,
+                                 unavailableAction: {
+                                     moduleEnableBinding(.music).wrappedValue = true
+                                     trackChange = true
+                                 })
+                Divider()
+                IndicatorListRow(symbol: "keyboard", title: text.inputSource,
+                                 available: true, isOn: $inputSource)
+                Divider()
+                IndicatorListRow(symbol: "capslock", title: FeatureStrings.superKey(l10n.language).capsLockKey,
+                                 available: true, isOn: $capsLock)
+            }
+            if enabled, (volume || brightness || keyboardLight), !permissions.accessibility { PermissionRow(kind: .accessibility) }
+        }
+    }
+
+    /// Kept for `NotchSettingsChoiceTests` source extraction.
+    @ViewBuilder var clipboardEntrySizeControl: some View {
+        let size = FeatureStrings.notchClipboardSize(l10n.language)
+        VStack(alignment: .leading, spacing: 6) {
                     SettingsChoiceRow(symbol: "rectangle.compress.vertical", title: size.entrySize,
                                       selection: Binding(get: { NotchClipboardCardSize(stored: clipboardCardSize) },
                                                          set: { clipboardCardSize = $0.rawValue })) {
                         Text(size.compact).tag(NotchClipboardCardSize.compact)
                         Text(size.comfortable).tag(NotchClipboardCardSize.comfortable)
                     }
-                    Text(size.hint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, settingsRowTextInset)
-                }
-            }
-        case .captures:
-            if AppFeature.screenshot.isAvailable {
-                Toggle(FeatureStrings.screenshot(l10n.language).afterCaptureEditor, isOn: $captureOpenEditor)
-                    .padding(.leading, settingsRowTextInset)
-            }
-        case .scratchpad:
-            destination(FeatureStrings.scratchpad(l10n.language).pageTitle, symbol: "note.text", value: $scratchpad)
-        case .agents:
-            NotchAgentsLiveActivityControls()
-        case .watch:
-            EmptyView()
-        case .videoDownloader:
-            VideoDownloaderDestinationRow()
-        case .snippets:
-            destination(FeatureStrings.snippets(l10n.language).pageTitle, symbol: "text.append", value: $snippetsWindow, available: AppFeature.textSnippets.isAvailable)
         }
     }
-
-    var activityPage: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            SettingsCard {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(editor.resting).font(.headline)
-                    Text(NotchSettingsCopy.idleHint(l10n.language))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                HStack(alignment: .top, spacing: 10) {
-                    // With the companion on, the island rests with it when it
-                    // has nothing else to show, so that choice is the companion,
-                    // unless it hides in the island when idle.
-                    idleChoice(.none, title: restsWithMascot ? FeatureStrings.notchMascot(l10n.language).title : text.idleNone,
-                               symbol: "minus")
-                    if PowerSampler.hasInternalBattery {
-                        idleChoice(.battery, title: text.battery, symbol: "battery.75percent")
-                    }
-                    idleChoice(.agents, title: FeatureStrings.notchAgents(l10n.language).restingTitle, symbol: "sparkles",
-                               reason: "Require “Agents”", fix: {
-                        router.request(FeatureSettingsDestination(.agents))
-                    })
-                }
-                .disabled(hover && hideUntilHover)
-                let liveActivityStrings = FeatureStrings.notchLiveActivitySettings(l10n.language)
-                Divider()
-                Text(NotchSettingsCopy.liveActivity(l10n.language)).font(.headline)
-                switchRow("menubar.rectangle",
-                          liveActivityStrings.onlyShowActivityWhenRoom,
-                          caption: liveActivityStrings.onlyShowActivityWhenRoomHint,
-                          isOn: Binding(get: { !coversMenus }, set: { coversMenus = !$0 }))
-                switchRow("arrow.up.left.and.arrow.down.right",
-                          liveActivityStrings.showActivityInFullscreen,
-                          caption: liveActivityStrings.showActivityInFullscreenHint,
-                          isOn: $showActivityInFullscreen)
-                switchRow("lock.display",
-                          liveActivityStrings.showActivityOnLockScreen,
-                          isOn: $lockScreen)
-                Divider()
-                let volumeAvailable = AppFeature.mixer.isAvailable
-                let brightnessAvailable = AppFeature.brightness.isAvailable && brightnessControlEnabled
-                let microphoneAvailable = AppFeature.micMute.isAvailable
-                let hasBattery = PowerSampler.hasInternalBattery
-                let batteryAvailable = true
-                let accessoriesAvailable = true
-                let musicAvailable = NotchSupport.modules().contains(.music)
-                let keepAwakeAvailable = AppFeature.keepAwake.isAvailable
-
-                let accessoryBinding = islandFeatureBinding(.notchAccessories, value: $accessoriesEnabled)
-
-                let indicatorStates: [(available: Bool, on: Bool)] = [
-                    (volumeAvailable, volume),
-                    (brightnessAvailable, brightness),
-                    (true, keyboardLight),
-                    (microphoneAvailable, microphone),
-                    hasBattery ? (batteryAvailable, battery) : nil,
-                    (accessoriesAvailable, accessoryBinding.wrappedValue),
-                    (keepAwakeAvailable, keepAwakeActivity),
-                    (true, clipboard),
-                    (musicAvailable, trackChange),
-                    (true, inputSource)
-                ].compactMap { $0 }
-
-                let onCount = indicatorStates.filter { $0.available && $0.on }.count
-                let needSetupCount = indicatorStates.filter { !$0.available }.count
-                let indicatorsSummary = needSetupCount > 0 ? "\(onCount) on · \(needSetupCount) need setup" : "\(onCount) on"
-
-                HStack(alignment: .firstTextBaseline) {
-                    Text(editor.feedback).font(.headline)
-                    Spacer()
-                    Text(indicatorsSummary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                VStack(spacing: 0) {
-                    IndicatorListRow(symbol: "speaker.wave.2", title: text.volume,
-                                     subtitle: "Require “Audio Output Control”",
-                                     available: volumeAvailable, isOn: $volume,
-                                     unavailableAction: { AppFeature.mixer.showInFeatures() })
-                    Divider()
-                    IndicatorListRow(symbol: "sun.max", title: text.brightness,
-                                     subtitle: "Require “Display Control”",
-                                     available: brightnessAvailable, isOn: $brightness,
-                                     unavailableAction: {
-                                         router.request(FeatureSettingsDestination(.energy, sectionAnchor: .brightness))
-                                     })
-                    Divider()
-                    IndicatorListRow(symbol: "light.max", title: FeatureStrings.brightness(l10n.language).keyboardLight,
-                                     available: true, isOn: $keyboardLight)
-                    Divider()
-                    IndicatorListRow(symbol: "mic", title: l10n.language == .enUS ? "Mute Status" : l10n.s.mixerInputTitle,
-                                     subtitle: "Require “Audio Input Control”",
-                                     available: microphoneAvailable, isOn: $microphone,
-                                     unavailableAction: { AppFeature.micMute.showInFeatures() })
-                    if hasBattery {
-                        Divider()
-                        IndicatorListRow(symbol: "battery.75percent", title: text.battery,
-                                         available: true, isOn: $battery)
-                    }
-                    Divider()
-                    IndicatorListRow(symbol: LatticeSymbol.bluetoothSymbol, title: FeatureStrings.notchActivities(l10n.language).accessories,
-                                     available: true, isOn: accessoryBinding)
-                    Divider()
-                    IndicatorListRow(symbol: NotchControlItem.keepAwake.symbol, title: l10n.s.keepAwakeTitle,
-                                     subtitle: "Require “Stay Awake”",
-                                     available: keepAwakeAvailable, isOn: $keepAwakeActivity,
-                                     unavailableAction: {
-                                         router.request(FeatureSettingsDestination(.energy, sectionAnchor: .keepAwake))
-                                     })
-                    Divider()
-                    IndicatorListRow(symbol: "doc.on.clipboard",
-                                     title: SettingsFollowupLabels.text(.clipboardActivity, l10n.language),
-                                     available: true, isOn: $clipboard)
-                    Divider()
-                    IndicatorListRow(symbol: "waveform", title: text.newTrack,
-                                     subtitle: "Require “Music”",
-                                     available: musicAvailable, isOn: $trackChange,
-                                     unavailableAction: pageAction(.music, feature: nil))
-                    Divider()
-                    IndicatorListRow(symbol: "keyboard", title: text.inputSource,
-                                     available: true, isOn: $inputSource)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                if enabled, (volume || brightness || keyboardLight), !permissions.accessibility { PermissionRow(kind: .accessibility) }
-            }
-        }
-    }
-
-
 }
 
-private struct VideoDownloaderDestinationRow: View {
-    @ObservedObject private var downloader = VideoDownloader.shared
+private struct NotchWidgetActivityRow<PopoverContent: View>: View {
+    let symbol: String
+    let title: String
+    let summary: String?
+    @Binding var isOn: Bool
+    var hasSettings: Bool = true
+    var permissionWarning: Bool = false
+    var permissionWarningHelp: String = ""
+    var settingsTooltip: String = ""
+    var onRetryPermission: (() -> Void)? = nil
+    @Binding var popoverPresented: Bool
+    @ViewBuilder let popoverContent: () -> PopoverContent
 
     var body: some View {
-        HStack {
-            Label(VideoDownloaderStrings.saveTo, systemImage: "folder")
-            Spacer()
-            Button(downloader.destination?.lastPathComponent ?? VideoDownloaderStrings.defaultFolder) {
-                downloader.chooseDestination()
+        HStack(spacing: 12) {
+            LatticeSymbol(symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
+                .frame(width: 26, height: 26)
+                .background(
+                    isOn ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.06),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(isOn ? .primary : .secondary)
+                if let summary, !summary.isEmpty {
+                    Text(summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
+
+            Spacer(minLength: 8)
+
+            if isOn && hasSettings {
+                Button {
+                    popoverPresented.toggle()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(popoverPresented ? Color.accentColor : Color.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            popoverPresented ? Color.accentColor.opacity(0.14) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(settingsTooltip.isEmpty ? title : settingsTooltip)
+                .popover(isPresented: $popoverPresented, arrowEdge: .trailing) {
+                    popoverContent()
+                }
+            } else if !isOn && permissionWarning, let onRetryPermission {
+                Button(action: onRetryPermission) {
+                    Image(systemName: "exclamationmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color.orange)
+                        .frame(width: 26, height: 26)
+                        .background(Color.orange.opacity(0.16), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(permissionWarningHelp)
+            }
+
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
         }
     }
 }
@@ -227,6 +308,9 @@ private struct IndicatorListRow: View {
     var subtitle: String? = nil
     let available: Bool
     @Binding var isOn: Bool
+    var permissionWarning: Bool = false
+    var permissionWarningHelp: String = ""
+    var onRetryPermission: (() -> Void)? = nil
     var unavailableAction: (() -> Void)? = nil
 
     private var amberColor: Color {
@@ -255,9 +339,23 @@ private struct IndicatorListRow: View {
             Spacer()
 
             if available {
-                Toggle(title, isOn: $isOn)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
+                HStack(spacing: 8) {
+                    if !isOn && permissionWarning, let onRetryPermission {
+                        Button(action: onRetryPermission) {
+                            Image(systemName: "exclamationmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(amberColor)
+                                .frame(width: 26, height: 26)
+                                .background(amberColor.opacity(0.16), in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(permissionWarningHelp)
+                    }
+                    Toggle(title, isOn: $isOn)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
             } else if let unavailableAction {
                 Button(action: unavailableAction) {
                     Text("Enable")
@@ -270,7 +368,6 @@ private struct IndicatorListRow: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 4)
+        .padding(.vertical, 9)
     }
 }
