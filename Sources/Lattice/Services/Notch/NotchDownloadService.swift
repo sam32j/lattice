@@ -75,9 +75,22 @@ final class NotchDownloadService: ObservableObject {
         hidden = Set(defaults.stringArray(forKey: DefaultsKey.notchDownloadsHidden) ?? [])
     }
 
+    /// Finished transfers recorded after `clearFinished()` so a transfer that
+    /// was already in progress when cleared stays visible after its completion
+    /// notice expires, even if its folder timestamp predates `clearedThrough`.
+    private var completedAfterClear: [URL: Date] = [:]
+
     /// The rows the Downloads page lists.
     func visibleItems(now: Date = Date()) -> [NotchDownloadItem] {
-        NotchDownloadSupport.visibleItems(items, clearedThrough: clearedThrough, hidden: hidden, now: now)
+        let adjusted = items.map { item -> NotchDownloadItem in
+            guard let finishedAt = completedAfterClear[item.url.standardizedFileURL],
+                  finishedAt > item.date else { return item }
+            return NotchDownloadItem(url: item.url, name: item.name, date: finishedAt,
+                                     receivedBytes: item.receivedBytes, totalBytes: item.totalBytes,
+                                     fraction: item.fraction, completed: item.completed,
+                                     active: item.active, paused: item.paused)
+        }
+        return NotchDownloadSupport.visibleItems(adjusted, clearedThrough: clearedThrough, hidden: hidden, now: now)
     }
 
     /// Takes every finished and abandoned file off the page's list. Files
@@ -85,11 +98,13 @@ final class NotchDownloadService: ObservableObject {
     func clearFinished() {
         let now = Date()
         // A folder file's date is when it was added, which a clock skewed by
-        // the browser can set slightly ahead; cover what is on show.
+        // the browser can set slightly ahead; cover what is on show and never
+        // move an earlier future cutoff backwards.
         let latest = visibleItems(now: now).filter { !NotchDownloadSupport.rowState($0, now: now).inProgress }
             .map(\.date).max() ?? now
-        let through = max(now, latest)
+        let through = max(now, max(latest, clearedThrough ?? .distantPast))
         clearedThrough = through
+        completedAfterClear.removeAll()
         UserDefaults.standard.set(through.timeIntervalSince1970, forKey: DefaultsKey.notchDownloadsClearedAt)
     }
 
@@ -114,8 +129,22 @@ final class NotchDownloadService: ObservableObject {
               NotchDownloadSupport.expectedURL(for: item.url) != nil,
               NotchDownloadSupport.isDirectChild(item.url, of: folder) else { NSSound.beep(); return }
         let requested = generation
+        let expectedDate = item.date
+        let expectedBytes = item.receivedBytes
         queue.async { [weak self] in
-            let moved = (try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil)) != nil
+            // Revalidate on the file queue so a resumed or replaced partial is
+            // never moved to Trash.
+            let stillStale: Bool = {
+                guard let attrs = try? FileManager.default.attributesOfItem(atPath: item.url.path),
+                      let type = attrs[.type] as? FileAttributeType, type == .typeRegular,
+                      let mtime = attrs[.modificationDate] as? Date else { return false }
+                let size = (attrs[.size] as? NSNumber)?.int64Value
+                let unchanged = abs(mtime.timeIntervalSince(expectedDate)) <= 1
+                    && (expectedBytes == nil || size == expectedBytes)
+                return unchanged && Date().timeIntervalSince(mtime) >= NotchDownloadSupport.staleInterval
+            }()
+            let moved = stillStale
+                && (try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil)) != nil
             DispatchQueue.main.async {
                 guard let self, self.generation == requested else { return }
                 if !moved { NSSound.beep() }
@@ -131,6 +160,7 @@ final class NotchDownloadService: ObservableObject {
     /// A new folder, or none, starts a fresh list.
     private func resetListChoices() {
         clearedThrough = nil
+        completedAfterClear.removeAll()
         hidden = []
         UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsClearedAt)
         UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsHidden)
@@ -427,6 +457,7 @@ final class NotchDownloadService: ObservableObject {
 
     private func recordCompletion(_ item: NotchDownloadItem) {
         guard !finished.contains(where: { $0.id == item.id }) else { return }
+        completedAfterClear[item.url.standardizedFileURL] = Date()
         finished.insert(item, at: 0)
         finished = Array(finished.prefix(5))
         onArrival?(item)

@@ -420,6 +420,8 @@ enum NotchLayout {
         min(48, max(16, ((height - calendarMonthWeekdayHeight) / 6).rounded(.down)))
     }
     /// Whether the grid leaves the agenda readable room beneath it.
+    /// Compact and Spacious island presets intentionally take the grid-only
+    /// layout; taller pages (≥ 310pt, e.g. custom/hosted heights) show both.
     static func calendarMonthShowsAgenda(gridHeight: CGFloat) -> Bool {
         gridHeight - calendarMonthWeekdayHeight - 6 * calendarMonthAgendaRowHeight - calendarSectionSpacing
             >= calendarMonthAgendaMinimumHeight

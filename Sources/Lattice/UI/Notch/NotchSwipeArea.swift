@@ -9,6 +9,7 @@ extension NotchPagingSwipe.Phase {
         if !event.momentumPhase.isEmpty { self = .momentum }
         else if event.phase.contains(.began) || event.phase.contains(.mayBegin) { self = .began }
         else if !event.phase.intersection([.changed, .stationary]).isEmpty { self = .changed }
+        else if event.phase.contains(.cancelled) { self = .cancelled }
         else if event.phase.isEmpty { self = .none }
         else { self = .ended }
     }
@@ -108,7 +109,7 @@ struct NotchSwipeArea: NSViewRepresentable {
         /// A scroll this pager does not take goes to the list it covers, such
         /// as an agenda under a sideways swipe area, or else on up the chain.
         private func pass(_ event: NSEvent) {
-            if let scroll = enclosingScrollView ?? scrollViewBeneath(event) { scroll.scrollWheel(with: event) }
+            if let scroll = scrollViewBeneath(event) ?? enclosingScrollView { scroll.scrollWheel(with: event) }
             else { nextResponder?.scrollWheel(with: event) }
         }
 

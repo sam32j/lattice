@@ -276,10 +276,14 @@ enum NotchDownloadSupport {
         return now.timeIntervalSince(item.date) >= staleInterval ? .stale : .stalled
     }
 
-    /// How a file is remembered as taken off the list: a digest of its path,
-    /// so no file name is written to the preferences.
+    /// How a file is remembered as taken off the list: a digest of its path
+    /// and file identity (timestamp + size), so no file name is written to the
+    /// preferences and a later re-download at the same path still appears.
     static func hiddenKey(_ item: NotchDownloadItem) -> String {
-        SHA256.hash(data: Data(item.url.standardizedFileURL.path.utf8))
+        let stamp = Int64(item.date.timeIntervalSince1970.rounded())
+        let size = item.receivedBytes ?? item.totalBytes ?? -1
+        let identity = "\(item.url.standardizedFileURL.path)|\(stamp)|\(size)"
+        return SHA256.hash(data: Data(identity.utf8))
             .prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 

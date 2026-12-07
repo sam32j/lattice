@@ -561,7 +561,7 @@ enum NotchCalendarSupport {
     static func locationIsMeeting(_ location: String, meeting: URL?) -> Bool {
         guard let meeting else { return false }
         let trimmed = location.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty || trimmed.contains(meeting.absoluteString)
+        return trimmed.isEmpty || trimmed == meeting.absoluteString
             || URL(string: trimmed).map(isMeetingURL) == true
     }
 

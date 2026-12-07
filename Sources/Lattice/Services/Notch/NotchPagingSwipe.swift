@@ -12,7 +12,7 @@ import Foundation
 /// whatever lies underneath, so a list still scrolls past the strip.
 struct NotchPagingSwipe {
     enum Axis: Equatable { case horizontal, vertical }
-    enum Phase: Equatable { case began, changed, ended, momentum, none }
+    enum Phase: Equatable { case began, changed, ended, cancelled, momentum, none }
     enum Outcome: Equatable {
         /// Not this pager's gesture: hand it on.
         case pass
@@ -37,6 +37,9 @@ struct NotchPagingSwipe {
     private var travel: Double = 0
     /// This gesture has paged, or turned out to run along the axis.
     private var claimed = false
+    /// This gesture was already forwarded to the view beneath; keep passing
+    /// the rest of it so the pager never steals an ongoing scroll mid-gesture.
+    private var passed = false
     /// The way this gesture last paged, which it pages again only once
     /// turned back.
     private var lastStep: Int?
@@ -68,13 +71,14 @@ struct NotchPagingSwipe {
             return .pass
         case .momentum:
             // A swipe's momentum belongs to the gesture that claimed it.
-            return claimed ? .hold : .pass
-        case .ended:
-            let owned = claimed
+            return !passed && claimed ? .hold : .pass
+        case .ended, .cancelled:
+            let owned = !passed && claimed
             travel = 0
             return owned ? .hold : .pass
         case .changed:
-            guard claimed || abs(along) > abs(across) else { return .pass }
+            if passed { return .pass }
+            guard claimed || abs(along) > abs(across) else { passed = true; return .pass }
             claimed = true
             return measure(along, at: timestamp)
         case .none:
@@ -118,6 +122,7 @@ struct NotchPagingSwipe {
     private mutating func reset() {
         travel = 0
         claimed = false
+        passed = false
         lastStep = nil
     }
 }
@@ -144,6 +149,7 @@ struct NotchPagerTracking {
     private var travel: Double = 0
     private var velocity: Double = 0
     private var claimed = false
+    private var passed = false
     private var lastTime: TimeInterval?
     private var lastPhased: TimeInterval = -.infinity
     /// A release this far past the middle of a page, or this fast toward a
@@ -169,7 +175,8 @@ struct NotchPagerTracking {
             if abs(along) > abs(across) { travel = min(max(along, -extent), extent) }
             return .pass
         case .changed:
-            guard claimed || abs(along) > abs(across) else { return .pass }
+            if passed { return .pass }
+            guard claimed || abs(along) > abs(across) else { passed = true; return .pass }
             claimed = true
             if let lastTime, timestamp > lastTime {
                 let instant = along / max(timestamp - lastTime, 1.0 / 240)
@@ -179,14 +186,19 @@ struct NotchPagerTracking {
             travel = min(max(travel + along, -extent), extent)
             return .track(travel)
         case .ended:
-            guard claimed else { return .pass }
+            guard !passed, claimed else { return .pass }
             let page = Self.settle(travel: travel, velocity: velocity, extent: extent)
             travel = 0
             velocity = 0
             return .settle(page)
+        case .cancelled:
+            guard !passed, claimed else { return .pass }
+            travel = 0
+            velocity = 0
+            return .settle(0)
         case .momentum:
             // A swipe's momentum belongs to the gesture that settled it.
-            return claimed ? .hold : .pass
+            return !passed && claimed ? .hold : .pass
         case .none:
             // The unphased tail some drivers send after a swipe is its own.
             if timestamp - lastPhased < NotchPagingSwipe.tailPeriod { return claimed ? .hold : .pass }
@@ -216,6 +228,7 @@ struct NotchPagerTracking {
         travel = 0
         velocity = 0
         claimed = false
+        passed = false
         lastTime = nil
     }
 }

@@ -96,7 +96,7 @@ struct NotchCalendarView: View {
             let browsed = browsedMonth
             monthRead = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(180))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, ownsMonth else { return }
                 // Picked in a browsed month, the day is that month's.
                 if let browsed, !Calendar.current.isDate(browsed, equalTo: date, toGranularity: .month) {
                     calendar.showMonth(browsed, keeping: date)
@@ -113,7 +113,7 @@ struct NotchCalendarView: View {
             let chosen = selected
             monthRead = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(month == nil ? 0 : 220))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, ownsMonth else { return }
                 if let month, !Calendar.current.isDate(month, equalTo: chosen, toGranularity: .month) {
                     calendar.showMonth(month, keeping: chosen)
                 } else {
@@ -126,8 +126,15 @@ struct NotchCalendarView: View {
             guard !preview else { return }
             NotchService.shared.setPageLayer(.calendar, close: showing ? { closeMonth() } : nil)
         }
+        .onChange(of: calendar.loading ? nil : calendar.revealing, initial: true) { _, target in
+            guard !preview, let target,
+                  let event = calendar.events.first(where: { $0.id == target }),
+                  !Calendar.current.isDate(event.start, inSameDayAs: selected) else { return }
+            select(event.start)
+        }
         .onDisappear {
-            monthRead?.cancel(); monthRead = nil
+            monthRead?.cancel()
+            monthRead = nil
             if ownsMonth { calendar.showMonth(nil) }
             if !preview { NotchService.shared.setPageLayer(.calendar, close: nil); calendar.revealing = nil }
         }
@@ -475,16 +482,12 @@ struct NotchCalendarView: View {
     /// Let go: on to the next page the way it was swiped, or back to the
     /// one it was taken from, sprung from where the pages are.
     private func settle(_ direction: Int) {
-        let position = pagePosition ?? Double(pageNumber(displayed))
+        let startPage = Int((grabbed ?? Double(pageNumber(displayed))).rounded())
+        let position = pagePosition ?? Double(startPage)
         let alreadyTapped = swipeCommitDirection != 0
         grabbed = nil
         swipeCommitDirection = 0
-        let page: Int
-        switch direction {
-        case 1: page = Int((position - 0.001).rounded(.down)) + 1
-        case -1: page = Int((position + 0.001).rounded(.up)) - 1
-        default: page = Int(position.rounded())
-        }
+        let page = startPage + direction
         if page == pageNumber(displayed) {
             guard abs(position - Double(page)) > 0.0001 else { return }
             withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1)) {
@@ -760,7 +763,7 @@ private struct NotchCalendarAgendaView: View, Equatable {
                         .id(day)
                         .transition(.opacity)
                         .onChange(of: revealing, initial: true) { _, target in
-                            guard !preview, let target else { return }
+                            guard !preview, let target, events.contains(where: { $0.id == target }) else { return }
                             reveal(target, proxy)
                         }
                 }

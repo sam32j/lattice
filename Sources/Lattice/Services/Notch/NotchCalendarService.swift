@@ -225,7 +225,7 @@ final class NotchCalendarService: NSObject, ObservableObject {
         let interval = NotchCalendarSupport.readInterval(month: visibleMonth, now: now, calendar: activeCalendar)
         let keptInterval: DateInterval? = keptDay.flatMap { day in
             let start = activeCalendar.startOfDay(for: day)
-            guard !interval.contains(start),
+            guard start < interval.start || start >= interval.end,
                   let end = activeCalendar.date(byAdding: .day, value: 1, to: start) else { return nil }
             return DateInterval(start: start, end: end)
         }

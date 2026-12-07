@@ -15,6 +15,7 @@ enum NotchDownloadScanTests {
         var folderItems: [NotchDownloadItem] = []
         var fileSources: [URL: DispatchSourceFileSystemObject] = [:]
         var finished: [NotchDownloadItem] = []
+        var completedAfterClear: [URL: Date] = [:]
         var expiry: DispatchWorkItem?
         var scanning = false
         var rescan = false
