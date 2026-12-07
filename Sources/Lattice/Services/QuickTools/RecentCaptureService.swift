@@ -291,6 +291,7 @@ final class RecentCaptureService: ObservableObject {
 
     func recordRecording(at url: URL) {
         guard RecentCaptureStore.isRegularFile(url) else { return }
+        RecorderTakeStore.prewarmDragRender(for: url)
         let id = UUID()
         let thumbnailName = "\(id.uuidString)-thumbnail.png"
         let createdAt = Date()
@@ -357,6 +358,9 @@ final class RecentCaptureService: ObservableObject {
             self.store.entries.removeAll { $0.id == entry.id }
             self.store.persist()
             self.publish()
+            if entry.kind == .recording, let recordingURL = entry.recordingURL {
+                RecorderTakeStore.removeCachedDragRender(for: recordingURL)
+            }
 
             if let name = entry.screenshotName {
                 let parts = name.split(separator: "/")
@@ -631,24 +635,28 @@ final class RecentCaptureService: ObservableObject {
             guard let url = Self.screenshotDragURL(for: entry, capturesRoot: root) else { return nil }
             return NSItemProvider(contentsOf: url)
         }
-        // Drag startup remains cheap. The file representation is rendered and
-        // encoded off the main thread only if a drop destination requests it.
-        let provider = NSItemProvider()
-        provider.suggestedName = "Capture-\(entry.id.uuidString)"
-        provider.registerDataRepresentation(forTypeIdentifier: "public.png", visibility: .all) { completion in
-            DispatchQueue.global(qos: .userInitiated).async {
-                guard let image = RecentCaptureEditableImage.renderedImage(at: rendered),
-                      let data = ScreenshotRenderer.pngData(from: image, scale: CGFloat(entry.scale ?? 1)) else {
-                    completion(nil, CocoaError(.fileReadCorruptFile))
-                    return
-                }
-                // Data-based registration leaves no untracked private render
-                // in the system temporary directory after a cancelled drag.
-                completion(data, nil)
-            }
-            return nil
+        // `saveEditedCapture` already mirrors the rendered PNG to `rendered` on
+        // the background queue. Reuse it directly when up to date so dragging
+        // edited screenshots has 0 ms main-thread cost and zero extra temp files.
+        if RecentCaptureStore.isRegularFile(rendered),
+           let pngDate = (try? manager.attributesOfItem(atPath: rendered.path))?[.modificationDate] as? Date,
+           let docDate = (try? manager.attributesOfItem(atPath: document.path))?[.modificationDate] as? Date,
+           pngDate >= docDate,
+           let provider = NSItemProvider(contentsOf: rendered) {
+            return provider
         }
-        return provider
+        // Fallback if the mirror PNG is missing or stale.
+        if let image = RecentCaptureEditableImage.renderedImage(at: rendered),
+           let data = ScreenshotRenderer.pngData(from: image, scale: CGFloat(entry.scale ?? 1)),
+           let tempURL = try? ScreenshotSupport.temporaryDragFile(data: data, name: "Capture-\(entry.id.uuidString).png"),
+           let provider = NSItemProvider(contentsOf: tempURL) {
+            let folder = tempURL.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3600) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+            return provider
+        }
+        return Self.screenshotDragURL(for: entry, capturesRoot: root).flatMap(NSItemProvider.init(contentsOf:))
     }
 
     enum HistoryAction { case copy, save, pin, edit, copyText }
