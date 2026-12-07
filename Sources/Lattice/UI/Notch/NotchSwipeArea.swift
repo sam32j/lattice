@@ -72,6 +72,9 @@ struct NotchSwipeArea: NSViewRepresentable {
             guard isEnabled else { return pass(event) }
             let phase = NotchPagingSwipe.Phase(event)
             let dx = Double(event.scrollingDeltaX), dy = Double(event.scrollingDeltaY)
+            // Keep `heldStart` pending across zero-delta stationary events until
+            // actual movement reveals the gesture's direction.
+            if heldStart != nil, phase == .changed, dx == 0, dy == 0 { return }
             let precise = event.hasPreciseScrollingDeltas
             if let track {
                 let extent = Double(axis == .horizontal ? bounds.width : bounds.height)

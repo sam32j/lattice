@@ -449,7 +449,17 @@ struct NotchNotificationsView: View {
     /// for a jump, eased at both ends.
     private func go(to target: Int, in items: [NotchSystemNotification], from index: Int) {
         guard !items.isEmpty else { return }
-        let target = min(max(0, target), items.count - 1)
+        var target = min(max(0, target), items.count - 1)
+        if let archiving, items[target].id == archiving {
+            let step = target >= index ? 1 : -1
+            if items.indices.contains(target + step) {
+                target += step
+            } else if items.indices.contains(target - step) {
+                target -= step
+            } else {
+                return
+            }
+        }
         guard target != index else { return }
         expandedID = nil
         movedForward = target > index
@@ -468,6 +478,7 @@ struct NotchNotificationsView: View {
     /// A scrub keeps up with the pointer: each step is a short slide, so the
     /// rail's pill and the feed move with it rather than cutting.
     private func jump(to target: Int, in items: [NotchSystemNotification]) {
+        guard items.indices.contains(target), items[target].id != archiving else { return }
         expandedID = nil
         movedForward = target > lastIndex
         NotchService.shared.provideHapticFeedback()
