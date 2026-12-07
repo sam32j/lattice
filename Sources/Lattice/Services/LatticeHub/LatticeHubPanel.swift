@@ -119,7 +119,7 @@ extension LatticeHubService {
         panel.contentViewController = host
         if let content = panel.contentView {
             content.wantsLayer = true
-            content.layer?.cornerRadius = 22
+            content.layer?.cornerRadius = HubDynamicGlassBackdrop.panelCornerRadius
             content.layer?.cornerCurve = .continuous
             content.layer?.masksToBounds = true
         }
