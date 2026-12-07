@@ -148,13 +148,13 @@ private final class NotchAccessoryBluetoothSource: NSObject, NotchAccessoryConne
                   device.isConnected() else { return }
             guard !self.isCancelled() else { return }
             let major = UInt32(device.deviceClassMajor)
-            guard !self.isCancelled(), NotchAccessorySupport.announcesConnection(majorClass: major),
+            let minor = UInt32(device.deviceClassMinor)
+            let name = device.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !self.isCancelled(),
+                  !name.isEmpty,
+                  NotchAccessorySupport.announcesConnection(majorClass: major, minorClass: minor, name: name),
                   let id = device.addressString, self.connectionState.connected(id) else { return }
             self.observeDisconnect(device, id: id)
-            guard !self.isCancelled(),
-                  let name = device.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return }
-            guard !self.isCancelled() else { return }
-            let minor = UInt32(device.deviceClassMinor)
             guard !self.isCancelled() else { return }
             self.onEvent?(.connected(name: name, majorClass: major, minorClass: minor))
         }
