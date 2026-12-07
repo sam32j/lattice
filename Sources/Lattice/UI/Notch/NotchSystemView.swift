@@ -210,6 +210,17 @@ struct NotchSystemView: View {
 
     @State private var skeletonPulse = false
 
+    private func setPulsing(_ pulsing: Bool) {
+        if pulsing {
+            guard !skeletonPulse else { return }
+            withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) { skeletonPulse = true }
+        } else {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { skeletonPulse = false }
+        }
+    }
+
     var body: some View {
         let snapshot = monitor.snapshot
         let isLoading = Self.isLoading(snapshot)
@@ -255,10 +266,11 @@ struct NotchSystemView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 monitor.refreshNow()
             }
-            withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
-                skeletonPulse = true
-            }
+            setPulsing(isLoading || tiles.contains(where: \.isStale))
         }
+        // A pulse that repeats forever redraws the whole page, glass and all,
+        // every frame. It runs only while a reading is missing or stale.
+        .onChange(of: isLoading || tiles.contains(where: \.isStale)) { _, pulsing in setPulsing(pulsing) }
         .onReceive(monitor.$snapshot) { snapshot in refreshTopApps(snapshot: snapshot) }
         .onDisappear {
             monitor.panelDidDisappear()
@@ -276,10 +288,13 @@ struct NotchSystemView: View {
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(Color(red: 0.19, green: 0.82, blue: 0.35))
+            // Over the clear lower glass a pale green wash left green text
+            // with nothing to stand on; dark glass under bright text reads
+            // over any desktop.
+            .foregroundStyle(Color(red: 0.42, green: 0.95, blue: 0.55))
             .padding(.horizontal, 9)
             .padding(.vertical, 3.5)
-            .background(Color(red: 0.19, green: 0.82, blue: 0.35).opacity(0.12), in: Capsule())
+            .modifier(NotchTintedGlass(shape: Capsule(), tint: .black, tintOpacity: 0.55, interactive: false))
 
             if Self.showsDevicesChip(in: snapshot) {
                 devicesChip(count: snapshot.connectedDevices.count)
@@ -300,10 +315,10 @@ struct NotchSystemView: View {
                     .monospacedDigit()
                     .lineLimit(1)
             }
-            .foregroundStyle(blue)
+            .foregroundStyle(Color(red: 0.55, green: 0.78, blue: 1.0))
             .padding(.horizontal, 9)
             .padding(.vertical, 3.5)
-            .background(blue.opacity(0.14), in: Capsule())
+            .modifier(NotchTintedGlass(shape: Capsule(), tint: .black, tintOpacity: 0.55))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -337,14 +352,7 @@ struct NotchSystemView: View {
                     .padding(.horizontal, 6)
                     .frame(maxWidth: .infinity)
                     .frame(height: SystemWidgetLayout.summaryTileHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.primary.opacity(0.04))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .modifier(NotchControlSurface(cornerRadius: 24, interactive: false))
                 }
             }
 
@@ -616,13 +624,10 @@ private struct SystemTileButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: SystemWidgetLayout.summaryTileHeight)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(backgroundColor)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(tile.severity > 0 ? backgroundColor : .clear)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1)
-            )
+            .modifier(NotchControlSurface(cornerRadius: 24, selected: isHovered, interactive: true))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: tile.severity)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: tile.isStale)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isHovered)

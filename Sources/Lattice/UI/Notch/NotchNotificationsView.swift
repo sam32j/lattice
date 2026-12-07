@@ -342,7 +342,7 @@ struct NotchNotificationsView: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .background {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(.white.opacity(scrub?.scrubbing == true ? 0.086 : 0))
             }
             .contentShape(Rectangle())
@@ -431,8 +431,8 @@ struct NotchNotificationsView: View {
         .padding(.horizontal, 12).padding(.vertical, 8)
         .frame(maxWidth: 250, alignment: .leading)
         .background(Color(red: 0.165, green: 0.165, blue: 0.18),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.13)))
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.13)))
         .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
         .padding(.trailing, Self.railWidth + 8)
         .allowsHitTesting(false)
@@ -616,7 +616,7 @@ private struct NotchNotificationsEmptyState: View {
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(.white.opacity(0.6))
                 .frame(width: 52, height: 52)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
                 .accessibilityHidden(true)
             Text(message)
                 .font(.system(size: 13, weight: .medium))
@@ -826,7 +826,7 @@ struct NotchNotificationPreviewView: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(NotchButtonStyle(cornerRadius: 12))
-                    .modifier(NotchControlSurface(cornerRadius: 12))
+                    .modifier(NotchControlSurface(cornerRadius: 18))
                     .help(text.title)
                     .accessibilityLabel(text.title)
                     .accessibilityValue(Text(notifications.items.count, format: .number))
@@ -858,7 +858,7 @@ struct NotchNotificationAppIcon: View {
                     .font(.system(size: size * 0.48, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: size, height: size)
-                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: size * 0.24))
+                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: NotchLayout.innerRadius(size: size), style: .continuous))
             }
         }
         .frame(width: size, height: size)

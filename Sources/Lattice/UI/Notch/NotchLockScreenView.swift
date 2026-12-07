@@ -68,7 +68,8 @@ struct NotchLockScreenIsland: View {
                     Spacer(minLength: 0)
                     NotchEqualizerBars(isPlaying: playing, bars: NotchLayout.compactMusicBarCount,
                                        barWidth: NotchLayout.compactMusicBarWidth, height: geometry.compactMusicBarHeight,
-                                       tint: music.artworkTint?.color ?? .white)
+                                       tint: music.artworkTint?.color ?? .white,
+                                       palette: music.artworkGlowPalette.map(\.color))
                         .opacity(playing ? 1 : 0)
                         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: playing)
                         .padding(.trailing, max(0, min(geometry.compactMusicBarsInset, wing - NotchLayout.compactMusicBarsWidth)))
@@ -382,7 +383,8 @@ struct NotchLockScreenActivities: View {
                     Text(NotchCalendarStrip.displayTitle(countdown.event, untitled: text.untitled))
                         .frame(maxWidth: 240, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(NotchCalendarSupport.countdownText(until: countdown.target, now: date))
+                    Text(NotchCalendarSupport.countdownText(until: countdown.target, now: date,
+                                                            hideSeconds: NotchCalendarSupport.hidesSeconds()))
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .accessibilityElement(children: .combine)
