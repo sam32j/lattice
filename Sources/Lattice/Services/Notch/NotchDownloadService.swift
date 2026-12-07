@@ -126,25 +126,37 @@ final class NotchDownloadService: ObservableObject {
     /// put back. Anything else stays where it is.
     func trashPartial(_ item: NotchDownloadItem) {
         guard let folder, NotchDownloadSupport.rowState(item, now: Date()) == .stale,
-              NotchDownloadSupport.expectedURL(for: item.url) != nil,
+              let expected = NotchDownloadSupport.expectedURL(for: item.url),
               NotchDownloadSupport.isDirectChild(item.url, of: folder) else { NSSound.beep(); return }
         let requested = generation
         let expectedDate = item.date
         let expectedBytes = item.receivedBytes
+        let itemPath = item.url.path
         queue.async { [weak self] in
             // Revalidate on the file queue so a resumed or replaced partial is
-            // never moved to Trash.
+            // never moved to Trash. Match `scanFolder` for both flat partial
+            // files and directory `.download` packages.
+            let freshURL = URL(fileURLWithPath: itemPath)
             let stillStale: Bool = {
-                guard let attrs = try? FileManager.default.attributesOfItem(atPath: item.url.path),
-                      let type = attrs[.type] as? FileAttributeType, type == .typeRegular,
-                      let mtime = attrs[.modificationDate] as? Date else { return false }
-                let size = (attrs[.size] as? NSNumber)?.int64Value
+                guard let values = try? freshURL.resourceValues(forKeys: NotchDownloadSupport.keys),
+                      values.isSymbolicLink != true,
+                      values.isRegularFile == true || values.isDirectory == true else { return false }
+                var payloadValues = values
+                if values.isDirectory == true {
+                    let payload = freshURL.appendingPathComponent(expected.lastPathComponent)
+                    if let found = try? payload.resourceValues(forKeys: NotchDownloadSupport.keys),
+                       found.isRegularFile == true, found.isSymbolicLink != true {
+                        payloadValues = found
+                    }
+                }
+                guard let mtime = payloadValues.contentModificationDate else { return false }
+                let size = payloadValues.isRegularFile == true ? Int64(payloadValues.fileSize ?? 0) : 0
                 let unchanged = abs(mtime.timeIntervalSince(expectedDate)) <= 1
                     && (expectedBytes == nil || size == expectedBytes)
                 return unchanged && Date().timeIntervalSince(mtime) >= NotchDownloadSupport.staleInterval
             }()
             let moved = stillStale
-                && (try? FileManager.default.trashItem(at: item.url, resultingItemURL: nil)) != nil
+                && (try? FileManager.default.trashItem(at: freshURL, resultingItemURL: nil)) != nil
             DispatchQueue.main.async {
                 guard let self, self.generation == requested else { return }
                 if !moved { NSSound.beep() }

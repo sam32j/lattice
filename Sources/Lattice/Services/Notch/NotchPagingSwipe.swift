@@ -78,6 +78,7 @@ struct NotchPagingSwipe {
             return owned ? .hold : .pass
         case .changed:
             if passed { return .pass }
+            if !claimed, along == 0, across == 0 { return .hold }
             guard claimed || abs(along) > abs(across) else { passed = true; return .pass }
             claimed = true
             return measure(along, at: timestamp)
@@ -176,6 +177,7 @@ struct NotchPagerTracking {
             return .pass
         case .changed:
             if passed { return .pass }
+            if !claimed, along == 0, across == 0 { return .hold }
             guard claimed || abs(along) > abs(across) else { passed = true; return .pass }
             claimed = true
             if let lastTime, timestamp > lastTime {
