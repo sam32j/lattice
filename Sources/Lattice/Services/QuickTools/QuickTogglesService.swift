@@ -114,9 +114,11 @@ final class QuickTogglesService: ObservableObject {
         // once it has finished, so the animation never stutters on it.
         let target = !theme.get()
         pendingDarkMode = target
+        states[.darkMode] = .running
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.darkModeApplyDelay) { [weak self] in
             theme.set(target)
             self?.pendingDarkMode = nil
+            self?.states[.darkMode] = nil
         }
     }
 

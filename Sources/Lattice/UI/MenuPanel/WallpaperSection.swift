@@ -459,12 +459,13 @@ private struct WallpaperThumbButton: View {
                 .accessibilityHidden(true)
         }
     }
+    @State private var loaded = false
     // epoch in id so a generation bump restarts load (same path can stay blank otherwise)
     private var taskID: String { "\(previewPath)#\(thumbEpoch)" }
 
     var body: some View {
         Button(action: action) {
-            WallpaperThumbnailView(image: image, height: height)
+            WallpaperThumbnailView(image: image, height: height, isLoading: !loaded)
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(isApplied ? Color.accentColor : Color.clear, lineWidth: 2)
@@ -479,20 +480,24 @@ private struct WallpaperThumbButton: View {
         .onAppear {
             if image == nil, let cached = WallpaperThumbnailCache.image(for: entry.previewURL) {
                 image = cached
+                loaded = true
             }
         }
         .task(id: taskID) {
+            loaded = false
             let gen = WallpaperThumbnailCache.snapshotGeneration()
             if let cached = WallpaperThumbnailCache.image(for: entry.previewURL) {
                 image = cached
+                loaded = true
                 return
             }
             let url = entry.previewURL
-            let loaded = await WallpaperThumbnailCache.load(url: url, generation: gen)
+            let decoded = await WallpaperThumbnailCache.load(url: url, generation: gen)
             guard !Task.isCancelled,
                   WallpaperThumbnailCache.matchesGeneration(gen)
             else { return }
-            image = loaded
+            image = decoded
+            loaded = true
         }
     }
 }

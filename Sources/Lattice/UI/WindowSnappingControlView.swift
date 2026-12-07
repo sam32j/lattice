@@ -1523,6 +1523,7 @@ struct SnapActionHostButtonStyle: ButtonStyle {
         let configuration: Configuration
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             configuration.label
@@ -1530,9 +1531,9 @@ struct SnapActionHostButtonStyle: ButtonStyle {
                 .modifier(HubFloatingGlass(shape: RoundedRectangle(cornerRadius: 9, style: .continuous),
                                            emphasis: !isEnabled ? 0 : (isHovered || configuration.isPressed ? 1 : 0.35)))
                 .opacity(isEnabled ? 1 : 0.5)
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
-                .animation(.spring(response: 0.24, dampingFraction: 0.7), value: configuration.isPressed)
-                .animation(.easeOut(duration: 0.15), value: isHovered)
+                .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.7), value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isHovered)
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .onHover { isHovered = $0 }
         }

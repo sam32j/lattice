@@ -75,7 +75,7 @@ final class NotchQuickAccessMotion: ObservableObject {
 
     func contains(_ point: CGPoint) -> Bool {
         interactive && placements.contains { value in
-            let center = value.center(progress: 1)
+            let center = value.pulled(by: pull).center(progress: 1)
             if hypot(point.x - center.x, point.y - center.y) <= NotchQuickAccessLayout.diameter / 2 {
                 return true
             }

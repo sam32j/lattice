@@ -99,9 +99,7 @@ struct NotchCalendarSelection: View {
 
     private func reload() async {
         let fetched = await NotchCalendarService.shared.calendarChoices()
-        if !fetched.isEmpty || choices.isEmpty {
-            choices = fetched
-        }
+        choices = fetched
         excluded = NotchCalendarSupport.excludedCalendars()
     }
 

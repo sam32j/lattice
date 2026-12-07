@@ -72,9 +72,6 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
                 return
             }
             let folder = url.deletingLastPathComponent()
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3600) {
-                try? FileManager.default.removeItem(at: folder)
-            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.prewriteGeneration == generation,
                       let pin = self.pin, !pin.isClosed else {
@@ -131,6 +128,12 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
         mouseDownEvent = nil
         keptAtStart = initial.modifierFlags.contains(.option) || event.modifierFlags.contains(.option)
         didDrag = true
+        if let url = prewrittenDragURL {
+            let folder = url.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3600) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
         let strings = FeatureStrings.screenshot(L10n.shared.language)
         let provider = ScreenshotPinFilePromise.make(image: pin.image, scale: pin.captureScale,
             fileName: ScreenshotSupport.fileName(prefix: strings.fileNamePrefix, date: Date()),

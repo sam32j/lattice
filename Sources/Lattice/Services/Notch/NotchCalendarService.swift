@@ -162,7 +162,7 @@ final class NotchCalendarService: NSObject, ObservableObject {
         // overlap week does not blink out mid-slide.
         let targetCovered = month.map { target in
             let start = Calendar.current.startOfDay(for: target)
-            return loadedIntervals.contains { $0.contains(start) }
+            return loadedIntervals.contains { $0.start <= start && start < $0.end }
         } ?? false
         if !browsing && !targetCovered { clearEvents() }
         refresh()

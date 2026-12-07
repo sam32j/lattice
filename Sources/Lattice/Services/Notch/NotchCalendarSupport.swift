@@ -137,7 +137,7 @@ struct NotchCalendarEventIndex: Equatable, Sendable {
 
     func events(on day: Date) -> [NotchCalendarEvent] {
         let start = calendar.startOfDay(for: day)
-        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.contains(start) }) {
+        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.start <= start && start < $0.end }) {
             return NotchCalendarSupport.events(events, on: day, calendar: calendar)
         }
         return eventsByDay[start] ?? []
@@ -145,7 +145,7 @@ struct NotchCalendarEventIndex: Equatable, Sendable {
 
     func dots(on day: Date) -> [NotchCalendarColor] {
         let start = calendar.startOfDay(for: day)
-        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.contains(start) }) {
+        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.start <= start && start < $0.end }) {
             let dayEvents = NotchCalendarSupport.events(events, on: day, calendar: calendar)
             var colors: [NotchCalendarColor] = []
             for event in dayEvents {

@@ -337,15 +337,17 @@ struct NotchBatteryRing: View {
 
     var body: some View {
         let clamped = percent.map { min(100, max(0, $0)) }
-        let ringColor: Color = (clamped ?? 100) <= 20 ? Self.red : Self.green
-        let fraction: CGFloat = clamped.map { CGFloat($0) / 100 } ?? 1.0
+        let ringColor: Color = clamped.map { $0 <= 20 ? Self.red : Self.green } ?? Color.white.opacity(0.45)
+        let fraction: CGFloat = clamped.map { CGFloat($0) / 100 } ?? 0
         ZStack {
             Circle()
-                .stroke(ringColor.opacity(0.28), lineWidth: 2.8)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+                .stroke(ringColor.opacity(clamped == nil ? 0.35 : 0.28), lineWidth: 2.8)
+            if fraction > 0 {
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(ringColor, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
         }
         .frame(width: size, height: size)
     }

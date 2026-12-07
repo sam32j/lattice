@@ -38,9 +38,9 @@ struct NotchGestureSupport {
     static let deepVerticalThreshold = 54.0
 
     /// True while a gesture that began inside the island is still actively
-    /// tracking or coasting, so pointer drift or pull-shrinking past the
-    /// island's edge does not abort an in-progress swipe.
-    var isTracking: Bool { origin != nil || coasting }
+    /// tracking, so pointer drift or pull-shrinking past the island's edge
+    /// does not abort an in-progress swipe.
+    var isTracking: Bool { origin != nil && !coasting }
 
     static func nativeInteraction(at view: NSView?) -> (control: Bool, scroll: Bool) {
         var control = false

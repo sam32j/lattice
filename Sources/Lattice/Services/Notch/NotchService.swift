@@ -3523,10 +3523,16 @@ final class NotchService: ObservableObject {
                     stripArea, geometry: compactActivityGeometry, companion: compactCompanion)
                 : stripArea
         } else {
-            activationRect = (expanded ? expandedGeometry : compactActivityIsVisible ? compactActivityGeometry : geometry)
+            var area = (expanded ? expandedGeometry : compactActivityIsVisible ? compactActivityGeometry : geometry)
                 .activationArea(in: size, hasHeader: expanded || peeking, compactActivity: compactActivityIsVisible, expandedHeader: expanded)
                 // Over the camera, wherever a strip reaching to one side puts it.
                 .offsetBy(dx: -surfaceShift, dy: 0)
+            // Keep the persistent mic mute button clickable above the native
+            // activation layer when the island is closed.
+            if !expanded && showsPersistentMicMuteIndicator && area.width > persistentMicMuteExtraWidth {
+                area.size.width -= persistentMicMuteExtraWidth
+            }
+            activationRect = area
         }
         let clickToCloseDisabled = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
             && UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
@@ -5186,7 +5192,9 @@ final class NotchService: ObservableObject {
         // Once a phased swipe begins inside the island, keep tracking its
         // remaining events (including momentum) even if the cursor drifts out
         // of the island window or pull-shrinking moves the edge past the cursor.
-        let continuesOutside = !insideIsland && gesture.isTracking && !event.phase.contains(.began)
+        let continuesOutside = !insideIsland && gesture.isTracking
+            && (!event.phase.isEmpty || !event.momentumPhase.isEmpty)
+            && !event.phase.contains(.began)
         guard insideIsland || continuesOutside else {
             gesture = NotchGestureSupport()
             musicSwipe.cancel()

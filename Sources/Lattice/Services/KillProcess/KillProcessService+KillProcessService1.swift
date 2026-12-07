@@ -78,7 +78,7 @@ extension KillProcessService {
             // The rows' icons, drawn here rather than on the main thread as
             // each row first appears, which stalled the list's first opening.
             if let snapshot, !cancellation.isCancelled {
-                ResponsibleProcess.prewarmIcons(for: snapshot.items.map(\.pid),
+                ResponsibleProcess.prewarmIcons(for: snapshot.items.prefix(40).map(\.pid),
                                                 pointSizes: KillProcessRowMetrics.iconSizes)
             }
             DispatchQueue.main.async {

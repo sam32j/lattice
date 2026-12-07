@@ -79,9 +79,6 @@ enum NotchAccessorySupport {
         if lower.contains("beats") || lower.contains("powerbeats") { return "beats" }
         if lower.contains("keyboard") { return "magic-keyboard" }
         if lower.contains("mouse") || lower.contains("trackpad") { return "magic-mouse" }
-        if majorClass == 0x04 && [0x01, 0x02, 0x05, 0x06, 0x07, 0x0A].contains(minorClass) {
-            return "beats"
-        }
         if majorClass == 0x05 {
             if (minorClass & 0x20) != 0 { return "magic-mouse" }
             if (minorClass & 0x10) != 0 { return "magic-keyboard" }

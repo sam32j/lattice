@@ -172,6 +172,9 @@ enum NotchAgentSupport {
         if let planWide = windows.first(where: { $0.kind == kind && $0.scope == nil }) {
             return AgentLimitSupport.current(planWide, at: now)
         }
+        // Only fall back to scoped model buckets when the provider has no
+        // plan-wide windows at all (e.g. Antigravity / Gemini).
+        guard windows.allSatisfy({ $0.scope != nil }) else { return nil }
         return windows.filter { $0.kind == kind }
             .map { AgentLimitSupport.current($0, at: now) }
             .max { $0.usedPercent < $1.usedPercent }

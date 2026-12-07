@@ -54,7 +54,7 @@ final class NotchAccessoryService: NSObject {
                 guard let self, self.active, self.generation == currentGeneration,
                       NotchAccessorySupport.isEnabled() else { return }
                 self.pending.removeAll { queued in
-                    queued.notice.level != nil && sample.devices.contains { device in
+                    (queued.notice.level != nil || queued.notice.batteryPercent != nil) && sample.devices.contains { device in
                         self.batteryState.isFresh(device, in: sample, observedAfter: self.activationTime)
                             && device.name == queued.device
                             && device.percent >= NotchAccessorySupport.recoveryThreshold

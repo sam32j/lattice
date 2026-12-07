@@ -78,15 +78,17 @@ enum NotchAppFullscreen {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.05)
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &value) == .success,
-              let window = value, CFGetTypeID(window) == AXUIElementGetTypeID() else { return .some(nil) }
+        let status = AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &value)
+        if status == .noValue || status == .attributeUnsupported { return .some(nil) }
+        guard status == .success,
+              let window = value, CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
         let element = window as! AXUIElement
         var positionValue: CFTypeRef?, sizeValue: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionValue) == .success,
               AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeValue) == .success,
               let positionValue, let sizeValue,
               CFGetTypeID(positionValue) == AXValueGetTypeID(), CFGetTypeID(sizeValue) == AXValueGetTypeID()
-        else { return .some(nil) }
+        else { return nil }
         var origin = CGPoint.zero, size = CGSize.zero
         AXValueGetValue(positionValue as! AXValue, .cgPoint, &origin)
         AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)

@@ -128,13 +128,21 @@ enum LaunchAtLogin {
         syncRelaunchOnLogin(enabled: isEnabled)
     }
 
+    /// Tracks whether we currently hold a `disableRelaunchOnLogin()` count so
+    /// repeated syncs never unbalance AppKit's relaunch counter.
+    private static var relaunchDisabled = false
+
     /// Prevents macOS Resume ("Reopen windows when logging back in") from
     /// relaunching the app after a reboot when Launch at Login is off.
-    private static func syncRelaunchOnLogin(enabled: Bool) {
+    static func syncRelaunchOnLogin(enabled: Bool = isEnabled) {
         DispatchQueue.main.async {
             if enabled {
+                guard relaunchDisabled else { return }
+                relaunchDisabled = false
                 NSApp?.enableRelaunchOnLogin()
             } else {
+                guard !relaunchDisabled else { return }
+                relaunchDisabled = true
                 NSApp?.disableRelaunchOnLogin()
             }
         }

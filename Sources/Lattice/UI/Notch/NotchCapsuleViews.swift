@@ -295,7 +295,7 @@ struct NotchCapsuleTimerStrip: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    service.open(.timer)
+                    service.openActivity(.timer)
                 } label: {
                     if timer.session.isRunning {
                         TimelineView(.periodic(from: Date(timeIntervalSinceNow: NotchTimerSupport.tickScheduleOffset(
