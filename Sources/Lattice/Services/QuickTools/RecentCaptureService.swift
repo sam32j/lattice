@@ -621,6 +621,13 @@ final class RecentCaptureService: ObservableObject {
         return RecentCaptureStore.isRegularFile(url) ? url : nil
     }
 
+    func prewarmDragRender(for entry: RecentCaptureEntry) {
+        guard entry.kind == .recording,
+              let url = entry.recordingURL,
+              RecentCaptureStore.isRegularFile(url) else { return }
+        RecorderTakeStore.prewarmDragRender(for: url)
+    }
+
     func dragItemProvider(for entry: RecentCaptureEntry) -> NSItemProvider? {
         // A recording drags as its file.
         if entry.kind == .recording {

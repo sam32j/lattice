@@ -249,7 +249,7 @@ extension RecorderTakeStore {
         }
         guard shouldStart else { return }
 
-        Task.detached(priority: .utility) {
+        Task.detached(priority: .userInitiated) {
             defer {
                 RecorderDragCacheState.lock.withLock {
                     _ = RecorderDragCacheState.inFlight.remove(key)
