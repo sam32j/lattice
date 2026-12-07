@@ -77,7 +77,7 @@ enum SettingsRefactorProbe {
                         ("u3-window-layout", AnyView(WindowLayoutSettings()), 1700),
                         ("u9-recorder", AnyView(ScreenRecorderSettings()), 1500),
                         ("u13-island-notifications", AnyView(VStack(alignment: .leading) {
-                            NotchSettings().notificationsModuleOptions }.padding(20)), 200),
+                            NotchSettings().indicatorsCard }.padding(20)), 520),
                         // The real row, inside the card's text inset, at the minimum width.
                         ("u32-dimming", AnyView(BrightnessDisplayRow(display: dimmable)
                             .padding(.leading, settingsRowTextInset).padding(20)), 110),
@@ -276,7 +276,7 @@ enum SettingsRefactorProbe {
             ("windows", AnyView(WindowLayoutSettings())),
             ("content-list", AnyView(NotchSettings(initialTab: .content))),
             ("indicators", AnyView(ScrollView {
-                NotchSettings().activityPage.padding(22)
+                NotchSettings().indicatorsCard.padding(22)
             }.toggleStyle(.switch))),
             ("content-timer", AnyView(NotchSettings(initialTab: .content, initialContent: .module(.timer)))),
             ("content-companion", AnyView(NotchSettings(initialTab: .content, initialContent: .companion))),
