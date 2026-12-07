@@ -50,6 +50,9 @@ struct NotchCalendarView: View {
                                                      endControlPoint: UnitPoint(x: 0.3, y: 1))
     /// A drag moved the pages, so the click that ends it chooses no day.
     @State private var dragged = false
+    /// Non-zero once the active swipe has crossed the page-commit threshold
+    /// and fired its threshold haptic (+1 forward, -1 backward).
+    @State private var swipeCommitDirection = 0
     /// Slides are coming faster than the title's blur can finish: the title
     /// changes at once so every month passing stays legible.
     @State private var titleQuick = false
@@ -173,6 +176,7 @@ struct NotchCalendarView: View {
                             NotchSwipeArea(axis: .horizontal) { step in
                                 if let day = Calendar.current.date(byAdding: .day, value: step, to: selected) {
                                     select(day)
+                                    performSwipeHaptic()
                                 }
                             }
                         }
@@ -249,7 +253,10 @@ struct NotchCalendarView: View {
         .padding(.horizontal, -NotchLayout.pageSideInset)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .overlay {
-            NotchSwipeArea(axis: .horizontal, track: { follow($0) }, settle: { settle($0) }) { step($0) }
+            NotchSwipeArea(axis: .horizontal, track: { follow($0) }, settle: { settle($0) }) {
+                step($0)
+                performSwipeHaptic()
+            }
         }
         .simultaneousGesture(pageDrag)
     }
@@ -436,6 +443,7 @@ struct NotchCalendarView: View {
         var still = Transaction()
         still.disablesAnimations = true
         grabbed = nil
+        swipeCommitDirection = 0
         withTransaction(still) {
             selected = Calendar.current.startOfDay(for: day)
             browsedMonth = nil
@@ -448,8 +456,17 @@ struct NotchCalendarView: View {
     /// spring turns them into motion rather than jumps.
     private func follow(_ travel: Double) {
         guard !reduceMotion, pageWidth > 0 else { return }
+        if grabbed == nil { swipeCommitDirection = 0 }
         let start = grabbed ?? Double(pageNumber(displayed))
         grabbed = start
+        let threshold = Double(pageWidth) * NotchPagerTracking.commitShare
+        let crossed = abs(travel) >= threshold ? (travel < 0 ? 1 : -1) : 0
+        if crossed != 0, crossed != swipeCommitDirection {
+            swipeCommitDirection = crossed
+            performSwipeHaptic()
+        } else if crossed == 0, swipeCommitDirection != 0 {
+            swipeCommitDirection = 0
+        }
         withAnimation(.interactiveSpring(response: 0.16, dampingFraction: 0.9)) {
             pagePosition = start - travel / Double(pageWidth)
         }
@@ -459,7 +476,9 @@ struct NotchCalendarView: View {
     /// one it was taken from, sprung from where the pages are.
     private func settle(_ direction: Int) {
         let position = pagePosition ?? Double(pageNumber(displayed))
+        let alreadyTapped = swipeCommitDirection != 0
         grabbed = nil
+        swipeCommitDirection = 0
         let page: Int
         switch direction {
         case 1: page = Int((position - 0.001).rounded(.down)) + 1
@@ -473,6 +492,14 @@ struct NotchCalendarView: View {
             }
         } else {
             slide(to: shifted(displayed, by: page - pageNumber(displayed)), choosing: !showingMonth)
+            if !alreadyTapped { performSwipeHaptic() }
+        }
+    }
+
+    private func performSwipeHaptic() {
+        guard !preview, NotchSupport.usesHapticFeedback() else { return }
+        TrackpadActuator.shared.actuate(waveform: 3) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
     }
 
