@@ -443,10 +443,22 @@ enum NotchLayout {
         compactMusicBarWidth * (CGFloat(compactMusicBarCount) + CGFloat(compactMusicBarCount - 1) * 0.85)
     }
     /// Corners of a surface of this height. A strip as tall as the camera
-    /// keeps the cutout's own corners, so the closed island and the last
-    /// frames of a collapse sit inside the notch instead of outlining a
-    /// rounder one; the open island reaches the full radius and shoulder.
-    static func surfaceRadius(height: CGFloat) -> CGFloat { min(38, height * 0.34) }
+    /// keeps the cutout's own corners, the 14pt the MacBook display's notch
+    /// is cut with, so the closed island and the last frames of a collapse
+    /// sit inside the notch instead of outlining a rounder or squarer one;
+    /// taller surfaces round with their height up to the open island's.
+    static let cutoutRadius: CGFloat = 14
+    static func surfaceRadius(height: CGFloat) -> CGFloat {
+        min(52, max(min(cutoutRadius, height * 0.45), height * 0.34))
+    }
+    /// Corners inside the open island follow its outline: the island's widest
+    /// corner less the 10pt its pages sit in from its straight sides
+    /// (`horizontalInset` minus the shoulder), so inner shapes run parallel
+    /// to the island's. Small items cap at 30% of their size so they never
+    /// round into circles.
+    static func innerRadius(size: CGFloat) -> CGFloat {
+        min(surfaceRadius(height: .infinity) - (horizontalInset - shoulder), size * 0.3)
+    }
     static func shoulder(height: CGFloat) -> CGFloat { min(shoulder, height * 0.19) }
     /// The optional outline's stroke. Only its inner half, inside the island, shows.
     static let outlineWidth: CGFloat = 2
@@ -1934,6 +1946,18 @@ struct NotchQuickAccessPlacement: Equatable, Identifiable {
     func center(progress: CGFloat) -> CGPoint {
         NotchQuickAccessLayout.center(index: index, progress: progress, edge: edge, top: top, side: side)
     }
+
+    /// This placement beside an island pulled `pull` larger: the sides move
+    /// out by half the extra width, the bottom down by the extra height.
+    func pulled(by pull: CGSize) -> NotchQuickAccessPlacement {
+        guard pull != .zero else { return self }
+        let shift: CGFloat = switch side {
+        case .left: -pull.width / 2
+        case .right: pull.width / 2
+        case .bottom: pull.height
+        }
+        return NotchQuickAccessPlacement(button: button, index: index, edge: edge + shift, top: top)
+    }
 }
 
 /// All coordinates are in the flipped presentation container, including the
@@ -2001,7 +2025,7 @@ enum NotchQuickAccessLayout {
 }
 
 enum NotchEvent: String, CaseIterable {
-    case volume, brightness, battery, clipboard, systemNotification, keyboardLight, timer, accessory, download, agents, track, microphone, watch, inputSource
+    case volume, brightness, battery, clipboard, systemNotification, keyboardLight, timer, accessory, download, agents, track, microphone, watch, inputSource, capsLock
 
     var preferenceKey: String {
         switch self {
@@ -2015,6 +2039,7 @@ enum NotchEvent: String, CaseIterable {
         case .systemNotification: return DefaultsKey.notchNotificationsEnabled
         case .keyboardLight: return DefaultsKey.notchKeyboardLight
         case .inputSource: return DefaultsKey.notchInputSource
+        case .capsLock: return DefaultsKey.notchCapsLock
         case .volume: return DefaultsKey.notchVolume
         case .brightness: return DefaultsKey.notchBrightness
         case .battery: return DefaultsKey.notchBattery
@@ -2024,7 +2049,7 @@ enum NotchEvent: String, CaseIterable {
 
     var priority: Int {
         switch self {
-        case .volume, .brightness, .keyboardLight, .microphone, .inputSource: return 3
+        case .volume, .brightness, .keyboardLight, .microphone, .inputSource, .capsLock: return 3
         case .timer, .watch: return 2
         case .battery, .systemNotification, .accessory, .agents: return 1
         case .clipboard, .download, .track: return 0
@@ -2033,7 +2058,7 @@ enum NotchEvent: String, CaseIterable {
 
     var duration: TimeInterval {
         switch self {
-        case .volume, .brightness, .keyboardLight, .microphone, .inputSource: return 1.6
+        case .volume, .brightness, .keyboardLight, .microphone, .inputSource, .capsLock: return 1.6
         case .systemNotification, .track: return 3
         case .timer, .download, .watch: return 6
         case .agents: return 5
@@ -2304,8 +2329,14 @@ enum NotchSupport {
             && (defaults.object(forKey: DefaultsKey.notchShowPlayingMusic) as? Bool ?? true)
     }
 
-    static func showsMusicActivity(isPlaying: Bool, in defaults: UserDefaults = .standard) -> Bool {
-        isPlaying && watchesMusicActivity(in: defaults)
+    static func showsMusicWhenPaused(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: DefaultsKey.notchShowMusicWhenPaused)
+    }
+
+    static func showsMusicActivity(isPlaying: Bool, hasPausedMusicApp: Bool = false,
+                                   in defaults: UserDefaults = .standard) -> Bool {
+        guard watchesMusicActivity(in: defaults) else { return false }
+        return isPlaying || (hasPausedMusicApp && showsMusicWhenPaused(in: defaults))
     }
 
     static func showsInCaptures(in defaults: UserDefaults = .standard) -> Bool {
@@ -2464,7 +2495,7 @@ enum NotchSupport {
         case .clipboard: return true
         case .track: return modules(in: defaults).contains(.music)
         // A layout notice needs no feature of its own, only its own toggle.
-        case .inputSource: return true
+        case .inputSource, .capsLock: return true
         }
     }
 
@@ -3346,21 +3377,33 @@ enum NotchMotion {
         }
     }
 
-    static let growingWidth = Spring(duration: 0.44, bounce: 0.25)
-    static let growingHeight = Spring(duration: 0.38, bounce: 0.22)
+    static let growingWidth = Spring(duration: 0.52, bounce: 0.34)
+    static let growingHeight = Spring(duration: 0.5, bounce: 0.36)
     static let shrinkingWidth = Spring(duration: 0.30, bounce: 0)
     static let shrinkingHeight = Spring(duration: 0.26, bounce: 0)
+    /// An open page getting shorter (a long page to a shorter one) settles
+    /// with a little give, as growing does, rather than stopping dead.
+    static let shrinkingPageHeight = Spring(duration: 0.42, bounce: 0.2)
+    /// The shortest height that is still an open page, not the closed island
+    /// or a peek, which close without a swing.
+    static let pageHeightFloor: CGFloat = 140
     /// A strip that stays on screen and only fits a new reading, as a level
     /// passing 99% or 9%, eases to its width without a swing, either way.
-    static let steadyWidth = Spring(duration: 0.5, bounce: 0)
+    static let steadyWidth = Spring(duration: 0.65, bounce: 0)
+    /// Mission Control taking the island into the notch eases the same way,
+    /// slowly enough to be seen going rather than vanishing.
+    static let steadyHeight = Spring(duration: 0.6, bounce: 0)
     /// The farthest a side may pass its target. The display always keeps at
     /// least this much free around the island and its floating controls.
-    static let overshootLimit: CGFloat = 12
+    static let overshootLimit: CGFloat = 26
     /// Sides closer than this to their targets read as settled.
     static let settledDistance: CGFloat = 0.5
 
     static func spring(from: CGFloat, to: CGFloat, width: Bool, steady: Bool = false) -> Spring {
-        if steady && width { return steadyWidth }
+        if steady { return width ? steadyWidth : steadyHeight }
+        if !width, to < from, to >= pageHeightFloor {
+            return shrinkingPageHeight.limited(travel: from - to, limit: overshootLimit)
+        }
         let spring = to > from ? (width ? growingWidth : growingHeight) : (width ? shrinkingWidth : shrinkingHeight)
         return spring.limited(travel: abs(to - from), limit: overshootLimit)
     }
@@ -3564,10 +3607,10 @@ struct NotchMotionTimeline: Equatable {
     }
 }
 
-/// How open the glass lip is at each height of a resize. The page leaves the
-/// island as soon as it starts closing, so glass closing into a black strip
-/// shuts at once: open, the empty glass showed the windows beneath it through
-/// the whole collapse. Glass leaving a black strip stays shut until the last
+/// How open the glass lip is at each height of a resize. Glass closing into a
+/// black strip shuts over the first stretch, while the departing page fades:
+/// left open, the empty glass showed the windows beneath it through the whole
+/// collapse. Glass leaving a black strip stays shut until the last
 /// stretch, where the page fades in over it. An opening that interrupts a
 /// close starts from the openness already on screen.
 struct NotchGlassFade: Equatable {
@@ -3577,6 +3620,7 @@ struct NotchGlassFade: Equatable {
 
     static let open = NotchGlassFade()
     static let stretch: CGFloat = 48
+    static let closingStretch: CGFloat = 96
 
     func openness(atHeight height: CGFloat) -> CGFloat {
         guard height.isFinite, range > 0 else { return 1 }
@@ -3597,7 +3641,12 @@ struct NotchGlassFade: Equatable {
             let range = travel / (1 - current)
             return NotchGlassFade(solidHeight: start - current * range, range: max(1, range))
         }
-        return NotchGlassFade(solidHeight: max(start, end), range: 1)
+        // Closing, the glass shuts over the first stretch of the travel as
+        // the departing page fades, from whatever openness is on screen: shut
+        // in a single frame, the island popped from glass to solid black.
+        guard end < start, current > 0 else { return NotchGlassFade(solidHeight: max(start, end), range: 1) }
+        let range = max(1, min(closingStretch, travel / 2))
+        return NotchGlassFade(solidHeight: start - current * range, range: range)
     }
 }
 
