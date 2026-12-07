@@ -1161,7 +1161,12 @@ final class NotchService: ObservableObject {
         let controlsHeight: CGFloat? = isHubPage && launcher.activeUtility == nil ? launcher.notchControlsHeight : nil
         let optionsHeight: CGFloat = isEditing && (launcher.editingOptionsItem ?? launcher.editingPresentation.outgoingOptions) != nil ? launcher.editingPresentation.optionsHeight + 6 : 0
         if Self.inheritsHubSize(selected) {
-            return hubRootSize(in: expandedGeometry)
+            var inherited = hubRootSize(in: expandedGeometry)
+            if selected == .notifications {
+                let floor = expandedGeometry.pageChromeHeight + 180
+                inherited.height = max(inherited.height, floor)
+            }
+            return inherited
         }
         return pageSize(in: expandedGeometry, module: selected,
                         musicExtraHeight: musicExtras && musicDetailVisible ? geometry.musicExtrasHeight : 0,

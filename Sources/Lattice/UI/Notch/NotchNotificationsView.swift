@@ -21,7 +21,7 @@ struct NotchNotificationsView: View {
     /// A press on the rail: the message it began on and whether it has
     /// moved far enough to scrub.
     @State private var scrub: (start: Int, scrubbing: Bool)?
-    @State private var feedback: String?
+    @State private var feedback: (id: UUID, message: String)?
     /// Whether the last move went on to a later message, so the header rises
     /// into place as the feed does, or back to an earlier one, so it drops.
     @State private var movedForward = true
@@ -157,8 +157,9 @@ struct NotchNotificationsView: View {
                                                  expanded: expandedID == items[slide].id, bodyLines: bodyLines,
                                                  text: reader,
                                                  feedback: slide == index
-                                                    ? feedback ?? (service.unavailableID == item.id
-                                                                   ? text.unavailable : nil) : nil,
+                                                    ? (feedback?.id == item.id ? feedback?.message : nil)
+                                                        ?? (service.unavailableID == item.id
+                                                            ? text.unavailable : nil) : nil,
                                                  toggleExpanded: { toggleExpanded(items[slide].id) })
                             .padding(.leading, NotchLayout.pageSideInset)
                             .padding(.trailing, Self.railWidth + 6)
@@ -193,7 +194,7 @@ struct NotchNotificationsView: View {
                 }
             }
             .onAppear {
-                if feed.activeID == nil { feed.select(item.id) }
+                feed.select(item.id)
                 position = Double(index)
             }
             // A message arriving above, or the one in view leaving, moves the
@@ -269,7 +270,9 @@ struct NotchNotificationsView: View {
     private func open(_ item: NotchSystemNotification) {
         feedback = nil
         service.open(item.id) { result in
-            if result == .unavailable || result == .uncertain { feedback = text.unavailable }
+            if result == .unavailable || result == .uncertain {
+                feedback = (item.id, text.unavailable)
+            }
         }
     }
 

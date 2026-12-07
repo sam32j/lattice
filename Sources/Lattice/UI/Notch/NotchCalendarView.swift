@@ -86,7 +86,7 @@ struct NotchCalendarView: View {
         .onChange(of: selected) { previous, date in
             // A month read already covers every week of that month, so
             // moving the strip within it keeps the loaded events.
-            guard !Calendar.current.isDate(previous, equalTo: date, toGranularity: .month) else { return }
+            guard ownsMonth, !Calendar.current.isDate(previous, equalTo: date, toGranularity: .month) else { return }
             // Picked in a browsed month, the day is that month's.
             if let browsedMonth, !Calendar.current.isDate(browsedMonth, equalTo: date, toGranularity: .month) {
                 calendar.showMonth(browsedMonth, keeping: date)
@@ -102,7 +102,7 @@ struct NotchCalendarView: View {
             let chosen = selected
             monthRead = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(month == nil ? 0 : 220))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, ownsMonth else { return }
                 if let month, !Calendar.current.isDate(month, equalTo: chosen, toGranularity: .month) {
                     calendar.showMonth(month, keeping: chosen)
                 } else {
@@ -116,6 +116,8 @@ struct NotchCalendarView: View {
             NotchService.shared.setPageLayer(.calendar, close: showing ? { closeMonth() } : nil)
         }
         .onDisappear {
+            monthRead?.cancel()
+            monthRead = nil
             if ownsMonth { calendar.showMonth(nil) }
             if !preview { NotchService.shared.setPageLayer(.calendar, close: nil); calendar.revealing = nil }
         }
@@ -420,12 +422,18 @@ struct NotchCalendarView: View {
                         .id(day)
                         .transition(.opacity)
                         .onChange(of: calendar.loading ? nil : calendar.revealing, initial: true) { _, target in
-                            guard !preview, let target else { return }
+                            guard !preview, let target, events.contains(where: { $0.id == target }) else { return }
                             reveal(target, proxy: proxy)
                         }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
             }
+        }
+        .onChange(of: calendar.loading ? nil : calendar.revealing, initial: true) { _, target in
+            guard !preview, let target,
+                  let event = calendar.events.first(where: { $0.id == target }),
+                  !Calendar.current.isDate(event.start, inSameDayAs: selected) else { return }
+            select(event.start)
         }
         .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month(.wide).day()))
     }
@@ -579,14 +587,10 @@ struct NotchCalendarView: View {
     /// Let go: on to the next page the way it was swiped, or back to the
     /// one it was taken from, sprung from where the pages are.
     private func settle(_ direction: Int) {
-        let position = pagePosition ?? Double(pageNumber(displayed))
+        let startPage = Int((grabbed ?? Double(pageNumber(displayed))).rounded())
+        let position = pagePosition ?? Double(startPage)
         grabbed = nil
-        let page: Int
-        switch direction {
-        case 1: page = Int((position - 0.001).rounded(.down)) + 1
-        case -1: page = Int((position + 0.001).rounded(.up)) - 1
-        default: page = Int(position.rounded())
-        }
+        let page = startPage + direction
         if page == pageNumber(displayed) {
             guard abs(position - Double(page)) > 0.0001 else { return }
             withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1)) {
