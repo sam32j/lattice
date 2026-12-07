@@ -236,7 +236,7 @@ struct NotchMusicView: View {
                 Button { NotchPreferredPlayer.open() } label: {
                     NotchArtwork(image: nil, size: artworkSize)
                 }
-                .buttonStyle(NotchButtonStyle(cornerRadius: artworkSize * 0.19))
+                .buttonStyle(NotchButtonStyle(cornerRadius: NotchLayout.innerRadius(size: artworkSize)))
                 .disabled(!opens)
                 .help(openTitle)
                 .accessibilityLabel(opens ? openTitle : text.mediaNothingPlaying)
@@ -385,7 +385,7 @@ struct NotchMusicView: View {
                     .scaleEffect(playback.isPlaying || reduceMotion ? 1 : 0.96)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: playback.isPlaying)
             }
-            .buttonStyle(NotchButtonStyle(cornerRadius: artworkSize * 0.19))
+            .buttonStyle(NotchButtonStyle(cornerRadius: NotchLayout.innerRadius(size: artworkSize)))
             .help(text.mediaNowPlaying)
             .accessibilityLabel(text.mediaNowPlaying)
 
@@ -722,7 +722,7 @@ private struct NotchMusicOutputButton: View {
 
     var body: some View {
         NotchMenuButton(title: l10n.s.mixerSystemOutputTitle, items: items,
-                        cornerRadius: compact ? 9 : 22) {
+                        cornerRadius: compact ? 11 : 26) {
             Image(systemName: symbol)
                 .font(.system(size: compact ? 14 : 16, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.72))
