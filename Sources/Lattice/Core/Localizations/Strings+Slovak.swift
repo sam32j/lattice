@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Pokúsi sa zapnúť všetky dostupné prepínače stlmenia a nastaviť každú nastaviteľnú vstupnú hlasitosť na nulu. Upozornenie znamená, že niektorý vstup môže stále zachytávať zvuk. Siri a niektoré aplikácie vás môžu naďalej počuť.",
         micMutedHUD: "Mikrofón je stlmený",
         micUnmutedHUD: "Stlmenie vypnuté",
-        micMuteMenuBarToggle: "Zobraziť stav stlmenia v lište s ponukami",
+        micMuteMenuBarToggle: "Zobraziť indikátor stavu stlmenia",
         pastePlainName: "Vložiť ako čistý text",
         pastePlainCaption: "Vloží skopírovaný obsah bez farieb, písiem a formátovania. Originál ostáva v schránke.",
         launcherName: "Centrum Lattice",

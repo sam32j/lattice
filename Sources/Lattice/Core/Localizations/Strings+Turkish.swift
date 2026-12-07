@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Kullanılabilir sessize alma anahtarlarını açmayı ve ayarlanabilen girişlerin ses düzeyini sıfıra indirmeyi dener. Bir uyarı görürseniz girişlerden biri hâlâ ses alıyor olabilir. Siri ve bazı uygulamalar sizi duymaya devam edebilir.",
         micMutedHUD: "Mikrofon sessize alındı",
         micUnmutedHUD: "Sessize alma kapatıldı",
-        micMuteMenuBarToggle: "Menü çubuğunda sessiz durumunu göster",
+        micMuteMenuBarToggle: "Sessiz durumu göstergesini göster",
         pastePlainName: "Düz metin olarak yapıştır",
         pastePlainCaption: "Kopyalananı renk, yazı tipi ve biçimlendirme olmadan yapıştırır. Orijinal panoda kalır.",
         launcherName: "Lattice Merkezi",
