@@ -64,7 +64,7 @@ private struct NotchDownloadsSetupView: View {
             .font(.system(size: 26, weight: .light))
             .foregroundStyle(.white.opacity(0.65))
             .frame(width: 56, height: 56)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -167,7 +167,7 @@ struct NotchDownloadsView: View {
                         .font(.system(size: 24, weight: .light))
                         .foregroundStyle(.white.opacity(0.6))
                         .frame(width: 52, height: 52)
-                        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
                         .accessibilityHidden(true)
                     Text(page.noRecent)
                         .font(.system(size: 13, weight: .medium))
@@ -279,8 +279,7 @@ private struct NotchDownloadRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(hovering ? 0.09 : 0.065),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .modifier(NotchControlSurface(cornerRadius: 20, selected: hovering, interactive: true))
         .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
         .contextMenu { menu }
         .accessibilityElement(children: .contain)

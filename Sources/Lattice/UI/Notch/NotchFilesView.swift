@@ -33,7 +33,7 @@ struct NotchFilesView: View {
             } else if shelf.items.isEmpty {
                 NotchEmptyView(symbol: "tray.full", message: FeatureStrings.notch(l10n.language).dropHint)
                     .frame(maxHeight: .infinity)
-                    .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous)
                         .strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 0.75, dash: [4, 5])) }
             } else {
                 ShelfTilesView(items: shelf.visibleItems,

@@ -51,8 +51,8 @@ struct NotchMediaDropTargets: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.white.opacity(selected ? 0.14 : 0.04), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(selected ? 0.7 : 0.2),
+        .background(.white.opacity(selected ? 0.14 : 0.04), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(selected ? 0.7 : 0.2),
                                                                   lineWidth: selected ? 1.5 : 0.75) }
         .opacity(available ? 1 : 0.35)
         .accessibilityElement(children: .combine)
