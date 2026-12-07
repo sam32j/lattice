@@ -107,14 +107,15 @@ struct NotchTimerStrip: View {
                         }
                     }
                 }
-                .padding(.leading, iconInset)
-                .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                       alignment: .leading)
-                .contentShape(Rectangle())
             }
+            .padding(.leading, iconInset)
+            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+                   alignment: .leading)
             .accessibilityLabel(companion.map { NotchCompanionMark.label($0, language: l10n.language) }
                                 ?? FeatureStrings.notchActivities(l10n.language).phase(timer.session.phase))
-            Color.clear.frame(width: geometry.compactActivityCameraGap)
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .frame(width: geometry.compactActivityCameraGap, height: geometry.compactActivityContentHeight)
             if timer.session.isRunning {
                 TimelineView(.periodic(from: Date(timeIntervalSinceNow: NotchTimerSupport.tickScheduleOffset(
                     for: timer.session, at: timer.now)), by: 1)) { _ in reading }
@@ -123,6 +124,12 @@ struct NotchTimerStrip: View {
             }
         }
         .frame(height: geometry.compactActivityContentHeight)
+        // Blank space opens the island's usual page; only what is drawn
+        // opens its own.
+        .background {
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        }
         .padding(.horizontal, geometry.compactActivityHorizontalPadding)
         .padding(.top, geometry.compactActivityTopPadding)
         .buttonStyle(.plain)
@@ -134,8 +141,9 @@ struct NotchTimerStrip: View {
         let text = NotchTimerSupport.compactText(for: timer.session, at: now,
                                                  locale: Locale(identifier: l10n.language.rawValue))
         return Button {
-            if timer.session.cycleFinished { timer.dismissCompletedPomodoroFromStrip() }
-            service.openDefault()
+            // The reading is the timer's own, so it opens the Timer page as
+            // its mark does.
+            service.openActivity(.timer)
         } label: {
             Group {
                 if geometry.compactActivityWingWidth >= 42 {
@@ -152,11 +160,10 @@ struct NotchTimerStrip: View {
                         }
                 }
             }
-            .padding(.trailing, textInset)
-            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                   alignment: .trailing)
-            .contentShape(Rectangle())
         }
+        .padding(.trailing, textInset)
+        .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+               alignment: .trailing)
         .accessibilityLabel(FeatureStrings.notchActivities(l10n.language).phase(timer.session.phase))
         .accessibilityValue(NotchTimerSupport.clockText(for: timer.session, at: now))
     }
@@ -186,7 +193,8 @@ struct NotchCompanionMark: View {
             if let countdown = calendar.countdown {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     NotchCalendarStrip.clockMark(countdown, remaining: NotchCalendarSupport.countdownText(
-                        until: countdown.target, now: context.date))
+                        until: countdown.target, now: context.date,
+                        hideSeconds: NotchCalendarSupport.hidesSeconds()))
                 }
             }
         case .music:

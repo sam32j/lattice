@@ -927,10 +927,8 @@ struct NotchTimerView: View {
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 52, height: 52)
-                .background(
-                    tint.opacity(0.22),
-                    in: Circle()
-                )
+                // Liquid Glass carrying the action's colour.
+                .modifier(NotchTintedGlass(shape: Circle(), tint: tint, tintOpacity: 0.3))
                 .contentShape(Circle())
         }
         .buttonStyle(
