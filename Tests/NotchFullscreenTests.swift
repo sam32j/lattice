@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -62,6 +63,8 @@ enum NotchFullscreenTests {
     }
     class State {
         var running = true, suspended = false, hiddenInFullscreen = false
+        var pendingFullscreenTransition: Bool?
+        var expanded = false
         var coverageSnapshot: Set<CGDirectDisplayID>?
         var dismissalRestarts = 0
         func restartNoticeDismissalIfHeld() { dismissalRestarts += 1 }
@@ -69,7 +72,7 @@ enum NotchFullscreenTests {
         var hoverEmphasized = false
         var panel: Bool? = true
         var windowHost: Host? = Host()
-        struct Host { var isConcealedForMissionControl = false }
+        struct Host { var isConcealedForMissionControl = false; func holdDepartingContent() {} }
         var screenUpdate: (() -> Void)?
         var heldDrag = true, dragPlaceholder = true, noticeExpanded = true
         var hoverWork: DispatchWorkItem?, noticeWork: DispatchWorkItem?
@@ -79,7 +82,7 @@ enum NotchFullscreenTests {
         func collapse() { collapses += 1 }
         func updateScreen() { screenUpdates += 1; screenUpdate?() }
         func syncVisibleConsumers() { consumerSyncs += 1 }
-        func refreshPresentation(animated: Bool) { refreshes += 1 }
+        func refreshPresentation(animated: Bool, fullscreen: Bool? = nil) { refreshes += 1 }
         func updateFullscreenDisplays() {}
         func syncMirrors() {}
     }
@@ -227,6 +230,21 @@ enum NotchFullscreenTests {
         }
         suite.expect(covered([window(built)]) == [1],
                      "a raised borderless window over the whole display is an app's own full screen")
+        // A capture tool's preview overlay is a raised, screen-wide window of
+        // the frontmost app, but neither its main window nor hiding the menu bar.
+        let shown = NSApplication.PresentationOptions()
+        suite.expect(Real.takesOverScreen(presentation: shown, mainWindow: .some(built), display: built),
+                     "a covering window that is the app's main window takes the screen")
+        suite.expect(!Real.takesOverScreen(presentation: shown, mainWindow: .some(nil), display: built),
+                     "an overlay with no main window behind it does not hide the island")
+        suite.expect(!Real.takesOverScreen(presentation: shown,
+                                           mainWindow: .some(CGRect(x: 200, y: 200, width: 400, height: 300)),
+                                           display: built),
+                     "an overlay over an ordinary window does not hide the island")
+        suite.expect(Real.takesOverScreen(presentation: [.hideMenuBar, .hideDock], mainWindow: .some(nil), display: built),
+                     "an app that hides the menu bar and Dock takes the screen")
+        suite.expect(Real.takesOverScreen(presentation: shown, mainWindow: nil, display: built),
+                     "without Accessibility a covering window still counts")
         suite.expect(covered([window(external)]) == [2], "a game on a second display covers only that display")
         suite.expect(covered([window(CGRect(x: 0.5, y: -0.4, width: 1511.2, height: 982.6))]) == [1],
                      "a point of rounding on an edge still covers the display")

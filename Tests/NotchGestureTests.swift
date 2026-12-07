@@ -56,41 +56,41 @@ enum NotchGestureTests {
                                   momentum: momentum, precise: precise, hasPhase: phased, allowVertical: vertical,
                                   allowHorizontal: horizontal, expanded: expanded, deepDismiss: deepDismiss)
         }
-        suite.expect(feed(0, 5, began: true) == nil && feed(0, 10) == nil && feed(0, 10) == .open,
+        suite.expect(feed(0, 5, began: true) == nil && feed(0, 30) == nil && feed(0, 30) == .open,
                "small vertical movement accumulates into one intentional opening")
         suite.expect(feed(0, -100, expanded: true) == .close,
                "continuous upward gesture closes the opened notch")
         suite.expect(feed(0, 0, ended: true) == nil && feed(0, -80, momentum: true, expanded: true) == nil,
                "momentum after a swipe that already acted never changes presentation")
-        suite.expect(feed(0, -30, began: true, expanded: true) == .close,
+        suite.expect(feed(0, -70, began: true, expanded: true) == .close,
                "a separate upward gesture closes an expanded panel")
-        suite.expect(feed(0, -16, began: true, expanded: true, deepDismiss: false) == .close,
-               "swiping up slightly closes from the toolbar or upper part")
-        suite.expect(feed(0, -30, began: true, expanded: true, deepDismiss: true) == nil
-               && feed(0, -23, expanded: true) == nil
+        suite.expect(feed(0, -60, began: true, expanded: true, deepDismiss: false) == .close,
+               "a trackpad closes from the toolbar or upper part once the pull passes its threshold")
+        suite.expect(feed(0, -50, began: true, expanded: true, deepDismiss: true) == nil
+               && feed(0, -39, expanded: true) == nil
                && feed(0, -1, expanded: true) == .close,
-               "swiping up over the main window requires 3/4 inch (54 points) to dismiss")
+               "a trackpad over the main window must pull 90 points to dismiss")
         suite.expect(feed(-1000, 0, began: true) == nil,
                      "scroll deltas alone cannot skip music without measured touches")
         suite.expect(feed(40, 40, began: true) == nil, "diagonal motion is not guessed as a track or panel gesture")
         suite.expect(feed(1, 0, began: true, expanded: true) == nil
-               && feed(0, -24, expanded: true) == .close,
+               && feed(0, -64, expanded: true) == .close,
                "small horizontal touchdown noise cannot lock out a vertical closing swipe")
         suite.expect(feed(0, 1, began: true) == nil && feed(-40, 0) == nil,
                "small vertical touchdown noise does not turn scroll deltas into track skips")
         suite.expect(feed(0, 0.1, began: true) == nil, "a slow swipe begins below direction slop")
         for _ in 0..<7 { suite.expect(feed(0, 0.5) == nil, "subpoint travel accumulates without firing") }
-        suite.expect(feed(0, 21) == .open, "slow travel contributes to the action threshold")
-        suite.expect(feed(0, 15, began: true) == nil && feed(0, 1) == .open,
-               "a short downward swipe opens the island")
+        suite.expect(feed(0, 57) == .open, "slow travel contributes to the action threshold")
+        suite.expect(feed(0, 59, began: true) == nil && feed(0, 1) == .open,
+               "a downward pull opens the island at its threshold")
         suite.expect(feed(0, 6, began: true) == nil && feed(0, 4) == nil && feed(0, 0, ended: true) == nil
-               && feed(0, 8, momentum: true, phased: false) == .open,
+               && feed(0, 50, momentum: true, phased: false) == .open,
                "the momentum of a quick flick finishes the opening it began")
         suite.expect(feed(0, 30, momentum: true, phased: false) == nil
                && feed(0, 0, momentum: true, phased: false) == nil,
                "a flick opens the island once")
         suite.expect(feed(0, -6, began: true, expanded: true) == nil && feed(0, 0, ended: true, expanded: true) == nil
-               && feed(0, -12, momentum: true, phased: false, expanded: true) == .close,
+               && feed(0, -54, momentum: true, phased: false, expanded: true) == .close,
                "the momentum of a quick upward flick closes the island")
         suite.expect(feed(0, 2, began: true) == nil && feed(0, 0, ended: true) == nil
                && feed(0, 40, momentum: true, phased: false) == nil,
@@ -104,18 +104,18 @@ enum NotchGestureTests {
         // Trackpads and Magic Mouse can send one phaseless event between the
         // lift and the momentum (see ScrollWheelSupport.isMouseWheel).
         suite.expect(feed(0, 6, began: true) == nil && feed(0, 4) == nil && feed(0, 0, ended: true) == nil
-               && feed(0, 0, phased: false) == nil && feed(0, 8, momentum: true, phased: false) == .open,
+               && feed(0, 0, phased: false) == nil && feed(0, 50, momentum: true, phased: false) == .open,
                "a phaseless transition between the lift and the momentum keeps the flick")
         suite.expect(feed(0, -6, began: true, expanded: true) == nil
                && feed(0, 0, ended: true, expanded: true) == nil
                && feed(0, -2, phased: false, expanded: true) == nil
-               && feed(0, -12, momentum: true, phased: false, expanded: true) == .close,
+               && feed(0, -52, momentum: true, phased: false, expanded: true) == .close,
                "a phaseless transition carrying travel keeps an upward flick")
         suite.expect(feed(0, -20, began: true, expanded: true, deepDismiss: true) == nil
                && feed(0, 0, ended: true, expanded: true) == nil
-               && feed(0, -20, momentum: true, phased: false, expanded: true) == nil
-               && feed(0, -14, momentum: true, phased: false, expanded: true) == .close,
-               "momentum requires 3/4 inch to close when beginning in the main window")
+               && feed(0, -40, momentum: true, phased: false, expanded: true) == nil
+               && feed(0, -30, momentum: true, phased: false, expanded: true) == .close,
+               "momentum must reach 90 points to close when beginning in the main window")
         suite.expect(feed(0, 5, began: true) == nil && feed(-30, 1) == nil && feed(0, 0, ended: true) == nil
                && feed(-120, 12, momentum: true, phased: false) == nil,
                "the vertical part of a sideways momentum never opens the island")
@@ -128,7 +128,7 @@ enum NotchGestureTests {
         time += 0.29
         let pacedFirst = feed(0, 4, momentum: true, phased: false)
         time += 0.29
-        suite.expect(pacedFirst == nil && feed(0, 8, momentum: true, phased: false) == .open,
+        suite.expect(pacedFirst == nil && feed(0, 50, momentum: true, phased: false) == .open,
                "momentum a third of a second apart still finishes the flick")
         suite.expect(feed(0, 6, began: true) == nil && feed(0, 0, ended: true) == nil, "paused momentum fixture")
         time += 0.39
@@ -138,6 +138,24 @@ enum NotchGestureTests {
         time += 0.5
         suite.expect(feed(0, 0, phased: false) == nil && feed(0, 20, momentum: true, phased: false) == nil,
                "a phaseless event well after the lift ends the flick")
+        // The pull the island draws before it opens or closes.
+        gesture = NotchGestureSupport()
+        suite.expect(feed(0, 5, began: true) == nil && feed(0, 25) == nil && gesture.pull == 30
+               && gesture.pullThreshold == NotchGestureSupport.pullThreshold,
+               "a trackpad's downward travel is the pull drawn before the island opens")
+        suite.expect(feed(0, 0, ended: true) == nil && gesture.pull == 30,
+               "a lifted pull keeps its travel while momentum may still finish it")
+        gesture = NotchGestureSupport()
+        suite.expect(feed(0, -20, began: true, expanded: true, deepDismiss: true) == nil && gesture.pull == -20
+               && gesture.pullThreshold == NotchGestureSupport.deepPullThreshold,
+               "an upward pull over the page body shrinks the island toward its deeper threshold")
+        gesture = NotchGestureSupport()
+        suite.expect(feed(0, 30, began: true, expanded: true) == nil && gesture.pull == 30,
+               "a downward pull on an open island is a stretch, never an action")
+        gesture = NotchGestureSupport()
+        suite.expect(feed(0, 10, began: true, precise: false, phased: false) == nil && gesture.pull == 0
+               && feed(0, 10, precise: false, phased: false) == .open,
+               "a wheel's notches open at once, without a drawn pull")
         suite.expect(feed(0, 6, began: true) == nil && feed(0, 0, ended: true) == nil
                && feed(0, 12, precise: false, phased: false) == nil,
                "a wheel tick after a lifted swipe starts its own sequence instead of finishing the flick")
@@ -254,7 +272,7 @@ enum NotchGestureTests {
         suite.expect(!activation.acceptsFirstResponder && !activation.canBecomeKeyView,
                "the transparent resting button never takes keyboard focus")
         var gesture = NotchGestureSupport()
-        suite.expect(gesture.handle(x: 0, y: 40, timestamp: 1, began: true, ended: false,
+        suite.expect(gesture.handle(x: 0, y: 60, timestamp: 1, began: true, ended: false,
                               momentum: false, precise: true, hasPhase: true,
                               allowVertical: !interaction.control, allowHorizontal: false, expanded: false) == .open,
                "a gesture beginning on the native resting button can open the notch")

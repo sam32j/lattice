@@ -26,6 +26,7 @@ enum NotchMissionControlPollingTests {
         var currentGeometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                             safeAreaTop: 32, cameraWidth: 210)
         var frameReads = 0
+        var desktopReadings = 0
         func sampleMissionControl() { frameReads += 1 }
         deinit { missionControlTimer?.invalidate() }
     }
@@ -37,8 +38,8 @@ enum NotchMissionControlPollingTests {
         let host = Host()
         defer { host.missionControlTimer?.invalidate() }
         host.syncMissionControlMonitoring()
-        suite.expect(host.missionControlTimer?.timeInterval == 0.25 && host.frameReads == 0,
-                     "resting islands use four window-list checks per second and no frame probe")
+        suite.expect(host.missionControlTimer?.timeInterval == 0.1 && host.frameReads == 0,
+                     "resting islands use ten light window-list checks per second and no frame probe")
         let idleTimer = host.missionControlTimer!
         host.syncMissionControlMonitoring()
         suite.expect(host.missionControlTimer === idleTimer, "presentation updates reuse the idle timer")
@@ -65,7 +66,7 @@ enum NotchMissionControlPollingTests {
         host.concealedForMissionControl = false
         host.panel.isVisible = true
         host.syncMissionControlMonitoring()
-        suite.expect(host.missionControlTimer?.timeInterval == 0.25 && !activeTimer.isValid,
+        suite.expect(host.missionControlTimer?.timeInterval == 0.1 && !activeTimer.isValid,
                      "a restored island returns to the idle cadence")
         let restoredTimer = host.missionControlTimer!
         host.panel.isVisible = false
