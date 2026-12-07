@@ -22,6 +22,7 @@ final class NotchAccessoryService: NSObject {
     private var audioOutputListener: AudioObjectPropertyListenerBlock?
     private var lastDefaultOutputDeviceID: AudioDeviceID = 0
     private var recentAnnouncementAt: [String: TimeInterval] = [:]
+    private var recentPresentedAt: [String: TimeInterval] = [:]
     private var activeBannerSuppression: (tokens: [String], until: TimeInterval)?
     private var ncObserver: AXObserver?
     private var ncObservedPID: pid_t?
@@ -113,7 +114,9 @@ final class NotchAccessoryService: NSObject {
         let now = ProcessInfo.processInfo.systemUptime
         // Deduplicate simultaneous Bluetooth connect + audio route switch for the same device.
         if let last = recentAnnouncementAt[normalized], now - last < 4.0 {
-            suppressSystemAccessoryBanner(for: trimmed)
+            if let presentedAt = recentPresentedAt[normalized], now - presentedAt < 4.0 {
+                suppressSystemAccessoryBanner(for: trimmed)
+            }
             return
         }
         recentAnnouncementAt[normalized] = now
@@ -133,7 +136,6 @@ final class NotchAccessoryService: NSObject {
             productTypeID: NotchAccessorySupport.productAssetName(
                 name: trimmed, majorClass: majorClass, minorClass: minorClass)
         ), device: trimmed)
-        suppressSystemAccessoryBanner(for: trimmed)
     }
 
     // MARK: - Default Audio Output Route Monitoring
@@ -380,7 +382,7 @@ final class NotchAccessoryService: NSObject {
            let subrole = subroleValue as? String {
             if NotchNotificationSupport.bannerRoles.contains(subrole) {
                 let text = normalizeForMatch(collectText(in: element, depth: 0))
-                if tokens.contains(where: { text.contains($0) }) {
+                if bannerMatchesAccessory(text, tokens: tokens) {
                     return element
                 }
                 return nil
@@ -398,7 +400,7 @@ final class NotchAccessoryService: NSObject {
                 }
                 // Single-card modern stack: the stack itself carries the close action.
                 let text = normalizeForMatch(collectText(in: element, depth: 0))
-                if tokens.contains(where: { text.contains($0) }) {
+                if bannerMatchesAccessory(text, tokens: tokens) {
                     return element
                 }
                 return nil
@@ -489,6 +491,15 @@ final class NotchAccessoryService: NSObject {
         return nil
     }
 
+    /// Require both a device token and a Bluetooth connection/battery cue so an
+    /// unrelated app notification mentioning the device name is never closed.
+    private static func bannerMatchesAccessory(_ text: String, tokens: [String]) -> Bool {
+        guard tokens.contains(where: { text.contains($0) }) else { return false }
+        let cues = ["connected", "moved to", "battery", "%", "bluetooth", "nearby",
+                    "已连接", "已連線", "接続", "연결", "verbunden", "connecté", "conectado"]
+        return cues.contains(where: { text.contains($0) })
+    }
+
     private func enqueue(_ notice: NotchNotice, device: String) {
         if pending.count >= 8 { pending.removeFirst() }
         pending.append((notice, device, Date().addingTimeInterval(30)))
@@ -500,7 +511,11 @@ final class NotchAccessoryService: NSObject {
         pending.removeAll { $0.expiresAt <= Date() }
         guard active, NotchAccessorySupport.isEnabled(), let first = pending.first else { return }
         let notch = NotchService.shared
-        if !notch.expanded, notch.show(first.notice) { pending.removeFirst() }
+        if !notch.expanded, notch.show(first.notice) {
+            pending.removeFirst()
+            recentPresentedAt[first.device.lowercased()] = ProcessInfo.processInfo.systemUptime
+            suppressSystemAccessoryBanner(for: first.device)
+        }
         let work = DispatchWorkItem { [weak self] in self?.presentNext() }
         noticeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + NotchEvent.accessory.duration + 0.1, execute: work)

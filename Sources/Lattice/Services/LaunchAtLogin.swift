@@ -86,7 +86,10 @@ enum LaunchAtLogin {
         // leaves the app closed at login whether or not the call reports an
         // error. Only the user can approve it there, so the wish stays stored
         // and the message says where to finish the job.
-        if enabled, registration == .needsApproval { throw NeedsApprovalError() }
+        if enabled, registration == .needsApproval {
+            syncRelaunchOnLogin(enabled: isEnabled)
+            throw NeedsApprovalError()
+        }
         // Only surface failures that leave the system out of step with the
         // user's choice. Unregistering an item that was already gone reports
         // an error even though the end state is exactly what the user asked

@@ -46,6 +46,10 @@ final class ScreenshotPinChrome {
 
     private var panels: [NSPanel] { [closePanel, modePanel, dragPanel, feedbackPanel] }
 
+    func refreshDragImage() {
+        dragView.refreshPrewrittenDragImage()
+    }
+
     func attach() {
         guard !attached, let pin else { return }
         attached = true

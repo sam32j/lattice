@@ -204,6 +204,10 @@ struct StayAwakeSettings: View {
                         .labelsHidden()
                 }
                 .settingsSectionAnchor(.keepAwakeLiveActivity, cornerRadius: 10, padding: 6)
+                .settingsSearchable(FeatureStrings.notchModernSettings(l10n.language).showLiveActivity,
+                                    page: .energy, anchor: .keepAwakeLiveActivity,
+                                    feature: .keepAwake, shownWhen: DefaultsKey.notchEnabled,
+                                    aliases: [FeatureStrings.notchModernSettings(l10n.language).stayAwakeSession, "live activity", "stay awake"])
                 .onChange(of: notchKeepAwakeActivity) { _, _ in
                     NotchService.shared.syncWithPreferences()
                 }

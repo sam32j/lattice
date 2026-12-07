@@ -125,7 +125,18 @@ struct NotchSettings: View {
 
     private var observedPageView: some View {
         permissionObservedPageView
-            .onAppear(perform: enforceIdleSelection)
+            .onAppear {
+                enforceIdleSelection()
+                if case .module(let module) = contentSelection {
+                    switch module {
+                    case .music: activePopover = .music
+                    case .calendar: activePopover = .calendar
+                    case .timer: activePopover = .timer
+                    default: break
+                    }
+                    contentSelection = nil
+                }
+            }
             .onChange(of: hideUntilHover) { _, _ in enforceIdleSelection() }
             .onChange(of: hover) { _, _ in enforceIdleSelection() }
             .onChange(of: idle) { _, _ in enforceIdleSelection() }

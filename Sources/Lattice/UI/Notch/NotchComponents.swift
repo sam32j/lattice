@@ -921,12 +921,18 @@ struct NotchControlSurface: ViewModifier {
     var interactive = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.notchPresentation) private var notchPresentation
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
             if reduceTransparency {
-                content.background(Color(white: selected ? 0.20 : 0.15), in: shape)
+                if notchPresentation || colorScheme == .dark {
+                    content.background(Color(white: selected ? 0.20 : 0.15), in: shape)
+                } else {
+                    content.background(Color.primary.opacity(selected ? 0.14 : 0.08), in: shape)
+                }
             } else {
                 content.modifier(NotchTintedGlass(shape: shape, emphasis: selected ? 1 : 0, interactive: interactive))
             }

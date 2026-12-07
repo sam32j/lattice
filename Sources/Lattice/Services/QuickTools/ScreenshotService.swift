@@ -1065,12 +1065,21 @@ final class ScreenshotService: ObservableObject {
            let provider = NSItemProvider(contentsOf: prewrittenURL) {
             return provider
         }
-        if let provider = dragItemProvider(image: image, scale: scale, strings: strings) {
-            return provider
-        }
         let provider = NSItemProvider()
         provider.suggestedName = ScreenshotSupport.fileName(prefix: strings.fileNamePrefix,
-                                                             date: Date())
+                                                            date: Date())
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.png.identifier,
+                                            fileOptions: [],
+                                            visibility: .all) { completion in
+            DispatchQueue.global(qos: .userInitiated).async {
+                guard let url = temporaryExportFile(image: image, scale: scale, strings: strings) else {
+                    completion(nil, false, CocoaError(.fileWriteUnknown))
+                    return
+                }
+                completion(url, false, nil)
+            }
+            return nil
+        }
         return provider
     }
 

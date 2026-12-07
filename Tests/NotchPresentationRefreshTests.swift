@@ -229,6 +229,7 @@ enum NotchPresentationRefreshContract {
         func syncMascotAgents() {}
         var mascotRestsInView = false
         var mascotRestedInView = false
+        func syncMicMuteOwnership() {}
         var mascotInBar = false, mascotHasRoom = true
         var mascotLingers = false
         var mascotBridging = false

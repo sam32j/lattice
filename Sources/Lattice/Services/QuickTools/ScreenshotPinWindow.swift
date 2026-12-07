@@ -47,6 +47,7 @@ final class ScreenshotPinWindow: OverlayPanel, NSWindowDelegate {
         setFrame(CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
                         width: size.width, height: size.height), display: true)
         surface.resetGestureTracking()
+        chrome.refreshDragImage()
         Self.onResetGestureState?()
         invalidateCursorRects(for: surface)
     }

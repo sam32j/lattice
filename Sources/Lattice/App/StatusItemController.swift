@@ -183,6 +183,14 @@ final class StatusItemController {
             }
             .store(in: &cancellables)
 
+        NotificationCenter.default.publisher(for: .notchMicMuteOwnershipChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateIconAppearance()
+                self?.updateMicMuteStatusItem()
+            }
+            .store(in: &cancellables)
+
         let awake = KeepAwakeManager.shared
         awake.$endDate.combineLatest(awake.$activeAutomationConditions, awake.$waitingForPower)
             .removeDuplicates { $0 == $1 }
@@ -313,7 +321,7 @@ final class StatusItemController {
     private var currentMicBadgeActive: Bool {
         (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
             && UserDefaults.standard.bool(forKey: DefaultsKey.micMuteMenuBarIndicator)
-            && !(NotchSupport.isEnabled() && NotchService.shared.geometry.isNotched)
+            && !NotchService.shared.isPresentingPersistentMicMuteIndicator
     }
 
     private var renderedMicBadgeActive: Bool {

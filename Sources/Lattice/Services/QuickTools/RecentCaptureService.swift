@@ -391,6 +391,7 @@ final class RecentCaptureService: ObservableObject {
     private func removeRecordingSidecars(for recordingURL: URL) {
         try? manager.removeItem(at: RecorderTakeStore.sidecarPointerURL(for: recordingURL))
         try? manager.removeItem(at: RecorderTakeStore.sidecarTypingURL(for: recordingURL))
+        RecorderTakeStore.removeCachedDragRender(for: recordingURL)
     }
 
     /// Delete a screenshot's Application Support copy and history index on
@@ -485,6 +486,7 @@ final class RecentCaptureService: ObservableObject {
     /// This is deliberately separate from clear(), whose history-only semantics
     /// are used by settings and other features.
     func clearAndDeleteCaptureFiles(completion: @escaping (CaptureDeletionResult) -> Void) {
+        RecorderTakeStore.removeAllCachedDragRenders()
         generationLock.lock()
         clearGeneration &+= 1
         generationLock.unlock()
@@ -663,7 +665,8 @@ final class RecentCaptureService: ObservableObject {
             }
             return provider
         }
-        return Self.screenshotDragURL(for: entry, capturesRoot: root).flatMap(NSItemProvider.init(contentsOf:))
+        // Never fall back to a stale pre-edit PNG when the editable document is newer.
+        return nil
     }
 
     enum HistoryAction { case copy, save, pin, edit, copyText }

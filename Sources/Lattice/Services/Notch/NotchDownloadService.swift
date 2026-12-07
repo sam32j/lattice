@@ -85,10 +85,10 @@ final class NotchDownloadService: ObservableObject {
         let adjusted = items.map { item -> NotchDownloadItem in
             guard let finishedAt = completedAfterClear[item.url.standardizedFileURL],
                   finishedAt > item.date else { return item }
-            return NotchDownloadItem(url: item.url, name: item.name, date: finishedAt,
-                                     receivedBytes: item.receivedBytes, totalBytes: item.totalBytes,
-                                     fraction: item.fraction, completed: item.completed,
-                                     active: item.active, paused: item.paused)
+            return NotchDownloadItem(id: item.id, url: item.url, name: item.name,
+                                     receivedBytes: item.receivedBytes, fraction: item.fraction,
+                                     completed: item.completed, active: item.active, date: finishedAt,
+                                     totalBytes: item.totalBytes, paused: item.paused)
         }
         return NotchDownloadSupport.visibleItems(adjusted, clearedThrough: clearedThrough, hidden: hidden, now: now)
     }

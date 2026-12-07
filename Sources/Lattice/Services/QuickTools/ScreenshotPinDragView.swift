@@ -9,6 +9,7 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
     private var mouseDownEvent: NSEvent?
     private var keptAtStart = false
     private var prewrittenDragURL: URL?
+    private var prewriteGeneration: UInt64 = 0
     private var didDrag = false
     private let icon = NSImageView(frame: CGRect(x: 42, y: 5, width: 16, height: 16))
     private var grips: [NSView] = []
@@ -42,6 +43,25 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
         setAccessibilityRole(.image)
         setAccessibilityLabel(title)
 
+        refreshPrewrittenDragImage()
+    }
+
+    /// Invalidates any stale prewritten PNG (including an in-flight export)
+    /// and pre-writes a fresh temporary PNG for the pin's current image.
+    func refreshPrewrittenDragImage() {
+        prewriteGeneration &+= 1
+        let generation = prewriteGeneration
+        if let staleURL = prewrittenDragURL {
+            prewrittenDragURL = nil
+            if !didDrag {
+                let folder = staleURL.deletingLastPathComponent()
+                DispatchQueue.global(qos: .utility).async {
+                    try? FileManager.default.removeItem(at: folder)
+                }
+            }
+        }
+        didDrag = false
+        guard let pin, !pin.isClosed else { return }
         let image = pin.image
         let scale = pin.captureScale
         let fileName = ScreenshotSupport.fileName(prefix: FeatureStrings.screenshot(L10n.shared.language).fileNamePrefix,
@@ -56,7 +76,8 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
                 try? FileManager.default.removeItem(at: folder)
             }
             DispatchQueue.main.async { [weak self] in
-                guard let self, let pin = self.pin, !pin.isClosed else {
+                guard let self, self.prewriteGeneration == generation,
+                      let pin = self.pin, !pin.isClosed else {
                     try? FileManager.default.removeItem(at: folder)
                     return
                 }

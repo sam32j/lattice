@@ -6,6 +6,10 @@ import Combine
 import IOKit.ps
 import SwiftUI
 
+extension Notification.Name {
+    static let notchMicMuteOwnershipChanged = Notification.Name("NotchMicMuteOwnershipChanged")
+}
+
 struct NotchNotice: Equatable {
     let event: NotchEvent
     let title: String
@@ -1213,7 +1217,7 @@ final class NotchService: ObservableObject {
         if Self.inheritsHubSize(selected) {
             var inherited = hubRootSize(in: expandedGeometry)
             if selected == .notifications {
-                let floor = expandedGeometry.pageChromeHeight + 180
+                let floor = expandedGeometry.safeContentTop + NotchLayout.bottomInset + 180
                 inherited.height = max(inherited.height, floor)
             }
             return inherited
@@ -1414,6 +1418,23 @@ final class NotchService: ObservableObject {
 
     var persistentMicMuteExtraWidth: CGFloat {
         showsPersistentMicMuteIndicator ? 26 : 0
+    }
+
+    /// True when the Dynamic Island is actually visible and owning the
+    /// persistent mic mute indicator (not hidden by hide-until-hover or
+    /// fullscreen), so `StatusItemController` can fall back to the menu bar
+    /// badge whenever the island is hidden.
+    var isPresentingPersistentMicMuteIndicator: Bool {
+        running && !suspended && showsPersistentMicMuteIndicator && !hiddenUntilHover && !hiddenInFullscreen
+    }
+
+    private var lastReportedMicMuteOwnership = false
+
+    private func syncMicMuteOwnership() {
+        let owned = isPresentingPersistentMicMuteIndicator
+        guard owned != lastReportedMicMuteOwnership else { return }
+        lastReportedMicMuteOwnership = owned
+        NotificationCenter.default.post(name: .notchMicMuteOwnershipChanged, object: nil)
     }
 
     /// Un-emphasized right edge of the closed island relative to the camera's
@@ -3412,6 +3433,7 @@ final class NotchService: ObservableObject {
             // Hidden until hover, the closed island shows no companion either,
             // so an activity bringing it into view has none to take over from.
             mascotRestedInView = mascotRestsInView && !expanded && !hiddenUntilHover
+            syncMicMuteOwnership()
         }
         if hiddenUntilHover {
             finishMusicDeparture()
