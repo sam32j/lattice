@@ -48,6 +48,7 @@ struct LatticeHubHostedUtility: View {
 
     var body: some View {
         utilityContent
+            .environment(\.hubFloatingPresentation, notchSize == nil)
             .clipped()
     }
 

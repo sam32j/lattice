@@ -72,15 +72,14 @@ struct HubIslandWidgetTile: View {
     var body: some View {
         Button(action: onTap) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isHovered && !isEditing ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04))
                 Image(systemName: item.symbol)
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(item.tint)
             }
             .frame(maxWidth: .infinity)
             .frame(height: NotchLayout.hubWidgetTileHeight)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .modifier(NotchControlSurface(cornerRadius: 20, selected: isHovered && !isEditing, interactive: true))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
         .focusable(false)

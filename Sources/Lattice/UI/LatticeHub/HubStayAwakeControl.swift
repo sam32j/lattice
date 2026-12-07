@@ -152,8 +152,7 @@ struct HubStayAwakeControl: View {
                                          stageWidth: 0, boltWidth: 0, countdownWidth: 0, gap: 0).tint
             } ?? (active ? 1 : 0)
             ZStack {
-                Color.primary.opacity(0.06 * (1 - tint))
-                KeepAwakeAppearance.indicatorColor.opacity(0.15 * tint)
+                KeepAwakeAppearance.indicatorColor.opacity((isNotch ? 0.24 : 0.15) * tint)
             }
         }
     }
@@ -203,7 +202,10 @@ struct HubStayAwakeControl: View {
             .frame(minWidth: height < 30 ? 58 : 66, maxWidth: .infinity)
             .frame(height: height)
             .background { tintBackground }
-            .clipShape(RoundedRectangle(cornerRadius: max(7, height * 0.28)))
+            .clipShape(RoundedRectangle(cornerRadius: isNotch ? height / 2 : HubFloatingRadius.control, style: .continuous))
+            .modifier(NotchHubTileSurface(enabled: isNotch,
+                                          cornerRadius: isNotch ? height / 2 : HubFloatingRadius.control,
+                                          selected: shownActive))
             // Each frame is placed exactly; an animation handed down by a
             // parent would chase those positions and make the motion lag.
             .transaction { $0.animation = nil }
