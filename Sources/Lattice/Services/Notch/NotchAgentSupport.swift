@@ -158,8 +158,9 @@ enum NotchAgentSupport {
         chosenLimit(limits, focus: focus, now: now) ?? AgentLimitSupport.binding(limits, now: now)
     }
 
-    /// The plan-wide window of the chosen kind; nil for the most used one or
-    /// while the account reports no such window.
+    /// The plan-wide window of the chosen kind, or the most spent scoped window
+    /// of that kind when the provider only reports per-group buckets (such as
+    /// Antigravity / Gemini); nil for Most used or when no such window exists.
     private static func chosenLimit(_ limits: AgentLimits?, focus: NotchAgentLimitFocus, now: Date) -> AgentLimitWindow? {
         let kind: AgentLimitWindow.Kind
         switch focus {
@@ -167,7 +168,13 @@ enum NotchAgentSupport {
         case .session: kind = .session
         case .weekly: kind = .weekly
         }
-        return limits?.windows.first { $0.kind == kind && $0.scope == nil }.map { AgentLimitSupport.current($0, at: now) }
+        guard let windows = limits?.windows else { return nil }
+        if let planWide = windows.first(where: { $0.kind == kind && $0.scope == nil }) {
+            return AgentLimitSupport.current(planWide, at: now)
+        }
+        return windows.filter { $0.kind == kind }
+            .map { AgentLimitSupport.current($0, at: now) }
+            .max { $0.usedPercent < $1.usedPercent }
     }
 
     /// The resting island's allowance across every account: the most spent

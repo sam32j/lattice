@@ -35,7 +35,7 @@ struct NotchAgentCardChrome<Content: View>: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .modifier(NotchControlSurface(cornerRadius: 18, interactive: false))
+            .modifier(NotchControlSurface(cornerRadius: 24, interactive: false))
     }
 }
 
