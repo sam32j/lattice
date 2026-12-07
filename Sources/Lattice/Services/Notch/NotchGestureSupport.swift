@@ -13,6 +13,7 @@ struct NotchGestureSupport {
         let horizontal: Bool
         let expanded: Bool
         let deepDismiss: Bool
+        let precise: Bool
     }
     private var origin: Origin?
     private var axis: Axis?
@@ -23,10 +24,23 @@ struct NotchGestureSupport {
     private var hasFiredAction = false
     private var coasting = false
     private var lastTimestamp: TimeInterval?
+    /// Downward travel while open, which only stretches the island.
+    private var downward = 0.0
+    /// A wheel's notch decides at once, as before.
     static let verticalThreshold = 16.0
+    /// A trackpad first stretches and blurs the island as it follows the
+    /// fingers, and opens or closes it only past this much travel.
+    static let pullThreshold = 60.0
+    /// The same from the page body, where scrolling content is near.
+    static let deepPullThreshold = 90.0
     /// 3/4 inch at 72 physical points per inch, required when swiping up over
     /// the main window's controls, toggles, or utility section to prevent accidental dismissals.
     static let deepVerticalThreshold = 54.0
+
+    /// True while a gesture that began inside the island is still actively
+    /// tracking or coasting, so pointer drift or pull-shrinking past the
+    /// island's edge does not abort an in-progress swipe.
+    var isTracking: Bool { origin != nil || coasting }
 
     static func nativeInteraction(at view: NSView?) -> (control: Bool, scroll: Bool) {
         var control = false
@@ -78,6 +92,7 @@ struct NotchGestureSupport {
             }
             lastTimestamp = timestamp
             distance += y
+            if currentExpanded { downward = max(0, downward + y) }
             return verticalAction(deepDismiss: origin.deepDismiss)
         }
         if ended {
@@ -90,7 +105,7 @@ struct NotchGestureSupport {
             if began {
                 self = Self()
                 origin = Origin(vertical: allowVertical, horizontal: allowHorizontal,
-                                expanded: expanded, deepDismiss: deepDismiss)
+                                expanded: expanded, deepDismiss: deepDismiss, precise: precise)
                 currentExpanded = expanded
             }
             // AppKit keeps a phased scroll attached to its original view.
@@ -120,6 +135,7 @@ struct NotchGestureSupport {
                 axis = .vertical
                 if currentExpanded {
                     distance = min(0, pendingY)
+                    downward = max(0, pendingY)
                 } else {
                     distance = max(0, pendingY)
                 }
@@ -139,6 +155,7 @@ struct NotchGestureSupport {
                     } else {
                         distance = min(0, distance + y)
                     }
+                    downward = distance < 0 ? 0 : max(0, downward + y)
                 }
             } else {
                 distance += x
@@ -152,14 +169,31 @@ struct NotchGestureSupport {
         }
     }
 
+    /// How far the fingers have pulled the island along the vertical axis,
+    /// for the stretch shown before it opens or closes: positive down, toward
+    /// opening (or past open, stretching), negative up, toward closing. Zero
+    /// without a trackpad's precise travel, and once the sequence is over.
+    var pull: Double {
+        guard axis == .vertical, origin?.precise ?? false else { return 0 }
+        if currentExpanded { return distance < 0 ? distance : downward }
+        return max(0, distance)
+    }
+
+    /// The travel that opens or closes from where this sequence began.
+    var pullThreshold: Double { threshold(deepDismiss: origin?.deepDismiss ?? false) }
+
+    private func threshold(deepDismiss: Bool) -> Double {
+        let deep = currentExpanded && distance < 0 && deepDismiss
+        if origin?.precise ?? false { return deep ? Self.deepPullThreshold : Self.pullThreshold }
+        return deep ? Self.deepVerticalThreshold : Self.verticalThreshold
+    }
+
     private mutating func verticalAction(deepDismiss: Bool) -> Action? {
-        let threshold = (currentExpanded && distance < 0 && deepDismiss)
-            ? Self.deepVerticalThreshold
-            : Self.verticalThreshold
-        guard abs(distance) >= threshold else { return nil }
+        guard abs(distance) >= threshold(deepDismiss: deepDismiss) else { return nil }
         if distance > 0, !currentExpanded {
             currentExpanded = true
             distance = 0
+            downward = 0
             hasFiredAction = true
             return .open
         }
