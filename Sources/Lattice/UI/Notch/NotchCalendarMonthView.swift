@@ -43,7 +43,10 @@ private enum NotchCalendarDayStyle {
     @ViewBuilder
     static func selection(isToday: Bool, chosen: Bool) -> some View {
         if chosen {
-            Circle().fill(fill(isToday: isToday, selected: true))
+            // Liquid Glass in the day's colour, lit under the pointer.
+            Color.clear
+                .modifier(NotchTintedGlass(shape: Circle(), tint: fill(isToday: isToday, selected: true),
+                                           tintOpacity: isToday ? 0.8 : 0.88))
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
         }
     }
@@ -60,6 +63,10 @@ struct NotchCalendarPager<Page: View>: View, Animatable {
     /// The margin each page keeps at its sides, where a page on the move
     /// fades out rather than meeting a hard edge.
     var inset: CGFloat = 0
+    /// Whether the adjacent pages are prebuilt alongside the resting page.
+    /// Hidden pagers keep only their resting page built so switching views
+    /// starts on its first frame without maintaining offscreen neighbors.
+    var preloadNeighbors: Bool = true
     /// A page by its number.
     @ViewBuilder let page: (Int) -> Page
 
@@ -71,8 +78,8 @@ struct NotchCalendarPager<Page: View>: View, Animatable {
     var body: some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width)
-            let lower = Int(position.rounded(.down)) - 1
-            let upper = Int(position.rounded(.up)) + 1
+            let lower = preloadNeighbors ? Int(position.rounded(.down)) - 1 : Int(position.rounded())
+            let upper = preloadNeighbors ? Int(position.rounded(.up)) + 1 : Int(position.rounded())
             ZStack(alignment: .topLeading) {
                 ForEach(lower...upper, id: \.self) { number in
                     let distance = Double(number) - position
@@ -140,16 +147,18 @@ struct NotchCalendarReveal: ViewModifier, Animatable {
 /// the row above.
 struct NotchCalendarWeekStrip: View {
     let selected: Date
-    let now: Date
-    let events: [NotchCalendarEvent]
+    let today: Date
+    let eventIndex: NotchCalendarEventIndex
     let text: NotchCalendarStrings
     let select: (Date) -> Void
     @Environment(\.locale) private var locale
 
     var body: some View {
+        let calendar = Calendar.current
+        let symbols = weekdaySymbols(calendar: calendar)
         HStack(spacing: 0) {
-            ForEach(NotchCalendarSupport.weekDays(containing: selected), id: \.self) { date in
-                dayButton(date)
+            ForEach(NotchCalendarSupport.weekDays(containing: selected, calendar: calendar), id: \.self) { date in
+                dayButton(date, calendar: calendar, symbols: symbols)
             }
         }
         .frame(height: NotchLayout.calendarStripHeight)
@@ -158,20 +167,19 @@ struct NotchCalendarWeekStrip: View {
         .accessibilityLabel(Text(selected, format: .dateTime.month(.wide).year()))
     }
 
-    private var weekdaySymbols: [String] {
-        var calendar = Calendar.current
-        calendar.locale = locale
-        return calendar.veryShortStandaloneWeekdaySymbols
+    private func weekdaySymbols(calendar: Calendar) -> [String] {
+        var localized = calendar
+        localized.locale = locale
+        return localized.veryShortStandaloneWeekdaySymbols
     }
 
-    private func dayButton(_ date: Date) -> some View {
-        let calendar = Calendar.current
-        let isToday = calendar.isDate(date, inSameDayAs: now)
+    private func dayButton(_ date: Date, calendar: Calendar, symbols: [String]) -> some View {
+        let isToday = calendar.isDate(date, inSameDayAs: today)
         let chosen = calendar.isDate(date, inSameDayAs: selected)
-        let dayEvents = NotchCalendarSupport.events(events, on: date)
+        let dots = eventIndex.dots(on: date)
         return Button { select(date) } label: {
             VStack(spacing: 3) {
-                Text(weekdaySymbols[calendar.component(.weekday, from: date) - 1])
+                Text(symbols[calendar.component(.weekday, from: date) - 1])
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.5))
                 // The number alone: a formatted day carries the language's suffix,
@@ -184,16 +192,16 @@ struct NotchCalendarWeekStrip: View {
                     .background {
                         NotchCalendarDayStyle.selection(isToday: isToday, chosen: chosen)
                     }
-                NotchCalendarDayStyle.dotRow(NotchCalendarDayStyle.dots(dayEvents), size: 4)
+                NotchCalendarDayStyle.dotRow(dots, size: 4)
             }
             .frame(maxWidth: .infinity)
             .frame(height: NotchLayout.calendarStripHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 12, lifts: false))
-        .help(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(locale)))
+        .help(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
         .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
-        .accessibilityValue([isToday ? text.today : "", dayEvents.isEmpty ? "" : text.hasEvents]
+        .accessibilityValue([isToday ? text.today : "", dots.isEmpty ? "" : text.hasEvents]
             .filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
@@ -205,9 +213,9 @@ struct NotchCalendarWeekStrip: View {
 struct NotchCalendarMonthGrid: View {
     let month: Date
     let selected: Date
-    let now: Date
+    let today: Date
     let height: CGFloat
-    let events: [NotchCalendarEvent]
+    let eventIndex: NotchCalendarEventIndex
     let text: NotchCalendarStrings
     let select: (Date) -> Void
     @Environment(\.locale) private var locale
@@ -218,23 +226,25 @@ struct NotchCalendarMonthGrid: View {
     private var circle: CGFloat { min(26, rowHeight - 4) }
 
     var body: some View {
+        let calendar = Calendar.current
+        let symbols = weekdaySymbols(calendar: calendar)
         LazyVGrid(columns: columns, spacing: 0) {
             if weekNumbers {
                 Color.clear.frame(height: NotchLayout.calendarMonthWeekdayHeight).accessibilityHidden(true)
             }
             ForEach(0..<7, id: \.self) { column in
-                let index = (Calendar.current.firstWeekday - 1 + column) % 7
-                Text(weekdaySymbols[index])
+                let index = (calendar.firstWeekday - 1 + column) % 7
+                Text(symbols[index])
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity).frame(height: NotchLayout.calendarMonthWeekdayHeight)
                     .accessibilityHidden(true)
             }
-            ForEach(NotchCalendarSupport.monthDays(containing: month), id: \.self) { date in
-                if weekNumbers, NotchCalendarSupport.startsWeek(date) {
+            ForEach(NotchCalendarSupport.monthDays(containing: month, calendar: calendar), id: \.self) { date in
+                if weekNumbers, NotchCalendarSupport.startsWeek(date, calendar: calendar) {
                     NotchCalendarWeekNumber(date: date, text: text, digit: circle, spacing: 1, height: rowHeight)
                 }
-                dayButton(date)
+                dayButton(date, calendar: calendar)
             }
         }
         .foregroundStyle(.white)
@@ -242,18 +252,17 @@ struct NotchCalendarMonthGrid: View {
         .frame(height: height, alignment: .top)
     }
 
-    private var weekdaySymbols: [String] {
-        var calendar = Calendar.current
-        calendar.locale = locale
-        return calendar.veryShortStandaloneWeekdaySymbols
+    private func weekdaySymbols(calendar: Calendar) -> [String] {
+        var localized = calendar
+        localized.locale = locale
+        return localized.veryShortStandaloneWeekdaySymbols
     }
 
-    private func dayButton(_ date: Date) -> some View {
-        let calendar = Calendar.current
-        let isToday = calendar.isDate(date, inSameDayAs: now)
+    private func dayButton(_ date: Date, calendar: Calendar) -> some View {
+        let isToday = calendar.isDate(date, inSameDayAs: today)
         let chosen = calendar.isDate(date, inSameDayAs: selected)
         let inMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
-        let dayEvents = NotchCalendarSupport.events(events, on: date)
+        let dots = eventIndex.dots(on: date)
         return Button { select(date) } label: {
             NotchCalendarMonthDay(circle: circle, height: rowHeight, chosen: chosen && inMonth) {
                 Text(calendar.component(.day, from: date), format: .number)
@@ -264,13 +273,13 @@ struct NotchCalendarMonthGrid: View {
             } selection: {
                 NotchCalendarDayStyle.selection(isToday: isToday, chosen: chosen && inMonth)
             } dots: {
-                NotchCalendarDayStyle.dotRow(NotchCalendarDayStyle.dots(dayEvents), size: 3)
+                NotchCalendarDayStyle.dotRow(dots, size: 3)
             }
         }
         .buttonStyle(NotchButtonStyle(lifts: false, highlights: false))
-        .help(date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(locale)))
+        .help(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
         .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
-        .accessibilityValue([isToday ? text.today : "", dayEvents.isEmpty ? "" : text.hasEvents]
+        .accessibilityValue([isToday ? text.today : "", dots.isEmpty ? "" : text.hasEvents]
             .filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
@@ -295,7 +304,11 @@ private struct NotchCalendarMonthDay<Number: View, Selection: View, Dots: View>:
                 .frame(width: circle, height: circle)
                 .background {
                     ZStack {
-                        Circle().fill(.white.opacity(hovered && !chosen ? 0.12 : 0))
+                        if hovered && !chosen {
+                            Color.clear
+                                .modifier(NotchTintedGlass(shape: Circle(), emphasis: 1, interactive: false))
+                                .transition(.opacity)
+                        }
                         selection
                     }
                 }
@@ -342,13 +355,14 @@ struct NotchCalendarWeekNumber: View {
 /// on every frame of a slide; their actions read the page's state when used.
 extension NotchCalendarWeekStrip: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.selected == rhs.selected && lhs.now == rhs.now && lhs.events == rhs.events && lhs.text == rhs.text
+        lhs.selected == rhs.selected && lhs.today == rhs.today
+            && lhs.eventIndex == rhs.eventIndex && lhs.text == rhs.text
     }
 }
 
 extension NotchCalendarMonthGrid: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.month == rhs.month && lhs.selected == rhs.selected && lhs.now == rhs.now && lhs.height == rhs.height
-            && lhs.events == rhs.events && lhs.text == rhs.text
+        lhs.month == rhs.month && lhs.selected == rhs.selected && lhs.today == rhs.today && lhs.height == rhs.height
+            && lhs.eventIndex == rhs.eventIndex && lhs.text == rhs.text
     }
 }
