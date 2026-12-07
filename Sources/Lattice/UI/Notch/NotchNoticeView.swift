@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import AppKit
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Feedback keeps the central camera area clear on physical and simulated notches.
 struct NotchNoticeView: View {
@@ -19,6 +22,14 @@ struct NotchNoticeView: View {
     private var isMutedMic: Bool {
         notice.event == .microphone && !isWarningMic && (notice.symbol.contains("slash") || notice.detail == "Muted")
     }
+    private var isCapsLockOn: Bool {
+        notice.event == .capsLock && notice.symbol == "capslock.fill"
+    }
+    private var batteryTint: Color {
+        if notice.batteryCharging { return Color(red: 0.19, green: 0.82, blue: 0.35) }
+        if (notice.batteryPercent ?? 100) <= 20 { return Color(red: 1, green: 0.27, blue: 0.23) }
+        return .white
+    }
     private var tint: Color {
         switch notice.event {
         // A warning reads as one in any agent's color; other AI notices wear it.
@@ -26,6 +37,7 @@ struct NotchNoticeView: View {
         // The timer's notice keeps the orange its strip and page wear.
         case .timer: return .orange
         case .microphone: return isWarningMic ? .orange : isMutedMic ? .red : .white
+        case .battery: return batteryTint
         default: return .white
         }
     }
@@ -34,6 +46,7 @@ struct NotchNoticeView: View {
         switch notice.event {
         case .timer: return .orange
         case .microphone: return isWarningMic ? .orange : isMutedMic ? .red : .white
+        case .battery: return batteryTint
         default: return .white
         }
     }
@@ -106,6 +119,17 @@ struct NotchNoticeView: View {
                     } else if notice.event == .agents, let agent = notice.agent, notice.symbol == agent.symbol {
                         NotchAgentMark(provider: agent, size: 13)
 
+                    } else if notice.event == .accessory {
+                        NotchAccessoryProductImage(
+                            assetName: notice.productTypeID,
+                            fallbackSymbol: notice.symbol,
+                            size: 22,
+                            rotates: NotchAccessorySupport.rotatesProductArtwork(assetName: notice.productTypeID)
+                        )
+                    } else if notice.event == .battery, let percent = notice.batteryPercent {
+                        NotchBatteryIcon(percent: percent, charging: notice.batteryCharging)
+                    } else if notice.event == .capsLock {
+                        NotchCapsLockDot(on: isCapsLockOn)
                     } else if notice.event == .microphone {
                         AnimatedMicMuteSymbol(muted: isMutedMic, warning: isWarningMic,
                                               fontSize: 14, weight: .medium,
@@ -118,7 +142,8 @@ struct NotchNoticeView: View {
                             .foregroundStyle(tint)
                     }
                 }
-                .frame(width: 18)
+                .frame(width: notice.event == .battery && notice.batteryPercent != nil ? 26
+                       : notice.event == .accessory ? 22 : notice.event == .capsLock ? NotchNotice.capsLockDot : 18)
                 if !notice.title.isEmpty || notice.level != nil {
                     let text = Text(notice.level == nil ? notice.title : notice.detail)
                         .font(.system(size: 11, weight: .medium))
@@ -158,9 +183,29 @@ struct NotchNoticeView: View {
                 .lineLimit(NotchNotificationBannerLayout.messageLines)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if notice.event == .accessory, notice.level == nil {
+            NotchBatteryRing(percent: notice.batteryPercent)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         } else if let level = notice.level {
             NotchMeter(value: level, height: 5, tint: tint)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: level)
+                .transaction { $0.disablesAnimations = false }
+        } else if notice.event == .battery {
+            Text(notice.detail)
+                .font(.system(size: 11, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(batteryTint)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if notice.event == .capsLock {
+            Text(notice.detail)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(isCapsLockOn ? Color.white : Color.white.opacity(0.55))
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: notice.detail)
                 .transaction { $0.disablesAnimations = false }
         } else if notice.event == .microphone {
             ZStack(alignment: .trailing) {
@@ -208,5 +253,172 @@ struct NotchExpandedLevelView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(notice.accessibilityText)
+    }
+}
+
+/// Resolves and caches bundled photorealistic product artwork (including
+/// multi-frame 3D turntable APNGs for audio wearables) for Bluetooth accessories.
+enum NotchAccessoryArtwork {
+    private static var framesCache: [String: [CGImage]] = [:]
+
+    static func frames(for assetName: String?) -> [CGImage] {
+        guard let assetName, !assetName.isEmpty else { return [] }
+        if let cached = framesCache[assetName] { return cached }
+        guard let url = Bundle.main.url(forResource: assetName, withExtension: "png", subdirectory: "Accessories"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            return []
+        }
+        let count = CGImageSourceGetCount(source)
+        var images: [CGImage] = []
+        images.reserveCapacity(count)
+        for index in 0..<count {
+            if let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) {
+                images.append(cgImage)
+            }
+        }
+        if !images.isEmpty {
+            framesCache[assetName] = images
+        }
+        return images
+    }
+}
+
+/// Rendered product visual for an audio or pointer Bluetooth accessory:
+/// plays Apple/Beats USDZ-rendered 60-frame 3D turntable APNGs for audio
+/// wearables, crisp static product artwork for pointer devices, and SF Symbol fallback.
+struct NotchAccessoryProductImage: View {
+    let assetName: String?
+    let fallbackSymbol: String
+    var size: CGFloat = 22
+    var rotates: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var startDate = Date()
+
+    private static let revolutionDuration: TimeInterval = 5.2
+
+    var body: some View {
+        let frames = NotchAccessoryArtwork.frames(for: assetName)
+        if let first = frames.first {
+            if rotates, !reduceMotion, frames.count > 1 {
+                let frameInterval = Self.revolutionDuration / Double(frames.count)
+                TimelineView(.periodic(from: startDate, by: frameInterval)) { timeline in
+                    let elapsed = max(0, timeline.date.timeIntervalSince(startDate))
+                    let index = Int(elapsed / frameInterval) % frames.count
+                    Image(decorative: frames[index], scale: 2.0)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: size, height: size)
+                }
+                .onAppear { startDate = Date() }
+            } else {
+                Image(decorative: first, scale: 2.0)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size, height: size)
+            }
+        } else {
+            LatticeSymbol(fallbackSymbol)
+                .font(.system(size: min(14, size * 0.7), weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+/// Clean Alcove-style circular battery ring for Bluetooth accessories (no inner text).
+struct NotchBatteryRing: View {
+    let percent: Int?
+    var size: CGFloat = 18
+
+    private static let green = Color(red: 0.30, green: 0.90, blue: 0.54)
+    private static let red = Color(red: 1, green: 0.27, blue: 0.23)
+
+    var body: some View {
+        let clamped = percent.map { min(100, max(0, $0)) }
+        let ringColor: Color = (clamped ?? 100) <= 20 ? Self.red : Self.green
+        let fraction: CGFloat = clamped.map { CGFloat($0) / 100 } ?? 1.0
+        ZStack {
+            Circle()
+                .stroke(ringColor.opacity(0.28), lineWidth: 2.8)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(ringColor, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// Proportional Apple-style battery status glyph that reflects exact charge level and state color.
+struct NotchBatteryIcon: View {
+    let percent: Int
+    let charging: Bool
+
+    private static let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+    private static let red = Color(red: 1, green: 0.27, blue: 0.23)
+
+    private var clamped: Int { min(100, max(0, percent)) }
+
+    private var fillColor: Color {
+        if charging { return Self.green }
+        if clamped <= 20 { return Self.red }
+        return .white
+    }
+
+    private var outlineColor: Color {
+        if charging { return Self.green.opacity(0.55) }
+        if clamped <= 20 { return Self.red.opacity(0.6) }
+        return .white.opacity(0.45)
+    }
+
+    var body: some View {
+        let bodyWidth: CGFloat = 22
+        let bodyHeight: CGFloat = 12
+        let innerPadding: CGFloat = 2
+        let innerMaxWidth = bodyWidth - innerPadding * 2
+        let innerHeight = bodyHeight - innerPadding * 2
+        let fraction = CGFloat(clamped) / 100
+        let fillWidth = clamped > 0 ? max(1.5, innerMaxWidth * fraction) : 0
+
+        HStack(spacing: 1.5) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .strokeBorder(outlineColor, lineWidth: 1.1)
+                    .frame(width: bodyWidth, height: bodyHeight)
+                if fillWidth > 0 {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(fillColor)
+                        .frame(width: fillWidth, height: innerHeight)
+                        .padding(.leading, innerPadding)
+                }
+                if charging {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.45), radius: 1, y: 0.5)
+                        .frame(width: bodyWidth, height: bodyHeight)
+                }
+            }
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(outlineColor)
+                .frame(width: 1.8, height: 4.5)
+        }
+        .frame(width: 26, height: 13)
+    }
+}
+
+/// Caps Lock's state at a glance: green while on, grey while off, easing
+/// between the two when the key is pressed again during the notice.
+struct NotchCapsLockDot: View {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .fill(on ? Color(red: 0.19, green: 0.82, blue: 0.35) : Color.white.opacity(0.35))
+            .frame(width: NotchNotice.capsLockDot, height: NotchNotice.capsLockDot)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: on)
     }
 }
