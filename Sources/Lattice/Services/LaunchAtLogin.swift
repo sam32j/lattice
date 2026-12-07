@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import AppKit
 import Foundation
 import ServiceManagement
 
@@ -90,13 +91,16 @@ enum LaunchAtLogin {
         // user's choice. Unregistering an item that was already gone reports
         // an error even though the end state is exactly what the user asked
         // for.
-        if let failure, isEnabled != enabled {
+        let matched = enabled ? registration == .enabled : registration == .off
+        if let failure, !matched {
             // The stored intent must match what the user actually got;
             // keeping the failed wish would make the startup repair register
             // an item the UI showed as off.
             UserDefaults.standard.set(isEnabled, forKey: DefaultsKey.launchAtLoginWanted)
+            syncRelaunchOnLogin(enabled: isEnabled)
             throw failure
         }
+        syncRelaunchOnLogin(enabled: isEnabled)
     }
 
     /// Redoes a registration the system lost and adopts an enable made in
@@ -117,6 +121,19 @@ enum LaunchAtLogin {
             defaults.set(true, forKey: DefaultsKey.launchAtLoginWanted)
         case .register:
             try? SMAppService.mainApp.register()
+        }
+        syncRelaunchOnLogin(enabled: isEnabled)
+    }
+
+    /// Prevents macOS Resume ("Reopen windows when logging back in") from
+    /// relaunching the app after a reboot when Launch at Login is off.
+    private static func syncRelaunchOnLogin(enabled: Bool) {
+        DispatchQueue.main.async {
+            if enabled {
+                NSApp?.enableRelaunchOnLogin()
+            } else {
+                NSApp?.disableRelaunchOnLogin()
+            }
         }
     }
 

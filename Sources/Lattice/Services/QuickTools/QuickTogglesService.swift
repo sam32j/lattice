@@ -65,8 +65,14 @@ final class QuickTogglesService: ObservableObject {
     /// Current system appearance, read from the same WindowServer switch the
     /// toggle flips; nil when the symbol is unavailable.
     var systemAppearanceIsDark: Bool? {
-        Self.appearanceTheme?.get()
+        pendingDarkMode ?? Self.appearanceTheme?.get()
     }
+
+    /// The appearance a toggle has asked for but not yet applied. Its icon
+    /// reads this, so the symbol animates before the switch.
+    @Published private var pendingDarkMode: Bool?
+    /// Long enough for the control's symbol to finish turning over.
+    static let darkModeApplyDelay: TimeInterval = 0.3
 
     var desktopIconsShown: Bool {
         if DesktopCurtainService.shared.isCurtainActive {
@@ -96,13 +102,22 @@ final class QuickTogglesService: ObservableObject {
     /// no Automation consent involved. The symbol is resolved lazily and
     /// guarded; without it the row reports the failure instead of crashing.
     func toggleDarkMode() {
-        guard QuickToggleAction.darkMode.isAvailable, beginRun(.darkMode) else { return }
+        guard QuickToggleAction.darkMode.isAvailable, pendingDarkMode == nil,
+              states[.darkMode] != .running else { return }
         guard let theme = Self.appearanceTheme else {
             finishRun(.darkMode, state: .failed)
             return
         }
-        theme.set(!theme.get())
-        finishRun(.darkMode, state: nil)
+        // Switching the appearance redraws every window on the system and
+        // stalls the main thread. The control's symbol turns over first,
+        // against the appearance it is heading for, and the switch follows
+        // once it has finished, so the animation never stutters on it.
+        let target = !theme.get()
+        pendingDarkMode = target
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.darkModeApplyDelay) { [weak self] in
+            theme.set(target)
+            self?.pendingDarkMode = nil
+        }
     }
 
     // MARK: - Trash
