@@ -455,7 +455,7 @@ final class NotchMusicService: ObservableObject {
                 return min(distance, buckets.count - distance) >= 2
             }
             if different { selected.append(index) }
-            if selected.count == 3 { break }
+            if selected.count == 4 { break }
         }
         return selected.compactMap { index in
             let bucket = buckets[index]
