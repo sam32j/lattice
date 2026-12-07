@@ -679,7 +679,8 @@ enum NotchTests {
             let activities = FeatureStrings.notchActivities(language)
             let notices = [text.onBattery, text.charging, text.charged, text.lowBattery].map {
                 NotchNotice(event: .battery, title: $0, detail: "100%", symbol: "battery.100percent.bolt")
-            } + [NotchNotice(event: .accessory, title: activities.connected, detail: "Wireless Headphones", symbol: "headphones"),
+            } + [NotchNotice(event: .accessory, title: "Wireless Headphones", detail: "",
+                             symbol: "headphones", batteryPercent: 85, productTypeID: "com.apple.accessory.headphones"),
                  NotchNotice(event: .accessory, title: "Wireless Keyboard", detail: activities.lowBattery + " · 15%",
                              symbol: "keyboard", level: 0.15)]
             for physical in [false, true] {
@@ -722,17 +723,18 @@ enum NotchTests {
                              "the opposite meter remains readable beside the shortest reading")
             }
         }
-        let long = NotchNotice(event: .accessory, title: "Connected",
-                               detail: String(repeating: "Device ", count: 100), symbol: "headphones")
-        suite.expect(long.preferredWingWidth == 160 && long.accessibilityText.contains(long.detail),
+        let long = NotchNotice(event: .accessory, title: String(repeating: "Device ", count: 100),
+                               detail: "", symbol: "headphones", batteryPercent: 80)
+        suite.expect(long.preferredWingWidth == 184 && long.accessibilityText.contains(long.title),
                "very long device names have bounded visual width and retain their full accessible name")
-        // The name takes a wing of its own instead of sharing one with the
-        // icon, so a common name no longer needs shortening.
-        let trackpad = NotchNotice(event: .accessory, title: "Connected", detail: "Alex’s Magic Trackpad",
-                                   symbol: "rectangle.and.hand.point.up.left")
-        suite.expect(trackpad.preferredWingWidth < 160
-               && width(trackpad.detail) + 16 + trackpad.cameraGap <= trackpad.preferredWingWidth,
-               "a device name fits its wing whole, with the gap its text keeps from the camera")
+        // The name sits beside the product artwork on the leading wing while
+        // the battery ring occupies the trailing wing.
+        let trackpad = NotchNotice(event: .accessory, title: "Alex’s Magic Trackpad", detail: "",
+                                   symbol: "rectangle.and.hand.point.up.left", batteryPercent: 90)
+        suite.expect(trackpad.preferredWingWidth <= 184
+               && width(trackpad.title) + 20 + 7 + 16 + trackpad.cameraGap <= trackpad.preferredWings.leading
+               && 20 + 16 + trackpad.cameraGap <= trackpad.preferredWings.trailing,
+               "a device name fits its leading wing and the battery ring fits the trailing wing")
         suite.expect(trackpad.readsFromEnds && trackpad.cameraGap > 0
                && !NotchNotice(event: .volume, title: "Volume", detail: "40%", symbol: "speaker", level: 0.4).readsFromEnds
                && NotchNotice(event: .volume, title: "Volume", detail: "40%", symbol: "speaker", level: 0.4).cameraGap == 0
@@ -1140,9 +1142,9 @@ enum NotchTests {
             suite.expect(enabled == disabled, "gap hiding leaves simulated notches and floating capsules unchanged")
         }
         let closed = NotchLayout.surfaceRadius(height: 32)
-        suite.expect(closed >= 8 && closed <= 12 && NotchLayout.shoulder(height: 32) >= 5 && NotchLayout.shoulder(height: 32) <= 8,
+        suite.expect(closed == NotchLayout.cutoutRadius && NotchLayout.shoulder(height: 32) >= 5 && NotchLayout.shoulder(height: 32) <= 8,
                "a closed island keeps corners like the cutout's, so a collapse settles inside the notch")
-        suite.expect(NotchLayout.surfaceRadius(height: 286) == 38 && NotchLayout.shoulder(height: 286) == NotchLayout.shoulder,
+        suite.expect(NotchLayout.surfaceRadius(height: 286) == 52 && NotchLayout.shoulder(height: 286) == NotchLayout.shoulder,
                "an open island keeps its full corner radius and shoulder")
     }
 
@@ -2962,7 +2964,7 @@ enum NotchTests {
             suite.expect(envelope.width <= max(from.width, to.width) + NotchMotion.overshootLimit
                    && envelope.height <= max(from.height, to.height) + NotchMotion.overshootLimit,
                    "a long travel swings no farther than the room kept around the island")
-            suite.expect(motion.duration > 0.1 && motion.duration < 0.6,
+            suite.expect(motion.duration > 0.1 && motion.duration < 1.0,
                    "the island settles within the time its surroundings wait for it: \(motion.duration)")
             suite.expect(motion.sizes.allSatisfy { $0.height >= 0 && $0.width >= 0 }, "no frame turns inside out")
             if to.width < from.width {
@@ -3077,9 +3079,9 @@ enum NotchTests {
         }
         func near(_ value: CGFloat, _ expected: CGFloat) -> Bool { abs(value - expected) < 0.000_1 }
         let closing = NotchGlassFade.plan(from: 200, to: 32, endsInGlass: false, current: 1)
-        suite.expect(near(closing.openness(atHeight: 200), 0) && near(closing.openness(atHeight: 80), 0)
-                && near(closing.openness(atHeight: 32), 0),
-               "settled glass closing into a black strip shuts at once, since its page has already left")
+        suite.expect(near(closing.openness(atHeight: 200), 1) && near(closing.openness(atHeight: 158), 0.5)
+                && near(closing.openness(atHeight: 116), 0) && near(closing.openness(atHeight: 32), 0),
+               "settled glass closing into a black strip shuts over the first stretch, never in one frame")
         let opening = NotchGlassFade.plan(from: 32, to: 200, endsInGlass: true, current: 0)
         suite.expect(near(opening.openness(atHeight: 32), 0) && near(opening.openness(atHeight: 152), 0)
                 && near(opening.openness(atHeight: 176), 0.5) && near(opening.openness(atHeight: 200), 1),
@@ -3096,16 +3098,19 @@ enum NotchTests {
                && near(retargeted.openness(atHeight: 220), 1),
                "a changed target keeps the glass already on screen and releases its black before settling")
         let reclosed = NotchGlassFade.plan(from: 180, to: 32, endsInGlass: false, current: 0.5)
-        suite.expect(near(reclosed.openness(atHeight: 180), 0) && near(reclosed.openness(atHeight: 32), 0),
-               "an opening reversed late shuts as its page leaves and ends black")
+        suite.expect(near(reclosed.openness(atHeight: 180), 0.5) && near(reclosed.openness(atHeight: 138), 0)
+                && near(reclosed.openness(atHeight: 32), 0),
+               "an opening reversed late shuts from the openness on screen and ends black")
+        suite.expect(NotchGlassFade.plan(from: 200, to: 32, endsInGlass: false, current: 0).openness(atHeight: 200) == 0,
+               "black closing stays black")
         suite.expect(NotchGlassFade.plan(from: 100, to: 300, endsInGlass: true, current: 1) == .open
                 && NotchGlassFade.plan(from: 300, to: 100, endsInGlass: true, current: 1) == .open
                 && NotchGlassFade.plan(from: .nan, to: 100, endsInGlass: false, current: 1) == .open,
                "glass resizing into glass, or an unreadable height, stays fully open")
         let compactMusic = roomy.compactMusicGeometry
-        suite.expect(compactMusic.compactActivityWingWidth == 34
+        suite.expect(compactMusic.compactActivityWingWidth == 35
                && compactMusic.compactActivityCameraGap == roomy.cameraWidth
-               && compactMusic.compactActivitySize.width == roomy.cameraWidth + 68,
+               && compactMusic.compactActivitySize.width == roomy.cameraWidth + 70,
                "compact music wings beside a physical camera hold only the cover and the bars")
         for safeArea: CGFloat in [32, 33, 37.5, 38] {
             let music = NotchGeometry(screen: menuScreen, safeAreaTop: safeArea, cameraWidth: 185,

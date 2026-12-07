@@ -11,6 +11,7 @@ enum NotchPageRedesignTests {
     static func run(_ suite: TestSuite) {
         pagingContracts(suite)
         meetingContracts(suite)
+        eventIndexContracts(suite)
         countContracts(suite)
         downloadRowContracts(suite)
         rateContracts(suite)
@@ -211,6 +212,67 @@ enum NotchPageRedesignTests {
                && NotchCalendarSupport.keyStep(keyCode: 125) == 7 && NotchCalendarSupport.keyStep(keyCode: 126) == -7
                && NotchCalendarSupport.keyStep(keyCode: 0) == nil,
                "left and right step a day on the calendar page, up and down a week")
+    }
+
+    private static func eventIndexContracts(_ suite: TestSuite) {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day1 = utc.date(from: DateComponents(year: 2026, month: 12, day: 1))!
+        let day2 = utc.date(byAdding: .day, value: 1, to: day1)!
+        let day3 = utc.date(byAdding: .day, value: 2, to: day1)!
+        let day4 = utc.date(byAdding: .day, value: 3, to: day1)!
+        let red = NotchCalendarColor(red: 1, green: 0, blue: 0)
+        let green = NotchCalendarColor(red: 0, green: 1, blue: 0)
+        let blue = NotchCalendarColor(red: 0, green: 0, blue: 1)
+        let yellow = NotchCalendarColor(red: 1, green: 1, blue: 0)
+
+        let raw: [NotchCalendarEvent] = [
+            NotchCalendarEvent(id: "allday", title: "All Day", calendar: "Work",
+                               start: day1, end: day2, allDay: true, location: "", color: red),
+            NotchCalendarEvent(id: "late", title: "Late", calendar: "Work",
+                               start: day1.addingTimeInterval(3600 * 14), end: day1.addingTimeInterval(3600 * 15),
+                               allDay: false, location: "", color: blue),
+            NotchCalendarEvent(id: "early", title: "Early", calendar: "Home",
+                               start: day1.addingTimeInterval(3600 * 9), end: day1.addingTimeInterval(3600 * 10),
+                               allDay: false, location: "", color: green),
+            NotchCalendarEvent(id: "dupColor", title: "Dup", calendar: "Home",
+                               start: day1.addingTimeInterval(3600 * 11), end: day1.addingTimeInterval(3600 * 12),
+                               allDay: false, location: "", color: green),
+            NotchCalendarEvent(id: "fourthColor", title: "Fourth", calendar: "Other",
+                               start: day1.addingTimeInterval(3600 * 16), end: day1.addingTimeInterval(3600 * 17),
+                               allDay: false, location: "", color: yellow),
+            NotchCalendarEvent(id: "overnight", title: "Overnight", calendar: "Work",
+                               start: day1.addingTimeInterval(3600 * 23), end: day2.addingTimeInterval(3600 * 2),
+                               allDay: false, location: "", color: red),
+            NotchCalendarEvent(id: "outside", title: "Outside", calendar: "Work",
+                               start: day4.addingTimeInterval(3600 * 10), end: day4.addingTimeInterval(3600 * 11),
+                               allDay: false, location: "", color: blue),
+        ]
+        let ordered = NotchCalendarSupport.ordered(raw)
+        let interval = DateInterval(start: day1, end: day3)
+        let index = NotchCalendarEventIndex(revision: 1, orderedEvents: ordered, intervals: [interval], calendar: utc)
+
+        suite.expect(index.events(on: day1) == NotchCalendarSupport.events(ordered, on: day1, calendar: utc)
+                     && index.events(on: day2) == NotchCalendarSupport.events(ordered, on: day2, calendar: utc)
+                     && index.events(on: day3).isEmpty,
+                     "the event index matches per-day filtering and sorting, including midnight boundaries and overnight events")
+        suite.expect(index.dots(on: day1) == [red, green, blue] && index.dots(on: day2) == [red]
+                     && index.dots(on: day3).isEmpty,
+                     "per-day dots keep at most three distinct calendar colors in agenda order")
+        suite.expect(index.events(on: day4).map(\.id) == ["outside"] && index.dots(on: day4) == [blue],
+                     "days outside the indexed interval still fall back to exact event lookup")
+        suite.expect(index.nextEvent(after: day1.addingTimeInterval(3600 * 9.5))?.id == "early"
+                     && index.nextEvent(after: day1.addingTimeInterval(3600 * 10))?.id == "dupColor",
+                     "nextEvent skips all-day and ended events without re-sorting")
+        let sameRevision = NotchCalendarEventIndex(revision: 1, orderedEvents: [], intervals: [], calendar: utc)
+        let nextRevision = NotchCalendarEventIndex(revision: 2, orderedEvents: ordered, intervals: [interval], calendar: utc)
+        suite.expect(index == sameRevision && index != nextRevision,
+                     "non-zero revisions compare in O(1) for SwiftUI pager diffing")
+        suite.expect(NotchCalendarSupport.countdownText(until: day1.addingTimeInterval(45), now: day1, hideSeconds: true) == "1m"
+                     && NotchCalendarSupport.countdownText(until: day1.addingTimeInterval(3600), now: day1, hideSeconds: true) == "1h"
+                     && NotchCalendarSupport.countdownText(until: day1.addingTimeInterval(3900), now: day1, hideSeconds: true) == "1h 5m"
+                     && NotchCalendarSupport.countdownText(until: day1, now: day1, hideSeconds: true) == "0m",
+                     "hideSeconds formats calendar countdowns and remaining time in minutes and hours without seconds")
     }
 
     private static func countContracts(_ suite: TestSuite) {

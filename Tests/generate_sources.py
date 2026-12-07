@@ -1961,6 +1961,8 @@ def main():
                                                 "calendarArrived: false, timerLeadsCalendar: true")
     music_visibility = music_visibility.replace("playback?.isPlaying == true)",
                                                 "playback?.isPlaying == true, in: ReviewDefaults.current)")
+    music_visibility = music_visibility.replace("hasPausedMusicApp: pausedMusicApp)",
+                                                "hasPausedMusicApp: pausedMusicApp, in: ReviewDefaults.current)")
     music_visibility = music_visibility.replace(
         "NotchDownloadService.shared.items.first { $0.active && !$0.completed }?.name", "downloadName")
     write("NotchMusicVisibility.swift", "import Foundation\nextension NotchMusicVisibilityTests {\n"
@@ -2070,6 +2072,7 @@ def main():
           + declaration(notch, "    var lingeringMusic:")
           + declaration(notch, "    var expandedGeometry:").replace("var expandedGeometry", "override var expandedGeometry", 1)
           + declaration(notch, "    private var playerToggleCount:")
+          + "var pendingFullscreenTransition: Bool?\n"
           + declaration(notch, "    private func compactMusicTransition(").replace("private func", "func", 1)
           + declaration(notch, "    private func rememberPresentedMusic(").replace("private func", "func", 1)
           + declaration(notch, "    private func switchCompactSelection(").replace("private func", "func", 1)
