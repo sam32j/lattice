@@ -559,6 +559,48 @@ private enum SnapTone {
     static func ink(_ opacity: Double) -> Color { Color.primary.opacity(opacity) }
 }
 
+/// Liquid Glass for the snapping page's controls: a track the choices sit
+/// on, and a thumb (or a window on the simulated screen) that is lifted,
+/// tinted when it carries the accent.
+private enum SnapGlass {
+    static func track(cornerRadius: CGFloat) -> some ViewModifier {
+        HubFloatingGlass(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                         interactive: false)
+    }
+
+    static func thumb(cornerRadius: CGFloat, tint: Color? = nil, tintOpacity: Double = 0.75) -> some ViewModifier {
+        HubFloatingGlass(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                         emphasis: 1, tint: tint, tintOpacity: tint == nil ? 0 : tintOpacity)
+    }
+}
+
+/// A layout preset's card in glass: a glass screen holding a glass pane for
+/// each window, the hovered one tinted with the accent.
+private struct PresetGlassThumbnail: View {
+    let preset: LayoutPresetModel
+    let hoveredPaneId: String?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                Color.clear.modifier(SnapGlass.track(cornerRadius: 13))
+                ForEach(preset.panes) { pane in
+                    let frame = PresetThumbnailView.paneFrame(pane.rect, in: proxy.size)
+                    let hovered = hoveredPaneId == pane.id
+                    Color.clear
+                        .modifier(SnapGlass.thumb(cornerRadius: 9, tint: hovered ? SnapTone.accent : nil,
+                                                  tintOpacity: 0.85))
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.minX, y: frame.minY)
+                        .animation(.easeOut(duration: 0.12), value: hovered)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private enum SnapMotion {
     /// Mode switches resize the whole page. One curve, with no overshoot,
     /// drives the stage height, the rows below it and the host window.
@@ -589,6 +631,8 @@ struct WindowSnappingControlView: View {
     @State private var toastTask: Task<Void, Never>? = nil
 
     @State private var statusText: String = WindowSnappingPanelStrings.current.gridHint
+    /// Moving to another display only means something with more than one.
+    @State private var hasMultipleDisplays = NSScreen.screens.count > 1
 
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -649,6 +693,11 @@ struct WindowSnappingControlView: View {
         .padding(.vertical, verticalInset)
         .frame(width: contentWidth + horizontalInset * 2)
         .onChange(of: navigation.mode) { _, _ in resetInteractions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            let multiple = NSScreen.screens.count > 1
+            guard multiple != hasMultipleDisplays else { return }
+            withAnimation(reduceMotion ? nil : SnapMotion.stage) { hasMultipleDisplays = multiple }
+        }
         // Natural height whatever the host proposes, so the island's frame
         // can never feed back into the height it is sized from.
         .fixedSize(horizontal: false, vertical: true)
@@ -713,10 +762,7 @@ struct WindowSnappingControlView: View {
         }
         .padding(2.5)
         .frame(height: 32)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(SnapTone.ink(0.06))
-        )
+        .modifier(SnapGlass.track(cornerRadius: 9))
     }
 
     private func switcherButton(title: String, mode: SnapViewMode) -> some View {
@@ -726,9 +772,8 @@ struct WindowSnappingControlView: View {
         } label: {
             ZStack {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                        .fill(SnapTone.ink(0.14))
-                        .shadow(color: Color.black.opacity(0.18), radius: 1.5, x: 0, y: 1)
+                    Color.clear
+                        .modifier(SnapGlass.thumb(cornerRadius: 6.5))
                         .matchedGeometryEffect(id: "switcherPill", in: switcherNamespace)
                 }
                 Text(title)
@@ -782,10 +827,7 @@ struct WindowSnappingControlView: View {
             }
         }
         .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(SnapTone.ink(0.06))
-        )
+        .modifier(SnapGlass.track(cornerRadius: 8))
     }
 
     private func divisionButton(title: String, div: GridDivision, fontSize: CGFloat) -> some View {
@@ -810,9 +852,8 @@ struct WindowSnappingControlView: View {
                 .background(
                     Group {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(SnapTone.accent)
-                                .shadow(color: SnapTone.accent.opacity(0.35), radius: 2, x: 0, y: 1)
+                            Color.clear
+                                .modifier(SnapGlass.thumb(cornerRadius: 6, tint: SnapTone.accent))
                         }
                     }
                 )
@@ -834,10 +875,7 @@ struct WindowSnappingControlView: View {
         }
         .padding(2)
         .fixedSize(horizontal: true, vertical: false)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(SnapTone.ink(0.06))
-        )
+        .modifier(SnapGlass.track(cornerRadius: 8))
     }
 
     private func axisTitle(_ orient: GridOrientation) -> String {
@@ -870,9 +908,8 @@ struct WindowSnappingControlView: View {
                 .background(
                     Group {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(SnapTone.ink(0.14))
-                                .shadow(color: Color.black.opacity(0.18), radius: 1, x: 0, y: 1)
+                            Color.clear
+                                .modifier(SnapGlass.thumb(cornerRadius: 6))
                         }
                     }
                 )
@@ -892,10 +929,10 @@ struct WindowSnappingControlView: View {
         return ZStack {
             // Silhouette container: a neutral plate with a faint blue-violet
             // wash that reads as a screen in either appearance.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(SnapTone.ink(0.05))
+            Color.clear
+                .modifier(SnapGlass.track(cornerRadius: 20))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [
@@ -906,10 +943,6 @@ struct WindowSnappingControlView: View {
                                 endPoint: .bottomTrailing
                             )
                         )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(SnapTone.ink(0.12), lineWidth: 1)
                 )
 
             VStack(spacing: 0) {
@@ -1055,21 +1088,11 @@ struct WindowSnappingControlView: View {
         let label = cellLabel(col: col, row: row, dims: dims)
 
         return ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(
-                    isSelected
-                        ? SnapTone.accent.opacity(0.28)
-                        : SnapTone.ink(0.06)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(
-                            isSelected
-                                ? SnapTone.accentStroke
-                                : SnapTone.ink(0.10),
-                            lineWidth: isSelected ? 1.5 : 1
-                        )
-                )
+            // A window on the simulated screen: a pane of glass that takes
+            // the accent while it is part of the chosen region.
+            Color.clear
+                .modifier(SnapGlass.thumb(cornerRadius: 12, tint: isSelected ? SnapTone.accent : nil,
+                                          tintOpacity: 0.55))
 
             Text(label)
                 .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
@@ -1079,12 +1102,6 @@ struct WindowSnappingControlView: View {
                 .padding(.horizontal, 4)
         }
         .scaleEffect(isSelected ? 1.0 : 0.93)
-        .shadow(
-            color: isSelected ? SnapTone.accent.opacity(0.40) : .clear,
-            radius: isSelected ? 8 : 0,
-            x: 0,
-            y: 2
-        )
         .animation(.spring(response: 0.22, dampingFraction: 0.68), value: isSelected)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1261,6 +1278,9 @@ struct WindowSnappingControlView: View {
                         }
                     )
                     .frame(width: thumbWidth, height: thumbHeight)
+                    // The AppKit card only tracks the pointer; the glass
+                    // screen and its windows are drawn here beneath it.
+                    .background(PresetGlassThumbnail(preset: preset, hoveredPaneId: hoveredPaneId))
 
                     Text(preset.name)
                         .font(.system(size: 11, weight: .medium))
@@ -1300,14 +1320,7 @@ struct WindowSnappingControlView: View {
         .animation(nil, value: isHoveringOrActive)
         .frame(maxWidth: .infinity)
         .frame(height: 28)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(SnapTone.ink(0.04))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(SnapTone.ink(0.07), lineWidth: 1)
-                )
-        )
+        .modifier(SnapGlass.track(cornerRadius: 7))
     }
 
     // MARK: - Quick Actions
@@ -1336,45 +1349,48 @@ struct WindowSnappingControlView: View {
                 )
             }
 
-            // Row 2
-            HStack(spacing: 8) {
-                // Prev Display
-                Button {
-                    callbacks.onAction(.prevDisplay)
-                } label: {
-                    HStack(spacing: 6) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "arrow.left")
-                                .font(.system(size: 10.5, weight: .semibold))
-                            Image(systemName: "display")
-                                .font(.system(size: 12, weight: .regular))
+            // Row 2, only with another display to move to.
+            if hasMultipleDisplays {
+                HStack(spacing: 8) {
+                    // Prev Display
+                    Button {
+                        callbacks.onAction(.prevDisplay)
+                    } label: {
+                        HStack(spacing: 6) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "arrow.left")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Image(systemName: "display")
+                                    .font(.system(size: 12, weight: .regular))
+                            }
+                            Text(QuickAction.prevDisplay.title)
+                                .font(.system(size: 12.5, weight: .medium))
                         }
-                        Text(QuickAction.prevDisplay.title)
-                            .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(SnapTone.ink(0.92))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .foregroundStyle(SnapTone.ink(0.92))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .buttonStyle(SnapActionHostButtonStyle())
+                    .buttonStyle(SnapActionHostButtonStyle())
 
-                // Next Display
-                Button {
-                    callbacks.onAction(.nextDisplay)
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(QuickAction.nextDisplay.title)
-                            .font(.system(size: 12.5, weight: .medium))
-                        HStack(spacing: 3) {
-                            Image(systemName: "display")
-                                .font(.system(size: 12, weight: .regular))
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10.5, weight: .semibold))
+                    // Next Display
+                    Button {
+                        callbacks.onAction(.nextDisplay)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(QuickAction.nextDisplay.title)
+                                .font(.system(size: 12.5, weight: .medium))
+                            HStack(spacing: 3) {
+                                Image(systemName: "display")
+                                    .font(.system(size: 12, weight: .regular))
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                            }
                         }
+                        .foregroundStyle(SnapTone.ink(0.92))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .foregroundStyle(SnapTone.ink(0.92))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .buttonStyle(SnapActionHostButtonStyle())
                 }
-                .buttonStyle(SnapActionHostButtonStyle())
+                .transition(.opacity)
             }
 
             // Restore Previous Size
@@ -1511,20 +1527,12 @@ struct SnapActionHostButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .frame(height: 36)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(
-                            !isEnabled
-                                ? SnapTone.ink(0.035)
-                                : configuration.isPressed
-                                ? SnapTone.ink(0.18)
-                                : (isHovered ? SnapTone.ink(0.13) : SnapTone.ink(0.075))
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(SnapTone.ink(isEnabled ? 0.07 : 0.04), lineWidth: 1)
-                )
+                .modifier(HubFloatingGlass(shape: RoundedRectangle(cornerRadius: 9, style: .continuous),
+                                           emphasis: !isEnabled ? 0 : (isHovered || configuration.isPressed ? 1 : 0.35)))
+                .opacity(isEnabled ? 1 : 0.5)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.spring(response: 0.24, dampingFraction: 0.7), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.15), value: isHovered)
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .onHover { isHovered = $0 }
         }
@@ -1590,7 +1598,7 @@ private final class PresetThumbnailView: NSView {
 
     private func setupLayer() {
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = 13
         layer?.masksToBounds = true
         layer?.borderWidth = 1
         applyPlateColors()
@@ -1602,8 +1610,9 @@ private final class PresetThumbnailView: NSView {
     }
 
     private func applyPlateColors() {
-        layer?.borderColor = ink(0.12)
-        layer?.backgroundColor = ink(0.05)
+        // The glass plate is drawn in SwiftUI beneath this view.
+        layer?.borderWidth = 0
+        layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     func configure(
@@ -1650,37 +1659,42 @@ private final class PresetThumbnailView: NSView {
     }
 
     private func frameForPane(_ pane: PresetPane) -> CGRect {
+        Self.paneFrame(pane.rect, in: bounds.size)
+    }
+
+    /// Where a pane sits on a card of `size`, measured from the top left.
+    static func paneFrame(_ rect: NormalizedRect, in size: CGSize) -> CGRect {
         let margin: CGFloat = 5
         let gap: CGFloat = 3.5
-        let innerW = bounds.width - (margin * 2)
-        let innerH = bounds.height - (margin * 2)
+        let innerW = size.width - (margin * 2)
+        let innerH = size.height - (margin * 2)
 
         let leftEdge: CGFloat
-        if pane.rect.x <= 0.001 {
+        if rect.x <= 0.001 {
             leftEdge = margin
         } else {
-            leftEdge = margin + pane.rect.x * innerW + (gap / 2.0)
+            leftEdge = margin + rect.x * innerW + (gap / 2.0)
         }
 
         let rightEdge: CGFloat
-        if pane.rect.x + pane.rect.width >= 0.999 {
+        if rect.x + rect.width >= 0.999 {
             rightEdge = margin + innerW
         } else {
-            rightEdge = margin + (pane.rect.x + pane.rect.width) * innerW - (gap / 2.0)
+            rightEdge = margin + (rect.x + rect.width) * innerW - (gap / 2.0)
         }
 
         let topEdge: CGFloat
-        if pane.rect.y <= 0.001 {
+        if rect.y <= 0.001 {
             topEdge = margin
         } else {
-            topEdge = margin + pane.rect.y * innerH + (gap / 2.0)
+            topEdge = margin + rect.y * innerH + (gap / 2.0)
         }
 
         let bottomEdge: CGFloat
-        if pane.rect.y + pane.rect.height >= 0.999 {
+        if rect.y + rect.height >= 0.999 {
             bottomEdge = margin + innerH
         } else {
-            bottomEdge = margin + (pane.rect.y + pane.rect.height) * innerH - (gap / 2.0)
+            bottomEdge = margin + (rect.y + rect.height) * innerH - (gap / 2.0)
         }
 
         return CGRect(
@@ -1708,8 +1722,11 @@ private final class PresetThumbnailView: NSView {
                 layer = existing
             } else {
                 let newLayer = CALayer()
-                newLayer.cornerRadius = 5.5
+                newLayer.cornerRadius = 9
                 newLayer.masksToBounds = true
+                // Glass panes are drawn in SwiftUI; this layer only marks
+                // where a pane is.
+                newLayer.isHidden = true
                 self.layer?.addSublayer(newLayer)
                 paneLayers[pane.id] = newLayer
                 layer = newLayer

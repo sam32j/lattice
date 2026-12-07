@@ -55,6 +55,17 @@ extension EnvironmentValues {
         get { self[NotchPresentationKey.self] }
         set { self[NotchPresentationKey.self] = newValue }
     }
+
+    /// A tool page shown in the floating Hub, whose cards are Liquid Glass
+    /// rather than the menu panel's flat fill.
+    var hubFloatingPresentation: Bool {
+        get { self[HubFloatingPresentationKey.self] }
+        set { self[HubFloatingPresentationKey.self] = newValue }
+    }
+}
+
+private struct HubFloatingPresentationKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 enum PanelSurface {
@@ -148,10 +159,15 @@ private struct PanelCardModifier: ViewModifier {
     var padded = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.notchPresentation) private var notchPresentation
+    @Environment(\.hubFloatingPresentation) private var hubFloating
 
     func body(content: Content) -> some View {
         if notchPresentation {
             content.padding(padded ? 12 : 0).modifier(NotchControlSurface(cornerRadius: 18, interactive: interactive))
+        } else if hubFloating {
+            content.padding(padded ? 12 : 0)
+                .modifier(HubFloatingGlass(shape: RoundedRectangle(cornerRadius: HubFloatingRadius.card, style: .continuous),
+                                           interactive: interactive))
         } else {
         content
             .padding(padded ? 10 : 0)
