@@ -228,8 +228,7 @@ struct PanelUninstallerView: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 28)
-        .background(Color.primary.opacity(inNotch ? 0.1 : 0.06),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .modifier(HubSearchFieldGlass(cornerRadius: 8, active: searchFocused || !query.isEmpty))
     }
 
     private var filteredApps: [InstalledApps.InstalledApp] {
