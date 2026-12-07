@@ -10,9 +10,10 @@ enum NotchMusicVisibilityTests {
     enum ReviewDefaults { static var current: UserDefaults! }
     final class NotchMusicService {
         static var shared = NotchMusicService()
-        struct Track { var appPID: Int32? = nil }
+        struct Track { var appPID: Int32? = nil; var appBundleIdentifier: String? = nil }
         struct Playback { var isPlaying: Bool; var commandContext: NotchPlaybackContext? = nil; var track = Track() }
         var playback: Playback?
+        var sources: [NotchPlaybackSource] = []
         var running = false
         func start() { running = true }
         func stop() { running = false }
@@ -36,7 +37,7 @@ enum NotchMusicVisibilityTests {
         func hideEmbedded() {}
     }
     enum NotchContentTransition { case none, dismiss }
-    struct Host { func containsHover(_ point: CGPoint) -> Bool { false } }
+    struct Host { func containsHover(_ point: CGPoint) -> Bool { false }; func holdCollapsingContent() {} }
     struct Panel {
         var acceptsKeyFocus = false
         var level = 0
@@ -120,6 +121,8 @@ enum NotchMusicVisibilityTests {
         var capsuleSurfaceSize: CGSize? { nil }
         var namedMusicWings: NotchNoticeWings?
         var watchStripWings: NotchNoticeWings?
+        var calendarStripWings: NotchNoticeWings?
+        var persistentMicMuteExtraWidth: CGFloat = 0
         var musicStripHeldSong: NotchPlaybackContext?
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}

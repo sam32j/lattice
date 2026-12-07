@@ -91,6 +91,7 @@ enum NotchCompactTests {
     }
     struct NotchControlSurface: ViewModifier {
         let cornerRadius: CGFloat
+        var selected = false
         var interactive = true
         func body(content: Content) -> some View { content }
     }

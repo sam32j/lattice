@@ -950,14 +950,31 @@ enum NotchActivityTests {
                "invalid telemetry cannot masquerade as a recharge")
         _ = battery.consume([device(30)])
         suite.expect(battery.consume([device(10)]).count == 1, "a new discharge after actual recharge can warn again")
-        for major in [UInt32(0x01), 0x02, 0x03] {
+        for major in [UInt32(0x01), 0x02, 0x03, 0x06, 0x07, 0x08, 0x09] {
             suite.expect(!NotchAccessorySupport.announcesConnection(majorClass: major),
-                         "a phone, tablet, computer or access point linking up on its own is not announced (\(major))")
+                         "continuity devices, watches, phones, computers and non-audio/pointer classes are ignored (\(major))")
         }
-        for major in [UInt32(0x00), 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x1F] {
-            suite.expect(NotchAccessorySupport.announcesConnection(majorClass: major),
-                         "accessories and devices without a declared class announce their connection (\(major))")
-        }
+        suite.expect(NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x06, name: "AirPods Pro")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x01, name: "Beats Studio Pro")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x05, minorClass: 0x20, name: "Magic Mouse")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x05, minorClass: 0x10, name: "Magic Keyboard")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x00, minorClass: 0x00, name: "AirPods Max"),
+                     "audio output devices, mice, and keyboards announce their connection")
+        suite.expect(!NotchAccessorySupport.announcesConnection(majorClass: 0x07, minorClass: 0x01, name: "Apple Watch")
+                     && !NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x06, name: "Samuel’s iPhone")
+                     && !NotchAccessorySupport.announcesConnection(majorClass: 0x00, minorClass: 0x00, name: "Unknown"),
+                     "Apple Watch, iPhone, and unknown devices are ignored")
+        suite.expect(NotchAccessorySupport.productAssetName(name: "Magic Mouse") == "magic-mouse"
+                     && NotchAccessorySupport.productAssetName(name: "Magic Keyboard") == "magic-keyboard"
+                     && !NotchAccessorySupport.rotatesProductArtwork(assetName: "magic-mouse")
+                     && !NotchAccessorySupport.rotatesProductArtwork(assetName: "magic-keyboard")
+                     && NotchAccessorySupport.rotatesProductArtwork(assetName: "airpods-pro"),
+                     "Magic Mouse and Magic Keyboard resolve to static product renders while audio wearables rotate")
+        suite.expect(NotchAccessorySupport.productTypeIdentifier(name: "AirPods Pro 2") == "com.apple.airpods-pro-gen2"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "AirPods Max") == "com.apple.airpods-max"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "Beats Studio Pro") == "com.apple.beats-studio-pro"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "Magic Mouse") == "com.apple.magic-mouse",
+                     "known audio and pointer accessories resolve to macOS CoreTypes product artwork UTTypes")
         var connections = NotchAccessoryConnectionState()
         connections.establishBaseline(["AA:01"])
         suite.expect(!connections.connected("AA:01"), "initially connected accessories do not replay connection banners")
