@@ -92,11 +92,33 @@ enum ResponsibleProcess {
             iconCache.setObject(image, forKey: key, cost: cost)
             return image
         }
-        let source = NSRunningApplication(processIdentifier: pid)?.icon
-            ?? NSWorkspace.shared.icon(for: .unixExecutable)
+        guard let source = NSRunningApplication(processIdentifier: pid)?.icon else {
+            // Every process without an app shares one generic icon, drawn
+            // once per size rather than once per process.
+            let image = genericIcon(pointSize: pointSize)
+            iconCache.setObject(image, forKey: key, cost: 0)
+            return image
+        }
         let image = ImageThumbnailer.thumbnail(for: source, pointSize: pointSize) ?? source
         iconCache.setObject(image, forKey: key, cost: cost)
         return image
+    }
+
+    private static func genericIcon(pointSize: CGFloat) -> NSImage {
+        let key = "generic@\(Int(pointSize))" as NSString
+        if let cached = iconCache.object(forKey: key) { return cached }
+        let source = NSWorkspace.shared.icon(for: .unixExecutable)
+        let image = ImageThumbnailer.thumbnail(for: source, pointSize: pointSize) ?? source
+        iconCache.setObject(image, forKey: key, cost: ImageThumbnailer.estimatedBitmapCost(pointSize: pointSize))
+        return image
+    }
+
+    /// Draws the icons a list is about to show, off the main thread, so its
+    /// first appearance does not stall drawing them row by row.
+    static func prewarmIcons(for pids: [pid_t], pointSizes: [CGFloat]) {
+        for pid in pids {
+            for size in pointSizes { _ = icon(for: pid, pointSize: size) }
+        }
     }
 
     private static func isCurrentApp(pid: pid_t) -> Bool {

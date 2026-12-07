@@ -196,10 +196,7 @@ struct KillProcessView: View {
                         .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
             case .hud:
                 field
-                    .background(Color.primary.opacity(0.06),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                    .modifier(HubSearchFieldGlass(active: searchFocused || !query.isEmpty))
             case .island:
                 field
                     .modifier(NotchControlSurface(cornerRadius: 10,
