@@ -12,6 +12,10 @@ struct NotchEqualizerBars: View {
     var barWidth: CGFloat = 2.5
     var height: CGFloat = 14
     var tint: Color = .white
+    /// Multi-color artwork palette rendered as a flowing horizontal gradient
+    /// ribbon across the waveform bars. Falls back to a harmonious ribbon
+    /// derived from `tint` when empty.
+    var palette: [Color] = []
     /// Band levels from 0 to 1 read from the player's audio. When present the
     /// bars follow them instead of the stepped synthetic motion.
     var live: [Double]? = nil
@@ -21,6 +25,7 @@ struct NotchEqualizerBars: View {
         let count = max(1, bars)
         NotchEqualizerBridge(animates: isPlaying && !reduceMotion, bars: count,
                              barWidth: barWidth, height: height, tint: NSColor(tint),
+                             palette: palette.map(NSColor.init),
                              levels: isPlaying && !reduceMotion ? live : nil)
             .frame(width: CGFloat(count) * barWidth + CGFloat(count - 1) * barWidth * 0.85,
                    height: height)
@@ -40,24 +45,27 @@ private struct NotchEqualizerBridge: NSViewRepresentable {
     let barWidth: CGFloat
     let height: CGFloat
     let tint: NSColor
+    let palette: [NSColor]
     let levels: [Double]?
 
     func makeNSView(context: Context) -> NotchEqualizerView { NotchEqualizerView() }
 
     func updateNSView(_ view: NotchEqualizerView, context: Context) {
         view.configure(animates: animates, bars: bars, barWidth: barWidth, height: height,
-                       tint: tint, levels: levels)
+                       tint: tint, palette: palette, levels: levels)
     }
 
     static func dismantleNSView(_ view: NotchEqualizerView, coordinator: ()) { view.stop() }
 }
 
 final class NotchEqualizerView: NSView {
-    private var bars: [CALayer] = []
+    private var bars: [CAGradientLayer] = []
     private var barWidth: CGFloat = 0
     private var height: CGFloat = 0
     private var animates = false
     private var levels: [Double]?
+    private var fallbackTint: NSColor = .white
+    private var ribbonStops: [(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat)] = []
     private var visibilityObservers: [NSObjectProtocol] = []
     /// Each bar's swing: its lowest and highest height, how long it takes
     /// to rise, and how far into its swing it starts.
@@ -92,25 +100,91 @@ final class NotchEqualizerView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func configure(animates: Bool, bars count: Int, barWidth: CGFloat, height: CGFloat,
-                   tint: NSColor, levels: [Double]? = nil) {
+                   tint: NSColor, palette: [NSColor] = [], levels: [Double]? = nil) {
         let count = max(1, count)
         self.animates = animates
         self.levels = levels
         self.barWidth = barWidth
         self.height = height
+        self.fallbackTint = tint
+        self.ribbonStops = Self.resolvedRibbonStops(palette: palette)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if bars.count != count {
             bars.forEach { $0.removeFromSuperlayer() }
             bars = (0..<count).map { _ in
-                let bar = CALayer()
+                let bar = CAGradientLayer()
+                bar.startPoint = CGPoint(x: 0.5, y: 0.0)
+                bar.endPoint = CGPoint(x: 0.5, y: 1.0)
                 layer?.addSublayer(bar)
                 return bar
             }
         }
-        for bar in bars { bar.backgroundColor = tint.cgColor }
+        applyBarColors()
         CATransaction.commit()
         updateBars()
+    }
+
+    private static func resolvedRibbonStops(palette: [NSColor]) -> [(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat)] {
+        guard !palette.isEmpty else { return [] }
+        let colors: [NSColor] = palette.count >= 2
+            ? Array(palette.prefix(4))
+            : harmoniousRibbon(from: palette[0])
+        return colors.compactMap { color in
+            guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
+            return (rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
+        }
+    }
+
+    private static func harmoniousRibbon(from color: NSColor) -> [NSColor] {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return [color, color] }
+        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, alpha: CGFloat = 0
+        rgb.getHue(&hue, saturation: &sat, brightness: &bri, alpha: &alpha)
+        guard sat >= 0.08 else {
+            return [rgb, rgb.withAlphaComponent(0.76), rgb]
+        }
+        let warmHue = (hue - 0.07 + 1).truncatingRemainder(dividingBy: 1)
+        let coolHue = (hue + 0.08).truncatingRemainder(dividingBy: 1)
+        let warm = NSColor(hue: warmHue, saturation: min(1, sat * 0.95), brightness: min(1, bri * 1.12), alpha: alpha)
+        let cool = NSColor(hue: coolHue, saturation: min(1, sat * 1.05), brightness: min(1, max(0.72, bri * 0.96)), alpha: alpha)
+        return [warm, rgb, cool]
+    }
+
+    /// Samples a static left-to-right linear gradient across `ribbonStops`
+    /// (`position` in `0...1`) so each bar holds a fixed color from the artwork palette.
+    private func sampleGradient(at position: Double) -> CGColor {
+        let count = ribbonStops.count
+        guard count >= 2 else { return fallbackTint.cgColor }
+        let clamped = min(1, max(0, position))
+        let scaled = clamped * Double(count - 1)
+        let idx0 = min(count - 2, Int(scaled))
+        let idx1 = idx0 + 1
+        let frac = CGFloat(scaled - Double(idx0))
+        let c0 = ribbonStops[idx0]
+        let c1 = ribbonStops[idx1]
+        return NSColor(
+            srgbRed: c0.r + (c1.r - c0.r) * frac,
+            green: c0.g + (c1.g - c0.g) * frac,
+            blue: c0.b + (c1.b - c0.b) * frac,
+            alpha: c0.a + (c1.a - c0.a) * frac
+        ).cgColor
+    }
+
+    private func applyBarColors() {
+        guard ribbonStops.count >= 2 else {
+            let solid = fallbackTint.cgColor
+            for bar in bars {
+                bar.colors = nil
+                bar.backgroundColor = solid
+            }
+            return
+        }
+        let denom = Double(max(1, bars.count - 1))
+        for (index, bar) in bars.enumerated() {
+            let color = sampleGradient(at: bars.count > 1 ? Double(index) / denom : 0)
+            bar.colors = nil
+            bar.backgroundColor = color
+        }
     }
 
     func stop() {
