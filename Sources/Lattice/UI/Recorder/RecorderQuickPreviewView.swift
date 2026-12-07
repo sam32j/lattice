@@ -102,6 +102,7 @@ struct RecorderQuickPreviewView: View {
             else { floatingPreview }
         }
         .onHover(perform: onHoverChanged)
+        .onAppear { RecorderTakeStore.prewarmDragRender(for: url) }
         .contextMenu {
             contextMenuItems
             if !embedded && UserDefaults.standard.bool(forKey: DefaultsKey.recorderSharingEnabled) {
