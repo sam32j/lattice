@@ -4,7 +4,7 @@
 import Foundation
 
 /// The island's Calendar page: the day's agenda under the week strip.
-struct NotchCalendarPageStrings {
+struct NotchCalendarPageStrings: Equatable {
     /// The tag over the event under way.
     let now: String
     /// Joins an event's video call from its card.

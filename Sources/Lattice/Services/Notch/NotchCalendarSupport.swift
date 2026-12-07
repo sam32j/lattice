@@ -3,6 +3,7 @@
 
 import Foundation
 import EventKit
+import AppKit
 
 struct NotchCalendarColor: Equatable, Sendable {
     let red: Double
@@ -53,6 +54,114 @@ struct NotchCalendarChoice: Equatable, Identifiable, Sendable {
     let sourceID: String
     let source: String
     var color: NotchCalendarColor = .fallback
+}
+
+/// Pre-indexed view of ordered calendar events for O(1) per-day agenda and dot
+/// lookups and O(1) SwiftUI view diffing during pager animations.
+struct NotchCalendarEventIndex: Equatable, Sendable {
+    let revision: UInt64
+    let events: [NotchCalendarEvent]
+    private let eventsByDay: [Date: [NotchCalendarEvent]]
+    private let dotsByDay: [Date: [NotchCalendarColor]]
+    private let indexedIntervals: [DateInterval]
+    private let calendar: Calendar
+
+    static let empty = NotchCalendarEventIndex(revision: 0, orderedEvents: [], intervals: [])
+
+    init(revision: UInt64, orderedEvents: [NotchCalendarEvent],
+         intervals: [DateInterval] = [], calendar: Calendar = .current) {
+        self.revision = revision
+        self.events = orderedEvents
+        self.indexedIntervals = intervals
+        self.calendar = calendar
+
+        var byDay: [Date: [NotchCalendarEvent]] = [:]
+        var seenPerDay: [Date: Set<String>] = intervals.count > 1 ? [:] : [:]
+        let deduplicateDays = intervals.count > 1
+
+        func indexEvent(_ event: NotchCalendarEvent, start: Date, end: Date) {
+            var day = calendar.startOfDay(for: start)
+            while day < end {
+                if deduplicateDays {
+                    if seenPerDay[day, default: []].insert(event.id).inserted {
+                        byDay[day, default: []].append(event)
+                    }
+                } else {
+                    byDay[day, default: []].append(event)
+                }
+                guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day), nextDay > day else { break }
+                day = nextDay
+            }
+        }
+
+        for event in orderedEvents {
+            if intervals.isEmpty {
+                indexEvent(event, start: event.start, end: event.end)
+            } else {
+                for interval in intervals where event.start < interval.end && event.end > interval.start {
+                    indexEvent(event, start: max(event.start, interval.start), end: min(event.end, interval.end))
+                }
+            }
+        }
+
+        var sortedByDay: [Date: [NotchCalendarEvent]] = [:]
+        sortedByDay.reserveCapacity(byDay.count)
+        var dots: [Date: [NotchCalendarColor]] = [:]
+        dots.reserveCapacity(byDay.count)
+        for (day, dayEvents) in byDay {
+            let sorted = dayEvents.sorted {
+                if $0.allDay != $1.allDay { return $0.allDay }
+                if $0.start != $1.start { return $0.start < $1.start }
+                return $0.id < $1.id
+            }
+            sortedByDay[day] = sorted
+            var colors: [NotchCalendarColor] = []
+            for event in sorted {
+                if !colors.contains(event.color) {
+                    colors.append(event.color)
+                    if colors.count == 3 { break }
+                }
+            }
+            dots[day] = colors
+        }
+        self.eventsByDay = sortedByDay
+        self.dotsByDay = dots
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        if lhs.revision != 0 || rhs.revision != 0 {
+            return lhs.revision == rhs.revision && lhs.calendar == rhs.calendar
+        }
+        return lhs.calendar == rhs.calendar && lhs.events == rhs.events
+    }
+
+    func events(on day: Date) -> [NotchCalendarEvent] {
+        let start = calendar.startOfDay(for: day)
+        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.contains(start) }) {
+            return NotchCalendarSupport.events(events, on: day, calendar: calendar)
+        }
+        return eventsByDay[start] ?? []
+    }
+
+    func dots(on day: Date) -> [NotchCalendarColor] {
+        let start = calendar.startOfDay(for: day)
+        if !indexedIntervals.isEmpty && !indexedIntervals.contains(where: { $0.contains(start) }) {
+            let dayEvents = NotchCalendarSupport.events(events, on: day, calendar: calendar)
+            var colors: [NotchCalendarColor] = []
+            for event in dayEvents {
+                if !colors.contains(event.color) {
+                    colors.append(event.color)
+                    if colors.count == 3 { break }
+                }
+            }
+            return colors
+        }
+        return dotsByDay[start] ?? []
+    }
+
+    func nextEvent(after now: Date) -> NotchCalendarEvent? {
+        events.first { !$0.allDay && $0.end > now }
+    }
 }
 
 enum NotchCalendarSupport {
@@ -143,6 +252,10 @@ enum NotchCalendarSupport {
 
     static func showsTimeLeft(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchCalendarTimeLeft)
+    }
+
+    static func hidesSeconds(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: DefaultsKey.notchCalendarHideSeconds)
     }
 
     /// The number beside a row of the month grid. Rows start on the calendar's
@@ -317,6 +430,30 @@ enum NotchCalendarSupport {
     static let stripDotWidth: CGFloat = 6
     static let stripTitleSpacing: CGFloat = 5
     static let stripClockSpacing: CGFloat = 4
+    /// The left wing stacks the title over its time in two short lines.
+    static let stripStackedTitleSize: CGFloat = 10.5
+    static let stripStackedTimeSize: CGFloat = 9
+
+    /// The bare start or end time under the title on the left wing.
+    static func stackedTimeText(_ countdown: NotchCalendarCountdown, locale: Locale) -> String {
+        countdown.target.formatted(.dateTime.hour().minute().locale(locale))
+    }
+
+    /// Alone beside a camera, the right wing holds only the time left, so it
+    /// is as wide as the clock it shows ("46m" or "46:01"), measured by the
+    /// reading's shape so counting down within one shape never resizes it.
+    static func clockWing(in geometry: NotchGeometry, reading: String) -> CGFloat {
+        let wing = geometry.compactActivityWingWidth
+        let clock = (NotchAgentSupport.readingShape(reading) as NSString).size(withAttributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        ]).width.rounded(.up)
+        return min(wing, geometry.compactActivityEdgeInset(boxHeight: 9, radius: 0) + clock + 2)
+    }
+
+    /// The clock the strip shows now, which the right wing is sized to.
+    static func currentReading(_ countdown: NotchCalendarCountdown, now: Date = Date()) -> String {
+        countdownText(until: countdown.target, now: now, hideSeconds: hidesSeconds())
+    }
 
     /// Reserve one clock shape for the selected lead, including restored
     /// values, so counting through 100 minutes does not resize the island.
@@ -333,13 +470,28 @@ enum NotchCalendarSupport {
             + countdown.target.formatted(.dateTime.hour().minute().locale(locale))
     }
 
-    static func countdownText(until start: Date, now: Date) -> String {
+    static func countdownText(until start: Date, now: Date, hideSeconds: Bool = false) -> String {
         let seconds = max(0, Int(ceil(start.timeIntervalSince(now))))
+        if hideSeconds {
+            let minutes = seconds == 0 ? 0 : max(1, Int(ceil(Double(seconds) / 60)))
+            if minutes >= 60 {
+                let hours = minutes / 60
+                let rem = minutes % 60
+                return rem == 0 ? "\(hours)h" : "\(hours)h \(rem)m"
+            }
+            return "\(minutes)m"
+        }
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
-    static func countdownAccessibilityText(until start: Date, now: Date, locale: Locale) -> String {
+    static func countdownAccessibilityText(until start: Date, now: Date, locale: Locale, hideSeconds: Bool = false) -> String {
         let seconds = max(0, ceil(start.timeIntervalSince(now)))
+        if hideSeconds {
+            let minutes = seconds == 0 ? 0 : max(1, Int(ceil(seconds / 60)))
+            return Duration.seconds(Double(minutes * 60)).formatted(.units(
+                allowed: [.hours, .minutes], width: .wide,
+                fractionalPart: .hide(rounded: .down)).locale(locale))
+        }
         return Duration.seconds(seconds).formatted(.units(
             allowed: [.minutes, .seconds], width: .wide,
             fractionalPart: .hide(rounded: .down)).locale(locale))
@@ -384,6 +536,7 @@ enum NotchCalendarSupport {
         if let url, isMeetingURL(url) { return url }
         for text in [location, notes ?? ""] where !text.isEmpty {
             let scanned = String(text.prefix(meetingScanLimit))
+            guard scanned.range(of: "https://", options: .caseInsensitive) != nil else { continue }
             let range = NSRange(scanned.startIndex..., in: scanned)
             let found = linkDetector?.matches(in: scanned, range: range).lazy
                 .compactMap(\.url).first(where: isMeetingURL)
