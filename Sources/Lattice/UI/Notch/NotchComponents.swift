@@ -46,11 +46,12 @@ struct NotchLiveEqualizerBars: View {
     var barWidth: CGFloat = 2.5
     var height: CGFloat = 14
     var tint: Color = .white
+    var palette: [Color] = []
     @ObservedObject private var audio = NotchAudioLevelService.shared
 
     var body: some View {
         NotchEqualizerBars(isPlaying: isPlaying, bars: bars, barWidth: barWidth, height: height, tint: tint,
-                           live: audio.levels)
+                           palette: palette, live: audio.levels)
     }
 }
 
@@ -211,7 +212,7 @@ struct NotchEmptyView<Actions: View>: View {
             .font(.system(size: 26, weight: .light))
             .foregroundStyle(.white.opacity(0.65))
             .frame(width: 56, height: 56)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
             .accessibilityHidden(true)
     }
 
@@ -275,9 +276,9 @@ struct NotchArtwork: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.19, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: NotchLayout.innerRadius(size: size), style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: size * 0.19, style: .continuous)
+            RoundedRectangle(cornerRadius: NotchLayout.innerRadius(size: size), style: .continuous)
                 .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
         }
         .accessibilityHidden(true)
@@ -813,14 +814,18 @@ struct NotchSurfaceBackground: View {
         .accessibilityHidden(true)
     }
 
-    /// The dimming over the glass, from the top of the island to its lip. Near
-    /// a black strip the lip closes up, so the last frames of a collapse
-    /// already match the resting island.
+    /// The dimming over the glass, from the top of the island to its lip.
+    /// The upper notch housing stays pitch black so it blends seamlessly with
+    /// the camera cutout, while the lower glass clears progressively toward the
+    /// bottom lip so behind-window light and Liquid Glass refraction shine through.
     static func shade(openness: Double, contrast: ColorSchemeContrast) -> [Gradient.Stop] {
-        (0...64).map { index in
+        let maxClearing = contrast == .increased ? 0.25 : 0.92
+        let pitchTop = 0.22
+        return (0...64).map { index in
             let t = Double(index) / 64
+            let u = max(0, (t - pitchTop) / (1 - pitchTop))
             return Gradient.Stop(
-                color: .black.opacity(1 - openness * (contrast == .increased ? 0.10 : 0.45) * pow(t, 2.5)),
+                color: .black.opacity(1 - openness * maxClearing * pow(u, 2.2)),
                 location: t)
         }
     }
@@ -908,50 +913,124 @@ private final class NotchTranslucentView: NSVisualEffectView {
     }
 }
 
-/// Controls on the glass shell use quiet translucent fills, leaving the
-/// refraction to the island rather than stacking separate glass lenses.
+/// Inner Dynamic Island tiles, tool containers and controls: Liquid Glass
+/// with a dark tint.
 struct NotchControlSurface: ViewModifier {
     let cornerRadius: CGFloat
     var selected = false
     var interactive = true
-    private let glass = LiquidGlassSupport.isSupported
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.notchGlassSurface) private var glassSurface
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
-            if glassSurface {
-                content
-                    .background(Color.primary.opacity(selected ? 0.11 : 0.045), in: shape)
-                    .overlay {
-                        shape.strokeBorder(Color.primary.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
-                            .allowsHitTesting(false)
-                    }
+            if reduceTransparency {
+                content.background(Color(white: selected ? 0.20 : 0.15), in: shape)
             } else {
-#if compiler(>=6.2)
-                if #available(macOS 26, *), glass, !reduceTransparency {
-                    content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
-                        .glassEffect(.regular.interactive(interactive), in: shape)
-                } else {
-                    content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
-                        .overlay {
-                            shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
-                                               lineWidth: 0.5)
-                                .allowsHitTesting(false)
-                        }
-                }
-#else
-                content.background(Color.primary.opacity(selected ? 0.12 : 0.065), in: shape)
-                    .overlay {
-                        shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.24 : (selected ? 0.16 : 0.065)),
-                                           lineWidth: 0.5)
-                            .allowsHitTesting(false)
-                    }
-#endif
+                content.modifier(NotchTintedGlass(shape: shape, emphasis: selected ? 1 : 0, interactive: interactive))
             }
         }
+        .overlay {
+            if contrast == .increased {
+                shape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// Liquid Glass tinted dark (or with `tint` for active controls). Before
+/// macOS 26 it falls back to a translucent tinted fill.
+struct NotchTintedGlass<S: Shape>: ViewModifier {
+    let shape: S
+    var emphasis: Double = 0
+    var tint: Color? = nil
+    var tintOpacity: Double = 0
+    var interactive = true
+
+    private var glassTint: Color {
+        if let tint, tintOpacity > 0 { return tint.opacity(tintOpacity) }
+        return Color.black.opacity(0.32 - 0.12 * emphasis)
+    }
+
+    func body(content: Content) -> some View {
+#if compiler(>=6.2)
+        if #available(macOS 26, *), LiquidGlassSupport.isSupported {
+            content.glassEffect(.regular.tint(glassTint).interactive(interactive), in: shape)
+        } else {
+            fallback(content)
+        }
+#else
+        fallback(content)
+#endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content.background {
+            ZStack {
+                shape.fill(Color.white.opacity(0.06 + 0.05 * emphasis))
+                shape.fill(glassTint)
+            }
+        }
+    }
+}
+
+/// A hub tile's glass: the island's dark tinted glass inside the Dynamic
+/// Island, neutral Liquid Glass in the floating hub.
+struct NotchHubTileSurface: ViewModifier {
+    let enabled: Bool
+    let cornerRadius: CGFloat
+    var selected = false
+    var interactive = true
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.modifier(NotchControlSurface(cornerRadius: cornerRadius, selected: selected, interactive: interactive))
+        } else {
+            content.modifier(HubFloatingGlass(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                                              emphasis: selected ? 1 : 0, interactive: interactive))
+        }
+    }
+}
+
+/// Liquid Glass for tiles and modules in the floating hub. Neutral by
+/// default, so it reads in light and dark appearance; `tint` colours it.
+struct HubFloatingGlass<S: Shape>: ViewModifier {
+    let shape: S
+    var emphasis: Double = 0
+    var tint: Color? = nil
+    var tintOpacity: Double = 0
+    var interactive = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background((tint.map { $0.opacity(max(tintOpacity, 0.5)) }
+                                ?? Color.primary.opacity(0.06 + 0.06 * emphasis)), in: shape)
+        } else {
+            // One glass whose tint changes, so turning a tint on or off
+            // animates instead of swapping one glass for another.
+            let tinted = tint != nil && tintOpacity > 0
+            content.modifier(NotchTintedGlass(shape: shape, tint: tinted ? tint! : Color.primary,
+                                              tintOpacity: tinted ? tintOpacity : 0.03 + 0.07 * emphasis,
+                                              interactive: interactive))
+        }
+    }
+}
+
+/// A search field in the floating Hub: Liquid Glass that lifts while the
+/// field is focused or holds a query.
+struct HubSearchFieldGlass: ViewModifier {
+    var cornerRadius: CGFloat = 10
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(HubFloatingGlass(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                                       emphasis: active ? 1 : 0.35, interactive: false))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: active)
     }
 }
 
