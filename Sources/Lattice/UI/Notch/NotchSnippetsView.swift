@@ -155,9 +155,9 @@ struct NotchSnippetsView: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .modifier(NotchControlSurface(cornerRadius: 10, selected: isHighlighted))
+            .modifier(NotchControlSurface(cornerRadius: 14, selected: isHighlighted))
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(.white.opacity(isHighlighted ? 0.3 : 0), lineWidth: 1)
             }
         }
@@ -195,9 +195,9 @@ struct NotchSnippetsView: View {
             }
         }
         .padding(.horizontal, 12).frame(height: NotchLayout.clipboardSearchHeight)
-        .modifier(NotchControlSurface(cornerRadius: 14))
+        .modifier(NotchControlSurface(cornerRadius: 18))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(.white.opacity(searching ? 0.34 : 0), lineWidth: 1)
                 .allowsHitTesting(false)
         }
