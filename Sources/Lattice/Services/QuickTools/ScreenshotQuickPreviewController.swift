@@ -47,6 +47,8 @@ final class ScreenshotQuickPreviewController {
     private var deletingCapture = false
     private var keyboardDeletePending = false
     private var previewDragInProgress = false
+    private var prewrittenDragURL: URL?
+    private var didDragFromPreview = false
     private var systemSharing = false
     private var contextMenuOpen = false
     private var quickLookOpen = false
@@ -115,6 +117,23 @@ final class ScreenshotQuickPreviewController {
            }) { return }
         let wantsNotch = inNotch && NotchSupport.routesCapturePreviews()
             && NotchService.shared.acceptsCapturePresentation
+        if prewrittenDragURL == nil {
+            let image = capture.image
+            let scale = capture.scale
+            let strings = self.strings
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                guard let url = ScreenshotService.temporaryExportFile(image: image, scale: scale, strings: strings) else {
+                    return
+                }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !self.closed else {
+                        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+                        return
+                    }
+                    self.prewrittenDragURL = url
+                }
+            }
+        }
         let takesFocus = UserDefaults.standard.bool(forKey: DefaultsKey.screenshotPreviewTakesFocus)
         let content = ScreenshotQuickPreviewView(
             image: Self.thumbnail(for: capture.image),
@@ -123,18 +142,22 @@ final class ScreenshotQuickPreviewController {
             perform: { [weak self] action in self?.perform(action) },
             dragItem: { [weak self] in
                 guard let self else { return NSItemProvider() }
+                self.didDragFromPreview = true
                 return ScreenshotService.previewDragItemProvider(image: self.capture.image,
                                                                  scale: self.capture.scale,
-                                                                 strings: self.strings)
+                                                                 strings: self.strings,
+                                                                 prewrittenURL: self.prewrittenDragURL)
             },
             nativeDragFile: { [weak self] in
                 guard let self else { return nil }
-                // Lattice already uses this background file-promise writer for
-                // pinned captures. It exports original pixels, not the thumbnail.
+                self.didDragFromPreview = true
+                // Lattice already uses this file-promise + eager file-URL writer
+                // for captures. It exports original pixels, not the thumbnail.
                 return ScreenshotPinFilePromise.make(
                     image: self.capture.image, scale: self.capture.scale,
                     fileName: ScreenshotSupport.fileName(prefix: self.strings.fileNamePrefix,
-                                                         date: Date()))
+                                                         date: Date()),
+                    prewrittenURL: self.prewrittenDragURL)
             },
             dragActivityChanged: { [weak self] active in
                 guard let self else { return }
@@ -300,6 +323,13 @@ final class ScreenshotQuickPreviewController {
     func close() {
         guard !closed else { return }
         closed = true
+        if !didDragFromPreview, let url = prewrittenDragURL {
+            prewrittenDragURL = nil
+            let folder = url.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
         focusLoss = nil
         NotchService.shared.cancelDeferredCapturePresentation(id: presentationID)
         dismissWork?.cancel()
