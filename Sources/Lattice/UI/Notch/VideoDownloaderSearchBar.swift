@@ -115,7 +115,7 @@ struct VideoDownloaderSearchBar: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 36)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .modifier(VideoDownloaderGlass(lifted: !downloader.link.isEmpty))
             .disabled(!downloader.isSearchInputEnabled)
             .opacity(downloader.isSearchInputEnabled ? 1 : 0.5)
 
@@ -133,10 +133,7 @@ struct VideoDownloaderSearchBar: View {
                     .padding(.horizontal, 14)
                     .frame(minWidth: 84)
                     .frame(height: 36)
-                    .background(
-                        actionState.isEnabled ? Color.white.opacity(0.12) : Color.white.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    )
+                    .modifier(VideoDownloaderGlass(lifted: actionState.isEnabled, interactive: true))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(actionState == .searchClipboard ? "video-downloader.paste" : (actionState == .clear ? "video-downloader.clear" : "video-downloader.search"))
@@ -172,5 +169,27 @@ struct VideoDownloaderSearchBar: View {
             guard !downloader.link.isEmpty else { return }
         }
         downloader.fetchInfo()
+    }
+}
+
+/// The search bar's Liquid Glass: tinted lighter while it holds a link or
+/// its action is ready, a translucent fill where glass is unavailable.
+private struct VideoDownloaderGlass: ViewModifier {
+    let lifted: Bool
+    var interactive = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let tint = Color.white.opacity(lifted ? 0.1 : 0.04)
+#if compiler(>=6.2)
+        if #available(macOS 26, *), !reduceTransparency {
+            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+        } else {
+            content.background(Color.white.opacity(lifted ? 0.12 : 0.07), in: shape)
+        }
+#else
+        content.background(Color.white.opacity(lifted ? 0.12 : 0.07), in: shape)
+#endif
     }
 }
