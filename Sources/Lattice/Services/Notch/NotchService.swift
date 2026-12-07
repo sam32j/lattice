@@ -1163,7 +1163,7 @@ final class NotchService: ObservableObject {
         if Self.inheritsHubSize(selected) {
             var inherited = hubRootSize(in: expandedGeometry)
             if selected == .notifications {
-                let floor = expandedGeometry.pageChromeHeight + 180
+                let floor = expandedGeometry.safeContentTop + NotchLayout.bottomInset + 180
                 inherited.height = max(inherited.height, floor)
             }
             return inherited
