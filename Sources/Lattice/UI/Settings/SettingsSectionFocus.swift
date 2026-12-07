@@ -34,9 +34,9 @@ private struct SettingsSectionAnchorModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .id(target)
-            .anchorPreference(key: SettingsSectionBoundsKey.self, value: .bounds) { bounds in
-                [target: [SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
-                                                padding: padding)]]
+            .transformAnchorPreference(key: SettingsSectionBoundsKey.self, value: .bounds) { value, bounds in
+                value[target, default: []].append(SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
+                                                                        padding: padding))
             }
     }
 }

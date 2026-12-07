@@ -25,6 +25,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case keepAwake
     case keepAwakeAutomation
     case keepAwakeWhileAwake
+    case keepAwakeLiveActivity
     case keepAwakeLidBattery
     case brightness
     case extraBrightness
@@ -129,7 +130,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         // Input and Output are the two segments of one Audio page.
         case .mixer, .soundOutputSwitcher, .audioOutputPriority, .audioPriority, .micMute:
             return .audio
-        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery,
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLiveActivity, .keepAwakeLidBattery,
              .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
             return .energy
         case .scrollDirection, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
@@ -176,7 +177,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
 
     var isKeepAwakeSection: Bool {
         switch self {
-        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLidBattery:
+        case .keepAwake, .keepAwakeAutomation, .keepAwakeWhileAwake, .keepAwakeLiveActivity, .keepAwakeLidBattery:
             return true
         default:
             return false

@@ -86,7 +86,7 @@ struct SettingsView: View {
             feature = nil
         }
         navigationFromSidebar = true
-        router.request(item.destination, sidebarFeature: feature)
+        router.request(item.destination, sidebarFeature: feature, highlight: selectedID != .feature(.brightness))
     }
 
     var body: some View {

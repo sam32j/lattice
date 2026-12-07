@@ -129,7 +129,7 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.notchFiles(language).downloadsTitle, destination: FeatureSettingsDestination(.notchWidget(.downloads)), feature: .notchDownloads, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchMascot(language).title, destination: FeatureSettingsDestination(.notchMascot), feature: .notchMascot, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchOpening(language).opening, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchBehavior), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["hover", "click to open", "silhouette", "capsule", "camera fit"]),
-                SettingsSearchEntry(title: FeatureStrings.notchEditor(language).content, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchContent), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["widgets", "modules", "music", "calendar", "clipboard", "files"]),
+                SettingsSearchEntry(title: FeatureStrings.notchEditor(language).content, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchContent), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["widgets", "modules", "music", "calendar", "timer", "downloads", "live activity"]),
             ]
         case .radialMenu:
             return [

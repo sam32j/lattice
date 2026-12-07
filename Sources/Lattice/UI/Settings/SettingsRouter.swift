@@ -85,7 +85,7 @@ final class SettingsRouter: ObservableObject {
     /// history entry, for a fallback when the visited tool went away.
     func request(_ destination: FeatureSettingsDestination, targetFeature: AppFeature? = nil,
                  sidebarFeature: AppFeature? = nil, replacingVisit: Bool = false,
-                 highlightTitle: String? = nil) {
+                 highlightTitle: String? = nil, highlight: Bool = true) {
         if destination.page == .features {
             request(targetFeature?.settingsDestination ?? FeatureSettingsDestination(.general),
                     sidebarFeature: targetFeature, replacingVisit: replacingVisit)
@@ -122,8 +122,9 @@ final class SettingsRouter: ObservableObject {
         } else {
             history[historyIndex] = entry
         }
-        pendingDestinationRequest = SettingsDestinationRequest(id: requestID,
-                                                               destination: destination)
+        pendingDestinationRequest = highlight
+            ? SettingsDestinationRequest(id: requestID, destination: destination)
+            : nil
         pendingHighlightTitle = highlightTitle
         pendingFeatureTarget = targetFeature.map {
             SettingsFeatureTargetRequest(id: requestID, feature: $0)
