@@ -23,6 +23,12 @@ struct NotchNotice: Equatable {
     /// A banner that replaces one still on screen keeps at least its wings,
     /// so a burst of messages does not resize the island with each one.
     var minimumWings = NotchNoticeWings.zero
+    /// Actual battery percentage (0–100) for `.battery` and `.accessory` notices.
+    var batteryPercent: Int? = nil
+    /// Whether the Mac battery is plugged in / charging for `.battery` notices.
+    var batteryCharging: Bool = false
+    /// macOS CoreTypes UTType identifier for rendered `.accessory` product artwork.
+    var productTypeID: String? = nil
 
     enum ClickTarget: Hashable {
         case event(NotchEvent, title: String, detail: String?)
@@ -63,11 +69,31 @@ struct NotchNotice: Equatable {
             return NotchNoticeWings(leading: wing, trailing: wing)
         }
         // Long accessory names still use bounded truncation.
-        let maximum: CGFloat = event == .accessory && level == nil ? 160 : 240
+        let maximum: CGFloat = event == .accessory && level == nil ? 184 : 240
         func fitted(_ content: CGFloat) -> CGFloat { min(maximum, max(Self.minimumWing, ceil(content) + 16 + cameraGap)) }
+        if event == .accessory, level == nil {
+            let leadingWidth = fitted(leading > 0 ? leading + 20 + 7 : 22)
+            let trailingWidth = fitted(20)
+            return NotchNoticeWings(leading: leadingWidth, trailing: trailingWidth)
+        }
+        if event == .battery, level == nil, title.isEmpty {
+            let batteryFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+            let detailWidth = (detail as NSString).size(withAttributes: [.font: batteryFont]).width
+            let maxPercentWidth = ("100%" as NSString).size(withAttributes: [.font: batteryFont]).width
+            let leadingWidth = fitted(26)
+            let trailingWidth = fitted(max(detailWidth, maxPercentWidth) + 6)
+            return NotchNoticeWings(leading: leadingWidth, trailing: trailingWidth)
+        }
         // An empty title leaves the mark alone, without the space after it.
         let mark = fitted(leading > 0 ? leading + 18 + 8 : 18)
         guard level == nil else { return NotchNoticeWings(leading: mark, trailing: mark) }
+        if event == .capsLock {
+            // The dot alone on the left; "On" and "Off" share one width on
+            // the right, so toggling never resizes the island.
+            let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+            let widest = max(measured(hub.on), measured(hub.off), measured(detail))
+            return NotchNoticeWings(leading: fitted(Self.capsLockDot), trailing: fitted(widest))
+        }
         if event == .microphone {
             // Keep fixed wings accommodating both "Unmuted" and "Muted" so the
             // island width, placement, and icon do not shift when toggling.
@@ -83,6 +109,9 @@ struct NotchNotice: Equatable {
 
     /// The wider side, for what still takes one width for both.
     var preferredWingWidth: CGFloat { preferredWings.widest }
+
+    /// The Caps Lock notice's dot, alone on its left wing.
+    static let capsLockDot: CGFloat = 8
 
     /// The narrowest side a text notice keeps: its curved end and some air.
     static let minimumWing: CGFloat = 36
@@ -357,6 +386,13 @@ final class NotchService: ObservableObject {
         if NotchSupport.usesHapticFeedback() { NotchMusicSwipeHaptics.shared.tap() }
     }, commit: { NotchMusicService.shared.skipFromGesture(forward: $0) })
     private var gesture = NotchGestureSupport()
+    /// A trackpad pull is being drawn on the island.
+    private var pulling = false
+    /// The fingers left the trackpad during this scroll sequence.
+    private var pullLifted = false
+    /// Fingers just set down, before their pull has drawn anything.
+    private var pullTouchFresh = false
+    private var pullLiftWork: DispatchWorkItem?
     private var captureTrackpadGesture = NotchCaptureTrackpadGesture()
     private var volumeBaseline: Double?
     private var muteBaseline: Bool?
@@ -378,6 +414,7 @@ final class NotchService: ObservableObject {
     /// The source the layout notice last read, so a repeated announcement of
     /// the same source, and the one the system posts at launch, say nothing.
     private var inputSourceID: String?
+    private var capsLockOn = false
     /// The accepted Command Bar selection awaiting its source-change reading.
     private var ownInputSourceID: String?
     private var menuSpaceTimer: Timer?
@@ -618,10 +655,21 @@ final class NotchService: ObservableObject {
     }
 
     var hasMusicActivity: Bool {
-        let playback = NotchMusicService.shared.playback
+        let music = NotchMusicService.shared
+        let playback = music.playback
         // A song paused from the strip's button counts as playing while the pointer stays.
         let held = playback.map { musicStripHolds(context: $0.commandContext, player: $0.track.appPID) } ?? false
-        return NotchSupport.showsMusicActivity(isPlaying: held || playback?.isPlaying == true)
+        let pausedMusicApp: Bool
+        if let playback, !playback.isPlaying {
+            let source = music.sources.first { $0.pid == playback.track.appPID }
+            pausedMusicApp = source?.isMusicApp
+                ?? NotchPlaybackSource.isMusicApplication(bundleIdentifier: playback.track.appBundleIdentifier,
+                                                          parentBundleIdentifier: nil, category: nil)
+        } else {
+            pausedMusicApp = false
+        }
+        return NotchSupport.showsMusicActivity(isPlaying: held || playback?.isPlaying == true,
+                                               hasPausedMusicApp: pausedMusicApp)
     }
 
     var hasAgentActivity: Bool {
@@ -1015,8 +1063,8 @@ final class NotchService: ObservableObject {
     }
 
     /// The wider of the two sides, measured with the strip's fonts and its
-    /// clearance from the curve: alone, the event's title or its clock and
-    /// the time beside it; paired, the event's dot and clock or the mark of
+    /// clearance from the curve: alone, the event's title stacked over its
+    /// time or its clock; paired, the event's dot and clock or the mark of
     /// what shares the island, with air beside the camera.
     private func calendarStripWing(for companion: NotchCompactActivity?, in geometry: NotchGeometry) -> CGFloat {
         guard let countdown = NotchCalendarService.shared.countdown else {
@@ -1037,14 +1085,16 @@ final class NotchService: ObservableObject {
         let language = L10n.shared.language
         let trimmed = countdown.event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = trimmed.isEmpty ? FeatureStrings.notchCalendar(language).untitled : trimmed
-        let titleSide = NotchCalendarSupport.stripDotWidth + NotchCalendarSupport.stripTitleSpacing
-            + width(title, .systemFont(ofSize: 11, weight: .semibold))
+        // The title, led by the dot, stacks over its bare start or end time.
+        let titleSide = max(NotchCalendarSupport.stripDotWidth + NotchCalendarSupport.stripTitleSpacing
+                                + width(title, .systemFont(ofSize: NotchCalendarSupport.stripStackedTitleSize,
+                                                           weight: .semibold)),
+                            width(NotchCalendarSupport.stackedTimeText(countdown, locale: language.formattingLocale()),
+                                  .monospacedDigitSystemFont(ofSize: NotchCalendarSupport.stripStackedTimeSize,
+                                                             weight: .medium)))
         // The widest clock the selected lead can show, so the island keeps its size
-        // while the minutes count down.
+        // while the minutes count down; it is alone on the right wing.
         let clockSide = width(calendarClockShape, .monospacedDigitSystemFont(ofSize: 13, weight: .medium))
-            + NotchCalendarSupport.stripClockSpacing
-            + width(NotchCalendarSupport.timeText(countdown, locale: language.formattingLocale()),
-                    .monospacedDigitSystemFont(ofSize: 11, weight: .medium))
         return inset + max(titleSide, clockSide)
     }
 
@@ -1228,6 +1278,9 @@ final class NotchService: ObservableObject {
         return result
     }
 
+    /// Full screen began (true) or ended (false) since the island last drew.
+    private var pendingFullscreenTransition: Bool?
+
     /// The lyrics and queue toggles the player hands its row while a song
     /// plays, read as the page reads them.
     private var playerToggleCount: Int {
@@ -1340,6 +1393,47 @@ final class NotchService: ObservableObject {
         (expanded && !showingCommandBar) || peeking || dragPlaceholder || noticeExpanded
     }
 
+    /// Persistent red mute indicator on the right wing of the Dynamic Island
+    /// on notched displays while muted (outside transient indicators and expanded views).
+    var showsPersistentMicMuteIndicator: Bool {
+        geometry.isNotched
+            && !fullscreenCompact
+            && !expanded
+            && !peeking
+            && !dragPlaceholder
+            && !showsCompactActivityPicker
+            && notice == nil
+            && stripNotice == nil
+            && UserDefaults.standard.bool(forKey: DefaultsKey.micMuteMenuBarIndicator)
+            && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
+    }
+
+    var persistentMicMuteExtraWidth: CGFloat {
+        showsPersistentMicMuteIndicator ? 26 : 0
+    }
+
+    /// Un-emphasized right edge of the closed island relative to the camera's
+    /// centre, so the persistent mic mute icon stays stationary during hover
+    /// emphasis while only the island bezel expands around it.
+    var persistentMicMuteEdgeFromCamera: CGFloat {
+        let baseWidth: CGFloat
+        if compactActivity != nil {
+            var resting = compactActivityGeometry.compactActivitySize
+            let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
+            if let wings = asymmetricWings {
+                let wing = compactActivityGeometry.compactActivityWingWidth
+                resting.width += wings.leading + wings.trailing - wing * 2
+            }
+            resting.width += persistentMicMuteExtraWidth
+            baseWidth = resting.width
+        } else {
+            var resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
+            resting.width += persistentMicMuteExtraWidth
+            baseWidth = resting.width
+        }
+        return baseWidth / 2 + surfaceShift
+    }
+
     var surfaceSize: CGSize {
         if let capsule = capsuleSurfaceSize { return capsule }
         if fullscreenCompact { return geometry.bareCutout }
@@ -1356,14 +1450,19 @@ final class NotchService: ObservableObject {
             var resting = compactActivityGeometry.compactActivitySize
             // A strip naming its song reaches further on its cover's side,
             // and the Screen Watcher strip keeps its left wing snug to the eye.
-            let asymmetricWings = namedMusicWings ?? watchStripWings
-            if let wings = asymmetricWings { resting.width += wings.leading - wings.trailing }
+            let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
+            if let wings = asymmetricWings {
+                let wing = compactActivityGeometry.compactActivityWingWidth
+                resting.width += wings.leading + wings.trailing - wing * 2
+            }
+            resting.width += persistentMicMuteExtraWidth
             return hoverEmphasized
                 ? NotchHoverEmphasis.size(from: resting, geometry: geometry,
                                           reach: asymmetricWings.map { abs($0.leading - $0.trailing) / 2 } ?? 0)
                 : resting
         }
-        let resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
+        var resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
+        resting.width += persistentMicMuteExtraWidth
         return hoverEmphasized ? NotchHoverEmphasis.size(from: resting, geometry: geometry) : resting
     }
 
@@ -1379,14 +1478,29 @@ final class NotchService: ObservableObject {
         return NotchNoticeWings(leading: leading, trailing: trailing)
     }
 
+    /// Alone beside a camera, the calendar strip's right wing hugs the time
+    /// left while the left wing keeps the title stacked over its time.
+    var calendarStripWings: NotchNoticeWings? {
+        guard !peeking, !showsCompactActivityPicker, !geometry.floats, compactActivity == .calendar,
+              compactCompanion == nil, let countdown = NotchCalendarService.shared.countdown else { return nil }
+        let strip = compactActivityGeometry
+        let leading = strip.compactActivityWingWidth
+        guard leading > 0, !strip.compactActivityUsesFooter else { return nil }
+        let trailing = NotchCalendarSupport.clockWing(in: strip,
+                                                      reading: NotchCalendarSupport.currentReading(countdown))
+        guard trailing < leading else { return nil }
+        return NotchNoticeWings(leading: leading, trailing: trailing)
+    }
+
     /// How far the island's centre sits right of the camera's. Only a closed
     /// notice beside a camera, the music strip naming its song, or the watch
     /// strip's snug eye wing reaches further toward its wider side.
     var surfaceShift: CGFloat {
         guard !geometry.floats, !fullscreenCompact, !expanded, !peeking, !dragPlaceholder else { return 0 }
         if let notice { return noticeExpanded ? 0 : geometry.noticeShift(notice.wings(in: geometry)) }
-        let asymmetricWings = namedMusicWings ?? watchStripWings
-        return asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0
+        let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
+        let baseShift = asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0
+        return baseShift + persistentMicMuteExtraWidth / 2
     }
 
     /// The open island around the Command Bar: the bar's width within the
@@ -2074,6 +2188,7 @@ final class NotchService: ObservableObject {
         if noticeExpanded { noticeWork?.cancel(); noticeWork = nil }
         panel?.acceptsKeyFocus = false
         resignPanelKey()
+        if expanded || noticeExpanded { windowHost?.holdCollapsingContent() }
         mutatePresentation(transitionContent: (expanded || noticeExpanded) ? .dismiss : .none) {
             if noticeExpanded { notice = nil; noticeExpanded = false }
             expanded = false
@@ -3223,13 +3338,34 @@ final class NotchService: ObservableObject {
         // A strip naming its song leaves with its name, and a held song with
         // what it showed through a reading without one.
         var shown = musicStripSnapshot(for: NotchCompactMusicSnapshot(playback: playback, artwork: artwork,
-                                                                      tint: tint, geometry: compactActivityGeometry))
+                                                                      tint: tint,
+                                                                      palette: NotchMusicService.shared.artworkGlowPalette,
+                                                                      geometry: compactActivityGeometry))
         shown.namedWing = namedMusicWings?.leading
         shown.namesSong = musicStripNamesSong
         presentedMusic = shown
     }
 
-    func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none) {
+    /// `fullscreen` is set when full screen has just begun (true) or ended
+    /// (false): the island draws into the notch at the camera's height, as it
+    /// does for Mission Control, and grows back out with its content arriving.
+    func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none,
+                             fullscreen entering: Bool? = nil) {
+        // Full screen can begin or end through any path that reads the
+        // screen, some of which refresh without animating, such as the menu
+        // bar hiding as an app takes the screen. The first refresh after the
+        // change carries the transition, whichever path it is.
+        var animated = animated
+        var entering = entering
+        if let pending = pendingFullscreenTransition {
+            pendingFullscreenTransition = nil
+            entering = entering ?? pending
+            animated = true
+        }
+        let transitionContent = entering == false ? .reveal : transitionContent
+#if LATTICE_DEVELOPMENT
+        if entering != nil { NotchTrace.log("refresh fullscreen entering=\(entering!) animated=\(animated) expanded=\(expanded) compact=\(fullscreenCompact) size=\(surfaceSize)") }
+#endif
         musicSwipe.synchronizeSurface(expanded ? "expanded-\(selected.rawValue)-\(showingSections)-\(showingCommandBar)"
                                      : "compact-\(compactMusicSwipeIsVisible)")
         // A notice with a new reading, or the music strip naming its song,
@@ -3330,7 +3466,7 @@ final class NotchService: ObservableObject {
                                 && UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
                                 && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                             usesGlass: !fullscreenCompact && usesGlassSurface,
-                            steady: fitsInPlace)
+                            steady: fitsInPlace || entering == true)
         // Closing can shrink the island away from a pointer that has not moved,
         // with no boundary crossing to report it. Only a pointer still over the
         // island may keep its next approach from opening it.
@@ -3713,11 +3849,12 @@ final class NotchService: ObservableObject {
         }
         guard musicStripAnswers(part) else { return }
         if musicStripPointer != part { musicStripPointer = part }
-        guard part == .cover, !musicStripNamed, musicNamingWork == nil else { return }
+        guard part == .cover, !musicStripNamed, musicNamingWork == nil, !pulling else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.musicNamingWork = nil
-            guard self.inside, self.musicStripPointer == .cover, self.musicStripAnswers(.cover) else { return }
+            guard self.inside, self.musicStripPointer == .cover, self.musicStripAnswers(.cover),
+                  !self.pulling else { return }
             self.musicStripNamed = true
             self.musicStripFitsInPlace = true
             if self.geometry.floats { self.refreshCapsuleMusic() } else { self.refreshPresentation() }
@@ -4278,7 +4415,13 @@ final class NotchService: ObservableObject {
             && (SpaceWindowBridge.topology()?.isFullscreen(on: displayID, separateSpaces: NSScreen.screensHaveSeparateSpaces) == true
                 || (coverageSnapshot ?? NotchAppFullscreen.coveredDisplays()).contains(displayID))
         guard hidden != hiddenInFullscreen else { return }
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("fullscreen hidden=\(hidden) \(Thread.callStackSymbols.dropFirst().prefix(4).map { $0.split(separator: " ").dropFirst(3).first ?? "" })")
+#endif
+        // What showed leaves with the island as it draws into the notch.
+        if hidden, !expanded { windowHost?.holdDepartingContent() }
         hiddenInFullscreen = hidden
+        pendingFullscreenTransition = hidden
         if hidden {
             hoverWork?.cancel(); hoverWork = nil
             hoverEmphasized = false
@@ -4315,7 +4458,7 @@ final class NotchService: ObservableObject {
         // as the island closing after a click in another app.
         guard hiddenInFullscreen != wasHidden else { return }
         syncVisibleConsumers()
-        refreshPresentation(animated: false)
+        refreshPresentation(animated: true, fullscreen: hiddenInFullscreen)
     }
 
     /// A game can enter or leave its own full screen while it stays
@@ -4832,7 +4975,7 @@ final class NotchService: ObservableObject {
             panel?.handleIndirectTouches = nil
             return
         }
-        panel?.handleScroll = { [weak self] event in self?.handleScroll(event) ?? false }
+        panel?.handleScroll = { [weak self] event in self?.handleScrollAndPull(event) ?? false }
         panel?.handleIndirectTouches = { [weak self] event, view in
             guard let self, self.islandConfirmationDepth == 0 else { return false }
             // The closed music strip swipes whatever page was last open: tied to
@@ -4854,7 +4997,7 @@ final class NotchService: ObservableObject {
         }
         if gestureScrollMonitors.isEmpty {
             if let token = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] event in
-                _ = self?.handleScroll(event)
+                _ = self?.handleScrollAndPull(event)
             }) {
                 gestureScrollMonitors.append(token)
             }
@@ -4924,6 +5067,80 @@ final class NotchService: ObservableObject {
         handleGesture(event)
     }
 
+    /// Every scroll that reaches the island, then its pull drawn to match.
+    private func handleScrollAndPull(_ event: NSEvent) -> Bool {
+        let handled = handleScroll(event)
+        syncPull(with: event)
+        return handled
+    }
+
+    /// The island follows a trackpad's vertical pull before it opens or
+    /// closes: pulled down from rest it stretches, widens a little and its
+    /// content blurs; pulled up while open it shrinks and blurs; pulled down
+    /// while open it gives a little, like a rubber band. Lifting the fingers
+    /// short of the threshold springs it back.
+    private func syncPull(with event: NSEvent) {
+        // Opening or closing, momentum carries the pull on into the resize it
+        // commits, so the motion stays one throw. The open island's rubber
+        // band has nothing to commit: it lets go the moment the fingers lift.
+        if !event.phase.intersection([.began, .mayBegin]).isEmpty { pullLifted = false; pullTouchFresh = true }
+        if expanded, gesture.pull > 0,
+           !event.phase.intersection([.ended, .cancelled]).isEmpty || !event.momentumPhase.isEmpty {
+            pullLifted = true
+        }
+        // A throw that runs out, or a slow lift with no throw after it, lets go.
+        if !event.momentumPhase.intersection([.ended, .cancelled]).isEmpty { pullLifted = true }
+        pullLiftWork?.cancel(); pullLiftWork = nil
+        if event.momentumPhase.isEmpty, !event.phase.intersection([.ended, .cancelled]).isEmpty, pulling {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.pulling else { return }
+                self.pullLifted = true
+                self.pulling = false
+                self.windowHost?.releasePull()
+            }
+            pullLiftWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+        }
+        let pull = gesture.pull
+        guard let host = windowHost, pull != 0, !pullLifted,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            if pulling {
+                pulling = false
+                windowHost?.releasePull()
+            }
+            return
+        }
+        // Only fingers just set down may cut a running resize short: one the
+        // pointer's arrival started. Fingers still moving after the pull
+        // opened the island must let that opening play out.
+        let begins = !pulling && pullTouchFresh
+        pullTouchFresh = false
+        if !pulling {
+            pulling = true
+            // The cover's name would widen the strip mid-pull, a resize the
+            // pull would wait out and then jump; it waits for the next hover.
+            musicNamingWork?.cancel(); musicNamingWork = nil
+        }
+        let threshold = max(1, gesture.pullThreshold)
+        if pull < 0 {
+            // Closing: shrinks toward the strip as the fingers rise.
+            let progress = min(1, -pull / threshold)
+            host.setPull(height: -surfaceSize.height * 0.18 * progress, widthScale: 1 - 0.05 * progress,
+                         stretch: 1 - 0.1 * progress, blur: 8 * progress, begins: begins)
+        } else if expanded {
+            // Already open: a rubber band that gives less the further it goes.
+            let give = 40 * (1 - 1 / (pull / 60 + 1))
+            host.setPull(height: give, widthScale: 1 + 0.015 * give / 40,
+                         stretch: 1 + 0.06 * give / 40, blur: 0, begins: begins)
+        } else {
+            // Opening: stretches and blurs on the way to the threshold.
+            let progress = min(1, pull / threshold)
+            let eased = pow(progress, 0.8)
+            host.setPull(height: 28 * eased, widthScale: 1 + 0.08 * eased,
+                         stretch: 1 + 0.18 * eased, blur: 5 * eased, begins: begins)
+        }
+    }
+
     private func handleGesture(_ event: NSEvent) -> Bool {
         // Gesture input must never make the Island key over its modal alert.
         guard islandConfirmationDepth == 0 else { return false }
@@ -4936,11 +5153,39 @@ final class NotchService: ObservableObject {
             return false
         }
         let screenPoint = event.window != nil ? panel.convertPoint(toScreen: event.locationInWindow) : NSEvent.mouseLocation
-        guard windowHost?.contains(screenPoint) == true || windowHost?.containsHover(screenPoint) == true else {
+        let insideIsland = windowHost?.contains(screenPoint) == true || windowHost?.containsHover(screenPoint) == true
+        // Once a phased swipe begins inside the island, keep tracking its
+        // remaining events (including momentum) even if the cursor drifts out
+        // of the island window or pull-shrinking moves the edge past the cursor.
+        let continuesOutside = !insideIsland && gesture.isTracking && !event.phase.contains(.began)
+        guard insideIsland || continuesOutside else {
             gesture = NotchGestureSupport()
             musicSwipe.cancel()
             captureHistoryGestureProgress = 0
             return false
+        }
+        if continuesOutside {
+            let x = Double(event.scrollingDeltaX) * (event.hasPreciseScrollingDeltas ? 1 : 24)
+            let y = NotchGestureSupport.movement(Double(event.scrollingDeltaY), precise: event.hasPreciseScrollingDeltas,
+                                                 inverted: event.isDirectionInvertedFromDevice)
+            let action = gesture.handle(x: x, y: y, timestamp: event.timestamp,
+                                        began: false,
+                                        ended: !event.phase.intersection([.ended, .cancelled]).isEmpty,
+                                        momentum: !event.momentumPhase.isEmpty,
+                                        precise: event.hasPreciseScrollingDeltas,
+                                        hasPhase: !event.phase.isEmpty,
+                                        allowVertical: true, allowHorizontal: false,
+                                        expanded: expanded, deepDismiss: expanded)
+            guard let action else { return false }
+            switch action {
+            case .open:
+                provideStrongHapticFeedback()
+                open(feedback: false)
+            case .close:
+                provideStrongHapticFeedback()
+                collapse()
+            }
+            return true
         }
         // Only the open island takes the keyboard for a gesture.
         if expanded, !panel.isKeyWindow { panel.makeKey() }
@@ -5240,6 +5485,12 @@ final class NotchService: ObservableObject {
             }
             NotchDownloadService.shared.onFailure = { [weak self] in self?.reactMascot(.confused) }
         }
+        MicMuteService.shared.$isMuted.combineLatest(MicMuteService.shared.$warning)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+                self?.refreshPresentation()
+            }.store(in: &subscriptions)
         if modules.contains(.videoDownloader) {
             VideoDownloader.shared.isExpandedFocused = { [weak self] in
                 self?.expanded == true && self?.selected == .videoDownloader
@@ -5325,6 +5576,7 @@ final class NotchService: ObservableObject {
                 .sink { [weak self] _ in self?.inputSourceChanged() }
                 .store(in: &subscriptions)
         }
+        if NotchSupport.routes(.capsLock) { bindCapsLock() }
         if NotchSupport.routes(.systemNotification) {
             NotchNotificationService.shared.received.sink { [weak self] item in
                 guard let self else { return }
@@ -5538,6 +5790,40 @@ final class NotchService: ObservableObject {
         ownInputSourceID = sourceID
     }
 
+    /// Caps Lock is a modifier flag: its key posts a flags change, which the
+    /// island hears from any app when it may monitor the keyboard. Without
+    /// that permission a light poll of the flag stands in.
+    private func bindCapsLock() {
+        capsLockOn = Self.readCapsLock()
+        let changed: (NSEvent) -> Void = { [weak self] _ in self?.capsLockChanged() }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: changed) {
+            subscriptions.insert(AnyCancellable { NSEvent.removeMonitor(global) })
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: { changed($0); return $0 }) {
+            subscriptions.insert(AnyCancellable { NSEvent.removeMonitor(local) })
+        }
+        if !AXIsProcessTrusted() {
+            Timer.publish(every: 0.25, tolerance: 0.1, on: .main, in: .common).autoconnect()
+                .sink { [weak self] _ in self?.capsLockChanged() }
+                .store(in: &subscriptions)
+        }
+    }
+
+    private static func readCapsLock() -> Bool {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+    }
+
+    private func capsLockChanged() {
+        let on = Self.readCapsLock()
+        guard on != capsLockOn else { return }
+        capsLockOn = on
+        let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let name = FeatureStrings.superKey(L10n.shared.language).capsLockKey
+        show(NotchNotice(event: .capsLock, title: "", detail: on ? hub.on : hub.off,
+                         symbol: on ? "capslock.fill" : "capslock",
+                         accessibilityDetail: "\(name), \(on ? hub.on : hub.off)"))
+    }
+
     private func inputSourceChanged() {
         guard let reading = InputSourceSelection.currentReading(), reading.id != inputSourceID else { return }
         inputSourceID = reading.id
@@ -5650,19 +5936,24 @@ final class NotchService: ObservableObject {
         let next = sampler.sample()
         power = next
         let pluggedIn = !before.externalConnected && next.externalConnected
-        let low = (next.chargePercent ?? 100) <= 20 && (before.chargePercent ?? 0) > 20
+        let low = !next.externalConnected && (next.chargePercent ?? 100) <= 20 && (before.chargePercent ?? 0) > 20
         guard before.externalConnected != next.externalConnected || low
                 || (before.isCharging && !next.isCharging && next.chargePercent == 100) else { return }
         let text = FeatureStrings.notch(L10n.shared.language)
-        let title = low ? text.lowBattery : next.externalConnected
+        let statusTitle = low ? text.lowBattery : next.externalConnected
             ? (next.isCharging ? text.charging : next.chargePercent == 100
                 ? text.charged : L10n.shared.s.powerPluggedIn) : text.onBattery
         let charged = next.externalConnected && before.isCharging && !next.isCharging && next.chargePercent == 100
         let reaction = NotchMascotSupport.powerReaction(pluggedIn: pluggedIn, charged: charged, low: low)
-        show(NotchNotice(event: .battery, title: title,
-                         detail: next.chargePercent.map { "\($0)%" } ?? "",
-                         symbol: next.externalConnected ? "battery.100percent.bolt" : "battery.25percent",
-                         mascot: reaction))
+        let percentText = next.chargePercent.map { "\($0)%" } ?? ""
+        let accessibility = percentText.isEmpty ? statusTitle : "\(statusTitle), \(percentText)"
+        show(NotchNotice(event: .battery, title: "",
+                         detail: percentText,
+                         symbol: next.externalConnected ? "battery.100percent.bolt" : "battery.100percent",
+                         accessibilityDetail: accessibility,
+                         mascot: reaction,
+                         batteryPercent: next.chargePercent,
+                         batteryCharging: next.externalConnected))
         if let reaction { reactMascot(reaction) }
     }
 
