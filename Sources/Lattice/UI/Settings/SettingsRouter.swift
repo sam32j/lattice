@@ -122,9 +122,7 @@ final class SettingsRouter: ObservableObject {
         } else {
             history[historyIndex] = entry
         }
-        pendingDestinationRequest = highlight
-            ? SettingsDestinationRequest(id: requestID, destination: destination)
-            : nil
+        pendingDestinationRequest = SettingsDestinationRequest(id: requestID, destination: destination, highlight: highlight)
         pendingHighlightTitle = highlightTitle
         pendingFeatureTarget = targetFeature.map {
             SettingsFeatureTargetRequest(id: requestID, feature: $0)

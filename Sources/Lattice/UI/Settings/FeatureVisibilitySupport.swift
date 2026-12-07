@@ -219,6 +219,7 @@ struct FeatureSettingsDestination: Hashable {
 struct SettingsDestinationRequest: Equatable {
     let id: UUID
     let destination: FeatureSettingsDestination
+    var highlight: Bool = true
 }
 
 /// A one-shot request to reveal a specific feature's row inside the Features

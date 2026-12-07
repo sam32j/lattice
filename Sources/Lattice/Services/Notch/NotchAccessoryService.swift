@@ -26,10 +26,17 @@ final class NotchAccessoryService: NSObject {
     private var activeBannerSuppression: (tokens: [String], until: TimeInterval)?
     private var ncObserver: AXObserver?
     private var ncObservedPID: pid_t?
+    private let stateLock = NSLock()
+    private var syncedActive = false
+    private var syncedGeneration = UUID()
     private let bannerDismissQueue = DispatchQueue(
         label: "io.github.sam32j.lattice.notch-accessory-banner-dismiss",
         qos: .utility
     )
+
+    private func isCurrent(generation expected: UUID) -> Bool {
+        stateLock.withLock { syncedActive && syncedGeneration == expected }
+    }
     private override init() { super.init() }
 
     func syncWithPreferences() {
@@ -39,6 +46,10 @@ final class NotchAccessoryService: NSObject {
         activationTime = ProcessInfo.processInfo.systemUptime
         generation = UUID()
         let currentGeneration = generation
+        stateLock.withLock {
+            syncedActive = true
+            syncedGeneration = currentGeneration
+        }
         // The baseline is silent, including devices that were already low
         // before the user enabled this feature. Connection baselines are
         // rebuilt silently after lock/sleep; battery episodes survive both.
@@ -86,7 +97,12 @@ final class NotchAccessoryService: NSObject {
     func suspend() {
         guard active else { return }
         active = false
-        generation = UUID()
+        let nextGeneration = UUID()
+        generation = nextGeneration
+        stateLock.withLock {
+            syncedActive = false
+            syncedGeneration = nextGeneration
+        }
         subscription = nil
         connectionMonitor.stop()
         stopAudioOutputMonitoring()
@@ -293,11 +309,11 @@ final class NotchAccessoryService: NSObject {
         let tokens = suppression.tokens
         let currentGeneration = generation
         bannerDismissQueue.async { [weak self] in
-            guard let self, self.active, self.generation == currentGeneration else { return }
+            guard let self, self.isCurrent(generation: currentGeneration) else { return }
             _ = Self.dismissMatchingNotificationBanner(matchingAnyOf: tokens)
         }
         bannerDismissQueue.asyncAfter(deadline: .now() + 0.04) { [weak self] in
-            guard let self, self.active, self.generation == currentGeneration else { return }
+            guard let self, self.isCurrent(generation: currentGeneration) else { return }
             _ = Self.dismissMatchingNotificationBanner(matchingAnyOf: tokens)
         }
     }

@@ -390,18 +390,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // Choosing the capsule or the notch redraws the island at once, even
         // at a size it already has.
         canvas.setFloatingGap(geometry.floatingGap)
-        // A pull hands over to the resize: the outline stays as drawn, for
-        // the motion to carry on from, and the content drops its stretch.
-        if canvas.pulledSize != nil || pullReserved {
-            pullReserved = false
-            canvas.endPull(handoff: true)
-        }
-        // The resize that takes over carries the buttons to their new places.
-        // When closing (`quickAccess == nil`), let the withdrawing toolbar fade
-        // from its pulled position instead of springing back down first.
-        if quickAccess != nil, quickAccessContainer?.motion.pull != .zero {
-            quickAccessContainer?.motion.setPull(.zero, animation: animated ? .spring(duration: 0.45, bounce: 0.2) : nil)
-        }
         hidesWhenSettled = hideWhenSettled
         if relocationHidden { panel.holdsWave = !hideWhenSettled }
         if hideWhenSettled {
@@ -466,6 +454,18 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             configureQuickAccess()
             if !isAnimating { quickAccessContainer?.motion.setVisible(quickAccessConfiguration != nil, animated: canAnimate) }
             return
+        }
+        // A pull hands over only once a real resize or content transition takes
+        // over, so an unchanged-size refresh (e.g. a timer tick) never cancels it.
+        if canvas.pulledSize != nil || pullReserved {
+            pullReserved = false
+            canvas.endPull(handoff: true)
+        }
+        // The resize that takes over carries the buttons to their new places.
+        // When closing (`quickAccess == nil`), let the withdrawing toolbar fade
+        // from its pulled position instead of springing back down first.
+        if quickAccess != nil, quickAccessContainer?.motion.pull != .zero {
+            quickAccessContainer?.motion.setPull(.zero, animation: animated ? .spring(duration: 0.45, bounce: 0.2) : nil)
         }
         if canAnimate { canvas.transitionContent(revealing ? .reveal : transitionContent) }
         else if animated && changesFrame && (revealing || transitionContent == .reveal || transitionContent == .page) {
@@ -2084,6 +2084,8 @@ private final class NotchCanvas: NSView {
         let eases = abs(drawn.height - size.height) > 8 || abs(drawn.width - size.width) > 8
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
         silhouette.removeAnimation(forKey: Self.pullKey)
         edge.removeAnimation(forKey: Self.pullKey)
         pulledSize = size
@@ -2197,6 +2199,8 @@ private final class NotchCanvas: NSView {
         pulledSize = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
         silhouette.removeAnimation(forKey: Self.pullKey)
         edge.removeAnimation(forKey: Self.pullKey)
         if let layer = host.layer {
@@ -2385,9 +2389,10 @@ private final class NotchCanvas: NSView {
         let pullTransform = host.layer?.presentation()?.transform ?? host.layer?.transform ?? CATransform3DIdentity
         let startBlur = arrival.blur + pullBlur
         let opacity = contentVisibility.presentation()?.opacity ?? contentVisibility.opacity
-        guard let layer, host.bounds.width > 0, host.bounds.height > 0, opacity > 0.02,
-              let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let captureRect = host.convert(bounds, from: self).intersection(host.bounds).integral
+        guard let layer, captureRect.width > 0, captureRect.height > 0, opacity > 0.02,
+              let bitmap = host.bitmapImageRepForCachingDisplay(in: captureRect) else { return }
+        host.cacheDisplay(in: captureRect, to: bitmap)
         guard let image = bitmap.cgImage else { return }
         let snapshot = CALayer()
         snapshot.name = "notch.departureSnapshot"
@@ -2396,14 +2401,12 @@ private final class NotchCanvas: NSView {
         snapshot.zPosition = 1
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // Its untransformed place: the scale below redraws any arrival or pull transform.
-        if let hostLayer = host.layer {
-            snapshot.bounds = hostLayer.bounds
-            snapshot.anchorPoint = hostLayer.anchorPoint
-            snapshot.position = hostLayer.position
-        } else {
-            snapshot.frame = host.frame
-        }
+        // Match the host layer's top-center anchor so arrival and pull
+        // transforms scale the cropped snapshot identically to the live view.
+        let canvasRect = convert(captureRect, from: host)
+        snapshot.bounds = CGRect(origin: .zero, size: canvasRect.size)
+        snapshot.anchorPoint = CGPoint(x: 0.5, y: 0)
+        snapshot.position = CGPoint(x: canvasRect.midX, y: canvasRect.minY)
         snapshot.contentsScale = window?.backingScaleFactor ?? 2
         layer.addSublayer(snapshot)
         departureSnapshot = snapshot
