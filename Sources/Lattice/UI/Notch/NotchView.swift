@@ -10,6 +10,7 @@ struct NotchView: View {
     @ObservedObject private var music = NotchMusicService.shared
     @ObservedObject private var launcher = LatticeHubService.shared
     @ObservedObject private var updates = UpdateService.shared
+    @ObservedObject private var micMute = MicMuteService.shared
     private let glass = LiquidGlassSupport.isSupported
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -117,7 +118,7 @@ struct NotchView: View {
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(.white.opacity(0.24),
                                       style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                         .allowsHitTesting(false)
@@ -198,28 +199,47 @@ struct NotchView: View {
                         .transition(.opacity)
                 }
 
-                if let activity = service.compactActivity {
-                    let strip = service.compactStripSize(for: activity, companion: service.compactCompanion)
-                    let trackNotice = service.notice?.event == .track ? service.notice : nil
-                    activityStrip(activity, size: strip, trackNotice: trackNotice)
-                        .modifier(NotchMascotActivityVisit(service: service,
-                                                           track: service.mascotTrack(overActivityStrip: strip),
-                                                           ownStrip: true))
-                        .transition(companionSwap)
-                } else if let departingMusic = service.departingMusic ?? service.lingeringMusic {
-                    Group {
-                        if floats { NotchCapsuleMusicStrip(service: service, snapshot: departingMusic) }
-                        else { NotchMusicStrip(service: service, snapshot: departingMusic) }
+                Group {
+                    if let activity = service.compactActivity {
+                        let strip = service.compactStripSize(for: activity, companion: service.compactCompanion)
+                        let trackNotice = service.notice?.event == .track ? service.notice : nil
+                        activityStrip(activity, size: strip, trackNotice: trackNotice)
+                            .modifier(NotchMascotActivityVisit(service: service,
+                                                               track: service.mascotTrack(overActivityStrip: strip),
+                                                               ownStrip: true))
+                            .transition(companionSwap)
+                    } else if let departingMusic = service.departingMusic ?? service.lingeringMusic {
+                        Group {
+                            if floats { NotchCapsuleMusicStrip(service: service, snapshot: departingMusic) }
+                            else { NotchMusicStrip(service: service, snapshot: departingMusic) }
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    } else if floats {
+                        NotchCapsuleRestingView(service: service, size: service.surfaceSize)
+                            .transition(companionSwap)
+                    } else {
+                        compact
+                            .allowsHitTesting(!service.peeking)
+                            .transition(companionSwap)
                     }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                } else if floats {
-                    NotchCapsuleRestingView(service: service, size: service.surfaceSize)
-                        .transition(companionSwap)
-                } else {
-                    compact
-                        .allowsHitTesting(!service.peeking)
-                        .transition(companionSwap)
+                }
+                // The island grows to the right for the indicator while the
+                // strip keeps its own width and place around the camera:
+                // stretched over the added room, or shifted left, its
+                // leading wing ran past the island's edge.
+                .frame(width: max(0, service.surfaceSize.width - service.persistentMicMuteExtraWidth))
+
+                if service.showsPersistentMicMuteIndicator {
+                    let isWarning = micMute.warning != nil
+                    let helpText = micMute.warning?.message ?? l10n.s.micUnmuteName
+                    NotchPersistentMicMuteButton(
+                        height: service.geometry.stripHeight,
+                        isWarning: isWarning,
+                        helpText: helpText
+                    )
+                    .offset(x: service.persistentMicMuteEdgeFromCamera - 18)
+                    .transition(.opacity)
                 }
             }
         }
@@ -833,7 +853,8 @@ struct NotchRestingStrip: View {
                         case .music:
                             if music.playback?.isPlaying == true {
                                 NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 11,
-                                                       tint: music.artworkTint?.color ?? .white)
+                                                       tint: music.artworkTint?.color ?? .white,
+                                                       palette: music.artworkGlowPalette.map(\.color))
                             }
                         case .battery:
                             if let percent = service.power.chargePercent {
@@ -1060,5 +1081,26 @@ struct NotchActivityPicker: View {
                 .accessibilityIdentifier("notch.activity.\(activity.rawValue)")
             }
         }
+    }
+}
+
+private struct NotchPersistentMicMuteButton: View {
+    let height: CGFloat
+    let isWarning: Bool
+    let helpText: String
+
+    var body: some View {
+        Button {
+            MicMuteService.shared.toggle()
+        } label: {
+            Image(systemName: isWarning ? "mic.badge.xmark" : "mic.slash.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isWarning ? Color.orange : Color.red)
+                .frame(width: 20, height: height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+        .accessibilityLabel(helpText)
     }
 }
