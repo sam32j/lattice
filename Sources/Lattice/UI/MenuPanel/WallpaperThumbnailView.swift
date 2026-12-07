@@ -7,10 +7,13 @@ import SwiftUI
 struct WallpaperThumbnailView: View {
     let image: NSImage?
     var height: CGFloat = 54
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Until its picture arrives the cell is a softly pulsing skeleton.
         RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color.secondary.opacity(0.15))
+            .fill(Color.secondary.opacity(image == nil ? (pulse ? 0.22 : 0.10) : 0.15))
             .frame(maxWidth: .infinity)
             .frame(height: height)
             // The cell owns its size; an aspect-fill image must not widen it.
@@ -19,12 +22,15 @@ struct WallpaperThumbnailView: View {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
-                } else {
-                    Image(systemName: "photo")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.secondary)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .onAppear { startPulse() }
+            .onChange(of: image == nil) { _, _ in startPulse() }
+    }
+
+    private func startPulse() {
+        guard image == nil, !reduceMotion else { pulse = false; return }
+        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
     }
 }

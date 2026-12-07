@@ -49,10 +49,19 @@ enum WallpaperIslandLayout {
         return min(natural, importedMaxHeight)
     }
 
+    static func loadingHeight(filter: WallpaperSupport.Filter) -> CGFloat {
+        // The Apple catalog always fills more than a page; its dots show.
+        filter == .own ? gridHeight(rows: rowsPerPage) : pagerHeight(itemCount: pageSize + 1)
+    }
+
     static func height(for service: WallpaperService) -> CGFloat {
         let items = service.visibleEntries
         let content: CGFloat
-        if items.isEmpty {
+        if service.showsLoadingPlaceholder {
+            // A full page of placeholders, so the page opens at the height
+            // the pictures will fill instead of growing as they arrive.
+            content = loadingHeight(filter: service.filter)
+        } else if items.isEmpty {
             content = emptyHeight
         } else if service.filter == .own {
             content = importedHeight(groupSizes: service.ownGroups.map(\.entries.count))
@@ -93,7 +102,9 @@ struct WallpaperSection: View {
         VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
             if showHeader { header }
             // The source menu sits in the island's band or the HUD's header.
-            if allItems.isEmpty {
+            if service.showsLoadingPlaceholder {
+                loadingSkeleton
+            } else if allItems.isEmpty {
                 emptyState
             } else if service.filter == .own {
                 importedGallery
@@ -272,6 +283,22 @@ struct WallpaperSection: View {
     }
 
     // MARK: - Empty
+
+    /// A page of placeholder cells where the pictures will be.
+    private var loadingSkeleton: some View {
+        VStack(spacing: Layout.dotsSpacing) {
+            LazyVGrid(columns: Self.gridColumns, spacing: Layout.gridSpacing) {
+                ForEach(0..<Layout.pageSize, id: \.self) { _ in
+                    WallpaperThumbnailView(image: nil, height: Layout.thumbHeight)
+                }
+            }
+            .frame(height: Layout.gridHeight(rows: Layout.rowsPerPage), alignment: .top)
+            if service.filter != .own {
+                Color.clear.frame(height: Layout.dotSize)
+            }
+        }
+        .accessibilityHidden(true)
+    }
 
     /// As the other tools' empty pages: the island's own empty view and
     /// pill, or the HUD's headline and accent button. Only Imported has a
