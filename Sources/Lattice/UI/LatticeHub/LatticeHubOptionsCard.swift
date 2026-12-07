@@ -52,9 +52,21 @@ struct LatticeHubOptionsCard: View {
         .toggleStyle(.switch)
         .controlSize(.small)
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(notchSize != nil ? .black : Color.primary.opacity(0.05))
-        )
+        .modifier(HubOptionsCardSurface(isNotch: notchSize != nil))
+    }
+}
+
+/// The quick options module: black inside the Dynamic Island, Liquid Glass
+/// in the floating hub.
+private struct HubOptionsCardSurface: ViewModifier {
+    let isNotch: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: HubFloatingRadius.card, style: .continuous)
+        if isNotch {
+            content.background(Color.black, in: shape)
+        } else {
+            content.modifier(HubFloatingGlass(shape: shape, interactive: false))
+        }
     }
 }
