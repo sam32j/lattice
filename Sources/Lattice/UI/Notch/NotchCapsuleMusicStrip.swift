@@ -31,6 +31,7 @@ struct NotchCapsuleMusicStrip: View {
     private var playback: NotchPlayback? { shown?.playback ?? music.playback }
     private var artwork: NSImage? { shown == nil ? music.artwork : shown?.artwork }
     private var tint: NotchArtworkTint? { shown == nil ? music.artworkTint : shown?.tint }
+    private var palette: [Color] { (shown == nil ? music.artworkGlowPalette : shown?.palette ?? []).map(\.color) }
     private var title: String { trackNotice?.title ?? playback?.track.title ?? FeatureStrings.radialMenu(l10n.language).mediaNowPlaying }
     private var artist: String? {
         let text = (trackNotice?.detail ?? playback?.track.artist)?.trimmingCharacters(in: .whitespaces)
@@ -90,7 +91,8 @@ struct NotchCapsuleMusicStrip: View {
                                                    bars: NotchLayout.compactMusicBarCount,
                                                    barWidth: NotchLayout.compactMusicBarWidth,
                                                    height: CapsuleLayout.barsHeight(geometry),
-                                                   tint: tint?.color ?? .white)
+                                                   tint: tint?.color ?? .white,
+                                                   palette: palette)
                                 .opacity(showsControl ? 0 : 1)
                             if showsControl {
                                 NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,
