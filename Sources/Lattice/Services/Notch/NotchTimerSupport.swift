@@ -47,7 +47,6 @@ enum NotchTimerRulerScale {
 /// A running cycle retains its own configuration snapshot.
 struct NotchPomodoroConfiguration: Equatable, Codable {
     static let focusRange = 5...90
-    static let breakRange = 3...30
     static let sessionRange = 2...8
 
     static let shortBreakChoices = [3, 5, 10]

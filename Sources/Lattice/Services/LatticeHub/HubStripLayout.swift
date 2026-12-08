@@ -12,8 +12,6 @@ enum HubStripLayout {
     static let spacing: CGFloat = NotchLayout.toolSpacing  // 6
     static let rowSpacing: CGFloat = NotchLayout.toolSpacing  // 6
     static let itemsPerRowPerPage: Int = NotchSupport.toolColumns  // 5
-    static let itemsPerPage: Int = 10  // 2 rows * 5 columns
-    static let twoRowThreshold: Int = 6
     static var columnStride: CGFloat { itemWidth + spacing }  // 82
     static var rowStride: CGFloat { itemHeight + rowSpacing }  // 78
 

@@ -72,27 +72,6 @@ enum StatusItemAnchorSupport {
         return frame.width > 0 && frame.height <= 0
     }
 
-    /// Bound recovery even if the system immediately closes the panel again.
-    static let panelReopenCooldown: TimeInterval = 1
-
-    /// currentEvent can outlive its dispatch. Only a fresh click delivered to
-    /// this panel permits recovery; keys, other windows and old events do not.
-    static func shouldReopenPanel(closedByApp: Bool,
-                                  lastFrame: CGRect?,
-                                  panelWindowNumber: Int?,
-                                  event: NSEvent?,
-                                  secondsSinceLastReopen: TimeInterval,
-                                  uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
-        guard !closedByApp,
-              secondsSinceLastReopen > panelReopenCooldown,
-              let lastFrame, let panelWindowNumber, panelWindowNumber > 0,
-              let event, event.windowNumber == panelWindowNumber,
-              event.type == .leftMouseDown || event.type == .leftMouseUp
-                || event.type == .rightMouseDown || event.type == .rightMouseUp,
-              (0...0.25).contains(uptime - event.timestamp) else { return false }
-        return CGRect(origin: .zero, size: lastFrame.size).contains(event.locationInWindow)
-    }
-
     /// Opening the panel activates Lattice so its controls take keys, which
     /// makes it the frontmost app for as long as nothing else claims focus.
     /// Once the panel is gone, the app that was in front before it opened gets

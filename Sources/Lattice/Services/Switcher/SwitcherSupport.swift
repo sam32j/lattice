@@ -561,7 +561,6 @@ enum SwitcherGridCard {
     static var width: CGFloat { 288 * PreviewSizing.switcherScale }
     static var height: CGFloat { 214 * PreviewSizing.switcherScale }
     static let padding: CGFloat = 10
-    static let titleSpacing: CGFloat = 7
     /// One 13pt line over one 10.5pt line, 2pt apart, descenders included.
     static let titleHeight: CGFloat = 31
     static var thumbnailWidth: CGFloat { width - padding * 2 }
@@ -650,7 +649,6 @@ struct SwitcherIconRowLayout: Equatable {
     /// square (about 27 points), with the selected name centered in the lower
     /// one. No padding beyond that, so the row is no taller than ⌘Tab's.
     static let rowBand: CGFloat = 27
-    static var iconLabelWidth: CGFloat { max(selectedIconSize + 12, 86 * scale) }
     /// Text and padding stay legible instead of shrinking with preview size, so
     /// the row follows the tile's real height and never clips its selection.
     static var rowHeight: CGFloat { selectedIconSize + rowBand * 2 }

@@ -133,18 +133,6 @@ final class ProcessUsageService {
         }
     }
 
-    func clearCachedRows() {
-        cacheLock.lock()
-        cpuCache = nil
-        memoryCache = nil
-        gpuCache = nil
-        energyCache = nil
-        cpuPowerCache = nil
-        networkCache = nil
-        diskCache = nil
-        cacheLock.unlock()
-    }
-
     func startNetworkMonitoring() {
         let now = ProcessInfo.processInfo.systemUptime
         cacheLock.lock()

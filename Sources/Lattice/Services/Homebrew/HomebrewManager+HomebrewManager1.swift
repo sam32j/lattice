@@ -307,15 +307,4 @@ extension HomebrewManager {
             self?.didOpenShellConfig = true
         }
     }
-
-    func refreshShellConfigurationStatus() {
-        guard AppFeature.homebrew.isAvailable else { return }
-        guard let brewPath = brewPath ?? detectBrewPath() else {
-            isShellConfigured = true
-            shellConfigProfilePath = nil
-            didOpenShellConfig = false
-            return
-        }
-        updateShellConfigStatus(brewPath: brewPath)
-    }
 }

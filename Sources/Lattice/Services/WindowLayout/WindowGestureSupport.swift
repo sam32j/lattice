@@ -634,9 +634,6 @@ enum WindowEdgeSnapSupport {
     /// Points per second across an edge, above which the pointer is passing
     /// rather than aiming. Tuned by hand against macOS tiling.
     static let crossingSpeed: CGFloat = 400
-    static let desktopAndDockSettingsURL = URL(
-        string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension"
-    )!
     private static let movementThreshold: CGFloat = 2
     private static let sizeTolerance: CGFloat = 2
 

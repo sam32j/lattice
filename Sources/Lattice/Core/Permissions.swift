@@ -347,12 +347,6 @@ final class Permissions: ObservableObject {
         open(pane: "Privacy_Calendars")
     }
 
-    func requestCamera() {
-        AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
-            DispatchQueue.main.async { self?.refresh() }
-        }
-    }
-
     func requestMicrophone(completion: ((Bool) -> Void)? = nil) {
         AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
             DispatchQueue.main.async {

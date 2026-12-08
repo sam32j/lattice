@@ -554,7 +554,6 @@ struct LayoutPresetModel: Identifiable {
 /// dark-on-light in the light HUD. Only the selection accent is a fixed hue.
 private enum SnapTone {
     static let accent = Color(red: 10/255, green: 132/255, blue: 255/255)
-    static let accentStroke = Color(red: 64/255, green: 156/255, blue: 255/255)
 
     static func ink(_ opacity: Double) -> Color { Color.primary.opacity(opacity) }
 }
