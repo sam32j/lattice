@@ -111,6 +111,7 @@ final class NotchAccessoryService: NSObject {
         recentAnnouncementAt.removeAll()
         noticeWork?.cancel(); noticeWork = nil
         pending.removeAll()
+        batteryWaits.removeAll()
         SystemMonitor.shared.setNotchAccessoryMonitoring(false)
     }
 
@@ -119,7 +120,11 @@ final class NotchAccessoryService: NSObject {
         case let .connected(name, majorClass, minorClass):
             announceAccessory(name: name, majorClass: majorClass, minorClass: minorClass)
         case let .disconnected(name):
-            if let name { pending.removeAll { $0.device == name } }
+            if let name {
+                pending.removeAll { $0.device == name }
+                // One still waiting for its battery is not announced after all.
+                batteryWaits[Self.waitKey(name)] = nil
+            }
         }
     }
 
@@ -137,33 +142,47 @@ final class NotchAccessoryService: NSObject {
         }
         recentAnnouncementAt[normalized] = now
 
-        announce(name: trimmed, majorClass: majorClass, minorClass: minorClass, waitingForBattery: 10)
+        let wait = UUID()
+        batteryWaits[Self.waitKey(trimmed)] = wait
+        announce(name: trimmed, majorClass: majorClass, minorClass: minorClass, wait: wait, waitingForBattery: 10)
+    }
+
+    /// Each connection's wait for its battery, by device, so a disconnect
+    /// or a newer connection of the same device ends an older one.
+    private var batteryWaits: [String: UUID] = [:]
+    private static func waitKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     /// The level a just-connected accessory reports, from the battery sampler
     /// or straight from IOKit. Earbuds report theirs a moment after they
     /// connect; announced before then, the ring showed them empty.
     private func batteryPercent(of name: String) -> Int? {
+        // IOKit's reading first: it keeps earbuds' parts apart, so it can
+        // show the lower bud. The sampler's single level may be the case's.
+        if let parts = QuickStatusBluetoothMonitor.accessoryBatteryPercent(named: name) { return parts }
         let normalized = name.lowercased()
-        let sampled = SystemMonitor.shared.snapshot.peripheralBatterySample.devices
+        return SystemMonitor.shared.snapshot.peripheralBatterySample.devices
             .first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized }
             .flatMap { (0...100).contains($0.percent) ? $0.percent : nil }
-        return sampled ?? QuickStatusBluetoothMonitor.accessoryBatteryPercent(named: name)
     }
 
     /// Announces the accessory once its battery is known, waiting up to
     /// `attempts` short beats for it, and without a level after that.
-    private func announce(name: String, majorClass: UInt32, minorClass: UInt32, waitingForBattery attempts: Int) {
-        guard active, NotchAccessorySupport.isEnabled() else { return }
+    private func announce(name: String, majorClass: UInt32, minorClass: UInt32, wait: UUID,
+                          waitingForBattery attempts: Int) {
+        guard active, NotchAccessorySupport.isEnabled(), batteryWaits[Self.waitKey(name)] == wait else { return }
         let percent = batteryPercent(of: name)
         if percent == nil, attempts > 0 {
             let generation = self.generation
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 guard let self, self.generation == generation else { return }
-                self.announce(name: name, majorClass: majorClass, minorClass: minorClass, waitingForBattery: attempts - 1)
+                self.announce(name: name, majorClass: majorClass, minorClass: minorClass, wait: wait,
+                              waitingForBattery: attempts - 1)
             }
             return
         }
+        batteryWaits[Self.waitKey(name)] = nil
         let text = FeatureStrings.notchActivities(L10n.shared.language)
         let accessibility = percent.map { "\(name), \(text.connected), \($0)%" } ?? "\(name), \(text.connected)"
         self.enqueue(NotchNotice(

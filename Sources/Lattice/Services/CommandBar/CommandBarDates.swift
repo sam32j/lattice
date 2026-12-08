@@ -241,12 +241,15 @@ enum CommandBarDates {
     private static func longDate(_ date: Date, locale: Locale) -> String {
         formatterLock.withLock {
             if longDateFormatter.locale != locale { longDateFormatter.locale = locale }
+            // Cached, so it follows a time zone changed while the app runs.
+            if longDateFormatter.timeZone != .current { longDateFormatter.timeZone = .current }
             return longDateFormatter.string(from: date)
         }
     }
 
     private static func weekday(_ date: Date, locale: Locale) -> String {
         formatterLock.withLock {
+            if weekdayFormatter.timeZone != .current { weekdayFormatter.timeZone = .current }
             if weekdayLocaleID != locale.identifier {
                 weekdayFormatter.locale = locale
                 weekdayFormatter.setLocalizedDateFormatFromTemplate("EEEE")

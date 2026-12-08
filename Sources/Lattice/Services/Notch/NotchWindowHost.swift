@@ -1181,7 +1181,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     func contains(_ screenPoint: CGPoint) -> Bool {
         if containsSurface(screenPoint) { return true }
         guard isPresented, !concealedForMissionControl, let container = quickAccessContainer else { return false }
-        return container.motion.contains(container.quickView.convert(panel.convertPoint(fromScreen: screenPoint), from: nil))
+        return container.containsButton(at: container.quickView.convert(panel.convertPoint(fromScreen: screenPoint), from: nil))
     }
 
     func setFileDropActions(_ actions: NotchFileDropActions?) { canvas.setFileDropActions(actions) }
@@ -1643,7 +1643,6 @@ private final class NotchQuickAccessContainer: NSView {
         let eases = pulledTo.map { abs($0.height - size.height) > 8 || abs($0.width - size.width) > 8 }
             ?? (abs(placed.height - size.height) > 8 || abs(placed.width - size.width) > 8)
         pulledTo = size
-        motion.pull = CGSize(width: size.width - placed.width, height: size.height - placed.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (side, view) in sideViews {
@@ -1668,7 +1667,6 @@ private final class NotchQuickAccessContainer: NSView {
     func releasePull(stretched: Bool) {
         guard pulledTo != nil else { return }
         pulledTo = nil
-        motion.pull = .zero
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for view in sideViews.values {
@@ -1691,7 +1689,6 @@ private final class NotchQuickAccessContainer: NSView {
     /// A resize takes the pull over from where the island was drawn.
     func endPull() {
         pulledTo = nil
-        motion.pull = .zero
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for view in sideViews.values {
@@ -1699,6 +1696,12 @@ private final class NotchQuickAccessContainer: NSView {
             view.layer?.setValue(NSValue(size: .zero), forKeyPath: "transform.translation")
         }
         CATransaction.commit()
+    }
+
+    /// Whether a shown button is under `point` on the stage, where it is
+    /// drawn now.
+    func containsButton(at point: CGPoint) -> Bool {
+        (quickView as? NotchQuickAccessStage)?.button(at: point) != nil
     }
 
     /// Places each side's layer at its origin on the stage.
@@ -1747,7 +1750,7 @@ private final class NotchQuickAccessContainer: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard canvas.containsVisiblePoint(canvas.convert(local, from: self))
-                || motion.contains(quickView.convert(local, from: self)) else { return nil }
+                || containsButton(at: quickView.convert(local, from: self)) else { return nil }
         return super.hitTest(point)
     }
 }
@@ -1769,8 +1772,26 @@ private final class NotchQuickAccessStage: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        guard let side = motion.placement(at: local)?.side, let view = sideViews[side] else { return nil }
-        return view.hitTest(local)
+        guard let (view, shift) = button(at: local) else { return nil }
+        // AppKit tests a view where it lies, not where its layer is drawn.
+        return view.hitTest(CGPoint(x: local.x - shift.width, y: local.y - shift.height))
+    }
+
+    /// The layer of the side whose button is drawn under `point`, and how
+    /// far that layer is drawn from its place, on the stage.
+    func button(at point: CGPoint) -> (NSHostingView<AnyView>, CGSize)? {
+        let shifts = sideViews.mapValues(drawnShift)
+        guard let side = motion.placement(at: point, shifts: shifts)?.side, let view = sideViews[side] else { return nil }
+        return (view, shifts[side] ?? .zero)
+    }
+
+    /// A side layer's translation as shown, on the stage. Down the stage is
+    /// up unless the layer tree above it is flipped.
+    private func drawnShift(of view: NSView) -> CGSize {
+        let layer = view.layer?.presentation() ?? view.layer
+        let shift = (layer?.value(forKeyPath: "transform.translation") as? NSValue)?.sizeValue ?? .zero
+        let down: CGFloat = self.layer?.contentsAreFlipped() == true ? 1 : -1
+        return CGSize(width: shift.width, height: shift.height * down)
     }
 }
 

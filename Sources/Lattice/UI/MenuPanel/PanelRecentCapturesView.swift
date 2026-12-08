@@ -254,6 +254,8 @@ struct RecentCapturesView: View {
         }
         return Cache.lock.withLock {
             if formatter.locale != locale { formatter.locale = locale }
+            // Cached, so it follows a time zone changed while the app runs.
+            if formatter.timeZone != .current { formatter.timeZone = .current }
             return formatter.string(from: date)
         }
     }

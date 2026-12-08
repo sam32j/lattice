@@ -34,6 +34,10 @@ struct RecentDownloadItem: Identifiable, Codable, Equatable {
         let sizeStr = Self.byteFormatter.string(fromByteCount: fileSize)
         let isToday = Calendar.current.isDateInToday(date)
         let dateStr: String = Self.formatterLock.withLock {
+            // Cached, so they follow a time zone changed while the app runs.
+            let zone = TimeZone.current
+            if Self.todayTimeFormatter.timeZone != zone { Self.todayTimeFormatter.timeZone = zone }
+            if Self.shortDateTimeFormatter.timeZone != zone { Self.shortDateTimeFormatter.timeZone = zone }
             if isToday {
                 return "Today, \(Self.todayTimeFormatter.string(from: date))"
             } else {
