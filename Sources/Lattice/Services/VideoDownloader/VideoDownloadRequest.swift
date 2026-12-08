@@ -58,22 +58,22 @@ struct DownloadProgress: Equatable, Sendable {
     let speedBytesPerSec: Double?
     let etaSeconds: Double?
 
+    private static let byteFormatter: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f
+    }()
+
     var formattedDetails: String {
         var parts: [String] = []
         if let downloaded = downloadedBytes, let total = totalBytes, total > 0 {
-            let df = ByteCountFormatter()
-            df.countStyle = .file
-            parts.append("\(df.string(fromByteCount: downloaded)) of \(df.string(fromByteCount: total))")
+            parts.append("\(Self.byteFormatter.string(fromByteCount: downloaded)) of \(Self.byteFormatter.string(fromByteCount: total))")
         } else if let downloaded = downloadedBytes {
-            let df = ByteCountFormatter()
-            df.countStyle = .file
-            parts.append(df.string(fromByteCount: downloaded))
+            parts.append(Self.byteFormatter.string(fromByteCount: downloaded))
         }
 
         if let speed = speedBytesPerSec, speed > 0 {
-            let df = ByteCountFormatter()
-            df.countStyle = .file
-            parts.append("\(df.string(fromByteCount: Int64(speed)))/s")
+            parts.append("\(Self.byteFormatter.string(fromByteCount: Int64(speed)))/s")
         }
 
         if let eta = etaSeconds, eta > 0 {

@@ -220,19 +220,42 @@ struct RecentCapturesView: View {
     }
 
     static func formattedCaptureTime(_ date: Date) -> String {
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.locale = L10n.shared.language.formattingLocale()
-        formatter.timeStyle = .short
-        if calendar.isDateInToday(date) {
-            formatter.dateStyle = .none
-        } else if calendar.isDateInYesterday(date) {
-            formatter.dateStyle = .medium
-            formatter.doesRelativeDateFormatting = true
-        } else {
-            formatter.dateStyle = .short
+        enum Cache {
+            static let lock = NSLock()
+            static let today: DateFormatter = {
+                let f = DateFormatter()
+                f.dateStyle = .none
+                f.timeStyle = .short
+                return f
+            }()
+            static let yesterday: DateFormatter = {
+                let f = DateFormatter()
+                f.dateStyle = .medium
+                f.timeStyle = .short
+                f.doesRelativeDateFormatting = true
+                return f
+            }()
+            static let older: DateFormatter = {
+                let f = DateFormatter()
+                f.dateStyle = .short
+                f.timeStyle = .short
+                return f
+            }()
         }
-        return formatter.string(from: date)
+        let calendar = Calendar.current
+        let locale = L10n.shared.language.formattingLocale()
+        let formatter: DateFormatter
+        if calendar.isDateInToday(date) {
+            formatter = Cache.today
+        } else if calendar.isDateInYesterday(date) {
+            formatter = Cache.yesterday
+        } else {
+            formatter = Cache.older
+        }
+        return Cache.lock.withLock {
+            if formatter.locale != locale { formatter.locale = locale }
+            return formatter.string(from: date)
+        }
     }
 
     @ViewBuilder

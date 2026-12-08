@@ -2,21 +2,6 @@
 // Copyright (C) 2026 Samuel Ji
 import SwiftUI
 
-struct PermissionGatedSettingsRow: View {
-    let title: String
-    var caption: String?
-    @Binding var isOn: Bool
-    var requiring: [SettingsPermission] = [.accessibility]
-
-    var body: some View {
-        SettingsControlRow(title: title, caption: caption) {
-            PermissionGatedToggle(title, isOn: $isOn, requiring: requiring)
-                .labelsHidden()
-                .toggleStyle(.switch)
-        }
-    }
-}
-
 extension AppFeature {
     /// Essential permissions for enabling the feature, not optional capabilities
     /// such as recording microphone audio or automating Finder commands.

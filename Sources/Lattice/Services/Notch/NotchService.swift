@@ -1266,27 +1266,6 @@ final class NotchService: ObservableObject {
         return SystemNavigationState.shared.height(for: snapshot)
     }
 
-    /// The open island as Settings previews a section: at rest, with no
-    /// detail, app panel, capture or media editor in front of the page.
-    func previewSize(for module: NotchModule) -> CGSize {
-        if Self.inheritsHubSize(module) {
-            return hubRootSize(in: previewGeometry(for: module))
-        }
-        return pageSize(in: previewGeometry(for: module), module: module, musicExtraHeight: 0,
-                 fileMediaHeight: nil, toolCount: LatticeHubService.shared.visibleItems.count, capturePreviewHeight: nil,
-                 toolsControlsHeight: module == .hub ? LatticeHubService.shared.notchControlsHeight : nil,
-                 hubWidgetsHeight: module == .hub && modules.contains { [.music, .calendar, .timer].contains($0) } ? NotchLayout.hubWidgetTileHeight : nil)
-    }
-
-    /// The island around a previewed section, with the top row its page has.
-    /// Settings previews the island while it is off too, when the floating
-    /// buttons are not read for it, so a preview reads them as it draws.
-    func previewGeometry(for module: NotchModule) -> NotchGeometry {
-        var result = geometry.page(module, controls: NotchSupport.controls(), sectionsButton: false)
-        if result.pageTop == .wrapsCamera { result.pageTrailingControls = playerToggleCount }
-        return result
-    }
-
     /// Full screen began (true) or ended (false) since the island last drew.
     private var pendingFullscreenTransition: Bool?
 
@@ -1299,11 +1278,6 @@ final class NotchService: ObservableObject {
         if defaults.bool(forKey: DefaultsKey.notchLyricsEnabled), AppFeature.notchLyrics.isAvailable { count += 1 }
         if defaults.bool(forKey: DefaultsKey.notchQueueEnabled), AppFeature.notchQueue.isAvailable { count += 1 }
         return count
-    }
-
-    /// Keep a single scale across all section previews.
-    var previewLargestSize: CGSize {
-        previewGeometry(for: .calendar).expandedSize(module: .calendar)
     }
 
     private func pageSize(in geometry: NotchGeometry, module: NotchModule,
@@ -3145,13 +3119,6 @@ final class NotchService: ObservableObject {
         return show(NotchNotice(event: .microphone, title: "",
                                 detail: muted ? text.micMutedHUD : text.micUnmutedHUD,
                                 symbol: symbol, mascot: unchanged ? nil : muted ? .hush : .perk))
-    }
-
-    /// A partial result is confirmed by the floating panel alone, so the
-    /// notice left by the press before it must not contradict the warning.
-    func retractMicrophoneNotice() {
-        guard notice?.event == .microphone else { return }
-        dismissNotice()
     }
 
     /// The close button of a held preview also takes the message out of the

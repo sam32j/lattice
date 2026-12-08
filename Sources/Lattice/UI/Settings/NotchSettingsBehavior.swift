@@ -170,15 +170,6 @@ extension NotchSettings {
         }
     }
 
-    /// Dedicated controls remain on Content even when uninstalled; other
-    /// features lead to their installation row in Features.
-    func pageAction(_ module: NotchModule, feature: AppFeature?) -> () -> Void {
-        {
-            if let feature, !feature.isAvailable, !feature.isManagedOnDedicatedPage { feature.showInFeatures() }
-            else { showModule(module) }
-        }
-    }
-
     /// What the closed island rests with while it is on, by its own rule. The
     /// island switch stands apart, so with the island off this still shows
     /// what it would rest with. A saved battery reading on a Mac without a

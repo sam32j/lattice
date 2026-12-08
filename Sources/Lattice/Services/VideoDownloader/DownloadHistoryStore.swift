@@ -12,24 +12,34 @@ struct RecentDownloadItem: Identifiable, Codable, Equatable {
     let fileSize: Int64
     let date: Date
 
+    private static let formatterLock = NSLock()
+    private static let byteFormatter: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f
+    }()
+    private static let todayTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        return f
+    }()
+    private static let shortDateTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .short
+        f.timeStyle = .short
+        return f
+    }()
+
     var formattedSubtitle: String {
-        let df = ByteCountFormatter()
-        df.countStyle = .file
-        let sizeStr = df.string(fromByteCount: fileSize)
-
-        let dateStr: String
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) {
-            let timeFormatter = DateFormatter()
-            timeFormatter.timeStyle = .short
-            dateStr = "Today, \(timeFormatter.string(from: date))"
-        } else {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateStyle = .short
-            dateFormatter.timeStyle = .short
-            dateStr = dateFormatter.string(from: date)
+        let sizeStr = Self.byteFormatter.string(fromByteCount: fileSize)
+        let isToday = Calendar.current.isDateInToday(date)
+        let dateStr: String = Self.formatterLock.withLock {
+            if isToday {
+                return "Today, \(Self.todayTimeFormatter.string(from: date))"
+            } else {
+                return Self.shortDateTimeFormatter.string(from: date)
+            }
         }
-
         return "\(qualityTag) · \(sizeStr) · \(dateStr)"
     }
 }

@@ -115,8 +115,6 @@ final class NotchStatusItemOwners: @unchecked Sendable {
     /// Rare enough to keep the full search cheap, frequent enough that an
     /// item added by an app that was already running is found soon.
     private static let refreshInterval: TimeInterval = 15
-    /// Apps that come and go in bursts do not restart the search every tick.
-    private static let minimumSearchInterval: TimeInterval = 3
     private static let messagingTimeout: Float = 0.05
 
     private static let windowHostBundleID = "com.apple.MenuBarAgent"

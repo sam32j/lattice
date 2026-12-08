@@ -2112,6 +2112,10 @@ def main():
     if not switch or not battery_case or not next_case:
         raise ValueError("Expected the battery branch in blockSegments")
     for line in ["        let usesBars = appearance == .bars\n",
+                 "        let combinesCPU = appearance.allowsCombinedTemperatures\n"
+                 "            && UserDefaults.standard.bool(forKey: DefaultsKey.menuBarCombineCPU)\n",
+                 "        let combinesGPU = appearance.allowsCombinedTemperatures\n"
+                 "            && UserDefaults.standard.bool(forKey: DefaultsKey.menuBarCombineGPU)\n",
                  "        var renderedCPU = false\n", "        var renderedGPU = false\n"]:
         if line not in prefix:
             raise ValueError("Expected the unrelated activity state in blockSegments")

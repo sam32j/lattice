@@ -304,7 +304,6 @@ struct NotchSystemView: View {
     }
 
     private func devicesChip(count: Int) -> some View {
-        let blue = Color(red: 0.37, green: 0.66, blue: 1.0)
         let strings = FeatureStrings.connectedDevices(l10n.language)
         return Button { select(.connectedDevices) } label: {
             HStack(spacing: 4) {
@@ -567,24 +566,6 @@ private struct SystemTileButton: View {
             return Color.orange.opacity(isHovered ? (colorScheme == .dark ? 0.16 : 0.12) : (colorScheme == .dark ? 0.09 : 0.07))
         default:
             return isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04)
-        }
-    }
-
-    private var borderColor: Color {
-        if tile.isStale {
-            return colorScheme == .dark
-                ? Color.white.opacity(isHovered ? 0.12 : 0.04)
-                : Color.primary.opacity(isHovered ? 0.12 : 0.06)
-        }
-        switch tile.severity {
-        case 2:
-            return Color.red.opacity(isHovered ? 0.40 : (colorScheme == .dark ? 0.22 : 0.30))
-        case 1:
-            return Color.orange.opacity(isHovered ? 0.35 : (colorScheme == .dark ? 0.18 : 0.25))
-        default:
-            return colorScheme == .dark
-                ? Color.white.opacity(isHovered ? 0.12 : 0.04)
-                : Color.primary.opacity(isHovered ? 0.12 : 0.06)
         }
     }
 

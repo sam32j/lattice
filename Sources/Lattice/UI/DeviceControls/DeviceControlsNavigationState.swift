@@ -117,7 +117,7 @@ final class DeviceControlsNavigationState: ObservableObject {
         }
 
         measuredMainHeight = target
-        updateContentHeight()
+        scheduleContentHeightUpdate()
     }
 
     func updateMeasuredAppVolumesHeight(_ height: CGFloat) {
@@ -129,7 +129,15 @@ final class DeviceControlsNavigationState: ObservableObject {
         }
 
         measuredAppVolumesHeight = target
-        updateContentHeight()
+        scheduleContentHeightUpdate()
+    }
+
+    private func scheduleContentHeightUpdate() {
+        // Defer `@Published contentHeight` updates out of the active SwiftUI
+        // `.onGeometryChange` layout pass to avoid AttributeGraph cycles.
+        DispatchQueue.main.async { [weak self] in
+            self?.updateContentHeight()
+        }
     }
 
     private func updateContentHeight() {

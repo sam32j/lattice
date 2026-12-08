@@ -145,13 +145,6 @@ extension View {
     func panelCard(interactive: Bool = true, padded: Bool = true) -> some View {
         modifier(PanelCardModifier(interactive: interactive, padded: padded))
     }
-
-    /// A restrained glass base for the menu panel: still translucent, but with a
-    /// stable tint so text and controls do not depend too much on the wallpaper.
-    /// It reaches the popover's arrow; see PanelGlassSurface.
-    func panelGlassSurface() -> some View {
-        background(PanelGlassSurface())
-    }
 }
 
 private struct PanelCardModifier: ViewModifier {
