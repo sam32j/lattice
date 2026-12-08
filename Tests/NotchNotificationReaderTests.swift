@@ -201,10 +201,10 @@ enum NotchNotificationReaderTests {
         inbox.windowCreated(at: 12)
         _ = inbox.update([cleared])
         guard let clearedCheck = inbox.arrivalCheck else { suite.expect(false, "the clear fixture has a pending arrival"); return }
-        inbox.clear()
+        inbox.dismissAll()
         suite.expect(inbox.settleArrivals(clearedCheck, centerFocused: false, checkedAt: 12.4)?.isEmpty == true
                      && inbox.items.isEmpty && inbox.update([cleared]).isEmpty,
-                     "clearing during the hold cannot resurrect a pending message when focus returns")
+                     "dismissing during the hold cannot resurrect a pending message when focus returns")
 
         let kept = message()
         _ = inbox.update([kept])

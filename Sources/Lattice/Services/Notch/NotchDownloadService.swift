@@ -32,6 +32,12 @@ final class NotchDownloadService: ObservableObject {
     @Published private(set) var items: [NotchDownloadItem] = []
     @Published private(set) var folderName: String?
     @Published private(set) var folderUnavailable = false
+    /// Bytes a second for each transfer that is moving, by item id.
+    @Published private(set) var rates: [String: Double] = [:]
+    /// The page's Clear reached files saved up to this moment.
+    @Published private(set) var clearedThrough: Date?
+    /// Digests of the files taken off the page's list one by one.
+    @Published private(set) var hidden: Set<String> = []
     var onArrival: ((NotchDownloadItem) -> Void)?
     /// A download went away unfinished: cancelled or failed.
     var onFailure: (() -> Void)?
@@ -51,6 +57,8 @@ final class NotchDownloadService: ObservableObject {
     private var inactivityExpiry: DispatchWorkItem?
     private var scanWork: DispatchWorkItem?
     private var generation = UUID()
+    private var rateMeter = NotchDownloadRateMeter()
+    private var rateTimer: Timer?
     private var scanning = false
     private var rescan = false
     private var chooser: NSOpenPanel?
@@ -60,7 +68,115 @@ final class NotchDownloadService: ObservableObject {
     private var chooserInNotch = false
     private let queue = DispatchQueue(label: "io.github.sam32j.lattice.notch.downloads", qos: .utility)
 
-    private init() {}
+    private init() {
+        let defaults = UserDefaults.standard
+        let cleared = defaults.double(forKey: DefaultsKey.notchDownloadsClearedAt)
+        clearedThrough = cleared > 0 ? Date(timeIntervalSince1970: cleared) : nil
+        hidden = Set(defaults.stringArray(forKey: DefaultsKey.notchDownloadsHidden) ?? [])
+    }
+
+    /// Finished transfers recorded after `clearFinished()` so a transfer that
+    /// was already in progress when cleared stays visible after its completion
+    /// notice expires, even if its folder timestamp predates `clearedThrough`.
+    private var completedAfterClear: [URL: Date] = [:]
+
+    /// The rows the Downloads page lists.
+    func visibleItems(now: Date = Date()) -> [NotchDownloadItem] {
+        let adjusted = items.map { item -> NotchDownloadItem in
+            guard let finishedAt = completedAfterClear[item.url.standardizedFileURL],
+                  finishedAt > item.date else { return item }
+            return NotchDownloadItem(id: item.id, url: item.url, name: item.name,
+                                     receivedBytes: item.receivedBytes, fraction: item.fraction,
+                                     completed: item.completed, active: item.active, date: finishedAt,
+                                     totalBytes: item.totalBytes, paused: item.paused)
+        }
+        return NotchDownloadSupport.visibleItems(adjusted, clearedThrough: clearedThrough, hidden: hidden, now: now)
+    }
+
+    /// Takes every finished and abandoned file off the page's list. Files
+    /// saved afterwards show as they arrive; nothing on disk changes.
+    func clearFinished() {
+        let now = Date()
+        // A folder file's date is when it was added, which a clock skewed by
+        // the browser can set slightly ahead; cover what is on show and never
+        // move an earlier future cutoff backwards.
+        let latest = visibleItems(now: now).filter { !NotchDownloadSupport.rowState($0, now: now).inProgress }
+            .map(\.date).max() ?? now
+        let through = max(now, max(latest, clearedThrough ?? .distantPast))
+        clearedThrough = through
+        completedAfterClear.removeAll()
+        UserDefaults.standard.set(through.timeIntervalSince1970, forKey: DefaultsKey.notchDownloadsClearedAt)
+    }
+
+    /// Takes one file off the page's list, leaving it on disk.
+    func removeFromList(_ item: NotchDownloadItem) {
+        let key = NotchDownloadSupport.hiddenKey(item)
+        guard !hidden.contains(key) else { return }
+        var order = UserDefaults.standard.stringArray(forKey: DefaultsKey.notchDownloadsHidden) ?? []
+        order.removeAll { $0 == key }
+        order.append(key)
+        if order.count > NotchDownloadSupport.maximumHiddenFiles {
+            order.removeFirst(order.count - NotchDownloadSupport.maximumHiddenFiles)
+        }
+        UserDefaults.standard.set(order, forKey: DefaultsKey.notchDownloadsHidden)
+        hidden = Set(order)
+    }
+
+    /// Moves an abandoned partial file to the Trash, where it can still be
+    /// put back. Anything else stays where it is.
+    func trashPartial(_ item: NotchDownloadItem) {
+        guard let folder, NotchDownloadSupport.rowState(item, now: Date()) == .stale,
+              let expected = NotchDownloadSupport.expectedURL(for: item.url),
+              NotchDownloadSupport.isDirectChild(item.url, of: folder) else { NSSound.beep(); return }
+        let requested = generation
+        let expectedDate = item.date
+        let expectedBytes = item.receivedBytes
+        let itemPath = item.url.path
+        queue.async { [weak self] in
+            // Revalidate on the file queue so a resumed or replaced partial is
+            // never moved to Trash. Match `scanFolder` for both flat partial
+            // files and directory `.download` packages.
+            let freshURL = URL(fileURLWithPath: itemPath)
+            let stillStale: Bool = {
+                guard let values = try? freshURL.resourceValues(forKeys: NotchDownloadSupport.keys),
+                      values.isSymbolicLink != true,
+                      values.isRegularFile == true || values.isDirectory == true else { return false }
+                var payloadValues = values
+                if values.isDirectory == true {
+                    let payload = freshURL.appendingPathComponent(expected.lastPathComponent)
+                    if let found = try? payload.resourceValues(forKeys: NotchDownloadSupport.keys),
+                       found.isRegularFile == true, found.isSymbolicLink != true {
+                        payloadValues = found
+                    }
+                }
+                guard let mtime = payloadValues.contentModificationDate else { return false }
+                let size = payloadValues.isRegularFile == true ? Int64(payloadValues.fileSize ?? 0) : 0
+                let unchanged = abs(mtime.timeIntervalSince(expectedDate)) <= 1
+                    && (expectedBytes == nil || size == expectedBytes)
+                return unchanged && Date().timeIntervalSince(mtime) >= NotchDownloadSupport.staleInterval
+            }()
+            let moved = stillStale
+                && (try? FileManager.default.trashItem(at: freshURL, resultingItemURL: nil)) != nil
+            DispatchQueue.main.async {
+                guard let self, self.generation == requested else { return }
+                if !moved { NSSound.beep() }
+                self.scheduleScan()
+            }
+        }
+    }
+
+    func openFolder() {
+        guard let folder, NSWorkspace.shared.open(folder) else { NSSound.beep(); return }
+    }
+
+    /// A new folder, or none, starts a fresh list.
+    private func resetListChoices() {
+        clearedThrough = nil
+        completedAfterClear.removeAll()
+        hidden = []
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsClearedAt)
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsHidden)
+    }
 
     func syncWithPreferences() {
         guard NotchSupport.isEnabled(), AppFeature.notchDownloads.isAvailable,
@@ -105,6 +221,7 @@ final class NotchDownloadService: ObservableObject {
                     let data = try url.bookmarkData(options: .withSecurityScope,
                                                     includingResourceValuesForKeys: nil, relativeTo: nil)
                     self.stop()
+                    self.resetListChoices()
                     UserDefaults.standard.set(data, forKey: DefaultsKey.notchDownloadsFolderBookmark)
                     UserDefaults.standard.set(true, forKey: DefaultsKey.notchDownloadsEnabled)
                     self.syncWithPreferences()
@@ -154,6 +271,7 @@ final class NotchDownloadService: ObservableObject {
 
     func forgetFolder() {
         stop()
+        resetListChoices()
         UserDefaults.standard.removeObject(forKey: DefaultsKey.notchDownloadsFolderBookmark)
         UserDefaults.standard.set(false, forKey: DefaultsKey.notchDownloadsEnabled)
         folderName = nil
@@ -200,6 +318,9 @@ final class NotchDownloadService: ObservableObject {
         partials.removeAll()
         finished.removeAll()
         items = []
+        rateTimer?.invalidate(); rateTimer = nil
+        rateMeter = NotchDownloadRateMeter()
+        rates = [:]
         scanning = false
         rescan = false
     }
@@ -348,6 +469,7 @@ final class NotchDownloadService: ObservableObject {
 
     private func recordCompletion(_ item: NotchDownloadItem) {
         guard !finished.contains(where: { $0.id == item.id }) else { return }
+        completedAfterClear[item.url.standardizedFileURL] = Date()
         finished.insert(item, at: 0)
         finished = Array(finished.prefix(5))
         onArrival?(item)
@@ -381,5 +503,27 @@ final class NotchDownloadService: ObservableObject {
         }
         let updated = NotchDownloadSupport.mergedItems(active: active, files: folderItems, finished: finished)
         if items != updated { items = updated }
+        measureRates()
+    }
+
+    /// Samples every moving transfer, and keeps a slow tick going while any
+    /// does so a stalled one loses its speed even when nothing else changes.
+    private func measureRates() {
+        if rateMeter.record(items, at: ProcessInfo.processInfo.systemUptime) { rates = rateMeter.rates }
+        let moving = items.contains { $0.active && !$0.completed }
+        if moving, rateTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                if self.rateMeter.record(self.items, at: ProcessInfo.processInfo.systemUptime) {
+                    self.rates = self.rateMeter.rates
+                }
+            }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+            rateTimer = timer
+        } else if !moving, let timer = rateTimer {
+            timer.invalidate()
+            rateTimer = nil
+        }
     }
 }

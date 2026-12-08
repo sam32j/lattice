@@ -42,13 +42,19 @@ extension LatticeHubView {
         .accessibilityIdentifier("hub-available-tools")
     }
 
+    /// The tray is a pane of glass; while a tool is dragged it takes a
+    /// dashed accent edge, and the accent's tint once the tool is over it.
     private var trayOutline: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(dragSession.active != nil ? Color.accentColor.opacity(dragSession.targetsHiddenTray ? 1 : 0.55) : Color.primary.opacity(0.12),
-                style: StrokeStyle(lineWidth: dragSession.targetsHiddenTray ? 1.5 : 1,
-                                   dash: dragSession.active != nil ? [4, 4] : []))
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(dragSession.targetsHiddenTray ? Color.accentColor.opacity(0.08) : Color.clear))
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Color.clear
+            .modifier(HubEditingGlass(shape: shape, isNotch: notchSize != nil,
+                                      tint: dragSession.targetsHiddenTray ? Color.accentColor : nil))
+            .overlay {
+                if dragSession.active != nil {
+                    shape.strokeBorder(Color.accentColor.opacity(dragSession.targetsHiddenTray ? 1 : 0.55),
+                                       style: StrokeStyle(lineWidth: dragSession.targetsHiddenTray ? 1.5 : 1, dash: [4, 4]))
+                }
+            }
     }
 
     @ViewBuilder private var hiddenButtons: some View {
@@ -71,8 +77,29 @@ extension LatticeHubView {
                 .padding(.horizontal, 8)
                 .frame(minWidth: 100, maxWidth: notchSize == nil ? .infinity : nil, alignment: .leading)
                 .frame(height: 26)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .modifier(HubEditingGlass(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                          isNotch: notchSize != nil, emphasis: 1, interactive: true))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Glass for the Hub's editing surfaces: the island's dark tinted glass in
+/// the notch, the floating panel's own glass elsewhere.
+struct HubEditingGlass<S: Shape>: ViewModifier {
+    let shape: S
+    let isNotch: Bool
+    var emphasis: Double = 0
+    var tint: Color? = nil
+    var interactive = false
+
+    func body(content: Content) -> some View {
+        if isNotch {
+            content.modifier(NotchTintedGlass(shape: shape, emphasis: emphasis, tint: tint,
+                                              tintOpacity: tint == nil ? 0 : 0.3, interactive: interactive))
+        } else {
+            content.modifier(HubFloatingGlass(shape: shape, emphasis: emphasis, tint: tint,
+                                              tintOpacity: tint == nil ? 0 : 0.3, interactive: interactive))
+        }
     }
 }

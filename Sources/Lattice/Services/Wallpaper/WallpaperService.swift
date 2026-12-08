@@ -27,6 +27,9 @@ final class WallpaperService: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var appliedPath: String?
     @Published private(set) var isLoading = false
+    /// Whether a scan has published entries since launch. Before that an
+    /// empty gallery is still loading, not empty.
+    @Published private(set) var hasLoaded = false
     // true while materializing an iCloud still or finishing apply
     @Published private(set) var isApplying = false
     @Published private(set) var isDownloading = false
@@ -60,6 +63,10 @@ final class WallpaperService: ObservableObject {
     }
 
     var isAvailable: Bool { AppFeature.wallpaper.isAvailable }
+    /// Nothing to show yet because the gallery is still being read.
+    var showsLoadingPlaceholder: Bool {
+        isAvailable && visibleEntries.isEmpty && (isLoading || !hasLoaded)
+    }
 
     var visibleEntries: [WallpaperSupport.Entry] {
         WallpaperSupport.filtered(entries, by: filter)
@@ -241,6 +248,7 @@ final class WallpaperService: ObservableObject {
                 }
                 self.entries = merged
                 self.isLoading = false
+                self.hasLoaded = true
                 self.prefetchNearbyPages(for: self.filter, around: 1)
             }
         }

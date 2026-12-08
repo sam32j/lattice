@@ -3,7 +3,7 @@
 
 import Foundation
 
-struct NotchCalendarStrings {
+struct NotchCalendarStrings: Equatable {
     let title: String
     let description: String
     let permission: String
@@ -25,7 +25,6 @@ struct NotchCalendarStrings {
     let nextWeek: String
     /// The month grid, offered from the week strip of a short island.
     let month: String
-    let emptyDay: String
     let hasEvents: String
     let countdown: String
     let countdownHint: String
@@ -69,7 +68,6 @@ extension FeatureStrings {
             previousWeek: "Previous week",
             nextWeek: "Next week",
             month: "Month",
-            emptyDay: "No appointments on this day",
             hasEvents: "Has appointments",
             countdown: "Event countdown",
             countdownHint: "Show every timed event in the closed island before it starts. To count down to only some, turn this off and right-click them on the island’s Calendar page. Titles may appear in screen captures.",
@@ -102,7 +100,6 @@ extension FeatureStrings {
             previousWeek: "Semana anterior",
             nextWeek: "Próxima semana",
             month: "Mês",
-            emptyDay: "Nenhum compromisso neste dia",
             hasEvents: "Tem compromissos",
             countdown: "Contagem para o próximo evento",
             countdownHint: "Mostra cada evento com horário no notch antes do início. Para contar só alguns, desligue esta opção e clique com o botão direito neles na página Calendário do notch. Os títulos podem aparecer em capturas de tela.",
@@ -135,7 +132,6 @@ extension FeatureStrings {
             previousWeek: "Semana anterior",
             nextWeek: "Semana siguiente",
             month: "Mes",
-            emptyDay: "No hay citas este día",
             hasEvents: "Tiene citas",
             countdown: "Cuenta atrás para el próximo evento",
             countdownHint: "Muestra cada evento con hora en el notch antes de que empiece. Para contar solo algunos, desactiva esta opción y haz clic derecho en ellos en la página Calendario del notch. Los títulos pueden aparecer en capturas de pantalla.",
@@ -168,7 +164,6 @@ extension FeatureStrings {
             previousWeek: "Predchádzajúci týždeň",
             nextWeek: "Nasledujúci týždeň",
             month: "Mesiac",
-            emptyDay: "V tento deň nemáte žiadne stretnutia",
             hasEvents: "Má stretnutia",
             countdown: "Odpočítavanie do udalosti",
             countdownHint: "Zobrazí každú udalosť s časom v zatvorenom výreze pred jej začiatkom. Ak chcete odpočítavať len niektoré, vypnite túto voľbu a kliknite na ne pravým tlačidlom na stránke Kalendár vo výreze. Názvy sa môžu zobraziť na snímkach obrazovky.",
@@ -201,7 +196,6 @@ extension FeatureStrings {
             previousWeek: "Vorherige Woche",
             nextWeek: "Nächste Woche",
             month: "Monat",
-            emptyDay: "Keine Termine an diesem Tag",
             hasEvents: "Termine vorhanden",
             countdown: "Countdown zum nächsten Termin",
             countdownHint: "Zeigt jeden Termin mit Uhrzeit vor Beginn in der geschlossenen Insel. Um nur einige herunterzuzählen, diese Option ausschalten und die Termine auf der Kalenderseite der Insel rechtsklicken. Titel können in Bildschirmaufnahmen erscheinen.",
@@ -234,7 +228,6 @@ extension FeatureStrings {
             previousWeek: "Semaine précédente",
             nextWeek: "Semaine suivante",
             month: "Mois",
-            emptyDay: "Aucun rendez-vous ce jour-là",
             hasEvents: "Rendez-vous prévus",
             countdown: "Compte à rebours du prochain événement",
             countdownHint: "Affiche chaque événement avec une heure dans l’encoche avant son début. Pour n’en décompter que certains, désactivez cette option et faites un clic droit sur eux dans la page Calendrier de l’encoche. Les titres peuvent apparaître dans les captures d’écran.",
@@ -267,7 +260,6 @@ extension FeatureStrings {
             previousWeek: "Settimana precedente",
             nextWeek: "Settimana successiva",
             month: "Mese",
-            emptyDay: "Nessun appuntamento in questo giorno",
             hasEvents: "Appuntamenti presenti",
             countdown: "Conto alla rovescia per il prossimo evento",
             countdownHint: "Mostra ogni evento con un orario nell’isola chiusa prima che inizi. Per contarne solo alcuni, disattiva questa opzione e fai clic destro su di essi nella pagina Calendario dell’isola. I titoli possono apparire nelle acquisizioni dello schermo.",
@@ -300,7 +292,6 @@ extension FeatureStrings {
             previousWeek: "Предыдущая неделя",
             nextWeek: "Следующая неделя",
             month: "Месяц",
-            emptyDay: "В этот день встреч нет",
             hasEvents: "Есть встречи",
             countdown: "Отсчёт до следующего события",
             countdownHint: "Показывает каждое событие со временем перед его началом. Чтобы отсчитывать только некоторые, выключите этот параметр и щёлкните их правой кнопкой на странице «Календарь» в вырезе экрана. Названия могут попасть на снимки экрана.",
@@ -333,7 +324,6 @@ extension FeatureStrings {
             previousWeek: "Önceki hafta",
             nextWeek: "Sonraki hafta",
             month: "Ay",
-            emptyDay: "Bu gün için randevu yok",
             hasEvents: "Randevu var",
             countdown: "Sonraki etkinliğe geri sayım",
             countdownHint: "Saatli her etkinliği başlamadan önce çentikte gösterir. Yalnızca bazılarına geri sayım için bunu kapat ve çentiğin Takvim sayfasında onlara sağ tıkla. Başlıklar ekran görüntülerinde görünebilir.",
@@ -366,7 +356,6 @@ extension FeatureStrings {
             previousWeek: "前の週",
             nextWeek: "次の週",
             month: "月",
-            emptyDay: "この日の予定はありません",
             hasEvents: "予定あり",
             countdown: "次の予定までのカウントダウン",
             countdownHint: "時刻があるすべての予定を、開始前から閉じたノッチに表示します。一部の予定だけにするには、この設定をオフにして、ノッチのカレンダーページで予定を右クリックします。タイトルが画面収録やスクリーンショットに映る場合があります。",
@@ -399,7 +388,6 @@ extension FeatureStrings {
             previousWeek: "이전 주",
             nextWeek: "다음 주",
             month: "월",
-            emptyDay: "이 날의 일정 없음",
             hasEvents: "일정 있음",
             countdown: "다음 일정 카운트다운",
             countdownHint: "시간이 지정된 모든 일정을 시작 전부터 닫힌 노치에 표시합니다. 일부 일정만 카운트다운하려면 이 옵션을 끄고 노치의 캘린더 페이지에서 해당 일정을 보조 클릭하세요. 제목이 화면 캡처에 나타날 수 있습니다.",
@@ -432,7 +420,6 @@ extension FeatureStrings {
             previousWeek: "上一周",
             nextWeek: "下一周",
             month: "月",
-            emptyDay: "当天没有日程",
             hasEvents: "有日程",
             countdown: "下个日程倒计时",
             countdownHint: "在开始前，于收起的刘海区域显示每个定时日程。若只想为部分日程倒计时，请关闭此选项，然后在刘海区域的日历页面中右键点按这些日程。标题可能出现在屏幕截图中。",
@@ -465,7 +452,6 @@ extension FeatureStrings {
             previousWeek: "上一週",
             nextWeek: "下一週",
             month: "月",
-            emptyDay: "當天沒有行程",
             hasEvents: "有行程",
             countdown: "下一個行程倒數",
             countdownHint: "在開始前，於收合的動態島顯示每個有時間的行程。若只要為部分行程倒數，請關閉此選項，並在動態島的行事曆頁面對這些行程按右鍵。標題可能出現在螢幕截圖中。",
@@ -498,7 +484,6 @@ extension FeatureStrings {
             previousWeek: "上一週",
             nextWeek: "下一週",
             month: "月",
-            emptyDay: "當天沒有行程",
             hasEvents: "有行程",
             countdown: "下一個行程倒數",
             countdownHint: "在開始前，於收合的動態島顯示每個有時間的行程。若只要為部分行程倒數，請關閉此選項，並在動態島的日曆頁面對這些行程按右鍵。標題可能出現在螢幕截圖中。",
@@ -531,7 +516,6 @@ extension FeatureStrings {
             previousWeek: "Попередній тиждень",
             nextWeek: "Наступний тиждень",
             month: "Місяць",
-            emptyDay: "Цього дня немає подій",
             hasEvents: "Є події",
             countdown: "Відлік до наступної події",
             countdownHint: "Показує кожну подію з визначеним часом перед її початком. Щоб відлічувати лише деякі, вимкніть цей параметр і клацніть їх правою кнопкою на сторінці «Календар» у Динамічному острові. Назви можуть потрапити на знімки екрана.",

@@ -81,6 +81,9 @@ struct NotchCapsuleNoticeView: View {
         case .agents: return notice.symbol.hasPrefix("exclamationmark") ? .orange : notice.agent?.tint ?? .white
         case .timer: return .orange
         case .microphone: return isMutedMic ? .red : .white
+        case .battery:
+            if notice.batteryCharging { return Color(red: 0.19, green: 0.82, blue: 0.35) }
+            return (notice.batteryPercent ?? 100) <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : .white
         default: return .white
         }
     }
@@ -137,9 +140,14 @@ struct NotchCapsuleNoticeView: View {
                 Text(notice.title).capsuleTitle().layoutPriority(1)
                     .foregroundStyle(notice.event == .timer ? Color.orange : .white)
             }
-            if !notice.detail.isEmpty {
+            if notice.event == .accessory, notice.level == nil {
+                NotchBatteryRing(percent: notice.batteryPercent, size: 18)
+                    .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
+            } else if !notice.detail.isEmpty {
                 Text(notice.detail).capsuleDetail()
-                    .foregroundStyle(isMutedMic ? Color.red : .white.opacity(0.85))
+                    .foregroundStyle(isMutedMic ? Color.red : notice.event == .battery ? tint
+                                     : notice.event == .capsLock && notice.symbol != "capslock.fill" ? .white.opacity(0.55)
+                                     : .white.opacity(0.85))
                     .truncationMode(notice.event == .accessory ? .middle : .tail)
                     .padding(.leading, notice.title.isEmpty ? 0 : (CapsuleLayout.groupSpacing - CapsuleLayout.spacing))
             }
@@ -159,6 +167,17 @@ struct NotchCapsuleNoticeView: View {
         } else if notice.event == .agents, let agent = notice.agent, notice.symbol == agent.symbol {
             NotchAgentMark(provider: agent, size: CapsuleLayout.symbolSize).frame(width: CapsuleLayout.symbolWidth)
 
+        } else if notice.event == .accessory {
+            NotchAccessoryProductImage(
+                assetName: notice.productTypeID,
+                fallbackSymbol: notice.symbol,
+                size: 20,
+                rotates: NotchAccessorySupport.rotatesProductArtwork(assetName: notice.productTypeID)
+            )
+        } else if notice.event == .battery, let percent = notice.batteryPercent {
+            NotchBatteryIcon(percent: percent, charging: notice.batteryCharging)
+        } else if notice.event == .capsLock {
+            NotchCapsLockDot(on: notice.symbol == "capslock.fill").frame(width: CapsuleLayout.symbolWidth)
         } else if notice.event == .microphone {
             let isWarningMic = notice.symbol == "mic.badge.xmark" || notice.symbol.hasPrefix("exclamationmark")
             AnimatedMicMuteSymbol(muted: isMutedMic, warning: isWarningMic,
@@ -237,7 +256,9 @@ struct NotchCapsuleRestingView: View {
                                         radius: CapsuleLayout.artworkSide(geometry) / 2)
                     }
                     if music.playback?.isPlaying == true {
-                        NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 10, tint: music.artworkTint?.color ?? .white)
+                        NotchLiveEqualizerBars(bars: 3, barWidth: 2, height: 10,
+                                               tint: music.artworkTint?.color ?? .white,
+                                               palette: music.artworkGlowPalette.map(\.color))
                     }
                 case .none:
                     EmptyView()
@@ -274,7 +295,7 @@ struct NotchCapsuleTimerStrip: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    service.openDefault()
+                    service.openActivity(.timer)
                 } label: {
                     if timer.session.isRunning {
                         TimelineView(.periodic(from: Date(timeIntervalSinceNow: NotchTimerSupport.tickScheduleOffset(
@@ -346,13 +367,16 @@ private struct NotchCapsuleCompanionMark: View {
     @ObservedObject private var usage = AgentUsageService.shared
     @ObservedObject private var calendar = NotchCalendarService.shared
     @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.notchCalendarHideSeconds) private var hideSeconds = false
 
     var body: some View {
         switch companion {
         case .downloads:
             HStack(spacing: CapsuleLayout.markSpacing) {
-                NotchCapsuleSymbol(name: "arrow.down.circle.fill")
-                if let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction {
+                let fraction = downloads.items.first(where: { $0.active && !$0.completed })?.fraction
+                NotchDownloadRing(fraction: fraction, size: CapsuleLayout.symbolWidth - 2)
+                    .frame(width: CapsuleLayout.symbolWidth)
+                if let fraction {
                     Text(fraction, format: NotchDownloadSupport.percentFormat(l10n.language))
                         .font(Font(CapsuleLayout.smallFont as CTFont)).lineLimit(1)
                         .frame(width: CapsuleLayout.downloadPercentWidth(l10n.language), alignment: .trailing)
@@ -407,7 +431,7 @@ struct NotchCapsuleAgentStrip: View {
                 Button { service.openActivity(.agents) } label: {
                     NotchCapsuleAgentMarks(providers: working)
                 }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
+                Button { service.openActivity(.agents) } label: {
                     NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
                         let text = reading(at: date, live: live)
                         Text(text)
@@ -438,7 +462,7 @@ struct NotchCapsuleAgentStrip: View {
     }
 }
 
-/// A download: its arrow and name, its progress and the percentage.
+/// A download: its file's icon, then the ring that fills as it arrives.
 struct NotchCapsuleDownloadStrip: View {
     @ObservedObject var service: NotchService
     let size: CGSize
@@ -453,23 +477,18 @@ struct NotchCapsuleDownloadStrip: View {
         NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
             HStack(spacing: CapsuleLayout.spacing) {
                 Button { service.openActivity(.downloads) } label: {
-                    NotchCapsuleSymbol(name: "arrow.down.circle.fill")
-                }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
-                    HStack(spacing: CapsuleLayout.spacing) {
-                        Text(name).font(Font(CapsuleLayout.detailFont as CTFont)).lineLimit(1).truncationMode(.middle)
-                        if let fraction = item?.fraction {
-                            NotchMeter(value: fraction, height: CapsuleLayout.meterHeight)
-                                .frame(width: CapsuleLayout.downloadMeterWidth)
-                                .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
-                            Text(fraction, format: NotchDownloadSupport.percentFormat(l10n.language))
-                                .font(Font(CapsuleLayout.smallFont as CTFont))
-                                .lineLimit(1)
-                                .frame(width: CapsuleLayout.downloadPercentWidth(l10n.language), alignment: .trailing)
+                    Group {
+                        if let item {
+                            NotchDownloadFileIcon(name: item.name, size: CapsuleLayout.symbolWidth + 2)
                         } else {
-                            ProgressView().controlSize(.mini).frame(width: CapsuleLayout.spinnerWidth)
+                            Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold))
                         }
                     }
+                    .frame(width: CapsuleLayout.symbolWidth)
+                }.buttonStyle(.plain)
+                Button { service.openDefault() } label: {
+                    NotchDownloadRing(fraction: item?.fraction, size: CapsuleLayout.symbolWidth - 2)
+                        .frame(width: CapsuleLayout.symbolWidth)
                 }.buttonStyle(.plain)
             }
         }
@@ -533,6 +552,7 @@ struct NotchCapsuleCalendarStrip: View {
     var displayGeometry: NotchGeometry? = nil
     @ObservedObject private var calendar = NotchCalendarService.shared
     @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.notchCalendarHideSeconds) private var hideSeconds = false
 
     private var text: NotchCalendarStrings { FeatureStrings.notchCalendar(l10n.language) }
     private var geometry: NotchGeometry { displayGeometry ?? service.geometry }
@@ -548,7 +568,8 @@ struct NotchCapsuleCalendarStrip: View {
             let companion = service.compactCompanion
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let title = CapsuleLayout.calendarTitle(countdown, language: l10n.language)
-                let remaining = NotchCalendarSupport.countdownText(until: countdown.target, now: context.date)
+                let remaining = NotchCalendarSupport.countdownText(until: countdown.target, now: context.date,
+                                                                   hideSeconds: hideSeconds)
                 NotchCapsuleRow(size: size, geometry: geometry,
                                 leading: companion == .music ? CapsuleLayout.artworkInset(geometry) : CapsuleLayout.endPadding) {
                     if let companion {
@@ -567,7 +588,7 @@ struct NotchCapsuleCalendarStrip: View {
                             Button { service.openCountdownEvent() } label: {
                                 Self.dot(countdown.event)
                             }.buttonStyle(.plain)
-                            Button { service.openDefault() } label: {
+                            Button { service.openCountdownEvent() } label: {
                                 HStack(spacing: CapsuleLayout.spacing) {
                                     Text(title).capsuleTitle().truncationMode(.tail)
                                     // The time left keeps its place; the start or end time
@@ -609,7 +630,7 @@ struct NotchCapsuleCalendarStrip: View {
     private func accessibilityValue(_ countdown: NotchCalendarCountdown, companion: NotchCompactActivity?,
                                     now: Date) -> String {
         let event = NotchCalendarSupport.countdownAccessibilityText(
-            until: countdown.target, now: now, locale: l10n.language.formattingLocale())
+            until: countdown.target, now: now, locale: l10n.language.formattingLocale(), hideSeconds: hideSeconds)
         guard companion == .timer else { return event }
         let timer = NotchTimerService.shared
         let reading = NotchTimerSupport.compactText(for: timer.session, at: timer.now,
@@ -621,7 +642,9 @@ struct NotchCapsuleCalendarStrip: View {
     static func clockMark(_ countdown: NotchCalendarCountdown, now: Date) -> some View {
         HStack(spacing: CapsuleLayout.markSpacing) {
             dot(countdown.event)
-            clock(NotchCalendarSupport.countdownText(until: countdown.target, now: now), ongoing: countdown.ongoing)
+            clock(NotchCalendarSupport.countdownText(until: countdown.target, now: now,
+                                                     hideSeconds: NotchCalendarSupport.hidesSeconds()),
+                  ongoing: countdown.ongoing)
         }
     }
 

@@ -117,6 +117,7 @@ enum NotchHoverTests {
         var capsuleMusicTitleShown = false
         static let musicTitleDuration: TimeInterval = 4
         var musicNamingWork: DispatchWorkItem?
+        var pulling = false
         var musicRequestWork: DispatchWorkItem?
         var musicStripFitsInPlace = false
         var openedActivities: [NotchModule] = []

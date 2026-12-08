@@ -34,9 +34,9 @@ private struct SettingsSectionAnchorModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .id(target)
-            .anchorPreference(key: SettingsSectionBoundsKey.self, value: .bounds) { bounds in
-                [target: [SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
-                                                padding: padding)]]
+            .transformAnchorPreference(key: SettingsSectionBoundsKey.self, value: .bounds) { value, bounds in
+                value[target, default: []].append(SettingsSectionBounds(anchor: bounds, cornerRadius: cornerRadius,
+                                                                        padding: padding))
             }
     }
 }
@@ -110,10 +110,11 @@ private struct SettingsSectionFocusModifier: ViewModifier {
         // ScrollViews and grouped Forms have registered their target IDs.
         DispatchQueue.main.async {
             guard self.highlightID == request.id else { return }
-            focus(target, using: proxy)
+            focus(target, highlight: request.highlight, using: proxy)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
                 guard self.highlightID == request.id else { return }
-                focus(target, using: proxy)
+                focus(target, highlight: request.highlight, using: proxy)
+                guard request.highlight else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
                     guard self.highlightID == request.id else { return }
                     if reduceMotion {
@@ -130,7 +131,7 @@ private struct SettingsSectionFocusModifier: ViewModifier {
 
     /// Centered, so the section lands in the middle of the eye line rather
     /// than at an edge of the window.
-    private func focus(_ target: SettingsHighlightTarget, using proxy: ScrollViewProxy) {
+    private func focus(_ target: SettingsHighlightTarget, highlight: Bool, using proxy: ScrollViewProxy) {
         // Keep Awake renders alone on `.energy` at the top; Displays cards
         // (Brightness, Extra Brightness, Wallpaper, Bluetooth) share one
         // ScrollView and scroll/highlight normally.
@@ -140,11 +141,11 @@ private struct SettingsSectionFocusModifier: ViewModifier {
         }
         if reduceMotion {
             proxy.scrollTo(target, anchor: .center)
-            focusedTarget = target
+            focusedTarget = highlight ? target : nil
         } else {
             withAnimation(.easeInOut(duration: 0.3)) {
                 proxy.scrollTo(target, anchor: .center)
-                focusedTarget = target
+                focusedTarget = highlight ? target : nil
             }
         }
     }

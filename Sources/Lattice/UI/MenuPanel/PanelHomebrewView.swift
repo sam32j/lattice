@@ -326,12 +326,7 @@ struct PanelHomebrewView: View {
                                               interactive: false))
         } else {
             content
-                .background(Color.primary.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                }
+                .modifier(HubSearchFieldGlass(active: searchFocused || !trimmedQuery.isEmpty))
         }
     }
 

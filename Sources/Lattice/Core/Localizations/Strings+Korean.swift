@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "사용할 수 있는 음소거 스위치를 켜고 조절할 수 있는 입력 음량을 0으로 설정하려고 시도합니다. 경고가 표시되면 일부 입력이 여전히 소리를 감지할 수 있습니다. Siri와 일부 앱은 여전히 사용자의 소리를 들을 수 있습니다.",
         micMutedHUD: "마이크를 음소거했습니다",
         micUnmutedHUD: "음소거를 해제했습니다",
-        micMuteMenuBarToggle: "메뉴 막대에 음소거 상태 표시",
+        micMuteMenuBarToggle: "음소거 상태 표시기 보기",
 
         pastePlainName: "일반 텍스트로 붙여넣기",
         pastePlainCaption: "색상, 글꼴, 서식 없이 복사한 내용을 붙여넣습니다. 원본은 클립보드에 유지됩니다.",

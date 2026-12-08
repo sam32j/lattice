@@ -91,6 +91,7 @@ enum NotchCompactTests {
     }
     struct NotchControlSurface: ViewModifier {
         let cornerRadius: CGFloat
+        var selected = false
         var interactive = true
         func body(content: Content) -> some View { content }
     }
@@ -237,14 +238,16 @@ enum NotchCompactTests {
                                         of: Date(timeIntervalSince1970: 1_780_000_000)) ?? Date(timeIntervalSince1970: 1_780_000_000)
         for language in AppLanguage.allCases {
             for width: CGFloat in [192, 304, 424] {
-                func height(title: String, chosen: Bool? = nil) -> CGFloat {
+                func height(title: String, chosen: Bool? = nil, meeting: URL? = nil) -> CGFloat {
                     let event = NotchCalendarEvent(id: "layout", title: title, calendar: "Calendar",
                                                    start: day, end: day.addingTimeInterval(3600),
-                                                   allDay: false, location: "Meeting room")
+                                                   allDay: false, location: "Meeting room", meetingURL: meeting)
                     let host = NSHostingView(rootView: NotchCalendarEventRow(event: event, day: day, now: day,
                                                                            isNext: true,
                                                                            text: FeatureStrings.notchCalendar(language),
-                                                                           countdown: chosen, choose: { _ in }, open: {})
+                                                                           page: FeatureStrings.notchCalendarPage(language),
+                                                                           countdown: chosen, choose: { _ in }, open: {},
+                                                                           join: { _ in })
                         .environment(\.locale, Locale(identifier: language.rawValue))
                         .frame(width: width))
                     host.layoutSubtreeIfNeeded()
@@ -254,8 +257,10 @@ enum NotchCompactTests {
                 }
                 let short = height(title: "Meeting")
                 let long = height(title: Array(repeating: "A long appointment title", count: 10).joined(separator: " "))
-                suite.expect(long > short + 40,
-                             "long agenda titles grow vertically instead of clipping into a fixed-height card")
+                suite.expect(long == short,
+                             "a long agenda title keeps to one line, so every card in the list is the same height")
+                suite.expect(height(title: "Meeting", meeting: URL(string: "https://zoom.us/j/123")) == short,
+                             "Join fits on the card's meta line without growing it")
                 suite.expect(height(title: "Meeting", chosen: true) == short,
                              "the mark of an event chosen to count down fits its time line without growing the card")
             }

@@ -11,9 +11,8 @@ extension SettingsView {
         case .appManager: AppManagerSettings()
         case .launcherGrid: GeneralSettings()
         case .notch: NotchSettings().id("notch")
-        case .notchWidget(let module): NotchSettings(initialContent: .module(module)).id(module)
-        case .notchCompanion: NotchSettings(initialContent: .companion).id("companion")
-        case .notchMascot: NotchMascotSettings()
+        case .notchWidget(let module): NotchSettings(initialContent: .module(module)).id("notch-\(module.rawValue)")
+        case .notchCompanion, .notchMascot: NotchMascotSettings()
         case .radialMenu: RadialMenuSettings()
         case .commandBar: FeatureConfigurationPage(feature: .commandBar) { CommandBarSettings() }
         case .energy:

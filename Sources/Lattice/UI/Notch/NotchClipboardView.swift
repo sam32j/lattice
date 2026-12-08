@@ -252,9 +252,9 @@ struct NotchClipboardView: View {
             card(entry, lifted: true) { expandedCard(entry, place: place) }
                 .frame(height: height)
                 .background {
-                    let backing = RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: -1)
+                    let backing = RoundedRectangle(cornerRadius: 20, style: .continuous).inset(by: -1)
                     Group {
-                        if glassSurface { backing.fill(.ultraThickMaterial) } else { backing.fill(.black) }
+                        if glassSurface { backing.fill(Color(white: 0.06).opacity(0.94)) } else { backing.fill(.black) }
                     }
                     .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
                 }
@@ -357,17 +357,16 @@ struct NotchClipboardView: View {
     /// Liquid Glass instead, as an opaque gray would stand out of the glass.
     private func card<Content: View>(_ entry: ClipboardHistoryEntry, lifted: Bool = false,
                                      @ViewBuilder content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return content()
-            .modifier(NotchControlSurface(cornerRadius: 14, selected: entry.isPinned))
+            .modifier(NotchControlSurface(cornerRadius: 20, selected: entry.isPinned))
             .background {
                 if lifted {
-                    if glassSurface { shape.fill(.ultraThickMaterial) } else { shape.fill(Color(white: 0.09)) }
+                    if glassSurface { shape.fill(Color(white: 0.07).opacity(0.94)) } else { shape.fill(Color(white: 0.09)) }
                 }
             }
             .overlay {
                 ZStack {
-                    if lifted { shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
                     shape.strokeBorder(.white.opacity(highlightedID == entry.id ? 0.34 : 0), lineWidth: 1)
                 }
                 .allowsHitTesting(false)
@@ -509,9 +508,9 @@ struct NotchClipboardView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: NotchLayout.clipboardSearchHeight)
-        .modifier(NotchControlSurface(cornerRadius: 14))
+        .modifier(NotchControlSurface(cornerRadius: 20))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(.white.opacity(searching ? 0.34 : 0), lineWidth: 1)
                 .allowsHitTesting(false)
         }

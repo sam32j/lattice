@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "使用できる消音スイッチをオンにし、調整できる入力音量をゼロにします。警告が表示された場合は、音を拾っている入力がある可能性があります。Siriや一部のアプリには声が届く場合があります。",
         micMutedHUD: "マイクを消音しました",
         micUnmutedHUD: "消音を解除しました",
-        micMuteMenuBarToggle: "メニューバーにミュート状態を表示",
+        micMuteMenuBarToggle: "ミュート状態インジケータを表示",
         pastePlainName: "プレーンテキストとしてペースト",
         pastePlainCaption: "コピーした内容を色・フォント・書式なしでペーストします。元の内容はクリップボードに残ります。",
         launcherName: "Lattice ハブ",

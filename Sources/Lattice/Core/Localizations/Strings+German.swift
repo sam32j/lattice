@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Versucht, alle verfügbaren Stummschalter zu aktivieren und jede regelbare Eingangslautstärke auf null zu setzen. Eine Warnung bedeutet, dass ein Eingang noch Ton erfassen könnte. Siri und einige Apps können dich weiterhin hören.",
         micMutedHUD: "Mikrofon stumm",
         micUnmutedHUD: "Stummschaltung aus",
-        micMuteMenuBarToggle: "Stummschaltstatus in der Menüleiste anzeigen",
+        micMuteMenuBarToggle: "Stummschalt-Indikator anzeigen",
         pastePlainName: "Als reinen Text einsetzen",
         pastePlainCaption: "Setzt Kopiertes ohne Farben, Schriften oder Formatierung ein. Das Original bleibt in der Zwischenablage.",
         launcherName: "Lattice Hub",

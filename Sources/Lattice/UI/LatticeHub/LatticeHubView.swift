@@ -124,8 +124,14 @@ struct LatticeHubView: View {
         // natural-height page at the TOP and clip only at the bottom edge.
         .modifier(HubTopPinnedViewport(enabled: notchSize == nil))
         .frame(maxHeight: .infinity, alignment: .top)
-        .background { if notchSize == nil { HUDBackdrop(cornerRadius: 22, contrast: .standard) } }
-        .clipShape(RoundedRectangle(cornerRadius: notchSize == nil ? 22 : 0, style: .continuous))
+        .background { if notchSize == nil { HubDynamicGlassBackdrop(cornerRadius: HubDynamicGlassBackdrop.panelCornerRadius) } }
+        // In the island the page clips only its height: a pressed tile's
+        // glass swells past the page's sides into the island's margin,
+        // which the island's own outline still bounds.
+        .clipShape(HubPageClip(cornerRadius: notchSize == nil ? HubDynamicGlassBackdrop.panelCornerRadius : 0,
+                               horizontalBleed: notchSize == nil ? 0 : 24))
+        // Dark like the island, so content reads over the dark upper glass.
+        .environment(\.colorScheme, .dark)
         .transaction { if reduceMotion { $0.animation = nil } }
         .notchBand(leading: {
             if notchSize != nil {
@@ -257,13 +263,18 @@ struct LatticeHubView: View {
             } else if notchSize == nil {
                 // Only the tiles scroll when the root is too tall. The
                 // common header and quick controls never move on return.
+                // The scroll view clips a little outside the tiles, so a
+                // pressed tile's swelling glass is not cut at the edges; the
+                // tiles themselves keep their place.
                 ScrollView(.vertical) {
                     grid
                         .frame(maxWidth: .infinity)
                 }
+                .contentMargins(Self.tileBleed, for: .scrollContent)
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(height: min(HubToolLayout.hudHeight(count: launcher.visibleCount),
-                                   floatingGridViewportHeight))
+                                   floatingGridViewportHeight) + Self.tileBleed * 2)
+                .padding(-Self.tileBleed)
             } else {
                 grid
             }
@@ -401,7 +412,8 @@ struct LatticeHubView: View {
     private var notificationSymbol: String {
         if dnd.isActive {
             return "moon.fill"
-        } else if !notifications.items.isEmpty {
+        } else if notifications.items.contains(where: { !notifications.readIDs.contains($0.id) }) {
+            // The dot stands for messages not yet read, not for any at all.
             return "bell.badge.fill"
         } else {
             return "bell"
@@ -517,5 +529,79 @@ private struct HubTopPinnedLayout: Layout {
         guard let child = subviews.first else { return }
         child.place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
                     proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
+/// The floating hub's panel, glassed like the Dynamic Island: clear Liquid
+/// Glass under a shade that is dark at the top and clears toward the bottom,
+/// so the desktop's light and the glass's refraction show through below.
+/// The panel is always drawn in dark appearance, as the island is, so its
+/// content stays legible over the dark upper glass.
+extension LatticeHubView {
+    /// Room a pressed tile's glass may swell into beyond the grid.
+    static let tileBleed: CGFloat = 8
+}
+
+/// The Hub page's clip: its rounded panel when floating, its height alone
+/// (with room at the sides) in the island.
+struct HubPageClip: Shape {
+    let cornerRadius: CGFloat
+    let horizontalBleed: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: rect.insetBy(dx: -horizontalBleed, dy: 0), cornerRadius: cornerRadius, style: .continuous)
+    }
+}
+
+struct HubDynamicGlassBackdrop: View {
+    /// The floating hub panel's corner; the window's layer mask uses it too.
+    static let panelCornerRadius: CGFloat = 30
+    let cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
+        let top = contrast == .increased ? 0.94 : 0.90
+        let bottom = contrast == .increased ? 0.76 : 0.56
+        return (0...32).map { index in
+            let t = Double(index) / 32
+            // Holds its tint through the upper half, then gently lightens below
+            // while preserving legible contrast for lower list rows and footers
+            // over bright windows.
+            return Gradient.Stop(color: .black.opacity(top - (top - bottom) * pow(t, 2.0)), location: t)
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let gradient = LinearGradient(stops: Self.shade(contrast: contrast), startPoint: .top, endPoint: .bottom)
+        Group {
+#if compiler(>=6.2)
+            if #available(macOS 26, *), !reduceTransparency {
+                Color.clear
+                    .glassEffect(.clear, in: shape)
+                    .environment(\.appearsActive, true)
+                    .materialActiveAppearance(.active)
+                    .overlay { gradient.clipShape(shape) }
+            } else {
+                fallback(shape: shape, gradient: gradient)
+            }
+#else
+            fallback(shape: shape, gradient: gradient)
+#endif
+        }
+        .environment(\.colorScheme, .dark)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func fallback(shape: RoundedRectangle, gradient: LinearGradient) -> some View {
+        if reduceTransparency {
+            shape.fill(Color(white: 0.1))
+        } else {
+            HUDBackdrop(cornerRadius: cornerRadius, contrast: .standard)
+                .overlay { gradient.clipShape(shape) }
+        }
     }
 }

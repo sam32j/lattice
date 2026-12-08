@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Intenta activar los controles de silencio disponibles y poner a cero el volumen de las entradas que permiten ajustarlo. Un aviso indica que alguna entrada podría seguir captando sonido. Siri y algunas apps aún pueden oírte.",
         micMutedHUD: "Micrófono silenciado",
         micUnmutedHUD: "Silencio desactivado",
-        micMuteMenuBarToggle: "Mostrar el estado de silencio en la barra de menús",
+        micMuteMenuBarToggle: "Mostrar indicador de estado de silencio",
         pastePlainName: "Pegar como texto sin formato",
         pastePlainCaption: "Pega lo copiado sin colores, fuentes ni formato. El original se mantiene en el portapapeles.",
         launcherName: "Lattice Hub",

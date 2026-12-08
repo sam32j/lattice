@@ -64,8 +64,7 @@ enum NotchCapsuleTests {
             ("agents", Layout.agentSurface(reading: "1:02:33", working: 2, geometry: geometry)),
             ("keep awake", Layout.keepAwakeSurface(reading: "26h05", geometry: geometry)),
             ("keep awake without an end", Layout.keepAwakeSurface(reading: nil, geometry: geometry)),
-            ("download", Layout.downloadSurface(name: "Installer.dmg", hasProgress: true, geometry: geometry, language: language)),
-            ("long download", Layout.downloadSurface(name: long, hasProgress: false, geometry: geometry, language: language)),
+            ("download", Layout.downloadSurface(geometry: geometry)),
             ("calendar", Layout.calendarSurface(title: "Design review", time: "· 19:15", geometry: geometry)),
             ("long calendar", Layout.calendarSurface(title: long, time: "→ 19:15", geometry: geometry)),
         ]

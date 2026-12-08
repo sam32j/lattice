@@ -1052,39 +1052,33 @@ final class ScreenshotService: ObservableObject {
         return provider
     }
 
-    /// The quick preview must start dragging without synchronously encoding
-    /// potentially multi-megapixel screenshots on the main thread. Export is
-    /// requested lazily by the drop destination; it still receives the exact
-    /// original PNG pixels and image scale, never the display thumbnail.
+    /// Returns an `NSItemProvider` backed by a real temporary PNG file URL so
+    /// drops work across Finder, browsers, Electron/chat apps, and editors.
+    /// Uses `prewrittenURL` when the preview already exported the file in the
+    /// background so drag startup stays instant.
     static func previewDragItemProvider(image: CGImage,
                                         scale: CGFloat,
-                                        strings: ScreenshotFeatureStrings) -> NSItemProvider {
+                                        strings: ScreenshotFeatureStrings,
+                                        prewrittenURL: URL? = nil) -> NSItemProvider {
+        if let prewrittenURL,
+           FileManager.default.fileExists(atPath: prewrittenURL.path),
+           let provider = NSItemProvider(contentsOf: prewrittenURL) {
+            return provider
+        }
         let provider = NSItemProvider()
         provider.suggestedName = ScreenshotSupport.fileName(prefix: strings.fileNamePrefix,
-                                                             date: Date())
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier,
+                                                            date: Date())
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.png.identifier,
+                                            fileOptions: [],
                                             visibility: .all) { completion in
             DispatchQueue.global(qos: .userInitiated).async {
-                if let data = ScreenshotRenderer.pngData(from: image, scale: scale) {
-                    completion(data, nil)
-                } else {
-                    completion(nil, CocoaError(.fileWriteUnknown))
+                guard let url = temporaryExportFile(image: image, scale: scale, strings: strings) else {
+                    completion(nil, false, CocoaError(.fileWriteUnknown))
+                    return
                 }
+                completion(url, false, nil)
             }
             return nil
-        }
-        provider.registerFileRepresentation(forTypeIdentifier: UTType.png.identifier,
-                                            fileOptions: [], visibility: .all) { completion in
-            let progress = Progress(totalUnitCount: 1)
-            DispatchQueue.global(qos: .userInitiated).async {
-                if let url = temporaryExportFile(image: image, scale: scale, strings: strings) {
-                    progress.completedUnitCount = 1
-                    completion(url, false, nil)
-                } else {
-                    completion(nil, false, CocoaError(.fileWriteUnknown))
-                }
-            }
-            return progress
         }
         return provider
     }

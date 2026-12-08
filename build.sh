@@ -384,6 +384,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchEditorStrings.swift
         Sources/Lattice/Core/NotchWidgetTitleSupport.swift
         Sources/Lattice/Core/NotchLiveActivitySettingsStrings.swift
+        Sources/Lattice/Core/NotchModernSettingsStrings.swift
         Sources/Lattice/Core/NotchOpeningStrings.swift
         Sources/Lattice/Services/Notch/NotchDelayPreset.swift
         Sources/Lattice/UI/Settings/NotchSettingsTabRow.swift
@@ -416,6 +417,11 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchDownloadProgressObserver.swift
         Sources/Lattice/Core/NotchCalendarStrings.swift
         Sources/Lattice/Core/NotchNotificationStrings.swift
+        Sources/Lattice/Core/NotchCalendarPageStrings.swift
+        Sources/Lattice/Core/NotchDownloadsPageStrings.swift
+        Sources/Lattice/Core/NotchNotificationReaderStrings.swift
+        Sources/Lattice/Services/Notch/NotchPagingSwipe.swift
+        Sources/Lattice/UI/Notch/NotchDownloadRing.swift
         Sources/Lattice/Core/NotchGestureStrings.swift
         Sources/Lattice/Core/NotchAgentStrings.swift
         Sources/Lattice/Core/CodexAccountStrings.swift
@@ -1156,6 +1162,10 @@ fi
 if [[ -d Resources/Images ]]; then
     mkdir -p "$STAGE/Contents/Resources/Images"
     cp Resources/Images/* "$STAGE/Contents/Resources/Images/"
+fi
+if [[ -d Resources/Accessories ]]; then
+    mkdir -p "$STAGE/Contents/Resources/Accessories"
+    cp Resources/Accessories/* "$STAGE/Contents/Resources/Accessories/"
 fi
 xattr -c -r "$STAGE" 2>/dev/null || true
 

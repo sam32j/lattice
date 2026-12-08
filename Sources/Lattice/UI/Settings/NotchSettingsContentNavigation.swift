@@ -1,6 +1,12 @@
 import SwiftUI
 import EventKit
 
+enum NotchSettingsPopover: Hashable {
+    case music
+    case calendar
+    case timer
+}
+
 extension NotchSettings {
     var layoutPage: some View {
         SettingsCard {
@@ -11,87 +17,6 @@ extension NotchSettings {
                 .buttonStyle(.borderedProminent)
                 .font(.body)
                 .controlSize(.regular)
-            }
-        }
-    }
-
-    @ViewBuilder
-    func contentDetailView(selection: NotchContentDestination) -> some View {
-        Group {
-            if selection == .companion {
-                NotchMascotSettings(embedded: true)
-                    .frame(minHeight: 0, maxHeight: .infinity)
-            } else {
-                moduleDetail
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-        .padding(22)
-        .clipped()
-    }
-
-
-    var moduleDetail: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SettingsCard(title: selectedModule.title(l10n.language)) {
-                    PermissionGatedSettingsRow(title: SettingsContentStrings.enable(selectedModule.title(l10n.language), language: l10n.language),
-                                      isOn: moduleEnableBinding(selectedModule),
-                                      requiring: moduleFeature(selectedModule)?.activationPermissions ?? [])
-                        .disabled(selectedModule == .hub)
-                    if selectedModule == .captures {
-                        VStack(alignment: .leading, spacing: 13) {
-                            Divider()
-                            ForEach(contentFeatures(selectedModule), id: \.self) { feature in
-                                PermissionGatedSettingsRow(title: feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)),
-                                                  isOn: contentFeatureBinding(feature), requiring: feature.activationPermissions)
-                            }
-                        }
-                        .transition(.settingsReveal)
-                    }
-                }
-                NotchIslandPreview(module: selectedModule, hidden: !isShown(selectedModule))
-                    .frame(height: 280)
-                if hasOptions(selectedModule) {
-                    SettingsCard { moduleOptions(selectedModule) }
-                        .disabled(!isShown(selectedModule))
-                        .opacity(isShown(selectedModule) ? 1 : 0.55)
-                        .transition(.settingsReveal)
-                }
-            }
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, 22)
-        }
-        .frame(minHeight: 0, maxHeight: .infinity)
-        .id(selectedModule)
-    }
-
-    var sectionList: some View {
-        SettingsCard(title: editor.content) {
-            ForEach(orderedModules) { module in
-                PanelReorderableItem(item: module,
-                    order: Binding(get: { orderedModules }, set: { order = $0.map(\.rawValue).joined(separator: ",") }),
-                    dragging: $draggingModule) {
-                    NotchContentNavigationRow(symbol: module.symbol, title: module.title(l10n.language),
-                                              enabled: isShown(module), language: l10n.language) {
-                        showModule(module)
-                    }
-                    .contextMenu {
-                        Button(FeatureStrings.clipboard(l10n.language).moveUp) { moveModule(module, by: -1) }
-                            .disabled(orderedModules.first == module)
-                        Button(FeatureStrings.clipboard(l10n.language).moveDown) { moveModule(module, by: 1) }
-                            .disabled(orderedModules.last == module)
-                    }
-                    .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveUp) { moveModule(module, by: -1) }
-                    .accessibilityAction(named: FeatureStrings.clipboard(l10n.language).moveDown) { moveModule(module, by: 1) }
-                }
-            }
-            NotchContentNavigationRow(symbol: AppFeature.notchMascot.symbolName,
-                                      title: FeatureStrings.notchMascot(l10n.language).title,
-                                      enabled: mascotEnabled && features.isAvailable(.notchMascot),
-                                      language: l10n.language) {
-                router.request(FeatureSettingsDestination(.notchCompanion))
             }
         }
     }
@@ -116,36 +41,7 @@ extension NotchSettings {
         })
     }
 
-    func moveModule(_ module: NotchModule, by offset: Int) {
-        var modules = orderedModules
-        guard let index = modules.firstIndex(of: module), modules.indices.contains(index + offset) else { return }
-        modules.swapAt(index, index + offset)
-        order = modules.map(\.rawValue).joined(separator: ",")
-    }
-
-    func contentFeatures(_ module: NotchModule) -> [AppFeature] {
-        module == .captures ? [.screenshot, .screenRecorder] : []
-    }
-
-    func contentFeatureBinding(_ feature: AppFeature) -> Binding<Bool> {
-        Binding(get: { feature.isAvailable }, set: { enabled in
-            for key in feature.enabledKeys { UserDefaults.standard.set(enabled, forKey: key) }
-            if feature == .screenshot { UserDefaults.standard.set(enabled, forKey: DefaultsKey.screenshotEnabled) }
-            if feature == .screenRecorder { UserDefaults.standard.set(enabled, forKey: DefaultsKey.screenRecorderEnabled) }
-            FeatureRuntime.shared.setAvailable([feature], enabled)
-            FeatureRuntime.shared.sync([feature])
-            sync()
-        })
-    }
-
     func isShown(_ module: NotchModule) -> Bool {
         module.isAvailable() && moduleBinding(module).wrappedValue
     }
-
-    /// Tools arrange themselves in the island and have no extra options card.
-    func hasOptions(_ module: NotchModule) -> Bool {
-        module != .hub
-    }
-
-
 }

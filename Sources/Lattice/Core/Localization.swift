@@ -50,6 +50,23 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    /// `format` filled with `count`, in the one, few or many form the
+    /// language gives that number. Languages with two forms ignore `few`.
+    func counted(_ count: Int, one: String, few: String, many: String) -> String {
+        let format: String
+        switch countAgreement {
+        case .oneAndMany:
+            format = count == 1 ? one : many
+        case .byLastDigits:
+            let lastTwo = abs(count) % 100, last = abs(count) % 10
+            format = last == 1 && lastTwo != 11 ? one
+                : (2...4).contains(last) && !(12...14).contains(lastTwo) ? few : many
+        case .byWholeNumber:
+            format = count == 1 ? one : (2...4).contains(count) ? few : many
+        }
+        return String(format: format, locale: Locale(identifier: rawValue), count)
+    }
+
     /// The language's own name, shown in its own script, the way macOS lists them.
     var displayName: String {
         switch self {
@@ -1046,7 +1063,7 @@ extension Strings {
         micMuteCaption: "Tenta acionar as chaves de silenciamento disponíveis e zerar o volume das entradas que permitem ajuste. Um aviso indica que algum microfone pode continuar captando. A Siri e alguns apps ainda podem ouvir você.",
         micMutedHUD: "Microfone silenciado",
         micUnmutedHUD: "Silenciamento desativado",
-        micMuteMenuBarToggle: "Mostrar estado de silêncio na barra de menus",
+        micMuteMenuBarToggle: "Mostrar indicador de estado de silêncio",
         pastePlainName: "Colar como texto puro",
         pastePlainCaption: "Cola o que foi copiado sem cores, fontes ou formatação. O conteúdo original continua no clipboard.",
         launcherName: "Lattice Hub",
@@ -1762,7 +1779,7 @@ extension Strings {
         micMuteCaption: "Tries to engage each available mute switch and set each adjustable input volume to zero. A warning means an input may still be live. Siri and some apps may still hear you.",
         micMutedHUD: "Muted",
         micUnmutedHUD: "Unmuted",
-        micMuteMenuBarToggle: "Show mute status in menu bar",
+        micMuteMenuBarToggle: "Show mute status indicator",
         pastePlainName: "Paste as plain text",
         pastePlainCaption: "Pastes what you copied without colors, fonts or formatting. The original stays on the clipboard.",
         launcherName: "Lattice Hub",

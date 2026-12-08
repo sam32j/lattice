@@ -7,6 +7,8 @@ import SwiftUI
 /// Sizes shared by a row, its helpers and the divider between rows.
 struct KillProcessRowMetrics {
     let compact: Bool
+    /// Both icon sizes, for drawing them ahead of the rows.
+    static let iconSizes: [CGFloat] = [22, 28]
 
     var iconSize: CGFloat { compact ? 22 : 28 }
     var spacing: CGFloat { compact ? 8 : 10 }

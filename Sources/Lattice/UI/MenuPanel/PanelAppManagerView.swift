@@ -122,7 +122,8 @@ struct AppManagerPanelPicker: View {
                 title: strings.tabsLabel,
                 options: state.tabs.map { ($0, $0.shortTitle(strings)) },
                 selection: Binding(get: { state.shownTab }, set: { state.tab = $0 }),
-                dot: { AppManagerAttention.shared.dot(for: $0) })
+                dot: { AppManagerAttention.shared.dot(for: $0) },
+                glass: true)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 5)
         }

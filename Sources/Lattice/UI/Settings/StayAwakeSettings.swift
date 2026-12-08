@@ -22,6 +22,8 @@ struct StayAwakeSettings: View {
     @AppStorage(DefaultsKey.keepAwakeRunningApps) private var runningApps = false
     @AppStorage(DefaultsKey.keepAwakeMouseJiggleEnabled) private var mouseJiggle = false
     @AppStorage(DefaultsKey.keepAwakeMouseJiggleInterval) private var mouseJiggleInterval = 5
+    @AppStorage(DefaultsKey.notchEnabled) private var notchEnabled = false
+    @AppStorage(DefaultsKey.notchKeepAwakeActivity) private var notchKeepAwakeActivity = false
     @AppStorage(DefaultsKey.hotkeyEnabled) private var hotkeyEnabled = true
     @State private var pickingTime = false
     /// Lid setup usually finishes within milliseconds; its caption and the
@@ -192,6 +194,23 @@ struct StayAwakeSettings: View {
             }
             SettingsRow(symbol: "lock.fill", title: strings.pauseLockedTitle, caption: strings.pauseLockedCaption) {
                 Toggle(strings.pauseLockedTitle, isOn: $pauseWhenLocked).labelsHidden()
+            }
+            if notchEnabled && AppFeature.notch.isAvailable {
+                let copy = FeatureStrings.notchModernSettings(l10n.language)
+                SettingsRow(symbol: AppFeature.notch.symbolName,
+                            title: copy.showLiveActivity,
+                            caption: copy.stayAwakeLiveActivityCaption) {
+                    Toggle(copy.showLiveActivity, isOn: $notchKeepAwakeActivity)
+                        .labelsHidden()
+                }
+                .settingsSectionAnchor(.keepAwakeLiveActivity, cornerRadius: 10, padding: 6)
+                .settingsSearchable(FeatureStrings.notchModernSettings(l10n.language).showLiveActivity,
+                                    page: .energy, anchor: .keepAwakeLiveActivity,
+                                    feature: .keepAwake, shownWhen: DefaultsKey.notchEnabled,
+                                    aliases: [FeatureStrings.notchModernSettings(l10n.language).stayAwakeSession, "live activity", "stay awake"])
+                .onChange(of: notchKeepAwakeActivity) { _, _ in
+                    NotchService.shared.syncWithPreferences()
+                }
             }
         }
     }

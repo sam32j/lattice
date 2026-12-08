@@ -17,6 +17,8 @@ struct SettingsFullWidthSegmentedControl<Value: Hashable>: View {
     @Binding var selection: Value
     /// A dot after a segment's label, for a section that wants attention.
     var dot: (Value) -> Color? = { _ in nil }
+    /// Liquid Glass track and thumb, for the floating Hub's glass panel.
+    var glass = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,15 +35,22 @@ struct SettingsFullWidthSegmentedControl<Value: Hashable>: View {
         .background(alignment: .leading) {
             GeometryReader { proxy in
                 let width = proxy.size.width / CGFloat(max(options.count, 1))
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
-                    .frame(width: width)
-                    .offset(x: width * CGFloat(selectedIndex))
+                Group {
+                    if glass {
+                        Color.clear.modifier(HubFloatingGlass(
+                            shape: RoundedRectangle(cornerRadius: 7, style: .continuous), emphasis: 1))
+                    } else {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color(nsColor: .controlBackgroundColor))
+                            .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                    }
+                }
+                .frame(width: width)
+                .offset(x: width * CGFloat(selectedIndex))
             }
         }
         .padding(2)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .modifier(SegmentedTrack(glass: glass))
         .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.1), value: selectedIndex)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
@@ -68,6 +77,19 @@ struct SettingsFullWidthSegmentedControl<Value: Hashable>: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+private struct SegmentedTrack: ViewModifier {
+    let glass: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: glass ? 9 : 8, style: .continuous)
+        if glass {
+            content.modifier(HubFloatingGlass(shape: shape, interactive: false))
+        } else {
+            content.background(Color.primary.opacity(0.06), in: shape)
+        }
     }
 }
 

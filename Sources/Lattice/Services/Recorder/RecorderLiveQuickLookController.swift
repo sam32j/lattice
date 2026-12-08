@@ -4,6 +4,7 @@
 import AppKit
 import AVFoundation
 import AVKit
+import CryptoKit
 import UniformTypeIdentifiers
 
 /// Instant Quick Look player for screen recordings that carry a `-pointer.bin`
@@ -214,31 +215,49 @@ final class RecorderLiveQuickLookController: NSObject, NSWindowDelegate {
     }
 }
 
+private enum RecorderDragCacheState {
+    static let lock = NSLock()
+    static var inFlight: Set<String> = []
+    static var deletedGeneration: [String: UInt64] = [:]
+    static var clearAllGeneration: UInt64 = 0
+}
+
 extension RecorderTakeStore {
-    /// Returns an `NSItemProvider` that starts dragging immediately and, when
-    /// the recording has a `-pointer.bin` sidecar, composes the raw pointer
-    /// track on demand only when a drop destination requests the file.
+    /// Returns an `NSItemProvider` backed by a real `public.file-url` so drags
+    /// from the Recent Captures carousel and recording preview drop reliably
+    /// into Finder, browsers, Electron/chat apps, and editors.
+    ///
+    /// When a recording carries a `-pointer.bin` sidecar, returns the
+    /// pre-rendered pointer-composited `.mp4` from `Lattice-Drag-Cache`
+    /// immediately on a cache hit, and falls back to deferred off-main-thread
+    /// pointer composition on a cache miss so dragged recordings never drop
+    /// their cursor overlay.
     static func dragItemProvider(for url: URL) -> NSItemProvider {
         let pointerURL = sidecarPointerURL(for: url)
         guard FileManager.default.fileExists(atPath: pointerURL.path) else {
             return NSItemProvider(contentsOf: url) ?? NSItemProvider()
         }
-        let stem = url.deletingPathExtension().lastPathComponent
+        if let cached = cachedRenderedDragURL(for: url),
+           FileManager.default.fileExists(atPath: cached.path),
+           let provider = NSItemProvider(contentsOf: cached) {
+            return provider
+        }
+        prewarmDragRender(for: url)
         let provider = NSItemProvider()
-        provider.suggestedName = stem
-        provider.registerFileRepresentation(
-            forTypeIdentifier: UTType.mpeg4Movie.identifier,
-            fileOptions: [],
-            visibility: .all
-        ) { completion in
-            let progress = Progress(totalUnitCount: 100)
+        provider.suggestedName = "\(url.deletingPathExtension().lastPathComponent).mp4"
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.mpeg4Movie.identifier,
+                                            fileOptions: [],
+                                            visibility: .all) { completion in
             Task.detached(priority: .userInitiated) {
-                let tempDir = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("Lattice-Drag-\(UUID().uuidString)", isDirectory: true)
-                try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-                let outputURL = tempDir.appendingPathComponent("\(stem).mp4")
+                if let cached = cachedRenderedDragURL(for: url),
+                   FileManager.default.fileExists(atPath: cached.path) {
+                    completion(cached, false, nil)
+                    return
+                }
+                let cacheDir = dragCacheDirectory
+                try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+                let outURL = cacheDir.appendingPathComponent("\(UUID().uuidString).mp4")
                 guard let renderTake = RecorderTakeStore.shared.importVideo(at: url) else {
-                    try? FileManager.default.removeItem(at: tempDir)
                     completion(nil, false, CocoaError(.fileReadUnknown))
                     return
                 }
@@ -249,23 +268,146 @@ extension RecorderTakeStore {
                     take: renderTake,
                     document: rawDocument,
                     output: .video,
-                    to: outputURL,
-                    progress: { fraction in
-                        progress.completedUnitCount = Int64((fraction * 100).rounded())
-                    }
+                    to: outURL,
+                    progress: { _ in }
                 )
-                if failure == nil, FileManager.default.fileExists(atPath: outputURL.path) {
-                    completion(outputURL, false, nil)
-                    // NSItemProvider copies the yielded file synchronously before
-                    // `completion` returns when `openInPlace` is false.
-                    try? FileManager.default.removeItem(at: tempDir)
-                } else {
-                    try? FileManager.default.removeItem(at: tempDir)
-                    completion(nil, false, failure ?? CocoaError(.fileWriteUnknown))
+                guard failure == nil, FileManager.default.fileExists(atPath: outURL.path) else {
+                    try? FileManager.default.removeItem(at: outURL)
+                    completion(nil, false, CocoaError(.fileWriteUnknown))
+                    return
+                }
+                completion(outURL, false, nil)
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3600) {
+                    try? FileManager.default.removeItem(at: outURL)
                 }
             }
-            return progress
+            return nil
         }
         return provider
+    }
+
+    /// Pre-renders a pointer-composited `.mp4` into `Lattice-Drag-Cache` on a
+    /// background task so subsequent drags carry both a real `public.file-url`
+    /// and the cursor overlay with zero drag lag.
+    static func prewarmDragRender(for url: URL) {
+        let pointerURL = sidecarPointerURL(for: url)
+        guard FileManager.default.fileExists(atPath: pointerURL.path),
+              let cachedURL = cachedRenderedDragURL(for: url),
+              !FileManager.default.fileExists(atPath: cachedURL.path) else {
+            return
+        }
+        let sourceKey = url.standardizedFileURL.path
+        let jobKey = cachedURL.path
+        let (shouldStart, startClearGen, startPathGen) = RecorderDragCacheState.lock.withLock {
+            let inserted = RecorderDragCacheState.inFlight.insert(jobKey).inserted
+            return (inserted,
+                    RecorderDragCacheState.clearAllGeneration,
+                    RecorderDragCacheState.deletedGeneration[sourceKey] ?? 0)
+        }
+        guard shouldStart else { return }
+
+        Task.detached(priority: .userInitiated) {
+            defer {
+                RecorderDragCacheState.lock.withLock {
+                    _ = RecorderDragCacheState.inFlight.remove(jobKey)
+                }
+            }
+            let cacheDir = cachedURL.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+            let tmpURL = cacheDir.appendingPathComponent(".\(UUID().uuidString).tmp.mp4")
+            defer { try? FileManager.default.removeItem(at: tmpURL) }
+
+            guard let renderTake = RecorderTakeStore.shared.importVideo(at: url) else { return }
+            defer { RecorderTakeStore.shared.delete(renderTake) }
+
+            let rawDocument = RecorderEditDocument().applying(.raw)
+            let exporter = RecorderExporter()
+            let failure = await exporter.export(
+                take: renderTake,
+                document: rawDocument,
+                output: .video,
+                to: tmpURL,
+                progress: { _ in }
+            )
+            guard failure == nil, FileManager.default.fileExists(atPath: tmpURL.path) else { return }
+            let stillValid = RecorderDragCacheState.lock.withLock {
+                RecorderDragCacheState.clearAllGeneration == startClearGen
+                    && (RecorderDragCacheState.deletedGeneration[sourceKey] ?? 0) == startPathGen
+            }
+            guard stillValid, FileManager.default.fileExists(atPath: url.path) else { return }
+            try? FileManager.default.removeItem(at: cachedURL)
+            try? FileManager.default.moveItem(at: tmpURL, to: cachedURL)
+            pruneDragCache(in: cacheDir)
+        }
+    }
+
+    /// Deletes any cached pointer-composited drag export for `url` and prevents
+    /// any in-flight render for `url` from publishing after deletion.
+    static func removeCachedDragRender(for url: URL) {
+        let sourceKey = url.standardizedFileURL.path
+        RecorderDragCacheState.lock.withLock {
+            RecorderDragCacheState.deletedGeneration[sourceKey, default: 0] &+= 1
+        }
+        let prefix = cacheFilePrefix(for: url)
+        let cacheDir = dragCacheDirectory
+        DispatchQueue.global(qos: .utility).async {
+            guard let items = try? FileManager.default.contentsOfDirectory(
+                at: cacheDir, includingPropertiesForKeys: nil
+            ) else { return }
+            for item in items where item.lastPathComponent.hasPrefix(prefix) && item.pathExtension == "mp4" {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
+    }
+
+    /// Removes all cached drag renders and invalidates all in-flight renders.
+    static func removeAllCachedDragRenders() {
+        RecorderDragCacheState.lock.withLock {
+            RecorderDragCacheState.clearAllGeneration &+= 1
+        }
+        let cacheDir = dragCacheDirectory
+        DispatchQueue.global(qos: .utility).async {
+            try? FileManager.default.removeItem(at: cacheDir)
+        }
+    }
+
+    private static var dragCacheDirectory: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("Lattice-Drag-Cache", isDirectory: true)
+    }
+
+    private static func cacheFilePrefix(for url: URL) -> String {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let hash = SHA256.hash(data: Data(url.standardizedFileURL.path.utf8))
+            .prefix(6).map { String(format: "%02x", $0) }.joined()
+        return "\(stem)-\(hash)-"
+    }
+
+    private static func cachedRenderedDragURL(for url: URL) -> URL? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let mtime = attrs[.modificationDate] as? Date else {
+            return nil
+        }
+        let stamp = Int(mtime.timeIntervalSince1970)
+        return dragCacheDirectory.appendingPathComponent("\(cacheFilePrefix(for: url))\(stamp).mp4")
+    }
+
+    private static func pruneDragCache(in directory: URL, maxFiles: Int = 10, maxAge: TimeInterval = 86_400) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        guard let items = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]
+        ) else { return }
+        let cutoff = Date().addingTimeInterval(-maxAge)
+        let sorted = items.sorted { lhs, rhs in
+            let d0 = (try? lhs.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
+            let d1 = (try? rhs.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
+            return d0 > d1
+        }
+        for (index, item) in sorted.enumerated() {
+            let mtime = (try? item.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast
+            if index >= maxFiles || mtime < cutoff {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
     }
 }

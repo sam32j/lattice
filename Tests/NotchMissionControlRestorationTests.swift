@@ -47,6 +47,9 @@ enum NotchMissionControlRestorationTests {
         quickExit.restoreFromMissionControl()
         suite.expect(quickExit.targetSize == original && quickExit.usesGlass,
                      "a quick exit restores the desired surface rather than the intermediate camera cutout")
+        suite.expect(!quickExit.revealFromHidden,
+                     "a quick exit grows back from the island still on screen, not again from the notch")
+        suite.expect(untouched.revealFromHidden, "an island that had faded out grows out of the notch")
         let hideViaPresentation = concealed()
         hideViaPresentation.present(size: .zero, geometry: hideViaPresentation.currentGeometry,
                                     animated: false, hideWhenSettled: true)

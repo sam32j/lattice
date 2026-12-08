@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import ApplicationServices
 import CoreGraphics
 
 /// Full screen an app draws on its own, without a macOS full-screen Space.
@@ -43,8 +44,55 @@ enum NotchAppFullscreen {
               let windows = onScreenWindows(ownerPID: frontmostPID),
               !windows.isEmpty
         else { return [] }
-        return coveredDisplays(windows: windows, frontmostPID: frontmostPID, ownPID: ownPID,
-                               displays: activeDisplays())
+        let covered = coveredDisplays(windows: windows, frontmostPID: frontmostPID, ownPID: ownPID,
+                                      displays: activeDisplays())
+        guard !covered.isEmpty else { return [] }
+        let displays = activeDisplays()
+        return covered.filter { id in
+            guard let frame = displays[id] else { return false }
+            return takesOverScreen(presentation: NSApp.currentSystemPresentationOptions,
+                                   mainWindow: mainWindowFrame(of: frontmostPID), display: frame)
+        }
+    }
+
+    /// Whether a raised window that covers a display is the app's own full
+    /// screen and not an overlay floating over the desktop, such as a
+    /// capture tool's preview or a screen-wide annotation layer. An app that
+    /// takes the screen hides the menu bar or the Dock, or makes the covering
+    /// window its main window; an overlay does neither. Without Accessibility
+    /// the main window is unknown (nil) and any covering window still counts.
+    static func takesOverScreen(presentation: NSApplication.PresentationOptions,
+                                mainWindow: CGRect??, display: CGRect) -> Bool {
+        if !presentation.intersection([.hideMenuBar, .autoHideMenuBar, .hideDock, .fullScreen]).isEmpty {
+            return true
+        }
+        guard let mainWindow else { return true }
+        guard let frame = mainWindow else { return false }
+        return covers(frame, display)
+    }
+
+    /// The frame of the app's main window in global top-left coordinates;
+    /// nil without Accessibility, .some(nil) when the app has none.
+    static func mainWindowFrame(of pid: pid_t) -> CGRect?? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        var value: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &value)
+        if status == .noValue || status == .attributeUnsupported { return .some(nil) }
+        guard status == .success,
+              let window = value, CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
+        let element = window as! AXUIElement
+        var positionValue: CFTypeRef?, sizeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionValue) == .success,
+              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeValue) == .success,
+              let positionValue, let sizeValue,
+              CFGetTypeID(positionValue) == AXValueGetTypeID(), CFGetTypeID(sizeValue) == AXValueGetTypeID()
+        else { return nil }
+        var origin = CGPoint.zero, size = CGSize.zero
+        AXValueGetValue(positionValue as! AXValue, .cgPoint, &origin)
+        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+        return .some(CGRect(origin: origin, size: size))
     }
 
     /// The windows on screen, front to back, or nil when the window server

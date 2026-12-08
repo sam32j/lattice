@@ -82,7 +82,7 @@ struct NotchScratchpadView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .modifier(NotchControlSurface(cornerRadius: 12, interactive: false))
+                    .modifier(NotchControlSurface(cornerRadius: 18, interactive: false))
                 }
             }
         }

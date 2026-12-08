@@ -4,6 +4,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum NotchActivityTests {
     static func run(_ suite: TestSuite) {
@@ -826,7 +827,6 @@ enum NotchActivityTests {
             if x >= centre.x { return surface.height - y - radius }
             return corner - hypot(x - centre.x, y - centre.y) - radius
         }
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NotchDownloadSupport.percentSize, weight: .medium)
         for barHeight: CGFloat in [24, 32, 37, 40, 44, 64] {
             for room: CGFloat in [44, 52, 56, 72, 100, 200] {
                 for notched in [true, false] {
@@ -836,11 +836,10 @@ enum NotchActivityTests {
                     let wing = geometry.compactActivityWingWidth
                     suite.expect(wing == 0 || wing >= 44,
                            "a compact strip either retracts its wings or keeps them wide enough to fill")
-                    // Cover, equalizer bar, timer icon, download arrow and the
-                    // ink of a percentage. A box too tall for the strip has no
-                    // inset that can clear the curve, and keeps the flat margin.
-                    for (box, radius) in [(26.0, 26.0 * 0.28), (16.0, 0.9), (20.0, 10.0), (17.0, 8.5),
-                                          (NotchDownloadSupport.percentSize * 0.72, 0.0)] {
+                    // Cover, equalizer bar, timer icon and download arrow. A box
+                    // too tall for the strip has no inset that can clear the
+                    // curve, and keeps the flat margin.
+                    for (box, radius) in [(26.0, 26.0 * 0.28), (16.0, 0.9), (20.0, 10.0), (17.0, 8.5)] {
                         let side = min(box, geometry.compactActivityContentHeight - gap * 2)
                         guard side > 0 else { continue }
                         let corner = min(radius, side / 2)
@@ -848,24 +847,15 @@ enum NotchActivityTests {
                         suite.expect(clearance(geometry, inset: inset, boxHeight: side, radius: corner) >= gap - 0.01,
                                "compact strip content keeps its breathing room from the curved edge")
                     }
-                    guard wing >= 44 else { continue }
-                    let inset = NotchDownloadSupport.percentInset(in: geometry)
-                    for language in AppLanguage.allCases {
-                        let reading = (1.0).formatted(NotchDownloadSupport.percentFormat(language)) as NSString
-                        let width = reading.size(withAttributes: [.font: font]).width
-                        suite.expect(wing - inset >= width * NotchDownloadSupport.percentMinimumScale,
-                               "a download reading its last percent keeps one whole line in every language")
-                    }
                 }
             }
         }
     }
 
-    /// A crowded menu keeps the short arrow and progress; a wider wing names
-    /// the file again without reserving the same width for every filename.
+    /// A download's wings hold its file icon and its ring at one small width,
+    /// narrowing in a crowded menu.
     private static func compactDownloadContracts(_ suite: TestSuite) {
         let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NotchDownloadSupport.percentSize, weight: .medium)
         for layout in NotchSize.allCases {
             for barHeight: CGFloat in [24, 32, 37, 44] {
                 for room: CGFloat in [0, 30, 44, 50, 56, 72, 200, 600] {
@@ -881,63 +871,33 @@ enum NotchActivityTests {
                             continue
                         }
                         let wing = download.compactActivityWingWidth
-                        suite.expect(wing == (room >= 44 ? min(56, room) : 0)
+                        suite.expect(wing == (room >= 44 ? min(NotchDownloadSupport.compactWing, room) : 0)
                                && size.width == download.cameraWidth + wing * 2 && size.height == geometry.stripHeight,
-                               "a download's wings hold its arrow and progress beside the camera, never the wide strip")
+                               "a download's wings hold its icon and progress beside the camera, never the wide strip")
                         guard wing > 0 else { continue }
                         let iconSize = min(17, download.compactActivityContentHeight - NotchLayout.compactEdgeGap * 2)
                         suite.expect(download.compactActivityEdgeInset(boxHeight: iconSize, radius: iconSize / 2) + iconSize <= wing,
                                "the download arrow fits its wing past the curved edge")
-                        let inset = NotchDownloadSupport.percentInset(in: download)
-                        for language in AppLanguage.allCases {
-                            let reading = (1.0).formatted(NotchDownloadSupport.percentFormat(language)) as NSString
-                            suite.expect(wing - inset >= reading.size(withAttributes: [.font: font]).width
-                                            * NotchDownloadSupport.percentMinimumScale,
-                                   "a download reading its last percent keeps one whole line in every language")
-                        }
                     }
                 }
             }
         }
-        let narrow = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180,
-                                   menuBarHeight: 32, compactSideRoom: 80)
-        suite.expect(NotchDownloadSupport.compactWing(for: "a.zip", in: narrow) == 56
-                     && !NotchDownloadSupport.showsCompactName(in: narrow.compactDownloadGeometry()),
-                     "crowded menus keep the short download indicator without a clipped file name")
         let roomy = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180,
                                   menuBarHeight: 32, compactSideRoom: 200)
-        let short = NotchDownloadSupport.compactWing(for: "a.zip", in: roomy)
-        let long = NotchDownloadSupport.compactWing(for: "a much longer download filename.zip", in: roomy)
-        suite.expect(short >= 64 && short < NotchDownloadSupport.compactNameWingThreshold
-                     && short < long && long <= 160
-                     && NotchDownloadSupport.compactWing(for: nil, in: roomy) == 56,
-                     "short filenames do not reserve an empty 94-point wing; long names have a cap")
-        for name in ["a.zip", "installer.dmg", "unknown-size.bin"] {
-            let wing = NotchDownloadSupport.compactWing(for: name, in: roomy)
-            let strip = roomy.compactDownloadGeometry(wing: wing)
-            let icon = min(17, strip.compactActivityContentHeight - NotchLayout.compactEdgeGap * 2)
-            let content = NSHostingView(rootView: HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle.fill").font(.system(size: icon))
-                Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            }).fittingSize.width
-            suite.expect(strip.compactActivityEdgeInset(boxHeight: icon, radius: icon / 2) + content + 4 <= wing + 0.5,
-                         "the measured download wing holds the whole name \(name) beside its arrow")
-        }
         for layout in [NotchSize.compact, .spacious] {
             let wideMenu = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180,
                                          layout: layout, menuBarHeight: 32, compactSideRoom: 200)
-            suite.expect(wideMenu.compactDownloadGeometry(wing: short).compactActivityWingWidth == short
-                         && wideMenu.compactDownloadGeometry(wing: long).compactActivityWingWidth == long,
-                         "the 440/520-point music preference does not stretch a download beyond its measured name")
+            suite.expect(wideMenu.compactDownloadGeometry().compactActivityWingWidth == NotchDownloadSupport.compactWing,
+                         "a download's wings hold its icon and its ring, whatever the music preference")
         }
-        for room in [CGFloat(94), 110, 160, 200] {
-            var constrained = roomy
-            constrained.compactSideRoom = room
-            let download = constrained.compactDownloadGeometry(wing: long)
-            suite.expect(download.compactActivityWingWidth == min(room, long)
-                         && NotchDownloadSupport.showsCompactName(in: download),
-                         "a download name fits within measured menu room once 94 points are available")
-        }
+        var crowded = roomy
+        crowded.compactSideRoom = 44
+        suite.expect(crowded.compactDownloadGeometry().compactActivityWingWidth <= 44,
+                     "crowded menus narrow the download's wings to the room they leave")
+        let types: [(String, UTType)] = [("Installer.dmg.download", .diskImage), ("photo.jpg.crdownload", .jpeg),
+                                         ("archive.zip.part", .zip), ("notes.pdf", .pdf), ("README", .data)]
+        suite.expect(types.allSatisfy { NotchDownloadSupport.fileType(for: $0.0).conforms(to: $0.1) },
+                     "a download shows the icon of the file it will be, its partial extension aside")
     }
 
     private static func accessoryContracts(_ suite: TestSuite) {
@@ -990,14 +950,31 @@ enum NotchActivityTests {
                "invalid telemetry cannot masquerade as a recharge")
         _ = battery.consume([device(30)])
         suite.expect(battery.consume([device(10)]).count == 1, "a new discharge after actual recharge can warn again")
-        for major in [UInt32(0x01), 0x02, 0x03] {
+        for major in [UInt32(0x01), 0x02, 0x03, 0x06, 0x07, 0x08, 0x09] {
             suite.expect(!NotchAccessorySupport.announcesConnection(majorClass: major),
-                         "a phone, tablet, computer or access point linking up on its own is not announced (\(major))")
+                         "continuity devices, watches, phones, computers and non-audio/pointer classes are ignored (\(major))")
         }
-        for major in [UInt32(0x00), 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x1F] {
-            suite.expect(NotchAccessorySupport.announcesConnection(majorClass: major),
-                         "accessories and devices without a declared class announce their connection (\(major))")
-        }
+        suite.expect(NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x06, name: "AirPods Pro")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x01, name: "Beats Studio Pro")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x05, minorClass: 0x20, name: "Magic Mouse")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x05, minorClass: 0x10, name: "Magic Keyboard")
+                     && NotchAccessorySupport.announcesConnection(majorClass: 0x00, minorClass: 0x00, name: "AirPods Max"),
+                     "audio output devices, mice, and keyboards announce their connection")
+        suite.expect(!NotchAccessorySupport.announcesConnection(majorClass: 0x07, minorClass: 0x01, name: "Apple Watch")
+                     && !NotchAccessorySupport.announcesConnection(majorClass: 0x04, minorClass: 0x06, name: "Samuel’s iPhone")
+                     && !NotchAccessorySupport.announcesConnection(majorClass: 0x00, minorClass: 0x00, name: "Unknown"),
+                     "Apple Watch, iPhone, and unknown devices are ignored")
+        suite.expect(NotchAccessorySupport.productAssetName(name: "Magic Mouse") == "magic-mouse"
+                     && NotchAccessorySupport.productAssetName(name: "Magic Keyboard") == "magic-keyboard"
+                     && !NotchAccessorySupport.rotatesProductArtwork(assetName: "magic-mouse")
+                     && !NotchAccessorySupport.rotatesProductArtwork(assetName: "magic-keyboard")
+                     && NotchAccessorySupport.rotatesProductArtwork(assetName: "airpods-pro"),
+                     "Magic Mouse and Magic Keyboard resolve to static product renders while audio wearables rotate")
+        suite.expect(NotchAccessorySupport.productTypeIdentifier(name: "AirPods Pro 2") == "com.apple.airpods-pro-gen2"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "AirPods Max") == "com.apple.airpods-max"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "Beats Studio Pro") == "com.apple.beats-studio-pro"
+                     && NotchAccessorySupport.productTypeIdentifier(name: "Magic Mouse") == "com.apple.magic-mouse",
+                     "known audio and pointer accessories resolve to macOS CoreTypes product artwork UTTypes")
         var connections = NotchAccessoryConnectionState()
         connections.establishBaseline(["AA:01"])
         suite.expect(!connections.connected("AA:01"), "initially connected accessories do not replay connection banners")

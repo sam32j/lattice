@@ -29,12 +29,114 @@ enum NotchAccessorySupport {
         }
     }
 
-    /// Phones, tablets, computers and network access points are not
-    /// accessories, and their Bluetooth links come and go without anyone
-    /// reaching for them. Every other class announces a connection,
-    /// including a device that declares no class at all.
-    static func announcesConnection(majorClass: UInt32) -> Bool {
-        !(0x01...0x03).contains(majorClass)
+    /// Audio output devices (headphones, AirPods, Beats, speakers) and input
+    /// peripherals (Magic Mouse, Magic Keyboard, trackpads) announce connections.
+    /// Continuity and companion devices such as iPhone, iPad, Mac, and Apple
+    /// Watch are ignored.
+    static func announcesConnection(majorClass: UInt32, minorClass: UInt32 = 0, name: String = "") -> Bool {
+        let lower = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // Explicitly ignore continuity devices regardless of class bits.
+        if lower.contains("iphone") || lower.contains("ipad") || lower.contains("apple watch") {
+            return false
+        }
+        switch majorClass {
+        case 0x04:
+            // Audio/Video: wearable headset, hands-free, loudspeaker,
+            // headphones, portable audio, HiFi audio.
+            return [0x01, 0x02, 0x05, 0x06, 0x07, 0x0A].contains(minorClass)
+                || isAudioOutputName(lower)
+        case 0x05:
+            // Peripheral: pointing bit (0x20) covers mice/trackpads and
+            // keyboard bit (0x10) covers Magic Keyboard / Bluetooth keyboards.
+            return (minorClass & 0x30) != 0 || isInputDeviceName(lower)
+        case 0x00, 0x1F:
+            // Unclassified / miscellaneous: only allow if the name clearly
+            // identifies a supported audio output or input peripheral.
+            return isAudioOutputName(lower) || isInputDeviceName(lower)
+        default:
+            return false
+        }
+    }
+
+    private static func isAudioOutputName(_ lower: String) -> Bool {
+        let keywords = ["airpods", "beats", "powerbeats", "headphone", "earbud", "headset",
+                        "buds", "bose", "sony wh", "sony wf", "sennheiser", "jabra", "speaker", "homepod"]
+        return keywords.contains { lower.contains($0) }
+    }
+
+    private static func isInputDeviceName(_ lower: String) -> Bool {
+        let keywords = ["mouse", "trackpad", "keyboard"]
+        return keywords.contains { lower.contains($0) }
+    }
+
+    /// Maps an accessory to a bundled photorealistic product render asset name
+    /// in `Resources/Accessories/<name>.png`.
+    static func productAssetName(name: String, majorClass: UInt32 = 0, minorClass: UInt32 = 0) -> String? {
+        let lower = name.lowercased()
+        if lower.contains("airpods max") { return "airpods-max" }
+        if lower.contains("airpods pro") { return "airpods-pro" }
+        if lower.contains("airpods") { return "airpods" }
+        if lower.contains("beats") || lower.contains("powerbeats") { return "beats" }
+        if lower.contains("keyboard") { return "magic-keyboard" }
+        if lower.contains("mouse") || lower.contains("trackpad") { return "magic-mouse" }
+        if majorClass == 0x05 {
+            if (minorClass & 0x20) != 0 { return "magic-mouse" }
+            if (minorClass & 0x10) != 0 { return "magic-keyboard" }
+        }
+        return nil
+    }
+
+    /// Audio wearables (AirPods, Beats, headphones) gently rotate in 3D;
+    /// pointer devices stay still.
+    static func rotatesProductArtwork(assetName: String?) -> Bool {
+        guard let assetName else { return false }
+        return ["airpods-pro", "airpods-max", "airpods", "beats"].contains(assetName)
+    }
+
+    /// Maps an accessory to a macOS CoreTypes UTType identifier whose
+    /// `NSWorkspace.shared.icon(for:)` returns a fallback icon.
+    static func productTypeIdentifier(name: String, majorClass: UInt32 = 0, minorClass: UInt32 = 0) -> String? {
+        let lower = name.lowercased()
+        if lower.contains("airpods max") { return "com.apple.airpods-max" }
+        if lower.contains("airpods pro") {
+            if lower.contains("3") { return "com.apple.airpods-pro-2025" }
+            if lower.contains("2") { return "com.apple.airpods-pro-gen2" }
+            return "com.apple.airpods-pro"
+        }
+        if lower.contains("airpods") {
+            if lower.contains("4") { return "com.apple.airpods-gen4" }
+            if lower.contains("3") { return "com.apple.airpods-gen3" }
+            if lower.contains("2") { return "com.apple.airpods-gen2" }
+            return "com.apple.airpods"
+        }
+        if lower.contains("powerbeats pro") { return "com.apple.power-beats-pro" }
+        if lower.contains("powerbeats") { return "com.apple.power-beats-4" }
+        if lower.contains("beats studio pro") { return "com.apple.beats-studio-pro" }
+        if lower.contains("beats studio buds+") || lower.contains("beats studio buds plus") {
+            return "com.apple.beats-studio-buds-plus"
+        }
+        if lower.contains("beats studio buds") { return "com.apple.beats-studio-buds" }
+        if lower.contains("beats solo buds") { return "com.apple.beats-solo-buds" }
+        if lower.contains("beats solo") { return "com.apple.beats-solo-4" }
+        if lower.contains("beats fit pro") { return "com.apple.beats-fit-pro" }
+        if lower.contains("beats flex") { return "com.apple.beats-flex" }
+        if lower.contains("beats pill") { return "com.apple.beats-pill" }
+        if lower.contains("beatsx") || lower.contains("beats x") { return "com.apple.beats-x" }
+        if lower.contains("beats") { return "com.apple.beats-headphones" }
+        if lower.contains("magic mouse") { return "com.apple.magic-mouse" }
+        if lower.contains("magic trackpad") || lower.contains("trackpad") {
+            return "com.apple.graphic-icon.trackpad-and-mouse"
+        }
+        if lower.contains("mouse") { return "com.apple.magic-mouse" }
+        if majorClass == 0x04 && [0x01, 0x02, 0x06].contains(minorClass) {
+            return "com.apple.accessory.headphones"
+        }
+        if majorClass == 0x05 && (minorClass & 0x20) != 0 {
+            return (minorClass & 0x0F) == 0x05
+                ? "com.apple.graphic-icon.trackpad-and-mouse"
+                : "com.apple.magic-mouse"
+        }
+        return nil
     }
 
     /// A name says what an accessory is only until someone renames it. The

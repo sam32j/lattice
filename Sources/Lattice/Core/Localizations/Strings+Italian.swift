@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Prova ad attivare i comandi di silenziamento disponibili e ad azzerare il volume degli ingressi regolabili. Un avviso indica che un ingresso potrebbe ancora acquisire audio. Siri e alcune app potrebbero ancora sentirti.",
         micMutedHUD: "Microfono silenziato",
         micUnmutedHUD: "Silenziamento disattivato",
-        micMuteMenuBarToggle: "Mostra lo stato del microfono nella barra dei menu",
+        micMuteMenuBarToggle: "Mostra indicatore stato microfono",
         pastePlainName: "Incolla come testo semplice",
         pastePlainCaption: "Incolla ciò che hai copiato senza colori, font o formattazione. L’originale resta negli appunti.",
         launcherName: "Lattice Hub",

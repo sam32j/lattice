@@ -11,6 +11,14 @@ final class NotchQuickAccessMotion: ObservableObject {
     @Published private(set) var interactive = false
     @Published private(set) var configuration = NotchQuickAccessConfiguration(side: .left, actions: [.explore])
     @Published private(set) var placements: [NotchQuickAccessPlacement] = []
+    /// How much larger a pull draws the island than its resting size; the
+    /// buttons and their drops move out with its edges.
+    @Published private(set) var pull: CGSize = .zero
+
+    func setPull(_ pull: CGSize, animation: Animation? = nil) {
+        guard self.pull != pull else { return }
+        withAnimation(animation) { self.pull = pull }
+    }
     private var bodyFrame = CGRect.zero
     private var visible = false
     private var generation = 0
@@ -67,7 +75,7 @@ final class NotchQuickAccessMotion: ObservableObject {
 
     func contains(_ point: CGPoint) -> Bool {
         interactive && placements.contains { value in
-            let center = value.center(progress: 1)
+            let center = value.pulled(by: pull).center(progress: 1)
             if hypot(point.x - center.x, point.y - center.y) <= NotchQuickAccessLayout.diameter / 2 {
                 return true
             }
@@ -113,9 +121,10 @@ struct NotchQuickAccessView: View {
     }
 
     var body: some View {
-        let drops = NotchQuickAccessDrops(placements: motion.placements, progress: motion.progress)
+        let placements = motion.placements.map { $0.pulled(by: motion.pull) }
+        let drops = NotchQuickAccessDrops(placements: placements, progress: motion.progress)
         let buttons = ZStack(alignment: .topLeading) {
-            ForEach(motion.placements) { placement in
+            ForEach(placements) { placement in
                 Group {
                     if liveEditing {
                         editingBubble(placement)

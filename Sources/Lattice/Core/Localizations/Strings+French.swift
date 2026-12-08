@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "Tente d’activer les commandes de coupure disponibles et de ramener à zéro le volume des entrées réglables. Un avertissement indique qu’une entrée peut encore capter du son. Siri et certaines apps peuvent toujours vous entendre.",
         micMutedHUD: "Micro coupé",
         micUnmutedHUD: "Coupure du micro levée",
-        micMuteMenuBarToggle: "Afficher l’état du micro dans la barre des menus",
+        micMuteMenuBarToggle: "Afficher l’indicateur d’état du micro",
         pastePlainName: "Coller en texte brut",
         pastePlainCaption: "Colle ce qui a été copié sans couleurs, polices ni mise en forme. L’original reste dans le presse-papiers.",
         launcherName: "Lattice Hub",

@@ -13,7 +13,10 @@ struct AgentsSettings: View {
     @ObservedObject private var usage = AgentUsageService.shared
     @ObservedObject private var codexAccounts = CodexProfileLimitsService.shared
 
+    @AppStorage(DefaultsKey.notchEnabled) private var notchEnabled = false
     @AppStorage(DefaultsKey.notchAgentsEnabled) private var enabled = false
+    @AppStorage(DefaultsKey.notchAgentsLiveActivity) private var agentsLiveActivity = true
+    @AppStorage(DefaultsKey.notchAgentsReadout) private var agentsReadout = NotchAgentReadout.elapsed.rawValue
     @AppStorage(DefaultsKey.notchAgentsClaude) private var claude = true
     @AppStorage(DefaultsKey.notchAgentsClaudeProfile) private var claudeProfile = ""
     @AppStorage(DefaultsKey.notchAgentsCodex) private var codex = true
@@ -101,6 +104,9 @@ struct AgentsSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 dashboardCard
+                if notchEnabled && AppFeature.notch.isAvailable {
+                    NotchAgentsLiveActivityControls()
+                }
                 providersCard
                 alertsCard
             }
@@ -109,7 +115,8 @@ struct AgentsSettings: View {
             .padding(22)
         }
         .toggleStyle(.switch)
-        .settingsExpansionAnimation(value: [finishAlert, limitAlert, claude, codex])
+        .settingsExpansionAnimation(value: [finishAlert, limitAlert, claude, codex, agentsLiveActivity,
+                                            NotchAgentReadout(rawValue: agentsReadout) == .limit])
         .onAppear {
             findRoots()
             if claude { findClaudeApp() }
@@ -548,64 +555,43 @@ struct NotchAgentsLiveActivityControls: View {
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.notchAgentsLiveActivity) private var liveActivity = true
     @AppStorage(DefaultsKey.notchAgentsReadout) private var readout = NotchAgentReadout.elapsed.rawValue
-    @AppStorage(DefaultsKey.notchAgentsLimitDisplay) private var limitDisplay = NotchAgentLimitDisplay.remaining.rawValue
     @AppStorage(DefaultsKey.notchAgentsLimitFocus) private var limitFocus = NotchAgentLimitFocus.mostUsed.rawValue
-    @AppStorage(DefaultsKey.notchAgentsClaude) private var claude = true
-    @AppStorage(DefaultsKey.notchAgentsCodex) private var codex = true
-    @AppStorage(DefaultsKey.notchAgentsOpenCode) private var opencode = true
-    @AppStorage(DefaultsKey.notchAgentsCopilot) private var copilot = true
-    @AppStorage(DefaultsKey.notchAgentsCursor) private var cursor = true
 
     private var text: NotchAgentStrings { FeatureStrings.notchAgents(l10n.language) }
 
-    private var sampleProvider: AgentProvider {
-        claude ? .claude : codex ? .codex : opencode ? .opencode : copilot ? .copilot : cursor ? .cursor : .antigravity
-    }
-
     var body: some View {
-        SettingsCard(title: text.liveTitle, caption: text.liveActivity, headerAccessory: {
+        SettingsCard(title: text.liveTitle,
+                     caption: FeatureStrings.notchModernSettings(l10n.language).agentsLiveActivityCaption,
+                     headerAccessory: {
             Toggle(text.liveTitle, isOn: $liveActivity)
                 .labelsHidden()
                 .toggleStyle(.switch)
         }) {
             if liveActivity {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Spacer()
-                        NotchAgentStripSample(
-                            readout: NotchAgentReadout(rawValue: readout) ?? .elapsed,
-                            display: NotchAgentLimitDisplay(rawValue: limitDisplay) ?? .remaining,
-                            focus: NotchAgentLimitFocus(rawValue: limitFocus) ?? .mostUsed,
-                            provider: sampleProvider
-                        )
-                        Spacer()
-                    }
-                    .padding(.vertical, 12)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
                     SettingsControlRow(title: text.readout) {
                         Picker(text.readout, selection: $readout) {
                             ForEach(NotchAgentReadout.allCases) { option in
                                 Text(text.readout(option)).tag(option.rawValue)
                             }
                         }
-                        .pickerStyle(.segmented)
+                        .pickerStyle(.menu)
                         .labelsHidden()
                         .fixedSize()
                     }
 
-                    Divider()
-
-                    SettingsControlRow(title: text.limitFocus,
-                                       caption: FeatureStrings.agentsSettings(l10n.language).limitFocusCaption) {
-                        Picker(text.limitFocus, selection: $limitFocus) {
-                            ForEach(NotchAgentLimitFocus.allCases) { focus in
-                                Text(text.limitFocus(focus)).tag(focus.rawValue)
+                    if NotchAgentReadout(rawValue: readout) == .limit {
+                        SettingsControlRow(title: text.limitFocus) {
+                            Picker(text.limitFocus, selection: $limitFocus) {
+                                ForEach(NotchAgentLimitFocus.allCases) { focus in
+                                    Text(text.limitFocus(focus)).tag(focus.rawValue)
+                                }
                             }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            .fixedSize()
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .fixedSize()
+                        .transition(.settingsReveal)
                     }
                 }
                 .transition(.settingsReveal)
@@ -617,7 +603,7 @@ struct NotchAgentsLiveActivityControls: View {
                             feature: .notchAgents, shownWhen: DefaultsKey.notchAgentsEnabled,
                             shownIf: .agentsEnabled,
                             aliases: [FeatureStrings.notchAgents(l10n.language).readout, FeatureStrings.notchAgents(l10n.language).limitFocus, "live activity", "agents"])
-        .settingsExpansionAnimation(value: liveActivity)
+        .settingsExpansionAnimation(value: [liveActivity, NotchAgentReadout(rawValue: readout) == .limit])
         .onChange(of: [String(liveActivity), readout, limitFocus]) { _, _ in
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
         }

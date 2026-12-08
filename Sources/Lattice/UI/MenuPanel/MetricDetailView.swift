@@ -764,14 +764,7 @@ struct MetricDetailView: View {
             }
         }
         .padding(SystemWidgetLayout.processInset)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
-        )
+        .modifier(NotchHubTileSurface(enabled: fitsIsland, cornerRadius: 18, interactive: false))
     }
 
     /// The connected devices, styled like the app lists: three rows, six
@@ -833,14 +826,7 @@ struct MetricDetailView: View {
             .frame(height: CGFloat(visibleRows) * SystemWidgetLayout.processRowHeight)
         }
         .padding(SystemWidgetLayout.processInset)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
-        )
+        .modifier(NotchHubTileSurface(enabled: fitsIsland, cornerRadius: 18, interactive: false))
     }
 
 private struct ProcessRowSkeleton: View {
@@ -902,14 +888,7 @@ private struct ProcessRowSkeleton: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
-            )
+            .modifier(NotchHubTileSurface(enabled: fitsIsland, cornerRadius: 16, interactive: false))
         }
         .buttonStyle(.plain)
     }
@@ -990,7 +969,7 @@ private struct ProcessRowSkeleton: View {
                             .font(.system(size: 13, weight: .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 11)
-                            .background(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .modifier(NotchHubTileSurface(enabled: fitsIsland, cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
                 } else {
@@ -1116,14 +1095,7 @@ private struct ProcessRowSkeleton: View {
                         }
                     }
                     .padding(SystemWidgetLayout.detailsInset)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(colorScheme == .dark ? Color(red: 0.06, green: 0.06, blue: 0.07) : Color.primary.opacity(0.04))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(colorScheme == .dark ? Color.white.opacity(0.04) : Color.primary.opacity(0.06), lineWidth: 1)
-                    )
+                    .modifier(NotchHubTileSurface(enabled: fitsIsland, cornerRadius: 18, interactive: false))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

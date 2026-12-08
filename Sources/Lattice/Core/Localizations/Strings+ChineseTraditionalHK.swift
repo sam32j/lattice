@@ -126,7 +126,7 @@ extension Strings {
         micMuteCaption: "嘗試開啟可用的靜音開關，並將可調校的輸入音量降至零。如果出現警告，部分輸入可能仍在收音。Siri 和部分應用程式仍可能聽到你的聲音。",
         micMutedHUD: "麥克風已靜音",
         micUnmutedHUD: "靜音已關閉",
-        micMuteMenuBarToggle: "在選單列顯示靜音狀態",
+        micMuteMenuBarToggle: "顯示靜音狀態指示器",
         pastePlainName: "貼上為純文字",
         pastePlainCaption: "貼上拷貝的內容時去除顏色、字體和格式。原始內容仍保留在剪貼簿中。",
         launcherName: "Lattice 主選單",

@@ -403,6 +403,7 @@ private struct RecentCaptureIslandRow: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .onHover { imageHovered = $0 }
+            .onAppear { history.prewarmDragRender(for: entry) }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             .onTapGesture(perform: openQuickLook)
             // The dragged image is the artwork alone, never the hover HUD.
@@ -555,7 +556,9 @@ private struct RecentCapturePreviewThumbnail: View {
 
     @ViewBuilder var body: some View {
         if enablesImageDrag {
-            thumbnailButton.onDrag {
+            thumbnailButton
+                .onAppear { history.prewarmDragRender(for: entry) }
+                .onDrag {
                 history.dragItemProvider(for: entry) ?? NSItemProvider()
             } preview: {
                 // Drag only the thumbnail artwork, not the card's badge, hover eye,

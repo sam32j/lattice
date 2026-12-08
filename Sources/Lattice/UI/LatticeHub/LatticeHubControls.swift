@@ -189,6 +189,7 @@ struct HubControlButton: View {
     }
 
     var body: some View {
+        let radius: CGFloat = isNotch ? height / 2 : HubFloatingRadius.control
         Button(action: {
             if isEditing {
                 onHide?()
@@ -197,21 +198,22 @@ struct HubControlButton: View {
             }
         }) {
             controlSymbol
-                .foregroundStyle(isActive ? (tint == .yellow ? Color.black.opacity(0.85) : .white) : Color.primary.opacity(0.85))
+                .foregroundStyle(isActive
+                                 ? (isNotch ? tint : (tint == .yellow ? Color.black.opacity(0.85) : .white))
+                                 : Color.primary.opacity(0.85))
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
-                .background {
-                    RoundedRectangle(cornerRadius: max(7, height * 0.28), style: .continuous)
-                        .fill(isActive ? tint : (isHovered ? Color.primary.opacity(0.12) : Color.primary.opacity(0.06)))
-                }
+                .modifier(NotchHubControlGlass(isNotch: isNotch, radius: radius, hovered: isHovered,
+                                               tint: tint, active: isActive))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isActive)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isHovered)
                 .transaction {
                     if !reduceMotion, actionRawValue == HubControlAction.micMute.rawValue {
                         $0.disablesAnimations = false
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HubControlPressStyle(reduceMotion: reduceMotion))
         .focusable().focusEffectDisabled()
         .contextMenu {
             NotchHubItemContextMenu(kind: .control, isNotch: isNotch, onHide: onHide) {
@@ -265,7 +267,7 @@ struct HubQuickControls: View {
             .padding(.horizontal, isNotch ? 2 : 4)
             .background {
                 if !isNotch {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: HubFloatingRadius.controlTray, style: .continuous)
                         .fill(Color.primary.opacity(0.03))
                 }
             }
@@ -318,5 +320,55 @@ struct HubQuickControls: View {
                     onClick: { launcher.setControlHidden(action, true) }))
             }
         }
+    }
+}
+
+/// Tinted Liquid Glass behind a quick control, in the Dynamic Island and the
+/// floating hub; the tint carries the control's colour while it is on.
+private struct NotchHubControlGlass: ViewModifier {
+    let isNotch: Bool
+    let radius: CGFloat
+    let hovered: Bool
+    let tint: Color
+    let active: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if !isNotch {
+            // The floating hub's active controls are tinted glass, not a
+            // solid fill: strong enough for their white (or black on yellow)
+            // glyph, light enough that the glass still shows through.
+            content.modifier(HubFloatingGlass(shape: shape, emphasis: hovered ? 1 : 0,
+                                              tint: active ? tint : nil,
+                                              tintOpacity: active ? (hovered ? 0.58 : 0.48) : 0))
+        } else if reduceTransparency {
+            content.background(active ? tint.opacity(0.45) : Color(white: hovered ? 0.20 : 0.15), in: shape)
+        } else {
+            content.modifier(NotchTintedGlass(shape: shape,
+                                              emphasis: hovered ? 1 : 0,
+                                              tint: tint,
+                                              tintOpacity: active ? (hovered ? 0.42 : 0.34) : 0))
+        }
+    }
+}
+
+/// Corner radii inside the floating hub, nested in its 30pt panel corner.
+enum HubFloatingRadius {
+    static let tile: CGFloat = 22
+    static let controlTray: CGFloat = 20
+    static let control: CGFloat = 14
+    static let card: CGFloat = 20
+}
+
+/// A quick control sinks a little while pressed and springs back on release.
+private struct HubControlPressStyle: ButtonStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.92 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62),
+                       value: configuration.isPressed)
     }
 }

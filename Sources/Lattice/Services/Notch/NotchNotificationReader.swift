@@ -26,6 +26,84 @@ extension NotchNotificationReaderCore where Access == NotchNativeNotificationAcc
     }
 }
 
+/// The apps of a nearby iPhone, for banners relayed from it. The catalogue
+/// is read once, in the background, the first time such a banner names an
+/// app it does not hold, and again for a new name at most every half hour.
+/// Reading it costs a few seconds of one core; every lookup after is a list
+/// search on the main thread.
+enum NotchRemoteApps {
+    private static let lock = NSLock()
+    private static var apps: [NotchRemoteAppCatalog.App] = []
+    private static var readAt: TimeInterval?
+    private static var reading = false
+    private static var onRead: (() -> Void)?
+    private static let rereadInterval: TimeInterval = 30 * 60
+    private static let tool = URL(fileURLWithPath: "/System/Library/Frameworks/CoreServices.framework/Frameworks/"
+                                  + "LaunchServices.framework/Support/lsregister")
+
+    /// The app a relayed banner names, or nil while it is unknown. An unknown
+    /// name starts a read when one is due; `read` then runs on the main
+    /// thread once the catalogue is in.
+    static func app(named name: String, read: @escaping () -> Void) -> NotchRemoteAppCatalog.App? {
+        let now = ProcessInfo.processInfo.systemUptime
+        let (found, starts): (NotchRemoteAppCatalog.App?, Bool) = lock.withLock {
+            if let app = NotchRemoteAppCatalog.app(named: name, in: apps) { return (app, false) }
+            onRead = read
+            guard !reading, readAt.map({ now - $0 >= rereadInterval }) ?? true else { return (nil, false) }
+            reading = true
+            return (nil, true)
+        }
+        if starts { DispatchQueue.global(qos: .utility).async { readCatalog() } }
+        return found
+    }
+
+    private static func readCatalog() {
+        let found = list()
+        let done: (() -> Void)? = lock.withLock {
+            if let found { apps = found }
+            readAt = ProcessInfo.processInfo.systemUptime
+            reading = false
+            defer { onRead = nil }
+            return onRead
+        }
+        if let done { DispatchQueue.main.async(execute: done) }
+    }
+
+    /// Streams the listing through the parser, so only the placeholders are
+    /// ever held, never the listing itself.
+    private static func list() -> [NotchRemoteAppCatalog.App]? {
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = ["-dump", "Bundle"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        var catalog = NotchRemoteAppCatalog()
+        var pending = Data()
+        let output = pipe.fileHandleForReading
+        var finished = false
+        while !finished {
+            // Each read is let go before the next, or every chunk of the
+            // listing would stay alive until the read ends.
+            autoreleasepool {
+                let chunk = output.readData(ofLength: 1 << 16)
+                guard !chunk.isEmpty else { finished = true; return }
+                pending.append(chunk)
+                var start = pending.startIndex
+                while let end = pending[start...].firstIndex(of: 0x0A) {
+                    catalog.feed(Substring(String(decoding: pending[start..<end], as: UTF8.self)))
+                    start = pending.index(after: end)
+                }
+                pending = Data(pending[start...])
+            }
+        }
+        if !pending.isEmpty { catalog.feed(Substring(String(decoding: pending, as: UTF8.self))) }
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? catalog.finish() : nil
+    }
+}
+
 /// Resolves a notification's source among running and installed apps, so a
 /// message from a closed app keeps its icon and can still open the app after
 /// its native banner is gone (issue #2027). The installed list is walked on

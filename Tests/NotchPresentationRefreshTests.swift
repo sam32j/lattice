@@ -67,19 +67,22 @@ enum NotchPresentationRefreshContract {
         var playback: NotchPlayback?
         var artwork: NSImage?
         var artworkTint: NotchArtworkTint?
+        var artworkGlowPalette: [NotchArtworkTint] = []
     }
     struct NotchCompactMusicSnapshot {
         let playback: NotchPlayback
         let artwork: NSImage?
         let tint: NotchArtworkTint?
+        var palette: [NotchArtworkTint] = []
         var namedWing: CGFloat?
         var namesSong = false
         var track: Int { playback.track }
         init(track: Int) { playback = NotchPlayback(track: track); artwork = nil; tint = nil }
-        init(playback: NotchPlayback, artwork: NSImage?, tint: NotchArtworkTint?, geometry: NotchGeometry,
+        init(playback: NotchPlayback, artwork: NSImage?, tint: NotchArtworkTint?,
+             palette: [NotchArtworkTint] = [], geometry: NotchGeometry,
              namedWing: CGFloat? = nil, namesSong: Bool = false) {
-            self.playback = playback; self.artwork = artwork; self.tint = tint; self.namedWing = namedWing
-            self.namesSong = namesSong
+            self.playback = playback; self.artwork = artwork; self.tint = tint; self.palette = palette
+            self.namedWing = namedWing; self.namesSong = namesSong
         }
     }
     enum FeatureStrings {
@@ -125,11 +128,13 @@ enum NotchPresentationRefreshContract {
         var relocationHidden = false
         var restoresKeyAfterRelocation = false
         var restoringFromMissionControl = false
+        var missionControlShrinkGeneration = 0
         var fadeCompletion: (() -> Void)?
         func fadeMissionControl(to alpha: CGFloat, completion: (() -> Void)? = nil) {
             panel.alphaValue = alpha
             fadeCompletion = completion
         }
+        func setMissionControlAlpha(_ alpha: CGFloat) { panel.alphaValue = alpha }
         func syncMissionControlMonitoring() {}
         var hideAnimations: [Bool] = []
         var isPresented: Bool { panel.isVisible }
@@ -163,6 +168,7 @@ enum NotchPresentationRefreshContract {
             self.revealFromHidden = revealFromHidden
             onPresent?(size)
             targetSize = size
+            currentGeometry = geometry
             frame = geometry.frame(for: size)
             self.hidesWhenSettled = hideWhenSettled
             if hideWhenSettled { panel.orderOut(nil); targetSize = .zero }
@@ -223,6 +229,9 @@ enum NotchPresentationRefreshContract {
         func syncMascotAgents() {}
         var mascotRestsInView = false
         var mascotRestedInView = false
+        var showsPersistentMicMuteIndicator = false
+        var persistentMicMuteExtraWidth: CGFloat = 0
+        func syncMicMuteOwnership() {}
         var mascotInBar = false, mascotHasRoom = true
         var mascotLingers = false
         var mascotBridging = false
@@ -285,6 +294,7 @@ enum NotchPresentationRefreshContract {
         var musicStripShowsControl = false
         var namedMusicWings: NotchNoticeWings?
         var watchStripWings: NotchNoticeWings?
+        var calendarStripWings: NotchNoticeWings?
         var musicStripNamesSong = false
         var musicStripStandIn: NotchCompactMusicSnapshot?
         func musicStripSnapshot(for reading: NotchCompactMusicSnapshot) -> NotchCompactMusicSnapshot {

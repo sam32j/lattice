@@ -15,6 +15,7 @@ private actor NotchCalendarReader {
                                                              identifier: \.calendarIdentifier)
         if calendars?.isEmpty == true { return [] }
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: calendars)
+        var tints: [String: NotchCalendarColor] = [:]
         return store.events(matching: predicate).compactMap { event in
             guard event.status != .canceled,
                   event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true,
@@ -23,13 +24,47 @@ private actor NotchCalendarReader {
             let recurring = event.hasRecurrenceRules || event.isDetached
             let countdownKey = NotchCalendarSupport.countdownKey(
                 identifier: identifier, occurrence: recurring ? event.occurrenceDate ?? start : nil)
+            let calendarID = event.calendar.calendarIdentifier
+            let color = tints[calendarID] ?? {
+                let resolved = Self.tint(event.calendar)
+                tints[calendarID] = resolved
+                return resolved
+            }()
             return NotchCalendarEvent(id: identifier + ":" + String(start.timeIntervalSinceReferenceDate),
                                       title: event.title ?? "", calendar: event.calendar.title,
                                       start: start, end: end, allDay: event.isAllDay,
-                                      location: event.location ?? "", color: Self.tint(event.calendar),
+                                      location: event.location ?? "", color: color,
                                       calendarItemIdentifier: event.calendarItemIdentifier,
-                                      recurring: recurring, countdownKey: countdownKey)
+                                      recurring: recurring, countdownKey: countdownKey,
+                                      meetingURL: NotchCalendarSupport.meetingURL(
+                                        url: event.url, location: event.location ?? "", notes: event.notes))
         }
+    }
+
+    struct Snapshot: Sendable {
+        let index: NotchCalendarEventIndex
+        let currentEvents: [NotchCalendarEvent]
+        let intervals: [DateInterval]
+    }
+
+    func readSnapshot(interval: DateInterval, keptInterval: DateInterval?,
+                      currentInterval: DateInterval, needsCurrentRead: Bool,
+                      excluded: Set<String>, revision: UInt64, calendar: Calendar) -> Snapshot {
+        var result = read(interval: interval, excluded: excluded)
+        var intervals = [interval]
+        if let keptInterval {
+            let kept = read(interval: keptInterval, excluded: excluded)
+            let ids = Set(result.map(\.id))
+            result += kept.filter { !ids.contains($0.id) }
+            intervals.append(keptInterval)
+        }
+        let ordered = NotchCalendarSupport.ordered(result)
+        let index = NotchCalendarEventIndex(revision: revision, orderedEvents: ordered,
+                                            intervals: intervals, calendar: calendar)
+        let currentEvents = needsCurrentRead
+            ? NotchCalendarSupport.ordered(read(interval: currentInterval, excluded: excluded))
+            : ordered
+        return Snapshot(index: index, currentEvents: currentEvents, intervals: intervals)
     }
 
     func calendars() -> [NotchCalendarChoice] {
@@ -53,6 +88,7 @@ private actor NotchCalendarReader {
 final class NotchCalendarService: NSObject, ObservableObject {
     static let shared = NotchCalendarService()
     @Published private(set) var events: [NotchCalendarEvent] = []
+    @Published private(set) var eventIndex: NotchCalendarEventIndex = .empty
     @Published private(set) var countdown: NotchCalendarCountdown?
     @Published private(set) var loading = false
     /// The event the Calendar page scrolls to once, after a click on the countdown.
@@ -65,7 +101,12 @@ final class NotchCalendarService: NSObject, ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var permissionSubscription: AnyCancellable?
     private var generation = UUID()
+    private var indexRevision: UInt64 = 0
+    private var loadedIntervals: [DateInterval] = []
     private var visibleMonth: Date?
+    /// A chosen day outside the month in view, still read so its agenda
+    /// stays while the grid browses other months.
+    private var keptDay: Date?
     private var countdownEnabled = false
     private var timeLeftEnabled = false
     /// How long before a start the island counts down, from Settings.
@@ -98,9 +139,32 @@ final class NotchCalendarService: NSObject, ObservableObject {
         countdown.ongoing ? timeLeftEnabled : countdownEnabled || isChosen(countdown.event)
     }
 
-    func showMonth(_ month: Date?) {
+    private func nextRevision() -> UInt64 {
+        indexRevision &+= 1
+        if indexRevision == 0 { indexRevision = 1 }
+        return indexRevision
+    }
+
+    private func clearEvents() {
+        loadedIntervals = []
+        if !events.isEmpty || !eventIndex.events.isEmpty {
+            events = []
+            eventIndex = NotchCalendarEventIndex(revision: nextRevision(), orderedEvents: [], intervals: [])
+        }
+    }
+
+    func showMonth(_ month: Date?, keeping day: Date? = nil) {
+        let browsing = day != nil || keptDay != nil
         visibleMonth = month
-        events = []
+        keptDay = day
+        // Keep loaded events when browsing or when the target day is already
+        // covered by the loaded interval, so crossing into an adjacent month's
+        // overlap week does not blink out mid-slide.
+        let targetCovered = month.map { target in
+            let start = Calendar.current.startOfDay(for: target)
+            return loadedIntervals.contains { $0.start <= start && start < $0.end }
+        } ?? false
+        if !browsing && !targetCovered { clearEvents() }
         refresh()
     }
 
@@ -116,7 +180,7 @@ final class NotchCalendarService: NSObject, ObservableObject {
                 || self.countdownLeadTime != countdownLeadTime || self.excludedCalendars != excludedCalendars
                 || self.chosenCountdowns != chosenCountdowns {
                 if !excludedCalendars.isSubset(of: self.excludedCalendars) {
-                    events = []
+                    clearEvents()
                     countdown = nil
                 }
                 self.countdownEnabled = countdownEnabled
@@ -152,31 +216,42 @@ final class NotchCalendarService: NSObject, ObservableObject {
         generation = UUID()
         guard NotchCalendarSupport.isEnabled(), let reader else { stop(); return }
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
-            events = []; countdown = nil; loading = false
+            clearEvents(); countdown = nil; loading = false
             return
         }
         let requested = generation
         let now = Date()
-        let interval = NotchCalendarSupport.readInterval(month: visibleMonth, now: now)
-        let currentInterval = NotchCalendarSupport.readInterval(month: nil, now: now)
+        let activeCalendar = Calendar.current
+        let interval = NotchCalendarSupport.readInterval(month: visibleMonth, now: now, calendar: activeCalendar)
+        let keptInterval: DateInterval? = keptDay.flatMap { day in
+            let start = activeCalendar.startOfDay(for: day)
+            guard start < interval.start || start >= interval.end,
+                  let end = activeCalendar.date(byAdding: .day, value: 1, to: start) else { return nil }
+            return DateInterval(start: start, end: end)
+        }
+        let currentInterval = NotchCalendarSupport.readInterval(month: nil, now: now, calendar: activeCalendar)
         let needsCurrentRead = NotchCalendarSupport.needsCurrentRead(
             visible: interval, current: currentInterval,
             countdownEnabled: countdownEnabled || timeLeftEnabled || !chosenCountdowns.isEmpty)
         let excluded = excludedCalendars
+        let revision = nextRevision()
         loading = events.isEmpty
         task = Task { @MainActor [weak self] in
-            let result = await reader.read(interval: interval, excluded: excluded)
-            let currentResult = needsCurrentRead
-                ? await reader.read(interval: currentInterval, excluded: excluded) : result
+            let snapshot = await reader.readSnapshot(
+                interval: interval, keptInterval: keptInterval,
+                currentInterval: currentInterval, needsCurrentRead: needsCurrentRead,
+                excluded: excluded, revision: revision, calendar: activeCalendar)
             guard !Task.isCancelled, let self, self.generation == requested,
                   NotchCalendarSupport.isEnabled() else { return }
             let now = Date()
             guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
-                self.events = []; self.countdown = nil; self.loading = false; self.task = nil
+                self.clearEvents(); self.countdown = nil; self.loading = false; self.task = nil
                 return
             }
-            self.events = NotchCalendarSupport.ordered(result)
-            let currentEvents = needsCurrentRead ? NotchCalendarSupport.ordered(currentResult) : self.events
+            self.loadedIntervals = snapshot.intervals
+            self.events = snapshot.index.events
+            self.eventIndex = snapshot.index
+            let currentEvents = snapshot.currentEvents
             self.updateChosenCountdowns(currentEvents, now: now)
             self.countdown = NotchCalendarSupport.countdown(currentEvents, now: now, starts: self.countdownEnabled,
                                                             ends: self.timeLeftEnabled, chosen: self.chosenCountdowns,
@@ -224,6 +299,6 @@ final class NotchCalendarService: NSObject, ObservableObject {
         timeLeftEnabled = false
         excludedCalendars = []
         if !chosenCountdowns.isEmpty { chosenCountdowns = [] }
-        events = []; countdown = nil; loading = false
+        clearEvents(); countdown = nil; loading = false
     }
 }

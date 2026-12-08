@@ -28,10 +28,18 @@ enum NotchSettingsRenderingProbe {
         if defaults.string(forKey: DefaultsKey.notchIdleContent) != NotchIdleContent.none.rawValue {
             failures.append("Hide when idle did not persist Nothing.")
         }
-        SettingsRefactorProbe.render("island-hidden-idle", view: AnyView(NotchSettings().activityPage.padding(22)),
+        SettingsRefactorProbe.render("island-hidden-idle", view: AnyView(VStack(alignment: .leading, spacing: 20) {
+            let settings = NotchSettings()
+            settings.widgetsAndLiveActivitiesCard
+            settings.indicatorsCard
+        }.padding(22)),
             size: CGSize(width: 820, height: 1080), output: output, failures: &failures)
         defaults.set(false, forKey: DefaultsKey.notchHideUntilHover)
-        SettingsRefactorProbe.render("island-activity", view: AnyView(NotchSettings().activityPage.padding(22)),
+        SettingsRefactorProbe.render("island-activity", view: AnyView(VStack(alignment: .leading, spacing: 20) {
+            let settings = NotchSettings()
+            settings.widgetsAndLiveActivitiesCard
+            settings.indicatorsCard
+        }.padding(22)),
             size: CGSize(width: 820, height: 1080), output: output, failures: &failures)
         MainActor.assumeIsolated { renderReadings(output: output, failures: &failures) }
     }

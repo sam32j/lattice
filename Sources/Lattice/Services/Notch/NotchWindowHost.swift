@@ -38,6 +38,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private var concealedForMissionControl = false
     private var missionControlConcealmentHandled = false
     private var missionControlAlpha: CGFloat = 1
+    private var missionControlFadeGeneration = 0
+    private var missionControlShrinkGeneration = 0
+    /// Where a Mission Control fade still running is headed.
+    private var missionControlFadeTarget: CGFloat?
     private var missionControlMouseEvents = false
     private var desktopReadings = 0
     private var lastMissionControlCheck: TimeInterval = -.infinity
@@ -148,6 +152,72 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         if panel.ignoresMouseEvents != effective { panel.ignoresMouseEvents = effective }
     }
 
+    /// Whether the window holds extra room below the island for a pull.
+    private var pullReserved = false
+    /// The deepest a pull may draw the island below its resting bottom, and
+    /// how much wider; the window reserves this room while a pull lasts.
+    static let pullRoom = CGSize(width: 40, height: 72)
+
+    /// Draws the island pulled by the fingers: `height` points taller (or
+    /// shorter, when negative), `widthScale` wider, its content stretched by
+    /// `stretch` and blurred by `blur`. A pull that `begins` while a resize
+    /// moves (the hover the pointer set off on its way in) lands that resize
+    /// at once and draws from its end; later steps wait out a resize, such as
+    /// the open or close the pull itself committed.
+    func setPull(height: CGFloat, widthScale: CGFloat, stretch: CGFloat, blur: CGFloat, begins: Bool = false) {
+        // Mission Control hides and restores the island with its own frames;
+        // a pull would fight them.
+        guard isPresented, !hidesWhenSettled, targetSize.width > 0, panel.isVisible,
+              !concealedForMissionControl, !restoringFromMissionControl, !concealedForFrameChange else { return }
+        // Only the hover's small nudge lands at once. Landing an open or a
+        // close still under way jumped it to its end: a swipe back up just
+        // after opening showed the island fully open, sharp and in glass for
+        // a few frames before it closed. The pull waits it out instead, and
+        // a commit carries the running motion on.
+        if isAnimating, begins, (canvas.motionTravel ?? 0) <= Self.pullLandingTravel {
+            animationGeneration += 1
+            settle()
+        }
+        guard !isAnimating else { return }
+        let floor = currentGeometry.stripHeight
+        let size = CGSize(width: (targetSize.width * widthScale).rounded(),
+                          height: max(min(floor, targetSize.height), (targetSize.height + height).rounded()))
+        if !pullReserved, size.height > targetSize.height || size.width > targetSize.width {
+            pullReserved = true
+            let gutter: CGFloat = quickAccessConfiguration == nil ? 0 : NotchQuickAccessLayout.gutter
+            let bottom = quickAccessBottomInset(for: targetSize, geometry: currentGeometry)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            setFrame(mainSize: CGSize(width: targetSize.width + Self.pullRoom.width,
+                                      height: targetSize.height + Self.pullRoom.height),
+                     gutter: gutter, bottom: bottom)
+            CATransaction.commit()
+        }
+        canvas.setPull(size: size, stretch: stretch, blur: blur)
+        // The buttons beside the island ride its edges instead of being
+        // covered as it stretches toward them.
+        quickAccessContainer?.motion.setPull(CGSize(width: size.width - targetSize.width,
+                                                    height: max(0, size.height - targetSize.height)))
+    }
+
+    /// Lets go of a pull that did not open or close the island: it springs
+    /// back, then the window gives up the room it held.
+    func releasePull() {
+        guard canvas.pulledSize != nil || pullReserved else { return }
+        quickAccessContainer?.motion.setPull(.zero, animation: .spring(duration: 0.6, bounce: 0.3))
+        canvas.releasePull { [weak self] in
+            guard let self, self.pullReserved, !self.isAnimating, self.canvas.pulledSize == nil,
+                  !self.concealedForMissionControl, !self.restoringFromMissionControl else { return }
+            self.pullReserved = false
+            let gutter: CGFloat = self.quickAccessConfiguration == nil ? 0 : NotchQuickAccessLayout.gutter
+            let bottom = self.quickAccessBottomInset(for: self.targetSize, geometry: self.currentGeometry)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.setFrame(mainSize: self.targetSize, gutter: gutter, bottom: bottom)
+            CATransaction.commit()
+        }
+    }
+
     func setOutline(enabled: Bool, color: NSColor) {
         canvas.setOutline(enabled: enabled, color: color)
     }
@@ -175,10 +245,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private func recordMissionControlRequest(size: CGSize?, geometry: NotchGeometry? = nil, usesGlass: Bool) {
         guard concealedForMissionControl else { return }
         missionControlRestorationSize = size.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
-        if let geometry {
-            missionControlRestorationGeometry = geometry
-            currentGeometry = geometry
-        }
+        // Kept for the restore only: the island on screen is still being
+        // taken in where it was, and a notice dismissed as Mission Control
+        // opens would otherwise move it sideways mid-shrink.
+        if let geometry { missionControlRestorationGeometry = geometry }
         missionControlRestorationUsesGlass = missionControlRestorationSize != nil && usesGlass
     }
 
@@ -231,6 +301,33 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     }
 
     /// Cancelling an arrival releases its temporary pose without showing it.
+    /// Full screen is about to replace the content: it leaves as a still the
+    /// closing island draws in.
+    /// The largest resize a fresh pull may land at once: the hover's nudge.
+    static let pullLandingTravel: CGFloat = 40
+
+    /// The open island's page leaves as SwiftUI swaps it for the closed
+    /// content, in a single frame, leaving an empty shell to shrink. A still
+    /// of it fades and blurs out over the first part of the close instead,
+    /// starting from how it is drawn now, even mid-arrival.
+    func holdCollapsingContent() {
+        guard panel.isVisible, panel.alphaValue > 0, !concealedForMissionControl, !relocationHidden,
+              !hidesWhenSettled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+#if LATTICE_DEVELOPMENT
+        let began = CACurrentMediaTime()
+#endif
+        canvas.departWithSnapshot(duration: 0.26, shrinks: true)
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("collapse snapshot \(Int((CACurrentMediaTime() - began) * 1000))ms")
+#endif
+    }
+
+    func holdDepartingContent() {
+        guard panel.isVisible, panel.alphaValue > 0, !concealedForMissionControl, !relocationHidden,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        canvas.departWithSnapshot(duration: 0.6)
+    }
+
     func cancelRelocation() {
         relocationGeneration += 1
         relocationHidden = false
@@ -317,6 +414,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         let canAnimate = animated && !relocationHidden && panel.alphaValue > 0 && (isPresented || revealing)
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("present \(size) from \(canvas.visibleSize ?? targetSize) animated=\(animated) can=\(canAnimate) reveal=\(revealing) steady=\(steady) hide=\(hideWhenSettled) mc=\(concealedForMissionControl) restoring=\(restoringFromMissionControl) alpha=\(panel.alphaValue) visible=\(panel.isVisible) relocating=\(relocationHidden) anim=\(isAnimating)")
+#endif
         let previousGutter = quickAccessConfiguration == nil ? 0 : NotchQuickAccessLayout.gutter
         let previousBottom = quickAccessBottomInset(for: targetSize, geometry: currentGeometry)
         let previousFrame = currentGeometry.frame(for: CGSize(width: targetSize.width + previousGutter * 2, height: targetSize.height + previousBottom))
@@ -354,6 +454,18 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             configureQuickAccess()
             if !isAnimating { quickAccessContainer?.motion.setVisible(quickAccessConfiguration != nil, animated: canAnimate) }
             return
+        }
+        // A pull hands over only once a real resize or content transition takes
+        // over, so an unchanged-size refresh (e.g. a timer tick) never cancels it.
+        if canvas.pulledSize != nil || pullReserved {
+            pullReserved = false
+            canvas.endPull(handoff: true)
+        }
+        // The resize that takes over carries the buttons to their new places.
+        // When closing (`quickAccess == nil`), let the withdrawing toolbar fade
+        // from its pulled position instead of springing back down first.
+        if quickAccess != nil, quickAccessContainer?.motion.pull != .zero {
+            quickAccessContainer?.motion.setPull(.zero, animation: animated ? .spring(duration: 0.45, bounce: 0.2) : nil)
         }
         if canAnimate { canvas.transitionContent(revealing ? .reveal : transitionContent) }
         else if animated && changesFrame && (revealing || transitionContent == .reveal || transitionContent == .page) {
@@ -402,7 +514,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let drawn = revealing ? previousSize : (canvas.visibleSize ?? canvas.surfaceSize(of: previousPath))
         // Only a width change eases steadily; anything that also grows taller
         // keeps the island's usual springs.
-        let steady = steady && drawn.height == size.height
+        let steady = steady && (drawn.height == size.height || concealedForMissionControl)
         // Each frame's centre, from the new one, even when only the shift changes.
         let startOffset = startShift - geometry.surfaceShift
         // A resize under way whose target moves on the way it was going
@@ -425,13 +537,34 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         if !revealing {
             envelope = CGSize(width: max(envelope.width, canvas.bounds.width), height: max(envelope.height, canvas.bounds.height))
         }
+        // What the motion itself needs, before it is centred on the new size.
+        let needed = envelope
         envelope = NotchMotion.reservation(envelope, centring: size)
         let reservedGutter = max(quickAccessContainer?.gutter ?? 0, gutter)
         let reservedBottom = max(quickAccessContainer?.bottomInset ?? 0, bottom)
+        let reserved = reservedFrame(mainSize: envelope, gutter: reservedGutter, bottom: reservedBottom)
+        // Mission Control animates every frame change on screen. Taken in
+        // while it opens, even partway through growing back out of an earlier
+        // visit, the island keeps the room it has; a frame a point narrower,
+        // from centring a new size, ordered the panel out for a frame.
+        // Centring rounds to whole points, so the test is against what the
+        // motion needs; the island is placed within any reserved frame.
+        let motionBounds: CGRect = {
+            let centreX = geometry.screen.midX + geometry.surfaceShift
+            let minX = zip(motion.sizes, offsets).map { centreX + $1 - $0.width / 2 }.min() ?? reserved.minX
+            let maxX = zip(motion.sizes, offsets).map { centreX + $1 + $0.width / 2 }.max() ?? reserved.maxX
+            let base = reservedFrame(mainSize: needed, gutter: reservedGutter, bottom: reservedBottom)
+            return CGRect(x: minX - reservedGutter, y: base.minY,
+                          width: max(0, maxX - minX) + reservedGutter * 2, height: base.height)
+        }()
+        let keepsRoom = concealedForMissionControl && !restoringFromMissionControl && panel.isVisible
+            && panel.frame.insetBy(dx: -1, dy: -1).contains(motionBounds)
         // The probe flushes the layer tree; the departing animation stays
         // installed until then, so no frame shows its bare model path.
-        let concealed = concealForFrameChange(to: reservedFrame(mainSize: envelope, gutter: reservedGutter, bottom: reservedBottom),
-                                              generation: generation)
+        let concealed = !keepsRoom && concealForFrameChange(to: reserved, generation: generation)
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("  frame keepsRoom=\(keepsRoom) concealed=\(concealed) panel=\(panel.frame) reserved=\(reserved) carried=\(carried != nil) duration=\(motion.duration)")
+#endif
         defer { if concealed { reinstateAfterFrameChange() } }
         guard generation == animationGeneration else { return }
         isAnimating = false
@@ -445,7 +578,13 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.setContentSize(size)
-        setFrame(mainSize: envelope, gutter: reservedGutter, bottom: reservedBottom)
+#if LATTICE_DEVELOPMENT
+        let stageBegan = CACurrentMediaTime()
+#endif
+        if !keepsRoom { setFrame(mainSize: envelope, gutter: reservedGutter, bottom: reservedBottom) }
+#if LATTICE_DEVELOPMENT
+        let framed = CACurrentMediaTime()
+#endif
         // Updating the hosting view can synchronously report a newer content
         // size. Only the latest request may install an animation or settle it.
         guard generation == animationGeneration else {
@@ -455,6 +594,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         configureQuickAccess()
         canvas.layoutSubtreeIfNeeded()
+#if LATTICE_DEVELOPMENT
+        let laidOut = CACurrentMediaTime()
+#endif
         guard generation == animationGeneration else {
             CATransaction.commit()
             if hidesWhenSettled { settle() }
@@ -493,6 +635,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // not at the end of this turn of the run loop, so the screen never
         // shows the new frame with the layers laid out for the old one.
         CATransaction.flush()
+#if LATTICE_DEVELOPMENT
+        let ms = { (a: CFTimeInterval, b: CFTimeInterval) in Int((b - a) * 1000) }
+        let done = CACurrentMediaTime()
+        NotchTrace.log("  installed motion setFrame=\(ms(stageBegan, framed))ms layout=\(ms(framed, laidOut))ms install+flush=\(ms(laidOut, done))ms")
+#endif
     }
 
     func animationDidStop(_ anim: CAAnimation, finished flag: Bool) {
@@ -505,6 +652,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 
     private func settle() {
         let generation = animationGeneration
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("settle target=\(targetSize) hide=\(hidesWhenSettled) mc=\(concealedForMissionControl)")
+#endif
         if hidesWhenSettled {
             hidesWhenSettled = false
             // A settled hide outranks a pending arrival from a display move.
@@ -515,6 +665,21 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             isAnimating = false
             canvas.stopMotion()
             targetSize = .zero
+            runSettledActions()
+            return
+        }
+        if concealedForMissionControl, !restoringFromMissionControl, panel.isVisible {
+            // Mission Control is taking the island into the screen edge, and
+            // it fades from here. A frame change now would either be smeared
+            // by the window server or need the panel ordered out for a frame,
+            // a blink at its corners just before the fade. The window keeps
+            // the room it reserved; the restore presents the island afresh.
+            isAnimating = false
+            canvas.stopMotion()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            canvas.setContentSize(targetSize)
+            CATransaction.commit()
             runSettledActions()
             return
         }
@@ -610,6 +775,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
               generation == animationGeneration, panel.isVisible else { return false }
         concealedForFrameChange = true
         concealedFrameChanges += 1
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("  CONCEAL for frame change \(panel.frame) -> \(frame)")
+#endif
         restoresKeyAfterFrameChange = panel.isKeyWindow
         panel.orderOut(nil)
         CATransaction.flush()
@@ -697,8 +865,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         if panel.isVisible { refreshMissionControlState(now: true) }
     }
 
+    /// Mission Control's zoom lasts about a third of a second; found a
+    /// quarter of a second into it, plus the timer's slack, the island began
+    /// to draw in at a different point of that zoom each time. The window
+    /// list read without desktop elements costs about 0.3 ms.
     private var missionControlCheckInterval: TimeInterval {
-        overviewWasVisible || concealedForMissionControl ? 0.08 : 0.25
+        overviewWasVisible || concealedForMissionControl ? 0.08 : 0.1
     }
 
     private func updateMissionControlTimer() {
@@ -713,7 +885,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
                 self?.refreshMissionControlState()
             }
-            timer.tolerance = interval / 2
+            timer.tolerance = interval / 8
             missionControlTimer = timer
             RunLoop.main.add(timer, forMode: .common)
         }
@@ -734,6 +906,13 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // desktop needs no reading at all. While one stays up the reading is
         // repeated slowly, and once it closes the desktop is confirmed promptly.
         guard overview || concealedForMissionControl else { return }
+        // Already taken in and the overview still up: nothing to learn. The
+        // probe blocks this thread up to a frame and flushes the layer tree,
+        // which stuttered the shrink still running beneath Mission Control.
+        if concealedForMissionControl && overview {
+            desktopReadings = 0
+            return
+        }
         let interval = concealedForMissionControl && !overview ? 0.08 : 0.5
         guard immediate || appeared || now - lastMissionControlProbe >= interval else { return }
         lastMissionControlProbe = now
@@ -743,27 +922,30 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private func sampleMissionControl() {
         missionControlFrameProbeCount += 1
         let overview = NotchFrameProbe.overviewIsVisible(on: currentGeometry.screen)
+        // The overview on screen is answer enough. The frame probe waits on
+        // the window server for up to a frame, which only delayed the island
+        // drawing in while Mission Control's zoom was already under way.
+        if overview && !concealedForMissionControl {
+#if LATTICE_DEVELOPMENT
+            NotchTrace.log("sample overview=true, conceal at once")
+#endif
+            desktopReadings = 0
+            concealForMissionControl()
+            return
+        }
         let probe = frameProbe ?? NotchFrameProbe(collectionBehavior: panel.collectionBehavior)
         frameProbe = probe
+#if LATTICE_DEVELOPMENT
+        let probeStart = CACurrentMediaTime()
+#endif
         let animates = probe.serverAnimatesFrames(level: panel.level, screen: currentGeometry.screen)
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("sample overview=\(overview) animates=\(animates) mc=\(concealedForMissionControl) probe=\(Int((CACurrentMediaTime() - probeStart) * 1000))ms readings=\(desktopReadings)")
+#endif
         if animates || (overview && !concealedForMissionControl) {
             desktopReadings = 0
             guard !concealedForMissionControl else { panel.ignoresMouseEvents = true; return }
-            concealedForMissionControl = true
-            missionControlConcealmentHandled = false
-            recordMissionControlRequest(size: hidesWhenSettled ? nil : targetSize, geometry: currentGeometry, usesGlass: targetUsesGlass)
-            // Reopened during the fade back in, the panel is still on its way
-            // to the alpha kept from the first entry.
-            if !restoringFromMissionControl { missionControlAlpha = panel.alphaValue }
-            missionControlMouseEvents = mouseEventsBeforeHide ?? panel.ignoresMouseEvents
-            panel.ignoresMouseEvents = true
-            completeMissionControlConcealment()
-            if panel.isVisible {
-                shrinkForMissionControl()
-            } else {
-                panel.alphaValue = 0
-                syncMissionControlMonitoring()
-            }
+            concealForMissionControl()
         } else if concealedForMissionControl {
             if overview {
                 // While the overview stays visible, the user is still in Mission Control.
@@ -777,33 +959,79 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
     }
 
+    private func concealForMissionControl() {
+        concealedForMissionControl = true
+        missionControlConcealmentHandled = false
+        recordMissionControlRequest(size: hidesWhenSettled ? nil : targetSize, geometry: currentGeometry, usesGlass: targetUsesGlass)
+        // Reopened during the fade back in, the panel is still on its way
+        // to the alpha kept from the first entry.
+        if !restoringFromMissionControl {
+            missionControlAlpha = missionControlFadeTarget.flatMap { $0 > 0 ? $0 : nil } ?? panel.alphaValue
+        }
+        missionControlMouseEvents = mouseEventsBeforeHide ?? panel.ignoresMouseEvents
+        panel.ignoresMouseEvents = true
+        if panel.isVisible {
+            // Mission Control's zoom holds the island's last frame on screen
+            // until it ends; motion begun meanwhile showed only as a jump to
+            // wherever it had got to. Keep any active indicator intact until
+            // the island has shrunk out of sight so it never flashes through
+            // the closed island state before hiding.
+            missionControlShrinkGeneration += 1
+            let shrink = missionControlShrinkGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.missionControlZoomHold) { [weak self] in
+                guard let self, self.concealedForMissionControl, self.panel.isVisible,
+                      shrink == self.missionControlShrinkGeneration else { return }
+                self.shrinkForMissionControl()
+            }
+        } else {
+            completeMissionControlConcealment()
+            panel.alphaValue = 0
+            syncMissionControlMonitoring()
+        }
+    }
+
+    /// How long Mission Control's opening zoom keeps the island's window
+    /// from updating on screen, measured from when the overview is found.
+    static let missionControlZoomHold: TimeInterval = 0.42
+
     private func restoreFromMissionControl() {
+        // Run deferred notice/panel cleanup while still concealed so any
+        // resulting refresh updates restoration size/geometry silently instead
+        // of flashing an intermediate presentation before restore runs.
+        completeMissionControlConcealment()
         concealedForMissionControl = false
+        // A shrink still waiting for the zoom to end has nothing to do now.
+        missionControlShrinkGeneration += 1
         desktopReadings = 0
         panel.ignoresMouseEvents = hidesWhenSettled ? true : missionControlMouseEvents
-        // If the fade completion hasn't executed yet because Mission Control was exited quickly,
-        // run notice dismissal now so restoration restores the compact live activity.
-        completeMissionControlConcealment()
         let restoreSize = missionControlRestorationSize
         let restoreGeometry = missionControlRestorationGeometry ?? currentGeometry
         let usesGlass = missionControlRestorationUsesGlass
         missionControlRestorationSize = nil
         missionControlRestorationGeometry = nil
         missionControlRestorationUsesGlass = false
+        let alpha = missionControlAlpha > 0 ? missionControlAlpha : 1.0
         if let restoreSize {
             restoringFromMissionControl = true
-            panel.alphaValue = missionControlAlpha > 0 ? missionControlAlpha : 1.0
-            if !panel.isVisible { panel.orderFrontRegardless() }
+            // Mission Control closed again before the island had gone: it
+            // grows back from the shape and opacity still on screen, instead
+            // of starting over from the notch while the fade carries on.
+            let resumes = panel.isVisible && panel.alphaValue > 0.02
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+#if LATTICE_DEVELOPMENT
+            NotchTrace.log("restoreMC size=\(restoreSize) resumes=\(resumes) alpha=\(panel.alphaValue) visible=\(panel.isVisible)")
+#endif
+            if resumes { fadeMissionControl(to: alpha) } else { setMissionControlAlpha(alpha) }
             present(size: restoreSize, geometry: restoreGeometry,
                     animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                    transitionContent: .reveal, revealFromHidden: true, usesGlass: usesGlass)
+                    transitionContent: .reveal, revealFromHidden: !resumes, usesGlass: usesGlass)
             if !panel.isVisible { panel.orderFrontRegardless() }
             restoringFromMissionControl = false
         } else {
             // An external hide cancels restoration even if the entry animation
             // is still drawing a nonzero camera cutout.
             hide(animated: false)
-            panel.alphaValue = missionControlAlpha > 0 ? missionControlAlpha : 1.0
+            setMissionControlAlpha(alpha)
             syncMissionControlMonitoring()
         }
         missionControlDidRestore?()
@@ -822,9 +1050,14 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private func shrinkForMissionControl() {
         let hidden = currentGeometry.hiddenSize
         let drawn = canvas.visibleSize ?? targetSize
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("shrinkMC drawn=\(drawn) hidden=\(hidden) anim=\(isAnimating) alpha=\(panel.alphaValue) hideSettled=\(hidesWhenSettled)")
+#endif
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !hidesWhenSettled,
               !relocationHidden, drawn != hidden else {
-            fadeMissionControl(to: 0)
+            fadeMissionControl(to: 0) { [weak self] in
+                self?.completeMissionControlConcealment()
+            }
             return
         }
         // Into the camera itself: a notice reaching toward its wider side has
@@ -832,22 +1065,61 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // geometry, recorded on entry; this shrink must not replace it.
         var centred = currentGeometry
         centred.surfaceShift = 0
+        // Steps left from an earlier visit, cut short by a restore, stay out
+        // of this one.
+        missionControlShrinkGeneration += 1
+        let shrink = missionControlShrinkGeneration
+        // First into the cutout's own outline: the camera's height and
+        // corners held while only the width draws in, so nothing of ours
+        // moves against the notch's edge. Once it lines up with the notch
+        // it is out of sight; only then does it tuck a little further in, so
+        // no hairline of its outline shows as it fades.
         present(size: hidden, geometry: centred, animated: true, transitionContent: .depart,
-                preserveMissionControlRestoration: true)
-        // Fading alongside, the island was gone before the shrink could be
-        // seen. It fades once the resize has settled at the screen edge.
+                steady: true, preserveMissionControlRestoration: true)
         whenSettled { [weak self] in
-            guard let self, self.concealedForMissionControl, self.panel.alphaValue > 0 else { return }
+            guard let self, self.concealedForMissionControl, self.panel.alphaValue > 0,
+                  shrink == self.missionControlShrinkGeneration else { return }
+            self.completeMissionControlConcealment()
+            guard !self.currentGeometry.floats else { self.fadeMissionControl(to: 0); return }
+            let cutout = self.currentGeometry.bareCutout
+            let tucked = CGSize(width: max(0, cutout.width - 8), height: max(0, cutout.height - 4))
+            // Lined up with the notch, it is out of sight: the tuck and the
+            // fade run together, so the island is gone soon after Mission
+            // Control has settled, not a second later.
+            self.present(size: tucked, geometry: centred, animated: true, transitionContent: .none,
+                         steady: true, preserveMissionControlRestoration: true)
             self.fadeMissionControl(to: 0)
         }
     }
 
+    /// The alpha at once, taking over from any fade still running, which
+    /// would otherwise carry on over it.
+    private func setMissionControlAlpha(_ alpha: CGFloat) {
+        missionControlFadeGeneration += 1
+        missionControlFadeTarget = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = alpha
+        }
+        panel.alphaValue = alpha
+    }
+
     private func fadeMissionControl(to alpha: CGFloat, completion: (() -> Void)? = nil) {
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("fadeMC to=\(alpha) from=\(panel.alphaValue)")
+#endif
+        missionControlFadeGeneration += 1
+        let generation = missionControlFadeGeneration
+        missionControlFadeTarget = alpha
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12
+            // Tucked inside the notch by now, the island can fade at leisure.
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : (alpha == 0 ? 0.25 : 0.12)
             panel.animator().alphaValue = alpha
         }, completionHandler: { [weak self] in
             guard let self else { completion?(); return }
+            // A newer fade or restore owns the panel now.
+            guard generation == self.missionControlFadeGeneration else { return }
+            self.missionControlFadeTarget = nil
             if alpha == 0 && self.concealedForMissionControl {
                 self.panel.orderOut(nil)
             }
@@ -1054,7 +1326,7 @@ final class NotchFrameProbe {
     /// layer-18 Show Desktop window. Dock-owned layer-18 windows retain the
     /// existing heuristic; their Show Desktop behavior needs OS verification.
     static func overviewIsVisible(on screen: CGRect) -> Bool {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
         return windows.contains { window in
             let owner = window[kCGWindowOwnerName as String] as? String
@@ -1118,7 +1390,9 @@ final class NotchPanel: NSPanel, NotchWaveHold {
     ]
     // Status items own the screen edge at their level, even when our view's
     // hit test includes it. Keep the island above them, below native menus.
-    static let normalLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+    // Full-screen launchers (Liftoff) sit one above the status bar, so take
+    // the next level: otherwise opening one covers the island outright.
+    static let normalLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
     static let fullscreenLevel = NSWindow.Level.floating
     var acceptsKeyFocus = false
     /// Whether scrolling or touching the island may make it key. The closed
@@ -1567,6 +1841,9 @@ private final class NotchCanvas: NSView {
     var contentTopInWindow: CGPoint { host.convert(.zero, to: nil) }
 
     private static let motionKey = "notch.resize"
+    private static let pullKey = "notch.pull"
+    private static let handoffKey = "notch.pull.handoff"
+    private static let pullBlurName = "notchPull"
     private static let departureKey = "notchDeparture"
     var departsContent: Bool {
         contentVisibility.animation(forKey: "notch.opacity")?.value(forKey: Self.departureKey) as? Bool == true
@@ -1575,7 +1852,8 @@ private final class NotchCanvas: NSView {
     /// committed, the presentation layer still describes the previous one,
     /// and a resize starting there would replay a size already left.
     var visiblePath: CGPath? {
-        guard silhouette.animation(forKey: Self.motionKey) != nil else { return silhouette.path.map(inCanvas) }
+        guard silhouette.animation(forKey: Self.motionKey) != nil || silhouette.animation(forKey: Self.pullKey) != nil
+        else { return silhouette.path.map(inCanvas) }
         return (silhouette.presentation()?.path ?? silhouette.path).map(inCanvas)
     }
 
@@ -1597,7 +1875,8 @@ private final class NotchCanvas: NSView {
     /// At rest, exactly the size the silhouette was drawn for.
     var visibleSize: CGSize? {
         guard let path = visiblePath else { return nil }
-        guard silhouette.animation(forKey: Self.motionKey) != nil else { return silhouetteSize }
+        guard silhouette.animation(forKey: Self.motionKey) != nil || silhouette.animation(forKey: Self.pullKey) != nil
+        else { return silhouetteSize }
         return surfaceSize(of: path)
     }
 
@@ -1666,6 +1945,10 @@ private final class NotchCanvas: NSView {
     /// frame about to be shown rather than the one already on screen.
     private var motionTimeline: NotchMotionTimeline?
     var motionProbeStart: CGSize? { motionTimeline?.start }
+    /// How far the running resize travels from where it began, nil at rest.
+    var motionTravel: CGFloat? {
+        motionTimeline.map { max(abs(contentSize.width - $0.start.width), abs(contentSize.height - $0.start.height)) }
+    }
 
     /// The running resize headed for `size` from `time` on, as Core Animation
     /// times it, or nil when it has not reached the screen or cannot carry on.
@@ -1677,6 +1960,7 @@ private final class NotchCanvas: NSView {
     }
 
     func animate(_ animation: CAAnimation, from: CGPath?, motion: NotchMotionTimeline? = nil) {
+        endPull()
         motionStart = nil
         motionStartOffset = 0
         motionTimeline = motion
@@ -1776,6 +2060,248 @@ private final class NotchCanvas: NSView {
 
     deinit { backdropDisplayLink?.invalidate() }
 
+    // MARK: - Pull
+
+    /// The size the island is drawn at while the fingers pull it, before it
+    /// opens or closes; nil at rest.
+    private(set) var pulledSize: CGSize?
+    private var pullSpringGeneration = 0
+
+    /// Draws the island pulled to `size` while its content stretches by
+    /// `stretch` (vertical scale from the top) and blurs by `blur` points.
+    /// The outline is the island's own at that size, so corners stay true and
+    /// the glass follows it.
+    func setPull(size: CGSize, stretch: CGFloat, blur: CGFloat) {
+        guard silhouette.animation(forKey: Self.motionKey) == nil else { return }
+        pullSpringGeneration += 1
+        // A pull that could not draw while another resize moved, or that
+        // jumps between events, eases the gap instead of snapping across it.
+        let drawn = visibleSize ?? silhouetteSize
+        let from = visiblePath.map { path -> CGPath in
+            var back = CGAffineTransform(translationX: -silhouette.frame.minX, y: 0)
+            return path.copy(using: &back) ?? path
+        }
+        let eases = abs(drawn.height - size.height) > 8 || abs(drawn.width - size.width) > 8
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
+        silhouette.removeAnimation(forKey: Self.pullKey)
+        edge.removeAnimation(forKey: Self.pullKey)
+        pulledSize = size
+        silhouetteSize = size
+        silhouette.path = silhouettePath(for: size)
+        edge.path = silhouette.path
+        if eases, let from, let to = silhouette.path {
+            let ease = CABasicAnimation(keyPath: "path")
+            ease.fromValue = from
+            ease.toValue = to
+            ease.duration = 0.12
+            ease.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            silhouette.add(ease, forKey: Self.pullKey)
+            if let border = ease.copy() as? CAAnimation { edge.add(border, forKey: Self.pullKey) }
+            if backdropDisplayLink == nil {
+                let link = displayLink(target: backdropTick, selector: #selector(NotchBackdropTick.fire(_:)))
+                backdropDisplayLink = link
+                link.add(to: .main, forMode: .common)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
+                // Whichever step's ease ends last stops the link; one that a
+                // later step replaced must not leave it running for good.
+                guard let self, self.silhouette.animation(forKey: Self.pullKey) == nil,
+                      self.silhouette.animation(forKey: Self.motionKey) == nil, self.motionTimeline == nil else { return }
+                self.backdropDisplayLink?.invalidate()
+                self.backdropDisplayLink = nil
+                self.synchronizeBackdrop()
+            }
+        } else if let path = silhouette.path {
+            // A step drawn at once: no ease of an earlier step is left to
+            // follow, so the link it started stops here.
+            if backdropDisplayLink != nil, motionTimeline == nil {
+                backdropDisplayLink?.invalidate()
+                backdropDisplayLink = nil
+            }
+            setBackdropContour(inCanvas(path))
+        }
+        applyPullContent(stretch: stretch, blur: blur)
+        CATransaction.commit()
+    }
+
+    /// Springs a pulled island back to its resting shape. `completion` runs
+    /// once it has settled, unless a newer pull or resize took over.
+    func releasePull(completion: @escaping () -> Void) {
+        guard pulledSize != nil, silhouette.animation(forKey: Self.motionKey) == nil,
+              let from = silhouette.path else { endPull(); completion(); return }
+        pullSpringGeneration += 1
+        let generation = pullSpringGeneration
+        let rest = silhouettePath(for: contentSize)
+        // Pulled out, it bounces back past rest and settles, like a band.
+        // Pushed in, it has no room beyond its window to overshoot into.
+        let stretched = (pulledSize?.height ?? 0) > contentSize.height
+        let spring = CASpringAnimation(keyPath: "path")
+        spring.fromValue = from
+        spring.toValue = rest
+        spring.mass = 1
+        spring.stiffness = 260
+        spring.damping = stretched ? 17 : 30
+        spring.initialVelocity = 0
+        spring.duration = min(0.9, spring.settlingDuration)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pulledSize = nil
+        silhouetteSize = contentSize
+        silhouette.path = rest
+        edge.path = rest
+        silhouette.add(spring, forKey: Self.pullKey)
+        if let border = spring.copy() as? CAAnimation { edge.add(border, forKey: Self.pullKey) }
+        if let layer = host.layer {
+            let presentedTransform = layer.presentation()?.transform ?? layer.transform
+            let unstretch = CASpringAnimation(keyPath: "transform")
+            unstretch.fromValue = NSValue(caTransform3D: presentedTransform)
+            unstretch.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+            unstretch.stiffness = spring.stiffness
+            unstretch.damping = spring.damping
+            unstretch.duration = spring.duration
+            layer.transform = CATransform3DIdentity
+            layer.add(unstretch, forKey: Self.pullKey)
+            if layer.filters?.isEmpty == false {
+                let radius = layer.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber
+                let unblur = CABasicAnimation(keyPath: "filters.\(Self.pullBlurName).inputRadius")
+                unblur.fromValue = radius ?? 0
+                unblur.toValue = 0
+                unblur.duration = spring.duration * 0.6
+                unblur.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.setValue(0, forKeyPath: "filters.\(Self.pullBlurName).inputRadius")
+                layer.add(unblur, forKey: Self.pullKey + ".blur")
+            }
+        }
+        CATransaction.commit()
+        // The glass follows the springing outline frame by frame.
+        if backdropDisplayLink == nil {
+            let link = displayLink(target: backdropTick, selector: #selector(NotchBackdropTick.fire(_:)))
+            backdropDisplayLink = link
+            link.add(to: .main, forMode: .common)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration) { [weak self] in
+            guard let self, self.pullSpringGeneration == generation else { return }
+            self.endPull()
+            completion()
+        }
+    }
+
+    /// Drops the pull at once: the content loses its stretch and blur, and
+    /// the outline keeps whatever it shows for a resize to start from.
+    /// `handoff`: an open or close the pull committed takes over, and the
+    /// content eases out of its stretch and blur instead of snapping, which
+    /// a fast swipe, committing a frame or two after it began, made a jump.
+    func endPull(handoff: Bool = false) {
+        pullSpringGeneration += 1
+        pulledSize = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
+        silhouette.removeAnimation(forKey: Self.pullKey)
+        edge.removeAnimation(forKey: Self.pullKey)
+        if let layer = host.layer {
+            let presented = layer.presentation()
+            let shownTransform = presented?.transform ?? layer.transform
+            let shownBlur = (presented?.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber)?.doubleValue ?? 0
+            layer.removeAnimation(forKey: Self.pullKey)
+            layer.removeAnimation(forKey: Self.pullKey + ".blur")
+            layer.transform = CATransform3DIdentity
+            let hasPullBlur = layer.filters?.contains(where: {
+                ($0 as? NSObject)?.value(forKey: "name") as? String == Self.pullBlurName }) == true
+            if handoff, !CATransform3DIsIdentity(shownTransform) {
+                let ease = CABasicAnimation(keyPath: "transform")
+                ease.fromValue = NSValue(caTransform3D: shownTransform)
+                ease.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+                ease.duration = 0.3
+                ease.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+                layer.add(ease, forKey: Self.handoffKey)
+            }
+            if handoff, hasPullBlur, shownBlur > 0.1 {
+                let unblur = CABasicAnimation(keyPath: "filters.\(Self.pullBlurName).inputRadius")
+                unblur.fromValue = shownBlur
+                unblur.toValue = 0
+                unblur.duration = 0.26
+                unblur.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.setValue(0, forKeyPath: "filters.\(Self.pullBlurName).inputRadius")
+                layer.add(unblur, forKey: Self.handoffKey + ".blur")
+                // A filter left in place, even at no radius, costs a render pass.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                    guard let self, self.pulledSize == nil, let layer = self.host.layer,
+                          layer.filters?.contains(where: {
+                              ($0 as? NSObject)?.value(forKey: "name") as? String == Self.pullBlurName }) == true
+                    else { return }
+                    layer.filters = nil
+                }
+            } else if hasPullBlur, layer.animation(forKey: Self.handoffKey + ".blur") == nil {
+                layer.filters = nil
+            }
+        }
+        if silhouette.animation(forKey: Self.motionKey) == nil, motionTimeline == nil {
+            backdropDisplayLink?.invalidate()
+            backdropDisplayLink = nil
+            // The glass and black behind the content follow the outline only
+            // while the link runs; its last tick may have drawn a frame of
+            // the stretch. Without this they kept that shape, short of the
+            // island, and the content below them showed over the desktop.
+            synchronizeBackdrop()
+        }
+        CATransaction.commit()
+    }
+
+    private func applyPullContent(stretch: CGFloat, blur: CGFloat) {
+        guard let layer = host.layer else { return }
+        // What is on screen now, so a step too big for one frame (a fast
+        // swipe covers the whole pull in an event or two) eases across.
+        let presented = layer.presentation()
+        let shownTransform = presented?.transform ?? layer.transform
+        let shownBlur = (presented?.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber)?.doubleValue ?? 0
+        layer.removeAnimation(forKey: Self.pullKey)
+        layer.removeAnimation(forKey: Self.pullKey + ".blur")
+        layer.removeAnimation(forKey: Self.handoffKey)
+        layer.removeAnimation(forKey: Self.handoffKey + ".blur")
+        let target = stretchTransform(scaleX: 1 + (stretch - 1) * 0.35, scaleY: stretch, in: layer)
+        layer.transform = target
+        if abs(shownTransform.m22 - target.m22) > 0.03 {
+            let ease = CABasicAnimation(keyPath: "transform")
+            ease.fromValue = NSValue(caTransform3D: shownTransform)
+            ease.toValue = NSValue(caTransform3D: target)
+            ease.duration = 0.12
+            ease.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(ease, forKey: Self.pullKey)
+        }
+        if blur > 0.1 {
+            if layer.filters?.contains(where: { ($0 as? NSObject)?.value(forKey: "name") as? String == Self.pullBlurName }) != true,
+               let filter = Self.makeArrivalBlur() {
+                filter.setValue(Self.pullBlurName, forKey: "name")
+                layer.filters = [filter]
+            }
+            layer.setValue(blur, forKeyPath: "filters.\(Self.pullBlurName).inputRadius")
+            if abs(shownBlur - Double(blur)) > 1.5 {
+                let ease = CABasicAnimation(keyPath: "filters.\(Self.pullBlurName).inputRadius")
+                ease.fromValue = shownBlur
+                ease.toValue = blur
+                ease.duration = 0.12
+                ease.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(ease, forKey: Self.pullKey + ".blur")
+            }
+        } else if layer.filters?.contains(where: { ($0 as? NSObject)?.value(forKey: "name") as? String == Self.pullBlurName }) == true {
+            layer.filters = nil
+        }
+    }
+
+    /// A scale about the island's top centre, as the arrival's growth.
+    private func stretchTransform(scaleX: CGFloat, scaleY: CGFloat, in layer: CALayer) -> CATransform3D {
+        let anchor = CGPoint(x: layer.anchorPoint.x * layer.bounds.width, y: layer.anchorPoint.y * layer.bounds.height)
+        let top = layer.contentsAreFlipped() ? layer.bounds.minY : layer.bounds.maxY
+        let offset = CGPoint(x: layer.bounds.midX - anchor.x, y: top - anchor.y)
+        let transform = CATransform3DScale(CATransform3DMakeTranslation(offset.x, offset.y, 0), scaleX, scaleY, 1)
+        return CATransform3DTranslate(transform, -offset.x, -offset.y, 0)
+    }
+
     func transitionContent(_ kind: NotchContentTransition, shapeSnaps: Bool = false) {
         guard kind != .none else { return }
         let currentOpacity = contentVisibility.presentation()?.opacity ?? contentVisibility.opacity
@@ -1802,12 +2328,14 @@ private final class NotchCanvas: NSView {
             // sooner than sharp content could. Reversals continue from the
             // opacity already on screen. A shape that snaps into place only
             // needs its first frames drawn.
+            // Revealed content shows almost at once, deep out of focus, and
+            // sharpens as the island grows, never an empty island it pops into.
             let keyTimes: [NSNumber] = kind == .dismiss ? [0, 0.65, 1]
                 : kind == .page ? [0, 0.08, 1]
-                : shapeSnaps ? [0, 0.25, 1] : [0, 0.35, 1]
+                : shapeSnaps ? [0, 0.25, 1] : [0, 0.06, 1]
             let duration: CFTimeInterval = kind == .dismiss ? 0.40
                 : kind == .page ? 0.22
-                : shapeSnaps ? 0.2 : 0.45
+                : shapeSnaps ? 0.2 : 0.55
             animation.values = [start, start, 1]
             animation.keyTimes = keyTimes
             animation.duration = duration
@@ -1826,6 +2354,9 @@ private final class NotchCanvas: NSView {
             }
             contentVisibility.opacity = 1
             contentVisibility.add(animation, forKey: "notch.opacity")
+            // Content still arriving leaves as it was drawn, out of focus,
+            // rather than snapping sharp and full size for its last frames.
+            if kind == .depart, let presentedArrival { holdArrival(presentedArrival) }
             // A fade is not motion; a shape that snaps into place brings no
             // blur or growth, and departing content only leaves.
             if !shapeSnaps, kind != .depart {
@@ -1836,8 +2367,100 @@ private final class NotchCanvas: NSView {
         CATransaction.commit()
     }
 
+    /// A still of the content on screen, drawn over the island while it
+    /// closes and fading as it goes, for content the view replaces at once.
+    /// Full screen paints the menu bar black, so the island's own edges are
+    /// lost against it; the content they close over is what shows the motion.
+    func departWithSnapshot(duration: CFTimeInterval, shrinks: Bool = false) {
+        departureSnapshot?.removeFromSuperlayer()
+        departureSnapshot = nil
+        // Drawn as it is on screen: a page still arriving OR currently pulled
+        // keeps its blur, scale, transform and opacity rather than resetting
+        // sharp/full-size for several frames before collapsing.
+        let arrival = presentedArrival ?? (blur: 0, scale: 1)
+        let pullBlur: Double = {
+            guard let hostLayer = host.layer else { return 0 }
+            let keyPath = "filters.\(Self.pullBlurName).inputRadius"
+            if let live = (hostLayer.presentation()?.value(forKeyPath: keyPath) as? NSNumber)?.doubleValue {
+                return live
+            }
+            return (hostLayer.value(forKeyPath: keyPath) as? NSNumber)?.doubleValue ?? 0
+        }()
+        let pullTransform = host.layer?.presentation()?.transform ?? host.layer?.transform ?? CATransform3DIdentity
+        let startBlur = arrival.blur + pullBlur
+        let opacity = contentVisibility.presentation()?.opacity ?? contentVisibility.opacity
+        let captureRect = host.convert(bounds, from: self).intersection(host.bounds).integral
+        guard let layer, captureRect.width > 0, captureRect.height > 0, opacity > 0.02,
+              let bitmap = host.bitmapImageRepForCachingDisplay(in: captureRect) else { return }
+        host.cacheDisplay(in: captureRect, to: bitmap)
+        guard let image = bitmap.cgImage else { return }
+        let snapshot = CALayer()
+        snapshot.name = "notch.departureSnapshot"
+        snapshot.contents = image
+        snapshot.contentsGravity = .resize
+        snapshot.zPosition = 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // Match the host layer's top-center anchor so arrival and pull
+        // transforms scale the cropped snapshot identically to the live view.
+        let canvasRect = convert(captureRect, from: host)
+        snapshot.bounds = CGRect(origin: .zero, size: canvasRect.size)
+        snapshot.anchorPoint = CGPoint(x: 0.5, y: 0)
+        snapshot.position = CGPoint(x: canvasRect.midX, y: canvasRect.minY)
+        snapshot.contentsScale = window?.backingScaleFactor ?? 2
+        layer.addSublayer(snapshot)
+        departureSnapshot = snapshot
+        CATransaction.setCompletionBlock { [weak self, weak snapshot] in
+            guard let self, let snapshot, self.departureSnapshot === snapshot else { return }
+            snapshot.removeFromSuperlayer()
+            self.departureSnapshot = nil
+        }
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = shrinks ? [opacity, 0] : [opacity, opacity * 0.85, 0]
+        fade.keyTimes = shrinks ? [0, 1] : [0, 0.45, 1]
+        fade.duration = duration
+        fade.timingFunctions = shrinks ? [CAMediaTimingFunction(name: .easeOut)]
+            : [CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeIn)]
+        fade.fillMode = .forwards
+        fade.isRemovedOnCompletion = false
+        snapshot.add(fade, forKey: "fade")
+        // Closing, the page draws up toward the camera with the shape.
+        let geometry = host.layer ?? snapshot
+        func scaled(_ factor: CGFloat) -> CATransform3D { arrivalTransform(scale: factor, in: geometry) }
+        let hasPullTransform = !CATransform3DIsIdentity(pullTransform)
+        if shrinks || arrival.scale != 1 || hasPullTransform {
+            let fromTransform = hasPullTransform
+                ? CATransform3DConcat(scaled(arrival.scale), pullTransform)
+                : scaled(arrival.scale)
+            let scale = CABasicAnimation(keyPath: "transform")
+            scale.fromValue = fromTransform
+            scale.toValue = scaled(shrinks ? arrival.scale * 0.86 : arrival.scale)
+            scale.duration = duration
+            scale.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            scale.fillMode = .forwards
+            scale.isRemovedOnCompletion = false
+            snapshot.add(scale, forKey: "scale")
+        }
+        if let filter = Self.makeArrivalBlur() {
+            filter.setValue(startBlur, forKey: kCIInputRadiusKey)
+            snapshot.filters = [filter]
+            let blur = CABasicAnimation(keyPath: "filters.\(Self.arrivalBlurName).inputRadius")
+            blur.fromValue = startBlur
+            blur.toValue = max(startBlur + 6, 10)
+            blur.duration = duration
+            blur.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            blur.fillMode = .forwards
+            blur.isRemovedOnCompletion = false
+            snapshot.add(blur, forKey: "blur")
+        }
+        CATransaction.commit()
+    }
+
+    private var departureSnapshot: CALayer?
+
     func finishDeparture() {
         guard departsContent else { return }
+        endArrival()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let animation = CABasicAnimation(keyPath: "opacity")
@@ -1900,24 +2523,31 @@ private final class NotchCanvas: NSView {
         return (CGFloat(blur?.doubleValue ?? 0), presentation.transform.m11)
     }
 
+    /// The farthest arriving content's bottom edge trails the island's.
+    private static let arrivalTrail: CGFloat = 36
+
     private func beginArrival(opening: Bool, keyTimes: [NSNumber], duration: CFTimeInterval,
                               resuming: (blur: CGFloat, scale: CGFloat)?) {
         guard let layer = host.layer else { return }
         arrivalGeneration += 1
         let generation = arrivalGeneration
         let begin = layer.convertTime(CACurrentMediaTime(), from: nil)
-        let radius = resuming?.blur ?? (opening ? 12 : 6)
+        let radius = resuming?.blur ?? (opening ? 16 : 6)
         if radius > 0, let filter = Self.makeArrivalBlur() {
             layer.filters = [filter]
             let blur = CAKeyframeAnimation(keyPath: "filters.\(Self.arrivalBlurName).inputRadius")
-            blur.values = [radius, opening ? radius / 2 : radius, 0]
+            blur.values = [radius, opening ? radius * 0.85 : radius, 0]
             blur.keyTimes = keyTimes
             blur.timingFunctions = [CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeOut)]
             blur.beginTime = begin
             blur.duration = duration
             layer.add(blur, forKey: Self.arrivalBlurKey)
         }
-        let scale = resuming?.scale ?? (opening ? 0.86 : 1)
+        // Growing from the top, the content's bottom edge trails the island's
+        // by its height times the missing scale. On a tall page (Agents,
+        // Window Layout) 86% left a band of empty island below it that filled
+        // in late; the trail stays within a few dozen points instead.
+        let scale = resuming?.scale ?? (opening ? max(0.86, 1 - Self.arrivalTrail / max(1, layer.bounds.height)) : 1)
         if scale != 1 {
             arrival = Arrival(begin: begin, duration: duration, scale: scale)
             installArrivalScale()
@@ -1937,10 +2567,18 @@ private final class NotchCanvas: NSView {
               layer.convertTime(CACurrentMediaTime(), from: nil) < arrival.begin + arrival.duration else { return }
         arrival.width = layer.bounds.width
         self.arrival = arrival
-        let growth = CABasicAnimation(keyPath: "transform")
-        growth.fromValue = NSValue(caTransform3D: arrivalTransform(scale: arrival.scale, in: layer))
-        growth.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-        growth.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
+        // Content grows on a spring, swinging a touch past full size and
+        // settling, as the island's outline does around it.
+        let growth = CAKeyframeAnimation(keyPath: "transform")
+        let spring = NotchMotion.Spring(duration: arrival.duration * 1.1, bounce: 0.25)
+        let steps = 40
+        growth.values = (0...steps).map { step -> NSValue in
+            let t = Double(step) / Double(steps)
+            let progress = step == steps ? 1 : spring.progress(at: t * arrival.duration)
+            let scale = arrival.scale + (1 - arrival.scale) * CGFloat(progress)
+            return NSValue(caTransform3D: arrivalTransform(scale: scale, in: layer))
+        }
+        growth.calculationMode = .linear
         growth.beginTime = arrival.begin
         growth.duration = arrival.duration
         layer.add(growth, forKey: Self.arrivalScaleKey)
@@ -2046,6 +2684,33 @@ private final class NotchCanvas: NSView {
         if mascotBridge.frame != frame { mascotBridge.frame = frame }
     }
 
+    /// Freezes an interrupted arrival's blur and growth on departing content,
+    /// blurring it a little further as it fades.
+    private func holdArrival(_ held: (blur: CGFloat, scale: CGFloat)) {
+        guard let layer = host.layer else { return }
+        if held.blur > 0.5, let filter = Self.makeArrivalBlur() {
+            filter.setValue(held.blur, forKey: "inputRadius")
+            layer.filters = [filter]
+            let blur = CABasicAnimation(keyPath: "filters.\(Self.arrivalBlurName).inputRadius")
+            blur.fromValue = held.blur
+            blur.toValue = held.blur + 6
+            blur.duration = 0.16
+            blur.fillMode = .forwards
+            blur.isRemovedOnCompletion = false
+            layer.add(blur, forKey: Self.arrivalBlurKey)
+        }
+        if abs(held.scale - 1) > 0.001 {
+            let growth = CABasicAnimation(keyPath: "transform")
+            let transform = NSValue(caTransform3D: arrivalTransform(scale: held.scale, in: layer))
+            growth.fromValue = transform
+            growth.toValue = transform
+            growth.duration = 0.16
+            growth.fillMode = .forwards
+            growth.isRemovedOnCompletion = false
+            layer.add(growth, forKey: Self.arrivalScaleKey)
+        }
+    }
+
     private func endArrival() {
         arrivalGeneration += 1
         arrival = nil
@@ -2081,7 +2746,7 @@ private final class NotchCanvas: NSView {
             silhouette.frame = maskFrame
             edge.frame = maskFrame
         }
-        silhouetteSize = motionStart ?? contentSize
+        silhouetteSize = motionStart ?? pulledSize ?? contentSize
         silhouette.path = silhouettePath(for: silhouetteSize, offset: motionStart == nil ? 0 : motionStartOffset)
         edge.path = silhouette.path
         updateContrast()

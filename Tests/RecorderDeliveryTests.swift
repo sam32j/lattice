@@ -24,6 +24,7 @@ enum RecorderDeliveryTests {
         var deleted: [UUID] = []
         func delete(_ take: Take) { deleted.append(take.id) }
         func saveSidecars(from take: Take, alongside videoURL: URL) {}
+        static func prewarmDragRender(for url: URL) {}
         func sweep(keeping ids: Set<UUID>) { lock.lock(); owned = ids; lock.unlock() }
         func result() -> Set<UUID>? { lock.lock(); defer { lock.unlock() }; return owned }
         func reset() { lock.lock(); owned = nil; lock.unlock() }

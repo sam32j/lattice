@@ -8,6 +8,7 @@ struct NotchCompactMusicSnapshot {
     let playback: NotchPlayback
     let artwork: NSImage?
     let tint: NotchArtworkTint?
+    var palette: [NotchArtworkTint] = []
     let geometry: NotchGeometry
     /// The left side of a strip that was naming its song.
     var namedWing: CGFloat? = nil
@@ -44,6 +45,7 @@ struct NotchMusicStrip: View {
     private var playback: NotchPlayback? { shown?.playback ?? music.playback }
     private var artwork: NSImage? { shown == nil ? music.artwork : shown?.artwork }
     private var tint: NotchArtworkTint? { shown == nil ? music.artworkTint : shown?.tint }
+    private var palette: [Color] { (shown == nil ? music.artworkGlowPalette : shown?.palette ?? []).map(\.color) }
     private var live: Bool { interactive && snapshot == nil }
     /// A physical camera's wings are fitted to the cover and the bars; a
     /// simulated one keeps a little air beside its drawn cutout.
@@ -157,7 +159,8 @@ struct NotchMusicStrip: View {
                                        bars: NotchLayout.compactMusicBarCount,
                                        barWidth: NotchLayout.compactMusicBarWidth,
                                        height: geometry.compactMusicBarHeight,
-                                       tint: tint?.color ?? .white)
+                                       tint: tint?.color ?? .white,
+                                       palette: palette)
                     .opacity(showsControl ? 0 : 1)
                 if showsControl {
                     NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,

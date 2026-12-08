@@ -240,7 +240,8 @@ extension LatticeHubView {
         VStack(spacing: 6) {
             HubMeasuredHeaderBar(
                 utilityTitle: launcher.activeUtility.map { title(for: $0) },
-                colorScheme: colorScheme,
+                // The panel's upper glass is dark, so its header is white.
+                colorScheme: .dark,
                 leading: {
                     Group {
                         if launcher.activeUtility != nil {
@@ -363,7 +364,7 @@ extension LatticeHubView {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 15)
                 .frame(height: 26)
-                .background(Color.blue, in: Capsule())
+                .modifier(NotchTintedGlass(shape: Capsule(), tint: .blue, tintOpacity: 0.85))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

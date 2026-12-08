@@ -14,6 +14,7 @@ struct NotchCalendarStrip: View {
     var displayGeometry: NotchGeometry? = nil
     @ObservedObject private var calendar = NotchCalendarService.shared
     @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.notchCalendarHideSeconds) private var hideSeconds = false
 
     private var geometry: NotchGeometry { displayGeometry ?? service.compactActivityGeometry }
     private var text: NotchCalendarStrings { FeatureStrings.notchCalendar(l10n.language) }
@@ -29,7 +30,8 @@ struct NotchCalendarStrip: View {
         if let countdown {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let displayTitle = Self.displayTitle(countdown.event, untitled: text.untitled)
-                let remaining = NotchCalendarSupport.countdownText(until: countdown.target, now: context.date)
+                let remaining = NotchCalendarSupport.countdownText(until: countdown.target, now: context.date,
+                                                                   hideSeconds: hideSeconds)
                 Group {
                     if let companion = service.compactCompanion, geometry.compactActivityWingWidth > 0 {
                         paired(countdown, companion: companion, title: displayTitle, remaining: remaining,
@@ -44,6 +46,11 @@ struct NotchCalendarStrip: View {
                         }
                         .frame(width: geometry.compactActivitySize.width - geometry.compactActivityHorizontalPadding * 2,
                                height: geometry.compactActivityContentHeight)
+                        .background {
+                            // Blank space around the event opens the island's usual page.
+                            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                        }
                         .contentShape(Rectangle())
                         .modifier(countdownAccessibility(countdown, title: displayTitle, now: context.date))
                     }
@@ -60,7 +67,8 @@ struct NotchCalendarStrip: View {
                                         now: Date) -> NotchCountdownAccessibility {
         NotchCountdownAccessibility(label: "\(countdown.ongoing ? text.ongoing : text.next): \(title)",
                                     value: NotchCalendarSupport.countdownAccessibilityText(
-                                        until: countdown.target, now: now, locale: l10n.language.formattingLocale()),
+                                        until: countdown.target, now: now, locale: l10n.language.formattingLocale(),
+                                        hideSeconds: hideSeconds),
                                     hint: FeatureStrings.notch(l10n.language).open, help: title,
                                     openEvent: { service.openCountdownEvent() },
                                     openDefault: { service.openDefault() })
@@ -71,53 +79,69 @@ struct NotchCalendarStrip: View {
         // a fixed margin left the dot and the clock on their curve.
         HStack(spacing: 6) {
             Button { service.openCountdownEvent() } label: { Self.dot(countdown.event) }.buttonStyle(.plain)
-            Button { service.openDefault() } label: {
+            Button { service.openCountdownEvent() } label: {
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }.buttonStyle(.plain)
-            Button { service.openDefault() } label: { Self.clock(remaining, ongoing: countdown.ongoing) }.buttonStyle(.plain)
+            Spacer(minLength: 0)
+            Button { service.openCountdownEvent() } label: {
+                Self.clock(remaining, ongoing: countdown.ongoing)
+            }.buttonStyle(.plain)
         }
         .padding(.horizontal, rowInset)
     }
 
     private var rowInset: CGFloat { max(10, geometry.compactActivityEdgeInset(boxHeight: 9, radius: 0)) }
 
+    /// The title, led by the event's dot, stacks over its start or end time
+    /// on the left wing, flush against the camera; the right wing hugs the
+    /// time left.
     private func wings(_ countdown: NotchCalendarCountdown, title: String, remaining: String) -> some View {
         let inset = geometry.compactActivityEdgeInset(boxHeight: 9, radius: 0)
+        let clockWing = geometry.floats ? geometry.compactActivityWingWidth
+            : NotchCalendarSupport.clockWing(in: geometry, reading: remaining)
         return HStack(spacing: 0) {
-            HStack(spacing: NotchCalendarSupport.stripTitleSpacing) {
-                Button { service.openCountdownEvent() } label: { Self.dot(countdown.event) }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
-                    Text(title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1).truncationMode(.tail)
-                }.buttonStyle(.plain)
+            // The event itself opens Calendar at it; the blank around it
+            // opens the island as usual.
+            Button { service.openCountdownEvent() } label: {
+                VStack(alignment: .trailing, spacing: 0) {
+                    HStack(spacing: NotchCalendarSupport.stripTitleSpacing) {
+                        Self.dot(countdown.event)
+                        Text(title)
+                            .font(.system(size: NotchCalendarSupport.stripStackedTitleSize, weight: .semibold))
+                            .lineLimit(1).truncationMode(.tail)
+                    }
+                    Text(NotchCalendarSupport.stackedTimeText(countdown, locale: l10n.language.formattingLocale()))
+                        .font(.system(size: NotchCalendarSupport.stripStackedTimeSize, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(countdown.ongoing ? Color.mint.opacity(0.7) : .white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .padding(.leading, inset)
             .frame(width: geometry.compactActivityWingWidth, alignment: .trailing)
             .clipped()
-            Color.clear.frame(width: geometry.compactActivityCameraGap)
-            // The start or end time fills the side the clock alone left
-            // mostly empty; a wing narrowed by the menus keeps just the clock.
-            ViewThatFits(in: .horizontal) {
-                Button { service.openDefault() } label: {
-                    HStack(spacing: NotchCalendarSupport.stripClockSpacing) {
-                        Self.clock(remaining, ongoing: countdown.ongoing)
-                        Text(NotchCalendarSupport.timeText(countdown, locale: l10n.language.formattingLocale()))
-                            .font(.system(size: 11, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.55))
-                            .fixedSize()
-                    }
-                }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
-                    Self.clock(remaining, ongoing: countdown.ongoing)
-                }.buttonStyle(.plain)
+            // Under the camera, as the music strip does: the island's own
+            // page, never the event.
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .frame(width: geometry.compactActivityCameraGap, height: geometry.compactActivityContentHeight)
+            Button { service.openCountdownEvent() } label: {
+                Self.clock(remaining, ongoing: countdown.ongoing)
             }
+            .buttonStyle(.plain)
             .padding(.trailing, inset)
-            .frame(width: geometry.compactActivityWingWidth, alignment: .leading)
+            .frame(width: clockWing, height: geometry.compactActivityContentHeight, alignment: .leading)
         }
+        // The camera gap stays over the camera; the narrower right wing
+        // leaves the island's trailing side snug to the clock.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // "1h 5m" becoming "59m", or "10:00" becoming "9:59", changes the
+        // clock's shape: the island follows it to the new width.
+        .onChange(of: NotchAgentSupport.readingShape(remaining)) { _, _ in service.refreshPresentation() }
     }
 
     /// Both sides sit at the ends, as a timer's pair does, and each opens
@@ -133,22 +157,28 @@ struct NotchCalendarStrip: View {
                         NotchCompanionMark(companion: companion, geometry: geometry)
                     }
                 }
-                .padding(.leading, footer ? max(rowInset, markInset) : markInset)
-                .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                       alignment: .leading)
-                .contentShape(Rectangle())
             }
+            .padding(.leading, footer ? max(rowInset, markInset) : markInset)
+            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+                   alignment: .leading)
             .accessibilityLabel(NotchCompanionMark.label(companion, language: l10n.language))
             .accessibilityHint(FeatureStrings.notch(l10n.language).open)
-            Color.clear.frame(width: geometry.compactActivityCameraGap)
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .frame(width: geometry.compactActivityCameraGap, height: geometry.compactActivityContentHeight)
             Button { service.openCountdownEvent() } label: {
                 Self.clockMark(countdown, remaining: remaining)
-                    .padding(.trailing, footer ? rowInset : geometry.compactActivityEdgeInset(boxHeight: 9, radius: 0))
-                    .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                           alignment: .trailing)
-                    .contentShape(Rectangle())
             }
+            .padding(.trailing, footer ? rowInset : geometry.compactActivityEdgeInset(boxHeight: 9, radius: 0))
+            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+                   alignment: .trailing)
             .modifier(countdownAccessibility(countdown, title: title, now: now))
+        }
+        // Blank space opens the island's usual page; only what is drawn
+        // opens its own.
+        .background {
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
         }
     }
 

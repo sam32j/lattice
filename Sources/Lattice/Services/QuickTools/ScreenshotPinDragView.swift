@@ -8,6 +8,9 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
     private weak var pin: ScreenshotPinWindow?
     private var mouseDownEvent: NSEvent?
     private var keptAtStart = false
+    private var prewrittenDragURL: URL?
+    private var prewriteGeneration: UInt64 = 0
+    private var didDrag = false
     private let icon = NSImageView(frame: CGRect(x: 42, y: 5, width: 16, height: 16))
     private var grips: [NSView] = []
     static let regularSize = CGSize(width: 100, height: 26)
@@ -39,6 +42,54 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(title)
+
+        refreshPrewrittenDragImage()
+    }
+
+    /// Invalidates any stale prewritten PNG (including an in-flight export)
+    /// and pre-writes a fresh temporary PNG for the pin's current image.
+    func refreshPrewrittenDragImage() {
+        prewriteGeneration &+= 1
+        let generation = prewriteGeneration
+        if let staleURL = prewrittenDragURL {
+            prewrittenDragURL = nil
+            if !didDrag {
+                let folder = staleURL.deletingLastPathComponent()
+                DispatchQueue.global(qos: .utility).async {
+                    try? FileManager.default.removeItem(at: folder)
+                }
+            }
+        }
+        didDrag = false
+        guard let pin, !pin.isClosed else { return }
+        let image = pin.image
+        let scale = pin.captureScale
+        let fileName = ScreenshotSupport.fileName(prefix: FeatureStrings.screenshot(L10n.shared.language).fileNamePrefix,
+                                                  date: Date())
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let data = ScreenshotRenderer.pngData(from: image, scale: scale),
+                  let url = try? ScreenshotSupport.temporaryDragFile(data: data, name: fileName) else {
+                return
+            }
+            let folder = url.deletingLastPathComponent()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.prewriteGeneration == generation,
+                      let pin = self.pin, !pin.isClosed else {
+                    try? FileManager.default.removeItem(at: folder)
+                    return
+                }
+                self.prewrittenDragURL = url
+            }
+        }
+    }
+
+    deinit {
+        if !didDrag, let url = prewrittenDragURL {
+            let folder = url.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -76,9 +127,17 @@ final class ScreenshotPinDragView: NSVisualEffectView, NSDraggingSource {
         guard distance >= 4 else { return }
         mouseDownEvent = nil
         keptAtStart = initial.modifierFlags.contains(.option) || event.modifierFlags.contains(.option)
+        didDrag = true
+        if let url = prewrittenDragURL {
+            let folder = url.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3600) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
         let strings = FeatureStrings.screenshot(L10n.shared.language)
         let provider = ScreenshotPinFilePromise.make(image: pin.image, scale: pin.captureScale,
-            fileName: ScreenshotSupport.fileName(prefix: strings.fileNamePrefix, date: Date()))
+            fileName: ScreenshotSupport.fileName(prefix: strings.fileNamePrefix, date: Date()),
+            prewrittenURL: prewrittenDragURL)
         let item = NSDraggingItem(pasteboardWriter: provider)
         let preview = NSImage(cgImage: pin.image, size: CGSize(width: pin.frame.width, height: pin.frame.height))
         item.setDraggingFrame(CGRect(x: bounds.midX - 60, y: bounds.midY - 30, width: 120, height: 60), contents: preview)

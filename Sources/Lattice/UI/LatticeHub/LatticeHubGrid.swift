@@ -94,6 +94,7 @@ struct HubToolCellView: View {
     private var customizationText: HubCustomizationStrings { FeatureStrings.hubCustomization(l10n.language) }
 
     var body: some View {
+        let radius: CGFloat = isNotch ? 26 : HubFloatingRadius.tile
         let tileContent = Group {
             if isNotch {
                 LatticeSymbol(iconName)
@@ -119,13 +120,16 @@ struct HubToolCellView: View {
         .frame(height: isNotch ? NotchLayout.toolHeight : 64)
         .padding(.horizontal, 4)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.2) : (isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.04)))
+            if isSelected {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Color.accentColor.opacity(isNotch ? 0.22 : 0.2))
+            }
         }
+        .modifier(NotchHubTileSurface(enabled: isNotch, cornerRadius: radius, selected: isSelected || isHovered))
         .overlay {
             // Drawn inside the tile: a centred stroke put half the ring outside
             // it, where the grid's clip cut it off along the first and last rows.
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
         }
 

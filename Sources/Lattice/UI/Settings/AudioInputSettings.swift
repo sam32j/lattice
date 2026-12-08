@@ -72,6 +72,9 @@ struct AudioInputSettings: View {
                     }
 
                     SettingsToggleRow(title: l10n.s.micMuteMenuBarToggle, isOn: $micMenuBarIndicator)
+                        .onChange(of: micMenuBarIndicator) { _, _ in
+                            NotchService.shared.syncWithPreferences()
+                        }
                 }
                 .padding(.leading, settingsRowTextInset)
                 .transition(.settingsReveal)

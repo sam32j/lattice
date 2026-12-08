@@ -23,8 +23,10 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchCalendarCountdown) var calendarCountdown = false
     @AppStorage(DefaultsKey.notchCalendarCountdownLead) var calendarCountdownLead = NotchCalendarSupport.defaultCountdownLeadMinutes
     @AppStorage(DefaultsKey.notchCalendarTimeLeft) var calendarTimeLeft = false
+    @AppStorage(DefaultsKey.notchCalendarHideSeconds) var calendarHideSeconds = false
     @AppStorage(DefaultsKey.notchCalendarWeekNumbers) var calendarWeekNumbers = false
     @AppStorage(DefaultsKey.notchAgentsEnabled) var agentsEnabled = false
+    @AppStorage(DefaultsKey.notchDownloadsEnabled) var downloadsEnabled = true
     @AppStorage(DefaultsKey.notchWatchEnabled) var watchEnabled = true
     @AppStorage(DefaultsKey.notchLyricsEnabled) var lyricsEnabled = true
     @AppStorage(DefaultsKey.notchLyricsOnline) var lyricsOnline = false
@@ -55,6 +57,7 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchModuleOrder) var order = ""
     @AppStorage(DefaultsKey.notchVolume) var volume = true
     @AppStorage(DefaultsKey.notchInputSource) var inputSource = true
+    @AppStorage(DefaultsKey.notchCapsLock) var capsLock = true
     @AppStorage(DefaultsKey.notchMicrophone) var microphone = true
     @AppStorage(DefaultsKey.notchBrightness) var brightness = true
     @AppStorage(DefaultsKey.notchBattery) var battery = true
@@ -65,6 +68,7 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.screenshotOpenEditorAfterCapture) var captureOpenEditor = false
     @AppStorage(DefaultsKey.notchTrackChange) var trackChange = true
     @AppStorage(DefaultsKey.notchShowPlayingMusic) var showPlayingMusic = true
+    @AppStorage(DefaultsKey.notchShowMusicWhenPaused) var showMusicWhenPaused = false
     @AppStorage(DefaultsKey.notchIncludeOtherPlayers) var includeOtherPlayers = true
     @AppStorage(DefaultsKey.notchPreferredPlayer) var preferredPlayer = NotchPreferredPlayer.automatic
     @AppStorage(DefaultsKey.notchIdleContent) var idle = NotchIdleContent.music.rawValue
@@ -88,6 +92,13 @@ struct NotchSettings: View {
     @State var draggingModule: NotchModule?
     @State var preferredPlayers: [NotchPreferredPlayer.Choice]?
     @State var scrollTarget: String?
+    @State var activePopover: NotchSettingsPopover?
+    @State var calendarChoices: [NotchCalendarChoice] = []
+    @State var calendarExcluded = NotchCalendarSupport.excludedCalendars()
+    @State var calendarPermissionFailed = false
+    @State var pendingCalendarEnable = false
+    @State var notificationsPermissionFailed = false
+    @State var pendingNotificationsEnable = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     var text: NotchStrings { FeatureStrings.notch(l10n.language) }
@@ -101,39 +112,108 @@ struct NotchSettings: View {
 
     @ViewBuilder
     var body: some View {
-        Group {
-            if enabled, let selection = contentSelection {
-                contentDetailView(selection: selection)
-            } else {
-                combinedPageView
+        observedPageView
+            .settingsExpansionAnimation(value: [hover, hideUntilHover, hoverExpand, shortcutEnabled,
+                lyricsEnabled, shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
+                permissions.accessibility])
+            .settingsExpansionAnimation(value: [idle, size, silhouette, display])
+            .settingsExpansionAnimation(value: [enabled, hiddenShowsActivity, gesturesEnabled, notificationsEnabled,
+                                                volume, brightness, keyboardLight, watchEnabled])
+            .settingsExpansionAnimation(value: permissions.calendarAccess == .fullAccess)
+            .settingsExpansionAnimation(value: permissions.camera == .granted)
+    }
+
+    private var observedPageView: some View {
+        permissionObservedPageView
+            .onAppear {
+                enforceIdleSelection()
+                if case .module(let module) = contentSelection {
+                    switch module {
+                    case .music: activePopover = .music
+                    case .calendar: activePopover = .calendar
+                    case .timer: activePopover = .timer
+                    default: break
+                    }
+                    contentSelection = nil
+                }
+            }
+            .onChange(of: hideUntilHover) { _, _ in enforceIdleSelection() }
+            .onChange(of: hover) { _, _ in enforceIdleSelection() }
+            .onChange(of: idle) { _, _ in enforceIdleSelection() }
+            .onChange(of: tab) { _, _ in draggingModule = nil }
+            .onAppear(perform: consumeTabHint)
+            .onChange(of: router.notchSettingsTab) { _, _ in consumeTabHint() }
+            .onAppear(perform: consumeModuleHint)
+            .onChange(of: router.notchModule) { _, _ in consumeModuleHint() }
+            .onAppear(perform: consumeCompanionHint)
+            .onChange(of: router.notchCompanion) { _, _ in consumeCompanionHint() }
+    }
+
+    private var permissionObservedPageView: some View {
+        combinedPageView
+            .background(PermissionDialogWindowReader(reference: dialogWindow))
+            .onChange(of: configuration) { _, _ in sync() }
+            .onChange(of: lyricsEnabled) { _, enabled in
+                lyricsOnline = enabled
+                UserDefaults.standard.set(enabled, forKey: DefaultsKey.notchLyricsOnline)
+            }
+            .onChange(of: accessData) { _, _ in NotchService.shared.syncWithPreferences() }
+            .task {
+                if let choices = await NotchPreferredPlayer.loadInstalled(), !Task.isCancelled {
+                    preferredPlayers = choices
+                }
+            }
+            .task(id: permissions.calendarAccess == .fullAccess) {
+                await reloadCalendarChoices()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
+                Task { await reloadCalendarChoices() }
+            }
+            .onChange(of: permissions.requestingCalendar) { wasRequesting, isRequesting in
+                if wasRequesting && !isRequesting {
+                    handleCalendarPermissionResolution()
+                }
+            }
+            .onChange(of: permissions.calendarAccess) { _, status in
+                handleCalendarAccessChange(status)
+            }
+            .onChange(of: permissions.accessibility) { _, granted in
+                handleAccessibilityChange(granted)
+            }
+    }
+
+    private func handleCalendarPermissionResolution() {
+        guard pendingCalendarEnable else { return }
+        pendingCalendarEnable = false
+        if permissions.calendarAccess == .fullAccess {
+            calendarPermissionFailed = false
+            setCalendarEnabled(true)
+        } else {
+            calendarPermissionFailed = true
+            setCalendarEnabled(false)
+        }
+    }
+
+    private func handleCalendarAccessChange(_ status: EKAuthorizationStatus) {
+        if status == .fullAccess {
+            calendarPermissionFailed = false
+            if pendingCalendarEnable {
+                pendingCalendarEnable = false
+                setCalendarEnabled(true)
+            }
+        } else if activePopover == .calendar {
+            activePopover = nil
+        }
+    }
+
+    private func handleAccessibilityChange(_ granted: Bool) {
+        if granted {
+            notificationsPermissionFailed = false
+            if pendingNotificationsEnable {
+                pendingNotificationsEnable = false
+                setNotificationsCoupled(true)
             }
         }
-        .background(PermissionDialogWindowReader(reference: dialogWindow))
-        .onChange(of: configuration) { _, _ in sync() }
-        .onChange(of: lyricsEnabled) { _, enabled in
-            lyricsOnline = enabled
-            UserDefaults.standard.set(enabled, forKey: DefaultsKey.notchLyricsOnline)
-        }
-        .onChange(of: accessData) { _, _ in NotchService.shared.syncWithPreferences() }
-        .onAppear(perform: enforceIdleSelection)
-        .onChange(of: hideUntilHover) { _, _ in enforceIdleSelection() }
-        .onChange(of: hover) { _, _ in enforceIdleSelection() }
-        .onChange(of: idle) { _, _ in enforceIdleSelection() }
-        .onChange(of: tab) { _, _ in draggingModule = nil }
-        .onAppear(perform: consumeTabHint)
-        .onChange(of: router.notchSettingsTab) { _, _ in consumeTabHint() }
-        .onAppear(perform: consumeModuleHint)
-        .onChange(of: router.notchModule) { _, _ in consumeModuleHint() }
-        .onAppear(perform: consumeCompanionHint)
-        .onChange(of: router.notchCompanion) { _, _ in consumeCompanionHint() }
-        .settingsExpansionAnimation(value: [hover, hideUntilHover, hoverExpand, shortcutEnabled,
-            lyricsEnabled, shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
-            permissions.accessibility])
-        .settingsExpansionAnimation(value: [idle, size, silhouette, display])
-        .settingsExpansionAnimation(value: [enabled, hiddenShowsActivity, gesturesEnabled, notificationsEnabled,
-                                            volume, brightness, keyboardLight, watchEnabled])
-        .settingsExpansionAnimation(value: permissions.calendarAccess == .fullAccess)
-        .settingsExpansionAnimation(value: permissions.camera == .granted)
     }
 
     func consumeTabHint() {
@@ -265,22 +345,20 @@ struct NotchSettings: View {
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 
-                            Divider()
-
-                            sectionList
+                            widgetsAndLiveActivitiesCard
                                 .id("content")
                                 .settingsSectionAnchor(.notchContent, cornerRadius: 16)
                                 .settingsSearchable(FeatureStrings.notchEditor(l10n.language).content,
                                                     anchor: .notchContent, feature: .notch,
                                                     shownWhen: DefaultsKey.notchEnabled,
-                                                    aliases: ["widgets", "modules", "music", "calendar", "clipboard", "files"])
+                                                    aliases: ["widgets", "modules", "music", "calendar", "timer", "downloads", "live activity"])
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 
-                            activityPage
-                            .id("activity")
-                            .disabled(!enabled)
-                            .opacity(enabled ? 1.0 : 0.5)
+                            indicatorsCard
+                                .id("activity")
+                                .disabled(!enabled)
+                                .opacity(enabled ? 1.0 : 0.5)
                         }
                         .transition(.settingsReveal)
                     }
@@ -304,6 +382,41 @@ struct NotchSettings: View {
         guard let module = router.notchModule else { return }
         router.notchModule = nil
         router.request(FeatureSettingsDestination(.notchWidget(module)))
+    }
+
+    /// Reloads the user's calendars for the live summary and Calendar popover.
+    func reloadCalendarChoices() async {
+        guard permissions.calendarAccess == .fullAccess else {
+            calendarChoices = []
+            return
+        }
+        calendarExcluded = NotchCalendarSupport.excludedCalendars()
+        calendarChoices = await NotchCalendarService.shared.calendarChoices()
+    }
+
+    func setCalendarEnabled(_ on: Bool) {
+        if on {
+            FeatureRuntime.shared.setIslandFeature(.notchCalendar, enabled: true)
+            moduleBinding(.calendar).wrappedValue = true
+        } else {
+            if activePopover == .calendar { activePopover = nil }
+            moduleBinding(.calendar).wrappedValue = false
+            FeatureRuntime.shared.setIslandFeature(.notchCalendar, enabled: false)
+        }
+        sync()
+    }
+
+    func setNotificationsCoupled(_ on: Bool) {
+        if on {
+            FeatureRuntime.shared.setIslandFeature(.notchNotifications, enabled: true)
+            dismissNativeNotifications = true
+            moduleBinding(.notifications).wrappedValue = true
+        } else {
+            dismissNativeNotifications = false
+            moduleBinding(.notifications).wrappedValue = false
+            FeatureRuntime.shared.setIslandFeature(.notchNotifications, enabled: false)
+        }
+        sync()
     }
 
     func sync() {

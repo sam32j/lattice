@@ -75,6 +75,12 @@ extension KillProcessService {
         let previousPorts = lastPorts
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let snapshot = Self.snapshot(cancellation: cancellation, previousPorts: previousPorts)
+            // The rows' icons, drawn here rather than on the main thread as
+            // each row first appears, which stalled the list's first opening.
+            if let snapshot, !cancellation.isCancelled {
+                ResponsibleProcess.prewarmIcons(for: snapshot.items.prefix(40).map(\.pid),
+                                                pointSizes: KillProcessRowMetrics.iconSizes)
+            }
             DispatchQueue.main.async {
                 guard let self else {
                     completion?()

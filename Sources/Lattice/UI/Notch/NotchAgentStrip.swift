@@ -47,13 +47,16 @@ struct NotchAgentStrip: View {
                         ForEach(working) { NotchAgentGlyph(provider: $0, size: iconSize) }
                     }
                 }
-                .padding(.leading, iconInset)
-                .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                       alignment: .leading)
-                .contentShape(Rectangle())
             }
-            Color.clear.frame(width: geometry.compactActivityCameraGap)
-            Button { service.openDefault() } label: {
+            .padding(.leading, iconInset)
+            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+                   alignment: .leading)
+            // Under the camera, as the music, calendar and timer strips do:
+            // opens the island's default page.
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .frame(width: geometry.compactActivityCameraGap, height: geometry.compactActivityContentHeight)
+            Button { service.openActivity(.agents) } label: {
                 Group {
                     if geometry.compactActivityWingWidth >= 42 {
                         NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
@@ -73,13 +76,18 @@ struct NotchAgentStrip: View {
                         }
                     }
                 }
-                .padding(.trailing, textInset)
-                .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
-                       alignment: .trailing)
-                .contentShape(Rectangle())
             }
+            .padding(.trailing, textInset)
+            .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
+                   alignment: .trailing)
         }
         .frame(height: geometry.compactActivityContentHeight)
+        // Blank space opens the island's default page; only visible wing
+        // content opens the Agents view.
+        .background {
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        }
         .padding(.horizontal, geometry.compactActivityHorizontalPadding)
         .padding(.top, geometry.compactActivityTopPadding)
         .buttonStyle(.plain)

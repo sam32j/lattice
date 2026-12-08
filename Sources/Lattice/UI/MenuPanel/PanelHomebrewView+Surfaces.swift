@@ -62,10 +62,10 @@ extension PanelHomebrewView {
         Button(action: action) {
             icon()
                 .frame(width: 30, height: 30)
-                .modifier(NotchControlSurface(cornerRadius: 10, interactive: false))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .modifier(NotchControlSurface(cornerRadius: 12, interactive: false))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(NotchButtonStyle(cornerRadius: 10))
+        .buttonStyle(NotchButtonStyle(cornerRadius: 12))
         .disabled(disabled)
         .help(label)
         .accessibilityLabel(label)
@@ -141,7 +141,7 @@ extension PanelHomebrewView {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .modifier(NotchControlSurface(cornerRadius: 15, interactive: false))
+        .modifier(NotchControlSurface(cornerRadius: 20, interactive: false))
     }
 
     private var islandCleanupCard: some View {
@@ -166,7 +166,7 @@ extension PanelHomebrewView {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(NotchControlSurface(cornerRadius: 14, interactive: false))
+        .modifier(NotchControlSurface(cornerRadius: 18, interactive: false))
     }
 
     @ViewBuilder
@@ -251,7 +251,7 @@ extension PanelHomebrewView {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(NotchControlSurface(cornerRadius: 16, interactive: false))
+        .modifier(NotchControlSurface(cornerRadius: 20, interactive: false))
     }
 
     @ViewBuilder
@@ -630,7 +630,7 @@ extension PanelHomebrewView {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .modifier(NotchControlSurface(cornerRadius: 11, interactive: false))
+        .modifier(NotchControlSurface(cornerRadius: 16, interactive: false))
         .contextMenu {
             packageContextMenu(package)
         }
@@ -775,7 +775,7 @@ extension PanelHomebrewView {
         .padding(.vertical, 6)
 
         if inNotch {
-            row.modifier(NotchControlSurface(cornerRadius: 11, interactive: false))
+            row.modifier(NotchControlSurface(cornerRadius: 16, interactive: false))
         } else {
             row
                 .modifier(HubHoverRowModifier())
@@ -963,7 +963,7 @@ private struct HubHoverRowModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.primary.opacity(isHovered ? 0.065 : 0.035))
             )
             .onHover { isHovered = $0 }
