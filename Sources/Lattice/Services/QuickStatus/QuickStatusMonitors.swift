@@ -1339,6 +1339,10 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
         var byAddress: [String: QuickStatusBluetoothBattery] = [:]
         var byName: [String: QuickStatusBluetoothBattery] = [:]
         var ambiguousNames: Set<String> = []
+        /// Every reading by its name, whether or not IOKit gave it an address,
+        /// and the names more than one accessory shares.
+        var byAnyName: [String: (address: String, battery: QuickStatusBluetoothBattery)] = [:]
+        var sharedNames: Set<String> = []
 
         func reading(forAddress address: String,
                      name: String,
@@ -1350,6 +1354,25 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
             guard isNameUniqueAmongConnected, !ambiguousNames.contains(key) else { return nil }
             return byName[key]
         }
+    }
+
+    /// A connected accessory's live battery, read from IOKit at once, by the
+    /// name it connected with; nil until it reports one, or when another
+    /// accessory shares the name. Earbuds report their lower bud, as the
+    /// system does, then the whole set, then their case.
+    static func accessoryBatteryPercent(named name: String) -> Int? {
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return nil }
+        let snapshot = readAccessoryPowerSources()
+        let battery: QuickStatusBluetoothBattery?
+        if snapshot.sharedNames.contains(key) || snapshot.ambiguousNames.contains(key) {
+            battery = nil
+        } else {
+            battery = snapshot.byAnyName[key]?.battery ?? snapshot.byName[key]
+        }
+        guard let battery else { return nil }
+        let buds = [battery.left, battery.right].compactMap { $0 }
+        return buds.min() ?? battery.main ?? battery.caseLevel
     }
 
     private static func parseSystemProfilerDevices(
@@ -1633,6 +1656,14 @@ final class QuickStatusBluetoothMonitor: NSObject, CBCentralManagerDelegate {
             var entry = snapshot.byAddress[address] ?? QuickStatusBluetoothBattery()
             apply(to: &entry)
             snapshot.byAddress[address] = entry
+            if !name.isEmpty {
+                let key = name.lowercased()
+                if let known = snapshot.byAnyName[key], known.address != address {
+                    snapshot.sharedNames.insert(key)
+                } else {
+                    snapshot.byAnyName[key] = (address, entry)
+                }
+            }
             return
         }
 

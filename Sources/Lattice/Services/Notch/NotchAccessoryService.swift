@@ -137,21 +137,45 @@ final class NotchAccessoryService: NSObject {
         }
         recentAnnouncementAt[normalized] = now
 
-        let text = FeatureStrings.notchActivities(L10n.shared.language)
-        let percent = SystemMonitor.shared.snapshot.peripheralBatterySample.devices
+        announce(name: trimmed, majorClass: majorClass, minorClass: minorClass, waitingForBattery: 10)
+    }
+
+    /// The level a just-connected accessory reports, from the battery sampler
+    /// or straight from IOKit. Earbuds report theirs a moment after they
+    /// connect; announced before then, the ring showed them empty.
+    private func batteryPercent(of name: String) -> Int? {
+        let normalized = name.lowercased()
+        let sampled = SystemMonitor.shared.snapshot.peripheralBatterySample.devices
             .first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalized }
             .flatMap { (0...100).contains($0.percent) ? $0.percent : nil }
-        let accessibility = percent.map { "\(trimmed), \(text.connected), \($0)%" } ?? "\(trimmed), \(text.connected)"
+        return sampled ?? QuickStatusBluetoothMonitor.accessoryBatteryPercent(named: name)
+    }
+
+    /// Announces the accessory once its battery is known, waiting up to
+    /// `attempts` short beats for it, and without a level after that.
+    private func announce(name: String, majorClass: UInt32, minorClass: UInt32, waitingForBattery attempts: Int) {
+        guard active, NotchAccessorySupport.isEnabled() else { return }
+        let percent = batteryPercent(of: name)
+        if percent == nil, attempts > 0 {
+            let generation = self.generation
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, self.generation == generation else { return }
+                self.announce(name: name, majorClass: majorClass, minorClass: minorClass, waitingForBattery: attempts - 1)
+            }
+            return
+        }
+        let text = FeatureStrings.notchActivities(L10n.shared.language)
+        let accessibility = percent.map { "\(name), \(text.connected), \($0)%" } ?? "\(name), \(text.connected)"
         self.enqueue(NotchNotice(
             event: .accessory,
             title: "",
             detail: "",
-            symbol: NotchAccessorySupport.symbol(name: trimmed, majorClass: majorClass, minorClass: minorClass),
+            symbol: NotchAccessorySupport.symbol(name: name, majorClass: majorClass, minorClass: minorClass),
             accessibilityDetail: accessibility,
             batteryPercent: percent,
             productTypeID: NotchAccessorySupport.productAssetName(
-                name: trimmed, majorClass: majorClass, minorClass: minorClass)
-        ), device: trimmed)
+                name: name, majorClass: majorClass, minorClass: minorClass)
+        ), device: name)
     }
 
     // MARK: - Default Audio Output Route Monitoring

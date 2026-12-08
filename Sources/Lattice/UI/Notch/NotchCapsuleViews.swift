@@ -140,9 +140,12 @@ struct NotchCapsuleNoticeView: View {
                 Text(notice.title).capsuleTitle().layoutPriority(1)
                     .foregroundStyle(notice.event == .timer ? Color.orange : .white)
             }
+            // An accessory that never told its level shows none, not an empty ring.
             if notice.event == .accessory, notice.level == nil {
-                NotchBatteryRing(percent: notice.batteryPercent, size: 18)
-                    .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
+                if notice.batteryPercent != nil {
+                    NotchBatteryRing(percent: notice.batteryPercent, size: 18)
+                        .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
+                }
             } else if !notice.detail.isEmpty {
                 Text(notice.detail).capsuleDetail()
                     .foregroundStyle(isMutedMic ? Color.red : notice.event == .battery ? tint
