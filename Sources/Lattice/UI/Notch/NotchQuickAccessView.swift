@@ -11,9 +11,6 @@ final class NotchQuickAccessMotion: ObservableObject {
     @Published private(set) var interactive = false
     @Published private(set) var configuration = NotchQuickAccessConfiguration(side: .left, actions: [.explore])
     @Published private(set) var placements: [NotchQuickAccessPlacement] = []
-    /// How much larger a pull draws the island than its resting size. The
-    /// host carries the buttons' layers with it; clicks test it here.
-    var pull: CGSize = .zero
     /// Each button's place on its side's layer, which the host sets on the
     /// island's edge and carries with it. A new island size moves the layer,
     /// not these, so only a new arrangement animates here.
@@ -21,12 +18,6 @@ final class NotchQuickAccessMotion: ObservableObject {
     /// Where each side's layer sits on the stage, and the size of each.
     private(set) var origins: [NotchQuickAccessSide: CGPoint] = [:]
     private(set) var layerSize: CGSize = .zero
-
-    /// Where each button is on the stage, pulled with the island's edges by
-    /// the fingers: what clicks and hovers test.
-    var drawnPlacements: [NotchQuickAccessPlacement] {
-        placements.map { $0.pulled(by: pull) }
-    }
 
     /// One side's buttons as its layer draws them.
     func layerPlacements(for side: NotchQuickAccessSide) -> [NotchQuickAccessPlacement] {
@@ -91,12 +82,14 @@ final class NotchQuickAccessMotion: ObservableObject {
         }
     }
 
-    func contains(_ point: CGPoint) -> Bool { placement(at: point) != nil }
-
-    /// The shown button under `point`, its remove badge included.
-    func placement(at point: CGPoint) -> NotchQuickAccessPlacement? {
+    /// The shown button under `point` on the stage, its remove badge
+    /// included, with each side's layer drawn `shifts` from its place, as
+    /// the island's motion or the fingers' pull carry it.
+    func placement(at point: CGPoint, shifts: [NotchQuickAccessSide: CGSize]) -> NotchQuickAccessPlacement? {
         guard interactive else { return nil }
-        return drawnPlacements.first { value in
+        return placements.first { value in
+            let shift = shifts[value.side] ?? .zero
+            let point = CGPoint(x: point.x - shift.width, y: point.y - shift.height)
             let center = value.center(progress: 1)
             if hypot(point.x - center.x, point.y - center.y) <= NotchQuickAccessLayout.diameter / 2 {
                 return true
