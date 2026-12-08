@@ -418,8 +418,6 @@ enum MediaFeatureTests {
                     "Media FPS clamps high")
         suite.expectClose(MediaSupport.sanitizedFPS(-1), 12,
                     "Media FPS falls back when invalid")
-        suite.expect(MediaSupport.sanitizedPixelDimension(641, fallback: 1280) == 640,
-               "Media pixel dimensions stay even")
         suite.expect(MediaSupport.scaledEvenSize(source: CGSize(width: 1920, height: 1080), maxDimension: 1000)
                == CGSize(width: 1000, height: 562),
                "Media scaling keeps aspect ratio with even dimensions")

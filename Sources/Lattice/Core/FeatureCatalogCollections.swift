@@ -47,20 +47,6 @@ extension AppFeature {
         .dockPreview, .dockClick, .windowMaximizer, .autoQuit,
     ]
 
-    /// Installed features from that list whose switches are off and were never
-    /// saved on this Mac: installed, but not once turned on. A switch turned
-    /// on and back off is saved, so a feature someone used keeps its place.
-    static func neverSwitchedOn(isAvailable: (AppFeature) -> Bool,
-                                boolFor: (String) -> Bool,
-                                isSaved: (String) -> Bool) -> [AppFeature] {
-        offeredWhenNeverSwitchedOn.filter { feature in
-            isAvailable(feature)
-                && !feature.enabledKeys.isEmpty
-                && !feature.enabledKeys.contains(where: boolFor)
-                && !feature.enabledKeys.contains { isSaved($0) }
-        }
-    }
-
     /// Whether a Mac that never chose this feature has it installed. Most
     /// people updating never saved an availability, so this list IS their
     /// install: moving a feature out of it uninstalls it for all of them,

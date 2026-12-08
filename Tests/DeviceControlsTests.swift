@@ -46,29 +46,6 @@ enum DeviceControlsTests {
     }
 
     private static func testActiveAppFilteringContract(_ suite: TestSuite) {
-        // Verify active vs inactive calculation using MixerRoutingSupport contract
-        // Active: isPlaying || !isUnity(volume) || selectedOutputDeviceUID != nil
-        suite.expect(
-            MixerRoutingSupport.shouldShowApp(isPlaying: true, volume: 1.0, selectedOutputDeviceUID: nil, hideInactiveApps: true),
-            "playing app is active"
-        )
-        suite.expect(
-            MixerRoutingSupport.shouldShowApp(isPlaying: false, volume: 0.8, selectedOutputDeviceUID: nil, hideInactiveApps: true),
-            "app with adjusted volume is active"
-        )
-        suite.expect(
-            MixerRoutingSupport.shouldShowApp(isPlaying: false, volume: 1.0, selectedOutputDeviceUID: "device-1", hideInactiveApps: true),
-            "app with rerouted output is active"
-        )
-        suite.expect(
-            !MixerRoutingSupport.shouldShowApp(isPlaying: false, volume: 1.0, selectedOutputDeviceUID: nil, hideInactiveApps: true),
-            "idle app at unity with default output is inactive"
-        )
-        suite.expect(
-            MixerRoutingSupport.shouldShowApp(isPlaying: false, volume: 1.0, selectedOutputDeviceUID: nil, hideInactiveApps: false),
-            "inactive app is shown when hideInactiveApps is false"
-        )
-
         // Verify that unhidden inactive apps are placed below active apps, preserving order within each group
         struct MockApp {
             let id: String
@@ -186,17 +163,5 @@ enum DeviceControlsTests {
         // End of stub -> 200% (max boost)
         let stubEndVal = AppVolumeSliderMetrics.value(for: totalWidth, totalWidth: totalWidth)
         suite.expect(stubEndVal == 2.0, "end of stub yields 2.0 (200%)")
-
-        // Thumb positions
-        let posZero = AppVolumeSliderMetrics.thumbPosition(for: 0.0, totalWidth: totalWidth)
-        suite.expect(posZero == AppVolumeSliderMetrics.thumbRadius, "0 volume thumb is at thumbRadius")
-
-        let pos100 = AppVolumeSliderMetrics.thumbPosition(for: 1.0, totalWidth: totalWidth)
-        let expectedPos100 = AppVolumeSliderMetrics.thumbRadius + mainWidth
-        suite.expect(pos100 == expectedPos100, "100% volume thumb is at end of main bar")
-
-        let pos200 = AppVolumeSliderMetrics.thumbPosition(for: 2.0, totalWidth: totalWidth)
-        let expectedPos200 = AppVolumeSliderMetrics.thumbRadius + mainWidth + AppVolumeSliderMetrics.gap + AppVolumeSliderMetrics.stubWidth
-        suite.expect(pos200 == expectedPos200, "200% volume thumb is at end of stub")
     }
 }

@@ -384,7 +384,6 @@ enum DefaultsKey {
     static let mediaVideoEnd = "mediaVideoEnd"
     static let mediaVideoQuality = "mediaVideoQuality"
     static let mediaVideoMaxDimension = "mediaVideoMaxDimension"
-    static let mediaVideoCodec = "mediaVideoCodec"
     static let mediaVideoSizing = "mediaVideoSizing"
     static let mediaVideoTargetMegabytes = "mediaVideoTargetMegabytes"
     static let mediaGIFStart = "mediaGIFStart"
@@ -536,10 +535,6 @@ enum DefaultsKey {
     static let captureSaveSubfolderTemplate = "captureSaveSubfolderTemplate"
     static let captureSaveFileNameTemplate = "captureSaveFileNameTemplate"
     static let screenshotSaveFolder = "screenshotSaveFolder"
-    static let screenshotSaveSubfolder = "screenshotSaveSubfolder"
-    static let screenshotFileNamePattern = "screenshotFileNamePattern"
-    static let screenshotFileNumberStart = "screenshotFileNumberStart"
-    static let screenshotFileNumberNext = "screenshotFileNumberNext"
     static let screenshotDefaultAction = "screenshotDefaultAction" // legacy migration
     static let screenshotSaveAutomatically = "screenshotSaveAutomatically"
     static let screenshotOpenEditorAfterCapture = "screenshotOpenEditorAfterCapture"
@@ -562,7 +557,6 @@ enum DefaultsKey {
     static let screenshotLastSticker = "screenshotLastSticker"
     static let screenshotAnnotationShadows = "screenshotAnnotationShadows"
     static let screenshotLastCornerRadius = "screenshotLastCornerRadius"
-    static let screenshotToolOrder = "screenshotToolOrder"
     static let screenshotToolShortcuts = "screenshotToolShortcuts"
     static let screenshotToolShortcutsEnabled = "screenshotToolShortcutsEnabled"
     static let screenshotBackdropStyle = "screenshotBackdropStyle"
@@ -694,7 +688,6 @@ enum DefaultsKey {
     static let notchControlOrder = "notchControlOrder"
     static let notchSize = "notchSize"
     static let notchOutlineEnabled = "notchOutlineEnabled"
-    static let notchLiquidGlassEnabled = "notchLiquidGlassEnabled"
     static let notchTranslucentBackground = "notchTranslucentBackground"
     static let notchHideMenuBarGap = "notchHideMenuBarGap"
     // Fits the island to one Mac's camera housing; never backed up.
@@ -823,10 +816,8 @@ enum DefaultsKey {
     static let notchClipboardWindow = "notchClipboardWindow"
     static let notchSnippetsWindow = "notchSnippetsWindow"
     static let notchClipboardCardSize = "notchClipboardCardSize"
-    static let notchCapture = "notchCapture"
     static let notchTrackChange = "notchTrackChange"
     // Legacy backup key. Resting content is now selected explicitly by notchIdleContent.
-    static let notchMusicActivity = "notchMusicActivity"
     static let notchShowInCaptures = "notchShowInCaptures"
     static let notchLockScreen = "notchLockScreen" // music and live activities over the lock screen
     static let notchLockSounds = "notchLockSounds" // padlock sounds as the Mac locks and unlocks
@@ -843,7 +834,6 @@ enum DefaultsKey {
     static let notchCommandBar = "notchCommandBar" // the Command Bar comes out of the island
     static let notchCommandBarStyle = "notchCommandBarStyle" // NotchCommandBarStyle.rawValue
     // Legacy inverse preference; the explicit visibility switch supersedes it.
-    static let notchHideInCaptures = "notchHideInCaptures"
 
     // Radial menu: a wheel of actions on a shortcut.
     static let radialMenuEnabled = "radialMenuEnabled"
@@ -1249,9 +1239,7 @@ enum Defaults {
         DefaultsKey.notchClipboardWindow: true,
         DefaultsKey.notchSnippetsWindow: true,
         DefaultsKey.notchClipboardCardSize: NotchClipboardCardSize.comfortable.rawValue,
-        DefaultsKey.notchCapture: true,
         DefaultsKey.notchTrackChange: true,
-        DefaultsKey.notchMusicActivity: false,
         DefaultsKey.notchShowInCaptures: true,
         DefaultsKey.notchLockScreen: false,
         DefaultsKey.notchLockSounds: false,
@@ -1266,7 +1254,6 @@ enum Defaults {
         DefaultsKey.notchMascotHidesWhenIdle: true,
         DefaultsKey.notchCommandBar: true,
         DefaultsKey.notchCommandBarStyle: NotchCommandBarStyle.droplet.rawValue,
-        DefaultsKey.notchHideInCaptures: false,
         DefaultsKey.radialMenuEnabled: false,
         DefaultsKey.radialMenuShortcut: GlobalShortcut.radialMenuDefault.storageValue,
         DefaultsKey.radialMenuMouseButton: RadialMenuMouseTrigger.off.rawValue,
@@ -1361,7 +1348,6 @@ enum Defaults {
         DefaultsKey.mediaVideoEnd: 0.0,
         DefaultsKey.mediaVideoQuality: 0.68,
         DefaultsKey.mediaVideoMaxDimension: 1280,
-        DefaultsKey.mediaVideoCodec: MediaVideoCodec.h264.rawValue,
         DefaultsKey.mediaVideoSizing: MediaSizingMode.resolution.rawValue,
         DefaultsKey.mediaVideoTargetMegabytes: 20,
         DefaultsKey.mediaGIFStart: 0.0,
@@ -1508,10 +1494,6 @@ enum Defaults {
         DefaultsKey.screenshotClipboardShortcut: GlobalShortcut.screenshotClipboardDefault.storageValue,
         DefaultsKey.screenshotFreeze: true,
         DefaultsKey.screenshotSaveFolder: "",
-        DefaultsKey.screenshotSaveSubfolder: "",
-        DefaultsKey.screenshotFileNamePattern: "",
-        DefaultsKey.screenshotFileNumberStart: 1,
-        DefaultsKey.screenshotFileNumberNext: 1,
         DefaultsKey.screenshotSaveAutomatically: false,
         DefaultsKey.screenshotOpenEditorAfterCapture: false,
         DefaultsKey.screenshotIncludePointer: false,
@@ -1532,7 +1514,6 @@ enum Defaults {
         DefaultsKey.screenshotLastSticker: "check",
         DefaultsKey.screenshotAnnotationShadows: false,
         DefaultsKey.screenshotLastCornerRadius: false,
-        DefaultsKey.screenshotToolOrder: ScreenshotSupport.Tool.defaultOrderStorage,
         DefaultsKey.screenshotToolShortcutsEnabled: true,
         DefaultsKey.screenshotToolShortcuts: "",
         DefaultsKey.screenshotBackdropStyle: "",
@@ -1757,7 +1738,6 @@ enum Defaults {
                 DefaultsKey.notchDownloadsEnabled: false,
                 DefaultsKey.notchOpenOnHover: true,
                 DefaultsKey.notchClipboard: false,
-                DefaultsKey.notchCapture: false,
                 DefaultsKey.notchTrackChange: false,
             ]
             for (key, value) in previous where saved[key] == nil {
@@ -2142,15 +2122,6 @@ enum Defaults {
         rawValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    /// What the menu bar icon field saves as it is typed: a name this Mac has
-    /// a symbol for, nothing for the Lattice icon, and otherwise the name
-    /// the field opened with, so a typo never leaves a valid half behind.
-    static func menuBarIconSymbolToSave(typed: String?, opening: String,
-                                        exists: (String) -> Bool) -> String {
-        let name = sanitizedMenuBarIconSymbol(typed)
-        return name.isEmpty || exists(name) ? name : opening
-    }
-
     /// The symbols the menu bar icon gallery offers after the Lattice icon:
     /// solid shapes that still read at menu bar size, all present on macOS 14
     /// (some under older names, which later versions still accept). Keep
@@ -2395,17 +2366,6 @@ enum Defaults {
 
     static func sanitizedAppOutputDevices(_ raw: [String: Any]) -> [String: String] {
         MixerRoutingSupport.sanitizedRouteMap(raw)
-    }
-
-    static func sanitizedSoundOutputSwitcherDeviceUIDs(_ raw: [Any]) -> [String] {
-        var seen = Set<String>()
-        var result: [String] = []
-        for value in raw {
-            guard let uid = MixerRoutingSupport.sanitizedDeviceUID(value),
-                  seen.insert(uid).inserted else { continue }
-            result.append(uid)
-        }
-        return result
     }
 
     static func sanitizedPreferredInputDeviceUID(_ value: Any?) -> String? {

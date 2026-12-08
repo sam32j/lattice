@@ -389,28 +389,6 @@ enum NotchCalendarSupport {
         (starts || isChosen(event, in: chosen) ? [false] : []) + (ends ? [true] : [])
     }
 
-    /// The Controls tile names the next start at any distance within the
-    /// week read, not only in the countdown's lead time. An appointment already
-    /// in progress is known; the one after it is what comes next. The month
-    /// grid can load weeks further ahead, where a weekday alone would read as
-    /// this week's, so the tile stops at the week.
-    static func tileEvent(_ events: [NotchCalendarEvent], now: Date,
-                          calendar: Calendar = .current) -> NotchCalendarEvent? {
-        let week = readInterval(month: nil, now: now, calendar: calendar)
-        return ordered(events).first { !$0.allDay && $0.start > now && $0.start < week.end }
-    }
-
-    /// A start later today reads as its time; a later day adds its weekday.
-    static func tileStartText(_ start: Date, now: Date, locale: Locale, calendar: Calendar = .current) -> String {
-        var style = calendar.isDate(start, inSameDayAs: now)
-            ? Date.FormatStyle.dateTime.hour().minute()
-            : Date.FormatStyle.dateTime.weekday(.abbreviated).hour().minute()
-        style.locale = locale
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return start.formatted(style)
-    }
-
     /// When the window before each moment followed opens and closes: the lead
     /// time before a start, the hour before an end, which opens no earlier
     /// than its event's start.

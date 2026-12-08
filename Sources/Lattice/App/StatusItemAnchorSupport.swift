@@ -19,23 +19,6 @@ import Foundation
 /// moment its content changes height. Both cases are handled by pinning the
 /// panel to an anchor captured while the bar was still up.
 enum StatusItemAnchorSupport {
-    /// Slack past the button's half-width before a click counts as drift: a
-    /// click anywhere inside the button must never trigger a correction, and
-    /// the margin absorbs the item's expanded hit area plus a sloppy click on
-    /// its edge. A genuinely stale frame sits a hundred points or more away.
-    static let clickDriftSlack: Double = 24
-
-    /// How far the popover's positioning rect must shift on x so the panel
-    /// anchors at the click, or nil when the click agrees with the reported
-    /// frame (the healthy case, which must stay byte-for-byte untouched).
-    static func anchorDriftX(clickX: Double,
-                             reportedMidX: Double,
-                             buttonWidth: Double) -> Double? {
-        let drift = clickX - reportedMidX
-        guard abs(drift) > buttonWidth / 2 + clickDriftSlack else { return nil }
-        return drift
-    }
-
     /// How far down from the top of a screen a status item's window can sit and
     /// still describe a menu bar. Clears the taller bar drawn around a camera
     /// housing with room to spare, while staying far from any ordinary window.
@@ -44,9 +27,6 @@ enum StatusItemAnchorSupport {
     /// from the visible area would collapse there and reject a status item
     /// revealed on hover exactly while it is on screen and clickable.
     static let menuBarBand: CGFloat = 48
-
-    /// Breathing room kept between the panel and the edges of the usable area.
-    static let panelEdgeMargin: CGFloat = 8
 
     /// Whether a status item's reported window frame is worth anchoring to.
     /// A bar that hides itself parks its window out of the visible area, so
@@ -61,94 +41,6 @@ enum StatusItemAnchorSupport {
             guard screen.intersects(frame) else { return false }
             return frame.midY <= screen.maxY && frame.midY >= screen.maxY - band
         }
-    }
-
-    /// A freshly created status item is born with a zero-height window and
-    /// only settles into the menu bar a moment later (issue #1394). Treating
-    /// that birth frame as "hidden" makes recovery race macOS placement.
-    static func isSettlingStatusFrame(_ frame: CGRect?) -> Bool {
-        guard let frame else { return true }
-        if frame.width <= 0, frame.height <= 0 { return true }
-        return frame.width > 0 && frame.height <= 0
-    }
-
-    /// Opening the panel activates Lattice so its controls take keys, which
-    /// makes it the frontmost app for as long as nothing else claims focus.
-    /// Once the panel is gone, the app that was in front before it opened gets
-    /// activation back, but only when the person dismissed the panel with
-    /// nothing taking over, and has not moved on meanwhile: another app is
-    /// already in front, or one of Lattice's own windows (Settings,
-    /// Feedback, an editor) took focus from the panel.
-    static func shouldReturnActivation(to sourcePID: pid_t?,
-                                       ownPID: pid_t,
-                                       frontmostPID: pid_t?,
-                                       ownWindowIsKey: Bool,
-                                       closeReason: PanelCloseReason?) -> Bool {
-        guard closeReason?.dismissesWithoutTakeover == true,
-              let sourcePID, sourcePID > 0, sourcePID != ownPID,
-              frontmostPID == ownPID else { return false }
-        return !ownWindowIsKey
-    }
-
-    /// Whether handing activation back would pull the person to another
-    /// desktop. The app in front can have its windows only on a desktop that
-    /// is not showing, for example after a switch to an empty desktop before
-    /// the panel opened, and activating it then travels back there. Each entry
-    /// lists the Spaces of one of the app's windows. A window on no Space is a
-    /// leftover surface and does not count, so an app with no windows open
-    /// still gets activation back, and so does one whenever the visible Spaces
-    /// are unknown.
-    static func handbackWouldSwitchDesktop(windowSpaces: [[UInt64]],
-                                           visibleSpaces: Set<UInt64>?) -> Bool {
-        guard let visibleSpaces else { return false }
-        let windows = windowSpaces.filter { !$0.isEmpty }
-        return !windows.isEmpty && windows.allSatisfy {
-            SpaceHopSupport.isParkedOnHiddenSpace(windowSpaces: $0, visibleSpaces: visibleSpaces)
-        }
-    }
-
-    /// The app to hand activation back to after a change seen while the panel
-    /// is open. The panel joins every desktop and stays up when Lattice
-    /// deactivates, so the person can move on without closing it. Another app
-    /// becoming active replaces the remembered one; Lattice itself taking
-    /// activation back (a click in the panel) keeps it. A desktop switch drops
-    /// it, since activating it later would travel back to the desktop it is on.
-    static func panelActivationSource<App>(after change: PanelActivationChange<App>,
-                                           current: App?,
-                                           isOwnApp: (App) -> Bool) -> App? {
-        switch change {
-        case .activeSpaceChanged:
-            return nil
-        case .appActivated(let app):
-            return isOwnApp(app) ? current : app
-        }
-    }
-
-    /// Where an open panel belongs for a cached anchor: centered on the
-    /// anchor's horizontal middle with its top edge held, so content that
-    /// grows or shrinks (switching panel tabs) extends downward instead of
-    /// being placed again from a status item frame that may since have been
-    /// parked away. Kept inside the usable area with a margin.
-    static func pinnedPanelFrame(size: CGSize,
-                                 anchorMidX: CGFloat,
-                                 anchorTop: CGFloat,
-                                 visibleFrame: CGRect,
-                                 margin: CGFloat = panelEdgeMargin) -> CGRect {
-        let lowestMidX = visibleFrame.minX + size.width / 2 + margin
-        let highestMidX = visibleFrame.maxX - size.width / 2 - margin
-        let midX = lowestMidX <= highestMidX
-            ? min(max(anchorMidX, lowestMidX), highestMidX)
-            : visibleFrame.midX
-        // A screen too short to hold the panel keeps it at the top; the panel
-        // caps its own height, so the overflow only shows on odd layouts.
-        let lowestTop = visibleFrame.minY + size.height + margin
-        let top = lowestTop <= visibleFrame.maxY
-            ? min(max(anchorTop, lowestTop), visibleFrame.maxY)
-            : visibleFrame.maxY
-        return CGRect(x: (midX - size.width / 2).rounded(),
-                      y: (top - size.height).rounded(),
-                      width: size.width,
-                      height: size.height)
     }
 }
 
@@ -165,17 +57,4 @@ enum PanelCloseReason {
     case outsideClick
     /// A panel row or button that closes the panel on its way to other work.
     case action
-
-    var dismissesWithoutTakeover: Bool {
-        switch self {
-        case .escape, .statusItem: return true
-        case .outsideClick, .action: return false
-        }
-    }
-}
-
-/// What can happen to the remembered app while the panel stays open.
-enum PanelActivationChange<App> {
-    case activeSpaceChanged
-    case appActivated(App)
 }

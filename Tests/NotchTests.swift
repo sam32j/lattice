@@ -622,7 +622,6 @@ enum NotchTests {
                         let side = CGFloat(columns) * tile
                         let gap = NotchLayout.railGap(columns: columns, itemWidth: tile, spacing: spacing,
                                                       least: NotchLayout.toolLeastSpacing, width: content.width)
-                        let inset = NotchLayout.toolTitleInset(count: count, rows: rows, width: content.width)
                         func name() -> String {
                             let surface = camera > 0 ? "\(Int(camera))-point camera" : "\(silhouette.rawValue)"
                             let chosen = size.rawValue
@@ -633,18 +632,14 @@ enum NotchTests {
                         }
                         let fitsWithGaps = NotchLayout.railFits(columns: columns, itemWidth: tile, spacing: spacing,
                                                                 width: content.width)
-                        if fitsWithGaps, gap != spacing || inset != 0 {
-                            kept = kept ?? name()
-                        }
-                        if gap == nil, inset != 0 {
+                        if fitsWithGaps, gap != spacing {
                             kept = kept ?? name()
                         }
                         if let gap {
                             if gap < spacing { closed += 1 }
                             let used: CGFloat = side + CGFloat(columns - 1) * gap
-                            let titlesApart: CGFloat = gap + inset * 2
                             let inside = gap >= NotchLayout.toolLeastSpacing && used <= content.width + 0.001
-                            if !inside || abs(titlesApart - spacing) > 0.001 {
+                            if !inside {
                                 apart = apart ?? name()
                             }
                         }
@@ -896,7 +891,6 @@ enum NotchTests {
                     let sizes = [geometry.restingSize(showsContent: false), geometry.collapsed, geometry.peek,
                                  geometry.notice, geometry.noticeSize(wingWidth: 190)]
                         + NotchModule.allCases.map { geometry.expandedSize(module: $0) }
-                        + [geometry.sectionPickerSize(count: NotchModule.allCases.count)]
                     for size in sizes {
                         let positioned = geometry.frame(for: size)
                         suite.expect(screen.contains(positioned) && positioned.midX == screen.midX
@@ -1816,7 +1810,7 @@ enum NotchTests {
                                 DefaultsKey.notchLyricsEnabled, DefaultsKey.notchQueueEnabled,
                                 DefaultsKey.notchKeyboardLight, DefaultsKey.notchMicrophone,
                                 DefaultsKey.notchAccessoriesEnabled, DefaultsKey.notchClipboard,
-                                DefaultsKey.notchCapture, DefaultsKey.notchTrackChange]
+                                DefaultsKey.notchTrackChange]
         suite.expect(enabledByDefault.allSatisfy { firstDefaults[$0] as? Bool == true },
                      "installed island sections and activity indicators start enabled")
         suite.expect(firstDefaults[DefaultsKey.notchLiveEqualizer] as? Bool == false,
@@ -1934,8 +1928,6 @@ enum NotchTests {
                && !NotchSupport.routesClipboardWindow(in: defaults),
                "separate panels remain the default until the notch is explicitly enabled")
         suite.expect(NotchSupport.showsInCaptures(in: defaults), "notch appears in screenshots and recordings by default")
-        defaults.set(true, forKey: DefaultsKey.notchHideInCaptures)
-        suite.expect(NotchSupport.showsInCaptures(in: defaults), "the old inverse default cannot silently hide the notch")
         defaults.set(false, forKey: DefaultsKey.notchShowInCaptures)
         suite.expect(!NotchSupport.showsInCaptures(in: defaults), "capture visibility remains an explicit opt-out")
         defaults.set(true, forKey: DefaultsKey.notchShowInCaptures)
@@ -2161,10 +2153,6 @@ enum NotchTests {
                "hidden music cannot keep an activity observer or resting content")
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         defaults.set(NotchIdleContent.none.rawValue, forKey: DefaultsKey.notchIdleContent)
-        defaults.set(true, forKey: DefaultsKey.notchMusicActivity)
-        suite.expect(NotchSupport.idleContent(in: defaults) == .none
-               && NotchSupport.showsMusicActivity(isPlaying: true, in: defaults),
-               "legacy music preference cannot populate a newly empty idle surface")
         defaults.set(NotchIdleContent.battery.rawValue, forKey: DefaultsKey.notchIdleContent)
         suite.expect(NotchSupport.visibleIdleContent(isPlaying: false, in: defaults) == .battery
                && NotchSupport.showsMusicActivity(isPlaying: true, in: defaults),
@@ -2378,15 +2366,6 @@ enum NotchTests {
                && NotchSupport.searchHighlight(keeping: 9, in: [1, 2, 3], query: "") == nil
                && NotchSupport.searchHighlight(keeping: nil, in: [Int](), query: "note") == nil,
                "a typed clipboard search highlights its top result for Return, and an empty one waits for an arrow")
-        suite.expect(NotchSupport.filteredModules([.controls, .music, .files], query: "  MÚSＩCA  ", title: {
-            $0 == .music ? "Música" : "Arquivos"
-        }) == [.music], "gallery search ignores accents, letter case, character width and surrounding spaces")
-        suite.expect(NotchSupport.filteredModules([.files, .controls], query: "arquivo novo", title: {
-            $0 == .files ? "Novo arquivo" : "Controles"
-        }) == [.files], "gallery search matches every word independently of their order")
-        suite.expect(NotchSupport.filteredModules(allModules, query: "", title: { $0.rawValue }) == allModules
-               && NotchSupport.filteredModules(allModules, query: "unmatched", title: { $0.rawValue }).isEmpty,
-               "empty queries preserve configured ordering and unmatched queries have no action")
         suite.expect(!NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: false),
                "menu bar and keyboard openings survive a pointer outside the notch")
         suite.expect(NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: true)
@@ -2488,8 +2467,8 @@ enum NotchTests {
                                 DefaultsKey.notchOpenOnHover, DefaultsKey.notchHoverDelay, DefaultsKey.notchCloseDelay, DefaultsKey.notchHideUntilHover, DefaultsKey.notchHiddenModules,
                                 DefaultsKey.notchModuleOrder, DefaultsKey.notchQuickAccessLayout, DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird, DefaultsKey.notchVolume,
                                 DefaultsKey.notchMicrophone, DefaultsKey.notchBrightness, DefaultsKey.notchBattery,
-                                DefaultsKey.notchClipboard, DefaultsKey.notchClipboardWindow, DefaultsKey.notchCapture,
-                                DefaultsKey.notchTrackChange, DefaultsKey.notchMusicActivity, DefaultsKey.notchHideInCaptures,
+                                DefaultsKey.notchClipboard, DefaultsKey.notchClipboardWindow,
+                                DefaultsKey.notchTrackChange,
                                 AppFeature.notch.availabilityKey]
         suite.expect(SettingsBackupSupport.exportKeys().isSuperset(of: keys), "every portable notch preference travels in backup")
         let restored = SettingsBackupSupport.sanitizedSettings(from: [
@@ -2660,12 +2639,7 @@ enum NotchTests {
                       CGRect(x: 0, y: 0, width: 640, height: 480)]
         let compact = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210)
         let spacious = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210, layout: .spacious)
-        for geometry in [compact, spacious] {
-            suite.expect(geometry.sectionPickerSize(count: 1).height < geometry.sectionPickerSize(count: allModules.count).height,
-                   "a short search result shrinks the gallery instead of reserving empty rows")
-        }
-        suite.expect(compact.sectionRows(count: allModules.count) == 3 && spacious.sectionRows(count: allModules.count) == 3
-               && compact.contentSize(for: compact.sectionPickerSize(count: allModules.count)).height <= compact.pageBudget,
+        suite.expect(compact.sectionRows(count: allModules.count) == 3 && spacious.sectionRows(count: allModules.count) == 3,
                "the gallery presets show three whole rows")
         suite.expect(compact.sectionColumns == 4 && spacious.sectionColumns == 5
                && compact.sectionColumns * compact.sectionRows(count: allModules.count) < allModules.count
@@ -2694,9 +2668,6 @@ enum NotchTests {
                    && ratio > 4.0 / 3.0 - 0.001 && ratio < 16.0 / 9.0 + 0.001,
                    "camera preview fills the page's width or height and crops no further than 16:9 or 4:3")
         }
-        suite.expect(compact.contentSize(for: compact.sectionPickerSize(count: 0)).height == NotchLayout.emptyHeight
-               && compact.contentSize(for: compact.sectionPickerSize(count: 1)).height == NotchLayout.sectionTileHeight,
-               "an unmatched search keeps the recovery guidance's row and a match takes just its tiles, the search living in the header")
         for layout in NotchSize.allCases {
             let geometry = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210, layout: layout)
             for module in NotchModule.allCases {
@@ -3539,16 +3510,6 @@ enum NotchTests {
         suite.expect(countdownFor([event("edge", hour, hour + 60)])?.event.id == "edge"
                      && countdownFor([event("outside", hour + 1, hour + 61)]) == nil,
                      "the countdown appears only in the hour before a start")
-        suite.expect(NotchCalendarSupport.tileEvent(entries, now: now) == later
-                     && NotchCalendarSupport.tileEvent([allDay, current, tomorrow], now: now) == tomorrow
-                     && NotchCalendarSupport.tileEvent([allDay, current], now: now) == nil,
-                     "the Controls tile names the next timed start at any distance, past ongoing and all-day events")
-        suite.expect(NotchCalendarSupport.tileEvent([later], now: later.start) == nil,
-                     "an appointment leaves the tile once it starts")
-        let sixDays = event("in six days", 6 * 86_400, 6 * 86_400 + 600)
-        suite.expect(NotchCalendarSupport.tileEvent([sixDays], now: now) == sixDays
-                     && NotchCalendarSupport.tileEvent([event("next week", 8 * 86_400, 8 * 86_400 + 600)], now: now) == nil,
-                     "the tile stops at the week read, where its weekday cannot be mistaken for this week's")
         suite.expect(transition([event("future", hour + 600, hour + 900)]) == now.addingTimeInterval(600)
                      && transition([later]) == later.start,
                      "a refresh is scheduled when the hour window opens and when an event starts")
@@ -3657,15 +3618,6 @@ enum NotchTests {
         let rollover = NotchCalendarSupport.nextRefresh([], now: late, calendar: calendar)
         suite.expect(rollover.timeIntervalSince(late) == 60 && calendar.component(.day, from: rollover) == 9,
                "calendar refresh reaches the next local day across daylight saving time")
-        func start(day: Int, hour: Int, minute: Int = 0) -> Date {
-            calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
-        }
-        let british = Locale(identifier: "en_GB")
-        suite.expect(NotchCalendarSupport.tileStartText(start(day: 9, hour: 10, minute: 30), now: start(day: 9, hour: 9),
-                                                        locale: british, calendar: calendar) == "10:30"
-                     && NotchCalendarSupport.tileStartText(start(day: 10, hour: 9), now: start(day: 9, hour: 9),
-                                                           locale: british, calendar: calendar) == "Tue 09:00",
-                     "the tile reads a start today as its time and adds the weekday for a later day, in the calendar's zone")
         calendarMonthContracts(suite)
     }
 

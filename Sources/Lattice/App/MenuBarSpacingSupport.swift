@@ -202,20 +202,6 @@ enum StatusItemPlacementSupport {
         clearRememberedVisibility(of: mainAutosaveName(in: defaults), in: defaults)
     }
 
-    static func bumpPlacementGeneration(in defaults: UserDefaults) {
-        let previousGeneration = placementGeneration(in: defaults)
-        // Sweep every identity this install may have minted. Leaving Visible /
-        // Preferred keys behind for older generations is how recovery quietly
-        // accumulates junk without helping the next attempt (#1394).
-        for generation in 0...previousGeneration {
-            clearAllRememberedState(of: autosaveName(forGeneration: generation), in: defaults)
-        }
-        let nextGen = (previousGeneration % maxPlacementGeneration) + 1
-        defaults.set(nextGen, forKey: DefaultsKey.statusItemPlacementGeneration)
-        let nextName = mainAutosaveName(in: defaults)
-        clearAllRememberedState(of: nextName, in: defaults)
-    }
-
     /// Whether a status item's window frame says the icon is actually in a
     /// menu bar. Intersecting a screen is not enough: an item macOS declines
     /// to place at all (macOS 26 with the app switched off under System
@@ -225,14 +211,5 @@ enum StatusItemPlacementSupport {
     /// frame sitting in the menu bar band of an attached screen counts.
     static func isPlacedStatusFrame(_ frame: CGRect, screenFrames: [CGRect]) -> Bool {
         StatusItemAnchorSupport.isTrustworthyStatusFrame(frame, screenFrames: screenFrames)
-    }
-
-    /// While macOS is still settling a newborn status window, recovery must
-    /// keep waiting instead of escalating to an identity reset or the
-    /// "still hidden" alert (#1394).
-    static func shouldKeepWaitingForSettlement(isOnScreen: Bool,
-                                               isSettling: Bool,
-                                               settlingGraceLeft: Int) -> Bool {
-        !isOnScreen && isSettling && settlingGraceLeft > 0
     }
 }

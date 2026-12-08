@@ -478,11 +478,6 @@ enum NotchTimerSupport {
         }
     }
 
-    enum StartButton {
-        static let labelSize: CGFloat = 12
-        static let padding: CGFloat = 10
-    }
-
     // MARK: Time formatting
 
     static let timerLimit: TimeInterval = 180 * 60

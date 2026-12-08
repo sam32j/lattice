@@ -33,10 +33,6 @@ enum NotchModule: String, CaseIterable, Identifiable {
         }
     }
 
-    func presentationTitle(_ language: AppLanguage, hasCapturePreview: Bool) -> String {
-        self == .captures && hasCapturePreview ? MediaImageConverterStrings.localized(language).preview : title(language)
-    }
-
     var symbol: String {
         switch self {
         case .controls: return "slider.horizontal.3"
@@ -632,17 +628,6 @@ enum NotchLayout {
         if railFits(columns: columns, itemWidth: itemWidth, spacing: spacing, width: width) { return spacing }
         guard columns > 1, railFits(columns: columns, itemWidth: itemWidth, spacing: least, width: width) else { return nil }
         return (width - CGFloat(columns) * itemWidth) / CGFloat(columns - 1)
-    }
-
-    /// A tool's title spans its cell, where a shortcut's label keeps a
-    /// margin, so where the rail closes its gaps each title gives up half
-    /// of the closed gap on either side: neighbouring titles stay as far
-    /// apart as the rail's spacing keeps them elsewhere. Zero where the
-    /// rail keeps its gaps or scrolls.
-    static func toolTitleInset(count: Int, rows: Int, width: CGFloat) -> CGFloat {
-        let gap = railGap(columns: railColumns(count: count, rows: rows), itemWidth: toolWidth, spacing: toolSpacing,
-                          least: toolLeastSpacing, width: width)
-        return max(0, toolSpacing - (gap ?? toolSpacing)) / 2
     }
 
     /// Square artwork, its gap, the three compact transport buttons under the
@@ -2115,16 +2100,6 @@ enum NotchSupport {
         modules.first { $0.shortcutKey == characters.lowercased() }
     }
 
-    static func filteredModules(_ modules: [NotchModule], query: String,
-                                title: (NotchModule) -> String) -> [NotchModule] {
-        let terms = CommandBarSearch.normalized(query).split(separator: " ")
-        guard !terms.isEmpty else { return modules }
-        return modules.filter { module in
-            let name = CommandBarSearch.normalized(title(module))
-            return terms.allSatisfy { name.contains($0) }
-        }
-    }
-
     static func adjacentModule(to selected: NotchModule?, modules: [NotchModule], backwards: Bool) -> NotchModule? {
         guard !modules.isEmpty else { return nil }
         guard let selected, let index = modules.firstIndex(of: selected) else { return modules.first }
@@ -2359,12 +2334,6 @@ enum NotchSupport {
 
     static func sanitizedEarlyBatteryThreshold(_ value: Int) -> Int {
         min(earlyBatteryThresholdRange.upperBound, max(earlyBatteryThresholdRange.lowerBound, value))
-    }
-
-    /// The amber level, kept at least one point above the red one so the
-    /// early warning always comes first.
-    static func earlyBatteryThreshold(_ value: Int, above red: Int) -> Int {
-        max(sanitizedEarlyBatteryThreshold(value), sanitizedLowBatteryThreshold(red) + 1)
     }
 
     /// The charge turns red at or below the chosen level once the person asks
@@ -3289,13 +3258,6 @@ struct NotchGeometry: Equatable {
         NotchLayout.railRows(count: count,
                              perRow: sectionColumns,
                              rowHeight: NotchLayout.sectionTileHeight, spacing: NotchLayout.sectionSpacing, height: pageBudget)
-    }
-
-    func sectionPickerSize(count: Int) -> CGSize {
-        let content = min(pageBudget, count == 0 ? NotchLayout.emptyHeight
-            : NotchLayout.railHeight(rows: sectionRows(count: count), rowHeight: NotchLayout.sectionTileHeight, spacing: NotchLayout.sectionSpacing))
-        let desiredHeight = headerTopInset + headerChromeHeight + content
-        return CGSize(width: expandedWidth, height: min(desiredHeight, screen.height - 48 - quickAccessBottomInset))
     }
 
     func contentSize(for size: CGSize) -> CGSize {

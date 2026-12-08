@@ -189,29 +189,6 @@ enum NotchCompactTests {
         @Published var leastSpacing: CGFloat?
         var realized = Set<Int>()
     }
-    struct Marker: NSViewRepresentable {
-        let id: Int
-        func makeNSView(context: Context) -> NSView {
-            let view = NSView()
-            view.identifier = NSUserInterfaceItemIdentifier("rail-\(id)")
-            return view
-        }
-        func updateNSView(_ nsView: NSView, context: Context) {}
-    }
-    struct Rail: View {
-        @ObservedObject var state: RailState
-        var body: some View {
-            let entries = (0..<state.count).map { NotchCompactTests.Entry(id: $0) }
-            return NotchRail(items: entries, rows: state.rows, itemWidth: 76, width: state.width,
-                             leastSpacing: state.leastSpacing, scrollTarget: state.selected, content: marker)
-                .frame(width: state.width, height: 152)
-        }
-        private func marker(_ item: NotchCompactTests.Entry) -> some View {
-            state.realized.insert(item.id)
-            return NotchCompactTests.Marker(id: item.id).frame(height: 72)
-        }
-    }
-
     static func settle(_ view: NSView? = nil) {
         for _ in 0..<30 {
             view?.layoutSubtreeIfNeeded()
@@ -222,10 +199,8 @@ enum NotchCompactTests {
         [view] + view.subviews.flatMap(descendants)
     }
     static func run(_ suite: TestSuite) {
-        NotchRailPixelTests.run(suite)
         camera(suite)
         calendarRows(suite)
-        rail(suite)
         scratchpad(suite)
         readingLayout(suite)
         readingLevels(suite)
@@ -290,80 +265,6 @@ enum NotchCompactTests {
         settle(host)
         suite.expect(!service.isEmbeddedPresented && service.stops == 1,
                      "leaving the camera page stops capture")
-    }
-    private static func rail(_ suite: TestSuite) {
-        let state = RailState()
-        let host = NSHostingView(rootView: Rail(state: state))
-        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 424, height: 152),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        defer { window.contentView = nil }
-        host.frame = NSRect(x: 0, y: 0, width: 424, height: 152)
-        settle(host)
-        suite.expect(state.realized.count > 0 && state.realized.count < 40,
-                     "a thousand history entries create only the visible rail neighborhood")
-        let firstTiles = (0..<3).compactMap { id in
-            descendants(host).first { $0.identifier?.rawValue == "rail-\(id)" }.map { $0.convert($0.bounds, to: host) }
-        }
-        if firstTiles.count == 3 {
-            let gap = CGPoint(x: (firstTiles[0].maxX + firstTiles[2].minX) / 2, y: firstTiles[0].midY)
-            var target = host.hitTest(gap)
-            while let view = target, !(view is NSScrollView) { target = view.superview }
-            suite.expect(target is NSScrollView,
-                         "empty space between rail columns routes wheel events through the scroll view")
-        } else {
-            suite.expect(false, "the visible rail has enough columns to exercise its empty gap")
-        }
-        for (target, rows) in [(12, 2), (900, 2), (901, 2), (901, 1), (0, 1)] {
-            state.rows = rows
-            state.selected = target
-            settle(host)
-            let marker = descendants(host).first { $0.identifier?.rawValue == "rail-\(target)" }
-            suite.expect(marker.map { host.bounds.intersects($0.convert($0.bounds, to: host)) } == true,
-                         "selection \(target) remains visible after navigating or changing to \(rows) rail rows")
-        }
-        suite.expect(state.realized.count < 500,
-                     "jumping to distant selections does not realize the intervening history")
-        // Five tiles over two rows fit three columns wide: they read across
-        // the rows, and the two on the last row sit centered under the three.
-        state.count = 5
-        state.rows = 2
-        state.selected = nil
-        settle(host)
-        let frames = (0..<5).compactMap { id in
-            descendants(host).first { $0.identifier?.rawValue == "rail-\(id)" }.map { $0.convert($0.bounds, to: host) }
-        }
-        suite.expect(frames.count == 5
-               && frames[0].minY == frames[1].minY && frames[1].minY == frames[2].minY
-               && frames[0].minX < frames[1].minX && frames[1].minX < frames[2].minX
-               && frames[3].minY == frames[4].minY && frames[3].minY != frames[0].minY,
-               "a rail that fits reads left to right along its rows")
-        suite.expect(frames.count == 5
-               && abs(frames[3].width - frames[0].width) <= 1 / (host.window?.backingScaleFactor ?? 1) + 0.001
-               && abs(frames[3].midX - (frames[0].midX + frames[1].midX) / 2) < 0.5
-               && abs((frames[3].minX + frames[4].maxX) / 2 - host.bounds.midX) < 0.5,
-               "a short last row keeps the cell width and sits centered under the row above: frames=\(frames), bounds=\(host.bounds), scale=\(host.window?.backingScaleFactor ?? 1)")
-        // Four tiles in one row just miss the narrowest page with their gaps.
-        // A rail that may close them keeps every tile whole, side by side;
-        // any other still scrolls its last column past the edge.
-        state.count = 4
-        state.rows = 1
-        state.width = 304
-        host.frame = NSRect(x: 0, y: 0, width: 304, height: 152)
-        for least in [NotchLayout.shortcutLeastSpacing, nil] {
-            state.leastSpacing = least
-            settle(host)
-            let tiles = (0..<4).compactMap { id in
-                descendants(host).first { $0.identifier?.rawValue == "rail-\(id)" }.map { $0.convert($0.bounds, to: host) }
-            }
-            let whole = tiles.count == 4 && tiles.allSatisfy { (tile: CGRect) -> Bool in
-                tile.minX >= -0.5 && tile.maxX <= 304.5 && abs(tile.width - 76) < 0.5
-            }
-            suite.expect(whole == (least != nil), least != nil
-                         ? "a rail that closes its gaps keeps four tiles whole across the narrowest page"
-                         : "a rail with no least gap still scrolls the column that misses its width")
-        }
     }
     private static func scratchpad(_ suite: TestSuite) {
         let pad = ScratchpadService.shared

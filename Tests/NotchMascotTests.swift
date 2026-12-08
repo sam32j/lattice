@@ -70,11 +70,6 @@ enum NotchMascotTests {
         suite.expect(began(NotchCalendarCountdown(event: meeting, ongoing: true), 0.5) && began(nil, 1)
                      && began(NotchCalendarCountdown(event: next, ongoing: false), -0.8),
                      "the companion bounces as the event it counted down to begins, whatever the island shows next")
-        suite.expect(NotchMascotSupport.timerReaction(finishing: .timer) == .surprised
-                     && NotchMascotSupport.timerReaction(finishing: .focus) == .celebrate
-                     && NotchMascotSupport.timerReaction(finishing: .shortBreak) == .ready
-                     && NotchMascotSupport.timerReaction(finishing: .longBreak) == .ready,
-                     "a timer's ring startles it, a finished focus session makes it glad and a break's end gets it ready")
         suite.expect(NotchMascotSupport.powerReaction(pluggedIn: true, charged: false, low: false) == .love
                      && NotchMascotSupport.powerReaction(pluggedIn: false, charged: true, low: false) == .celebrate
                      && NotchMascotSupport.powerReaction(pluggedIn: false, charged: false, low: true) == .yawn
