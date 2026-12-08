@@ -11,27 +11,42 @@ final class NotchQuickAccessMotion: ObservableObject {
     @Published private(set) var interactive = false
     @Published private(set) var configuration = NotchQuickAccessConfiguration(side: .left, actions: [.explore])
     @Published private(set) var placements: [NotchQuickAccessPlacement] = []
-    /// How much larger a pull draws the island than its resting size; the
-    /// buttons and their drops move out with its edges.
-    @Published private(set) var pull: CGSize = .zero
+    /// How much larger a pull draws the island than its resting size. The
+    /// host carries the buttons' layers with it; clicks test it here.
+    var pull: CGSize = .zero
+    /// Each button's place on its side's layer, which the host sets on the
+    /// island's edge and carries with it. A new island size moves the layer,
+    /// not these, so only a new arrangement animates here.
+    @Published private(set) var stagePlacements: [NotchQuickAccessPlacement] = []
+    /// Where each side's layer sits on the stage, and the size of each.
+    private(set) var origins: [NotchQuickAccessSide: CGPoint] = [:]
+    private(set) var layerSize: CGSize = .zero
 
-    func setPull(_ pull: CGSize, animation: Animation? = nil) {
-        guard self.pull != pull else { return }
-        withAnimation(animation) { self.pull = pull }
+    /// Where each button is on the stage, pulled with the island's edges by
+    /// the fingers: what clicks and hovers test.
+    var drawnPlacements: [NotchQuickAccessPlacement] {
+        placements.map { $0.pulled(by: pull) }
     }
-    private var bodyFrame = CGRect.zero
+
+    /// One side's buttons as its layer draws them.
+    func layerPlacements(for side: NotchQuickAccessSide) -> [NotchQuickAccessPlacement] {
+        stagePlacements.filter { $0.side == side }
+    }
     private var visible = false
     private var generation = 0
 
-    func configure(_ configuration: NotchQuickAccessConfiguration, body: CGRect, headerTop: CGFloat, animated: Bool) {
+    func configure(_ configuration: NotchQuickAccessConfiguration, body: CGRect, headerTop: CGFloat,
+                   origins: [NotchQuickAccessSide: CGPoint], layerSize: CGSize, animated: Bool) {
         let values = NotchQuickAccessLayout.placements(configuration, body: body, headerTop: headerTop)
-        guard self.configuration != configuration || placements != values else { return }
-        let spring = NotchMotion.sideSpring(from: bodyFrame.size, to: body.size)
-        let animation: Animation? = animated && visible ? .spring(duration: spring.duration, bounce: spring.bounce) : nil
-        bodyFrame = body
+        let staged = values.map { $0.relative(to: origins[$0.side] ?? .zero) }
+        self.origins = origins
+        self.layerSize = layerSize
+        guard self.configuration != configuration || placements != values || stagePlacements != staged else { return }
+        placements = values
+        let animation: Animation? = animated && visible ? .smooth(duration: 0.32, extraBounce: 0.08) : nil
         withAnimation(animation) {
             self.configuration = configuration
-            placements = values
+            stagePlacements = staged
         }
     }
 
@@ -51,8 +66,11 @@ final class NotchQuickAccessMotion: ObservableObject {
         interactive = false
         let apply = { [weak self] in
             guard let self, self.generation == token else { return }
+            // They retract as the island begins to close, riding its edges in,
+            // rather than holding the close back until they are gone.
             let animation: Animation? = animated
-                ? (visible ? .spring(duration: 0.38, bounce: 0.12).delay(delay) : .easeIn(duration: NotchQuickAccessLayout.withdrawalDuration))
+                ? (visible ? .spring(duration: 0.42, bounce: 0.16).delay(delay)
+                    : .easeIn(duration: NotchQuickAccessLayout.withdrawalDuration))
                 : nil
             withAnimation(animation, completionCriteria: .logicallyComplete) {
                 self.progress = visible ? 1 : 0
@@ -73,9 +91,13 @@ final class NotchQuickAccessMotion: ObservableObject {
         }
     }
 
-    func contains(_ point: CGPoint) -> Bool {
-        interactive && placements.contains { value in
-            let center = value.pulled(by: pull).center(progress: 1)
+    func contains(_ point: CGPoint) -> Bool { placement(at: point) != nil }
+
+    /// The shown button under `point`, its remove badge included.
+    func placement(at point: CGPoint) -> NotchQuickAccessPlacement? {
+        guard interactive else { return nil }
+        return drawnPlacements.first { value in
+            let center = value.center(progress: 1)
             if hypot(point.x - center.x, point.y - center.y) <= NotchQuickAccessLayout.diameter / 2 {
                 return true
             }
@@ -92,10 +114,15 @@ final class NotchQuickAccessMotion: ObservableObject {
     }
 }
 
+/// One side's buttons. Each side is drawn on its own layer, which the host
+/// moves with the island's edge on Core Animation, frame for frame with the
+/// island however busy the main thread is.
 struct NotchQuickAccessView: View {
     @ObservedObject var service: NotchService
     @ObservedObject var motion: NotchQuickAccessMotion
-    /// Only the glass surface below follows it; it changes every frame of a resize.
+    let side: NotchQuickAccessSide
+    /// The island's backdrop, kept for the host's signature; the buttons
+    /// carry their own glass and follow the island through `motion`.
     let backdrop: NotchBackdropPresentation
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var awake = KeepAwakeManager.shared
@@ -108,45 +135,33 @@ struct NotchQuickAccessView: View {
     @ObservedObject private var cleaning = CleaningModeManager.shared
     @State private var draggedButtonID: UUID?
     @State private var dragTranslation: CGSize = .zero
-    private let glass = LiquidGlassSupport.isSupported
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    /// Increase Contrast keeps the buttons solid beside a lip that barely opens.
-    private var followsGlass: Bool {
-#if compiler(>=6.2)
-        if #available(macOS 26, *) { return glass && !reduceTransparency && contrast != .increased }
-#endif
-        return false
-    }
-
     var body: some View {
-        let placements = motion.placements.map { $0.pulled(by: motion.pull) }
-        let drops = NotchQuickAccessDrops(placements: placements, progress: motion.progress)
-        let buttons = ZStack(alignment: .topLeading) {
+        let placements = motion.layerPlacements(for: side)
+        ZStack(alignment: .topLeading) {
             ForEach(placements) { placement in
-                Group {
+                // One container per button keeps its identity across the
+                // edit mode change: only its look crossfades, while the
+                // emerging transition belongs to buttons added or removed.
+                ZStack {
                     if liveEditing {
                         editingBubble(placement)
+                            .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     } else {
                         bubble(placement.button)
+                            .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     }
                 }
-                .scaleEffect(0.4 + 0.6 * motion.progress)
-                .opacity(Double(motion.progress))
+                .animation(.smooth(duration: 0.24), value: liveEditing)
+                // Each button diffuses out of the island's edge, just
+                // outside it, rather than sliding out from behind it.
+                .modifier(NotchQuickAccessDiffusion(amount: 1 - motion.progress))
                 .position(placement.center(progress: motion.progress))
-                .transition(emergenceTransition(for: placement.side))
+                .transition(emergenceTransition(for: placement))
+                .zIndex(draggedButtonID == placement.id ? 1 : 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(name: "liveQuickAccessStage")
-        Group {
-            if followsGlass {
-                buttons.modifier(NotchQuickAccessGlassSurface(presentation: backdrop, drops: drops))
-            } else {
-                buttons.background { drops }
-            }
-        }
         .environment(\.colorScheme, .dark)
         .environment(\.notchPresentation, true)
         .foregroundStyle(.white)
@@ -162,17 +177,26 @@ struct NotchQuickAccessView: View {
         launcher.isEditing && service.expanded && service.selected == .hub
     }
 
-    /// Mirrors `NotchQuickAccessLayout.center(progress:)` so circles added
-    /// while quick-access is already visible emerge from (and retract into)
-    /// the center island edge on their own side.
-    private func emergenceTransition(for side: NotchQuickAccessSide) -> AnyTransition {
-        let travel = 14 + NotchQuickAccessLayout.gap + NotchQuickAccessLayout.diameter / 2
-        let offset: CGSize = switch side {
+    /// A button added while the others show, as the editing slots are,
+    /// diffuses out of the island's edge on its own side, and one removed is
+    /// drawn back into it. It grows and shrinks about its own centre: about
+    /// its layer's, it slid in from far below.
+    private func emergenceTransition(for placement: NotchQuickAccessPlacement) -> AnyTransition {
+        let travel = NotchQuickAccessLayout.emergenceTravel
+        let offset: CGSize = switch placement.side {
         case .left: CGSize(width: travel, height: 0)
         case .right: CGSize(width: -travel, height: 0)
         case .bottom: CGSize(width: 0, height: -travel)
         }
-        return .offset(offset).combined(with: .scale(scale: 0.4)).combined(with: .opacity)
+        let centre = placement.center(progress: 1)
+        let size = motion.layerSize
+        let anchor = size.width > 0 && size.height > 0
+            ? UnitPoint(x: centre.x / size.width, y: centre.y / size.height) : .center
+        // Its own animation, so a button added or removed with a new island
+        // size still emerges, while its place follows the island without one.
+        return AnyTransition.modifier(active: NotchQuickAccessDiffusion(amount: 1, offset: offset, anchor: anchor),
+                                      identity: NotchQuickAccessDiffusion(amount: 0, offset: offset, anchor: anchor))
+            .animation(.spring(duration: 0.42, bounce: 0.14))
     }
 
     @ViewBuilder
@@ -182,14 +206,9 @@ struct NotchQuickAccessView: View {
         ZStack(alignment: .topTrailing) {
             Button { service.quickAccessEditingPopoverID = button.id } label: {
                 LatticeSymbol(isSlot ? "plus" : (button.action?.symbol ?? "questionmark"))
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 17, weight: isSlot ? .semibold : .medium))
                     .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
-                    .background(Color.black, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(isSlot ? Color.accentColor : Color.white.opacity(0.35),
-                                              style: StrokeStyle(lineWidth: 1.5,
-                                                                 dash: isSlot ? [4, 4] : []))
-                    }
+                    .modifier(NotchQuickAccessButtonSurface(tint: isSlot ? .blue : nil))
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -230,6 +249,12 @@ struct NotchQuickAccessView: View {
                 .offset(x: 7, y: -7)
             }
         }
+        // Lifted while it is carried, and settled with a spring wherever it
+        // lands: in its new place, or back in its own.
+        .scaleEffect(draggedButtonID == button.id ? 1.12 : 1)
+        .shadow(color: .black.opacity(draggedButtonID == button.id ? 0.35 : 0),
+                radius: draggedButtonID == button.id ? 10 : 0, y: draggedButtonID == button.id ? 4 : 0)
+        .animation(.spring(duration: 0.28, bounce: 0.2), value: draggedButtonID == button.id)
         .offset(draggedButtonID == button.id ? dragTranslation : .zero)
         .highPriorityGesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("liveQuickAccessStage"))
@@ -240,9 +265,16 @@ struct NotchQuickAccessView: View {
                     dragTranslation = value.translation
                 }
                 .onEnded { value in
-                    if !isSlot { moveEditingButton(button, to: value.location) }
-                    draggedButtonID = nil
-                    dragTranslation = .zero
+                    withAnimation(.spring(duration: 0.4, bounce: 0.18)) {
+                        if !isSlot {
+                            // From this side's layer to the stage the places are on.
+                            let origin = motion.origins[side] ?? .zero
+                            moveEditingButton(button, to: CGPoint(x: value.location.x + origin.x,
+                                                                  y: value.location.y + origin.y))
+                        }
+                        draggedButtonID = nil
+                        dragTranslation = .zero
+                    }
                 }
         )
         .accessibilityIdentifier(isSlot ? "notch.quickAccess.add.\(button.side.rawValue)" : "notch.quickAccess.edit.\(button.id.uuidString)")
@@ -350,15 +382,7 @@ struct NotchQuickAccessView: View {
                 }
             }
                 .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
-                // In glass the drop beneath carries the island's shade, which
-                // the window server does not count as the window's own pixels:
-                // a faint fill keeps the whole circle from passing clicks to
-                // the app behind, not just the glyph.
-                .background(followsGlass ? Color.black.opacity(0.02) : Color.black, in: Circle())
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(selected || contrast == .increased ? 0.6 : 0.16), lineWidth: 0.75)
-                        .allowsHitTesting(false)
-                }
+                .modifier(NotchQuickAccessButtonSurface(selected: selected))
                 .contentShape(Circle())
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: NotchQuickAccessLayout.diameter / 2))
@@ -370,111 +394,53 @@ struct NotchQuickAccessView: View {
     }
 }
 
-/// Every button's drop, in the coordinates of the whole floating layer.
-private struct NotchQuickAccessDrops: View {
-    let placements: [NotchQuickAccessPlacement]
-    let progress: CGFloat
-
-    var body: some View {
-        ZStack {
-            ForEach(placements) { placement in
-                NotchQuickAccessDrop(progress: progress, index: placement.index, edge: placement.edge,
-                                     top: placement.top, side: placement.side)
-                    .fill(.black)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// On glass each drop takes the island's shade at its own height, so it
-/// leaves the island without a seam and buttons below the island are as
-/// translucent as its lip. The island no longer hides what lies beneath its
-/// edge, so a drop still inside it is cut away.
-private struct NotchQuickAccessGlassSurface: ViewModifier {
-    @ObservedObject var presentation: NotchBackdropPresentation
-    let drops: NotchQuickAccessDrops
+/// Every floating button's surface: the island's dark tinted glass, so it
+/// reads as glass over whatever lies beside the island and its white glyph
+/// keeps its contrast. The add slots wear the same glass tinted blue.
+private struct NotchQuickAccessButtonSurface: ViewModifier {
+    var selected = false
+    var tint: Color? = nil
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let island = presentation.usesGlass ? presentation.contour : Path()
-        content
-            .background {
-                if presentation.usesGlass {
-                    GeometryReader { proxy in
-                        // Past the island the shade keeps the lip's tone,
-                        // measured from the top edge as the island's own.
-                        LinearGradient(stops: NotchSurfaceBackground.shade(openness: presentation.openness, contrast: contrast),
-                                       startPoint: .top,
-                                       endPoint: UnitPoint(x: 0.5, y: (island.isEmpty ? 0 : island.boundingRect.maxY)
-                                                            / max(1, proxy.size.height)))
-                            .mask { drops }
-                    }
-                } else {
-                    drops
-                }
+        let circle = Circle()
+        Group {
+            if reduceTransparency {
+                content.background(tint.map { $0.opacity(0.85) } ?? Color(white: selected ? 0.22 : 0.15), in: circle)
+            } else if let tint {
+                content.modifier(NotchTintedGlass(shape: circle, tint: tint, tintOpacity: 0.55))
+            } else {
+                content.modifier(NotchTintedGlass(shape: circle, emphasis: selected ? 1 : 0))
             }
-            .clipShape(NotchQuickAccessOutside(island: island), style: FillStyle(eoFill: true))
-    }
-}
-
-/// The floating layer except the island, centered between equal gutters.
-private struct NotchQuickAccessOutside: Shape {
-    let island: Path
-
-    func path(in rect: CGRect) -> Path {
-        let safeRect = CGRect(x: rect.minX.isFinite ? rect.minX : 0,
-                              y: rect.minY.isFinite ? rect.minY : 0,
-                              width: max(0, rect.width.isFinite ? rect.width : 0),
-                              height: max(0, rect.height.isFinite ? rect.height : 0))
-        var path = Path(safeRect)
-        let bbox = island.boundingRect
-        guard !island.isEmpty, !bbox.isNull, bbox.origin.x.isFinite else { return path }
-        path.addPath(island, transform: CGAffineTransform(translationX: safeRect.midX - bbox.midX, y: 0))
-        return path
-    }
-}
-
-struct NotchQuickAccessDrop: Shape {
-    var progress: CGFloat
-    let index: Int
-    var edge: CGFloat
-    var top: CGFloat
-    let side: NotchQuickAccessSide
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(progress, AnimatablePair(edge, top)) }
-        set { progress = newValue.first; edge = newValue.second.first; top = newValue.second.second }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let safeRect = CGRect(x: rect.minX.isFinite ? rect.minX : 0,
-                              y: rect.minY.isFinite ? rect.minY : 0,
-                              width: max(0, rect.width.isFinite ? rect.width : 0),
-                              height: max(0, rect.height.isFinite ? rect.height : 0))
-        let zeroPath = Path(CGRect(x: safeRect.minX, y: safeRect.minY, width: 0, height: 0))
-        let phase = min(1.1, max(0, progress))
-        guard phase > 0.001, safeRect.width > 0, safeRect.height > 0 else { return zeroPath }
-        let anchor = side == .bottom ? safeRect.height - edge : side == .left ? edge : safeRect.width - edge
-        let center = NotchQuickAccessLayout.center(index: index, progress: phase, edge: anchor, top: top, side: .left)
-        let radius = NotchQuickAccessLayout.diameter / 2 * (0.4 + 0.6 * phase)
-        var path = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-        // The narrow connection dissolves before the circle finishes moving.
-        // Its other end sits under the notch, so there is no visible seam.
-        let neck = radius * max(0, 1 - phase / 0.84)
-        if neck > 0, center.x + radius < anchor {
-            path.move(to: CGPoint(x: anchor + 2, y: center.y + neck))
-            path.addCurve(to: CGPoint(x: center.x + radius * 0.55, y: center.y + neck * 0.75),
-                          control1: CGPoint(x: anchor - 7, y: center.y + neck),
-                          control2: CGPoint(x: center.x + radius, y: center.y + neck * 0.15))
-            path.addLine(to: CGPoint(x: center.x + radius * 0.55, y: center.y - neck * 0.75))
-            path.addCurve(to: CGPoint(x: anchor + 2, y: center.y - neck),
-                          control1: CGPoint(x: center.x + radius, y: center.y - neck * 0.15),
-                          control2: CGPoint(x: anchor - 7, y: center.y - neck))
-            path.closeSubpath()
         }
-        if side == .bottom { return path.applying(CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: safeRect.height)) }
-        if side == .right { return path.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: safeRect.width, ty: 0)) }
-        return path
+        // Glass drawn behind the window's content is not its own pixels at
+        // the window server: a faint fill keeps a click anywhere in the
+        // circle from passing to the app behind, not just on the glyph.
+        .background(Color.black.opacity(0.02), in: circle)
+        .overlay {
+            if selected || contrast == .increased {
+                circle.strokeBorder(Color.white.opacity(selected ? 0.5 : 0.24), lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// How far a button still is from shown: smaller, blurred and faint, and
+/// for one added or removed on its own, drawn toward the island's edge.
+private struct NotchQuickAccessDiffusion: ViewModifier {
+    let amount: CGFloat
+    var offset: CGSize = .zero
+    var anchor: UnitPoint = .center
+
+    func body(content: Content) -> some View {
+        let amount = min(1, max(0, amount))
+        content
+            .scaleEffect(1 - 0.45 * amount, anchor: anchor)
+            .blur(radius: 7 * amount)
+            .opacity(Double(1 - amount))
+            .offset(x: offset.width * amount, y: offset.height * amount)
     }
 }
 

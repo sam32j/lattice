@@ -4358,7 +4358,7 @@ final class NotchService: ObservableObject {
         if windowHost == nil {
             windowHost = NotchWindowHost(content: AnyView(NotchView(service: self)), geometry: geometry, size: surfaceSize,
                                         background: { AnyView(NotchWindowBackground(presentation: $0)) },
-                                        quickAccess: { AnyView(NotchQuickAccessView(service: self, motion: $0, backdrop: $1)) })
+                                        quickAccess: { AnyView(NotchQuickAccessView(service: self, motion: $0, side: $2, backdrop: $1)) })
             windowHost?.missionControlDidRestore = { [weak self] in self?.missionControlDidRestore() }
             panel?.handleSecondaryClick = { [weak self] event in self?.handleClosedIslandRightClick(event: event) ?? false }
             panel?.takesKeyForInput = { [weak self] in self?.expanded == true }

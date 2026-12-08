@@ -1943,6 +1943,13 @@ struct NotchQuickAccessPlacement: Equatable, Identifiable {
         }
         return NotchQuickAccessPlacement(button: button, index: index, edge: edge + shift, top: top)
     }
+
+    /// This placement on a layer whose origin sits at `origin` on the stage.
+    func relative(to origin: CGPoint) -> NotchQuickAccessPlacement {
+        side == .bottom
+            ? NotchQuickAccessPlacement(button: button, index: index, edge: edge - origin.y, top: top - origin.x)
+            : NotchQuickAccessPlacement(button: button, index: index, edge: edge - origin.x, top: top - origin.y)
+    }
 }
 
 /// All coordinates are in the flipped presentation container, including the
@@ -1952,14 +1959,24 @@ enum NotchQuickAccessLayout {
     static let gap: CGFloat = 12
     static let gutter: CGFloat = 72
     static let rowSpacing: CGFloat = 54
-    static let withdrawalDuration = 0.16
+    static let withdrawalDuration = 0.2
+    /// The share of the island's growth after which its buttons begin to
+    /// emerge; they finish riding its edges as it arrives.
+    static let revealLead = 0.3
     static let hoverMargin: CGFloat = 16
     static let hoverExitDelay = 0.18
+    /// A button's centre beyond the island's edge as it begins to emerge:
+    /// at about half its size and blurred, it starts clear of the edge, never
+    /// under the island, and diffuses the short way out to its place.
+    static let emergenceStart: CGFloat = 22
+    static let emergenceTravel: CGFloat = gap + diameter / 2 - emergenceStart
 
     static func center(index: Int, progress: CGFloat, edge: CGFloat, top: CGFloat,
                        side: NotchQuickAccessSide) -> CGPoint {
         let phase = progress.isFinite ? min(1.1, max(0, progress)) : 0
-        let offset = -14 + phase * (14 + gap + diameter / 2)
+        // From just outside the island's edge, where a button starts to
+        // diffuse, out to its place beside it.
+        let offset = emergenceStart + phase * emergenceTravel
         if side == .bottom { return CGPoint(x: top + CGFloat(index) * rowSpacing, y: edge + offset) }
         return CGPoint(x: edge + (side == .left ? -offset : offset), y: top + CGFloat(index) * rowSpacing)
     }
