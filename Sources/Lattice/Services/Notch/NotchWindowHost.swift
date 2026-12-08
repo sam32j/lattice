@@ -70,7 +70,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 
     init(content: AnyView, geometry: NotchGeometry, size: CGSize,
          background: (NotchBackdropPresentation) -> AnyView = { _ in AnyView(Color.black) },
-         quickAccess: ((NotchQuickAccessMotion, NotchBackdropPresentation) -> AnyView)? = nil) {
+         quickAccess: ((NotchQuickAccessMotion, NotchBackdropPresentation, NotchQuickAccessSide) -> AnyView)? = nil) {
         targetSize = size
         currentGeometry = geometry
         panel = NotchPanel(contentRect: geometry.frame(for: size),
@@ -106,6 +106,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         panel.contentView = quickAccessContainer ?? canvas
         panel.setFrame(pixelAligned(geometry.frame(for: size)), display: false)
         canvas.islandMinX = { [weak self] size in self?.islandMinX(size) }
+        // The floating buttons ride the island's edges frame by frame, from
+        // the same timeline its silhouette is drawn from.
         canvas.stageCentreX = { [weak self] in
             guard let self else { return nil }
             return self.currentGeometry.screen.midX - self.panel.frame.minX - self.canvas.convert(CGPoint.zero, to: nil).x
@@ -196,15 +198,16 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.setPull(size: size, stretch: stretch, blur: blur)
         // The buttons beside the island ride its edges instead of being
         // covered as it stretches toward them.
-        quickAccessContainer?.motion.setPull(CGSize(width: size.width - targetSize.width,
-                                                    height: max(0, size.height - targetSize.height)))
+        // Pushed in as well as pulled out, so a swipe that closes it takes
+        // the bottom row up with its edge.
+        quickAccessContainer?.pull(to: size, placedFor: targetSize)
     }
 
     /// Lets go of a pull that did not open or close the island: it springs
     /// back, then the window gives up the room it held.
     func releasePull() {
         guard canvas.pulledSize != nil || pullReserved else { return }
-        quickAccessContainer?.motion.setPull(.zero, animation: .spring(duration: 0.6, bounce: 0.3))
+        quickAccessContainer?.releasePull(stretched: (canvas.pulledSize?.height ?? 0) > targetSize.height)
         canvas.releasePull { [weak self] in
             guard let self, self.pullReserved, !self.isAnimating, self.canvas.pulledSize == nil,
                   !self.concealedForMissionControl, !self.restoringFromMissionControl else { return }
@@ -464,9 +467,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // The resize that takes over carries the buttons to their new places.
         // When closing (`quickAccess == nil`), let the withdrawing toolbar fade
         // from its pulled position instead of springing back down first.
-        if quickAccess != nil, quickAccessContainer?.motion.pull != .zero {
-            quickAccessContainer?.motion.setPull(.zero, animation: animated ? .spring(duration: 0.45, bounce: 0.2) : nil)
-        }
+        // The motion starts from the island as the fingers left it, so the
+        // layers it carries take the pull over in the same frame.
+        quickAccessContainer?.endPull()
         if canAnimate { canvas.transitionContent(revealing ? .reveal : transitionContent) }
         else if animated && changesFrame && (revealing || transitionContent == .reveal || transitionContent == .page) {
             // Reduce Motion, or a panel that was ordered out, puts the island
@@ -575,6 +578,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.motionStartOffset = startOffset
         defer { canvas.motionStart = nil; canvas.motionStartOffset = 0 }
         canvas.stopMotion()
+        quickAccessContainer?.stopFollowing()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.setContentSize(size)
@@ -593,6 +597,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             return
         }
         configureQuickAccess()
+        // The buttons' new places reach the screen in the same commit as the
+        // motion that carries them there, never a frame apart.
+        quickAccessContainer?.layoutContentNow()
         canvas.layoutSubtreeIfNeeded()
 #if LATTICE_DEVELOPMENT
         let laidOut = CACurrentMediaTime()
@@ -605,10 +612,18 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // Each frame is the island's own silhouette at that size, so its
         // corners and shoulders stay true while the sides swing apart.
         let paths = zip(motion.sizes, offsets).map { canvas.silhouettePath(for: $0, offset: $1) }
-        // The floating controls emerge once the island reaches its size, while it still swings.
+        // Placed for the new size, each side of buttons is carried from where
+        // the island is drawn now along the same frames, on the render server.
+        if let container = quickAccessContainer, !container.quickView.isHidden, quickAccessNotchSize != .zero {
+            container.follow(sizes: motion.sizes, offsets: offsets, placedFor: quickAccessNotchSize,
+                             keyTimes: motion.keyTimes, duration: motion.duration, begin: carried?.begin)
+        }
+        // The floating controls emerge from the island's edges as it grows,
+        // well before it arrives, and ride those edges the rest of the way.
         if quickAccessConfiguration != nil {
             quickAccessContainer?.motion.setVisible(true, animated: canAnimate,
-                                                    delay: NotchMotion.arrivalTime(from: start, to: size))
+                                                    delay: NotchMotion.arrivalTime(from: start, to: size)
+                                                        * NotchQuickAccessLayout.revealLead)
         }
         let animation = CAKeyframeAnimation(keyPath: "path")
         animation.values = paths
@@ -619,9 +634,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             // Timed from the moment it was taken, however long content drawn
             // in the same pass keeps it off the screen.
             animation.beginTime = carried.begin
-            animation.fillMode = .backwards
-        } else if withdrawing {
-            animation.beginTime = CACurrentMediaTime() + NotchQuickAccessLayout.withdrawalDuration
             animation.fillMode = .backwards
         }
         animation.delegate = self
@@ -664,6 +676,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             restoresKeyAfterFrameChange = false
             isAnimating = false
             canvas.stopMotion()
+            quickAccessContainer?.stopFollowing()
             targetSize = .zero
             runSettledActions()
             return
@@ -676,6 +689,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             // the room it reserved; the restore presents the island afresh.
             isAnimating = false
             canvas.stopMotion()
+            quickAccessContainer?.stopFollowing()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             canvas.setContentSize(targetSize)
@@ -690,6 +704,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         guard generation == animationGeneration else { return }
         isAnimating = false
         canvas.stopMotion()
+        quickAccessContainer?.stopFollowing()
         canvas.setUsesGlass(targetUsesGlass)
         // Settled glass is fully open, whatever a cut-short transition planned.
         if targetUsesGlass { canvas.backdropPresentation.openFully() }
@@ -822,8 +837,20 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let islandX = canvas.convert(CGPoint(x: islandMinX(quickAccessNotchSize), y: 0), to: container.quickView).x
         let body = CGRect(x: islandX + shoulder, y: 0,
                           width: quickAccessNotchSize.width - shoulder * 2, height: quickAccessNotchSize.height)
+        // Each side's layer sits on the island's edge for this size, with
+        // room on its stage for every button beside it.
+        // Each layer is the stage's size with that edge across its middle,
+        // so a button carried in edit mode stays drawn over most of the screen.
+        let stage = container.quickView.bounds.size
+        let origins: [NotchQuickAccessSide: CGPoint] = [
+            .left: CGPoint(x: (body.minX - stage.width / 2).rounded(), y: 0),
+            .right: CGPoint(x: (body.maxX - stage.width / 2).rounded(), y: 0),
+            .bottom: CGPoint(x: 0, y: (body.maxY - stage.height / 2).rounded()),
+        ]
+        container.setOrigins(origins)
         container.motion.configure(configuration, body: body,
                                    headerTop: currentGeometry.quickAccessCenterY,
+                                   origins: origins, layerSize: stage,
                                    animated: quickAccessAnimate)
         container.setHoverRects(container.motion.hoverRects.map {
             container.convert($0, from: container.quickView).intersection(container.bounds)
@@ -1255,6 +1282,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         isAnimating = false
         concealedForFrameChange = false
         canvas.stopMotion()
+        quickAccessContainer?.stopFollowing()
         quickAccessContainer?.motion.setVisible(false, animated: false)
         quickAccessContainer?.setHoverRects([])
         panel.orderOut(nil)
@@ -1478,7 +1506,9 @@ final class NotchPanel: NSPanel, NotchWaveHold {
 private final class NotchQuickAccessContainer: NSView {
     let canvas: NotchCanvas
     let motion: NotchQuickAccessMotion
-    let quickView: NSHostingView<AnyView>
+    /// The buttons' stage, one hosting layer per side above it.
+    let quickView: NSView
+    private var sideViews: [NotchQuickAccessSide: NSHostingView<AnyView>] = [:]
     private(set) var hoverRects: [CGRect] = []
     private var hoverTrackingAreas: [NSTrackingArea] = []
     var hoverChanged: ((Bool) -> Void)?
@@ -1491,21 +1521,33 @@ private final class NotchQuickAccessContainer: NSView {
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
 
-    init(canvas: NotchCanvas, content: (NotchQuickAccessMotion, NotchBackdropPresentation) -> AnyView) {
+    init(canvas: NotchCanvas, content: (NotchQuickAccessMotion, NotchBackdropPresentation, NotchQuickAccessSide) -> AnyView) {
         self.canvas = canvas
         let motion = NotchQuickAccessMotion()
         self.motion = motion
-        quickView = NSHostingView(rootView: content(motion, canvas.backdropPresentation))
-        quickView.sizingOptions = []
+        let stage = NotchQuickAccessStage(motion: motion)
+        quickView = stage
         quickView.wantsLayer = true
+        quickView.autoresizesSubviews = true
         quickView.isHidden = true
+        for side in NotchQuickAccessSide.allCases {
+            let view = NSHostingView(rootView: content(motion, canvas.backdropPresentation, side))
+            view.sizingOptions = []
+            view.wantsLayer = true
+            view.autoresizingMask = [.width, .height]
+            stage.addSubview(view)
+            sideViews[side] = view
+        }
+        stage.sideViews = sideViews
         super.init(frame: canvas.frame)
         allowedTouchTypes = [.indirect]
         wantsRestingTouches = true
         wantsLayer = true
         autoresizesSubviews = false
-        addSubview(quickView)
+        // Above the island: the buttons start clear of its edge, and one
+        // carried across it in edit mode stays in sight.
         addSubview(canvas)
+        addSubview(quickView)
     }
 
     @available(*, unavailable)
@@ -1547,6 +1589,141 @@ private final class NotchQuickAccessContainer: NSView {
         CATransaction.commit()
     }
 
+    private static let followKey = "notchFollow"
+
+    /// Carries each side's layer along the island's own frames: the sides
+    /// with its edges and centre, the bottom with its height. The buttons are
+    /// placed for the size it arrives at, so every frame ends on identity.
+    func follow(sizes: [CGSize], offsets: [CGFloat], placedFor placed: CGSize,
+                keyTimes: [Double], duration: CFTimeInterval, begin: CFTimeInterval?) {
+        for (side, view) in sideViews {
+            let values = zip(sizes, offsets).map { size, offset in
+                NSValue(size: shift(for: side, size: size, offset: offset, placed: placed))
+            }
+            let animation = CAKeyframeAnimation(keyPath: "transform.translation")
+            animation.values = values
+            animation.keyTimes = keyTimes.map { NSNumber(value: $0) }
+            animation.calculationMode = .linear
+            animation.duration = duration
+            if let begin {
+                animation.beginTime = begin
+                animation.fillMode = .backwards
+            }
+            view.layer?.add(animation, forKey: Self.followKey)
+        }
+    }
+
+    private static let pullKey = "notchPull"
+    private var pulledTo: CGSize?
+
+    /// Each side's shift beside an island drawn at `size`, `offset` right of
+    /// its centre, from where it sits beside one at `placed`: the sides with
+    /// its straight flank inside the shoulders, the bottom with its height.
+    private func shift(for side: NotchQuickAccessSide, size: CGSize, offset: CGFloat = 0, placed: CGSize) -> CGSize {
+        // Down the stage is up unless the layer tree above it is flipped,
+        // as AppKit flips it for a flipped view anywhere up the hierarchy.
+        let down: CGFloat = quickView.layer?.contentsAreFlipped() == true ? 1 : -1
+        let flank = { (size: CGSize) in size.width / 2 - NotchLayout.shoulder(height: size.height) }
+        let width = flank(size) - flank(placed), height = size.height - placed.height
+        return switch side {
+        case .left: CGSize(width: offset - width, height: 0)
+        case .right: CGSize(width: offset + width, height: 0)
+        case .bottom: CGSize(width: offset, height: height * down)
+        }
+    }
+
+    private func presentedShift(of view: NSView) -> CGSize {
+        let value = (view.layer?.presentation() ?? view.layer)?.value(forKeyPath: "transform.translation") as? NSValue
+        return value?.sizeValue ?? .zero
+    }
+
+    /// Rides the island's edges as the fingers pull it, easing a jump the
+    /// way the island eases its own.
+    func pull(to size: CGSize, placedFor placed: CGSize) {
+        let eases = pulledTo.map { abs($0.height - size.height) > 8 || abs($0.width - size.width) > 8 }
+            ?? (abs(placed.height - size.height) > 8 || abs(placed.width - size.width) > 8)
+        pulledTo = size
+        motion.pull = CGSize(width: size.width - placed.width, height: size.height - placed.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (side, view) in sideViews {
+            guard let layer = view.layer else { continue }
+            let from = presentedShift(of: view)
+            let to = shift(for: side, size: size, placed: placed)
+            layer.removeAnimation(forKey: Self.pullKey)
+            layer.setValue(NSValue(size: to), forKeyPath: "transform.translation")
+            if eases {
+                let ease = CABasicAnimation(keyPath: "transform.translation")
+                ease.fromValue = NSValue(size: from)
+                ease.toValue = NSValue(size: to)
+                ease.duration = 0.12
+                ease.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(ease, forKey: Self.pullKey)
+            }
+        }
+        CATransaction.commit()
+    }
+
+    /// Springs back with the island when a pull lets go without a resize.
+    func releasePull(stretched: Bool) {
+        guard pulledTo != nil else { return }
+        pulledTo = nil
+        motion.pull = .zero
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for view in sideViews.values {
+            guard let layer = view.layer else { continue }
+            let from = presentedShift(of: view)
+            let spring = CASpringAnimation(keyPath: "transform.translation")
+            spring.fromValue = NSValue(size: from)
+            spring.toValue = NSValue(size: .zero)
+            spring.mass = 1
+            spring.stiffness = 260
+            spring.damping = stretched ? 17 : 30
+            spring.duration = min(0.9, spring.settlingDuration)
+            layer.removeAnimation(forKey: Self.pullKey)
+            layer.setValue(NSValue(size: .zero), forKeyPath: "transform.translation")
+            layer.add(spring, forKey: Self.pullKey)
+        }
+        CATransaction.commit()
+    }
+
+    /// A resize takes the pull over from where the island was drawn.
+    func endPull() {
+        pulledTo = nil
+        motion.pull = .zero
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for view in sideViews.values {
+            view.layer?.removeAnimation(forKey: Self.pullKey)
+            view.layer?.setValue(NSValue(size: .zero), forKeyPath: "transform.translation")
+        }
+        CATransaction.commit()
+    }
+
+    /// Places each side's layer at its origin on the stage.
+    func setOrigins(_ origins: [NotchQuickAccessSide: CGPoint]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (side, view) in sideViews {
+            let frame = quickView.bounds.offsetBy(dx: origins[side]?.x ?? 0, dy: origins[side]?.y ?? 0)
+            if view.frame != frame { view.frame = frame }
+        }
+        CATransaction.commit()
+    }
+
+    func layoutContentNow() {
+        guard !quickView.isHidden else { return }
+        for view in sideViews.values {
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+        }
+    }
+
+    func stopFollowing() {
+        sideViews.values.forEach { $0.layer?.removeAnimation(forKey: Self.followKey) }
+    }
+
     func setHoverRects(_ rects: [CGRect]) {
         guard rects != hoverRects else { return }
         hoverTrackingAreas.forEach(removeTrackingArea)
@@ -1572,6 +1749,28 @@ private final class NotchQuickAccessContainer: NSView {
         guard canvas.containsVisiblePoint(canvas.convert(local, from: self))
                 || motion.contains(quickView.convert(local, from: self)) else { return nil }
         return super.hitTest(point)
+    }
+}
+
+/// Routes a click to the layer of the side whose button is under it.
+private final class NotchQuickAccessStage: NSView {
+    let motion: NotchQuickAccessMotion
+    var sideViews: [NotchQuickAccessSide: NSHostingView<AnyView>] = [:]
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+
+    init(motion: NotchQuickAccessMotion) {
+        self.motion = motion
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        guard let side = motion.placement(at: local)?.side, let view = sideViews[side] else { return nil }
+        return view.hitTest(local)
     }
 }
 
@@ -1919,6 +2118,7 @@ private final class NotchCanvas: NSView {
 
     /// Where the island of a size starts in this canvas, from the window host.
     var islandMinX: ((CGSize) -> CGFloat?)?
+    /// Each frame of a running resize, as drawn: its size and centre offset.
     /// The display's centre in this canvas: the stages hang from this fixed
     /// point, so no size of the island or of its window moves them.
     var stageCentreX: (() -> CGFloat?)?
@@ -1968,7 +2168,15 @@ private final class NotchCanvas: NSView {
         silhouetteSize = contentSize
         edge.path = silhouette.path
         silhouette.add(animation, forKey: Self.motionKey)
-        if let from { setBackdropContour(inCanvas(from)) }
+        if let motion {
+            // Drawn ahead now, in the commit that starts the motion, before
+            // whatever the new content keeps the main thread busy with.
+            setBackdropContour(leadingContour(of: motion, at: motion.begin))
+            backdrop.needsLayout = true
+            backdrop.layoutSubtreeIfNeeded()
+        } else if let from {
+            setBackdropContour(inCanvas(from))
+        }
         // Only the material follows the display link; content layout and the
         // native window remain fixed for the duration of the animation.
         backdropDisplayLink?.invalidate()
@@ -2017,9 +2225,33 @@ private final class NotchCanvas: NSView {
     /// glass showed without the dark gradient meant to cover it.
     fileprivate func advanceBackdrop(to target: CFTimeInterval) {
         backdropTicks += 1
-        guard let timeline = motionTimeline else { synchronizeBackdrop(); return }
-        let time = max(target, timeline.begin)
-        setBackdropContour(inCanvas(silhouettePath(for: timeline.size(at: time), offset: timeline.offset(at: time))))
+        guard var timeline = motionTimeline else { synchronizeBackdrop(); return }
+        // Timed from the moment the motion reached the screen, which Core
+        // Animation stamps on it once committed. Timed from when it was made,
+        // everything that follows it ran ahead of the drawn island by the
+        // commit, as far as tens of points early in a quick move.
+        if let began = silhouette.animation(forKey: Self.motionKey)?.beginTime, began > timeline.begin {
+            timeline = timeline.rebased(to: began)
+            motionTimeline = timeline
+        }
+        setBackdropContour(leadingContour(of: timeline, at: max(target, timeline.begin)))
+    }
+
+    /// How far ahead the material is drawn: past any stall of the main thread
+    /// a resize usually meets, such as the new page it brings laying out.
+    private static let backdropLead: CFTimeInterval = 0.12
+
+    /// The material for the island at `time`, as large as it will grow over
+    /// the lead. Drawn on the main thread, it trailed the mask whenever that
+    /// thread was busy, and the island's edge lagged its own motion and the
+    /// buttons riding it; ahead of the mask, the mask alone shapes the edge.
+    private func leadingContour(of timeline: NotchMotionTimeline, at time: CFTimeInterval) -> CGPath {
+        var size = timeline.size(at: time)
+        for step in 1...8 {
+            let ahead = timeline.size(at: time + Self.backdropLead * Double(step) / 8)
+            size = CGSize(width: max(size.width, ahead.width), height: max(size.height, ahead.height))
+        }
+        return inCanvas(silhouettePath(for: size, offset: timeline.offset(at: time)))
     }
 
     /// The size shown while a resize is being prepared, before its motion.
