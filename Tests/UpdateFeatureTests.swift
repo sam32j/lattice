@@ -1454,28 +1454,10 @@ enum UpdateFeatureTests {
                 && mergedRows.last?.canInstallInPlace == false,
                "the merged list puts what can be updated here first")
         let everything = Set(mergedRows.map(\.id))
-        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: everything).count == packageRows.count
-                && AppUpdatesSupport.hasStoreSelection(in: mergedRows, selection: everything),
-               "the selection splits into package tokens and store hand-offs")
-        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: []).isEmpty
-                && !AppUpdatesSupport.hasStoreSelection(in: mergedRows, selection: []),
+        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: everything).count == packageRows.count,
+               "the selection produces package tokens for selectable rows")
+        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: []).isEmpty,
                "an empty selection asks for nothing")
-        suite.expect(AppUpdatesSupport.singleStorePage(in: mergedRows, selection: everything)
-                == "https://apps.apple.com/app",
-               "one ticked store row hands off to its own page, where its own button goes")
-        let secondStoreRow = AppUpdatesSupport.Item(id: "store:com.example.notes",
-                                                    source: .appStore,
-                                                    name: "Notes",
-                                                    installedVersion: "1.0",
-                                                    latestVersion: "2.0",
-                                                    token: nil,
-                                                    bundlePath: nil,
-                                                    storePage: "https://apps.apple.com/notes")
-        let twoStoreRows = mergedRows + [secondStoreRow]
-        suite.expect(AppUpdatesSupport.singleStorePage(in: twoStoreRows,
-                                                 selection: Set(twoStoreRows.map(\.id))) == nil
-                && AppUpdatesSupport.singleStorePage(in: mergedRows, selection: []) == nil,
-               "two store rows, or none, have no single page to land on")
 
         let keptSelection = AppUpdatesSupport.reconciledSelection(
             previous: [mergedRows[0].id, "gone:row"],

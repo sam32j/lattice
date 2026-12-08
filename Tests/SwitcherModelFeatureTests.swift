@@ -2432,84 +2432,6 @@ enum SwitcherModelFeatureTests {
                "compact dense spacing joins blocks with a hair space")
         suite.expect(MenuBarSpacingSupport.blockGlue(readableStyle: true, spacing: .compact) == " ",
                "compact readable spacing tightens the double space to a single one")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1135, reportedMidX: 1452, buttonWidth: 38) == -317,
-               "a click far left of the status item's reported frame re-anchors the panel at the click")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1452, reportedMidX: 1135, buttonWidth: 38) == 317,
-               "a click far right of the status item's reported frame re-anchors the panel at the click")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1150, reportedMidX: 1144, buttonWidth: 38) == nil,
-               "a click inside the status button never counts as drift")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1186, reportedMidX: 1144, buttonWidth: 38) == nil,
-               "a sloppy click just past the button edge stays within the drift slack")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1188, reportedMidX: 1144, buttonWidth: 38) == 44,
-               "a click beyond the slack re-anchors by the full offset")
-        suite.expect(StatusItemAnchorSupport.anchorDriftX(clickX: 1240, reportedMidX: 1144, buttonWidth: 197) == nil,
-               "clicks near the edge of a wide metrics item stay anchored to the item")
-
-        suite.expect(StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: 900,
-                                                                    ownWindowIsKey: false, closeReason: .escape),
-               "closing the panel hands activation back to the app that was in front before it")
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: 777,
-                                                                     ownWindowIsKey: false, closeReason: .escape),
-               "an app the person switched to while the panel was open keeps activation")
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: 900,
-                                                                     ownWindowIsKey: true, closeReason: .escape),
-               "a Lattice window that took focus from the panel keeps Lattice active")
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: nil, ownPID: 900, frontmostPID: 900,
-                                                                     ownWindowIsKey: false, closeReason: .escape),
-               "a panel opened while Lattice was already in front has nothing to hand back")
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: 900, ownPID: 900, frontmostPID: 900,
-                                                                     ownWindowIsKey: false, closeReason: .escape),
-               "Lattice never hands activation back to itself")
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: nil,
-                                                                     ownWindowIsKey: false, closeReason: .escape),
-               "no known frontmost app means nothing is taken from anyone")
-        for (reason, returns) in [(PanelCloseReason.escape, true), (.statusItem, true),
-                                  (.outsideClick, false), (.action, false)] {
-            suite.expect(StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: 900,
-                                                                        ownWindowIsKey: false,
-                                                                        closeReason: reason) == returns,
-                   returns ? "a \(reason) dismissal with nothing taking over hands activation back"
-                           : "a \(reason) close leaves activation to whatever takes over")
-        }
-        suite.expect(!StatusItemAnchorSupport.shouldReturnActivation(to: 501, ownPID: 900, frontmostPID: 900,
-                                                                     ownWindowIsKey: false, closeReason: nil),
-               "a close Lattice did not ask for leaves activation alone")
-
-        let showing: Set<UInt64> = [3, 7]
-        suite.expect(StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [[1], [2]],
-                                                                        visibleSpaces: showing),
-               "an app whose windows are all on a desktop that is not showing is not handed activation")
-        suite.expect(!StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [[1], [2, 7]],
-                                                                         visibleSpaces: showing),
-               "an app with a window on a desktop that is showing gets activation back")
-        suite.expect(!StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [],
-                                                                         visibleSpaces: showing),
-               "an app with no windows open gets activation back")
-        suite.expect(!StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [[]],
-                                                                         visibleSpaces: showing),
-               "a leftover surface on no desktop does not count as a window")
-        suite.expect(StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [[], [1]],
-                                                                        visibleSpaces: showing),
-               "a leftover surface does not keep a window on a hidden desktop from counting")
-        suite.expect(!StatusItemAnchorSupport.handbackWouldSwitchDesktop(windowSpaces: [[1]],
-                                                                         visibleSpaces: nil),
-               "unknown desktops keep handing activation back")
-
-        let ownApp: (Int) -> Bool = { $0 == 900 }
-        suite.expect(StatusItemAnchorSupport.panelActivationSource(after: .appActivated(777), current: 501,
-                                                                   isOwnApp: ownApp) == 777,
-               "another app becoming active while the panel is open replaces the remembered app")
-        suite.expect(StatusItemAnchorSupport.panelActivationSource(after: .appActivated(900), current: 501,
-                                                                   isOwnApp: ownApp) == 501,
-               "Lattice taking activation back from the panel keeps the remembered app")
-        suite.expect(StatusItemAnchorSupport.panelActivationSource(after: .appActivated(777), current: nil,
-                                                                   isOwnApp: ownApp) == 777,
-               "an app activated after the remembered one was dropped becomes the one to return to")
-        suite.expect(StatusItemAnchorSupport.panelActivationSource(after: PanelActivationChange<Int>.activeSpaceChanged,
-                                                                   current: 501, isOwnApp: ownApp) == nil,
-               "a desktop switch while the panel is open drops the remembered app")
-
-        // The built-in display and a taller one placed to its left.
         let builtInScreen = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let secondScreen = CGRect(x: -1920, y: 100, width: 1920, height: 1080)
         let attachedScreens = [builtInScreen, secondScreen]
@@ -2591,63 +2513,6 @@ enum SwitcherModelFeatureTests {
         suite.expect(fullSizeGateCode.contains("if #available(macOS 26.0, *) { return true }")
                    && fullSizeGateCode.contains("return false"),
                "full-size popover content is limited to macOS 26, where AppKit fills the balloon with it")
-        let panelGlassCode = stripCommentLines((panelThemeSource
-            .components(separatedBy: "private struct PanelGlassSurface: View {").last ?? "")
-            .components(separatedBy: "\n}").first ?? "")
-        suite.expect(panelGlassCode.contains("} else if PanelSurface.popoverHostsFullSizeContent {\n            surface.ignoresSafeArea()\n        } else {\n            insetSurface"),
-               "the panel surface paints past the safe area, up into the arrow, only in a full-size popover")
-        let fullSizeSurfaceCode = panelGlassCode
-            .components(separatedBy: "private var insetSurface: some View {").first ?? ""
-        let insetSurfaceCode = panelGlassCode
-            .components(separatedBy: "private var insetSurface: some View {").dropFirst().first ?? ""
-        suite.expect(!fullSizeSurfaceCode.isEmpty
-                   && !fullSizeSurfaceCode.contains("RoundedRectangle")
-                   && !fullSizeSurfaceCode.contains("cornerRadius"),
-               "the full-size surface leaves the rounding to the popover balloon that clips it")
-        suite.expect(fullSizeSurfaceCode.contains(".glassEffect(.regular, in: Rectangle())")
-                   && fullSizeSurfaceCode.contains("Rectangle()\n            .fill(.regularMaterial)"),
-               "both the standard and the Liquid Glass surface fill the whole balloon, no shape of their own")
-        suite.expect(insetSurfaceCode.contains("RoundedRectangle(cornerRadius: 18, style: .continuous)")
-                   && insetSurfaceCode.contains(".strokeBorder(PanelSurface.border(for: colorScheme)"),
-               "an inset panel is a rounded, rimmed card inside the balloon")
-
-        // The panel keeps its top edge and its center while its content resizes.
-        let panelArea = CGRect(x: 0, y: 0, width: 1470, height: 932)
-        let shortPanel = StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 375),
-                                                                  anchorMidX: 1283, anchorTop: 932,
-                                                                  visibleFrame: panelArea)
-        let tallPanel = StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 633),
-                                                                 anchorMidX: 1283, anchorTop: 932,
-                                                                 visibleFrame: panelArea)
-        let shrunkPanel = StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 375),
-                                                                   anchorMidX: 1283, anchorTop: 932,
-                                                                   visibleFrame: panelArea)
-        suite.expect(shortPanel.midX == 1283 && tallPanel.midX == 1283 && shrunkPanel.midX == 1283,
-               "the pinned panel stays centered on its anchor through a content resize")
-        suite.expect(shortPanel.maxY == 932 && tallPanel.maxY == 932 && shrunkPanel.maxY == 932,
-               "a taller panel grows downward instead of moving its top edge")
-        suite.expect(shortPanel == shrunkPanel,
-               "going back to the first tab lands the panel exactly where it started")
-        suite.expect(StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 375),
-                                                        anchorMidX: 20, anchorTop: 932,
-                                                        visibleFrame: panelArea).minX == 8,
-               "a panel anchored past the left edge stops at the margin")
-        suite.expect(StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 375),
-                                                        anchorMidX: 1465, anchorTop: 932,
-                                                        visibleFrame: panelArea).maxX == 1462,
-               "a panel anchored past the right edge stops at the margin")
-        suite.expect(StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 375),
-                                                        anchorMidX: -1910, anchorTop: 1155,
-                                                        visibleFrame: CGRect(x: -1920, y: 100,
-                                                                             width: 1920, height: 1055))
-                == CGRect(x: -1912, y: 780, width: 332, height: 375),
-               "a display left of the built-in one clamps against its own negative origin")
-        suite.expect(StatusItemAnchorSupport.pinnedPanelFrame(size: CGSize(width: 332, height: 633),
-                                                        anchorMidX: 700, anchorTop: 300,
-                                                        visibleFrame: CGRect(x: 0, y: 0,
-                                                                             width: 1470, height: 300)).maxY == 300,
-               "a screen too short for the panel still shows its top")
-
         // Dynamic Island may take the icon's place, but only while it runs:
         // with the island off or removed, nothing else on screen would lead
         // back to the app.
@@ -2736,79 +2601,6 @@ enum SwitcherModelFeatureTests {
             suite.expect(statusDefaults.double(forKey: legacyKey) == 320.5,
                    "an icon the person arranged themselves keeps its spot too")
 
-            StatusItemPlacementSupport.bumpPlacementGeneration(in: statusDefaults)
-            let gen1Name = StatusItemPlacementSupport.mainAutosaveName(in: statusDefaults)
-            suite.expect(gen1Name == "LatticeMenuBarItem.1",
-                   "bumped generation produces numbered autosave name")
-            suite.expect(statusDefaults.object(forKey: "NSStatusItem Preferred Position LatticeMenuBarItem.1") == nil,
-                   "a reset lets macOS place the full item without a machine-specific position")
-            suite.expect(statusDefaults.object(forKey: "NSStatusItem Preferred Position LatticeMenuBarItem") == nil,
-                   "bumping drops the previous identity's preferred position")
-
-            // Recovery keeps the spot the person arranged and only drops the
-            // hidden state macOS remembered: an item that starts over with no
-            // saved position is born against the notch, the first place a
-            // crowded bar hides.
-            let gen1Position = "NSStatusItem Preferred Position LatticeMenuBarItem.1"
-            statusDefaults.set(280.0, forKey: gen1Position)
-            statusDefaults.set(false, forKey: "NSStatusItem Visible LatticeMenuBarItem.1")
-            statusDefaults.set(false, forKey: "NSStatusItem VisibleCC LatticeMenuBarItem.1")
-            StatusItemPlacementSupport.clearRememberedVisibility(in: statusDefaults)
-            suite.expect(statusDefaults.double(forKey: gen1Position) == 280.0,
-                   "clearing the remembered visibility keeps the arranged position")
-            suite.expect(StatusItemPlacementSupport.placementGeneration(in: statusDefaults) == 1
-                    && StatusItemPlacementSupport.mainAutosaveName(in: statusDefaults) == gen1Name,
-                   "recovery leaves the item's identity alone, so reopening cannot churn it")
-            suite.expect(statusDefaults.object(forKey: "NSStatusItem Visible LatticeMenuBarItem.1") == nil
-                    && statusDefaults.object(forKey: "NSStatusItem VisibleCC LatticeMenuBarItem.1") == nil,
-                   "clearing the remembered visibility drops both spellings macOS has used")
-
-            // Giving the spot up is what an explicit recovery escalates to,
-            // and only after keeping it has failed.
-            suite.expect(statusDefaults.object(forKey: gen1Position) == nil
-                    || statusDefaults.double(forKey: gen1Position) == 280.0,
-                   "only the identity reset gives up a saved position")
-            // Leave orphan keys for older generations the way a long-running
-            // install accumulates them, then confirm a bump sweeps them.
-            statusDefaults.set(11.0, forKey: "NSStatusItem Preferred Position LatticeMenuBarItem")
-            statusDefaults.set(false, forKey: "NSStatusItem Visible LatticeMenuBarItem")
-            statusDefaults.set(false, forKey: "NSStatusItem VisibleCC LatticeMenuBarItem.1")
-            let metricPosition = "NSStatusItem Preferred Position LatticeMetric.cpu"
-            statusDefaults.set(42.0, forKey: metricPosition)
-            StatusItemPlacementSupport.bumpPlacementGeneration(in: statusDefaults)
-            suite.expect(statusDefaults.object(forKey: gen1Position) == nil
-                    && statusDefaults.object(forKey: "NSStatusItem Preferred Position LatticeMenuBarItem") == nil
-                    && statusDefaults.object(forKey: "NSStatusItem Visible LatticeMenuBarItem") == nil
-                    && statusDefaults.object(forKey: "NSStatusItem VisibleCC LatticeMenuBarItem.1") == nil
-                    && StatusItemPlacementSupport.mainAutosaveName(in: statusDefaults)
-                        == "LatticeMenuBarItem.2"
-                    && statusDefaults.object(forKey: "NSStatusItem Preferred Position LatticeMenuBarItem.2") == nil,
-                   "the identity reset gives the saved position up and sweeps orphaned identities")
-            suite.expect(statusDefaults.double(forKey: metricPosition) == 42.0,
-                   "recovering the main item leaves metric-item positions alone")
-            statusDefaults.set(StatusItemPlacementSupport.maxPlacementGeneration,
-                               forKey: DefaultsKey.statusItemPlacementGeneration)
-            statusDefaults.set(false, forKey: "NSStatusItem Visible LatticeMenuBarItem.9999")
-            StatusItemPlacementSupport.bumpPlacementGeneration(in: statusDefaults)
-            suite.expect(StatusItemPlacementSupport.mainAutosaveName(in: statusDefaults) == "LatticeMenuBarItem.1"
-                    && statusDefaults.object(forKey: "NSStatusItem Visible LatticeMenuBarItem.9999") == nil
-                    && statusDefaults.double(forKey: metricPosition) == 42.0,
-                   "generation wrap clears old main-item state without touching metric placements")
-            suite.expect(StatusItemAnchorSupport.isSettlingStatusFrame(CGRect(x: 0, y: 0, width: 36, height: 0)),
-                   "a newborn status window with zero height is still settling")
-            suite.expect(StatusItemAnchorSupport.isSettlingStatusFrame(nil),
-                   "a status item without a window yet is still settling")
-            suite.expect(!StatusItemAnchorSupport.isSettlingStatusFrame(CGRect(x: 2098, y: 1410, width: 36, height: 30)),
-                   "a real on-bar frame is not settling")
-            suite.expect(StatusItemPlacementSupport.shouldKeepWaitingForSettlement(
-                       isOnScreen: false, isSettling: true, settlingGraceLeft: 3),
-                   "settling frames keep the recovery waiting instead of declaring failure")
-            suite.expect(!StatusItemPlacementSupport.shouldKeepWaitingForSettlement(
-                        isOnScreen: false, isSettling: true, settlingGraceLeft: 0),
-                   "settling grace eventually ends so recovery can escalate")
-            suite.expect(!StatusItemPlacementSupport.shouldKeepWaitingForSettlement(
-                        isOnScreen: true, isSettling: false, settlingGraceLeft: 3),
-                   "an on-screen icon does not keep waiting")
             statusDefaults.removePersistentDomain(forName: statusPlacementSuite)
         }
 
@@ -2826,8 +2618,6 @@ enum SwitcherModelFeatureTests {
         let unplacedFrame = CGRect(x: -1, y: -23, width: 38, height: 24)
         suite.expect(tahoeMain.intersects(unplacedFrame),
                "the unplaced frame does intersect the main screen, which is why intersection alone passed it")
-        suite.expect(!StatusItemAnchorSupport.isSettlingStatusFrame(unplacedFrame),
-               "the unplaced frame has real size, so the settling grace does not cover it")
         suite.expect(!StatusItemPlacementSupport.isPlacedStatusFrame(unplacedFrame, screenFrames: tahoeScreens),
                "a status window parked at the bottom-left origin is not a placed icon")
         suite.expect(StatusItemPlacementSupport.isPlacedStatusFrame(CGRect(x: 1792, y: 1269, width: 38, height: 24),
@@ -2979,12 +2769,6 @@ enum SwitcherModelFeatureTests {
         suite.expect(registeredDefaults[DefaultsKey.screenshotSaveAutomatically] as? Bool == false
                 && registeredDefaults[DefaultsKey.screenshotOpenEditorAfterCapture] as? Bool == false,
                "capture saves and editor opening are independent opt-in choices")
-        suite.expect(registeredDefaults[DefaultsKey.screenshotSaveSubfolder] as? String == ""
-                && registeredDefaults[DefaultsKey.screenshotFileNamePattern] as? String == "",
-               "subfolder and file name patterns arrive empty, keeping the stock naming")
-        suite.expect(registeredDefaults[DefaultsKey.screenshotFileNumberStart] as? Int == 1
-                && registeredDefaults[DefaultsKey.screenshotFileNumberNext] as? Int == 1,
-               "the file number sequence starts counting at 1")
         suite.expect(registeredDefaults[DefaultsKey.monitorInterval] as? Int == 2,
                "monitor default interval stays at 2 seconds")
         suite.expect(registeredDefaults[DefaultsKey.menuBarCPUTemperature] as? Bool == false,

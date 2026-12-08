@@ -196,25 +196,6 @@ enum MetricFormat {
             : String(format: "%.0f %@", locale: Self.locale, value, units[index])
     }
 
-    static func diskBytesPrecise(_ bytes: UInt64) -> String {
-        let units = ["B", "KB", "MB", "GB", "TB", "PB"]
-        var value = max(0, Double(bytes))
-        var index = 0
-        while value >= 1000, index < units.count - 1 {
-            value /= 1000
-            index += 1
-        }
-        let unit = units[index]
-        if unit == "B" {
-            return String(format: "%.0f B", locale: Self.locale, value)
-        }
-        if unit == "TB" || unit == "PB" {
-            return String(format: "%.2f %@", locale: Self.locale, value, unit)
-        }
-        return value < 10 ? String(format: "%.1f %@", locale: Self.locale, value, unit)
-            : String(format: "%.0f %@", locale: Self.locale, value, unit)
-    }
-
     /// A throughput, e.g. "1.2 MB/s". Used in the panel.
     static func bytesPerSec(_ bytesPerSecond: Double) -> String {
         let (value, unit) = scale(bytesPerSecond)

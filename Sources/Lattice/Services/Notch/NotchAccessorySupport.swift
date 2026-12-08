@@ -93,52 +93,6 @@ enum NotchAccessorySupport {
         return ["airpods-pro", "airpods-max", "airpods", "beats"].contains(assetName)
     }
 
-    /// Maps an accessory to a macOS CoreTypes UTType identifier whose
-    /// `NSWorkspace.shared.icon(for:)` returns a fallback icon.
-    static func productTypeIdentifier(name: String, majorClass: UInt32 = 0, minorClass: UInt32 = 0) -> String? {
-        let lower = name.lowercased()
-        if lower.contains("airpods max") { return "com.apple.airpods-max" }
-        if lower.contains("airpods pro") {
-            if lower.contains("3") { return "com.apple.airpods-pro-2025" }
-            if lower.contains("2") { return "com.apple.airpods-pro-gen2" }
-            return "com.apple.airpods-pro"
-        }
-        if lower.contains("airpods") {
-            if lower.contains("4") { return "com.apple.airpods-gen4" }
-            if lower.contains("3") { return "com.apple.airpods-gen3" }
-            if lower.contains("2") { return "com.apple.airpods-gen2" }
-            return "com.apple.airpods"
-        }
-        if lower.contains("powerbeats pro") { return "com.apple.power-beats-pro" }
-        if lower.contains("powerbeats") { return "com.apple.power-beats-4" }
-        if lower.contains("beats studio pro") { return "com.apple.beats-studio-pro" }
-        if lower.contains("beats studio buds+") || lower.contains("beats studio buds plus") {
-            return "com.apple.beats-studio-buds-plus"
-        }
-        if lower.contains("beats studio buds") { return "com.apple.beats-studio-buds" }
-        if lower.contains("beats solo buds") { return "com.apple.beats-solo-buds" }
-        if lower.contains("beats solo") { return "com.apple.beats-solo-4" }
-        if lower.contains("beats fit pro") { return "com.apple.beats-fit-pro" }
-        if lower.contains("beats flex") { return "com.apple.beats-flex" }
-        if lower.contains("beats pill") { return "com.apple.beats-pill" }
-        if lower.contains("beatsx") || lower.contains("beats x") { return "com.apple.beats-x" }
-        if lower.contains("beats") { return "com.apple.beats-headphones" }
-        if lower.contains("magic mouse") { return "com.apple.magic-mouse" }
-        if lower.contains("magic trackpad") || lower.contains("trackpad") {
-            return "com.apple.graphic-icon.trackpad-and-mouse"
-        }
-        if lower.contains("mouse") { return "com.apple.magic-mouse" }
-        if majorClass == 0x04 && [0x01, 0x02, 0x06].contains(minorClass) {
-            return "com.apple.accessory.headphones"
-        }
-        if majorClass == 0x05 && (minorClass & 0x20) != 0 {
-            return (minorClass & 0x0F) == 0x05
-                ? "com.apple.graphic-icon.trackpad-and-mouse"
-                : "com.apple.magic-mouse"
-        }
-        return nil
-    }
-
     /// A name says what an accessory is only until someone renames it. The
     /// Bluetooth class of device it announces still does, from a speaker or
     /// a car down to the trackpad that sets a pointer's digitizer bits.

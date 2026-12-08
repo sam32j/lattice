@@ -223,11 +223,6 @@ enum NotchAgentSupport {
         return value.isFinite && value > 0 ? value : nil
     }
 
-    /// Whether the public price list may be downloaded once a day.
-    static func updatesPrices(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: DefaultsKey.notchAgentsPriceUpdates) as? Bool ?? true
-    }
-
     /// Whether anything shows or alerts on the plan limits: their alerts, the
     /// live reading when it shows a limit, the resting island's allowance or,
     /// while the AI page shows, its Limits card. Nothing asks for them otherwise.
@@ -275,28 +270,6 @@ enum NotchAgentSupport {
                   let window = focusedLimit(snapshot.limits[provider], focus: focus, now: now) else { return elapsed() }
             return AgentFormat.percent(display == .used ? window.usedFraction : window.remainingFraction)
         }
-    }
-
-    /// Settings must illustrate the selected reading even before any agent
-    /// has reported an allowance. Example data stays in this preview copy.
-    static func stripSampleSnapshot(_ snapshot: AgentUsageSnapshot, provider: AgentProvider,
-                                    focus: NotchAgentLimitFocus, now: Date) -> AgentUsageSnapshot {
-        var sample = snapshot
-        if sample.live.isEmpty {
-            sample.live = [AgentLiveSession(id: "example", provider: provider, started: now.addingTimeInterval(-754),
-                                            lastActivity: now, model: "", project: "",
-                                            tokens: AgentTokens(input: 1_180_000, output: 20_000), cost: 4.56)]
-        }
-        let working = AgentProvider.allCases.first { provider in sample.live.contains { $0.provider == provider } } ?? provider
-        if working != .cursor, focusedLimit(sample.limits[working], focus: focus, now: now) == nil {
-            sample.limits[working] = AgentLimits(provider: working, windows: [
-                AgentLimitWindow(id: "example-session", kind: .session, minutes: 300, scope: nil,
-                                 usedPercent: 32, resetsAt: now.addingTimeInterval(3600)),
-                AgentLimitWindow(id: "example-week", kind: .weekly, minutes: 10_080, scope: nil,
-                                 usedPercent: 57, resetsAt: now.addingTimeInterval(86_400))
-            ], observedAt: now, source: .sessionLog)
-        }
-        return sample
     }
 
     /// A limit's share on the island's card. It names which share it is:

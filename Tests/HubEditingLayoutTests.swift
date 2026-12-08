@@ -99,13 +99,17 @@ enum HubEditingLayoutTests {
         suite.expect(HubStripLayout.previewIndex(for: 8, draggingFrom: 3, targetIndex: 7) == 8, "item 8 untouched")
 
         // 6. Closest index search: Euclidean nearest slot center across rows and pages
-        let center0 = HubStripLayout.slotCenter(for: 0, totalRows: 2)
+        func slotCenter(_ index: Int) -> CGPoint {
+            let origin = HubStripLayout.slotOrigin(for: index, totalRows: 2)
+            return CGPoint(x: origin.x + HubStripLayout.itemWidth / 2, y: origin.y + HubStripLayout.itemHeight / 2)
+        }
+        let center0 = slotCenter(0)
         suite.expect(HubToolLayout.island(count: 20).closestIndex(to: center0) == 0, "center of slot 0 maps to index 0")
-        let center5 = HubStripLayout.slotCenter(for: 5, totalRows: 2)
+        let center5 = slotCenter(5)
         suite.expect(HubToolLayout.island(count: 20).closestIndex(to: center5) == 5, "center of slot 5 maps to index 5 (row 2 col 0)")
-        let center10 = HubStripLayout.slotCenter(for: 10, totalRows: 2)
+        let center10 = slotCenter(10)
         suite.expect(HubToolLayout.island(count: 20).closestIndex(to: center10) == 10, "center of slot 10 maps to index 10 (page 1 row 0)")
-        let center19 = HubStripLayout.slotCenter(for: 19, totalRows: 2)
+        let center19 = slotCenter(19)
         suite.expect(HubToolLayout.island(count: 20).closestIndex(to: center19) == 19, "center of slot 19 maps to index 19 (page 1 row 1 col 4)")
         suite.expect(HubToolLayout.island(count: 20).closestIndex(to: CGPoint(x: -10000, y: 0)) == 0,
                      "dragging past the first edge safely targets the first slot")

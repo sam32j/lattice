@@ -2575,33 +2575,6 @@ enum NotchAgentTests {
         suite.expect(NotchAgentReadout.elapsed.advancesWithClock && NotchAgentReadout.limit.advancesWithClock
                         && !NotchAgentReadout.tokens.advancesWithClock && !NotchAgentReadout.cost.advancesWithClock,
                      "only elapsed and expiring-limit readouts require clock-driven updates")
-        for provider in AgentProvider.allCases {
-            for focus in NotchAgentLimitFocus.allCases {
-                let empty = AgentUsageSnapshot()
-                let sample = NotchAgentSupport.stripSampleSnapshot(empty, provider: provider, focus: focus, now: now)
-                if provider == .cursor {
-                    suite.expect(sample.limits.isEmpty
-                                    && NotchAgentSupport.stripReading(sample, readout: .limit, display: .remaining, now: now) == "12:34"
-                                    && NotchAgentSupport.stripReading(sample, readout: .cost, display: .remaining, now: now) == "—"
-                                    && NotchAgentSupport.stripReading(sample, readout: .tokens, display: .remaining, now: now) == "—",
-                                 "the Cursor preview shows elapsed time and leaves unavailable usage readings empty")
-                    continue
-                }
-                let used = focus == .session ? 0.32 : 0.57
-                suite.expect(NotchAgentSupport.stripReading(sample, readout: .limit, display: .used, focus: focus, now: now)
-                                == AgentFormat.percent(used),
-                             "\(provider.rawValue) settings preview illustrates the selected \(focus.rawValue) limit without account data")
-                suite.expect(NotchAgentSupport.stripReading(sample, readout: .limit, display: .remaining, focus: focus, now: now)
-                                == AgentFormat.percent(1 - used),
-                             "settings limit preview respects remaining versus used")
-                suite.expect(empty.live.isEmpty && empty.limits.isEmpty,
-                             "preview examples never populate the real usage snapshot")
-                suite.expect(NotchAgentSupport.stripReading(sample, readout: .elapsed, display: .remaining, now: now) == "12:34"
-                                && NotchAgentSupport.stripReading(sample, readout: .cost, display: .remaining, now: now) == AgentFormat.cost(4.56)
-                                && NotchAgentSupport.stripReading(sample, readout: .tokens, display: .remaining, now: now) == AgentFormat.tokens(20_000),
-                             "settings preview still illustrates time, cost and written tokens")
-            }
-        }
         let short = snapshot([session(.claude, startedAgo: 754)])
         var mixed = short
         mixed.live.append(AgentLiveSession(id: "cursor", provider: .cursor, started: now, lastActivity: now,
@@ -2644,8 +2617,6 @@ enum NotchAgentTests {
                         && NotchAgentSupport.limitShare(window, display: .used, text: .enUS)
                             == "\(AgentFormat.percent(0.79)) used",
                      "a limit on the card says whether its share is remaining or used")
-        suite.expect(NotchAgentSupport.stripSampleSnapshot(limited, provider: .codex, focus: .weekly, now: now) == limited,
-                     "settings preview preserves an active provider's real allowance")
         let both = AgentLimits(provider: .claude, windows: [
             AgentLimitWindow(id: "s", kind: .session, minutes: 300, scope: nil, usedPercent: 22,
                              resetsAt: now.addingTimeInterval(3_600)),
@@ -3315,9 +3286,6 @@ enum NotchAgentTests {
                         && Defaults.registeredDefaults[DefaultsKey.notchAgentsEnabled] as? Bool == false
                         && Defaults.registeredDefaults[DefaultsKey.notchAgentsPriceUpdates] as? Bool == true,
                      "AI preferences travel in backups, with Agents opt-in and prices kept current when enabled")
-        suite.expect(NotchAgentSupport.updatesPrices(in: defaults), "prices stay current unless turned off")
-        defaults.set(false, forKey: DefaultsKey.notchAgentsPriceUpdates)
-        suite.expect(!NotchAgentSupport.updatesPrices(in: defaults), "turning price updates off stops the download")
         suite.expect(AppFeature.notchAgents.group == .dynamicIsland && AppFeature.notchAgents.permissions.isEmpty
                         && AppFeature.availabilityDefaults[AppFeature.notchAgents.availabilityKey] as? Bool == true,
                      "the AI page is a Dynamic Island extension that needs no system permission")

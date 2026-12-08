@@ -865,15 +865,6 @@ def main():
                         "    func choose(applications:", "    func applyChosen("])
           + "}\n}\n")
     fan_control = "Sources/Lattice/Services/FanControl/FanControlService.swift"
-    fan_panel = "Sources/Lattice/UI/MenuPanel"
-    write("FanControlCard.swift", (ROOT / fan_panel / "FanControlCurveEditor.swift").read_text()
-          + "\nextension FanControlResumeContract {\ntypealias FanControlService = Service\n"
-          + declaration(fan_panel + "/FanControlSection.swift", "struct FanControlCardContent:")
-          + "struct Section {\nlet service: Service\n@Binding var modeRaw: String\n"
-          + declaration(fan_panel + "/FanControlSection.swift", "    private var modeBinding:")
-              .replace("private var modeBinding:", "var modeBinding:", 1)
-          + "}\n"
-          + "}\n")
     write("FanControlResume.swift", "import Foundation\n"
           + "extension FanControlResumeContract {\n"
           + declaration("Sources/Lattice/Services/FanControl/FanControlXPC.swift", "enum FanControlIPC {")
@@ -1817,7 +1808,6 @@ def main():
               .replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/Notch/NotchCalendarView.swift", "private struct NotchCalendarMetaLabelStyle:")
               .replace("private struct", "struct", 1)
-          + declaration("Sources/Lattice/UI/Notch/NotchRail.swift", "struct NotchRail<")
           + declaration("Sources/Lattice/UI/PlainTextEditor.swift", "struct PlainTextEditor:")
               .replace("        private func moveLine(", "        func moveLine(", 1)
           + declaration(scratchpad_view, "struct NotchScratchpadView:")
@@ -2497,14 +2487,6 @@ def main():
 
     write("PanelMetricColor.swift", "import SwiftUI\n"
           + declaration("Sources/Lattice/UI/Theme.swift", "enum PanelMetricColor {"))
-
-    # The Developer probe's modes and argument check, outside its development-only file.
-    probe = "Sources/Lattice/Support/NotchPresentationProbe.swift"
-    write("NotchPresentationProbeArguments.swift", "import Foundation\n\nextension NotchPresentationProbeArgumentTests {\n"
-          + "enum Probe {\n"
-          + "".join(declaration(probe, prefix, scope="enum NotchPresentationProbe {")
-                    for prefix in ["    enum Mode:", "    static func isRequested("])
-          + "}\n}\n")
 
     preview = "Sources/Lattice/Services/QuickTools/ScreenshotQuickPreviewController.swift"
     screen_text = "Sources/Lattice/Services/QuickTools/ScreenTextService.swift"

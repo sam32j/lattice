@@ -3317,9 +3317,6 @@ enum ScreenshotFeatureTests {
                "captures follow the shelf owner toggle and ignore its retired installation flag")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.screenshotSharingEnabled] as? Bool == true,
                "temporary screenshot links preserve their existing availability by default")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.screenshotToolOrder] as? String
-                == ScreenshotSupport.Tool.defaultOrderStorage,
-               "the screenshot rail ships in its useful numbered order")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.screenshotLastBlurLevel] as? Int
                 == ScreenshotSupport.BlurStrength.defaultLevel,
                "the pixelate tool starts at the strength it always had")

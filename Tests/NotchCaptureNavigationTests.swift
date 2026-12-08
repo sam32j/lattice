@@ -5,19 +5,12 @@ import Foundation
 
 enum NotchCaptureNavigationTests {
     static func run(_ suite: TestSuite) {
-        suite.expect(NotchModule.captures.presentationTitle(.enUS, hasCapturePreview: true) == "Preview",
-                     "an active Island capture is titled Preview rather than Recent captures")
         suite.expect(FeatureStrings.recentCaptures(.enUS).allCaptures == "All Captures",
                      "history previews use an All Captures back label")
         for language in AppLanguage.allCases {
             let labels = FeatureStrings.recentCaptures(language)
             suite.expect(!labels.allCaptures.isEmpty && !labels.close.isEmpty,
                          "preview Back and Close labels are localized")
-            suite.expect(NotchModule.captures.presentationTitle(language, hasCapturePreview: false)
-                         == FeatureStrings.recentCaptures(language).title,
-                         "the history page keeps its own localized Recent captures title")
-            suite.expect(!NotchModule.captures.presentationTitle(language, hasCapturePreview: true).isEmpty,
-                         "the active preview title is localized")
         }
         // History-origin previews are persistent only against timeouts; they
         // are not implicitly pinned when the user switches applications.

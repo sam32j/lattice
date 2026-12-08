@@ -34,11 +34,6 @@ enum MixerFeatureTests {
         suite.expectClose(Double(MixerRoutingSupport.gain(forVolume: 2)), 2, "the boost range keeps its ceiling")
         suite.expectClose(Double(MixerRoutingSupport.gain(forVolume: -1)), 0, "a level below zero never plays")
         suite.expect(MixerRoutingSupport.displayPercent(forVolume: 0.456) == 46, "a volume shows as a rounded percent")
-        suite.expect(MixerRoutingSupport.inputPercentText(forVolume: 0) == "0%"
-                    && MixerRoutingSupport.inputPercentText(forVolume: Double(Float(0.005))) == "<1%"
-                    && MixerRoutingSupport.inputPercentText(forVolume: 0.00005) == "<1%"
-                    && MixerRoutingSupport.inputPercentText(forVolume: 0.456) == "46%",
-                    "input gain labels reserve 0% for zero and keep positive residuals visible")
         suite.expect(MixerRoutingSupport.displayPercent(forVolume: 2) == 200, "a boosted volume shows above 100%")
         suite.expect(MixerRoutingSupport.displayPercent(forVolume: .infinity) == 0, "infinity shows as 0% instead of trapping")
         suite.expect(MixerRoutingSupport.displayPercent(forVolume: -.infinity) == 0, "negative infinity shows as 0%")
@@ -86,28 +81,6 @@ enum MixerFeatureTests {
                         "importing that backup here puts the sliders back where they were")
             curveDefaults.removePersistentDomain(forName: curveSuite)
         }
-        suite.expectClose(MixerRoutingSupport.volumeFraction(fromPercentageText: "40",
-                                                       maximumPercent: 200) ?? -1,
-                    0.4,
-                    "mixer percentage input becomes app gain")
-        suite.expectClose(MixerRoutingSupport.volumeFraction(fromPercentageText: " 75% ",
-                                                       maximumPercent: 100) ?? -1,
-                    0.75,
-                    "mixer percentage input accepts a percent sign")
-        suite.expectClose(MixerRoutingSupport.volumeFraction(fromPercentageText: "250",
-                                                       maximumPercent: 200) ?? -1,
-                    2,
-                    "mixer percentage input clamps to the row maximum")
-        suite.expectClose(MixerRoutingSupport.volumeFraction(fromPercentageText: "-10",
-                                                       maximumPercent: 100) ?? -1,
-                    0,
-                    "mixer percentage input clamps negative values")
-        suite.expect(MixerRoutingSupport.volumeFraction(fromPercentageText: "loud",
-                                                  maximumPercent: 100) == nil,
-               "mixer percentage input rejects non-numbers")
-        suite.expect(MixerRoutingSupport.volumeFraction(fromPercentageText: "nan",
-                                                  maximumPercent: 100) == nil,
-               "mixer percentage input rejects non-finite numbers")
         let percentWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 24),
                                      styleMask: .borderless,
                                      backing: .buffered,
@@ -209,31 +182,6 @@ enum MixerFeatureTests {
         ])
         suite.expect(savedRoutes == ["com.apple.Safari": "BuiltInSpeakerDevice"],
                "app output device routes keep only valid app and device ids")
-        suite.expect(Defaults.sanitizedSoundOutputSwitcherDeviceUIDs([
-            " BuiltInSpeakerDevice ",
-            "bad\nuid",
-            "BuiltInSpeakerDevice",
-            "ExternalDisplay",
-            7,
-        ]) == ["BuiltInSpeakerDevice", "ExternalDisplay"],
-               "sound output switcher keeps valid unique device ids in order")
-        let savedMixerVolumes = ["com.apple.Safari": 0.35, "com.apple.Music": 1.4]
-        let successfulUniversalOutput = MixerRoutingSupport.preferencesAfterUniversalOutputSwitch(
-            outputDeviceUIDs: savedRoutes,
-            volumes: savedMixerVolumes,
-            switchSucceeded: true)
-        suite.expect(successfulUniversalOutput.outputDeviceUIDs.isEmpty,
-               "universal output clears per-app routes after a successful switch")
-        suite.expect(successfulUniversalOutput.volumes == savedMixerVolumes,
-               "universal output preserves saved app volumes")
-        let failedUniversalOutput = MixerRoutingSupport.preferencesAfterUniversalOutputSwitch(
-            outputDeviceUIDs: savedRoutes,
-            volumes: savedMixerVolumes,
-            switchSucceeded: false)
-        suite.expect(failedUniversalOutput.outputDeviceUIDs == savedRoutes,
-               "failed universal output keeps per-app routes")
-        suite.expect(failedUniversalOutput.volumes == savedMixerVolumes,
-               "failed universal output keeps saved app volumes")
         suite.expect(MixerRoutingSupport.nextSelectedOutputDeviceUID(
             currentUID: "BuiltInSpeakerDevice",
             selectedUIDs: ["BuiltInSpeakerDevice", "ExternalDisplay"],
@@ -561,31 +509,6 @@ enum MixerFeatureTests {
         suite.expect(MixerRoutingSupport.stereoStreamChannels(streamChannels: [],
                                                               preferredLeftChannel: 1) == nil,
                      "an output without streams reports nothing")
-
-        suite.expect(MixerRoutingSupport.shouldShowApp(isPlaying: false,
-                                                 volume: 1,
-                                                 selectedOutputDeviceUID: nil,
-                                                 hideInactiveApps: false),
-               "the inactive-app filter changes nothing until the user enables it")
-        suite.expect(!MixerRoutingSupport.shouldShowApp(isPlaying: false,
-                                                  volume: 1,
-                                                  selectedOutputDeviceUID: nil,
-                                                  hideInactiveApps: true),
-               "an idle uncustomized mixer app can be hidden")
-        suite.expect(MixerRoutingSupport.shouldShowApp(isPlaying: true,
-                                                 volume: 1,
-                                                 selectedOutputDeviceUID: nil,
-                                                 hideInactiveApps: true),
-               "a playing mixer app remains visible")
-        suite.expect(MixerRoutingSupport.shouldShowApp(isPlaying: false,
-                                                 volume: 0.75,
-                                                 selectedOutputDeviceUID: nil,
-                                                 hideInactiveApps: true)
-                && MixerRoutingSupport.shouldShowApp(isPlaying: false,
-                                                     volume: 1,
-                                                     selectedOutputDeviceUID: "ExternalDisplay",
-                                                     hideInactiveApps: true),
-               "custom volume and output choices keep inactive mixer apps visible")
 
         // Issue #296. A tap mutes the app on the real output, so which build
         // may be installed, when an engine is allowed to go away and who may

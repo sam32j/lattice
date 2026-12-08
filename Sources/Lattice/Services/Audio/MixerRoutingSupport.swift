@@ -184,11 +184,6 @@ enum MixerRoutingSupport {
         return Int((min(max(volume, -1000), 1000) * 100).rounded())
     }
 
-    static func inputPercentText(forVolume volume: Double) -> String {
-        let percent = displayPercent(forVolume: volume)
-        return percent == 0 && volume.isFinite && volume > 0 ? "<1%" : "\(percent)%"
-    }
-
     static func isUnity(_ volume: Double) -> Bool {
         abs(volume - 1) < 0.005
     }
@@ -364,34 +359,6 @@ enum MixerRoutingSupport {
         volume < 0.005
     }
 
-    /// Inactive apps with a custom volume or output remain visible so hiding
-    /// idle rows can never conceal a setting the user may want to undo.
-    static func shouldShowApp(isPlaying: Bool,
-                              volume: Double,
-                              selectedOutputDeviceUID: String?,
-                              hideInactiveApps: Bool) -> Bool {
-        guard hideInactiveApps else { return true }
-        return isPlaying || !isUnity(volume) || selectedOutputDeviceUID != nil
-    }
-
-    /// Turns the text entered beside a mixer slider into its level. The field
-    /// accepts the same optional percent sign it displays, while the caller
-    /// supplies the limit (100 for the system output, 200 for an app row).
-    static func volumeFraction(fromPercentageText text: String,
-                               maximumPercent: Int) -> Double? {
-        guard maximumPercent >= 0 else { return nil }
-        var normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if normalized.hasSuffix("%") {
-            normalized.removeLast()
-            normalized = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let separator = Locale.current.decimalSeparator, separator != "." {
-            normalized = normalized.replacingOccurrences(of: separator, with: ".")
-        }
-        guard let percent = Double(normalized), percent.isFinite else { return nil }
-        return min(max(percent, 0), Double(maximumPercent)) / 100
-    }
-
     static func sanitizedDeviceUID(_ value: Any?) -> String? {
         guard let raw = value as? String else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -425,13 +392,6 @@ enum MixerRoutingSupport {
                                           availableUIDs: Set<String>) -> Bool {
         guard let selectedUID else { return false }
         return !availableUIDs.contains(selectedUID)
-    }
-
-    static func preferencesAfterUniversalOutputSwitch(outputDeviceUIDs: [String: String],
-                                                      volumes: [String: Double],
-                                                      switchSucceeded: Bool) -> MixerOutputPreferences {
-        MixerOutputPreferences(outputDeviceUIDs: switchSucceeded ? [:] : outputDeviceUIDs,
-                               volumes: volumes)
     }
 
     /// Lattice's own AirPlay entry, streamed through the system route picker.
@@ -989,12 +949,6 @@ enum MixerRoutingSupport {
                                          shouldApplyPreferred: preferredUID != currentUID)
     }
 
-    static func selectedInputDeviceUID(preferredUID: String?,
-                                       currentUID: String?,
-                                       priorityIsActive: Bool) -> String? {
-        priorityIsActive ? currentUID : preferredUID
-    }
-
     private static func sanitizedAppID(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 512 else { return nil }
@@ -1181,18 +1135,5 @@ enum AppVolumeSliderMetrics {
         let stubOffset = clampedX - (stubStart + stickyLead)
         let boostFraction = min(max(Double(stubOffset / effectiveStubWidth), 0.0), 1.0)
         return 1.0 + boostFraction
-    }
-
-    /// Maps volume value (0.0 to 2.0) to thumb center X coordinate.
-    static func thumbPosition(for value: Double, totalWidth: CGFloat) -> CGFloat {
-        let mainWidth = mainBarWidth(totalWidth: totalWidth)
-        let clamped = min(max(value, 0.0), 2.0)
-        if clamped <= 1.0 {
-            return thumbRadius + CGFloat(clamped) * mainWidth
-        } else {
-            let stubStart = thumbRadius + mainWidth + gap
-            let boostFraction = CGFloat(clamped - 1.0)
-            return stubStart + boostFraction * stubWidth
-        }
     }
 }

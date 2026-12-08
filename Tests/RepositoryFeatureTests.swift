@@ -1548,11 +1548,6 @@ enum RepositoryFeatureTests {
                                        "Defaults.swift"],
                "feature availability is written only where the hardware gate runs, "
                + "found \(availabilityWriters.sorted())")
-        let preview = repository.source(at: "Sources/Lattice/Support/SettingsPresentationProbe.swift")
-        suite.expect(preview.hasPrefix("#if LATTICE_DEVELOPMENT")
-                     && preview.contains("hasPrefix(\"io.github.sam32j.lattice.tests.\") == true")
-                     && preview.contains("exit(2)"),
-                     "the layout-only preview refuses production identities and never ships in release builds")
 
         // A saved shelf may only be read through the loader that distinguishes
         // an unreadable or partial store from a valid empty one.

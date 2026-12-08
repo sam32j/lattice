@@ -106,11 +106,6 @@ enum HubStripLayout {
         return CGPoint(x: x, y: y)
     }
 
-    static func slotCenter(for index: Int, totalRows: Int) -> CGPoint {
-        let origin = slotOrigin(for: index, totalRows: totalRows)
-        return CGPoint(x: origin.x + itemWidth / 2, y: origin.y + itemHeight / 2)
-    }
-
     static func contentSize(count: Int, columns: Int = itemsPerRowPerPage) -> CGSize {
         guard count > 0 else { return .zero }
         let r = rows(for: count, columns: columns)

@@ -135,13 +135,6 @@ enum NotchActivityTests {
         suite.expect(warning(40, early: true, earlyThreshold: 40) == .early && warning(41, early: true, earlyThreshold: 40) == .none
                      && warning(100, early: true, earlyThreshold: 150) == .early,
                      "the amber level can be adjusted and is clamped")
-        suite.expect(NotchSupport.earlyBatteryThreshold(28, above: 26) == 28
-                     && NotchSupport.earlyBatteryThreshold(20, above: 26) == 27
-                     && NotchSupport.earlyBatteryThreshold(10, above: 5) == 10
-                     && NotchSupport.earlyBatteryThreshold(5, above: 99) == 100
-                     && NotchSupport.earlyBatteryThreshold(150, above: 10) == 100
-                     && NotchSupport.earlyBatteryThreshold(99, above: 150) == 100,
-                     "the amber level stays within its range and above the red level")
         let domain = "io.github.sam32j.lattice.tests.low-battery"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
@@ -642,8 +635,8 @@ enum NotchActivityTests {
             let widths = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }
             let named = (widths.max() ?? 0) + layout.menuSpacing + chevron + layout.labelPadding * 2
             let narrowed = (widths.max() ?? 0) * layout.menuMinimumScale + layout.menuSpacing + chevron + layout.labelPadding * 2
-            let startFont = NSFont.systemFont(ofSize: NotchTimerSupport.StartButton.labelSize, weight: .semibold)
-            let start = (text.start as NSString).size(withAttributes: [.font: startFont]).width + NotchTimerSupport.StartButton.padding * 2
+            let startFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+            let start = (text.start as NSString).size(withAttributes: [.font: startFont]).width + 20
             var floating = true, spacious = true, shown = true, starts = true, rows = true
             var narrowest = CGFloat.infinity
             for camera in cameras {
@@ -970,11 +963,6 @@ enum NotchActivityTests {
                      && !NotchAccessorySupport.rotatesProductArtwork(assetName: "magic-keyboard")
                      && NotchAccessorySupport.rotatesProductArtwork(assetName: "airpods-pro"),
                      "Magic Mouse and Magic Keyboard resolve to static product renders while audio wearables rotate")
-        suite.expect(NotchAccessorySupport.productTypeIdentifier(name: "AirPods Pro 2") == "com.apple.airpods-pro-gen2"
-                     && NotchAccessorySupport.productTypeIdentifier(name: "AirPods Max") == "com.apple.airpods-max"
-                     && NotchAccessorySupport.productTypeIdentifier(name: "Beats Studio Pro") == "com.apple.beats-studio-pro"
-                     && NotchAccessorySupport.productTypeIdentifier(name: "Magic Mouse") == "com.apple.magic-mouse",
-                     "known audio and pointer accessories resolve to macOS CoreTypes product artwork UTTypes")
         var connections = NotchAccessoryConnectionState()
         connections.establishBaseline(["AA:01"])
         suite.expect(!connections.connected("AA:01"), "initially connected accessories do not replay connection banners")

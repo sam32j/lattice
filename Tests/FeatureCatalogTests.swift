@@ -654,20 +654,6 @@ enum FeatureCatalogTests {
                 && !offeredWhenUnused.contains(.radialMenu)
                 && offeredWhenUnused.allSatisfy { !$0.enabledKeys.isEmpty && $0.group != .dynamicIsland },
                "features other features lean on are never offered for uninstalling as unused")
-        let everythingInstalled: (AppFeature) -> Bool = { _ in true }
-        suite.expect(AppFeature.neverSwitchedOn(isAvailable: everythingInstalled, boolFor: { _ in false },
-                                                isSaved: { _ in false }) == offeredWhenUnused,
-               "an install where nothing was ever switched on offers the whole list")
-        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: everythingInstalled, boolFor: { _ in false },
-                                                 isSaved: { $0 == DefaultsKey.superKeyEnabled }).contains(.superKey),
-               "a switch turned on and back off keeps its feature off the offer")
-        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: everythingInstalled,
-                                                 boolFor: { $0 == DefaultsKey.dockClickHide },
-                                                 isSaved: { _ in false }).contains(.dockClick),
-               "any one switch that is on keeps a feature with several switches")
-        suite.expect(!AppFeature.neverSwitchedOn(isAvailable: { $0 != .windowMaximizer }, boolFor: { _ in false },
-                                                 isSaved: { _ in false }).contains(.windowMaximizer),
-               "an uninstalled feature is never offered")
         suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.featureHubKeptFeatures),
                "features someone chose to keep travel in backups, so a restored Mac never offers them again")
         let hubUndoSource = (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/FeatureHubSettings.swift",

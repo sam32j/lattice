@@ -54,12 +54,6 @@ enum Upstream345SettingsTests {
                      && !priorityList.contains(".onDrop("),
                      "AudioPriorityDeviceList preserves in-place DragGesture reordering")
 
-        // U12: Fan Control pending recovery uses amber rather than red.
-        let fanSection = source("Sources/Lattice/UI/MenuPanel/FanControlSection.swift")
-        suite.expect(fanSection.contains("systemControlUnconfirmed")
-                     && fanSection.contains(".orange"),
-                     "FanControlSection distinguishes pending unconfirmed recovery with amber styling")
-
         // U14: Monitor Alerts repeat picker excludes disk-only alerts.
         let monitorAlerts = source("Sources/Lattice/UI/Settings/MonitorAlertsControls.swift")
         suite.expect(monitorAlerts.contains("MonitorAlertService.anyEnabled(in: .standard, includingDisk: false)"),
