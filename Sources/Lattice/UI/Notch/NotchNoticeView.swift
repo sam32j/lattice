@@ -183,7 +183,7 @@ struct NotchNoticeView: View {
                 .lineLimit(NotchNotificationBannerLayout.messageLines)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-        } else if notice.event == .accessory, notice.level == nil {
+        } else if notice.event == .accessory, notice.level == nil, notice.batteryPercent != nil {
             NotchBatteryRing(percent: notice.batteryPercent)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else if let level = notice.level {
