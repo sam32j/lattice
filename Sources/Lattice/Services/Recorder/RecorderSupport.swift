@@ -773,8 +773,6 @@ enum RecorderSupport {
         GIFSize(rawValue: raw ?? "") ?? .medium
     }
 
-    static let gifFrameRates = [8, 12, 15, 24, 30, 50]
-
     /// The Settings default shows a value from an older build or a settings
     /// file as its nearest preset, without rewriting it.
     static func nearestGIFScalePreset(_ percent: Int) -> Int {

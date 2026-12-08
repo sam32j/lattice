@@ -29,10 +29,6 @@ enum QuickStatusLowPowerMode {
     private static let queue = DispatchQueue(label: "io.github.sam32j.lattice.quickstatus.lowpower",
                                              qos: .userInitiated)
 
-    static var ruleFilePresent: Bool {
-        FileManager.default.fileExists(atPath: rulePath)
-    }
-
     /// Granted by uid (`#uid`), never by username — see `SudoersSupport.clamshellRule`.
     static func rule(uid: uid_t) -> String {
         "#\(uid) ALL=(root) NOPASSWD: \(pmsetPath) -a lowpowermode 1, \(pmsetPath) -a lowpowermode 0"

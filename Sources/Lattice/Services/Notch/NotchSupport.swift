@@ -386,8 +386,6 @@ enum NotchLayout {
     // and a 28pt menu.
     static let timerSettingsHeaderHeight: CGFloat = 22
     static let timerSettingsFieldsHeight: CGFloat = 44
-    static let timerSettingsRowHeight: CGFloat =
-        timerSettingsHeaderHeight + timerSettingsFieldsHeight
 
     // Persistent expansion preference.
     static let timerSettingsExpandedDefaultsKey =
@@ -2351,9 +2349,6 @@ enum NotchSupport {
     }
 
     static let defaultLowBatteryThreshold = 10
-    /// Both level sliders share this scale so their knobs line up; red stops
-    /// one short of the top so amber always has room above it.
-    static let batteryLevelScale = 1...100
     static let lowBatteryThresholdRange = 1...99
     static let defaultEarlyBatteryThreshold = 20
     static let earlyBatteryThresholdRange = 2...100

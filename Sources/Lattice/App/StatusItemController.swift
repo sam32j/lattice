@@ -37,7 +37,6 @@ final class StatusItemController {
     /// Dynamic Island or for separate metrics, as opposed to macOS dropping
     /// it. Recovery leaves such an item alone.
     private(set) var mainItemHiddenByChoice = false
-    private var heldMicBadgeActive: Bool?
     /// A settings reply already waiting for the next turn of the run loop.
     private var settingsSyncScheduled = false
     /// How many readings in a row each metric has failed to render, so an
@@ -322,27 +321,6 @@ final class StatusItemController {
         (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
             && UserDefaults.standard.bool(forKey: DefaultsKey.micMuteMenuBarIndicator)
             && !NotchService.shared.isPresentingPersistentMicMuteIndicator
-    }
-
-    private var renderedMicBadgeActive: Bool {
-        heldMicBadgeActive ?? currentMicBadgeActive
-    }
-
-    /// Keeps the variable-width mic badge unchanged while any status item is
-    /// anchoring an open panel: resizing an item would shift the panel with it.
-    /// The current state is rendered after it closes.
-    func setMicBadgeHeld(_ held: Bool) {
-        if held {
-            guard heldMicBadgeActive == nil else { return }
-            heldMicBadgeActive = currentMicBadgeActive
-            return
-        }
-        guard heldMicBadgeActive != nil else { return }
-        heldMicBadgeActive = nil
-        // The title's leading space follows the glyph, so the whole refresh
-        // runs, not just the icon; refresh() ends with updateIconAppearance().
-        refresh()
-        updateMicMuteStatusItem()
     }
 
     /// Reflects keep-awake state and an available update in the icon. Updates
@@ -890,7 +868,7 @@ final class StatusItemController {
     }
 
     private func updateMicMuteStatusItem() {
-        let shouldShow = renderedMicBadgeActive
+        let shouldShow = currentMicBadgeActive
         if shouldShow {
             let item = micMuteStatusItem ?? installMicMuteStatusItem()
             let micMute = MicMuteService.shared

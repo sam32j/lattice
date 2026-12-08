@@ -142,14 +142,6 @@ extension NotchSettings {
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    func showModule(_ module: NotchModule) {
-        if module == .hub {
-            router.request(FeatureSettingsDestination(.general))
-        } else {
-            router.request(FeatureSettingsDestination(.notchWidget(module)))
-        }
-    }
-
     /// The one feature a page needs; Captures accepts any of several.
     func moduleFeature(_ module: NotchModule) -> AppFeature? {
         switch module {

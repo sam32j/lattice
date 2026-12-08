@@ -154,7 +154,6 @@ enum NotchWatchSupport {
     /// How often the area is read: often while its page is open or while the
     /// watched area is actively changing, backing off when idle.
     static let visibleInterval: TimeInterval = 1
-    static let backgroundInterval: TimeInterval = 2
     static let activeBackgroundInterval: TimeInterval = 1
     static let idleBackgroundInterval: TimeInterval = 2.5
     static let idleBackoffTicks = 4
