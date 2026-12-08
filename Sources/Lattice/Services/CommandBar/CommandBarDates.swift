@@ -195,37 +195,65 @@ enum CommandBarDates {
         let name = rest.joined(separator: " ")
         guard let zone = zonesByCity[name] ?? zonesByCity[rest[rest.count - 1]] else { return nil }
 
-        let time = DateFormatter()
-        time.locale = locale
-        time.timeZone = zone
-        time.dateStyle = .none
-        time.timeStyle = .short
-        let day = DateFormatter()
-        day.locale = locale
-        day.timeZone = zone
-        day.dateStyle = .full
-        day.timeStyle = .none
+        let (formattedTime, formattedDay): (String, String) = formatterLock.withLock {
+            if cityTimeFormatter.locale != locale { cityTimeFormatter.locale = locale }
+            if cityTimeFormatter.timeZone != zone { cityTimeFormatter.timeZone = zone }
+            if cityDayFormatter.locale != locale { cityDayFormatter.locale = locale }
+            if cityDayFormatter.timeZone != zone { cityDayFormatter.timeZone = zone }
+            return (cityTimeFormatter.string(from: now), cityDayFormatter.string(from: now))
+        }
         let place = zone.identifier.split(separator: "/").last
             .map { $0.replacingOccurrences(of: "_", with: " ") } ?? zone.identifier
-        return Result(formatted: time.string(from: now),
-                      detail: place + " · " + day.string(from: now))
+        return Result(formatted: formattedTime,
+                      detail: place + " · " + formattedDay)
     }
 
     // MARK: - Writing and reading dates
 
+    private static let formatterLock = NSLock()
+    private static let cityTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .none
+        f.timeStyle = .short
+        return f
+    }()
+    private static let cityDayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .full
+        f.timeStyle = .none
+        return f
+    }()
+    private static let longDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .long
+        f.timeStyle = .none
+        return f
+    }()
+    private static let weekdayFormatter = DateFormatter()
+    private static var weekdayLocaleID: String?
+    private static let shortParseFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .short
+        f.timeStyle = .none
+        return f
+    }()
+
     private static func longDate(_ date: Date, locale: Locale) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateStyle = .long
-        formatter.timeStyle = .none
-        return formatter.string(from: date)
+        formatterLock.withLock {
+            if longDateFormatter.locale != locale { longDateFormatter.locale = locale }
+            return longDateFormatter.string(from: date)
+        }
     }
 
     private static func weekday(_ date: Date, locale: Locale) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("EEEE")
-        return formatter.string(from: date)
+        formatterLock.withLock {
+            if weekdayLocaleID != locale.identifier {
+                weekdayFormatter.locale = locale
+                weekdayFormatter.setLocalizedDateFormatFromTemplate("EEEE")
+                weekdayLocaleID = locale.identifier
+            }
+            return weekdayFormatter.string(from: date)
+        }
     }
 
     /// A date the person wrote, read the way their Mac writes dates. A year
@@ -235,12 +263,11 @@ enum CommandBarDates {
                                   now: Date,
                                   calendar: Calendar,
                                   locale: Locale) -> Date? {
-        let short = DateFormatter()
-        short.locale = locale
-        short.calendar = calendar
-        short.dateStyle = .short
-        short.timeStyle = .none
-        if let date = short.date(from: written) { return date }
+        if let date = formatterLock.withLock({
+            if shortParseFormatter.locale != locale { shortParseFormatter.locale = locale }
+            if shortParseFormatter.calendar != calendar { shortParseFormatter.calendar = calendar }
+            return shortParseFormatter.date(from: written)
+        }) { return date }
 
         // Without a year the formatter refuses, so the missing year is filled
         // in: the first year, from this one, where that day exists and has not

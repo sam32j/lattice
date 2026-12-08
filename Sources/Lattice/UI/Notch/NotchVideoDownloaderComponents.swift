@@ -394,12 +394,16 @@ extension NotchVideoDownloaderView {
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
+    private static let outputByteFormatter: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f
+    }()
+
     func outputFileSizeText(url: URL) -> String {
         if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
            let size = attrs[.size] as? Int64, size > 0 {
-            let df = ByteCountFormatter()
-            df.countStyle = .file
-            return df.string(fromByteCount: size)
+            return Self.outputByteFormatter.string(fromByteCount: size)
         }
         return ""
     }

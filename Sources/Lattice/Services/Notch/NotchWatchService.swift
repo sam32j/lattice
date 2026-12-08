@@ -562,20 +562,4 @@ final class NotchWatchService: ObservableObject {
         return WindowInfo(bounds: bounds, appName: app, processID: pid, title: title,
                           onScreen: entry[kCGWindowIsOnscreen as String] as? Bool ?? false)
     }
-
-    /// Recognition is slower on big areas and no more accurate past a few
-    /// hundred pixels, so a large area is read at a smaller size.
-    private static func scaledForRecognition(_ image: CGImage) -> CGImage? {
-        let longest = max(image.width, image.height)
-        guard longest > NotchWatchSupport.maximumRecognitionSide else { return nil }
-        let scale = CGFloat(NotchWatchSupport.maximumRecognitionSide) / CGFloat(longest)
-        let width = max(1, Int(CGFloat(image.width) * scale))
-        let height = max(1, Int(CGFloat(image.height) * scale))
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage()
-    }
 }

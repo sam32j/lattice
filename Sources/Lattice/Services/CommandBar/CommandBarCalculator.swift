@@ -133,26 +133,62 @@ enum CommandBarCalculator {
         return scaled / factor
     }
 
+    private static let formatterLock = NSLock()
+    private static let scientificFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .scientific
+        f.minimumFractionDigits = 0
+        f.usesSignificantDigits = true
+        f.maximumSignificantDigits = 8
+        f.exponentSymbol = "e"
+        return f
+    }()
+    private static let decimalFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 0
+        f.usesGroupingSeparator = true
+        f.maximumFractionDigits = 8
+        return f
+    }()
+    private static let unitDecimalFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 0
+        f.usesGroupingSeparator = true
+        return f
+    }()
+    private static let unitSignificantFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 0
+        f.usesGroupingSeparator = true
+        f.usesSignificantDigits = true
+        f.maximumSignificantDigits = 4
+        return f
+    }()
+    private static let measurementFormatter: MeasurementFormatter = {
+        let f = MeasurementFormatter()
+        // The unit asked for is the unit shown; nobody types "to mb" hoping for
+        // gigabytes.
+        f.unitOptions = .providedUnit
+        f.unitStyle = .medium
+        return f
+    }()
+
     /// A plain number, grouped and with a scientific exponent when it would
     /// otherwise read as zero or a wall of zeros.
     static func format(_ value: Double, locale: Locale = .current) -> String? {
         let rounded = significantRounded(value)
         guard rounded.isFinite else { return nil }
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.minimumFractionDigits = 0
         let magnitude = abs(rounded)
-        if rounded != 0, magnitude >= 1e12 || magnitude < 1e-6 {
-            formatter.numberStyle = .scientific
-            formatter.usesSignificantDigits = true
-            formatter.maximumSignificantDigits = 8
-            formatter.exponentSymbol = "e"
-        } else {
-            formatter.numberStyle = .decimal
-            formatter.usesGroupingSeparator = true
-            formatter.maximumFractionDigits = 8
+        let useScientific = rounded != 0 && (magnitude >= 1e12 || magnitude < 1e-6)
+        let number = NSNumber(value: rounded == 0 ? 0 : rounded)
+        return formatterLock.withLock {
+            let formatter = useScientific ? scientificFormatter : decimalFormatter
+            if formatter.locale != locale { formatter.locale = locale }
+            return formatter.string(from: number)
         }
-        return formatter.string(from: NSNumber(value: rounded == 0 ? 0 : rounded))
     }
 
     /// Writes a quantity the way this Mac writes numbers, with the system's
@@ -183,41 +219,36 @@ enum CommandBarCalculator {
                                  unit: CommandBarUnitCatalog.Unit,
                                  locale: Locale,
                                  maximumFractionDigits: Int?) -> String {
-        let number = NumberFormatter()
-        number.locale = locale
-        number.minimumFractionDigits = 0
-        number.usesGroupingSeparator = true
         let magnitude = abs(value)
-        if let maximumFractionDigits {
-            number.numberStyle = .decimal
-            number.maximumFractionDigits = maximumFractionDigits
-        } else if magnitude != 0, magnitude < 0.001, unit.dimensions.temperature != 1 {
-            // Four decimals would print a millionth as "0", which reads as a
-            // wrong answer, so a tiny value keeps its significant digits.
-            number.numberStyle = .decimal
-            number.usesSignificantDigits = true
-            number.maximumSignificantDigits = 4
-        } else {
-            // Temperature offsets can leave a tiny remainder at zero; keep the
-            // decimal precision instead of exposing it.
-            number.numberStyle = .decimal
-            number.maximumFractionDigits = fractionDigits(for: value)
-        }
+        let useSignificant = maximumFractionDigits == nil && magnitude != 0 && magnitude < 0.001 && unit.dimensions.temperature != 1
+        let maxDigits = maximumFractionDigits ?? fractionDigits(for: value)
+        let normalized = value == 0 ? 0 : value
+        return formatterLock.withLock {
+            let number: NumberFormatter
+            if useSignificant {
+                // Four decimals would print a millionth as "0", which reads as a
+                // wrong answer, so a tiny value keeps its significant digits.
+                number = unitSignificantFormatter
+            } else {
+                // Temperature offsets can leave a tiny remainder at zero; keep the
+                // decimal precision instead of exposing it.
+                number = unitDecimalFormatter
+                if number.maximumFractionDigits != maxDigits {
+                    number.maximumFractionDigits = maxDigits
+                }
+            }
+            if number.locale != locale { number.locale = locale }
 
-        guard let foundation = unit.foundation else {
-            let text = number.string(from: NSNumber(value: value == 0 ? 0 : value)) ?? String(value)
-            return "\(text) \(unit.symbol)"
+            guard let foundation = unit.foundation else {
+                let text = number.string(from: NSNumber(value: normalized)) ?? String(value)
+                return "\(text) \(unit.symbol)"
+            }
+            if measurementFormatter.locale != locale { measurementFormatter.locale = locale }
+            // Foundation here words the number from the system locale it carries
+            // itself, so the prepared formatter is handed over whole.
+            measurementFormatter.numberFormatter = number
+            return measurementFormatter.string(from: Measurement(value: normalized, unit: foundation))
         }
-        let formatter = MeasurementFormatter()
-        formatter.locale = locale
-        // The unit asked for is the unit shown; nobody types "to mb" hoping for
-        // gigabytes.
-        formatter.unitOptions = .providedUnit
-        formatter.unitStyle = .medium
-        // Foundation here words the number from the system locale it carries
-        // itself, so the prepared formatter is handed over whole.
-        formatter.numberFormatter = number
-        return formatter.string(from: Measurement(value: value == 0 ? 0 : value, unit: foundation))
     }
 
     /// Small numbers keep their decimals, big ones lose the noise.

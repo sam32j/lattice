@@ -4,28 +4,6 @@
 import AppKit
 import SwiftUI
 
-struct NotchWatchSettingsControls: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var permissions = Permissions.shared
-    @ObservedObject private var l10n = L10n.shared
-    @AppStorage(DefaultsKey.notchWatchEnabled) private var enabled = true
-    @AppStorage(DefaultsKey.notchWatchSound) private var sound = true
-    private var text: NotchWatchStrings { FeatureStrings.notchWatch(l10n.language) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(text.title, isOn: $enabled.animation(reduceMotion ? nil : .settingsExpansion))
-                .disabled(!AppFeature.notchWatch.isAvailable)
-            Text(text.description).font(.caption).foregroundStyle(.secondary)
-            if enabled {
-                Toggle(text.sound, isOn: $sound)
-                PermissionRow(kind: .screenRecording)
-            }
-        }
-        .onChange(of: enabled) { NotchService.shared.syncWithPreferences() }
-    }
-}
-
 /// The page: full-bleed live viewport with floating HUD controls and a docked
 /// rule footer, keeping the island's top band clear.
 struct NotchWatchView: View {

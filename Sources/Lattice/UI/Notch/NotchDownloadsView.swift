@@ -4,33 +4,6 @@
 import AppKit
 import SwiftUI
 
-struct NotchDownloadsSettingsControls: View {
-    @ObservedObject private var downloads = NotchDownloadService.shared
-    @ObservedObject private var l10n = L10n.shared
-    @AppStorage(DefaultsKey.notchDownloadsEnabled) private var enabled = true
-    private var text: NotchFilesStrings { FeatureStrings.notchFiles(l10n.language) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(text.downloadsTitle, isOn: $enabled)
-                .disabled(!AppFeature.notchDownloads.isAvailable)
-            Text(text.downloadsHint).font(.caption).foregroundStyle(.secondary)
-            if downloads.folderUnavailable {
-                Text(text.folderUnavailable).font(.caption).foregroundStyle(.orange)
-            } else if let name = downloads.folderName {
-                Label(name, systemImage: "folder").font(.caption).lineLimit(1).truncationMode(.middle)
-            }
-            HStack {
-                Button(text.chooseFolder, action: downloads.chooseFolder)
-                if downloads.folderName != nil || downloads.folderUnavailable {
-                    Button(text.clearFolder, action: downloads.forgetFolder)
-                }
-            }.controlSize(.small)
-        }
-        .onChange(of: enabled) { NotchService.shared.syncWithPreferences() }
-    }
-}
-
 /// Before a folder is chosen the page says what it will do and offers the one
 /// step that starts it, in the same voice as the island's other empty pages.
 private struct NotchDownloadsSetupView: View {

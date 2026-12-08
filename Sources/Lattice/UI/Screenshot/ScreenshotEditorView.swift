@@ -138,13 +138,8 @@ struct ScreenshotEditorView: View {
                             .frame(width: 40)
                             .compositingGroup()
                             .shadow(color: .black.opacity(colorScheme == .light ? 0.08 : 0.22), radius: 10, y: 3)
-                            .background(
-                                GeometryReader { geo in
-                                    Color.clear.preference(key: SideBarAvailableHeightKey.self, value: geo.size.height)
-                                }
-                            )
-                            .onPreferenceChange(SideBarAvailableHeightKey.self) { height in
-                                sideBarAvailableHeight = height
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                if abs(sideBarAvailableHeight - height) > 0.5 { sideBarAvailableHeight = height }
                             }
                             .padding(.trailing, 10)
                         }
@@ -1895,11 +1890,4 @@ private enum ScreenshotArrowStyleSamples {
 }
 
 
-
-private struct SideBarAvailableHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
 

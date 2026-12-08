@@ -98,14 +98,32 @@ struct AppManagerChip: View {
 
 /// An app's own icon from its bundle, or a tinted tile with its initial.
 struct AppManagerAppIcon: View {
+    private static let iconCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 256
+        return cache
+    }()
+
     let path: String?
     let name: String
     var size: CGFloat = 28
 
+    private var cachedIcon: NSImage? {
+        guard let path else { return nil }
+        let key = path as NSString
+        if let cached = Self.iconCache.object(forKey: key) {
+            return cached
+        }
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        Self.iconCache.setObject(icon, forKey: key)
+        return icon
+    }
+
     var body: some View {
         Group {
-            if let path, FileManager.default.fileExists(atPath: path) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+            if let icon = cachedIcon {
+                Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
             } else {

@@ -124,10 +124,10 @@ final class AudioInputDeviceManager: ObservableObject {
             var address = AudioObjectPropertyAddress(mSelector: selector,
                                                      mScope: kAudioObjectPropertyScopeGlobal,
                                                      mElement: kAudioObjectPropertyElementMain)
-            AudioObjectRemovePropertyListener(AudioObjectID(kAudioObjectSystemObject),
-                                              &address,
-                                              Self.listenerCallback,
-                                              listenerClient)
+            _ = AudioObjectRemovePropertyListener(AudioObjectID(kAudioObjectSystemObject),
+                                                  &address,
+                                                  Self.listenerCallback,
+                                                  listenerClient)
         }
         globalListeners.removeAll()
         if !inputDevices.isEmpty { inputDevices = [] }
@@ -678,7 +678,7 @@ final class AudioInputDeviceManager: ObservableObject {
         volumeRefreshGeneration &+= 1
         if let runningAddress = runningListenerAddress, let deviceID = volumeDeviceID {
             var addr = runningAddress
-            AudioObjectRemovePropertyListener(deviceID, &addr, Self.runningListenerCallback, listenerClient)
+            _ = AudioObjectRemovePropertyListener(deviceID, &addr, Self.runningListenerCallback, listenerClient)
             runningListenerAddress = nil
         }
         if resetActivity, isInputActive { isInputActive = false }
@@ -687,10 +687,10 @@ final class AudioInputDeviceManager: ObservableObject {
             return
         }
         for var address in volumeListenerAddresses {
-            AudioObjectRemovePropertyListener(deviceID,
-                                              &address,
-                                              Self.volumeListenerCallback,
-                                              listenerClient)
+            _ = AudioObjectRemovePropertyListener(deviceID,
+                                                  &address,
+                                                  Self.volumeListenerCallback,
+                                                  listenerClient)
         }
         volumeListenerAddresses.removeAll()
         volumeDeviceID = nil

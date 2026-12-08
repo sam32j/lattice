@@ -297,16 +297,6 @@ struct HomebrewOperationStatus: Equatable {
     }
 }
 
-struct HomebrewPendingAction {
-    let action: HomebrewOperation.Action
-    let package: HomebrewPackage?
-
-    init(action: HomebrewOperation.Action, package: HomebrewPackage? = nil) {
-        self.action = action
-        self.package = package
-    }
-}
-
 /// A command handed to the person's own terminal, never a named app: an
 /// executable file with no extension, which macOS types as a Unix executable
 /// and opens with the app the person chose to run those. A `.command` file
