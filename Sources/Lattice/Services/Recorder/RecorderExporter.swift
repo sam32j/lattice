@@ -4,6 +4,7 @@
 import AVFoundation
 import CoreGraphics
 import CoreImage
+import os
 
 /// Writes the finished file: reads the master, applies the edit and encodes.
 ///
@@ -12,6 +13,8 @@ import CoreImage
 /// settings and the output size, and it keeps peak memory flat, because the
 /// pixel buffer pool recycles instead of growing with the length of the clip.
 final class RecorderExporter {
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "lattice",
+                                    category: "recorder")
 
     final class ShareArtifact {
         let fileURL: URL
@@ -340,7 +343,7 @@ final class RecorderExporter {
         func logFailure(_ stage: String) {
             let readError = reader.error as NSError?
             let writeError = writer.error as NSError?
-            NSLog("Recorder export \(stage): reader=\(reader.status.rawValue) error=\(readError?.domain ?? "none")/\(readError?.code ?? 0), writer=\(writer.status.rawValue) error=\(writeError?.domain ?? "none")/\(writeError?.code ?? 0)")
+            Self.log.error("Recorder export \(stage, privacy: .public): reader=\(reader.status.rawValue) error=\(readError?.domain ?? "none", privacy: .public)/\(readError?.code ?? 0), writer=\(writer.status.rawValue) error=\(writeError?.domain ?? "none", privacy: .public)/\(writeError?.code ?? 0)")
         }
         guard reader.startReading(), writer.startWriting() else {
             logFailure("start failed")

@@ -188,7 +188,11 @@ enum SettingsWindowTests {
             let host = NSHostingController(rootView: SettingsDetailViewport {
                 VStack(spacing: 0) {
                     HeaderMarker(view: marker).frame(height: 64)
-                    List(0..<500, id: \.self) { Text("Package or process \($0)") }
+                    // Thousands of points of rows, several viewports' worth.
+                    // Past about 250 rows SwiftUI's List re-enters its own
+                    // table's row height cache on first layout (AppKit logs a
+                    // reentrancy warning), whatever holds it.
+                    List(0..<120, id: \.self) { Text("Package or process \($0)") }
                 }
             })
             host.sizingOptions = []
@@ -200,7 +204,7 @@ enum SettingsWindowTests {
             let header = marker.convert(marker.bounds, to: host.view)
             expect(abs(host.view.bounds.height - height) < 1
                    && header.height == 64 && host.view.bounds.contains(header),
-                   "a 500-row detail keeps its header visible inside a \(Int(height))-point viewport")
+                   "a long list detail keeps its header visible inside a \(Int(height))-point viewport")
             window.close()
         }
     }

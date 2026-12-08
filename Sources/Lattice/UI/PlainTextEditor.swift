@@ -143,7 +143,7 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.onCommandReturn = onCommandReturn
         // Hidden, not disabled: it keeps its text and undo history, and can
         // still be cleared through, but a hidden view has no cursor rects.
-        if nsView.isHidden == isActive { nsView.isHidden = !isActive }
+        context.coordinator.setHidden(!isActive, on: nsView)
         // Size is a preference and can change under a view that is already up,
         // so it is applied before the text guard below rather than after it.
         if textView.font?.pointSize != fontSize {
@@ -174,10 +174,29 @@ struct PlainTextEditor: NSViewRepresentable {
         var onCommandReturn: (() -> Void)?
         private weak var textView: NSTextView?
         private var lineMoveMonitor: Any?
+        /// The hidden state the next main-queue turn applies; nil when none is due.
+        private var pendingHidden: Bool?
 
         init(text: Binding<String>, selectedRange: Binding<Range<Int>?>?) {
             self.text = text
             self.selectedRange = selectedRange
+        }
+
+        /// Hiding a view makes AppKit walk the key view loop, which asks the
+        /// hosting view whether it takes first responder, and answering that
+        /// reads the very view graph SwiftUI is updating: a cycle. So the
+        /// change waits for the update to finish, and only the latest asked
+        /// state lands when several updates come in one turn.
+        func setHidden(_ hidden: Bool, on view: NSView) {
+            guard pendingHidden != nil || view.isHidden != hidden else { return }
+            let alreadyScheduled = pendingHidden != nil
+            pendingHidden = hidden
+            guard !alreadyScheduled else { return }
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let hidden = self.pendingHidden else { return }
+                self.pendingHidden = nil
+                if let view, view.isHidden != hidden { view.isHidden = hidden }
+            }
         }
 
         /// Option-Up/Down moves the current line (or every line a selection

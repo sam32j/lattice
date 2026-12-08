@@ -38,7 +38,11 @@ enum RecorderFastGIFExportTests {
             .appendingPathComponent("recorder-fast-gif-export-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        print("fast GIF export: Metal device \(MTLCreateSystemDefaultDevice() == nil ? "absent, fallback encoder" : "present")")
+        // Only the unusual path is worth a line: without Metal these checks
+        // exercise the fallback encoder instead.
+        if MTLCreateSystemDefaultDevice() == nil {
+            print("fast GIF export: no Metal device, checking the fallback encoder")
+        }
         eligibility(suite)
         try await variableFrameRate(suite, folder: folder)
         try await editedTimeline(suite, folder: folder)
