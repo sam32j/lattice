@@ -17,6 +17,12 @@ struct NotchView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private var text: NotchStrings { FeatureStrings.notch(l10n.language) }
 
+    /// How far the island stands left of the display's centre beside the
+    /// system's island; zero over the camera.
+    private var besideOffset: CGFloat {
+        service.geometry.besideAnchor != nil ? service.surfaceShift : 0
+    }
+
     var body: some View {
         surface
             // An activity arriving over the resting companion fades in as the
@@ -34,6 +40,10 @@ struct NotchView: View {
                 transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
             }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+            // Beside the system's island the whole island stands off the
+            // display's centre, so what it shows moves with its outline.
+            .offset(x: besideOffset)
+            .animation(reduceMotion ? nil : .spring(duration: NotchMotion.steadyWidth.duration, bounce: 0), value: besideOffset)
             .foregroundStyle(.white)
             // The window server leaves SwiftUI content that ignores hit tests
             // out of its own hit test unless it is fully opaque. The backdrop
@@ -370,6 +380,7 @@ struct NotchView: View {
                     bandRow(items, band: band, wraps: wraps)
                         .frame(width: service.contentSize.width)
                         .padding(.horizontal, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 } else if let feedback = headerFeedback {
                     // With no row, the reading covers the page's top corner on
                     // the side a row would give it, for the moment it shows.
@@ -393,6 +404,7 @@ struct NotchView: View {
                                alignment: .leading)
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.leading, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -400,6 +412,7 @@ struct NotchView: View {
                     pinMark
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.trailing, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 }
             }
             .contentShape(Rectangle())
@@ -545,7 +558,8 @@ struct NotchView: View {
     /// Compact width shows only X; the regular width shows X Close.
     /// Both use the same collapse action and accessible Close label.
     private func captureCloseButton(title: String, showsTitle: Bool) -> some View {
-        Button(action: service.collapse) {
+        let pill = showsTitle && service.expandedGeometry.roundsEnds
+        return Button(action: service.collapse) {
             HStack(spacing: 4) {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .semibold))
@@ -556,7 +570,8 @@ struct NotchView: View {
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, showsTitle ? 7 : 8)
+            .padding(.leading, pill ? 9 : (showsTitle ? 7 : 8))
+            .padding(.trailing, pill ? 11 : (showsTitle ? 7 : 8))
             .frame(height: 28)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -910,6 +925,14 @@ struct NotchShape: Shape {
     /// with its own corners, instead of the outline hanging from the edge.
     var floatingGap: CGFloat? = nil
     var cutoutWidth: CGFloat = 0
+    /// A capsule around a camera capsule ends in true half circles.
+    var roundEnds = false
+    /// Around a camera capsule: how far above the camera a widened island
+    /// reaches, and the camera's width, at which it keeps to the camera.
+    var cameraLift: CGFloat = 0
+    var liftCameraWidth: CGFloat = 0
+    /// Open, a round island's top corners.
+    var openTopRadius: CGFloat = 24
     var animatableData: CGFloat {
         get { radius }
         set { radius = newValue }
@@ -918,8 +941,10 @@ struct NotchShape: Shape {
     /// The island's outline at a surface of `height`, as its display draws it.
     static func island(height: CGFloat, geometry: NotchGeometry) -> NotchShape {
         NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: height),
-                   floatingGap: geometry.floatingGap,
-                   cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth)
+                   floatingGap: geometry.silhouetteGap,
+                   cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth, roundEnds: geometry.roundsEnds,
+                   cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth,
+                   openTopRadius: geometry.openTopRadius)
     }
 
     func path(in rect: CGRect) -> Path {
@@ -929,6 +954,12 @@ struct NotchShape: Shape {
                               height: max(0, rect.height.isFinite ? rect.height : 0))
         guard safeRect.width > 0, safeRect.height > 0 else { return Path(safeRect) }
         guard attached else { return Path(roundedRect: safeRect, cornerRadius: radius, style: .continuous) }
+        if roundEnds {
+            return Path(NotchLayout.roundIslandPath(
+                in: safeRect, topInset: NotchLayout.cameraLiftInset(width: safeRect.width, cameraWidth: liftCameraWidth,
+                                                                    lift: cameraLift),
+                openTop: openTopRadius))
+        }
         if let floatingGap { return Path(NotchLayout.capsulePath(in: safeRect, gap: floatingGap)) }
         let maxShoulder = NotchLayout.shoulder(height: safeRect.height)
         let wing = cutoutWidth > 0 ? max(0, (safeRect.width - cutoutWidth) / 2) : safeRect.width / 2

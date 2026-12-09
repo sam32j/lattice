@@ -15,12 +15,19 @@ struct NotchButtonStyle: ButtonStyle {
     @State private var hovered = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.notchRoundControls) private var roundControls
 
     func makeBody(configuration: Configuration) -> some View {
         let active = enabled && hovered
+        // In a round island's top row the wash under the pointer is round,
+        // a circle for a glyph and a pill for a label, so the row reads as
+        // one family with the island's round corners.
+        let shape = roundControls
+            ? AnyShape(Capsule(style: .continuous))
+            : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         configuration.label
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                shape
                     .fill(.white.opacity(active && highlights ? 0.09 : 0))
                     .allowsHitTesting(false)
             }
@@ -150,8 +157,13 @@ struct NotchIconButton: View {
     var tint: Color? = nil
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.notchRoundControls) private var roundControls
 
     var body: some View {
+        let fill = selected && hasBackdrop ? 0.12 : 0
+        let shape = roundControls
+            ? AnyShape(Circle())
+            : AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         Button(action: action) {
             LatticeSymbol(symbol)
                 .font(.system(size: 12, weight: .medium))
@@ -159,9 +171,8 @@ struct NotchIconButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: symbol)
                 .frame(width: 28, height: 28)
-                .background(.white.opacity(selected && hasBackdrop ? 0.12 : 0),
-                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(.white.opacity(fill), in: shape)
+                .contentShape(shape)
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 9))
         .help(title)
@@ -309,6 +320,41 @@ private struct NotchSettingsPreviewKey: EnvironmentKey {
 
 private struct NotchBandEnvironmentKey: EnvironmentKey {
     static let defaultValue = NotchBand()
+}
+
+private struct NotchRoundControlsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The top row of an island with round ends, whose controls stand on
+    /// round backdrops instead of bare glyphs.
+    var notchRoundControls: Bool {
+        get { self[NotchRoundControlsKey.self] }
+        set { self[NotchRoundControlsKey.self] = newValue }
+    }
+}
+
+/// The pill under the pointer for a native menu in a round island's top
+/// row, as the row's own controls get through `NotchButtonStyle`.
+struct NotchRowMenuBackdrop: ViewModifier {
+    @Environment(\.notchRoundControls) private var roundControls
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        if roundControls {
+            content
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(.white.opacity(hovered ? 0.09 : 0), in: Capsule(style: .continuous))
+                .contentShape(Capsule(style: .continuous))
+                .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.75), value: hovered)
+                .onHover { hovered = $0 }
+        } else {
+            content
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -1081,13 +1127,14 @@ struct NotchBandBackButton: View {
     var showsTitle: Bool = true
     let action: () -> Void
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.notchRoundControls) private var roundControls
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .font(.system(size: roundControls ? 11 : 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(roundControls ? 0.7 : 0.55))
                 if showsTitle && !title.isEmpty {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
@@ -1095,7 +1142,9 @@ struct NotchBandBackButton: View {
                         .truncationMode(.tail)
                 }
             }
-            .padding(.horizontal, showsTitle && !title.isEmpty ? 7 : 8)
+            .padding(.leading, showsTitle && !title.isEmpty ? (roundControls ? 9 : 7) : 8)
+            .padding(.trailing, showsTitle && !title.isEmpty ? (roundControls ? 11 : 7) : 8)
+            .frame(minWidth: 28)
             .frame(height: 28)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -1112,6 +1161,7 @@ struct NotchBandMenuLabel: View {
     let title: String
     var symbol: String? = nil
     var truncation: Text.TruncationMode = .tail
+    @Environment(\.notchRoundControls) private var roundControls
 
     var body: some View {
         HStack(spacing: 4) {
@@ -1123,7 +1173,7 @@ struct NotchBandMenuLabel: View {
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(.white.opacity(0.85))
-        .padding(.horizontal, 7)
+        .padding(.horizontal, roundControls ? 10 : 7)
         .frame(height: 28)
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }

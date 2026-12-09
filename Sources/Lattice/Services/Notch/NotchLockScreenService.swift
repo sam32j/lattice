@@ -127,7 +127,7 @@ final class NotchLockScreenService {
             let wing = playing ? geometry.lockScreenMusicGeometry.compactActivityWingWidth : geometry.restingWingWidth
             let surface = NotchLockScreenLayout.islandSurface(
                 in: geometry.screen, cameraWidth: geometry.bareCutout.width, cameraHeight: geometry.bareCutout.height,
-                wing: wing)
+                wing: wing, drop: geometry.cameraCapsule ? geometry.floatingDrop : 0)
             frames.islandSurface = surface
             frames.island = surface.map(NotchLockScreenLayout.islandFrame(around:))
         }

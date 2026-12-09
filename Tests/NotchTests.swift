@@ -1145,6 +1145,147 @@ enum NotchTests {
     /// macOS rounds the camera housing it reports, so an edge of the real
     /// notch can show past the island. A fit set by hand moves whatever
     /// follows the cutout and nothing else, and stays on the Mac it was set on.
+    /// A camera in its own capsule, as the display's outline cuts it: 59 by
+    /// 32 points, 8 below the top of a 1512 by 993 display whose menu bar
+    /// macOS reports as a 40-point notch.
+    private static func directTouchContracts(_ suite: TestSuite) {
+        typealias Gesture = NotchDirectTouchGesture
+        let origin = CGPoint(x: 700, y: 970)
+        func stroke(_ points: [CGPoint], duration: TimeInterval = 0.2, fingers: Int = 1,
+                    swipes: Bool = true) -> [Gesture.Outcome] {
+            var gesture = Gesture()
+            var outcomes = [gesture.update(.began, at: origin, time: 0, fingers: fingers, swipes: swipes)]
+            for (index, point) in points.enumerated() {
+                let time = duration * Double(index + 1) / Double(points.count + 1)
+                outcomes.append(gesture.update(.moved, at: point, time: time, fingers: fingers, swipes: swipes))
+            }
+            outcomes.append(gesture.update(.ended, at: points.last ?? origin, time: duration, fingers: 0, swipes: swipes))
+            return outcomes.filter { $0 != .none }
+        }
+        suite.expect(stroke([]) == [.tap], "a finger set down and lifted on the closed island taps it")
+        suite.expect(stroke([CGPoint(x: 706, y: 966)]) == [.tap], "a tap may drift a little")
+        suite.expect(stroke([], duration: 0.8).isEmpty, "a finger resting too long is not a tap")
+        suite.expect(stroke([CGPoint(x: 730, y: 970)], swipes: false).isEmpty,
+                     "a finger dragged sideways away from music neither taps nor skips")
+        suite.expect(stroke([CGPoint(x: 702, y: 960), CGPoint(x: 704, y: 940)]) == [.pullDown],
+                     "a finger pulled down opens the island, once")
+        suite.expect(stroke([CGPoint(x: 700, y: 990)]).isEmpty, "a finger pushed up does nothing")
+        suite.expect(stroke([CGPoint(x: 680, y: 968), CGPoint(x: 650, y: 966)]) == [.swipe(forward: true)],
+                     "a swipe to the left over the music strip skips to the next song")
+        suite.expect(stroke([CGPoint(x: 760, y: 972)]) == [.swipe(forward: false)],
+                     "a swipe to the right goes back a song")
+        suite.expect(stroke([CGPoint(x: 735, y: 945)]).isEmpty,
+                     "a diagonal stroke is neither a pull nor a swipe")
+        suite.expect(stroke([], fingers: 2).isEmpty && stroke([CGPoint(x: 700, y: 940)], fingers: 2).isEmpty,
+                     "two fingers are not the island's to answer")
+        var cancelled = Gesture()
+        _ = cancelled.update(.began, at: origin, time: 0)
+        suite.expect(cancelled.update(.cancelled, at: origin, time: 0.1) == .none && !cancelled.isTracking,
+                     "a cancelled touch forgets its stroke")
+    }
+
+    private static func cameraCapsuleContracts(_ suite: TestSuite) {
+        let size = CGSize(width: 1512, height: 993)
+        let outline = NSBezierPath(rect: CGRect(origin: .zero, size: size))
+        outline.append(NSBezierPath(roundedRect: CGRect(x: 726.5, y: 953, width: 59, height: 32), xRadius: 16, yRadius: 16))
+        let housing = NotchSupport.cameraHousing(in: outline, screenSize: size)
+        let screen = CGRect(origin: .zero, size: size)
+        suite.expect(housing.map { abs($0.minX - 726.5) < 0.01 && abs($0.width - 59) < 0.01 && abs($0.height - 32) < 0.01 } == true
+                     && NotchSupport.cameraDrop(housing: housing, screen: screen) == 8,
+                     "the display's outline gives a capsule camera's housing and its drop below the top edge")
+        let notch = NSBezierPath(rect: CGRect(origin: .zero, size: size))
+        notch.append(NSBezierPath(rect: CGRect(x: 666, y: 961, width: 180, height: 32)))
+        suite.expect(NotchSupport.cameraDrop(housing: NotchSupport.cameraHousing(in: notch, screenSize: size), screen: screen) == 0
+                     && NotchSupport.cameraDrop(housing: nil, screen: screen) == 0
+                     && NotchSupport.cameraHousing(in: NSBezierPath(rect: screen), screenSize: size) == nil,
+                     "a notch cut from the top edge, or no housing at all, keeps the hanging island")
+
+        let capsule = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
+                                    menuBarHeight: 40, compactSideRoom: 100, hideMenuBarGap: true, cameraDrop: 8)
+        suite.expect(capsule.isNotched && capsule.cameraCapsule && !capsule.floats
+                     && capsule.silhouetteGap == 0 && capsule.floatingDrop == 5,
+                     "a camera capsule keeps the camera's layouts but draws the island as a capsule at its drop")
+        suite.expect(capsule.cameraHeight == 35 && capsule.stripHeight == 35
+                     && capsule.physicalCamera == CGRect(x: 726.5, y: 993 - 40, width: 59, height: 32),
+                     "the island takes the capsule's height and the room the system's pill grows into above it, never the menu bar's")
+        suite.expect(capsule.frame(for: CGSize(width: 200, height: 35)).maxY == 993 - 5,
+                     "the island hangs just above the camera's drop, open or closed")
+        let bare = capsule.restingSize(showsContent: false)
+        suite.expect(bare.width == 59 && capsule.cameraLift == 3
+                     && NotchLayout.cameraLiftInset(width: bare.width, cameraWidth: 59, lift: 3) == 3
+                     && NotchLayout.cameraLiftInset(width: 79, cameraWidth: 59, lift: 3) == 0
+                     && NotchLayout.cameraLiftInset(width: 300, cameraWidth: 59, lift: 3) == 0,
+                     "bare, the island keeps to the camera; widened, it reaches over the room the system's pill grows into")
+        let path = NotchLayout.capsulePath(in: CGRect(origin: .zero, size: bare), gap: 0, roundEnds: true, topInset: 3)
+        suite.expect(abs(path.boundingBoxOfPath.minY - 3) < 0.01 && abs(path.boundingBoxOfPath.maxY - 35) < 0.01,
+                     "the bare island is drawn at the camera, below the room the island keeps above it")
+
+        let strip = NotchLayout.roundIslandCorners(height: 35, openTop: capsule.openTopRadius)
+        let open = NotchLayout.roundIslandCorners(height: 300, openTop: capsule.openTopRadius)
+        suite.expect(strip.top == 17.5 && strip.bottom == 17.5 && strip.continuous == 0,
+                     "a closed strip around the camera ends in half circles")
+        suite.expect(open.top == 38 && open.bottom == NotchLayout.surfaceRadius(height: 300) && open.continuous == 1,
+                     "open, the top corners stay as round as the capsule and the bottom ones are the island's own")
+        let roundPath = NotchLayout.roundIslandPath(in: CGRect(x: 0, y: 0, width: 400, height: 35), openTop: 24)
+        let squarePath = NotchLayout.roundIslandPath(in: CGRect(x: 0, y: 0, width: 400, height: 300), openTop: 24)
+        var counts: [Int] = []
+        for path in [roundPath, squarePath] {
+            var count = 0
+            path.applyWithBlock { _ in count += 1 }
+            counts.append(count)
+        }
+        suite.expect(counts[0] == counts[1], "every size of a round island has the same elements, so a resize blends")
+        suite.expect(capsule.cameraCentreY == 19,
+                     "the camera's centre line sits 19 points into the island, where the row's buttons centre")
+
+        // Beside the system's island, a 134 by 34 point live activity 6 below the top.
+        let system = CGRect(x: 687, y: 993 - 40, width: 134, height: 34)
+        let beside = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 40,
+                                   silhouette: .capsule, besideSystemIsland: system)
+        suite.expect(beside.floats && !beside.isNotched && beside.roundsEnds && beside.floatingGap == 0
+                     && beside.stripHeight == 34 && beside.floatingDrop == 6,
+                     "beside the system's island the island is a capsule as tall as it, at its height")
+        suite.expect(beside.besideAnchor == 687 - NotchLayout.besideIslandGap
+                     && beside.besideShift(width: 200).map { 756 + $0 + 100 } == 679,
+                     "the island's right end stays a gap from the system's island, whatever its width")
+        suite.expect(beside.restingSize(showsContent: false).height == 34
+                     && beside.restingSize(showsContent: false).width - NotchLayout.shoulder(height: 34) * 2 <= 34.5,
+                     "bare beside the system's island the island is a circle")
+        let room = NotchMenuBarLayout.besideRoom(screen: screen, anchor: 679, cameraWidth: beside.cameraWidth, barHeight: 40,
+                                                 occupied: [CGRect(x: 400, y: 993 - 30, width: 100, height: 20),
+                                                            CGRect(x: 1100, y: 993 - 30, width: 30, height: 20)])
+        var measured = beside
+        measured.compactSideRoom = room
+        suite.expect(room != nil && abs(NotchCapsuleLayout.availableWidth(measured) - (679 - 508)) <= 1,
+                     "beside the system's island the island takes only the room the menus leave on its left")
+        suite.expect(NotchMenuBarLayout.besideRoom(screen: screen, anchor: 679, cameraWidth: beside.cameraWidth, barHeight: 40,
+                                                   occupied: [CGRect(x: 100, y: 993 - 30, width: 560, height: 20)]) == nil,
+                     "without room for even the bare circle, the island stays off the menus")
+        let monitor = NotchSystemIslandMonitor()
+        var reported: [CGRect?] = []
+        monitor.onChange = { reported.append($0) }
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34))
+        monitor.apply(nil)
+        let heldThroughOneMiss = monitor.frame != nil
+        monitor.apply(nil)
+        suite.expect(heldThroughOneMiss && monitor.frame == nil && reported.count == 2,
+                     "the system's island counts as idle only after two readings find nothing")
+        suite.expect(NotchSystemIslandMonitor.union([CGRect(x: 687, y: 6, width: 134, height: 34)], primaryTop: 993)
+                     == CGRect(x: 687, y: 953, width: 134, height: 34)
+                     && NotchSystemIslandMonitor.union([], primaryTop: 993) == nil,
+                     "accessibility frames, measured from the top, become screen frames")
+        suite.expect(capsule.stripRadius(height: 35) == 17.5,
+                     "strips beside a camera capsule have round ends")
+        let outlined = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
+                                     menuBarHeight: 40, compactSideRoom: 100, outline: true, cameraDrop: 8)
+        suite.expect(outlined.floatingDrop == 8 - 3 - NotchLayout.outlineWidth
+                     && outlined.cameraHeight == 32 + 3 + NotchLayout.outlineWidth * 2,
+                     "an outline around a camera capsule reaches past it above as well as below")
+        let hanging = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 185, menuBarHeight: 33)
+        suite.expect(!hanging.cameraCapsule && hanging.silhouetteGap == nil && hanging.floatingDrop == 0,
+                     "a notch still hangs from the top edge")
+    }
+
     private static func cameraFitContracts(_ suite: TestSuite) {
         let handWritten = NotchCameraFit(width: 2.4, height: 0.3)
         let negative = NotchCameraFit(width: -2.6, height: -1.3)
@@ -1661,6 +1802,8 @@ enum NotchTests {
         NotchMissionControlPollingTests.run(suite)
         activitySelectionContracts(suite)
         railContracts(suite)
+        cameraCapsuleContracts(suite)
+        directTouchContracts(suite)
         presentationSpacingContracts(suite)
         NotchCaptureRoutingTests.run(suite)
         pageTopContracts(suite)

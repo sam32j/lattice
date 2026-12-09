@@ -73,6 +73,7 @@ struct WallpaperSourceMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .font(.system(size: 11, weight: .semibold))
+        .modifier(NotchRowMenuBackdrop())
         .accessibilityLabel(text.sourceMenu)
         .accessibilityValue(title(service.filter))
     }

@@ -157,6 +157,7 @@ struct AppManagerTabMenu: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .controlSize(.small)
+            .modifier(NotchRowMenuBackdrop())
             .accessibilityLabel(strings.tabsLabel)
             .accessibilityValue(state.shownTab.title(strings))
         }

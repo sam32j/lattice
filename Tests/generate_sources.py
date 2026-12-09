@@ -2515,6 +2515,8 @@ def main():
           + declaration(preview, "private struct QuickPreviewCenterActions:").replace("private struct", "struct", 1)
           + declaration(preview, "private struct ScreenshotPreviewActionStyle:").replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/Notch/NotchComponents.swift", "struct NotchButtonStyle:")
+              # The preview is never in the island's top row.
+              .replace("@Environment(\\.notchRoundControls) private var roundControls", "private let roundControls = false")
           + "enum ScreenshotQuickPreviewController {\n"
           + declaration(preview, "    enum Action {")
           + declaration(preview, "    fileprivate static func size(").replace("fileprivate", "", 1)

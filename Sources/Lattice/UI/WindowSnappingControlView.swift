@@ -190,6 +190,7 @@ struct WindowSnappingModeMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .controlSize(.small)
+        .modifier(NotchRowMenuBackdrop())
         .accessibilityLabel(WindowSnappingStrings.current.modeLabel)
         .accessibilityValue(mode.title)
     }
