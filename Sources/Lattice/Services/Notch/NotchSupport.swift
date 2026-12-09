@@ -501,6 +501,120 @@ enum NotchLayout {
         path.addCurve(to: end, control1: c3_1, control2: c3_2)
     }
 
+    /// A circular corner from `start` to `end` through `corner`, in the same
+    /// three curves a squircle corner takes, so the two blend frame by frame.
+    static func addRoundCorner(to path: CGMutablePath, corner: CGPoint, start: CGPoint, end: CGPoint, span: CGFloat) {
+        guard span > 0.0001 else {
+            addSquircleCorner(to: path, corner: corner, start: start, end: end, span: span)
+            return
+        }
+        let uIn = CGPoint(x: (corner.x - start.x) / span, y: (corner.y - start.y) / span)
+        let uOut = CGPoint(x: (end.x - corner.x) / span, y: (end.y - corner.y) / span)
+        let centre = CGPoint(x: start.x + uOut.x * span, y: start.y + uOut.y * span)
+        func point(_ angle: CGFloat) -> CGPoint {
+            CGPoint(x: centre.x - uOut.x * span * cos(angle) + uIn.x * span * sin(angle),
+                    y: centre.y - uOut.y * span * cos(angle) + uIn.y * span * sin(angle))
+        }
+        func tangent(_ angle: CGFloat) -> CGPoint {
+            CGPoint(x: uOut.x * sin(angle) + uIn.x * cos(angle), y: uOut.y * sin(angle) + uIn.y * cos(angle))
+        }
+        let step = CGFloat.pi / 6
+        let handle = 4 / 3 * tan(step / 4) * span
+        for index in 0..<3 {
+            let from = CGFloat(index) * step, to = from + step
+            let p0 = point(from), p3 = index == 2 ? end : point(to)
+            let t0 = tangent(from), t3 = tangent(to)
+            path.addCurve(to: p3,
+                          control1: CGPoint(x: p0.x + t0.x * handle, y: p0.y + t0.y * handle),
+                          control2: CGPoint(x: p3.x - t3.x * handle, y: p3.y - t3.y * handle))
+        }
+    }
+
+    /// How far a capsule `width` wide around a camera capsule keeps below the
+    /// top of its surface: bare, as wide as the camera, it keeps to the
+    /// camera and leaves the `lift` above it; from 20 points wider it reaches
+    /// over the room the system's pill takes as the pointer nears it.
+    static func cameraLiftInset(width: CGFloat, cameraWidth: CGFloat, lift: CGFloat) -> CGFloat {
+        guard lift > 0, width.isFinite, cameraWidth > 0 else { return 0 }
+        return lift * min(1, max(0, (cameraWidth + 20 - width) / 20))
+    }
+
+    /// Between the system's island and the one beside it.
+    static let besideIslandGap: CGFloat = 8
+
+    /// Corners of an island drawn around a camera capsule or beside the
+    /// system's island, at a body `height` tall. Closed, a strip ends in half
+    /// circles, as the system's pill does. Open, its top corners stay at
+    /// `openTop`, concentric with the row's buttons, and its bottom corners
+    /// are the island's own, which the cards inside follow; circular corners
+    /// turn into the island's continuous ones as it opens.
+    static func roundIslandCorners(height: CGFloat, openTop: CGFloat) -> (top: CGFloat, bottom: CGFloat, continuous: CGFloat) {
+        let height = height.isFinite ? max(0, height) : 0
+        return (min(height / 2, openTop),
+                min(height / 2, max(surfaceRadius(height: height), 22)),
+                min(1, max(0, (height - 44) / 36)))
+    }
+
+    /// The outline of such an island. It has the same elements at every size
+    /// as the capsule's, so every frame of a resize blends.
+    static func roundIslandPath(in rect: CGRect, topInset: CGFloat = 0, openTop: CGFloat) -> CGPath {
+        var body = capsuleBody(in: rect, gap: 0)
+        let inset = min(max(0, topInset), body.height / 2)
+        body.origin.y += inset
+        body.size.height -= inset
+        let corners = roundIslandCorners(height: body.height, openTop: openTop)
+        let top = min(corners.top, body.width / 2), bottom = min(corners.bottom, body.width / 2)
+        let blend = corners.continuous
+        let (left, right, minY, maxY) = (body.minX, body.maxX, body.minY, body.maxY)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: left + top, y: minY))
+        path.addLine(to: CGPoint(x: right - top, y: minY))
+        addBlendedCorner(to: path, corner: CGPoint(x: right, y: minY), start: CGPoint(x: right - top, y: minY),
+                         end: CGPoint(x: right, y: minY + top), span: top, continuous: blend)
+        path.addLine(to: CGPoint(x: right, y: maxY - bottom))
+        addBlendedCorner(to: path, corner: CGPoint(x: right, y: maxY), start: CGPoint(x: right, y: maxY - bottom),
+                         end: CGPoint(x: right - bottom, y: maxY), span: bottom, continuous: blend)
+        path.addLine(to: CGPoint(x: left + bottom, y: maxY))
+        addBlendedCorner(to: path, corner: CGPoint(x: left, y: maxY), start: CGPoint(x: left + bottom, y: maxY),
+                         end: CGPoint(x: left, y: maxY - bottom), span: bottom, continuous: blend)
+        path.addLine(to: CGPoint(x: left, y: minY + top))
+        addBlendedCorner(to: path, corner: CGPoint(x: left, y: minY), start: CGPoint(x: left, y: minY + top),
+                         end: CGPoint(x: left + top, y: minY), span: top, continuous: blend)
+        path.closeSubpath()
+        return path
+    }
+
+    /// A corner part of the way from circular to continuous, curve by curve.
+    static func addBlendedCorner(to path: CGMutablePath, corner: CGPoint, start: CGPoint, end: CGPoint,
+                                 span: CGFloat, continuous: CGFloat) {
+        func curves(_ round: Bool) -> [(CGPoint, CGPoint, CGPoint)] {
+            let probe = CGMutablePath()
+            probe.move(to: start)
+            if round { addRoundCorner(to: probe, corner: corner, start: start, end: end, span: span) }
+            else { addSquircleCorner(to: probe, corner: corner, start: start, end: end, span: span) }
+            var result: [(CGPoint, CGPoint, CGPoint)] = []
+            probe.applyWithBlock { element in
+                let points = element.pointee.points
+                if element.pointee.type == .addCurveToPoint { result.append((points[0], points[1], points[2])) }
+            }
+            return result
+        }
+        let round = curves(true), squircle = curves(false)
+        let t = min(1, max(0, continuous))
+        func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        for index in 0..<min(round.count, squircle.count) {
+            let a = round[index], b = squircle[index]
+            path.addCurve(to: index == round.count - 1 ? end : mix(a.2, b.2), control1: mix(a.0, b.0), control2: mix(a.1, b.1))
+        }
+    }
+
+    /// How far the system's own pill around a camera capsule grows past the
+    /// camera as the pointer nears it, measured on a 59 by 32 point camera.
+    /// The island sits above the menu bar it is drawn in, so a widened island
+    /// reaching over this keeps it from showing around the island; below, the
+    /// island's own hover growth and its open shape cover it.
+    static let systemPillHoverOutset = (side: CGFloat(5), top: CGFloat(3), bottom: CGFloat(2))
+
     // MARK: Capsule
     // Without a camera the island can float in the menu bar as a capsule.
     // Open, it keeps the hanging island's sizes, so its window, hover, pages
@@ -544,12 +658,24 @@ enum NotchLayout {
 
     /// The capsule outline. Every size, down to a line, has the same elements,
     /// so any two frames of a resize blend, and continuous squircle corners make a
-    /// strip's ends smooth and curvature-continuous.
-    static func capsulePath(in rect: CGRect, gap: CGFloat) -> CGPath {
-        let body = capsuleBody(in: rect, gap: gap)
+    /// strip's ends smooth and curvature-continuous. `roundEnds` draws circular
+    /// corners instead, so a closed strip ends in true half circles, as the
+    /// camera capsule it wraps does. `topInset` lowers its top edge alone.
+    static func capsulePath(in rect: CGRect, gap: CGFloat, roundEnds: Bool = false, topInset: CGFloat = 0) -> CGPath {
+        var body = capsuleBody(in: rect, gap: gap)
+        let inset = min(max(0, topInset), body.height / 2)
+        body.origin.y += inset
+        body.size.height -= inset
         let corner = min(capsuleRadius(height: body.height), body.width / 2)
         let (left, right, top, bottom) = (body.minX, body.maxX, body.minY, body.maxY)
         let path = CGMutablePath()
+        func addSquircleCorner(to path: CGMutablePath, corner: CGPoint, start: CGPoint, end: CGPoint, span: CGFloat) {
+            if roundEnds {
+                NotchLayout.addRoundCorner(to: path, corner: corner, start: start, end: end, span: span)
+            } else {
+                NotchLayout.addSquircleCorner(to: path, corner: corner, start: start, end: end, span: span)
+            }
+        }
         path.move(to: CGPoint(x: left + corner, y: top))
         path.addLine(to: CGPoint(x: right - corner, y: top))
         addSquircleCorner(to: path,
@@ -2086,6 +2212,57 @@ enum NotchSupport {
         NSScreen.screens.contains { !($0.safeAreaInsets.top > 0) }
     }
 
+    /// The camera housing as the display's own outline cuts it, in the
+    /// screen's coordinates. macOS reports every housing as a notch the
+    /// height of the menu bar, but a display whose camera sits in a capsule
+    /// clear of the top edge cuts only that capsule from its outline.
+    static func cameraHousing(of screen: NSScreen) -> CGRect? {
+        let selector = NSSelectorFromString("bezelPath")
+        guard screen.safeAreaInsets.top > 0, screen.responds(to: selector),
+              let path = screen.perform(selector)?.takeUnretainedValue() as? NSBezierPath else { return nil }
+        return cameraHousing(in: path, screenSize: screen.frame.size)
+            .map { $0.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY) }
+    }
+
+    /// The outline's inner subpath near the top: the screen's own outline
+    /// is the one as wide as the display.
+    static func cameraHousing(in path: NSBezierPath, screenSize: CGSize) -> CGRect? {
+        var subpaths: [CGRect] = []
+        var current = CGRect.null
+        var points = [NSPoint](repeating: .zero, count: 3)
+        for index in 0..<path.elementCount {
+            let element = path.element(at: index, associatedPoints: &points)
+            switch element {
+            case .moveTo:
+                if !current.isNull { subpaths.append(current) }
+                current = CGRect(origin: points[0], size: .zero)
+            case .lineTo:
+                current = current.union(CGRect(origin: points[0], size: .zero))
+            case .curveTo, .cubicCurveTo:
+                current = current.union(CGRect(origin: points[2], size: .zero))
+            case .quadraticCurveTo:
+                current = current.union(CGRect(origin: points[1], size: .zero))
+            case .closePath:
+                break
+            @unknown default:
+                break
+            }
+        }
+        if !current.isNull { subpaths.append(current) }
+        return subpaths.first { box in
+            box.width > 0 && box.height > 0 && box.width < screenSize.width / 2
+                && box.maxY > screenSize.height - 64 && box.height < 64
+        }
+    }
+
+    /// How far a camera housing's capsule sits below the top of the display;
+    /// zero for a notch cut from the top edge.
+    static func cameraDrop(housing: CGRect?, screen: CGRect) -> CGFloat {
+        guard let housing else { return 0 }
+        let drop = (screen.maxY - housing.maxY).rounded()
+        return drop >= 1 && drop < 20 ? drop : 0
+    }
+
     static let toolColumns = 5
     static let defaultHoverDelay = 0.25
     static let hoverDelayRange = 0.10...1.0
@@ -2657,8 +2834,21 @@ struct NotchGeometry: Equatable {
     /// Nil hangs the island from the top edge. A capsule floats this far
     /// inside the menu bar, above and below its strips.
     let floatingGap: CGFloat?
-    /// How far a fitted capsule sits below the top of the display, open or closed.
+    /// How far a fitted capsule sits below the top of the display, open or
+    /// closed, or how far a camera in its own capsule sits below it.
     let floatingDrop: CGFloat
+    /// The camera sits in a capsule clear of the top edge, as on the phone,
+    /// rather than in a notch: the island is drawn as a capsule around it
+    /// while its pages and strips still wrap the camera.
+    let cameraCapsule: Bool
+    /// How far above a camera capsule the island reaches once it shows
+    /// something, over the room the system's own pill takes as the pointer
+    /// nears it. Bare, the island keeps to the camera.
+    let cameraLift: CGFloat
+    /// The system's own island, in screen coordinates, while it shows a live
+    /// activity. The island then steps aside as a capsule of its own, its
+    /// right end `besideAnchor`.
+    let besideSystemIsland: CGRect?
     /// How far past a physical camera an outlined island reaches on each side
     /// and below. The line is drawn inside the island's edge, so an island
     /// that only covers the camera would hide it behind the housing.
@@ -2687,23 +2877,42 @@ struct NotchGeometry: Equatable {
     init(screen: CGRect, safeAreaTop: CGFloat, cameraWidth: CGFloat, physicalCameraX: CGFloat? = nil, layout: NotchSize = .compact,
          menuBarHeight: CGFloat = 24, compactSideRoom: CGFloat? = nil,
          cameraFit: NotchCameraFit = .zero, silhouette: NotchSilhouette = .notch, capsuleFit: NotchCapsuleFit = .zero,
-         hideMenuBarGap: Bool = false, outline: Bool = false, barEdge: CGFloat = 0) {
+         hideMenuBarGap: Bool = false, outline: Bool = false, barEdge: CGFloat = 0,
+         cameraDrop: CGFloat = 0, besideSystemIsland: CGRect? = nil) {
         self.screen = screen
         self.layout = layout
         let barHeight = menuBarHeight.isFinite ? min(64, max(16, menuBarHeight)) : 24
         isNotched = safeAreaTop.isFinite && safeAreaTop > 0 && cameraWidth.isFinite && cameraWidth > 0
+        // `safeAreaTop` is then the capsule's own height, below its drop.
+        let drop = isNotched && cameraDrop.isFinite ? min(max(0, cameraDrop), 20) : 0
+        cameraCapsule = drop > 0
         physicalCamera = isNotched ? CGRect(x: physicalCameraX ?? (screen.midX - cameraWidth / 2),
-                                           y: screen.maxY - safeAreaTop, width: cameraWidth, height: safeAreaTop) : nil
+                                           y: screen.maxY - drop - safeAreaTop, width: cameraWidth, height: safeAreaTop) : nil
         // Only a physical camera has an outline to match; a simulated one follows the bar.
         let fit = isNotched ? cameraFit : .zero
         // A capsule replaces only a simulated cutout. It is as wide as the
         // cutout of the bar it sits in with its usual margins, so a bar hidden
         // on one display and shown on another draws the same capsule on both.
-        let gap: CGFloat? = !isNotched && silhouette == .capsule ? NotchLayout.capsuleGap(barHeight: barHeight) : nil
+        // Beside the system's island the capsule is its twin: as tall as it,
+        // at its height, with no margins of its own.
+        let beside = isNotched ? nil : besideSystemIsland.flatMap {
+            $0.width > 0 && $0.height >= 16 && $0.height <= 64 && $0.maxY <= screen.maxY + 1 ? $0 : nil
+        }
+        self.besideSystemIsland = beside
+        let gap: CGFloat? = beside != nil ? 0
+            : !isNotched && silhouette == .capsule ? NotchLayout.capsuleGap(barHeight: barHeight) : nil
         floatingGap = gap
         // A fitted capsule grows from its top edge, keeping its margins.
-        let capsuleFit = gap == nil ? NotchCapsuleFit.zero : capsuleFit
-        floatingDrop = capsuleFit.drop
+        let capsuleFit = gap == nil || beside != nil ? NotchCapsuleFit.zero : capsuleFit
+        // An outline around a camera capsule reaches above it as well, and so
+        // does a widened island, over the room the system's own pill takes as
+        // the pointer nears it.
+        let room = isNotched && outline ? NotchLayout.outlineWidth : 0
+        let lift = cameraCapsule ? min(drop, NotchLayout.systemPillHoverOutset.top) : 0
+        let capsuleTop = cameraCapsule ? min(drop, lift + room) : 0
+        cameraLift = lift
+        floatingDrop = cameraCapsule ? drop - capsuleTop
+            : beside.map { max(0, (screen.maxY - $0.maxY).rounded()) } ?? capsuleFit.drop
         capsuleWidthFit = capsuleFit.width
         // The bar ends in a hairline, `barEdge` thick, that reads as its edge:
         // the capsule's margin below is measured from it, as the one above is
@@ -2711,18 +2920,26 @@ struct NotchGeometry: Equatable {
         // bar. Its width keeps following the whole bar.
         let edge = barEdge.isFinite ? min(max(0, barEdge), 1) : 0
         let fullStrip = gap.map { max(barHeight + capsuleFit.height, $0 * 2 + 12) }
-        let stripHeight = gap.map { max(barHeight - edge + capsuleFit.height, $0 * 2 + 12) } ?? barHeight
+        let stripHeight = beside.map { $0.height.rounded() }
+            ?? gap.map { max(barHeight - edge + capsuleFit.height, $0 * 2 + 12) } ?? barHeight
         let profileHeight = gap.flatMap { gap in fullStrip.map { $0 - (gap - NotchLayout.capsuleMargin) * 2 } }
             ?? barHeight
         // A capsule's camera is only the room it keeps, on whole points.
         let simulated = 180 * profileHeight / 32
         // A simulated cutout sits on the menu bar, where its outline already shows.
-        let room = isNotched && outline ? NotchLayout.outlineWidth : 0
         outlineRoom = room
+        // Beside the system's island the bare capsule is a circle, and its
+        // strips take only the room the menus leave on its left.
+        let besideBare = (stripHeight + NotchLayout.shoulder(height: stripHeight) * 2).rounded(.up)
         self.cameraWidth = min(isNotched ? max(0, cameraWidth + fit.width + room * 2)
+                               : beside != nil ? besideBare
                                : gap == nil ? simulated : (simulated + capsuleFit.width).rounded(),
                                screen.width * 0.7)
-        if isNotched {
+        if cameraCapsule {
+            // The capsule floats in the bar: covering the bar would hang it
+            // from the top edge again.
+            cameraHeight = min(max(0, safeAreaTop + fit.height + capsuleTop + room), 64)
+        } else if isNotched {
             // The menu bar can extend slightly below the camera's safe area.
             // Optionally cover its full height before applying a manual fit.
             let baseHeight = hideMenuBarGap ? max(safeAreaTop, barHeight) : safeAreaTop
@@ -2736,10 +2953,38 @@ struct NotchGeometry: Equatable {
 
     /// The island floats in the menu bar instead of hanging from the top edge.
     var floats: Bool { floatingGap != nil }
+    /// The gap a capsule outline is drawn with, nil for the hanging notch:
+    /// a camera capsule's island is drawn as a capsule with no gap, its
+    /// window already hung at the camera's drop.
+    var silhouetteGap: CGFloat? { floatingGap ?? (cameraCapsule ? 0 : nil) }
+    /// Capsules around a camera capsule or beside the system's island end in
+    /// true half circles, as the system's pill does.
+    var roundsEnds: Bool { cameraCapsule || besideSystemIsland != nil }
+    /// The open island's top corners: as round as the capsule it opens from.
+    var openTopRadius: CGFloat { 38 }
+    /// The camera's centre line below the island's top edge.
+    var cameraCentreY: CGFloat? {
+        physicalCamera.map { (screen.maxY - floatingDrop) - $0.midY }
+    }
+    /// Where the island's right end stays beside the system's island.
+    var besideAnchor: CGFloat? { besideSystemIsland.map { $0.minX - NotchLayout.besideIslandGap } }
+    /// The shift that keeps a surface `width` wide at `besideAnchor`.
+    func besideShift(width: CGFloat) -> CGFloat? {
+        besideAnchor.map { anchor in
+            let minX = max(screen.minX + 8, anchor - width)
+            return (minX + width / 2 - screen.midX).rounded()
+        }
+    }
+    /// Corners of a strip of this height beside the camera: a camera
+    /// capsule's round ends, or the hanging island's.
+    func stripRadius(height: CGFloat) -> CGFloat {
+        cameraCapsule ? NotchLayout.capsuleRadius(height: height) : NotchLayout.surfaceRadius(height: height)
+    }
 
     func hasSameMenuBar(as other: NotchGeometry) -> Bool {
         screen == other.screen && cameraWidth == other.cameraWidth && physicalCamera == other.physicalCamera
-            && menuBarHeight == other.menuBarHeight && isNotched == other.isNotched
+            && menuBarHeight == other.menuBarHeight && isNotched == other.isNotched && floatingDrop == other.floatingDrop
+            && besideSystemIsland == other.besideSystemIsland
     }
 
     /// Below a camera, or below the space it would take. A capsule has
@@ -2776,7 +3021,12 @@ struct NotchGeometry: Equatable {
     /// buttons as far from the top edge as the page is from the bottom. A
     /// page with no row starts as far from the top as it ends from the bottom.
     var headerTopInset: CGFloat {
-        if isNotched, !floats { return headerCameraGap > 0 ? 0 : safeContentTop }
+        if isNotched, !floats {
+            guard headerCameraGap > 0 else { return safeContentTop }
+            // Around a camera capsule the row's buttons share its centre line.
+            guard cameraCapsule, let centre = cameraCentreY else { return 0 }
+            return max(0, (centre - NotchLayout.headerHeight / 2).rounded())
+        }
         guard headerRowHeight > 0 else { return NotchLayout.bottomInset }
         return floats ? NotchLayout.bottomInset - (NotchLayout.headerHeight - 28) / 2 : 0
     }
@@ -2831,6 +3081,8 @@ struct NotchGeometry: Equatable {
         // wings, closer to the phone's proportions, and on whole points,
         // as the window around it is.
         guard floats else { return CGSize(width: cameraWidth, height: cameraHeight) }
+        // Beside the system's island the bare capsule is a circle.
+        if besideSystemIsland != nil { return CGSize(width: cameraWidth, height: cameraHeight) }
         let shoulders = NotchLayout.shoulder(height: stripHeight) * 2
         let capsule = max(NotchLayout.capsuleRestingAspect * stripBodyHeight + capsuleWidthFit, stripBodyHeight * 2)
         return CGSize(width: min(cameraWidth, (capsule + shoulders).rounded()), height: cameraHeight)
@@ -2881,7 +3133,7 @@ struct NotchGeometry: Equatable {
     var compactMusicArtworkRadius: CGFloat {
         let side = compactMusicArtworkSide
         guard compactMusicArtworkFills else { return side * 0.28 }
-        let concentric = NotchLayout.surfaceRadius(height: compactActivitySize.height)
+        let concentric = stripRadius(height: compactActivitySize.height)
             - (compactActivityContentHeight - side) / 2
         return min(side / 2, max(side * 0.2, concentric))
     }
@@ -2904,7 +3156,7 @@ struct NotchGeometry: Equatable {
     var compactMusicLabelInset: CGFloat {
         let height = compactActivityContentHeight
         let shoulder = NotchLayout.shoulder(height: height)
-        let bottom = NotchLayout.surfaceRadius(height: height)
+        let bottom = stripRadius(height: height)
         // Wings normally provide this room. When menus hide them, the center
         // text must also clear the silhouette's shoulders and bottom corners.
         return max(4, shoulder + bottom + 4 - compactActivityWingWidth)
@@ -3033,7 +3285,7 @@ struct NotchGeometry: Equatable {
     func compactActivityEdgeInset(boxHeight: CGFloat, radius: CGFloat,
                                   gap: CGFloat = NotchLayout.compactEdgeGap) -> CGFloat {
         let shoulder = compactActivityShoulder
-        let corner = min(NotchLayout.surfaceRadius(height: compactActivitySize.height),
+        let corner = min(stripRadius(height: compactActivitySize.height),
                          (compactActivitySize.width - shoulder * 2) / 2)
         let flat = shoulder + gap - compactActivityHorizontalPadding
         let below = (compactActivityContentHeight - boxHeight) / 2
@@ -3664,6 +3916,22 @@ enum NotchMenuBarLayout {
         let visibleStatus = statusItems.filter { physicalCamera?.contains($0.intersection(bar)) != true }
         return sideRoom(screen: screen, cameraWidth: cameraWidth, barHeight: barHeight,
                         occupied: menuItems + visibleStatus)
+    }
+
+    /// Room beside the system's island: what the menus on its left leave up
+    /// to `anchor`, as the room each side of `cameraWidth` would take, or nil
+    /// when not even the bare capsule fits there.
+    static func besideRoom(screen: CGRect, anchor: CGFloat, cameraWidth: CGFloat, barHeight: CGFloat,
+                           occupied: [CGRect]) -> CGFloat? {
+        let bar = CGRect(x: screen.minX, y: screen.maxY - barHeight, width: screen.width, height: barHeight)
+        var left = screen.minX + 8
+        for rect in occupied where rect.intersects(bar) {
+            guard rect.minX.isFinite, rect.maxX.isFinite, rect.width > 0 else { return nil }
+            if rect.minX < anchor - 1 { left = max(left, min(anchor, rect.maxX + 8)) }
+        }
+        let available = anchor - left
+        guard available >= cameraWidth else { return nil }
+        return ((available - cameraWidth) / 2).rounded(.down)
     }
 
     static func sideRoom(screen: CGRect, cameraWidth: CGFloat, barHeight: CGFloat,

@@ -113,7 +113,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             return self.currentGeometry.screen.midX - self.panel.frame.minX - self.canvas.convert(CGPoint.zero, to: nil).x
         }
         canvas.cutoutWidth = { [weak self] in self?.currentGeometry.floats == true ? 0 : (self?.currentGeometry.cameraWidth ?? 0) }
-        canvas.setFloatingGap(geometry.floatingGap)
+        canvas.setFloatingGap(geometry.silhouetteGap, roundEnds: geometry.roundsEnds,
+                              lift: (geometry.cameraLift, geometry.cameraWidth), openTop: geometry.openTopRadius)
         canvas.layoutSubtreeIfNeeded()
         appliedFrame = panel.frame
         overlaySpace?.add(panel)
@@ -392,7 +393,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         guard !concealedForMissionControl || restoringFromMissionControl || preserveMissionControlRestoration else { return }
         // Choosing the capsule or the notch redraws the island at once, even
         // at a size it already has.
-        canvas.setFloatingGap(geometry.floatingGap)
+        canvas.setFloatingGap(geometry.silhouetteGap, roundEnds: geometry.roundsEnds,
+                              lift: (geometry.cameraLift, geometry.cameraWidth), openTop: geometry.openTopRadius)
         hidesWhenSettled = hideWhenSettled
         if relocationHidden { panel.holdsWave = !hideWhenSettled }
         if hideWhenSettled {
@@ -494,8 +496,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let previousPath = revealing
             ? NotchShape(attached: true,
                          radius: geometry.isNotched ? NotchLayout.surfaceRadius(height: previousSize.height) : 0,
-                         floatingGap: geometry.floatingGap,
-                         cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth)
+                         floatingGap: geometry.silhouetteGap,
+                         cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth, roundEnds: geometry.roundsEnds,
+                         cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth,
+                         openTopRadius: geometry.openTopRadius)
                 .path(in: CGRect(origin: .zero, size: previousSize)).cgPath
             : canvas.visiblePath
         let sameScreen = geometry.screen == currentGeometry.screen
@@ -1190,6 +1194,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.setActivationArea(rect, title: title, willPress: willPress, activate: activate)
     }
 
+    /// The island's own button under a screen point, where a click opens it.
+    func activationButton(at screenPoint: CGPoint) -> NotchActivationButton? {
+        guard isPresented, !concealedForMissionControl else { return nil }
+        return panel.contentView?.hitTest(panel.convertPoint(fromScreen: screenPoint)) as? NotchActivationButton
+    }
+
 #if LATTICE_DEVELOPMENT
     func probeOnNextLayout(_ action: @escaping () -> Void) {
         quickAccessContainer?.nextProbeLayout = action
@@ -1438,6 +1448,18 @@ final class NotchPanel: NSPanel, NotchWaveHold {
     /// A right-click the island answers itself, such as the closed island's activity menu.
     var handleSecondaryClick: ((NSEvent) -> Bool)?
     var handleIndirectTouches: ((NSEvent, NSView) -> Bool)?
+    /// A finger on a touchscreen, which the island answers itself while it
+    /// is closed. True claims the stroke.
+    var handleDirectTouches: ((NSEvent) -> Bool)?
+    /// Whether a click a touchscreen made lands where the island answers
+    /// fingers itself.
+    var ownsTouchClick: ((NSEvent) -> Bool)?
+    /// Until when the clicks a claimed stroke may also produce are dropped,
+    /// so a tap that opened the island does not close it again.
+    private var touchClicksDroppedUntil: TimeInterval = 0
+    /// Clicks a touchscreen makes are marked as such; once its fingers have
+    /// reached the island themselves, those are always theirs to answer.
+    private var receivesDirectTouches = false
     var visibilityDidChange: (() -> Void)?
     /// Set while the panel is offscreen only to change displays. The music
     /// wave keeps its pose instead of falling to dots and starting again.
@@ -1488,6 +1510,18 @@ final class NotchPanel: NSPanel, NotchWaveHold {
             // the uppermost interactive window. Reassert an arrow here rather
             // than inheriting the I-beam from a text field beneath it.
             NSCursor.arrow.set()
+        }
+        if event.type == .directTouch {
+            receivesDirectTouches = true
+            if handleDirectTouches?(event) == true {
+                touchClicksDroppedUntil = ProcessInfo.processInfo.systemUptime + 0.5
+                return
+            }
+        }
+        if [.leftMouseDown, .leftMouseUp, .leftMouseDragged].contains(event.type),
+           ProcessInfo.processInfo.systemUptime < touchClicksDroppedUntil
+            || (receivesDirectTouches && event.subtype == .touch && ownsTouchClick?(event) == true) {
+            return
         }
         if event.type == .rightMouseDown, handleSecondaryClick?(event) == true { return }
         if event.type == .scrollWheel {
@@ -1828,6 +1862,12 @@ private final class NotchCanvas: NSView {
     private let edgeMask = CALayer()
     /// Nil hangs the island from the top edge; a capsule floats this far inside it.
     private(set) var floatingGap: CGFloat?
+    /// Around a camera capsule the capsule ends in true half circles.
+    private(set) var roundEnds = false
+    /// Around a camera capsule: how far a widened island reaches above it,
+    /// and the camera's width.
+    private var cameraLift: (lift: CGFloat, cameraWidth: CGFloat) = (0, 0)
+    private var openTopRadius: CGFloat = 24
     /// The size the silhouette's model path was drawn for.
     private var silhouetteSize = CGSize.zero
     private var outlineEnabled = false
@@ -1940,9 +1980,17 @@ private final class NotchCanvas: NSView {
     /// Switching between the capsule and the hanging outline redraws the
     /// resting island at once. A capsule's outline goes all the way round:
     /// it floats clear of the screen's edge.
-    func setFloatingGap(_ gap: CGFloat?) {
-        guard floatingGap != gap else { return }
+    func setFloatingGap(_ gap: CGFloat?, roundEnds: Bool = false, lift: (CGFloat, CGFloat) = (0, 0), openTop: CGFloat = 24) {
+        guard floatingGap != gap || self.roundEnds != roundEnds || openTopRadius != openTop
+                || cameraLift.lift != lift.0 || cameraLift.cameraWidth != lift.1 else { return }
+        openTopRadius = openTop
+        // Stepping beside the system's island keeps the same round capsule,
+        // so the island moves there without being redrawn at once.
+        let sameOutline = floatingGap == gap && self.roundEnds == roundEnds
         floatingGap = gap
+        self.roundEnds = roundEnds
+        cameraLift = (lift.0, lift.1)
+        if sameOutline { return }
         stopMotion()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -2157,7 +2205,9 @@ private final class NotchCanvas: NSView {
         let cutout = floatingGap != nil ? 0 : (cutoutWidth?() ?? 0)
         let path = NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: size.height),
                               floatingGap: floatingGap,
-                              cutoutWidth: cutout)
+                              cutoutWidth: cutout, roundEnds: roundEnds,
+                              cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
+                              openTopRadius: openTopRadius)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
     }
@@ -3039,6 +3089,11 @@ final class NotchActivationButton: NSButton {
         super.mouseDown(with: event)
     }
     @objc func invoke() { activate?() }
+    /// A tap on a touchscreen, as a click would press it.
+    func pressFromTouch() {
+        willPress?()
+        activate?()
+    }
 }
 
 private final class NotchHostingView: NSHostingView<AnyView> {

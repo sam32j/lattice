@@ -52,7 +52,9 @@ struct NotchLockScreenIsland: View {
         let wing = max(0, (size.width - cameraWidth) / 2)
         let padlockSide = min(geometry.compactMusicArtworkSide, wing)
         let playing = model.showsMusic(music.playback) && music.playback?.isPlaying == true
-        NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: size.height))
+        NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: size.height),
+                   floatingGap: geometry.cameraCapsule ? 0 : nil, roundEnds: geometry.cameraCapsule,
+                   cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth)
             .fill(drawsBackground ? Color.black : Color.clear)
             .overlay {
                 HStack(spacing: 0) {
@@ -79,7 +81,9 @@ struct NotchLockScreenIsland: View {
             .frame(width: size.width, height: size.height)
             // Keep the camera fixed while the wings retract behind it.
             .frame(width: model.islandRevealed ? size.width : cameraWidth, height: size.height)
-            .clipShape(NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: size.height)))
+            .clipShape(NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: size.height),
+                   floatingGap: geometry.cameraCapsule ? 0 : nil, roundEnds: geometry.cameraCapsule,
+                   cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth))
             .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: model.islandRevealed)
             .padding(.leading, origin.x + (model.islandRevealed ? 0 : (size.width - cameraWidth) / 2))
             .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: model.islandRevealed)

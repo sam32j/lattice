@@ -442,6 +442,7 @@ struct KillProcessScopeMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .controlSize(.small)
+        .modifier(NotchRowMenuBackdrop())
         .accessibilityLabel(strings.scopeLabel)
         .accessibilityValue(strings.scopeName(scope))
     }

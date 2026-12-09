@@ -168,7 +168,7 @@ struct LatticeHubView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
                 } else {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         islandToolsMenuButton
                         if updateOffered {
                             islandUpdateButton
@@ -179,7 +179,7 @@ struct LatticeHubView: View {
         }, trailing: {
             if notchSize != nil {
                 if launcher.activeUtility != nil {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         if launcher.activeUtility == .recentCaptures {
                             NotchClearCapturesButton()
                         }
@@ -210,7 +210,7 @@ struct LatticeHubView: View {
                         islandPinButton
                     }
                 } else {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         if !launcher.isEditing {
                             if service.modules.contains(.notifications) {
                                 islandNotificationButton
@@ -419,6 +419,10 @@ struct LatticeHubView: View {
             return "bell"
         }
     }
+
+    /// Round backdrops in a round island's row need air between them;
+    /// bare glyphs sit closer.
+    private var rowSpacing: CGFloat { service.expandedGeometry.roundsEnds ? 6 : 3 }
 
     private var islandNotificationButton: some View {
         NotchIconButton(

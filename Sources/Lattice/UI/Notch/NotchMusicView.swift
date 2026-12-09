@@ -494,7 +494,9 @@ struct NotchMusicView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: pid)
             .frame(width: 18, height: 18)
-            .padding(3)
+            // As large as the row's other glyphs beside a camera capsule,
+            // so its hover circle matches theirs.
+            .padding(NotchService.shared.expandedGeometry.roundsEnds ? 5 : 3)
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .help("\(extras.playbackSource): \(name)")

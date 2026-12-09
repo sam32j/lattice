@@ -118,12 +118,15 @@ enum NotchLockScreenLayout {
     /// music strip's wings so the island keeps its size as the Mac locks. It
     /// is the camera's exact fitted height, as the closed strips keep it: a
     /// half point more would show as a dark line under the housing.
-    static func islandSurface(in screen: CGRect, cameraWidth: CGFloat, cameraHeight: CGFloat, wing: CGFloat) -> CGRect? {
+    static func islandSurface(in screen: CGRect, cameraWidth: CGFloat, cameraHeight: CGFloat, wing: CGFloat,
+                              drop: CGFloat = 0) -> CGRect? {
         guard [screen.width, screen.height, cameraWidth, cameraHeight, wing].allSatisfy({ $0.isFinite && $0 > 0 }) else { return nil }
         let width = min(screen.width - 24, cameraWidth + wing * 2)
         guard width > cameraWidth else { return nil }
         // Centred on the camera to the half point: a notch only comes on Retina displays.
-        return CGRect(x: screen.midX - width / 2, y: screen.maxY - cameraHeight, width: width, height: cameraHeight)
+        // A camera in its own capsule keeps the island at its drop.
+        let drop = drop.isFinite ? max(0, drop) : 0
+        return CGRect(x: screen.midX - width / 2, y: screen.maxY - drop - cameraHeight, width: width, height: cameraHeight)
     }
 
     /// The island's window. The lock screen's windows land on whole points,
