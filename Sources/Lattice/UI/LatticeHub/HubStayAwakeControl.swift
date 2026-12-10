@@ -19,6 +19,7 @@ struct HubStayAwakeControl: View {
     private var locale: Locale { l10n.language.formattingLocale() }
     @State private var showingOptions = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPressed = false
     @Environment(\.displayScale) private var displayScale
     /// Width of the toggle's left half, the stage the bolt and countdown share;
     /// its right edge is the separator, which the countdown emerges from.
@@ -162,12 +163,9 @@ struct HubStayAwakeControl: View {
             let status = HubStayAwakePopover.status(awake, now: context.date, l10n: l10n)
             HStack(spacing: 0) {
                 Button {
-                    if isEditing {
-                        onHide()
-                    } else {
-                        awake.toggleFromHub()
-                        HubStayAwakePopover.announce(awake, l10n: l10n)
-                    }
+                    guard !isEditing else { return }
+                    awake.toggleFromHub()
+                    HubStayAwakePopover.announce(awake, l10n: l10n)
                 } label: {
                     stage(now: context.date)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -176,7 +174,7 @@ struct HubStayAwakeControl: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stageWidth = $0 }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HubPressTrackingStyle(isPressed: $isPressed))
                 .focusable(false)
                 .accessibilityLabel(awake.isActive ? text.stop : text.startHour)
                 .accessibilityValue(status)
@@ -191,7 +189,7 @@ struct HubStayAwakeControl: View {
                         .frame(width: height < 30 ? 13 : 16, height: height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HubPressTrackingStyle(isPressed: $isPressed))
                 .focusable(false)
                 .accessibilityLabel(text.options)
                 .accessibilityValue(showingOptions ? text.open : text.closed)
@@ -209,6 +207,8 @@ struct HubStayAwakeControl: View {
             // Each frame is placed exactly; an animation handed down by a
             // parent would chase those positions and make the motion lag.
             .transaction { $0.animation = nil }
+            .scaleEffect(isPressed && !reduceMotion ? 0.92 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62), value: isPressed)
             .contextMenu {
                 NotchHubItemContextMenu(kind: .control, isNotch: isNotch, onHide: onHide) {
                     withAnimation(.easeInOut(duration: 0.22)) { hub.isEditing = true }

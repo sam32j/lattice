@@ -32,11 +32,10 @@ struct NotchButtonStyle: ButtonStyle {
                     .allowsHitTesting(false)
             }
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
-            .scaleEffect(reduceMotion || !lifts ? 1
-                         : configuration.isPressed ? 0.965 : (active ? 1.022 : 1))
-            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.7),
+            .scaleEffect(reduceMotion ? 1
+                         : configuration.isPressed ? (lifts ? 0.94 : 0.98) : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62),
                        value: configuration.isPressed)
-            .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.75), value: hovered)
             .onHover { hovered = $0 }
     }
 }
@@ -843,11 +842,15 @@ struct NotchSurfaceBackground: View {
                     .environment(\.appearsActive, true)
                     .materialActiveAppearance(.active)
                     .overlay {
+                        // Do not re-mask with `shape` here: `NotchCanvas`
+                        // already masks the entire backdrop to `silhouette`,
+                        // and an inner `.mask(shape)` anti-aliases separately
+                        // from `.glassEffect`, letting bright glass-rim pixels
+                        // bleed along the dark top edge and rounded corners.
                         LinearGradient(stops: Self.shade(openness: presentation.openness, contrast: contrast),
                                        startPoint: .top, endPoint: .bottom)
                             .frame(height: presentation.contourBottom)
                             .frame(maxHeight: .infinity, alignment: .top)
-                            .mask(shape)
                     }
             }
 #endif
@@ -1000,6 +1003,7 @@ struct NotchTintedGlass<S: Shape>: ViewModifier {
     var tint: Color? = nil
     var tintOpacity: Double = 0
     var interactive = true
+    @Environment(\.notchPresentation) private var notchPresentation
 
     private var glassTint: Color {
         if let tint, tintOpacity > 0 { return tint.opacity(tintOpacity) }
@@ -1009,7 +1013,11 @@ struct NotchTintedGlass<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
 #if compiler(>=6.2)
         if #available(macOS 26, *), LiquidGlassSupport.isSupported {
-            content.glassEffect(.regular.tint(glassTint).interactive(interactive), in: shape)
+            // Inside the Dynamic Island, Liquid Glass's built-in interactive
+            // press bounce scales controls larger than their frame, trimming
+            // their edges against tight containers. Buttons use inward press
+            // scaling instead.
+            content.glassEffect(.regular.tint(glassTint).interactive(interactive && !notchPresentation), in: shape)
         } else {
             fallback(content)
         }

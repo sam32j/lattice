@@ -68,6 +68,7 @@ struct HubIslandWidgetTile: View {
     let isEditing: Bool
     let onTap: () -> Void
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onTap) {
@@ -81,7 +82,7 @@ struct HubIslandWidgetTile: View {
             .modifier(NotchControlSurface(cornerRadius: 20, selected: isHovered && !isEditing, interactive: true))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HubControlPressStyle(reduceMotion: reduceMotion, pressedScale: 0.95))
         .focusable(false)
         .contextMenu {
             NotchHubItemContextMenu(kind: .widget, isNotch: true, onHide: nil) {
