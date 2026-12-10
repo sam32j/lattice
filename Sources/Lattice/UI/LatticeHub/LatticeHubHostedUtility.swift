@@ -35,6 +35,8 @@ struct LatticeHubHostedUtility: View {
                 - Self.appManagerTabsHeight
         case .videoDownloader:
             return 172
+        case .urlCleaner:
+            return URLCleanerIslandLayout.height(for: URLCleanerService.shared)
         case .deviceControls:
             return DeviceControlsNavigationState.shared.contentHeight
         case .recentCaptures:
@@ -49,7 +51,9 @@ struct LatticeHubHostedUtility: View {
     var body: some View {
         utilityContent
             .environment(\.hubFloatingPresentation, notchSize == nil)
-            .clipped()
+            .clipShape(HubPageClip(cornerRadius: 0,
+                                   horizontalBleed: item == .wallpaper && notchSize != nil ? WallpaperIslandLayout.edgeFade : 0,
+                                   bottomBleed: item == .wallpaper && notchSize != nil ? NotchLayout.bottomInset : 0))
     }
 
     @ViewBuilder
@@ -86,6 +90,9 @@ struct LatticeHubHostedUtility: View {
             } else {
                 HubAgentsUtility(budget: max(100, launcher.floatingPanelHeightBudget - 92))
             }
+        } else if item == .urlCleaner {
+            PanelURLCleanerView(showHeader: false, onClose: onClose)
+                .frame(height: viewportHeight, alignment: .top)
         } else if item == .wallpaper, let notchSize {
             // The island is sized to the page (WallpaperIslandLayout), which
             // pages sideways itself; an outer scroll view would only steal
@@ -303,6 +310,7 @@ private struct LatticeHubSystemUtility: View {
         } else {
             NotchSystemView { kind in
                 if notchSize != nil {
+                    NotchService.shared.holdPageTransitionSnapshot()
                     navigation.selectMetric(kind)
                     NotchService.shared.refreshPresentation(transitionContent: .page)
                 } else {

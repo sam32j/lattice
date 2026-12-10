@@ -13,8 +13,12 @@ enum WallpaperIslandLayout {
     static let columns = 3
     static let rowsPerPage = 4
     static var pageSize: Int { columns * rowsPerPage }
-    static let dotsSpacing: CGFloat = 8
-    static let dotSize: CGFloat = 6
+    /// Inter-page scroll buffer between adjacent 3×4 pages so thumbnails are
+    /// visually separated while scrolling without shrinking either page.
+    static let pageGap: CGFloat = 16
+    /// Soft horizontal fade zone on each side of the island pager so scrolled
+    /// thumbnails dissolve smoothly at the edges without dimming resting pages.
+    static let edgeFade: CGFloat = 10
     static let sectionSpacing: CGFloat = 10
     static let statusHeight: CGFloat = 16
     static let groupHeaderHeight: CGFloat = 16
@@ -39,8 +43,7 @@ enum WallpaperIslandLayout {
     static var groupChrome: CGFloat { groupHeaderHeight + 2 * groupInnerSpacing + 1 }
 
     static func pagerHeight(itemCount: Int) -> CGFloat {
-        let grid = gridHeight(rows: min(rowsPerPage, rows(itemCount)))
-        return pageCount(itemCount) > 1 ? grid + dotsSpacing + dotSize : grid
+        gridHeight(rows: min(rowsPerPage, rows(itemCount)))
     }
 
     static func importedHeight(groupSizes: [Int]) -> CGFloat {
@@ -170,37 +173,47 @@ struct WallpaperSection: View {
 
     // MARK: - Island: pages that scroll sideways
 
-    /// Four rows a page; a swipe or the wheel turns it, and the dots under
-    /// it follow. Only the pages near the visible one are built.
+    /// Four rows a page; a swipe or the wheel turns it, with a scroll buffer
+    /// gap between pages that belongs to neither page, and a Liquid Glass
+    /// morphing rail tucked into the bottom lip below the grid.
     private var islandPager: some View {
         let items = allItems
         let pages = Layout.pageCount(items.count)
         let gridHeight = Layout.gridHeight(rows: min(Layout.rowsPerPage, Layout.rows(items.count)))
-        return VStack(spacing: Layout.dotsSpacing) {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(0..<pages, id: \.self) { page in
-                        LazyVGrid(columns: Self.gridColumns, spacing: Layout.gridSpacing) {
-                            ForEach(WallpaperSupport.pageSlice(items, page: page + 1,
-                                                               pageSize: Layout.pageSize)) { entry in
-                                thumb(entry)
-                            }
+        return ScrollView(.horizontal) {
+            LazyHStack(spacing: Layout.pageGap) {
+                ForEach(0..<pages, id: \.self) { page in
+                    LazyVGrid(columns: Self.gridColumns, spacing: Layout.gridSpacing) {
+                        ForEach(WallpaperSupport.pageSlice(items, page: page + 1,
+                                                           pageSize: Layout.pageSize)) { entry in
+                            thumb(entry)
                         }
-                        .frame(height: gridHeight, alignment: .top)
-                        .containerRelativeFrame(.horizontal)
-                        .id(page)
                     }
+                    .frame(height: gridHeight, alignment: .top)
+                    .containerRelativeFrame(.horizontal)
+                    .id(page)
                 }
-                .scrollTargetLayout()
             }
-            .scrollIndicators(.never)
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $islandPage)
-            .frame(height: gridHeight)
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, Layout.edgeFade, for: .scrollContent)
+        .scrollIndicators(.never)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $islandPage)
+        .frame(height: gridHeight)
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Layout.edgeFade)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Layout.edgeFade)
+            }
+        }
+        .padding(.horizontal, -Layout.edgeFade)
+        .overlay(alignment: .bottom) {
             if pages > 1 {
-                WallpaperPageDots(count: pages, current: min(islandPage ?? 0, pages - 1))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Layout.dotSize)
+                WallpaperPageDots(count: pages, current: $islandPage)
             }
         }
     }
@@ -286,17 +299,12 @@ struct WallpaperSection: View {
 
     /// A page of placeholder cells where the pictures will be.
     private var loadingSkeleton: some View {
-        VStack(spacing: Layout.dotsSpacing) {
-            LazyVGrid(columns: Self.gridColumns, spacing: Layout.gridSpacing) {
-                ForEach(0..<Layout.pageSize, id: \.self) { _ in
-                    WallpaperThumbnailView(image: nil, height: Layout.thumbHeight)
-                }
-            }
-            .frame(height: Layout.gridHeight(rows: Layout.rowsPerPage), alignment: .top)
-            if service.filter != .own {
-                Color.clear.frame(height: Layout.dotSize)
+        LazyVGrid(columns: Self.gridColumns, spacing: Layout.gridSpacing) {
+            ForEach(0..<Layout.pageSize, id: \.self) { _ in
+                WallpaperThumbnailView(image: nil, height: Layout.thumbHeight)
             }
         }
+        .frame(height: Layout.gridHeight(rows: Layout.rowsPerPage), alignment: .top)
         .accessibilityHidden(true)
     }
 
@@ -379,14 +387,34 @@ struct WallpaperSection: View {
     }
 }
 
-/// Page dots that show at most five. The active dot walks to the middle,
-/// then stays there while the row slides under it, and walks on again for
-/// the last two pages. Dots at a window edge with more pages beyond shrink.
+/// Liquid Glass–native bottom-lip morphing page indicator. At rest it tucks
+/// into the island's bottom inset as a slim 5pt segmented rail; on hover,
+/// drag-scrub, or briefly after a page turn it spring-morphs upward into a
+/// 22pt interactive capsule with clickable dots and a compact page readout.
 struct WallpaperPageDots: View {
     let count: Int
-    let current: Int
+    @Binding var current: Int?
 
     static let visible = 5
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var isHovered = false
+    @State private var isScrubbing = false
+    @State private var pageChangeExpanded = false
+    @State private var collapseWork: DispatchWorkItem?
+    @State private var pillWidth: CGFloat = 0
+    @State private var scrubWidth: CGFloat = 0
+    @State private var lastHapticTime: TimeInterval = 0
+
+    private var activePage: Int {
+        guard count > 0 else { return 0 }
+        return min(max(0, current ?? 0), count - 1)
+    }
+
+    private var isExpanded: Bool {
+        isHovered || isScrubbing || pageChangeExpanded
+    }
 
     /// The first page the window shows.
     static func windowStart(count: Int, current: Int) -> Int {
@@ -395,21 +423,157 @@ struct WallpaperPageDots: View {
     }
 
     var body: some View {
-        let start = Self.windowStart(count: count, current: current)
+        let active = activePage
+        let start = Self.windowStart(count: count, current: active)
         let end = min(count, start + Self.visible)
-        HStack(spacing: WallpaperIslandLayout.dotSize) {
-            ForEach(start..<end, id: \.self) { page in
-                let atEdge = (page == start && start > 0) || (page == end - 1 && end < count)
-                Circle()
-                    .fill(Color.white.opacity(page == current ? 0.9 : 0.3))
-                    .frame(width: WallpaperIslandLayout.dotSize, height: WallpaperIslandLayout.dotSize)
-                    .scaleEffect(atEdge ? 0.6 : 1)
-                    .transition(.scale.combined(with: .opacity))
+
+        HStack(spacing: isExpanded ? 7 : 0) {
+            HStack(spacing: isExpanded ? 5 : 4) {
+                ForEach(start..<end, id: \.self) { page in
+                    let isSelected = page == active
+                    let atEdge = (page == start && start > 0) || (page == end - 1 && end < count)
+                    let width: CGFloat = isExpanded
+                        ? (isSelected ? 14 : 5.5)
+                        : (isSelected ? 14 : (atEdge ? 3.5 : 5))
+                    let height: CGFloat = isExpanded ? 5.5 : 3.5
+                    let opacity: Double = isExpanded
+                        ? (isSelected ? 0.95 : 0.36)
+                        : (isSelected ? 0.82 : (atEdge ? 0.20 : 0.28))
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(opacity))
+                        .frame(width: width, height: height)
+                        .scaleEffect(isExpanded && atEdge ? 0.72 : 1)
+                        .contentShape(Rectangle().inset(by: -4))
+                        .onTapGesture {
+                            selectPage(page)
+                        }
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            if isExpanded {
+                // Reserve the full max-digit width (`count/count`) so crossing
+                // 9 → 10 never resizes the pill, shifts the dots, or oscillates
+                // the drag-scrub hit coordinate.
+                Text("\(count)/\(count)")
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .hidden()
+                    .overlay(alignment: .trailing) {
+                        Text("\(active + 1)/\(count)")
+                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(Color.white.opacity(0.75))
+                    }
+                    .fixedSize()
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: current)
+        .padding(.horizontal, isExpanded ? 10 : 6)
+        .frame(height: isExpanded ? 22 : 10)
+        .background {
+            Group {
+                if reduceTransparency {
+                    Capsule(style: .continuous)
+                        .fill(Color(white: 0.18))
+                        .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+                } else {
+                    Capsule(style: .continuous)
+                        .fill(Color.clear)
+                        .modifier(NotchTintedGlass(shape: Capsule(style: .continuous),
+                                                   emphasis: 1,
+                                                   interactive: true))
+                }
+            }
+            // Keep the compact rail clean and borderless at rest so a tiny
+            // glass bezel never crowds the 3.5pt segments; materialize the
+            // full Liquid Glass capsule smoothly as it lifts into expanded mode.
+            .opacity(isExpanded ? 1 : 0)
+            .scaleEffect(isExpanded ? 1 : 0.86)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pillWidth = $0 }
+        .padding(.bottom, isExpanded ? 11 : 4)
+        // Stationary outer hover/scrub zone covering both the resting lip and
+        // the lifted expanded pill so expanding never moves the hit area out
+        // from under a pointer resting at the edge.
+        .frame(width: max(124, pillWidth + 12), height: 34, alignment: .bottom)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 2)
+                .onChanged { value in
+                    if !isScrubbing {
+                        isScrubbing = true
+                        scrubWidth = max(1, pillWidth)
+                    }
+                    let usableWidth = max(1, scrubWidth > 0 ? scrubWidth : pillWidth)
+                    let containerWidth = max(124, pillWidth + 12)
+                    let pillMinX = (containerWidth - usableWidth) / 2
+                    let localX = value.location.x - pillMinX
+                    let fraction = min(1, max(0, localX / usableWidth))
+                    let target = min(count - 1, max(0, Int((fraction * CGFloat(count)).rounded(.down))))
+                    if target != activePage {
+                        selectPage(target, haptic: true, scrubbing: true)
+                    }
+                }
+                .onEnded { _ in
+                    isScrubbing = false
+                    scrubWidth = 0
+                    scheduleIdleCollapse()
+                }
+        )
+        .onHover { hovering in
+            isHovered = hovering
+            if hovering {
+                collapseWork?.cancel()
+                collapseWork = nil
+            } else if pageChangeExpanded {
+                scheduleIdleCollapse()
+            }
+        }
+        .offset(y: 16)
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: isExpanded)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.84), value: active)
+        .onChange(of: current) { _, _ in
+            guard !isHovered, !isScrubbing else { return }
+            pageChangeExpanded = true
+            scheduleIdleCollapse()
+        }
+        .onDisappear {
+            collapseWork?.cancel()
+            collapseWork = nil
+        }
         .accessibilityElement()
-        .accessibilityLabel("\(current + 1) / \(count)")
+        .accessibilityLabel("\(active + 1) / \(count)")
+    }
+
+    private func selectPage(_ page: Int, haptic: Bool = false, scrubbing: Bool = false) {
+        let clamped = min(max(0, page), max(0, count - 1))
+        guard clamped != activePage else { return }
+        if haptic, NotchSupport.usesHapticFeedback() {
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastHapticTime >= 0.045 {
+                lastHapticTime = now
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+        }
+        if reduceMotion {
+            current = clamped
+        } else if scrubbing {
+            withAnimation(.easeOut(duration: 0.16)) {
+                current = clamped
+            }
+        } else {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                current = clamped
+            }
+        }
+    }
+
+    private func scheduleIdleCollapse() {
+        collapseWork?.cancel()
+        let work = DispatchWorkItem {
+            pageChangeExpanded = false
+            collapseWork = nil
+        }
+        collapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 }
 
