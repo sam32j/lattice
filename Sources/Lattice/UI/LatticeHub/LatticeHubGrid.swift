@@ -42,13 +42,8 @@ extension LatticeHubView {
     }
 
     private func handleToolTap(_ item: LatticeHubItem) {
-        if launcher.isEditing {
-            if hasQuickOptions(item) {
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    launcher.editingOptionsItem = launcher.editingOptionsItem == item ? nil : item
-                }
-            }
-        } else { launcher.run(item) }
+        guard !launcher.isEditing else { return }
+        launcher.run(item)
     }
 
     func cell(_ item: LatticeHubItem, titleInset: CGFloat = 0, onTap: (() -> Void)? = nil) -> some View {
@@ -62,7 +57,7 @@ extension LatticeHubView {
             isEditing: launcher.isEditing,
             isSelected: isSelected,
             titleInset: titleInset,
-            isDragging: dragSession.active != nil,
+            isDragging: launcher.isEditing,
             onTap: onTap ?? { handleToolTap(item) },
             onManage: { launcher.isEditing = true },
             onHide: { launcher.setHidden(item, true) },
@@ -88,6 +83,7 @@ struct HubToolCellView: View {
     let iconColor: Color
 
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var l10n = L10n.shared
     private static var lastMouseLocation: NSPoint? = nil
 
@@ -134,7 +130,7 @@ struct HubToolCellView: View {
         }
 
         return Button(action: onTap) { tileContent }
-            .buttonStyle(.plain)
+            .buttonStyle(HubControlPressStyle(reduceMotion: reduceMotion, pressedScale: isNotch ? 0.93 : 0.96))
             .focusable(false)
             .contextMenu {
                 NotchHubItemContextMenu(kind: .tool, isNotch: isNotch, onHide: onHide) {
