@@ -275,6 +275,18 @@ extension LatticeHubView {
                             if launcher.activeUtility == .recentCaptures {
                                 floatingClearCapturesButton
                             }
+                            if launcher.activeUtility == .urlCleaner {
+                                Button {
+                                    openURLCleanerSettings()
+                                } label: {
+                                    Image(systemName: "gearshape")
+                                        .font(.system(size: 12, weight: .medium))
+                                        .frame(width: 24, height: 24)
+                                }
+                                .buttonStyle(HubHeaderButtonStyle())
+                                .help(customizationText.openSettings)
+                                .accessibilityLabel(customizationText.openSettings)
+                            }
                             pinButton
                             closeButton
                         } else if launcher.isEditing {
@@ -397,12 +409,6 @@ extension LatticeHubView {
                     SystemNavigationState.shared.reset()
                 }
             } else {
-                if launcher.activeUtility == .deviceControls {
-                    DeviceControlsNavigationState.shared.resetSubpage()
-                }
-                if launcher.activeUtility == .system {
-                    SystemNavigationState.shared.reset()
-                }
                 launcher.closeUtility()
             }
         } label: {
@@ -475,6 +481,12 @@ extension LatticeHubView {
     func openSettingsToTools() {
         launcher.hide()
         SettingsRouter.shared.request(FeatureSettingsDestination(.general))
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
+    }
+
+    func openURLCleanerSettings() {
+        if notchSize == nil { launcher.hide() }
+        SettingsRouter.shared.request(FeatureSettingsDestination(.urlCleaner))
         (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 
