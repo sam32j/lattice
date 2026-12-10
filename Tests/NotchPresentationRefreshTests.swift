@@ -290,6 +290,9 @@ enum NotchPresentationRefreshContract {
                                          timerMode: session.hasSession ? session.mode : mode)
         }
         var surfaceShift: CGFloat = 0
+        var surfaceLift: CGFloat = 0
+        var hoverEmphasized = false
+        func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition) {}
         var musicStripFitsInPlace = false
         var musicStripShowsControl = false
         var namedMusicWings: NotchNoticeWings?

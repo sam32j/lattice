@@ -28,12 +28,6 @@ extension LatticeHubService {
                     SystemNavigationState.shared.reset()
                 }
             } else if activeUtility != nil {
-                if activeUtility == .deviceControls {
-                    DeviceControlsNavigationState.shared.resetSubpage()
-                }
-                if activeUtility == .system {
-                    SystemNavigationState.shared.reset()
-                }
                 closeUtility()
             } else if editingOptionsItem != nil {
                 editingOptionsItem = nil
