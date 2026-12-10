@@ -102,24 +102,15 @@ final class QuickTogglesService: ObservableObject {
     /// no Automation consent involved. The symbol is resolved lazily and
     /// guarded; without it the row reports the failure instead of crashing.
     func toggleDarkMode() {
-        guard QuickToggleAction.darkMode.isAvailable, pendingDarkMode == nil,
-              states[.darkMode] != .running else { return }
+        guard QuickToggleAction.darkMode.isAvailable else { return }
         guard let theme = Self.appearanceTheme else {
             finishRun(.darkMode, state: .failed)
             return
         }
-        // Switching the appearance redraws every window on the system and
-        // stalls the main thread. The control's symbol turns over first,
-        // against the appearance it is heading for, and the switch follows
-        // once it has finished, so the animation never stutters on it.
         let target = !theme.get()
-        pendingDarkMode = target
-        states[.darkMode] = .running
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.darkModeApplyDelay) { [weak self] in
-            theme.set(target)
-            self?.pendingDarkMode = nil
-            self?.states[.darkMode] = nil
-        }
+        pendingDarkMode = nil
+        states[.darkMode] = nil
+        theme.set(target)
     }
 
     // MARK: - Trash
