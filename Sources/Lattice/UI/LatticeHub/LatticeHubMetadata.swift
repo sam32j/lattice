@@ -50,8 +50,4 @@ extension LatticeHubView {
         if item == .screenRecorder, recorder.isRecording { return .red }
         return Color.primary.opacity(0.85)
     }
-
-    func hasQuickOptions(_ item: LatticeHubItem) -> Bool {
-        item == .clipboard
-    }
 }

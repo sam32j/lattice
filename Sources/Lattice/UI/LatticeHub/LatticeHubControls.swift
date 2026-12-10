@@ -191,11 +191,8 @@ struct HubControlButton: View {
     var body: some View {
         let radius: CGFloat = isNotch ? height / 2 : HubFloatingRadius.control
         Button(action: {
-            if isEditing {
-                onHide?()
-            } else {
-                action()
-            }
+            guard !isEditing else { return }
+            action()
         }) {
             controlSymbol
                 .foregroundStyle(isActive
@@ -232,7 +229,7 @@ struct HubControlButton: View {
 struct HubQuickControls: View {
     var notchSize: CGSize? = nil
     var isEditing: Bool = false
-    @ObservedObject var dragSession: HubDragSession
+    let dragSession: HubDragSession
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var launcher = LatticeHubService.shared
     @ObservedObject private var micMute = MicMuteService.shared
@@ -292,7 +289,7 @@ struct HubQuickControls: View {
                     }
                 } else {
                     HubControlButton(icon: needsAttention ? "exclamationmark.triangle.fill"
-                                        : (state == .running ? "hourglass" : action.icon(colorScheme: colorScheme)),
+                                        : (state == .running && action != .darkMode ? "hourglass" : action.icon(colorScheme: colorScheme)),
                                      title: needsAttention ? "\(title)\n\(feedback)" : title,
                                      isActive: needsAttention || action.isActive(colorScheme: colorScheme),
                                      tint: needsAttention ? .orange : action.tint,
@@ -316,8 +313,7 @@ struct HubQuickControls: View {
                 }
                 }
                 .modifier(HubDragModifier(item: .control(action), session: dragSession,
-                    isEnabled: isEditing,
-                    onClick: { launcher.setControlHidden(action, true) }))
+                    isEnabled: isEditing))
             }
         }
     }
@@ -361,14 +357,28 @@ enum HubFloatingRadius {
     static let card: CGFloat = 20
 }
 
-/// A quick control sinks a little while pressed and springs back on release.
-private struct HubControlPressStyle: ButtonStyle {
+/// A control sinks a little while pressed and springs back on release.
+struct HubControlPressStyle: ButtonStyle {
     let reduceMotion: Bool
+    var pressedScale: CGFloat = 0.92
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.92 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
             .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62),
                        value: configuration.isPressed)
+    }
+}
+
+/// Reports press state to a shared binding so a multi-part pill (such as Stay
+/// Awake's toggle + chevron) can sink as one unit.
+struct HubPressTrackingStyle: ButtonStyle {
+    @Binding var isPressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { _, pressed in
+                isPressed = pressed
+            }
     }
 }

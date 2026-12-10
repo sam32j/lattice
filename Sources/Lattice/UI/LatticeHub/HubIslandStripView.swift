@@ -12,7 +12,7 @@ struct HubIslandStripView<Content: View>: View {
     let columns: Int
     let isEditing: Bool
     @ObservedObject var launcher: LatticeHubService
-    @ObservedObject var session: HubDragSession
+    let session: HubDragSession
     let onTap: (LatticeHubItem) -> Void
     let cellContent: (LatticeHubItem, @escaping () -> Void) -> Content
 
@@ -49,6 +49,7 @@ struct HubIslandStripView<Content: View>: View {
     @StateObject private var scrollState = HubScrollState()
     @State private var visiblePage = 0
     @State private var isTrackingOffset = false
+    @State private var isDragging = false
 
     private var isShowingHubGrid: Bool {
         let notch = NotchService.shared
@@ -123,7 +124,7 @@ struct HubIslandStripView<Content: View>: View {
                     // (whenever that turn came after the first draw) before
                     // snapping to the page the user left.
                     .defaultScrollAnchor(initialScrollAnchor)
-                    .scrollDisabled(session.active != nil)
+                    .scrollDisabled(isDragging)
                     .scrollTargetBehavior(
                         HubIslandPagingBehavior(
                             layout: layout, viewportWidth: notchWidth, state: scrollState)
@@ -166,6 +167,9 @@ struct HubIslandStripView<Content: View>: View {
         }
         .onChange(of: isEditing) { _, editing in
             if !editing { session.cancel() }
+        }
+        .onReceive(session.$active.map { $0 != nil }.removeDuplicates()) { active in
+            isDragging = active
         }
     }
 

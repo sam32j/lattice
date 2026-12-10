@@ -45,16 +45,7 @@ extension LatticeHubView {
     /// The tray is a pane of glass; while a tool is dragged it takes a
     /// dashed accent edge, and the accent's tint once the tool is over it.
     private var trayOutline: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        return Color.clear
-            .modifier(HubEditingGlass(shape: shape, isNotch: notchSize != nil,
-                                      tint: dragSession.targetsHiddenTray ? Color.accentColor : nil))
-            .overlay {
-                if dragSession.active != nil {
-                    shape.strokeBorder(Color.accentColor.opacity(dragSession.targetsHiddenTray ? 1 : 0.55),
-                                       style: StrokeStyle(lineWidth: dragSession.targetsHiddenTray ? 1.5 : 1, dash: [4, 4]))
-                }
-            }
+        HubHiddenTrayOutlineView(session: dragSession, isNotch: notchSize != nil)
     }
 
     @ViewBuilder private var hiddenButtons: some View {
@@ -81,6 +72,30 @@ extension LatticeHubView {
                                           isNotch: notchSize != nil, emphasis: 1, interactive: true))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Dedicated leaf observer for the hidden tray outline so drag hover updates
+/// never invalidate `LatticeHubView` or any quick controls/tool tiles.
+private struct HubHiddenTrayOutlineView: View {
+    let session: HubDragSession
+    let isNotch: Bool
+    @State private var isDragActive = false
+    @State private var isTargeted = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        Color.clear
+            .modifier(HubEditingGlass(shape: shape, isNotch: isNotch,
+                                      tint: isTargeted ? Color.accentColor : nil))
+            .overlay {
+                if isDragActive {
+                    shape.strokeBorder(Color.accentColor.opacity(isTargeted ? 1 : 0.55),
+                                       style: StrokeStyle(lineWidth: isTargeted ? 1.5 : 1, dash: [4, 4]))
+                }
+            }
+            .onReceive(session.$active.map { $0 != nil }.removeDuplicates()) { isDragActive = $0 }
+            .onReceive(session.$targetsHiddenTray.removeDuplicates()) { isTargeted = $0 }
     }
 }
 

@@ -18,6 +18,7 @@ struct HubDragView: NSViewRepresentable {
     var toolLayout: HubToolLayout?
     var onClick: () -> Void = {}
     var onToolTap: (LatticeHubItem) -> Void = { _ in }
+    var onPressChange: (HubDragItem?, Bool) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> DragView { DragView(frame: .zero) }
     func updateNSView(_ view: DragView, context: Context) {
@@ -68,9 +69,16 @@ struct HubDragView: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             guard activeSession == nil else { return }
             press = event
+            if let config = configuration,
+               let entry = source(at: convert(event.locationInWindow, from: nil)) {
+                config.onPressChange(entry.item, true)
+            }
         }
         override func mouseUp(with event: NSEvent) {
-            defer { press = nil }
+            defer {
+                press = nil
+                configuration?.onPressChange(nil, true)
+            }
             guard press != nil, let config = configuration,
                   let entry = source(at: convert(event.locationInWindow, from: nil)) else { return }
             if case .tools = config.destination, case .tool(let item) = entry.item { config.onToolTap(item) }
@@ -82,10 +90,12 @@ struct HubDragView: NSViewRepresentable {
         func prepareDrag(at point: CGPoint) -> NSDraggingItem? {
             guard let config = configuration, config.isEnabled, activeSession == nil,
                   let entry = source(at: point) else { return nil }
+            let isNotch = window is NotchPanel
             let radius: CGFloat
-            if case .control = entry.item { radius = max(7, entry.rect.height * 0.28) }
-            else { radius = 14 }
-            guard let preview = HubTileDragPreview.image(in: self, rect: entry.rect, cornerRadius: radius) else { return nil }
+            if case .control = entry.item { radius = isNotch ? entry.rect.height / 2 : HubFloatingRadius.control }
+            else { radius = isNotch ? 26 : HubFloatingRadius.tile }
+            guard let preview = HubTileDragPreview.image(in: self, rect: entry.rect, cornerRadius: radius,
+                                                         item: entry.item, isNotch: isNotch) else { return nil }
             config.session.begin(entry.item)
             guard config.session.active == entry.item else { return nil }
             activeSession = config.session
@@ -102,6 +112,9 @@ struct HubDragView: NSViewRepresentable {
             guard let press, hypot(event.locationInWindow.x - press.locationInWindow.x,
                 event.locationInWindow.y - press.locationInWindow.y) >= 4 else { return }
             self.press = nil
+            // Clear press state without animation so no spring ticks on the
+            // main thread during AppKit's native dragging session.
+            configuration?.onPressChange(nil, false)
             guard let dragging = prepareDrag(at: convert(press.locationInWindow, from: nil)) else { NSSound.beep(); return }
             // AppKit derives the image hotspot from the original mouse-down.
             // Keep that event and the source rect paired, even after a delay.
@@ -151,6 +164,7 @@ struct HubDragView: NSViewRepresentable {
         }
         func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
         func finishDrag() {
+            configuration?.onPressChange(nil, false)
             activeSession?.cancel()
             activeSession = nil
             press = nil
