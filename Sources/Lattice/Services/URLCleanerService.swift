@@ -96,6 +96,10 @@ final class URLCleanerService: ObservableObject {
         isRunning = false
     }
 
+    func clearRecent() {
+        recent.removeAll()
+    }
+
     private func start() {
         guard timer == nil else {
             isRunning = true
