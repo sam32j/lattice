@@ -1284,6 +1284,107 @@ enum NotchTests {
         let hanging = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 185, menuBarHeight: 33)
         suite.expect(!hanging.cameraCapsule && hanging.silhouetteGap == nil && hanging.floatingDrop == 0,
                      "a notch still hangs from the top edge")
+
+        // The system's pill grows past the camera as the pointer nears it and
+        // is drawn above the island: a hovered strip's wings step out of its reach.
+        let clear = NotchLayout.systemPillHoverOutset.side + 1
+        let music = capsule.compactMusicGeometry
+        var hoveredCapsule = capsule
+        hoveredCapsule.clearsSystemPill = true
+        let hoveredMusic = hoveredCapsule.compactMusicGeometry
+        suite.expect(capsule.pillClearance == 0 && music.compactActivityCameraGap == 59
+                     && music.compactActivitySize.width == 59 + music.compactActivityWingWidth * 2,
+                     "at rest a strip around a camera capsule keeps its width")
+        suite.expect(hoveredCapsule.pillClearance == clear && hoveredMusic.compactActivityCameraGap == 59 + clear * 2
+                     && hoveredMusic.compactActivityWingWidth == music.compactActivityWingWidth
+                     && hoveredMusic.compactActivitySize.width == music.compactActivitySize.width + clear * 2,
+                     "hovered, its wings step out past the system pill's reach, each as wide as before")
+        suite.expect(capsule.collapsed.width == 59 + 88 && hoveredCapsule.collapsed.width == 59 + clear * 2 + 88,
+                     "resting wings step out the same way, only while hovered")
+        var hoveredNotch = hanging
+        hoveredNotch.clearsSystemPill = true
+        suite.expect(hoveredNotch.pillClearance == 0, "a notch has no system pill to step out of")
+
+        // Bare, the hovered island is the system's own pill: round, and no further out.
+        let resting = CGSize(width: 59, height: 35)
+        // As on the Mac, a 45-point menu bar leaves the hover room below the camera.
+        let roomy = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
+                                  menuBarHeight: 45, compactSideRoom: 100, hideMenuBarGap: true, cameraDrop: 8)
+        let pill = NotchHoverEmphasis.size(from: resting, geometry: roomy, lean: 1)
+        let pillBody: CGFloat = pill.width - NotchLayout.shoulder(height: pill.height) * 2
+        let systemBody: CGFloat = 59 + NotchLayout.systemPillHoverOutset.side * 2 + 1
+        let pillCorners = NotchLayout.roundIslandCorners(height: pill.height, openTop: capsule.openTopRadius)
+        let pillLift = NotchLayout.cameraLiftInset(width: pill.width, cameraWidth: 59, lift: 3)
+        let pillTall = pill.height == 35 + NotchLayout.systemPillHoverOutset.bottom
+        suite.expect(pillTall && abs(pillBody - systemBody) <= 0.5 && pillLift == 0
+                     && pillCorners.bottom == pill.height / 2,
+                     "bare, the hovered island matches the system's pill as a round-ended capsule")
+
+        // A strip leans toward the pointer and keeps the camera covered.
+        let stripWidth: CGFloat = 59 + clear * 2 + 88
+        let wide = CGSize(width: stripWidth, height: 35)
+        let still = NotchHoverEmphasis.growth(from: wide, geometry: capsule)
+        let right = NotchHoverEmphasis.growth(from: wide, geometry: capsule, lean: 1)
+        let left = NotchHoverEmphasis.growth(from: wide, geometry: capsule, lean: -1)
+        suite.expect(still.leading == 10 - clear && still.trailing == 10 - clear
+                     && right.trailing > right.leading && right.leading > 0
+                     && left.leading == right.trailing && left.trailing == right.leading
+                     && NotchHoverEmphasis.shift(from: wide, geometry: capsule, lean: 1) > 0,
+                     "a hovered strip grows toward the side the pointer is on, as much in all as before")
+        var roomyNotch = hanging
+        roomyNotch.compactSideRoom = 100
+        suite.expect(NotchHoverEmphasis.shift(from: CGSize(width: 185, height: 32), geometry: roomyNotch, lean: 1) == 0
+                     && NotchHoverEmphasis.growth(from: CGSize(width: 185, height: 32), geometry: roomyNotch, lean: 1).leading == 10,
+                     "a notch's hover stays centred")
+        let midLean = NotchHoverEmphasis.lean(pointerX: 770, cameraMidX: 756, width: 79)
+        suite.expect(NotchHoverEmphasis.lean(pointerX: 756, cameraMidX: 756, width: 79) == 0
+                     && midLean > 0 && midLean < 1
+                     && NotchHoverEmphasis.lean(pointerX: 900, cameraMidX: 756, width: 79) == 1
+                     && NotchHoverEmphasis.lean(pointerX: 700, cameraMidX: 756, width: 79) == -1,
+                     "the lean follows the pointer continuously across the island")
+        suite.expect(NotchHoverEmphasis.drop(pointerY: 993 - 5 - 17.5, top: 993 - 5, height: 35) == 0
+                     && NotchHoverEmphasis.drop(pointerY: 993 - 5 - 35, top: 993 - 5, height: 35) == 1
+                     && NotchHoverEmphasis.drop(pointerY: 993 - 5, top: 993 - 5, height: 35) == -1,
+                     "the island reads the pointer's height continuously from its top to its bottom")
+        let low = NotchHoverEmphasis.size(from: wide, geometry: capsule, drop: 1)
+        let high = NotchHoverEmphasis.size(from: wide, geometry: capsule, drop: -1)
+        let lowPill = NotchHoverEmphasis.size(from: resting, geometry: capsule, drop: 1)
+        let highPill = NotchHoverEmphasis.size(from: resting, geometry: capsule, drop: -1)
+        let roomyPill = NotchHoverEmphasis.size(from: resting, geometry: roomy, drop: 1)
+        let menuBarFloor = capsule.menuBarHeight - capsule.floatingDrop
+        suite.expect(capsule.menuBarHeight == 40 && menuBarFloor == 35,
+                     "the test capsule's menu bar ends where its strip does")
+        let roomyLow = NotchHoverEmphasis.size(from: wide, geometry: roomy, drop: 1)
+        let roomyMid = NotchHoverEmphasis.size(from: wide, geometry: roomy, drop: 0)
+        let roomyHigh = NotchHoverEmphasis.size(from: wide, geometry: roomy, drop: -1)
+        let liftHigh = NotchHoverEmphasis.liftUp(geometry: roomy, drop: -1)
+        let liftMid = NotchHoverEmphasis.liftUp(geometry: roomy, drop: 0)
+        let liftLow = NotchHoverEmphasis.liftUp(geometry: roomy, drop: 1)
+        var liftedRoomy = roomy
+        liftedRoomy.surfaceLift = liftHigh
+        let liftedFrame = liftedRoomy.frame(for: roomyHigh)
+        let restingFrame = roomy.frame(for: wide)
+        suite.expect(roomyMid.height == 35 + NotchLayout.systemPillHoverOutset.bottom
+                     && roomyLow.height == roomy.menuBarHeight - roomy.floatingDrop && roomyLow.height > roomyMid.height
+                     && roomyPill.height == roomyLow.height && roomyPill.height > pill.height,
+                     "the hovered strip drops as far as the system's pill and follows the pointer down to the menu bar's edge")
+        suite.expect(liftHigh == NotchHoverEmphasis.liftReach && liftMid == 0 && liftLow == 0
+                     && liftedFrame.maxY == roomy.screen.maxY - NotchHoverEmphasis.liftTopMargin
+                     && liftedFrame.minY == restingFrame.minY
+                     && NotchHoverEmphasis.liftUp(geometry: roomyNotch, drop: -1) == 0,
+                     "moving upward lifts the hovered island while keeping a top gap and covering the camera")
+        suite.expect(low.height == 35 && high.height == 35 + NotchHoverEmphasis.liftUp(geometry: capsule, drop: -1)
+                     && lowPill.height == 35 && highPill.height == 35 + NotchHoverEmphasis.liftUp(geometry: capsule, drop: -1)
+                     && NotchHoverEmphasis.size(from: CGSize(width: 185, height: 32), geometry: roomyNotch, drop: 1).height == 37,
+                     "a hovered island around a camera capsule never reaches below the menu bar, lifts upward to the screen edge, and leaves notched Macs unchanged")
+
+        // A pull opening the bare island widens with it rather than stretching down into a bar.
+        let widening = NotchPullStretch.widening(from: resting, open: CGSize(width: 480, height: 329), height: 28, limit: 40)
+        suite.expect(widening == 40 && (resting.width + widening) / (resting.height + 28) > 1.4
+                     && NotchPullStretch.widening(from: resting, open: CGSize(width: 480, height: 329), height: 0, limit: 40) == 0
+                     && NotchPullStretch.widening(from: CGSize(width: 480, height: 40), open: CGSize(width: 480, height: 329),
+                                                  height: 28, limit: 40) == 0,
+                     "a pull on the bare island grows it toward the open island's proportions")
     }
 
     private static func cameraFitContracts(_ suite: TestSuite) {

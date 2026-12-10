@@ -112,6 +112,14 @@ enum NotchMusicVisibilityTests {
         var sectionRow = 0
         var hoverState = NotchHoverState()
         var hoverEmphasized = false
+        var hoverLean: CGFloat = 0
+        var hoverDrop: CGFloat = 0
+        func prepareCollapseHover(wasOpen: Bool) {
+            hoverEmphasized = false
+            hoverLean = 0
+            hoverDrop = 0
+        }
+        func scheduleHoverRecheckAfterCollapse(wasOpen: Bool) {}
         var hoverWork: DispatchWorkItem?
         var windowHost: Host?
         var panel: Panel? = Panel()

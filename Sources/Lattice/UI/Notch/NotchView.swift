@@ -40,10 +40,6 @@ struct NotchView: View {
                 transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
             }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
-            // Beside the system's island the whole island stands off the
-            // display's centre, so what it shows moves with its outline.
-            .offset(x: besideOffset)
-            .animation(reduceMotion ? nil : .spring(duration: NotchMotion.steadyWidth.duration, bounce: 0), value: besideOffset)
             .foregroundStyle(.white)
             // The window server leaves SwiftUI content that ignores hit tests
             // out of its own hit test unless it is fully opaque. The backdrop
@@ -53,13 +49,21 @@ struct NotchView: View {
             // stops scrolling between cards and the island loses focus. A fill
             // too faint to see takes hit tests and keeps the surface in this
             // window, as the opaque black of a black island does.
-            .background(shape.offset(x: service.surfaceShift).fill(Color.black.opacity(0.01)))
+            .background(shape.offset(x: service.surfaceShift - besideOffset).fill(Color.black.opacity(0.01)))
             .contentShape(Rectangle())
             // The backdrop is a separate, non-interactive hosting view. Claim
             // empty space here so SwiftUI keeps the taps that land on it. This
             // draws nothing, so it does not hold a click in this window at the
             // window server; the fill above does.
             .onTapGesture { }
+            // Beside the system's island the whole island stands off the
+            // display's centre. Shifting via asymmetric padding moves the
+            // actual layout frame (not just visual rendering as `.offset`
+            // does), so buttons, menus, popovers, and drag views stay fully
+            // interactive at their visible coordinates.
+            .padding(.leading, max(0, besideOffset * 2))
+            .padding(.trailing, max(0, -besideOffset * 2))
+            .animation(reduceMotion ? nil : .spring(duration: NotchMotion.steadyWidth.duration, bounce: 0), value: besideOffset)
             .onChange(of: reduceTransparency) {
                 DispatchQueue.main.async { service.refreshPresentation(animated: false) }
             }
@@ -292,20 +296,32 @@ struct NotchView: View {
             // whose activity just ended leaves, instead of following the
             // service to an island with no activity, where they are empty.
             let geometry = service.compactActivityGeometry
-            switch activity {
-            case .timer: NotchTimerStrip(service: service, displayGeometry: geometry)
-            case .watch: NotchWatchStrip(service: service, displayGeometry: geometry)
-            case .downloads: NotchDownloadStrip(service: service, displayGeometry: geometry)
-            case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
-            case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
-            case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true, trackNotice: trackNotice)
-            case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
-            case .videoDownloader: NotchVideoDownloaderStrip(service: service, displayGeometry: geometry)
+            Group {
+                switch activity {
+                case .timer: NotchTimerStrip(service: service, displayGeometry: geometry)
+                case .watch: NotchWatchStrip(service: service, displayGeometry: geometry)
+                case .downloads: NotchDownloadStrip(service: service, displayGeometry: geometry)
+                case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
+                case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
+                case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true, trackNotice: trackNotice)
+                case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
+                case .videoDownloader: NotchVideoDownloaderStrip(service: service, displayGeometry: geometry)
+                }
             }
+            // Hovered beside a camera capsule, the wings slide out of the
+            // system pill's reach with the island's own spring, not at once.
+            .animation(pillStepAnimation, value: geometry.pillClearance)
         }
     }
 
-    private var compact: some View { NotchRestingStrip(service: service) }
+    private var pillStepAnimation: Animation? {
+        reduceMotion ? nil : .spring(duration: NotchMotion.growingWidth.duration, bounce: 0.2)
+    }
+
+    private var compact: some View {
+        NotchRestingStrip(service: service)
+            .animation(pillStepAnimation, value: service.restingStripGeometry.pillClearance)
+    }
 
     /// The Command Bar in the open island: its field below the camera, its
     /// list below the field, and the island as tall as the two.
@@ -810,7 +826,7 @@ struct NotchRestingStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
-    private var geometry: NotchGeometry { displayGeometry ?? service.geometry }
+    private var geometry: NotchGeometry { displayGeometry ?? service.restingStripGeometry }
 
     private var batteryTint: Color {
         NotchRestingBattery.tint(for: service.power)
@@ -861,7 +877,7 @@ struct NotchRestingStrip: View {
                     .frame(width: geometry.restingWingWidth)
                     .opacity(wingStepsAside(.left) ? 0 : 1)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wingStepsAside(.left))
-                    Color.clear.frame(width: geometry.cameraWidth)
+                    Color.clear.frame(width: geometry.stripCameraGap)
                     ZStack(alignment: .leading) {
                         Color.clear
                         switch service.idleContent {
@@ -894,7 +910,7 @@ struct NotchRestingStrip: View {
                                      track: NotchMascotSupport.track(stripWidth: geometry.collapsed.width,
                                                                      stripHeight: geometry.stripHeight,
                                                                      wing: geometry.restingWingWidth,
-                                                                     cameraWidth: geometry.cameraWidth, floats: false,
+                                                                     cameraWidth: geometry.stripCameraGap, floats: false,
                                                                      bodyHeight: geometry.stripBodyHeight,
                                                                      side: service.mascotSide),
                                      rests: service.mascotAtRest, visit: service.mascotVisit,

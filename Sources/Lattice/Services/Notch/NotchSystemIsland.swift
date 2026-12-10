@@ -19,44 +19,168 @@ final class NotchSystemIslandMonitor {
     var onChange: ((CGRect?) -> Void)?
 
     private var timer: Timer?
+    private var timerInterval: TimeInterval = 0
     private var reading = false
+    private var pendingRead = false
+    private var axObserver: AXObserver?
+    private var observedPID: pid_t = 0
+    private var burstWork: [DispatchWorkItem] = []
     /// Reads in a row that found nothing. The island can drop its element
     /// for a moment as it changes shape, so it counts as idle only after
     /// two, rather than sending the island beside it back and forth.
     private var misses = 0
-    private let queue = DispatchQueue(label: "io.github.sam32j.lattice.systemIsland", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "io.github.sam32j.lattice.systemIsland", qos: .utility)
 
     var isRunning: Bool { timer != nil }
 
+    private var desiredPollInterval: TimeInterval {
+        if axObserver == nil || frame != nil { return 0.5 }
+        return 1.5
+    }
+
+    deinit {
+        timer?.invalidate()
+        cancelBurst()
+        teardownObserver()
+    }
+
     func start() {
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.read() }
-        timer.tolerance = 0.1
-        self.timer = timer
-        RunLoop.main.add(timer, forMode: .common)
+        ensureObserver()
+        scheduleTimer()
         read()
+    }
+
+    private func scheduleTimer() {
+        let interval = desiredPollInterval
+        guard timer == nil || timerInterval != interval else { return }
+        timer?.invalidate()
+        timerInterval = interval
+        // Low-frequency fallback safety net alongside live AXObserver
+        // notifications and `poke()` bursts from MenuBarAgent / playback.
+        let created = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            self?.ensureObserver()
+            self?.read()
+        }
+        created.tolerance = interval * 0.2
+        timer = created
+        RunLoop.main.add(created, forMode: .common)
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        timerInterval = 0
+        cancelBurst()
+        teardownObserver()
+        pendingRead = false
         misses = 0
         guard frame != nil else { return }
         frame = nil
         onChange?(nil)
     }
 
-    private func read() {
-        guard timer != nil, !reading else { return }
+    /// Triggers an immediate check plus a short follow-up burst when a live
+    /// activity event (such as Now Playing or an AX notification from
+    /// `MenuBarAgent`) indicates the system's island is appearing or resizing.
+    func poke() {
+        guard timer != nil else { return }
+        read(immediate: true)
+        cancelBurst()
+        for delay in [0.05, 0.12] {
+            let work = DispatchWorkItem { [weak self] in self?.read(immediate: true) }
+            burstWork.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
+    }
+
+    private func cancelBurst() {
+        burstWork.forEach { $0.cancel() }
+        burstWork.removeAll()
+    }
+
+    private func ensureObserver() {
+        // Fast liveness check when already observing MenuBarAgent: avoids
+        // LaunchServices IPC (`runningApplications(withBundleIdentifier:)`) on
+        // every fallback tick.
+        if axObserver != nil, observedPID > 0, kill(observedPID, 0) == 0 {
+            return
+        }
+        guard AXIsProcessTrusted(),
+              let agent = NSRunningApplication.runningApplications(withBundleIdentifier: Self.menuBarAgent).first else {
+            teardownObserver()
+            if timer != nil { scheduleTimer() }
+            return
+        }
+        let pid = agent.processIdentifier
+        guard pid != observedPID || axObserver == nil else { return }
+        teardownObserver()
+        var created: AXObserver?
+        let callback: AXObserverCallback = { _, _, _, refcon in
+            guard let refcon else { return }
+            let monitor = Unmanaged<NotchSystemIslandMonitor>.fromOpaque(refcon).takeUnretainedValue()
+            DispatchQueue.main.async { monitor.poke() }
+        }
+        guard AXObserverCreate(pid, callback, &created) == .success, let observer = created else { return }
+        let app = AXUIElementCreateApplication(pid)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        let notifications: [String] = [
+            kAXWindowCreatedNotification,
+            kAXUIElementDestroyedNotification,
+            kAXCreatedNotification,
+            kAXMovedNotification,
+            kAXResizedNotification,
+            kAXLayoutChangedNotification,
+            kAXApplicationShownNotification,
+            "AXChildrenChanged"
+        ]
+        for name in notifications {
+            AXObserverAddNotification(observer, app, name as CFString, context)
+        }
+        for window in Self.elements(app, kAXWindowsAttribute) {
+            for name in notifications {
+                AXObserverAddNotification(observer, window, name as CFString, context)
+            }
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        axObserver = observer
+        observedPID = pid
+        if timer != nil { scheduleTimer() }
+    }
+
+    private func teardownObserver() {
+        if let observer = axObserver {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        }
+        axObserver = nil
+        observedPID = 0
+    }
+
+    private func read(immediate: Bool = false) {
+        guard timer != nil else { return }
+        if reading {
+            if immediate { pendingRead = true }
+            return
+        }
         reading = true
+        pendingRead = false
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let cachedPID = observedPID
         queue.async { [weak self] in
-            let found = Self.liveActivityFrame(primaryTop: primaryTop)
+            let found = Self.liveActivityFrame(primaryTop: primaryTop, pid: cachedPID)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
-                guard self.timer != nil else { return }
+                guard self.timer != nil else {
+                    self.pendingRead = false
+                    return
+                }
                 self.apply(found)
+                self.scheduleTimer()
+                if self.pendingRead {
+                    self.pendingRead = false
+                    self.read()
+                }
             }
         }
     }
@@ -78,11 +202,17 @@ final class NotchSystemIslandMonitor {
 
     /// Every live activity the menu bar lists, as one frame in screen
     /// coordinates, or nil when it lists none or cannot be read.
-    static func liveActivityFrame(primaryTop: CGFloat) -> CGRect? {
-        guard AXIsProcessTrusted(),
-              let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first
-        else { return nil }
-        let app = AXUIElementCreateApplication(agent.processIdentifier)
+    static func liveActivityFrame(primaryTop: CGFloat, pid cachedPID: pid_t = 0) -> CGRect? {
+        guard AXIsProcessTrusted() else { return nil }
+        let pid: pid_t
+        if cachedPID > 0, kill(cachedPID, 0) == 0 {
+            pid = cachedPID
+        } else if let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first {
+            pid = agent.processIdentifier
+        } else {
+            return nil
+        }
+        let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.1)
         var frames: [CGRect] = []
         for window in elements(app, kAXWindowsAttribute) {
