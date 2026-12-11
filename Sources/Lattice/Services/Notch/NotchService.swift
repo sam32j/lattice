@@ -1714,6 +1714,10 @@ final class NotchService: ObservableObject {
             return NotchMusicNoticeLayout.capsuleSize(title: notice.title, artist: notice.detail, geometry: geometry)
         }
         let layout = NotchCapsuleLayout.self
+        if notice.notification == nil, notice.event == .accessory, notice.level == nil {
+            return layout.surface(content: layout.accessoryContent(title: notice.title, ring: notice.batteryPercent != nil),
+                                  maximum: layout.Maximum.notice, geometry: geometry)
+        }
         guard let content = notice.notification else {
             return layout.surface(content: layout.noticeContent(title: notice.title, detail: notice.detail,
                                                                 level: notice.level != nil),

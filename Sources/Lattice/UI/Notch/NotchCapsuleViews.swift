@@ -143,7 +143,7 @@ struct NotchCapsuleNoticeView: View {
             // An accessory that never told its level shows none, not an empty ring.
             if notice.event == .accessory, notice.level == nil {
                 if notice.batteryPercent != nil {
-                    NotchBatteryRing(percent: notice.batteryPercent, size: 18)
+                    NotchBatteryRing(percent: notice.batteryPercent, size: CapsuleLayout.accessoryRingSide)
                         .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
                 }
             } else if !notice.detail.isEmpty {
@@ -174,7 +174,7 @@ struct NotchCapsuleNoticeView: View {
             NotchAccessoryProductImage(
                 assetName: notice.productTypeID,
                 fallbackSymbol: notice.symbol,
-                size: 20,
+                size: CapsuleLayout.accessoryImageSide,
                 rotates: NotchAccessorySupport.rotatesProductArtwork(assetName: notice.productTypeID)
             )
         } else if notice.event == .battery, let percent = notice.batteryPercent {
