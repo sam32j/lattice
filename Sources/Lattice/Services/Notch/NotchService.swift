@@ -4664,6 +4664,8 @@ final class NotchService: ObservableObject {
         syncCapsuleHoverMonitoring(running && !suspended && capsuleCamera)
         guard running, !suspended, capsuleCamera, AXIsProcessTrusted() else {
             if systemIslandMonitor.isRunning { systemIslandMonitor.stop() }
+            releaseSystemIslandHold(refresh: false)
+            laidOutSystemIsland = nil
             return
         }
         systemIslandMonitor.onChange = { [weak self] _ in self?.systemIslandDidChange() }
@@ -4723,8 +4725,21 @@ final class NotchService: ObservableObject {
     /// system pill grow while our island stayed at rest.
     private func containsClosedHover(_ point: CGPoint) -> Bool {
         if windowHost?.containsHover(point) == true { return true }
+        // Beside the system's island the island floats a few points below
+        // the screen's top edge: a pointer moving up over it into that gap
+        // left its hover, and it collapsed and grew again under the pointer.
+        if geometry.besideSystemIsland != nil {
+            guard !expanded, !peeking, !noticeExpanded else { return false }
+            // Where the island is drawn: beside the system's island, not over the camera.
+            var placed = geometry
+            placed.surfaceShift = surfaceShift
+            let frame = placed.frame(for: surfaceSize)
+            // The band around the camera is the system's island now: hovered,
+            // it grows on its own, and ours stays as it is.
+            return point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= geometry.screen.maxY
+        }
         guard geometry.cameraCapsule, !geometry.floats, !expanded,
-              !peeking, !showsCompactActivityPicker, notice == nil else { return false }
+              !peeking, notice != nil || !showsCompactActivityPicker, !noticeExpanded else { return false }
         return closedCapsuleHoverAreaContains(point)
     }
 
@@ -4735,9 +4750,66 @@ final class NotchService: ObservableObject {
         NotchTrace.log("system island \(String(describing: systemIslandMonitor.frame))")
 #endif
         guard running, !suspended else { return }
+        // Hovered, the system's island grows under the pointer: the island
+        // beside it keeps its place until the pointer leaves, rather than
+        // step away and back with every visit.
+        let laidOut = heldSystemIsland ?? laidOutSystemIsland
+        if let found = systemIslandMonitor.frame, let laidOut, found.intersects(laidOut),
+           found.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+            || laidOut.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation) {
+            if heldSystemIsland == nil {
+                heldSystemIsland = laidOut
+                watchSystemIslandHover(true)
+            }
+            return
+        }
+        releaseSystemIslandHold(refresh: false)
+        laidOutSystemIsland = systemIslandMonitor.frame
+        let wasBeside = geometry.besideSystemIsland != nil
         updateScreen()
+        let isBeside = geometry.besideSystemIsland != nil
         syncMenuSpaceMonitoring()
-        refreshPresentation(animated: true)
+        let crossed = wasBeside != isBeside && !expanded
+        refreshPresentation(animated: true,
+                            transitionContent: crossed ? .afterMorph : .none,
+                            steady: !expanded)
+    }
+
+    /// The system island's frame the island was last placed beside, and
+    /// the one held while the pointer is over the system's island.
+    private var laidOutSystemIsland: CGRect?
+    private var heldSystemIsland: CGRect?
+    private var systemIslandHoverMonitors: [Any] = []
+
+    private func watchSystemIslandHover(_ watching: Bool) {
+        if watching, systemIslandHoverMonitors.isEmpty {
+            let check: () -> Void = { [weak self] in
+                guard let self, let held = self.heldSystemIsland else { return }
+                let point = NSEvent.mouseLocation
+                let found = self.systemIslandMonitor.frame ?? held
+                guard !found.insetBy(dx: -2, dy: -2).contains(point), !held.insetBy(dx: -2, dy: -2).contains(point) else { return }
+                self.releaseSystemIslandHold(refresh: true)
+            }
+            let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+            if let token = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { _ in check() }) {
+                systemIslandHoverMonitors.append(token)
+            }
+            if let token = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { event in check(); return event }) {
+                systemIslandHoverMonitors.append(token)
+            }
+        } else if !watching, !systemIslandHoverMonitors.isEmpty {
+            systemIslandHoverMonitors.forEach(NSEvent.removeMonitor)
+            systemIslandHoverMonitors.removeAll()
+        }
+    }
+
+    /// The pointer left the system's island: the island catches up with
+    /// whatever shape it settled on meanwhile.
+    private func releaseSystemIslandHold(refresh: Bool) {
+        watchSystemIslandHover(false)
+        guard heldSystemIsland != nil else { return }
+        heldSystemIsland = nil
+        if refresh { systemIslandDidChange() }
     }
 
     /// The island's geometry on a display, before its menus are measured.
@@ -4758,7 +4830,7 @@ final class NotchService: ObservableObject {
             statusBarThickness: NSStatusBar.system.thickness)
         // While the system's own island shows a live activity, the island
         // steps aside as a capsule of its own rather than compete with it.
-        if cameraDrop > 0, let system = systemIslandMonitor.frame, system.intersects(screen.frame) {
+        if cameraDrop > 0, let system = heldSystemIsland ?? systemIslandMonitor.frame, system.intersects(screen.frame) {
             return NotchGeometry(screen: screen.frame, safeAreaTop: 0, cameraWidth: 0, layout: layout,
                                  menuBarHeight: barHeight, silhouette: .capsule,
                                  barEdge: 1 / max(1, screen.backingScaleFactor),
