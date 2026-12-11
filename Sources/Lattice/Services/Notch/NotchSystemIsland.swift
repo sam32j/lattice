@@ -24,6 +24,8 @@ final class NotchSystemIslandMonitor {
     private var pendingRead = false
     private var axObserver: AXObserver?
     private var observedPID: pid_t = 0
+    private var observedChildCount = -1
+    private var observedWindowCount = -1
     private var burstWork: [DispatchWorkItem] = []
     /// Reads in a row that found nothing. The island can drop its element
     /// for a moment as it changes shape, so it counts as idle only after
@@ -87,7 +89,7 @@ final class NotchSystemIslandMonitor {
         guard timer != nil else { return }
         read(immediate: true)
         cancelBurst()
-        for delay in [0.05, 0.12] {
+        for delay in [0.04, 0.12, 0.25, 0.45] {
             let work = DispatchWorkItem { [weak self] in self?.read(immediate: true) }
             burstWork.append(work)
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -98,6 +100,17 @@ final class NotchSystemIslandMonitor {
         burstWork.forEach { $0.cancel() }
         burstWork.removeAll()
     }
+
+    private static let observedNotifications: [String] = [
+        kAXWindowCreatedNotification,
+        kAXUIElementDestroyedNotification,
+        kAXCreatedNotification,
+        kAXMovedNotification,
+        kAXResizedNotification,
+        kAXLayoutChangedNotification,
+        kAXApplicationShownNotification,
+        "AXChildrenChanged"
+    ]
 
     private func ensureObserver() {
         // Fast liveness check when already observing MenuBarAgent: avoids
@@ -124,28 +137,41 @@ final class NotchSystemIslandMonitor {
         guard AXObserverCreate(pid, callback, &created) == .success, let observer = created else { return }
         let app = AXUIElementCreateApplication(pid)
         let context = Unmanaged.passUnretained(self).toOpaque()
-        let notifications: [String] = [
-            kAXWindowCreatedNotification,
-            kAXUIElementDestroyedNotification,
-            kAXCreatedNotification,
-            kAXMovedNotification,
-            kAXResizedNotification,
-            kAXLayoutChangedNotification,
-            kAXApplicationShownNotification,
-            "AXChildrenChanged"
-        ]
-        for name in notifications {
+        for name in Self.observedNotifications {
             AXObserverAddNotification(observer, app, name as CFString, context)
         }
-        for window in Self.elements(app, kAXWindowsAttribute) {
-            for name in notifications {
-                AXObserverAddNotification(observer, window, name as CFString, context)
-            }
-        }
+        attachWindowObservers(observer: observer, app: app, context: context)
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         axObserver = observer
         observedPID = pid
         if timer != nil { scheduleTimer() }
+    }
+
+    private func attachWindowObservers(observer: AXObserver, app: AXUIElement, context: UnsafeMutableRawPointer) {
+        let windows = Self.elements(app, kAXWindowsAttribute)
+        var childCount = 0
+        for window in windows {
+            for name in Self.observedNotifications {
+                AXObserverAddNotification(observer, window, name as CFString, context)
+            }
+            let children = Self.elements(window, kAXChildrenAttribute)
+            childCount += children.count
+            for child in children {
+                for name in Self.observedNotifications {
+                    AXObserverAddNotification(observer, child, name as CFString, context)
+                }
+            }
+        }
+        observedWindowCount = windows.count
+        observedChildCount = childCount
+    }
+
+    private func refreshChildObserversIfNeeded(windowCount: Int, childCount: Int) {
+        guard let observer = axObserver, observedPID > 0,
+              windowCount != observedWindowCount || childCount != observedChildCount else { return }
+        let app = AXUIElementCreateApplication(observedPID)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        attachWindowObservers(observer: observer, app: app, context: context)
     }
 
     private func teardownObserver() {
@@ -154,6 +180,8 @@ final class NotchSystemIslandMonitor {
         }
         axObserver = nil
         observedPID = 0
+        observedWindowCount = -1
+        observedChildCount = -1
     }
 
     private func read(immediate: Bool = false) {
@@ -164,10 +192,10 @@ final class NotchSystemIslandMonitor {
         }
         reading = true
         pendingRead = false
-        let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let primaryFrame = NSScreen.screens.first?.frame ?? .zero
         let cachedPID = observedPID
         queue.async { [weak self] in
-            let found = Self.liveActivityFrame(primaryTop: primaryTop, pid: cachedPID)
+            let snapshot = Self.liveActivitySnapshot(primaryFrame: primaryFrame, pid: cachedPID)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
@@ -175,7 +203,8 @@ final class NotchSystemIslandMonitor {
                     self.pendingRead = false
                     return
                 }
-                self.apply(found)
+                self.refreshChildObserversIfNeeded(windowCount: snapshot.windowCount, childCount: snapshot.childCount)
+                self.apply(snapshot.frame)
                 self.scheduleTimer()
                 if self.pendingRead {
                     self.pendingRead = false
@@ -200,28 +229,64 @@ final class NotchSystemIslandMonitor {
         }
     }
 
-    /// Every live activity the menu bar lists, as one frame in screen
-    /// coordinates, or nil when it lists none or cannot be read.
+    private struct LiveActivitySnapshot {
+        let frame: CGRect?
+        let windowCount: Int
+        let childCount: Int
+    }
+
+    /// Every live activity and transient system island banner the menu bar
+    /// lists, as one frame in screen coordinates, or nil when none is active.
     static func liveActivityFrame(primaryTop: CGFloat, pid cachedPID: pid_t = 0) -> CGRect? {
-        guard AXIsProcessTrusted() else { return nil }
+        let primaryFrame = CGRect(x: 0, y: 0, width: 0, height: primaryTop)
+        return liveActivitySnapshot(primaryFrame: primaryFrame, pid: cachedPID).frame
+    }
+
+    private static func liveActivitySnapshot(primaryFrame: CGRect, pid cachedPID: pid_t = 0) -> LiveActivitySnapshot {
+        guard AXIsProcessTrusted() else { return LiveActivitySnapshot(frame: nil, windowCount: 0, childCount: 0) }
         let pid: pid_t
         if cachedPID > 0, kill(cachedPID, 0) == 0 {
             pid = cachedPID
         } else if let agent = NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgent).first {
             pid = agent.processIdentifier
         } else {
-            return nil
+            return LiveActivitySnapshot(frame: nil, windowCount: 0, childCount: 0)
         }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.1)
         var frames: [CGRect] = []
-        for window in elements(app, kAXWindowsAttribute) {
-            for child in elements(window, kAXChildrenAttribute)
-            where string(child, kAXSubroleAttribute) == liveActivitySubrole {
-                if let frame = frame(child) { frames.append(frame) }
+        let windows = elements(app, kAXWindowsAttribute)
+        var childCount = 0
+        for window in windows {
+            let windowSubrole = string(window, kAXSubroleAttribute)
+            let children = elements(window, kAXChildrenAttribute)
+            childCount += children.count
+            for child in children {
+                let subrole = string(child, kAXSubroleAttribute)
+                if subrole == liveActivitySubrole {
+                    if let frame = frame(child) { frames.append(frame) }
+                } else if let frame = frame(child),
+                          isIslandOverlayElement(frame: frame, windowSubrole: windowSubrole, primaryFrame: primaryFrame) {
+                    frames.append(frame)
+                }
             }
         }
-        return union(frames, primaryTop: primaryTop)
+        return LiveActivitySnapshot(frame: union(frames, primaryTop: primaryFrame.maxY),
+                                    windowCount: windows.count, childCount: childCount)
+    }
+
+    /// Transient system island banners (such as Focus / Do Not Disturb toggles
+    /// while Camera is already active) sit in `MenuBarAgent`'s non-dialog
+    /// overlay window near the top centre, even when macOS does not tag them
+    /// with `AXLiveActivity`. Right-side status items live in `AXDialog`
+    /// windows and are excluded here.
+    static func isIslandOverlayElement(frame: CGRect, windowSubrole: String?, primaryFrame: CGRect) -> Bool {
+        guard windowSubrole != kAXDialogSubrole,
+              primaryFrame.width > 0,
+              frame.width > 0, frame.width < primaryFrame.width * 0.7,
+              frame.height > 0, frame.height <= 360,
+              frame.minY >= 0, frame.minY < 45 else { return false }
+        return abs(frame.midX - primaryFrame.midX) < primaryFrame.width * 0.35
     }
 
     /// Accessibility frames run down from the top of the primary display.

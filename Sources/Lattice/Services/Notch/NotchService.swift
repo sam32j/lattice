@@ -191,7 +191,6 @@ final class NotchService: ObservableObject {
     /// The system's own island, which the island makes way for.
     private let systemIslandMonitor = NotchSystemIslandMonitor()
     private var capsuleHoverMonitors: [Any] = []
-    private var systemIslandCompactHeight: CGFloat = 34
     @Published private(set) var showsKeyboardFocus = false
     /// Extra room below the page's clip while a page shrinks with the island.
     /// The page takes its final size as the outline starts to spring, so
@@ -3520,7 +3519,7 @@ final class NotchService: ObservableObject {
     /// (false): the island draws into the notch at the camera's height, as it
     /// does for Mission Control, and grows back out with its content arriving.
     func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none,
-                             fullscreen entering: Bool? = nil) {
+                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false) {
         // Full screen can begin or end through any path that reads the
         // screen, some of which refresh without animating, such as the menu
         // bar hiding as an app takes the screen. The first refresh after the
@@ -4540,12 +4539,23 @@ final class NotchService: ObservableObject {
         let sameMenuBar = next.hasSameMenuBar(as: geometry)
         if sameMenuBar { next.compactSideRoom = geometry.compactSideRoom }
         // Stepping beside the system's island, or back, keeps showing until
-        // the menus are measured again: beside it, as if they left it room.
+        // the menus are measured again. When shifting between two beside
+        // anchors, preserve the already-measured left menu edge instead of
+        // assuming an empty menu bar (which would briefly widen over app menus).
         else if next.besideSystemIsland != nil || geometry.besideSystemIsland != nil {
-            next.compactSideRoom = next.besideAnchor.flatMap {
-                NotchMenuBarLayout.besideRoom(screen: next.screen, anchor: $0, cameraWidth: next.cameraWidth,
-                                              barHeight: next.menuBarHeight, occupied: [])
-            } ?? geometry.compactSideRoom
+            if let oldAnchor = geometry.besideAnchor, let newAnchor = next.besideAnchor,
+               let oldRoom = geometry.compactSideRoom {
+                let oldAvailable = oldRoom * 2 + geometry.cameraWidth
+                let newAvailable = oldAvailable + (newAnchor - oldAnchor)
+                next.compactSideRoom = newAvailable >= next.cameraWidth
+                    ? ((newAvailable - next.cameraWidth) / 2).rounded(.down)
+                    : nil
+            } else {
+                next.compactSideRoom = next.besideAnchor.flatMap {
+                    NotchMenuBarLayout.besideRoom(screen: next.screen, anchor: $0, cameraWidth: next.cameraWidth,
+                                                  barHeight: next.menuBarHeight, occupied: [])
+                } ?? geometry.compactSideRoom
+            }
         }
         let access = NotchQuickAccessEditing.presentationConfiguration(
             editing: expanded && selected == .hub && LatticeHubService.shared.isEditing)
@@ -4592,12 +4602,16 @@ final class NotchService: ObservableObject {
         updateFullscreenVisibility(displayID: screen.notchDisplayID)
     }
 
-    /// The system's island as the capsule beside it follows it: its left end
-    /// and top, at its compact height even while it opens downward.
-    private func compactSystemIsland(_ frame: CGRect) -> CGRect {
-        if frame.height <= 64 { systemIslandCompactHeight = frame.height.rounded() }
-        let height = min(frame.height, systemIslandCompactHeight)
-        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    /// The system's island as the capsule beside it follows it: its horizontal
+    /// span from accessibility, anchored to the display's fixed resting pill
+    /// vertical band so mid-spring vertical bounces or taller banners on the
+    /// system island never make our side capsule wobble vertically.
+    private func compactSystemIsland(_ frame: CGRect, screenMaxY: CGFloat,
+                                     cameraDrop: CGFloat, cameraTop: CGFloat, barHeight: CGFloat) -> CGRect {
+        let maxCompactHeight = max(28, (barHeight - 6).rounded(.down))
+        let height = min(max(28, (cameraTop + 2).rounded()), maxCompactHeight)
+        let topDrop = max(0, (cameraDrop + cameraTop - height).rounded())
+        return CGRect(x: frame.minX, y: screenMaxY - topDrop - height, width: frame.width, height: height)
     }
 
     /// Follows the system's island on a display whose camera sits in a
@@ -4705,7 +4719,9 @@ final class NotchService: ObservableObject {
             return NotchGeometry(screen: screen.frame, safeAreaTop: 0, cameraWidth: 0, layout: layout,
                                  menuBarHeight: barHeight, silhouette: .capsule,
                                  barEdge: 1 / max(1, screen.backingScaleFactor),
-                                 besideSystemIsland: compactSystemIsland(system))
+                                 besideSystemIsland: compactSystemIsland(system, screenMaxY: screen.frame.maxY,
+                                                                         cameraDrop: cameraDrop, cameraTop: cameraTop,
+                                                                         barHeight: barHeight))
         }
         return NotchGeometry(screen: screen.frame, safeAreaTop: cameraTop,
                              cameraWidth: cameraWidth, physicalCameraX: screen.auxiliaryTopLeftArea?.maxX,
@@ -5660,6 +5676,19 @@ final class NotchService: ObservableObject {
 
     private func bindEvents() {
         subscriptions.removeAll()
+        // Focus / Do Not Disturb toggles briefly widen macOS's own island
+        // (including alongside an active Camera indicator); poke immediately
+        // so our shifted island moves out of its way without overlapping.
+        Publishers.Merge3(
+            DoNotDisturbState.shared.$isActive.dropFirst().removeDuplicates().map { _ in () },
+            DistributedNotificationCenter.default()
+                .publisher(for: Notification.Name("_NSDoNotDisturbEnabledNotification")).map { _ in () },
+            DistributedNotificationCenter.default()
+                .publisher(for: Notification.Name("_NSDoNotDisturbDisabledNotification")).map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.systemIslandMonitor.poke() }
+        .store(in: &subscriptions)
         if modules.contains(.timer) {
             NotchTimerService.shared.$session.removeDuplicates().receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in

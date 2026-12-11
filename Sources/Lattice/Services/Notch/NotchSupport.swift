@@ -3741,10 +3741,10 @@ enum NotchMotion {
         }
     }
 
-    static let growingWidth = Spring(duration: 0.52, bounce: 0.34)
-    static let growingHeight = Spring(duration: 0.5, bounce: 0.36)
+    static let growingWidth = Spring(duration: 0.48, bounce: 0.24)
+    static let growingHeight = Spring(duration: 0.47, bounce: 0.25)
     static let shrinkingWidth = Spring(duration: 0.30, bounce: 0)
-    static let shrinkingHeight = Spring(duration: 0.26, bounce: 0)
+    static let shrinkingHeight = Spring(duration: 0.30, bounce: 0)
     /// An open page getting shorter (a long page to a shorter one) settles
     /// with a little give, as growing does, rather than stopping dead.
     static let shrinkingPageHeight = Spring(duration: 0.42, bounce: 0.2)
@@ -3869,6 +3869,175 @@ enum NotchMotion {
             return (end + (end - start) * CGFloat(swing)).rounded(.up)
         }
         return CGSize(width: side(from.width, to.width, width: true), height: side(from.height, to.height, width: false))
+    }
+}
+
+/// How the closed content sits in the hovered island: its scale about the
+/// island's top centre over the camera, and how far it moves from there.
+struct NotchHoverContentPose: Equatable {
+    var scale: CGFloat = 1
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    static let rest = NotchHoverContentPose()
+    /// A hover grows the island by a few points; content never swells past this.
+    static let maximumScale: CGFloat = 1.2
+
+    /// Content laid out for the island at rest, `restingShift` from the
+    /// camera, in the island hovered `shift` from it: as large as the island
+    /// grew on its less grown side, centred where the hovered island is.
+    static func fitting(resting: CGSize, hovered: CGSize, restingShift: CGFloat, shift: CGFloat) -> NotchHoverContentPose {
+        guard resting.width > 0, resting.height > 0 else { return .rest }
+        let scale = min(maximumScale, max(1, min(hovered.width / resting.width, hovered.height / resting.height)))
+        return NotchHoverContentPose(scale: scale, x: shift - scale * restingShift,
+                                     y: (hovered.height - scale * resting.height) / 2)
+    }
+}
+
+/// The island stepping out beside the system's island, or back around the
+/// camera, as something liquid rather than a rigid capsule: it stretches
+/// along the way it moves, faster for longer, and a neck of the same black
+/// holds on to the body it leaves, or reaches out for the one it joins,
+/// thinning until it snaps. The rest gap beside the system's island is a few
+/// points, crossed in a frame or two, so the neck lasts a while instead.
+enum NotchLiquid {
+    /// How long a neck holds on after the capsule parts, or reaches ahead
+    /// of the moment it joins.
+    static let neckDuration: TimeInterval = 0.17
+    /// How long, once the two overlap, the neck fills the notch their round
+    /// ends leave as they join.
+    static let filletDuration: TimeInterval = 0.1
+    /// The farthest a neck spans between the two bodies.
+    static let neckReach: CGFloat = 24
+    /// The most a moving capsule grows along the way it goes.
+    static let maxStretch: CGFloat = 5
+    /// Points of stretch for each point a second of speed.
+    static let stretchPerSpeed: CGFloat = 1.0 / 55
+    /// The share of the stretch the capsule gives up in height, keeping its volume.
+    static let squashShare: CGFloat = 0.3
+    /// The parted capsule's sway as the neck lets go of it.
+    static let recoilAmplitude: CGFloat = 2.5
+    static let recoilDecay: TimeInterval = 0.07
+    static let recoilPeriod: TimeInterval = 0.17
+
+    /// Each frame's growth in width for the speed its centre moves at; none
+    /// at either end, where the motion starts from and settles into a shape at rest.
+    static func stretch(centres: [CGFloat], keyTimes: [Double], duration: TimeInterval) -> [CGFloat] {
+        guard centres.count == keyTimes.count, centres.count > 2, duration > 0 else {
+            return Array(repeating: 0, count: centres.count)
+        }
+        return centres.indices.map { index in
+            guard index > 0, index < centres.count - 1 else { return 0 }
+            let span = (keyTimes[index + 1] - keyTimes[index - 1]) * duration
+            guard span > 0 else { return 0 }
+            let speed = abs(centres[index + 1] - centres[index - 1]) / CGFloat(span)
+            return min(maxStretch, speed * stretchPerSpeed)
+        }
+    }
+
+    /// How much of a neck each frame draws, 0 to 1. `gaps` are each frame's
+    /// distance between the capsule and the body; leaving, the neck holds on
+    /// from the first frame they part, and joining, it reaches out ahead of
+    /// the first frame they touch.
+    static func neckStrengths(gaps: [CGFloat], keyTimes: [Double], duration: TimeInterval, leaving: Bool) -> [CGFloat] {
+        guard gaps.count == keyTimes.count, duration > 0 else { return Array(repeating: 0, count: gaps.count) }
+        let times = keyTimes.map { $0 * duration }
+        let moment: TimeInterval?
+        if leaving {
+            // Apart for good: the last frame on from which they never touch again.
+            guard let touching = gaps.lastIndex(where: { $0 <= 0 }), touching < gaps.count - 1 else {
+                return Array(repeating: 0, count: gaps.count)
+            }
+            moment = times[touching]
+        } else {
+            moment = gaps.firstIndex(where: { $0 <= 0 }).map { times[$0] }
+        }
+        guard let moment else { return Array(repeating: 0, count: gaps.count) }
+        return gaps.indices.map { index in
+            let gap = gaps[index]
+            guard gap < neckReach else { return 0 }
+            let elapsed = leaving ? times[index] - moment : moment - times[index]
+            if gap <= 0 {
+                // Overlapping, just after they join. Before parting, the
+                // capsule is still under the system's island, which hides it.
+                guard !leaving, elapsed <= 0, elapsed > -filletDuration else { return 0 }
+                return CGFloat(1 + elapsed / filletDuration)
+            }
+            guard elapsed >= 0, elapsed < neckDuration else { return 0 }
+            let held = pow(1 - CGFloat(elapsed / neckDuration), 1.2)
+            let spanned = 1 - gap / neckReach
+            return held * spanned
+        }
+    }
+
+    /// The parted capsule's growth in width `elapsed` after its neck snapped.
+    static func recoil(after elapsed: TimeInterval) -> CGFloat {
+        guard elapsed > 0 else { return 0 }
+        let envelope = exp(-elapsed / recoilDecay)
+        guard envelope > 0.02 else { return 0 }
+        return recoilAmplitude * CGFloat(envelope * sin(2 * .pi * elapsed / recoilPeriod))
+    }
+
+    /// A neck from `capsule` to `body`, beside each other on one line, top
+    /// down. It roots on each one's round end and dips to a waist between
+    /// them, thinner the less `strength` it has. Every neck, even none at
+    /// all, is drawn with the same elements, so one frame blends into the next.
+    static func neck(from capsule: CGRect, to body: CGRect, strength: CGFloat) -> CGPath {
+        let leftward = capsule.midX < body.midX
+        let centreY = (max(capsule.minY, body.minY) + min(capsule.maxY, body.maxY)) / 2
+        let path = CGMutablePath()
+        let gap = leftward ? body.minX - capsule.maxX : capsule.minX - body.maxX
+        let half = min(capsule.height, body.height) / 2
+        let strength = gap > -min(capsule.width, body.width) / 2 && half > 1 ? min(1, max(0, strength)) : 0
+        // A faint neck retracts into both bodies rather than vanishing whole:
+        // without a neck, a thread of no area stays between them, so the
+        // frames on either side of one blend into it.
+        let grown = min(1, strength / 0.3)
+        let waist = half * 0.82 * strength
+        let root = max(half * (0.62 + 0.3 * strength), min(half * 0.97, waist + 1.5)) * grown
+        // Each root on its body's round end, a little inside it, and the
+        // end's tangent there, which the neck leaves along.
+        func rooted(on rect: CGRect, towardRight: Bool) -> (top: CGPoint, bottom: CGPoint, tangent: CGFloat) {
+            let radius = max(0.5, rect.height / 2)
+            let sine = min(root, radius * 0.97) / radius
+            let cosine = (1 - sine * sine).squareRoot()
+            let centre = towardRight ? rect.maxX - radius : rect.minX + radius
+            let x = centre + (towardRight ? 1 : -1) * (radius * cosine - 0.4)
+            return (CGPoint(x: x, y: rect.midY - radius * sine), CGPoint(x: x, y: rect.midY + radius * sine),
+                    sine / max(cosine, 0.05))
+        }
+        let near = rooted(on: capsule, towardRight: leftward)
+        let far = rooted(on: body, towardRight: !leftward)
+        guard strength > 0 else {
+            // No neck: a straight thread of no area, drawn with the same elements.
+            let a = near.top, b = far.top
+            func along(_ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+            path.move(to: a)
+            path.addCurve(to: b, control1: along(1.0 / 3), control2: along(2.0 / 3))
+            path.addLine(to: b)
+            path.addCurve(to: a, control1: along(2.0 / 3), control2: along(1.0 / 3))
+            path.closeSubpath()
+            return path
+        }
+        // Overlapping, the far root lies behind the near one, and the neck
+        // fills the notch between the two ends from there.
+        let span = abs(far.top.x - near.top.x)
+        let direction: CGFloat = far.top.x >= near.top.x ? 1 : -1
+        // Controls drop along each tangent until the curve's middle meets the waist.
+        func controls(near a: CGPoint, far b: CGPoint, waistY: CGFloat, down: Bool) -> (near: CGPoint, far: CGPoint) {
+            let middle = (a.y + b.y) / 2
+            let drop = max(0, (down ? waistY - middle : middle - waistY) * 8 / 6)
+            let sign: CGFloat = down ? 1 : -1
+            return (CGPoint(x: a.x + direction * min(drop * near.tangent, span * 0.45), y: a.y + sign * drop),
+                    CGPoint(x: b.x - direction * min(drop * far.tangent, span * 0.45), y: b.y + sign * drop))
+        }
+        let top = controls(near: near.top, far: far.top, waistY: centreY - waist, down: true)
+        let bottom = controls(near: near.bottom, far: far.bottom, waistY: centreY + waist, down: false)
+        path.move(to: near.top)
+        path.addCurve(to: far.top, control1: top.near, control2: top.far)
+        path.addLine(to: far.bottom)
+        path.addCurve(to: near.bottom, control1: bottom.far, control2: bottom.near)
+        path.closeSubpath()
+        return path
     }
 }
 
