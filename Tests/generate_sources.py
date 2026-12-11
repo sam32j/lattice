@@ -1927,7 +1927,7 @@ def main():
         "    private func musicStripHolds(", "    var compactActivity:",
         "    var compactActivityGeometry:", "    private func compactGeometry(", "    var compactActivities:",
         "    var compactCompanion:",
-        "    var surfaceSize:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
+        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
     for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
