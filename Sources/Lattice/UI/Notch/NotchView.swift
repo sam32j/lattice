@@ -120,7 +120,10 @@ struct NotchView: View {
                 // A different live activity must not revive the legacy generic
                 // waveform/text banner. Show the same music-specific track notice
                 // used by the compact Now Playing strip.
-                NotchMusicNoticeView(service: service, notice: notice, displayGeometry: service.geometry)
+                NotchMusicNoticeView(service: service, notice: notice, displayGeometry: service.noticeGeometry)
+                    // Hovered, its sides slide out of the system pill's reach
+                    // with the island's own spring, as an activity strip's do.
+                    .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
                     .transition(.opacity)
             } else if service.noticeExpanded, let content = notice.notification {
                 NotchNotificationPreviewView(notice: notice, content: content, service: service)
@@ -139,13 +142,14 @@ struct NotchView: View {
                                                    size: service.notice == nil ? service.capsuleNoticeSurface(notice)
                                                        : service.surfaceSize)
                         } else {
-                            NotchNoticeView(notice: notice, geometry: service.geometry, hidesMascot: service.mascotBridging)
+                            NotchNoticeView(notice: notice, geometry: service.noticeGeometry, hidesMascot: service.mascotBridging)
                         }
                     }
+                    .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
                     // Beside a camera the notice reaches further toward its
                     // wider side, and takes clicks all the way to its end.
                     .contentShape(Rectangle().offset(x: floats ? 0
-                        : service.geometry.noticeShift(notice.wings(in: service.geometry))))
+                        : service.noticeGeometry.noticeShift(notice.wings(in: service.noticeGeometry))))
                 }
                 // A floating capsule lights up under the pointer. Beside a
                 // camera the wash would outline the housing, so the notch keeps
