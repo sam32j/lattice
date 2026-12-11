@@ -3645,6 +3645,11 @@ final class NotchService: ObservableObject {
         // with no boundary crossing to report it. Only a pointer still over the
         // island may keep its next approach from opening it.
         if windowHost?.containsHover(NSEvent.mouseLocation) != true { hoverState.update(pointerInside: false) }
+        // Areas laid out around the camera stay over it, wherever a strip
+        // reaching to one side puts the island. Beside the system's island
+        // nothing wraps the camera: the content moves with the island, and
+        // the area with it.
+        let cameraOffset = geometry.besideAnchor == nil ? -surfaceShift : 0
         let activationRect: CGRect
         if stripNotice != nil || dragPlaceholder || (expanded && selected == .captures && captureContent != nil) {
             // The transparent native activation button is layered above SwiftUI.
@@ -3665,7 +3670,7 @@ final class NotchService: ObservableObject {
             let strip = compactActivityGeometry.compactActivitySize
             let stripArea = compactActivityGeometry.activationArea(
                 in: strip, hasHeader: false, compactActivity: true)
-                .offsetBy(dx: (size.width - strip.width) / 2 - surfaceShift, dy: 0)
+                .offsetBy(dx: (size.width - strip.width) / 2 + cameraOffset, dy: 0)
             activationRect = compactActivity == .timer && geometry.floats
                 ? NotchCapsuleLayout.timerActivationArea(
                     stripArea, geometry: compactActivityGeometry, companion: compactCompanion)
@@ -3673,12 +3678,11 @@ final class NotchService: ObservableObject {
         } else {
             var area = (expanded ? expandedGeometry : compactActivityIsVisible ? compactActivityGeometry : geometry)
                 .activationArea(in: size, hasHeader: expanded || peeking, compactActivity: compactActivityIsVisible, expandedHeader: expanded)
-                // Over the camera, wherever a strip reaching to one side puts it.
-                .offsetBy(dx: -surfaceShift, dy: 0)
+                .offsetBy(dx: cameraOffset, dy: 0)
             // Keep the persistent mic mute button clickable above the native
             // activation layer when the island is closed.
-            if !expanded && showsPersistentMicMuteIndicator && area.width > persistentMicMuteExtraWidth {
-                area.size.width -= persistentMicMuteExtraWidth
+            if !expanded && showsPersistentMicMuteIndicator && area.width > persistentMicMuteSlot {
+                area.size.width -= persistentMicMuteSlot
             }
             activationRect = area
         }
