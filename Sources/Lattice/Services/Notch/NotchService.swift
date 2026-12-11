@@ -1424,8 +1424,46 @@ final class NotchService: ObservableObject {
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
 
+    /// The indicator's glyph, as tall as the strip's own readings.
+    var persistentMicMuteGlyphSize: CGFloat {
+        min(15, max(11, (geometry.stripHeight - 6) * 0.52))
+    }
+
+    /// The box the glyph is centred in.
+    var persistentMicMuteBoxWidth: CGFloat { (persistentMicMuteGlyphSize + 3).rounded() }
+
+    /// Bare around a camera capsule, the indicator takes a wing of its own and
+    /// the island grows on both sides, staying centred on the camera: grown
+    /// to one side, its other end met the camera's own and showed it as a lump.
+    var persistentMicMuteSymmetric: Bool {
+        compactActivity == nil && geometry.cameraCapsule && !geometry.floats
+            && !(idleContent != .none || mascotShows(on: geometry))
+    }
+
+    /// How much one side of the island grows for the indicator: its box, the
+    /// strip's own inset from the round end, as the leading icon keeps it, and
+    /// beyond a strip's trailing reading the same gap its items keep.
+    var persistentMicMuteSlot: CGFloat {
+        let strip = compactActivityGeometry
+        let box = persistentMicMuteBoxWidth
+        let glyph = persistentMicMuteGlyphSize
+        let edge = strip.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        if persistentMicMuteSymmetric { return (NotchLayout.compactEdgeGap + box + edge).rounded() }
+        // A strip's trailing reading already stands this far in from its end.
+        let reading = min(16, strip.compactActivityContentHeight - 6) * 0.72
+        let trailing = strip.compactActivityEdgeInset(boxHeight: reading, radius: 0)
+        return max(box + edge, NotchLayout.persistentMicMuteGap + box + edge - trailing).rounded()
+    }
+
     var persistentMicMuteExtraWidth: CGFloat {
-        showsPersistentMicMuteIndicator ? 26 : 0
+        guard showsPersistentMicMuteIndicator else { return 0 }
+        return persistentMicMuteSymmetric ? persistentMicMuteSlot * 2 : persistentMicMuteSlot
+    }
+
+    /// How far the island's centre moves right for the indicator.
+    var persistentMicMuteShift: CGFloat {
+        guard showsPersistentMicMuteIndicator, !persistentMicMuteSymmetric else { return 0 }
+        return persistentMicMuteSlot / 2
     }
 
     /// True when the Dynamic Island is actually visible and owning the
@@ -1445,26 +1483,27 @@ final class NotchService: ObservableObject {
         NotificationCenter.default.post(name: .notchMicMuteOwnershipChanged, object: nil)
     }
 
-    /// Un-emphasized right edge of the closed island relative to the camera's
-    /// centre, so the persistent mic mute icon stays stationary during hover
-    /// emphasis while only the island bezel expands around it.
-    var persistentMicMuteEdgeFromCamera: CGFloat {
-        let baseWidth: CGFloat
-        if compactActivity != nil {
-            var resting = compactActivityGeometry.compactActivitySize
+    /// The indicator's centre right of the camera's, where the strip's
+    /// content is laid out: past the strip's right end, which steps out of
+    /// the system pill's reach on hover with the wings. The pointer's lean
+    /// moves only the outline, as it does for the strip.
+    var persistentMicMuteCentreFromCamera: CGFloat {
+        let stripRight: CGFloat
+        if persistentMicMuteSymmetric {
+            stripRight = geometry.cameraWidth / 2 + restingStripGeometry.pillClearance
+        } else if compactActivity != nil {
+            var width = compactActivityGeometry.compactActivitySize.width
             let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
             if let wings = asymmetricWings {
-                let wing = compactActivityGeometry.compactActivityWingWidth
-                resting.width += wings.leading + wings.trailing - wing * 2
+                width += wings.leading + wings.trailing - compactActivityGeometry.compactActivityWingWidth * 2
             }
-            resting.width += persistentMicMuteExtraWidth
-            baseWidth = resting.width
+            stripRight = width / 2 + (asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0)
         } else {
-            var resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
-            resting.width += persistentMicMuteExtraWidth
-            baseWidth = resting.width
+            stripRight = restingStripGeometry.restingSize(showsContent: true).width / 2
         }
-        return baseWidth / 2 + surfaceShift
+        let glyph = persistentMicMuteGlyphSize
+        let edge = compactActivityGeometry.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        return stripRight + persistentMicMuteSlot - edge - persistentMicMuteBoxWidth / 2
     }
 
     var surfaceSize: CGSize {

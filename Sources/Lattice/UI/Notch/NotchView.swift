@@ -223,10 +223,14 @@ struct NotchView: View {
                     let helpText = micMute.warning?.message ?? l10n.s.micUnmuteName
                     NotchPersistentMicMuteButton(
                         height: service.geometry.stripHeight,
+                        width: service.persistentMicMuteBoxWidth,
+                        glyphSize: service.persistentMicMuteGlyphSize,
                         isWarning: isWarning,
                         helpText: helpText
                     )
-                    .offset(x: service.persistentMicMuteEdgeFromCamera - 18)
+                    // Hovered, it steps aside with the strip's wings, on their spring.
+                    .offset(x: service.persistentMicMuteCentreFromCamera)
+                    .animation(pillStepAnimation, value: service.persistentMicMuteCentreFromCamera)
                     .transition(.opacity)
                 }
             }
@@ -1110,6 +1114,8 @@ struct NotchActivityPicker: View {
 
 private struct NotchPersistentMicMuteButton: View {
     let height: CGFloat
+    let width: CGFloat
+    let glyphSize: CGFloat
     let isWarning: Bool
     let helpText: String
 
@@ -1118,9 +1124,9 @@ private struct NotchPersistentMicMuteButton: View {
             MicMuteService.shared.toggle()
         } label: {
             Image(systemName: isWarning ? "mic.badge.xmark" : "mic.slash.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(isWarning ? Color.orange : Color.red)
-                .frame(width: 20, height: height)
+                .frame(width: width, height: height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
