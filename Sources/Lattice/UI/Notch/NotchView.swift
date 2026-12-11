@@ -58,37 +58,11 @@ struct NotchView: View {
             .onTapGesture { }
             // Beside the system's island the whole island stands off the
             // display's centre. Shifting via asymmetric padding moves the
-            // actual layout frame (not just visual rendering as `.offset`
-            // does), so buttons, menus, popovers, and drag views stay fully
-            // interactive at their visible coordinates.
+            // actual layout frame so buttons, menus, popovers, and drag views
+            // stay interactive at their visible coordinates, while NotchCanvas
+            // carries `host.layer` smoothly in lockstep with the silhouette.
             .padding(.leading, max(0, besideOffset * 2))
             .padding(.trailing, max(0, -besideOffset * 2))
-            .animation(reduceMotion ? nil : .spring(duration: NotchMotion.steadyWidth.duration, bounce: 0), value: besideOffset)
-            .onChange(of: reduceTransparency) {
-                DispatchQueue.main.async { service.refreshPresentation(animated: false) }
-            }
-            .onChange(of: contrast) {
-                DispatchQueue.main.async { service.refreshPresentation(animated: false) }
-            }
-            .onChange(of: launcher.isEditing) { _, _ in
-                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
-            }
-            .onChange(of: service.expanded) { _, _ in
-                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
-            }
-            .onChange(of: service.selected) { _, _ in
-                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
-            }
-            .onAppear {
-                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .environment(\.colorScheme, .dark)
-            .environment(\.notchPresentation, true)
-            .environment(\.notchGlassSurface, usesGlassSurface)
-            .tint(.white)
-            .focusEffectDisabled()
-            .accessibilityIdentifier("notch.surface")
     }
 
     private var usesGlassSurface: Bool {
@@ -947,6 +921,10 @@ struct NotchShape: Shape {
     /// reaches, and the camera's width, at which it keeps to the camera.
     var cameraLift: CGFloat = 0
     var liftCameraWidth: CGFloat = 0
+    /// Optional interpolated top inset during an animation so the vertical
+    /// lift progresses evenly with the horizontal expansion/collapse instead
+    /// of popping across the first 20 points of width.
+    var topInsetOverride: CGFloat? = nil
     /// Open, a round island's top corners.
     var openTopRadius: CGFloat = 24
     var animatableData: CGFloat {
@@ -971,10 +949,9 @@ struct NotchShape: Shape {
         guard safeRect.width > 0, safeRect.height > 0 else { return Path(safeRect) }
         guard attached else { return Path(roundedRect: safeRect, cornerRadius: radius, style: .continuous) }
         if roundEnds {
-            return Path(NotchLayout.roundIslandPath(
-                in: safeRect, topInset: NotchLayout.cameraLiftInset(width: safeRect.width, cameraWidth: liftCameraWidth,
-                                                                    lift: cameraLift),
-                openTop: openTopRadius))
+            let topInset = topInsetOverride
+                ?? NotchLayout.cameraLiftInset(width: safeRect.width, cameraWidth: liftCameraWidth, lift: cameraLift)
+            return Path(NotchLayout.roundIslandPath(in: safeRect, topInset: topInset, openTop: openTopRadius))
         }
         if let floatingGap { return Path(NotchLayout.capsulePath(in: safeRect, gap: floatingGap)) }
         let maxShoulder = NotchLayout.shoulder(height: safeRect.height)

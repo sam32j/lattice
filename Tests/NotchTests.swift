@@ -1274,6 +1274,23 @@ enum NotchTests {
                      == CGRect(x: 687, y: 953, width: 134, height: 34)
                      && NotchSystemIslandMonitor.union([], primaryTop: 993) == nil,
                      "accessibility frames, measured from the top, become screen frames")
+        let dndAndCamera = NotchSystemIslandMonitor.union([
+            CGRect(x: 590, y: 6, width: 205, height: 34),
+            CGRect(x: 805, y: 6, width: 34, height: 34)
+        ], primaryTop: 993)
+        suite.expect(dndAndCamera == CGRect(x: 590, y: 953, width: 249, height: 34),
+                     "a transient system banner alongside a detached camera pill widens the union to the banner's left edge")
+        suite.expect(
+            NotchSystemIslandMonitor.isIslandOverlayElement(
+                frame: CGRect(x: 590, y: 6, width: 205, height: 34),
+                windowSubrole: "AXUnknown", primaryFrame: screen)
+            && !NotchSystemIslandMonitor.isIslandOverlayElement(
+                frame: CGRect(x: 1192, y: 0, width: 22, height: 45),
+                windowSubrole: kAXDialogSubrole, primaryFrame: screen)
+            && !NotchSystemIslandMonitor.isIslandOverlayElement(
+                frame: CGRect(x: 0, y: 0, width: 1512, height: 993),
+                windowSubrole: "AXUnknown", primaryFrame: screen),
+            "only top-centre overlay pills in non-dialog MenuBarAgent windows count as system island elements")
         suite.expect(capsule.stripRadius(height: 35) == 17.5,
                      "strips beside a camera capsule have round ends")
         let outlined = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
@@ -3137,6 +3154,57 @@ enum NotchTests {
             suite.expect(abs(eased.width - from.width) < abs(usual.width - from.width)
                          && steady.duration > NotchMotion.frames(from: from, to: to).duration,
                          "a notice fitting a new reading moves more gently than the island's springs")
+        }
+        // Beside the system's island the solid island moves as something liquid.
+        do {
+            let keyTimes = (0...120).map { Double($0) / 120 }
+            let centres = keyTimes.map { CGFloat(-80 * (1 - cos($0 * .pi)) / 2) }
+            let stretch = NotchLiquid.stretch(centres: centres, keyTimes: keyTimes, duration: 0.8)
+            suite.expect(stretch.first == 0 && stretch.last == 0
+                         && stretch.allSatisfy { $0 >= 0 && $0 <= NotchLiquid.maxStretch }
+                         && stretch[60] > stretch[10] && stretch[60] > stretch[110],
+                         "a liquid island stretches with its speed, never past its limit, and not at rest")
+            // Parting: overlapping, then apart for good from the 40th frame.
+            let parting = keyTimes.indices.map { CGFloat($0 < 40 ? -10 : min(8, Double($0 - 39) * 0.5)) }
+            let held = NotchLiquid.neckStrengths(gaps: parting, keyTimes: keyTimes, duration: 0.8, leaving: true)
+            let lastHeld = held.lastIndex(where: { $0 > 0 }) ?? 0
+            suite.expect(held[..<40].allSatisfy { $0 == 0 } && held[40] > 0.9 && lastHeld > 40
+                         && Double(lastHeld - 40) / 120 * 0.8 < NotchLiquid.neckDuration
+                         && zip(held[40...lastHeld], held[41...lastHeld]).allSatisfy { $1 <= $0 }
+                         && held.last == 0,
+                         "a neck holds on from the moment the island parts and thins until it snaps")
+            // Joining: closing in, touching from the 80th frame.
+            let joining = keyTimes.indices.map { CGFloat($0 >= 80 ? -10 : Double(80 - $0) * 0.6) }
+            let reached = NotchLiquid.neckStrengths(gaps: joining, keyTimes: keyTimes, duration: 0.8, leaving: false)
+            let firstReached = reached.firstIndex(where: { $0 > 0 }) ?? 120
+            suite.expect(firstReached < 80 && reached[79] > reached[firstReached] && reached[80] > 0.9
+                         && reached.last == 0 && reached.allSatisfy { $0 >= 0 && $0 <= 1 },
+                         "a neck reaches out ahead of the island joining and fills the notch as they meet")
+            suite.expect(NotchLiquid.neckStrengths(gaps: Array(repeating: 12, count: 121), keyTimes: keyTimes,
+                                                   duration: 0.8, leaving: true).allSatisfy { $0 == 0 },
+                         "an island that never touches the other body draws no neck")
+            let capsule = CGRect(x: 0, y: 0, width: 34, height: 34)
+            let body = CGRect(x: 44, y: 2, width: 58, height: 32)
+            let elements = { (path: CGPath) -> [CGPathElementType] in
+                var types: [CGPathElementType] = []
+                path.applyWithBlock { types.append($0.pointee.type) }
+                return types
+            }
+            let full = NotchLiquid.neck(from: capsule, to: body, strength: 1)
+            let faint = NotchLiquid.neck(from: capsule, to: body, strength: 0.05)
+            let none = NotchLiquid.neck(from: capsule, to: body, strength: 0)
+            let box = full.boundingBoxOfPath
+            suite.expect(elements(full) == elements(faint) && elements(full) == elements(none)
+                         && box.minX < capsule.maxX && box.maxX > body.minX
+                         && box.minY >= capsule.minY && box.maxY <= capsule.maxY
+                         && faint.boundingBoxOfPath.height < box.height
+                         && none.boundingBoxOfPath.height <= 1,
+                         "a neck roots in both bodies, stays within their height, and blends to none with the same elements")
+            suite.expect(!full.contains(CGPoint(x: 39, y: 2)) && full.contains(CGPoint(x: 39, y: 18)),
+                         "a neck dips to a waist between the two bodies")
+            suite.expect(NotchLiquid.recoil(after: 0) == 0 && abs(NotchLiquid.recoil(after: 0.6)) < 0.05
+                         && abs(NotchLiquid.recoil(after: 0.04)) <= NotchLiquid.recoilAmplitude,
+                         "the parted island sways briefly and settles")
         }
         // Equal total widths still move when the longer notice wing changes sides.
         let sameSize = CGSize(width: 380, height: 32)

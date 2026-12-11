@@ -15,7 +15,9 @@ struct NotchFileDropActions {
 
 /// `depart` keeps the leaving content on screen while the shape closes
 /// around it, fading out before the next content takes its place.
-enum NotchContentTransition { case none, reveal, dismiss, depart, replace, page }
+/// `afterMorph` hides content while the pill morphs across the camera /
+/// system island and fades it in once the silhouette arrives in place.
+enum NotchContentTransition { case none, reveal, dismiss, depart, replace, page, afterMorph }
 
 /// The window reserves the transition's bounds once. Core Animation moves
 /// the silhouette independently of SwiftUI layout and the application run loop.
@@ -562,7 +564,15 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let drawnShift = canvas.visibleShift.map { abs($0 - previousShift) < 1 ? previousShift : $0 } ?? previousShift
         let startShift = revealing ? 0 : drawnShift
         let previousLift = currentGeometry.surfaceLift
-        let drawnLift = canvas.visibleLift.map { abs($0 - previousLift) < 1 ? previousLift : $0 } ?? previousLift
+        let previousDrop = currentGeometry.floatingDrop
+        // The shape on screen keeps its own top inset until the motion moves
+        // it: a bare island around the camera is drawn from the camera's top,
+        // three points below its surface, and a capsule beside the system's
+        // island from its own.
+        let previousGeometry = revealing ? geometry : currentGeometry
+        let previousBeside = currentGeometry.besideAnchor != nil
+        let drawnLift = canvas.visibleLift(roundEnds: previousGeometry.roundsEnds,
+                                           cameraLift: (previousGeometry.cameraLift, previousGeometry.cameraWidth)).map { abs($0 - previousLift) < 1 ? previousLift : $0 } ?? previousLift
         let startLift = revealing ? 0 : drawnLift
         let drawnSize = canvas.visibleSize
         canvas.stopHoverFollow()
@@ -578,12 +588,16 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 
         let drawn = revealing ? previousSize : (drawnSize ?? canvas.surfaceSize(of: previousPath))
 
-        // Only a width change eases steadily; anything that also grows taller
-        // keeps the island's usual springs.
-        let steady = steady && (drawn.height == size.height || concealedForMissionControl)
+        // Only a width/horizontal-shift change eases steadily (allowing the 1pt
+        // height delta between a side capsule and a camera-capsule strip);
+        // anything that opens or closes keeps the island's usual springs.
+        let steady = steady && (abs(drawn.height - size.height) <= 2 || concealedForMissionControl)
         // Each frame's centre, from the new one, even when only the shift changes.
         let startOffset = startShift - geometry.surfaceShift
-        let startVerticalOffset = geometry.surfaceLift - startLift
+        let startVerticalOffset = revealing ? 0 : (geometry.surfaceLift - startLift) + (previousDrop - geometry.floatingDrop)
+        let previousContentShift = previousBeside ? startShift : 0
+        let targetContentShift = geometry.besideAnchor != nil ? geometry.surfaceShift : 0
+        let contentStartOffset = revealing ? 0 : (previousContentShift - targetContentShift)
         // A resize under way whose target moves on the way it was going
         // carries on at its speed. Started again from where it was drawn, it
         // stalled; and asked for while SwiftUI drew new content, it reached the
@@ -593,10 +607,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let start = carried?.start ?? drawn
         let rawMotion = carried?.frames() ?? NotchMotion.frames(from: start, to: size, steady: steady, offset: startOffset,
                                                                 verticalOffset: startVerticalOffset)
-        let offsets = rawMotion.keyTimes.map {
+        var offsets = rawMotion.keyTimes.map {
             $0 == 1 ? 0 : NotchMotion.offset(at: rawMotion.duration * $0, from: start, to: size, start: startOffset, steady: steady)
         }
-        let verticalOffsets = rawMotion.keyTimes.map {
+        var verticalOffsets = rawMotion.keyTimes.map {
             $0 == 1 ? 0 : NotchMotion.verticalOffset(at: rawMotion.duration * $0, from: start, to: size,
                                                      start: startVerticalOffset, steady: steady)
         }
@@ -612,8 +626,50 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                 motionSizes[index].height = min(motionSizes[index].height, maxHeight)
             }
         }
+        // Stepping beside the system's island and back, the solid island
+        // moves as something liquid: it stretches with its speed, a neck holds
+        // on to the body it leaves, or reaches for the one it joins, and once
+        // it lets go the island sways from it.
+        let leavesCamera = !previousBeside && geometry.besideSystemIsland != nil
+        let joinsCamera = previousBeside && geometry.besideSystemIsland == nil
+        let liquid = steady && !revealing && carried == nil && !usesGlass && canvas.allowsLiquid
+            && (previousBeside || geometry.besideSystemIsland != nil)
+        var neckBody: CGRect?
+        var neckStrengths: [CGFloat] = []
+        if liquid {
+            let stretch = NotchLiquid.stretch(centres: offsets, keyTimes: rawMotion.keyTimes, duration: rawMotion.duration)
+            for index in motionSizes.indices where stretch[index] > 0 {
+                let squash = stretch[index] * NotchLiquid.squashShare
+                motionSizes[index].width += stretch[index]
+                motionSizes[index].height -= squash
+                verticalOffsets[index] += squash / 2
+            }
+            neckBody = leavesCamera ? geometry.besideSystemIsland : joinsCamera ? geometry.physicalCamera : nil
+            if let body = neckBody {
+                let centreX = geometry.screen.midX + geometry.surfaceShift
+                let gaps = motionSizes.indices.map { index -> CGFloat in
+                    // The round body, inside the shoulders its surface keeps.
+                    let middle = centreX + offsets[index]
+                    let half = NotchLayout.capsuleBody(in: CGRect(origin: .zero, size: motionSizes[index]), gap: 0).width / 2
+                    return middle < body.midX ? body.minX - (middle + half) : (middle - half) - body.maxX
+                }
+                neckStrengths = NotchLiquid.neckStrengths(gaps: gaps, keyTimes: rawMotion.keyTimes,
+                                                          duration: rawMotion.duration, leaving: leavesCamera)
+                if leavesCamera, let held = neckStrengths.lastIndex(where: { $0 > 0 }), held + 1 < motionSizes.count - 1 {
+                    // The edge the neck held sways; the leading one keeps its way.
+                    let snapped = rawMotion.keyTimes[held + 1] * rawMotion.duration
+                    let towardBody: CGFloat = centreX + offsets[held] < body.midX ? 1 : -1
+                    for index in (held + 1)..<(motionSizes.count - 1) {
+                        let sway = NotchLiquid.recoil(after: rawMotion.keyTimes[index] * rawMotion.duration - snapped)
+                        motionSizes[index].width += sway
+                        offsets[index] += towardBody * sway / 2
+                    }
+                }
+                if !neckStrengths.contains(where: { $0 > 0 }) { neckBody = nil }
+            }
+        }
         let motion = (sizes: motionSizes, keyTimes: rawMotion.keyTimes, duration: rawMotion.duration)
-        var topLift = max(startLift, geometry.surfaceLift)
+        var topLift = max(startLift, geometry.surfaceLift, geometry.surfaceLift - startVerticalOffset)
         if self.keepHoverRoom || (geometry.cameraCapsule && !geometry.floats && size.height > geometry.stripHeight + 1) {
             topLift = max(topLift, max(0, geometry.floatingDrop - NotchHoverEmphasis.liftTopMargin))
         }
@@ -707,8 +763,54 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         // Each frame is the island's own silhouette at that size, so its
         // corners and shoulders stay true while the sides swing apart.
+        // Interpolate any camera-lift top inset evenly across the full width
+        // travel so the pill never pops vertically first on expand or drops
+        // vertically at the very end of collapse.
+        let startTopInset = previousGeometry.roundsEnds
+            ? NotchLayout.cameraLiftInset(width: start.width, cameraWidth: previousGeometry.cameraWidth,
+                                          lift: previousGeometry.cameraLift)
+            : 0
+        let endTopInset = geometry.roundsEnds
+            ? NotchLayout.cameraLiftInset(width: size.width, cameraWidth: geometry.cameraWidth, lift: geometry.cameraLift)
+            : 0
+        let interpolatesTopInset = abs(startTopInset - endTopInset) > 0.01
+        if carried == nil { motionInsetOrigin = (start.width, startTopInset) }
+        let widthSpan = size.width - start.width
+        let topInsets: [CGFloat?] = (0..<motion.sizes.count).map { index in
+            guard interpolatesTopInset else { return nil }
+            // Follow the width spring's normalized progress directly from
+            // t = 0 -> 1 (clamped so it never overshoots) so the 3pt lift
+            // blends seamlessly into one unified organic expansion/collapse
+            // with no visible two-stage step.
+            let progress: CGFloat = abs(widthSpan) >= 0.5
+                ? min(1, max(0, (rawMotion.sizes[index].width - start.width) / widthSpan))
+                : CGFloat(motion.keyTimes[index])
+            return startTopInset + (endTopInset - startTopInset) * progress
+        }
         let paths: [CGPath] = (0..<motion.sizes.count).map { index in
-            canvas.silhouettePath(for: motion.sizes[index], offset: offsets[index], verticalOffset: verticalOffsets[index])
+            canvas.silhouettePath(for: motion.sizes[index], offset: offsets[index],
+                                  verticalOffset: verticalOffsets[index],
+                                  topInsetOverride: topInsets[index])
+        }
+        let neckAnimation: CAKeyframeAnimation? = neckBody.map { body in
+            let bodyFrame = maskRect(fromScreen: body)
+            let necks: [CGPath] = (0..<motion.sizes.count).map { index in
+                let surface = canvas.silhouetteFrame(for: motion.sizes[index], offset: offsets[index],
+                                                     verticalOffset: verticalOffsets[index])
+                var frame = NotchLayout.capsuleBody(in: surface, gap: 0)
+                let inset = topInsets[index] ?? (geometry.roundsEnds
+                    ? NotchLayout.cameraLiftInset(width: surface.width, cameraWidth: geometry.cameraWidth, lift: geometry.cameraLift)
+                    : 0)
+                frame.origin.y += inset
+                frame.size.height -= inset
+                return NotchLiquid.neck(from: frame, to: bodyFrame, strength: neckStrengths[index])
+            }
+            let animation = CAKeyframeAnimation(keyPath: "path")
+            animation.values = necks
+            animation.keyTimes = motion.keyTimes.map { NSNumber(value: $0) }
+            animation.calculationMode = .linear
+            animation.duration = motion.duration
+            return animation
         }
         // Placed for the new size, each side of buttons is carried from where
         // the island is drawn now along the same frames, on the render server.
@@ -736,8 +838,35 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         animation.delegate = self
         animation.setValue(generation, forKey: "notchGeneration")
+        let contentTranslation: CAKeyframeAnimation? = {
+            guard abs(contentStartOffset) >= 0.5 || abs(startVerticalOffset) >= 0.5 else { return nil }
+            let contentOffsets: [CGFloat]
+            if abs(contentStartOffset - startOffset) < 0.5 {
+                contentOffsets = offsets
+            } else if abs(contentStartOffset) < 0.5 {
+                contentOffsets = Array(repeating: 0, count: motion.keyTimes.count)
+            } else {
+                contentOffsets = motion.keyTimes.map {
+                    $0 == 1 ? 0 : NotchMotion.offset(at: motion.duration * $0, from: start, to: size,
+                                                     start: contentStartOffset, steady: steady)
+                }
+            }
+            let translation = CAKeyframeAnimation(keyPath: "transform.translation")
+            translation.values = zip(contentOffsets, verticalOffsets).map {
+                NSValue(size: CGSize(width: $0, height: $1))
+            }
+            translation.keyTimes = motion.keyTimes.map { NSNumber(value: $0) }
+            translation.calculationMode = .linear
+            translation.duration = motion.duration
+            if let carried {
+                translation.beginTime = carried.begin
+                translation.fillMode = .backwards
+            }
+            return translation
+        }()
         isAnimating = true
-        canvas.animate(animation, from: paths.first, motion: carried ?? NotchMotionTimeline(
+        canvas.animate(animation, from: paths.first, contentTranslation: contentTranslation, neckAnimation: neckAnimation,
+                       motion: carried ?? NotchMotionTimeline(
             from: start, to: size, begin: animation.beginTime > 0 ? animation.beginTime : CACurrentMediaTime(),
             steady: steady, offset: startOffset, verticalOffset: startVerticalOffset))
         CATransaction.commit()
@@ -907,6 +1036,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private func islandMinY() -> CGFloat {
         let targetMaxY = pixelAligned(currentGeometry.frame(for: targetSize)).maxY
         return max(0, panel.frame.maxY - targetMaxY)
+    }
+
+    /// A rect on screen in the island mask's own coordinates, top down.
+    private func maskRect(fromScreen rect: CGRect) -> CGRect {
+        let left = panel.frame.minX + canvas.convert(CGPoint.zero, to: nil).x + canvas.silhouetteMinX
+        return CGRect(x: rect.minX - left, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
     }
 
     private func panelTopLift() -> CGFloat {
@@ -2102,6 +2237,10 @@ private final class NotchCanvas: NSView {
     private var hoverTrackingArea: NSTrackingArea?
     var hoverChanged: ((Bool) -> Void)?
     private let silhouette = CAShapeLayer()
+    /// The liquid neck between the island and the body it leaves or joins,
+    /// part of the mask, beside the outline rather than in it: the outline's
+    /// own bounds tell the island's size, place and lift as it is drawn.
+    private let neck = CAShapeLayer()
     private let edge = CAShapeLayer()
     private let edgeMask = CALayer()
     /// Nil hangs the island from the top edge; a capsule floats this far inside it.
@@ -2155,6 +2294,9 @@ private final class NotchCanvas: NSView {
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.masksToBounds = true
         layer?.mask = silhouette
+        neck.fillColor = NSColor.black.cgColor
+        neck.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        silhouette.addSublayer(neck)
         addSubview(backdrop)
         addSubview(host)
         mascotBridge.isHidden = true
@@ -2456,7 +2598,8 @@ private final class NotchCanvas: NSView {
     /// The island's silhouette at `size`, at its place in the reserved area,
     /// in the mask layer's own coordinates. A moving island whose centre is
     /// still on its way to the camera's, or away from it, is `offset` from there.
-    func silhouettePath(for size: CGSize, offset: CGFloat = 0, verticalOffset: CGFloat = 0) -> CGPath {
+    func silhouettePath(for size: CGSize, offset: CGFloat = 0, verticalOffset: CGFloat = 0,
+                        topInsetOverride: CGFloat? = nil) -> CGPath {
         let topY = (islandMinY?() ?? 0) + verticalOffset
         var translation = CGAffineTransform(translationX: islandX(size) + offset - silhouette.frame.minX, y: topY)
         let cutout = floatingGap != nil ? 0 : (cutoutWidth?() ?? 0)
@@ -2464,6 +2607,7 @@ private final class NotchCanvas: NSView {
                               floatingGap: floatingGap,
                               cutoutWidth: cutout, roundEnds: roundEnds,
                               cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
+                              topInsetOverride: topInsetOverride,
                               openTopRadius: openTopRadius)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
@@ -2496,6 +2640,13 @@ private final class NotchCanvas: NSView {
         silhouetteSize = contentSize
         edge.path = silhouette.path
         silhouette.add(animation, forKey: Self.motionKey)
+        neck.removeAnimation(forKey: Self.motionKey)
+        neck.path = nil
+        if let neckAnimation { neck.add(neckAnimation, forKey: Self.motionKey) }
+        host.layer?.removeAnimation(forKey: Self.motionKey)
+        if let contentTranslation {
+            host.layer?.add(contentTranslation, forKey: Self.motionKey)
+        }
         if let motion {
             // Drawn ahead now, in the commit that starts the motion, before
             // whatever the new content keeps the main thread busy with.
@@ -2519,10 +2670,31 @@ private final class NotchCanvas: NSView {
     func stopMotion() {
         motionTimeline = nil
         silhouette.removeAnimation(forKey: Self.motionKey)
+        clearNeck()
         edge.removeAnimation(forKey: Self.motionKey)
+        host.layer?.removeAnimation(forKey: Self.motionKey)
         backdropDisplayLink?.invalidate()
         backdropDisplayLink = nil
     }
+
+    func clearNeck() {
+        neck.removeAnimation(forKey: Self.motionKey)
+        neck.path = nil
+    }
+
+    /// Only a solid island turns liquid: glass, or an outline, would show
+    /// the neck as a seam of its own.
+    var allowsLiquid: Bool { !outlineEnabled && !usesGlass }
+
+    /// The rect the silhouette fills at `size`, as `silhouettePath` places
+    /// it, in the mask layer's own coordinates.
+    func silhouetteFrame(for size: CGSize, offset: CGFloat = 0, verticalOffset: CGFloat = 0) -> CGRect {
+        CGRect(x: islandX(size) + offset - silhouette.frame.minX, y: (islandMinY?() ?? 0) + verticalOffset,
+               width: size.width, height: size.height)
+    }
+
+    /// The mask layer's left edge in the canvas.
+    var silhouetteMinX: CGFloat { silhouette.frame.minX }
 
     /// Continuous sub-pixel silhouette path used during 120Hz pointer follow,
     /// avoiding `pixelAligned` target snapping that would create a 0.5pt sawtooth.
@@ -2561,6 +2733,7 @@ private final class NotchCanvas: NSView {
                               from start: (size: CGSize, shift: CGFloat, lift: CGFloat),
                               initialVelocity: (width: CGFloat, height: CGFloat, shift: CGFloat, lift: CGFloat) = (0, 0, 0, 0),
                               baseLift: CGFloat, maxBottomOffset: CGFloat) {
+        clearNeck()
         overlayTarget = nil
         overlayCurrent = (0, 0)
         overlayVelocity = (0, 0)
@@ -2759,7 +2932,13 @@ private final class NotchCanvas: NSView {
     }
 
     /// How far the drawn island's top edge lifts above `floatingDrop`.
-    var visibleLift: CGFloat? {
+    var visibleLift: CGFloat? { visibleLift(roundEnds: roundEnds, cameraLift: cameraLift) }
+
+    /// The lift of the island on screen, read through the outline it is
+    /// drawn with: a resize begins after the new outline is chosen, and
+    /// read through that one, a bare island's camera inset beside the
+    /// system's island read as a three-point drop, and back as a lift.
+    func visibleLift(roundEnds: Bool, cameraLift: (lift: CGFloat, cameraWidth: CGFloat)) -> CGFloat? {
         if let current = followCurrent { return current.lift }
         guard let path = visiblePath, let topLift = panelTopLift?() else { return nil }
         let box = path.boundingBoxOfPath
@@ -3065,7 +3244,7 @@ private final class NotchCanvas: NSView {
             // Mask only the content pixels. A black overlay would obscure the
             // glass; alphaValue would remove the hosting view's AX/hit frame.
             let animation = CAKeyframeAnimation(keyPath: "opacity")
-            let start: Float = (kind == .dismiss || currentOpacity == 1) ? 0 : currentOpacity
+            let start: Float = (kind == .dismiss || kind == .afterMorph || currentOpacity == 1) ? 0 : currentOpacity
             // Give the silhouette a head start before revealing full-width
             // content; content arriving small and out of focus can show
             // sooner than sharp content could. Reversals continue from the
@@ -3073,9 +3252,11 @@ private final class NotchCanvas: NSView {
             // needs its first frames drawn.
             // Revealed content shows almost at once, deep out of focus, and
             // sharpens as the island grows, never an empty island it pops into.
-            let keyTimes: [NSNumber] = kind == .dismiss ? [0, 0.65, 1]
+            let keyTimes: [NSNumber] = kind == .afterMorph ? [0, 0.78, 1]
+                : kind == .dismiss ? [0, 0.65, 1]
                 : shapeSnaps ? [0, 0.25, 1] : [0, 0.06, 1]
-            let duration: CFTimeInterval = kind == .dismiss ? 0.40
+            let duration: CFTimeInterval = kind == .afterMorph ? 0.62
+                : kind == .dismiss ? 0.40
                 : shapeSnaps ? 0.2 : 0.55
             animation.values = [start, start, 1]
             animation.keyTimes = keyTimes
@@ -3099,8 +3280,8 @@ private final class NotchCanvas: NSView {
             // rather than snapping sharp and full size for its last frames.
             if kind == .depart, let presentedArrival { holdArrival(presentedArrival) }
             // A fade is not motion; a shape that snaps into place brings no
-            // blur or growth, and departing content only leaves.
-            if !shapeSnaps, kind != .depart {
+            // blur or growth, and departing or post-morph content only fades.
+            if !shapeSnaps, kind != .depart, kind != .afterMorph {
                 beginArrival(opening: kind == .reveal, keyTimes: keyTimes, duration: duration,
                              resuming: start > 0 ? presentedArrival ?? (blur: 0, scale: 1) : nil)
             }
@@ -3572,6 +3753,10 @@ private final class NotchCanvas: NSView {
         if silhouette.frame != maskFrame {
             silhouette.frame = maskFrame
             edge.frame = maskFrame
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            neck.frame = CGRect(origin: .zero, size: maskFrame.size)
+            CATransaction.commit()
         }
         let topY = islandMinY?() ?? 0
         silhouetteSize = motionStart ?? pulledSize ?? contentSize
