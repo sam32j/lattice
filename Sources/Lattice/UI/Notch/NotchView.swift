@@ -23,7 +23,40 @@ struct NotchView: View {
         service.geometry.besideAnchor != nil ? service.surfaceShift : 0
     }
 
+    // The body is split in steps: as one chain it took the release
+    // compiler longer than it allows to type-check.
     var body: some View {
+        placedSurface
+            .onChange(of: reduceTransparency) {
+                DispatchQueue.main.async { service.refreshPresentation(animated: false) }
+            }
+            .onChange(of: contrast) {
+                DispatchQueue.main.async { service.refreshPresentation(animated: false) }
+            }
+            .onChange(of: launcher.isEditing) { _, _ in
+                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
+            }
+            .onChange(of: service.expanded) { _, _ in
+                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
+            }
+            .onChange(of: service.selected) { _, _ in
+                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
+            }
+            .onAppear {
+                NotchLiveQuickActionsEditorController.shared.updateLiveBackdrop()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .environment(\.colorScheme, .dark)
+            .environment(\.notchPresentation, true)
+            .environment(\.notchGlassSurface, usesGlassSurface)
+            .tint(.white)
+            .focusEffectDisabled()
+            .accessibilityIdentifier("notch.surface")
+    }
+
+    /// The surface at its size, with the companion's crossfade and the
+    /// hovered content's pose.
+    private var sizedSurface: some View {
         surface
             // An activity arriving over the resting companion fades in as the
             // companion fades out, and one ending fades back into it, instead
@@ -40,6 +73,19 @@ struct NotchView: View {
                 transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
             }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+            // Hovered around a camera capsule, the content scales with the
+            // island and keeps its place in it, on the island's own spring.
+            .animation(pillStepAnimation) { content in
+                let pose = service.hoverContentPose
+                return content
+                    .scaleEffect(pose.scale, anchor: .top)
+                    .offset(x: pose.x, y: pose.y)
+            }
+    }
+
+    /// The sized surface taking its clicks and standing where the island does.
+    private var placedSurface: some View {
+        sizedSurface
             .foregroundStyle(.white)
             // The window server leaves SwiftUI content that ignores hit tests
             // out of its own hit test unless it is fully opaque. The backdrop

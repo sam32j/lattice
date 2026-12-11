@@ -2555,6 +2555,8 @@ final class NotchService: ObservableObject {
             if unnamesMusic { syncMenuSpaceMonitoring() }
             if !followOnly || windowHost?.updateHoverFollow(size: surfaceSize, shift: surfaceShift, lift: surfaceLift) != true {
                 refreshPresentation()
+            } else {
+                scheduleHoverContentPoseRefresh()
             }
         }
         defer { syncHoverExitMonitoring(entered: entered, point: point) }
