@@ -75,6 +75,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     /// Pointer-follow target queued while the initial hover-expansion spring
     /// is still running on the render server, applied seamlessly on settle.
     private var pendingHoverFollow: (size: CGSize, shift: CGFloat, lift: CGFloat)?
+    /// When a hover last retargeted the expansion under way.
+    /// Where the running motion's camera-lift inset began blending, when it does.
+    private var motionInsetOrigin: (width: CGFloat, inset: CGFloat)?
     private(set) var resizeCount = 0
     private(set) var concealedFrameChanges = 0
     private(set) var missionControlFrameProbeCount = 0
@@ -1177,6 +1180,13 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // server, glide its layers smoothly on the GPU without interrupting the
         // expansion spring, then hand off seamlessly on settle.
         if isAnimating {
+            // A new size retargets the expansion on the render server, which
+            // carries on at its speed: kept for the settle, the island grew to
+            // the size it was first headed for and then moved its bottom edge
+            // again; taken over by the follow on the main thread, it stalled
+            // behind every redraw and grew in steps.
+            let resizes = abs(size.width - targetSize.width) >= 0.5 || abs(size.height - targetSize.height) >= 0.5
+            if resizes, !retargetHoverMotion(to: size, lift: lift) { return false }
             pendingHoverFollow = (size, shift, lift)
             canvas.setHoverOverlayTarget(dx: shift - currentGeometry.surfaceShift,
                                          dy: currentGeometry.surfaceLift - lift)
@@ -1193,6 +1203,73 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                                     from: (startSize, startShift, startLift),
                                     baseLift: previousLift,
                                     maxBottomOffset: maxBottomOffset)
+        return true
+    }
+
+    /// Carries the running hover expansion on to `size` at its speed, on the
+    /// render server: started again from where it was drawn, every pointer
+    /// move restarted the spring from rest and the island grew in steps. The
+    /// shift and lift stay with the overlay. False when it cannot carry on.
+    private func retargetHoverMotion(to size: CGSize, lift: CGFloat) -> Bool {
+        let now = CACurrentMediaTime()
+        let geometry = currentGeometry
+        guard geometry.besideAnchor == nil,
+              let carried = canvas.carriedMotion(to: size, at: now, turning: true) else { return false }
+        let raw = carried.frames()
+        var sizes = raw.sizes
+        // The centre keeps its own way home from where the hover began.
+        let times = raw.keyTimes.map { carried.begin + raw.duration * $0 }
+        let offsets = zip(raw.keyTimes, times).map { $0 == 1 ? 0 : carried.offset(at: $1) }
+        let verticalOffsets = zip(raw.keyTimes, times).map { $0 == 1 ? 0 : carried.verticalOffset(at: $1) }
+        let maxHeight = geometry.menuBarHeight - geometry.floatingDrop + max(lift, geometry.surfaceLift)
+        if geometry.cameraCapsule, !geometry.floats, size.height <= maxHeight + 1 {
+            for index in sizes.indices {
+                sizes[index].height = min(sizes[index].height, max(0, maxHeight - verticalOffsets[index]))
+            }
+        }
+        // The camera-lift inset keeps blending from where the expansion began.
+        let endInset = geometry.roundsEnds
+            ? NotchLayout.cameraLiftInset(width: size.width, cameraWidth: geometry.cameraWidth, lift: geometry.cameraLift)
+            : 0
+        let paths: [CGPath] = sizes.indices.map { index in
+            var inset: CGFloat?
+            if let origin = motionInsetOrigin, abs(origin.inset - endInset) > 0.01 {
+                let span = size.width - origin.width
+                let progress = abs(span) >= 0.5 ? min(1, max(0, (raw.sizes[index].width - origin.width) / span)) : 1
+                inset = origin.inset + (endInset - origin.inset) * progress
+            }
+            return canvas.silhouettePath(for: sizes[index], offset: offsets[index],
+                                         verticalOffset: verticalOffsets[index], topInsetOverride: inset)
+        }
+        // The content rides the top edge down as it did in the motion begun.
+        let contentTranslation: CAKeyframeAnimation? = verticalOffsets.contains(where: { abs($0) >= 0.5 }) ? {
+            let translation = CAKeyframeAnimation(keyPath: "transform.translation")
+            translation.values = verticalOffsets.map { NSValue(size: CGSize(width: 0, height: $0)) }
+            translation.keyTimes = raw.keyTimes.map { NSNumber(value: $0) }
+            translation.calculationMode = .linear
+            translation.duration = raw.duration
+            translation.beginTime = carried.begin
+            translation.fillMode = .backwards
+            return translation
+        }() : nil
+        animationGeneration += 1
+        let animation = CAKeyframeAnimation(keyPath: "path")
+        animation.values = paths
+        animation.keyTimes = raw.keyTimes.map { NSNumber(value: $0) }
+        animation.calculationMode = .linear
+        animation.duration = raw.duration
+        animation.beginTime = carried.begin
+        animation.fillMode = .backwards
+        animation.delegate = self
+        animation.setValue(animationGeneration, forKey: "notchGeneration")
+        targetSize = size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        canvas.setContentSize(size)
+        canvas.layoutSubtreeIfNeeded()
+        canvas.animate(animation, from: nil, contentTranslation: contentTranslation, motion: carried)
+        CATransaction.commit()
+        CATransaction.flush()
         return true
     }
 
@@ -2624,14 +2701,16 @@ private final class NotchCanvas: NSView {
 
     /// The running resize headed for `size` from `time` on, as Core Animation
     /// times it, or nil when it has not reached the screen or cannot carry on.
-    func carriedMotion(to size: CGSize, at time: CFTimeInterval) -> NotchMotionTimeline? {
+    func carriedMotion(to size: CGSize, at time: CFTimeInterval, turning: Bool = false) -> NotchMotionTimeline? {
         // The motion is stamped with the moment it reached the screen.
         guard let timeline = motionTimeline, let began = silhouette.animation(forKey: Self.motionKey)?.beginTime,
               began > 0, began <= time else { return nil }
-        return timeline.rebased(to: began).continued(to: size, at: time)
+        return timeline.rebased(to: began).continued(to: size, at: time, turning: turning)
     }
 
-    func animate(_ animation: CAAnimation, from: CGPath?, motion: NotchMotionTimeline? = nil) {
+    func animate(_ animation: CAAnimation, from: CGPath?, contentTranslation: CAAnimation? = nil,
+                 neckAnimation: CAAnimation? = nil,
+                 motion: NotchMotionTimeline? = nil) {
         endPull()
         motionStart = nil
         motionStartOffset = 0
