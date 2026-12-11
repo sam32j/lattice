@@ -3347,6 +3347,52 @@ enum NotchTests {
             suite.expect(opening.continued(to: roomy.collapsed, at: retarget) == nil
                          && opening.continued(to: CGSize(width: 616, height: field.height - 20), at: retarget) == nil,
                          "a motion turning back starts again from where it is drawn")
+            // Hovered, the closed content scales with the island and keeps its
+            // place in it: a cover by the leading end stays as near it, in
+            // proportion, and centred top to bottom.
+            do {
+                let resting = CGSize(width: 189, height: 35), hovered = CGSize(width: 209, height: 40)
+                let pose = NotchHoverContentPose.fitting(resting: resting, hovered: hovered, restingShift: 4, shift: 9)
+                let scale = hovered.width / resting.width
+                // The cover's leading edge, 5 pt in from the island's leading end at rest.
+                let restingCover = 4 - resting.width / 2 + 5
+                let hoveredCover = restingCover * pose.scale + pose.x
+                let hoveredEnd = 9 - hovered.width / 2
+                suite.expect(abs(pose.scale - scale) < 0.0001 && abs((hoveredCover - hoveredEnd) - 5 * scale) < 0.0001,
+                             "a hovered cover stays by the island's end, its margin grown in proportion")
+                suite.expect(abs(pose.y * 2 + resting.height * pose.scale - hovered.height) < 0.0001,
+                             "hovered content stays centred top to bottom in the taller island")
+                suite.expect(NotchHoverContentPose.fitting(resting: resting, hovered: resting, restingShift: 4, shift: 4) == .rest,
+                             "content at rest keeps its own place and size")
+                suite.expect(NotchHoverContentPose.fitting(resting: resting, hovered: CGSize(width: 400, height: 80),
+                                                           restingShift: 0, shift: 0).scale == NotchHoverContentPose.maximumScale,
+                             "content never swells past its limit")
+            }
+            // A hover expansion whose target the pointer nudges back a little
+            // carries on from where it is, at its speed, instead of from rest.
+            let nudged = CGSize(width: 616, height: field.height - 3)
+            if let turned = opening.continued(to: nudged, at: retarget, turning: true) {
+                let at = opening.size(at: retarget)
+                let before = opening.size(at: retarget - frame), after = turned.size(at: retarget + frame)
+                suite.expect(turned.start == at && after.height - at.height > (at.height - before.height) / 2
+                             && turned.frames().sizes.last == nudged,
+                             "a hover target nudged back keeps the expansion's speed and still ends on the new target")
+            } else {
+                suite.expect(false, "a hover target nudged back carries the expansion on")
+            }
+            let leaning = NotchMotionTimeline(from: roomy.collapsed, to: field, begin: 10, offset: 12, verticalOffset: -4)
+            if let turned = leaning.continued(to: nudged, at: retarget, turning: true) {
+                suite.expect((0...40).allSatisfy {
+                                 let time = retarget + Double($0) / 100
+                                 return turned.offset(at: time) == leaning.offset(at: time)
+                                     && turned.verticalOffset(at: time) == leaning.verticalOffset(at: time)
+                             },
+                             "a hover target moving on keeps the centre's own way home, so the centre never jumps")
+            } else {
+                suite.expect(false, "a leaning hover expansion carries on when the pointer moves its target")
+            }
+            suite.expect(leaning.continued(to: rows, at: retarget) == nil,
+                         "a centre on its way still starts again outside a hover carry")
             suite.expect(NotchMotionTimeline(from: idle, to: roomy.notice, begin: 0, steady: true)
                              .continued(to: roomy.expanded, at: 0.05) == nil
                          && NotchMotionTimeline(from: idle, to: roomy.notice, begin: 0, offset: 40)

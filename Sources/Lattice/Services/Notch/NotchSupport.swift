@@ -4064,6 +4064,11 @@ struct NotchMotionTimeline: Equatable {
     let steady: Bool
     let offset: CGFloat
     let verticalOffset: CGFloat
+    /// The move the centre's way home is timed by: a turning carry keeps it,
+    /// so the centre never jumps when the size heads somewhere new.
+    private(set) var centreBegin: CFTimeInterval
+    private let centreFrom: CGSize
+    private let centreTo: CGSize
 
     init(from: CGSize, to: CGSize, begin: CFTimeInterval, steady: Bool = false, offset: CGFloat = 0, verticalOffset: CGFloat = 0) {
         width = [Leg(begin: begin, from: from.width, to: to.width)]
@@ -4073,6 +4078,9 @@ struct NotchMotionTimeline: Equatable {
         self.steady = steady
         self.offset = offset
         self.verticalOffset = verticalOffset
+        centreBegin = begin
+        centreFrom = from
+        centreTo = to
     }
 
     var target: CGSize { CGSize(width: width.last?.to ?? start.width, height: height.last?.to ?? start.height) }
@@ -4082,11 +4090,11 @@ struct NotchMotionTimeline: Equatable {
     }
 
     func offset(at time: CFTimeInterval) -> CGFloat {
-        NotchMotion.offset(at: time - begin, from: start, to: target, start: offset, steady: steady)
+        NotchMotion.offset(at: time - centreBegin, from: centreFrom, to: centreTo, start: offset, steady: steady)
     }
 
     func verticalOffset(at time: CFTimeInterval) -> CGFloat {
-        NotchMotion.verticalOffset(at: time - begin, from: start, to: target, start: verticalOffset, steady: steady)
+        NotchMotion.verticalOffset(at: time - centreBegin, from: centreFrom, to: centreTo, start: verticalOffset, steady: steady)
     }
 
     /// The same motion with its latest move beginning at `time`: Core
@@ -4099,14 +4107,18 @@ struct NotchMotionTimeline: Equatable {
         rebased.width = moved(width)
         rebased.height = moved(height)
         rebased.begin = time
+        if centreBegin == begin { rebased.centreBegin = time }
         return rebased
     }
 
-    /// This motion headed for `size` from `time` on, or nil when a side turns
-    /// back, or the motion eases without a swing or moves its centre.
-    func continued(to size: CGSize, at time: CFTimeInterval) -> NotchMotionTimeline? {
-        guard !steady, offset == 0, verticalOffset == 0, let width = continued(width, to: size.width, at: time),
-              let height = continued(height, to: size.height, at: time) else { return nil }
+    /// This motion headed for `size` from `time` on, or nil when the motion
+    /// eases without a swing, or a side turns back or the centre is on its
+    /// way. A `turning` carry, which follows the pointer, allows both: its
+    /// centre keeps the way home it already had.
+    func continued(to size: CGSize, at time: CFTimeInterval, turning: Bool = false) -> NotchMotionTimeline? {
+        guard !steady, turning || (offset == 0 && verticalOffset == 0),
+              let width = continued(width, to: size.width, at: time, turning: turning),
+              let height = continued(height, to: size.height, at: time, turning: turning) else { return nil }
         var next = self
         next.width = width
         next.height = height
@@ -4125,7 +4137,9 @@ struct NotchMotionTimeline: Equatable {
         while time < 2 {
             let size = size(at: begin + time)
             if abs(size.width - target.width) > NotchMotion.settledDistance
-                || abs(size.height - target.height) > NotchMotion.settledDistance {
+                || abs(size.height - target.height) > NotchMotion.settledDistance
+                || abs(offset(at: begin + time)) > NotchMotion.settledDistance
+                || abs(verticalOffset(at: begin + time)) > NotchMotion.settledDistance {
                 duration = time + step
             }
             time += step
@@ -4148,10 +4162,10 @@ struct NotchMotionTimeline: Equatable {
         return max(0, min(value, max(first.from, last.to) + NotchMotion.overshootLimit))
     }
 
-    private func continued(_ legs: [Leg], to end: CGFloat, at time: CFTimeInterval) -> [Leg]? {
+    private func continued(_ legs: [Leg], to end: CGFloat, at time: CFTimeInterval, turning: Bool) -> [Leg]? {
         guard let last = legs.last, end != last.to else { return legs }
         let heading = legs.first { $0.from != $0.to }.map { $0.to - $0.from } ?? 0
-        guard heading == 0 || (end > last.to) == (heading > 0) else { return nil }
+        guard turning || heading == 0 || (end > last.to) == (heading > 0) else { return nil }
         return legs + [Leg(begin: time, from: last.to, to: end)]
     }
 }
