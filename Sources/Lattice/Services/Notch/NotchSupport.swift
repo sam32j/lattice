@@ -1595,6 +1595,15 @@ enum NotchCapsuleLayout {
         return symbolWidth + spacing + width(title, font: titleFont) + (detailWidth > 0 ? groupSpacing + detailWidth : 0)
     }
 
+    /// A device's notice: its picture, its name when it has one, and the
+    /// ring of its charge when it told it, as the capsule's row draws them.
+    static func accessoryContent(title: String, ring: Bool) -> CGFloat {
+        let titleWidth = width(title, font: titleFont)
+        return accessoryImageSide + (titleWidth > 0 ? spacing + titleWidth : 0) + (ring ? groupSpacing + accessoryRingSide : 0)
+    }
+    static let accessoryImageSide: CGFloat = 20
+    static let accessoryRingSide: CGFloat = 18
+
     /// A mirrored banner: the app's icon, the sender and the message.
     static func notificationContent(title: String, message: String, geometry: NotchGeometry) -> CGFloat {
         let messageWidth = width(message, font: detailFont)
