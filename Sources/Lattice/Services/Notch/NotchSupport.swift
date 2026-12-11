@@ -432,6 +432,8 @@ enum NotchLayout {
     static let mixerMinimumHeight: CGFloat = 104
     /// Breathing room every compact strip keeps from its silhouette.
     static let compactEdgeGap: CGFloat = 5
+    /// Between a strip's trailing reading and the mute indicator beside it.
+    static let persistentMicMuteGap: CGFloat = 8
     /// The compact player's equalizer, spaced by its own bar width.
     static let compactMusicBarCount = 7
     static let compactMusicBarWidth: CGFloat = 1.8

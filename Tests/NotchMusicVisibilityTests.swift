@@ -131,6 +131,8 @@ enum NotchMusicVisibilityTests {
         var watchStripWings: NotchNoticeWings?
         var calendarStripWings: NotchNoticeWings?
         var persistentMicMuteExtraWidth: CGFloat = 0
+        var persistentMicMuteSlot: CGFloat = 0
+        var persistentMicMuteShift: CGFloat = 0
         var musicStripHeldSong: NotchPlaybackContext?
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}
