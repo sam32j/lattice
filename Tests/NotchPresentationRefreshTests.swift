@@ -231,6 +231,8 @@ enum NotchPresentationRefreshContract {
         var mascotRestedInView = false
         var showsPersistentMicMuteIndicator = false
         var persistentMicMuteExtraWidth: CGFloat = 0
+        var persistentMicMuteSlot: CGFloat = 0
+        var persistentMicMuteShift: CGFloat = 0
         func syncMicMuteOwnership() {}
         var mascotInBar = false, mascotHasRoom = true
         var mascotLingers = false
@@ -290,6 +292,9 @@ enum NotchPresentationRefreshContract {
                                          timerMode: session.hasSession ? session.mode : mode)
         }
         var surfaceShift: CGFloat = 0
+        var surfaceLift: CGFloat = 0
+        var hoverEmphasized = false
+        func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition) {}
         var musicStripFitsInPlace = false
         var musicStripShowsControl = false
         var namedMusicWings: NotchNoticeWings?

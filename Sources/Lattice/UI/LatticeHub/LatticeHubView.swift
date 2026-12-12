@@ -21,7 +21,14 @@ struct LatticeHubView: View {
     @ObservedObject var dnd = DoNotDisturbState.shared
     @ObservedObject var systemNav = SystemNavigationState.shared
     @ObservedObject var deviceControlsNav = DeviceControlsNavigationState.shared
-    @StateObject var dragSession = HubDragSession()
+    /// Non-observing owner for `HubDragSession` so `LatticeHubView.body`
+    /// never re-evaluates on per-frame drag target changes; only the specific
+    /// leaf views that render drag feedback subscribe to the slices they need.
+    private final class DragSessionOwner: ObservableObject {
+        let session = HubDragSession()
+    }
+    @StateObject private var dragOwner = DragSessionOwner()
+    var dragSession: HubDragSession { dragOwner.session }
     @AppStorage(DefaultsKey.notchSize) private var islandSize = NotchSize.spacious.rawValue
 
     // Keep the common header outside the page switch. The active page stays
@@ -60,10 +67,6 @@ struct LatticeHubView: View {
     private var floatingGridViewportHeight: CGFloat {
         // Header, surrounding padding, vertical gaps and rounded corners.
         max(80, floatingHeightBudget - floatingControlsHeight - 94 - floatingAccordionHeight)
-    }
-
-    private var optionsItem: LatticeHubItem? {
-        launcher.editingOptionsItem ?? editing.outgoingOptions
     }
 
     var customizationText: HubCustomizationStrings { FeatureStrings.hubCustomization(l10n.language) }
@@ -129,7 +132,8 @@ struct LatticeHubView: View {
         // glass swells past the page's sides into the island's margin,
         // which the island's own outline still bounds.
         .clipShape(HubPageClip(cornerRadius: notchSize == nil ? HubDynamicGlassBackdrop.panelCornerRadius : 0,
-                               horizontalBleed: notchSize == nil ? 0 : 24))
+                               horizontalBleed: notchSize == nil ? 0 : 24,
+                               bottomBleed: notchSize != nil && launcher.activeUtility == .wallpaper ? NotchLayout.bottomInset : 0))
         // Dark like the island, so content reads over the dark upper glass.
         .environment(\.colorScheme, .dark)
         .transaction { if reduceMotion { $0.animation = nil } }
@@ -150,16 +154,15 @@ struct LatticeHubView: View {
                         if utility == .deviceControls, DeviceControlsNavigationState.shared.currentSubpage == .appVolumes {
                             NotchService.shared.showDeviceControlsSubpage(.main)
                         } else if utility == .system, systemNav.selectedMetric != nil {
+                            NotchService.shared.holdPageTransitionSnapshot()
                             systemNav.reset()
                             NotchService.shared.refreshPresentation(transitionContent: .page)
                             SystemMonitor.shared.scheduleCPUWarmUpIfNeeded()
                         } else {
-                            if utility == .deviceControls {
-                                DeviceControlsNavigationState.shared.resetSubpage()
-                            }
-                            if utility == .system {
-                                systemNav.reset()
-                            }
+                            // `closeUtility()` resets `SystemNavigationState`, and
+                            // `activeUtility.didSet` resets `DeviceControlsNavigationState`
+                            // once `activeUtility` is nil so its subpage publisher does
+                            // not fire a second `.page` transition.
                             launcher.closeUtility()
                         }
                     })
@@ -168,7 +171,7 @@ struct LatticeHubView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
                 } else {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         islandToolsMenuButton
                         if updateOffered {
                             islandUpdateButton
@@ -179,7 +182,7 @@ struct LatticeHubView: View {
         }, trailing: {
             if notchSize != nil {
                 if launcher.activeUtility != nil {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         if launcher.activeUtility == .recentCaptures {
                             NotchClearCapturesButton()
                         }
@@ -207,10 +210,15 @@ struct LatticeHubView: View {
                             AppManagerTabMenu()
                                 .font(.system(size: 11, weight: .semibold))
                         }
+                        if launcher.activeUtility == .urlCleaner {
+                            NotchIconButton(symbol: "gearshape", title: customizationText.openSettings) {
+                                openURLCleanerSettings()
+                            }
+                        }
                         islandPinButton
                     }
                 } else {
-                    HStack(spacing: 3) {
+                    HStack(spacing: rowSpacing) {
                         if !launcher.isEditing {
                             if service.modules.contains(.notifications) {
                                 islandNotificationButton
@@ -239,8 +247,6 @@ struct LatticeHubView: View {
         }
         .onChange(of: launcher.isEditing) { _, _ in dragSession.cancel() }
         .onChange(of: editing.isPresented) { _, _ in refreshIslandLayout() }
-        .onChange(of: editing.optionsHeight) { _, _ in refreshIslandLayout() }
-        .onChange(of: launcher.editingOptionsItem) { _, _ in refreshIslandLayout() }
         .onChange(of: launcher.hiddenItemsRaw) { _, _ in refreshIslandLayout() }
         .onChange(of: launcher.visibleControls.count) { _, _ in refreshIslandLayout() }
         .onChange(of: launcher.hiddenControls.count) { _, _ in refreshIslandLayout() }
@@ -382,22 +388,7 @@ struct LatticeHubView: View {
     }
 
     private var editingContent: some View {
-        VStack(alignment: .leading, spacing: notchSize == nil ? 12 : 6) {
-            if let optionsItem, hasQuickOptions(optionsItem), notchSize == nil {
-                LatticeHubOptionsCard(item: optionsItem, notchSize: notchSize,
-                                      title: title(for: optionsItem), icon: icon(for: optionsItem)) {
-                    withAnimation(.easeInOut(duration: 0.22)) { launcher.editingOptionsItem = nil }
-                }
-            } else if let optionsItem, hasQuickOptions(optionsItem) {
-                LatticeHubOptionsCard(item: optionsItem, notchSize: notchSize,
-                    title: title(for: optionsItem), icon: icon(for: optionsItem)) {
-                    launcher.editingOptionsItem = nil
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { editing.measureOptions($0) }
-            }
-            hiddenTray
-        }
+        hiddenTray
     }
 
     private func refreshIslandLayout() {
@@ -419,6 +410,10 @@ struct LatticeHubView: View {
             return "bell"
         }
     }
+
+    /// Round backdrops in a round island's row need air between them;
+    /// bare glyphs sit closer.
+    private var rowSpacing: CGFloat { service.expandedGeometry.roundsEnds ? 6 : 3 }
 
     private var islandNotificationButton: some View {
         NotchIconButton(
@@ -547,9 +542,14 @@ extension LatticeHubView {
 struct HubPageClip: Shape {
     let cornerRadius: CGFloat
     let horizontalBleed: CGFloat
+    var bottomBleed: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
-        Path(roundedRect: rect.insetBy(dx: -horizontalBleed, dy: 0), cornerRadius: cornerRadius, style: .continuous)
+        let expanded = CGRect(x: rect.minX - horizontalBleed,
+                              y: rect.minY,
+                              width: rect.width + horizontalBleed * 2,
+                              height: rect.height + bottomBleed)
+        return Path(roundedRect: expanded, cornerRadius: cornerRadius, style: .continuous)
     }
 }
 

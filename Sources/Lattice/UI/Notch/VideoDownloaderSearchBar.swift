@@ -184,7 +184,7 @@ private struct VideoDownloaderGlass: ViewModifier {
         let tint = Color.white.opacity(lifted ? 0.1 : 0.04)
 #if compiler(>=6.2)
         if #available(macOS 26, *), !reduceTransparency {
-            content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+            content.glassEffect(.regular.tint(tint).interactive(false), in: shape)
         } else {
             content.background(Color.white.opacity(lifted ? 0.12 : 0.07), in: shape)
         }

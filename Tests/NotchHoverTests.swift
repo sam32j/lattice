@@ -62,6 +62,7 @@ enum NotchHoverTests {
             visible && !isConcealedForMissionControl && (CGRect(origin: .zero, size: rect.size)
                 .contains(CGPoint(x: point.x - rect.minX, y: rect.maxY - point.y)) || controls.contains { $0.contains(point) })
         }
+        func updateHoverFollow(size: CGSize, shift: CGFloat, lift: CGFloat) -> Bool { false }
     }
     enum NotchContentTransition { case none, reveal, dismiss, depart, replace }
     enum NotchMusicService {
@@ -97,6 +98,14 @@ enum NotchHoverTests {
         /// Hidden until hover and set to show activity, as Settings has it.
         var hiddenShowsActivity = false
         var running = true, suspended = false, inside = false, hoverEmphasized = false
+        var hoverLean: CGFloat = 0
+        var hoverDrop: CGFloat = 0
+        var isCollapsing = false
+        func pointerLean(at point: CGPoint) -> CGFloat { 0 }
+        func pointerDrop(at point: CGPoint) -> CGFloat { 0 }
+        func containsClosedHover(_ point: CGPoint) -> Bool { windowHost?.containsHover(point) == true }
+        func hiddenHoverContains(_ point: CGPoint) -> Bool { geometry.contains(point, in: geometry.collapsed) }
+        func besideColumnContains(_ point: CGPoint) -> Bool { false }
         var pinned = false, heldDrag = false, keepsWorkingSurface = false
         var expanded = false, peeking = false, dragPlaceholder = false, openedByHover = false
         var notice: NotchNotice?
@@ -144,6 +153,7 @@ enum NotchHoverTests {
                                      safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 22, compactSideRoom: 64)
         var compactActivityGeometry: NotchGeometry { geometry.compactMusicGeometry }
         var surfaceShift: CGFloat = 0
+        var surfaceLift: CGFloat = 0
         var surfaceSize: CGSize {
             if fullscreenCompact { return geometry.restingSize(showsContent: false) }
             if let notice {
@@ -699,7 +709,23 @@ enum NotchHoverTests {
                 }
             }
         }
-        // A timed capture still attached to the closed island would hear each
+        // Around a camera capsule, collapsing under the pointer still clears
+        // the system pill and follows the pointer without reopening on hover.
+        do {
+            let capsule = fixture()
+            capsule.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 993),
+                                             safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
+                                             menuBarHeight: 45, compactSideRoom: 100, hideMenuBarGap: true, cameraDrop: 8)
+            capsule.updateBounds()
+            let closedRect = capsule.windowHost!.rect
+            let entry = CGPoint(x: closedRect.midX, y: closedRect.midY)
+            NSEvent.mouseLocation = entry
+            capsule.open(takeFocus: true)
+            capsule.collapse()
+            capsule.hover(true)
+            suite.expect(capsule.hoverState.suppressed && capsule.hoverEmphasized && capsule.hoverWork == nil,
+                         "collapsing under the pointer around a camera capsule still clears the system pill without reopening")
+        }
         // followed move as the pointer leaving and restart its dismissal.
         do {
             let attached = fixture()

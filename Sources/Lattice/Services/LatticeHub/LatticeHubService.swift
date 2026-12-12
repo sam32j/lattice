@@ -43,6 +43,14 @@ final class LatticeHubService: ObservableObject {
     /// Cleared when users navigate normally or dismiss the Hub.
     @Published var opensUtilityDirectly = false
     @Published var activeUtility: LatticeHubItem? {
+        willSet {
+            guard newValue != activeUtility else { return }
+            let island = NotchService.shared
+            if island.expanded, !island.showingSections,
+               [.hub, .controls, .mixer].contains(island.selected) {
+                island.holdPageTransitionSnapshot()
+            }
+        }
         didSet {
             if let activeUtility,
                UserDefaults.standard.string(forKey: DefaultsKey.recentHubUtility) != activeUtility.rawValue {

@@ -112,6 +112,14 @@ enum NotchMusicVisibilityTests {
         var sectionRow = 0
         var hoverState = NotchHoverState()
         var hoverEmphasized = false
+        var hoverLean: CGFloat = 0
+        var hoverDrop: CGFloat = 0
+        func prepareCollapseHover(wasOpen: Bool) {
+            hoverEmphasized = false
+            hoverLean = 0
+            hoverDrop = 0
+        }
+        func scheduleHoverRecheckAfterCollapse(wasOpen: Bool) {}
         var hoverWork: DispatchWorkItem?
         var windowHost: Host?
         var panel: Panel? = Panel()
@@ -123,6 +131,8 @@ enum NotchMusicVisibilityTests {
         var watchStripWings: NotchNoticeWings?
         var calendarStripWings: NotchNoticeWings?
         var persistentMicMuteExtraWidth: CGFloat = 0
+        var persistentMicMuteSlot: CGFloat = 0
+        var persistentMicMuteShift: CGFloat = 0
         var musicStripHeldSong: NotchPlaybackContext?
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}
@@ -365,6 +375,14 @@ enum NotchMusicVisibilityTests {
                && service.surfaceShift == service.geometry.noticeShift(notice.wings(in: service.geometry))
                && service.surfaceShift < 0,
                "a device notice widens the actual presentation toward its longer name")
+        let noticeSize = service.surfaceSize
+        service.hoverEmphasized = true
+        suite.expect(service.surfaceSize == NotchHoverEmphasis.size(
+                         from: noticeSize, geometry: service.geometry,
+                         reach: abs(service.geometry.noticeShift(notice.wings(in: service.geometry))),
+                         lean: service.hoverLean, drop: service.hoverDrop),
+                     "a hovered indicator grows from its own size, as the activity it covers does, not from the bare island")
+        service.hoverEmphasized = false
         service.notice = nil
         suite.expect(service.surfaceShift == 0, "the island returns to the camera's centre once the notice ends")
         suite.expect(service.surfaceSize == service.compactActivityGeometry.compactActivitySize,

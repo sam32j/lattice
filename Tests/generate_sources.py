@@ -1925,9 +1925,9 @@ def main():
     music_visibility = "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
         "    private var hiddenUntilHover:", "    var fullscreenCompact:", "    var idleContent:", "    var hasMusicActivity:",
         "    private func musicStripHolds(", "    var compactActivity:",
-        "    var compactActivityGeometry:", "    private func compactGeometry(", "    var compactActivities:",
+        "    var compactActivityGeometry:", "    private func compactGeometry(", "    private func activityGeometry(", "    var compactActivities:",
         "    var compactCompanion:",
-        "    var surfaceSize:", "    var surfaceShift:", "    func collapse(",
+        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
     for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
@@ -2160,6 +2160,8 @@ def main():
           + declaration(notch, "    func open(_ module:")
               .replace("NotchSupport.isEnabled()", "NotchSupport.isEnabled(in: ReviewDefaults.current)")
           + "func removeHoverExitMonitors() {}\n"
+          + "func takeSystemPillBeforeOpening() {}\n"
+          + "func clearHoverForOpening() {}\n"
           + declaration(notch, "    func showScratchpad(")
               .replace("NotchSupport.routesScratchpad()", "NotchSupport.routesScratchpad(in: ReviewDefaults.current)")
           + declaration(notch, "    func showClipboard(")
@@ -2515,6 +2517,8 @@ def main():
           + declaration(preview, "private struct QuickPreviewCenterActions:").replace("private struct", "struct", 1)
           + declaration(preview, "private struct ScreenshotPreviewActionStyle:").replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/Notch/NotchComponents.swift", "struct NotchButtonStyle:")
+              # The preview is never in the island's top row.
+              .replace("@Environment(\\.notchRoundControls) private var roundControls", "private let roundControls = false")
           + "enum ScreenshotQuickPreviewController {\n"
           + declaration(preview, "    enum Action {")
           + declaration(preview, "    fileprivate static func size(").replace("fileprivate", "", 1)

@@ -39,6 +39,10 @@ enum NotchMenuBarSpace {
                 NotchStatusItemOwners.shared.frames(reader: reader, modernBar: requiresExtras ? bar : nil)
             }),
               reader.timeRemaining > 0 else { return nil }
+        if let anchor = geometry.besideAnchor {
+            return NotchMenuBarLayout.besideRoom(screen: geometry.screen, anchor: anchor, cameraWidth: geometry.cameraWidth,
+                                                 barHeight: geometry.menuBarHeight, occupied: menuItems + measured)
+        }
         return NotchMenuBarLayout.measuredSideRoom(screen: geometry.screen, cameraWidth: geometry.cameraWidth,
                                                    barHeight: geometry.menuBarHeight, menuItems: menuItems,
                                                    statusItems: measured, physicalCamera: geometry.physicalCamera)

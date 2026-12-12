@@ -70,6 +70,8 @@ enum NotchFullscreenTests {
         func restartNoticeDismissalIfHeld() { dismissalRestarts += 1 }
         var appFullscreenDisplays: Set<CGDirectDisplayID> = []
         var hoverEmphasized = false
+        var hoverLean: CGFloat = 0
+        var hoverDrop: CGFloat = 0
         var panel: Bool? = true
         var windowHost: Host? = Host()
         struct Host { var isConcealedForMissionControl = false; func holdDepartingContent() {} }

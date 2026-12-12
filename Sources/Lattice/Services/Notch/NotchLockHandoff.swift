@@ -14,6 +14,8 @@ final class NotchLockHandoff {
     private let content = NSHostingView(rootView: AnyView(EmptyView()))
     private let screen: CGRect
     private let cameraWidth: CGFloat
+    /// A camera in its own capsule: the silhouette is a capsule too.
+    private let cameraCapsule: Bool
     private var generation = 0
     private let logger = Logger(subsystem: "io.github.sam32j.lattice", category: "LockHandoff")
     private(set) var unlocking = false
@@ -32,6 +34,7 @@ final class NotchLockHandoff {
         self.space = space
         screen = geometry.screen
         cameraWidth = geometry.bareCutout.width
+        cameraCapsule = geometry.cameraCapsule
         panel = NotchLockScreenPanel(contentRect: screen, styleMask: [.borderless, .nonactivatingPanel],
                                      backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -83,7 +86,7 @@ final class NotchLockHandoff {
         let rect = CGRect(x: frame.minX - screen.minX, y: screen.maxY - frame.maxY,
                           width: frame.width, height: frame.height)
         return NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: rect.height),
-                          cutoutWidth: cameraWidth)
+                          floatingGap: cameraCapsule ? 0 : nil, cutoutWidth: cameraWidth, roundEnds: cameraCapsule)
             .path(in: CGRect(origin: .zero, size: rect.size)).offsetBy(dx: rect.minX, dy: rect.minY).cgPath
     }
 

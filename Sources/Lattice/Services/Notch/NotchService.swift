@@ -188,6 +188,9 @@ final class NotchService: ObservableObject {
         }
     }
     @Published var quickAccessEditingPopoverID: UUID?
+    /// The system's own island, which the island makes way for.
+    private let systemIslandMonitor = NotchSystemIslandMonitor()
+    private var capsuleHoverMonitors: [Any] = []
     @Published private(set) var showsKeyboardFocus = false
     /// Extra room below the page's clip while a page shrinks with the island.
     /// The page takes its final size as the outline starts to spring, so
@@ -205,6 +208,16 @@ final class NotchService: ObservableObject {
             guard let self, self.pageClipOverflowGeneration == generation else { return }
             self.pageClipOverflow = 0
         }
+    }
+
+    /// Keeps crossfading content unclipped while an open page shrinks into a
+    /// shorter utility (such as Device Controls), letting the island's own
+    /// animated mask close over it instead of cutting the lower half to black.
+    private func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition) {
+        guard expanded, transition == .page || transition == .replace,
+              let previousHeight = windowHost?.targetSize.height,
+              previousHeight > size.height + 0.5 else { return }
+        allowPageClipOverflow(previousHeight - size.height, for: 0.48)
     }
     /// True when macOS refused the island's own shortcut, so Settings can say so.
     @Published private(set) var shortcutRegistrationFailed = false
@@ -277,9 +290,17 @@ final class NotchService: ObservableObject {
     /// Switches Device Controls between its overview and App Volumes and
     /// pages the island in the same pass, so the new page never draws in the
     /// old shape first.
+    func holdPageTransitionSnapshot() {
+        windowHost?.holdPageTransitionSnapshot()
+    }
+
     func showDeviceControlsSubpage(_ subpage: DeviceControlsNavigationState.Subpage) {
         let navigation = DeviceControlsNavigationState.shared
         guard navigation.currentSubpage != subpage else { return }
+        if expanded, !showingSections, [.hub, .controls, .mixer].contains(selected),
+           LatticeHubService.shared.activeUtility == .deviceControls {
+            holdPageTransitionSnapshot()
+        }
         navigation.currentSubpage = subpage
         guard expanded, !showingSections, [.hub, .controls, .mixer].contains(selected),
               LatticeHubService.shared.activeUtility == .deviceControls else { return }
@@ -330,7 +351,16 @@ final class NotchService: ObservableObject {
     private var captureClosesOnCollapse = false
     private var captureMenuInteractionActive = false
     private var inside = false
-    private var hoverEmphasized = false
+    /// Published: a hovered strip lays its wings out clear of the system pill.
+    @Published private(set) var hoverEmphasized = false
+    /// Around a camera capsule, which way the hovered island leans toward
+    /// the pointer, from -1 to 1 in halves.
+    private var hoverLean: CGFloat = 0
+    /// And how far toward its top or bottom, from -1 to 1.
+    private var hoverDrop: CGFloat = 0
+    /// True while an open island is animating closed, so pointer moves over
+    /// the closed island area do not interrupt the closing spring mid-air.
+    private var isCollapsing = false
     private var activitySelection = NotchActivitySelection()
     /// When the current timer activity began, to rank it against an event's countdown.
     private var timerActivityBegan: Date?
@@ -1023,6 +1053,19 @@ final class NotchService: ObservableObject {
                                - geometry.cameraWidth) / 2)
             geometry.compactSideRoom = min(geometry.compactSideRoom ?? 0, room)
         }
+        // Hovered, the strip's wings step out of the system pill's reach,
+        // as long as that still fits the room the menus left beside the
+        // camera: past it, the menus keep their room.
+        guard base == nil, hoverEmphasized else { return activityGeometry(activity, companion: companion, in: geometry) }
+        var clearing = geometry
+        clearing.clearsSystemPill = true
+        let cleared = activityGeometry(activity, companion: companion, in: clearing)
+        return clearing.fitsMenuRoom(cleared.compactActivitySize) ? cleared
+            : activityGeometry(activity, companion: companion, in: geometry)
+    }
+
+    private func activityGeometry(_ activity: NotchCompactActivity?, companion: NotchCompactActivity?,
+                                  in geometry: NotchGeometry) -> NotchGeometry {
         switch activity {
         case .music: return geometry.compactMusicGeometry
         case .timer: return geometry.compactTimerGeometry(
@@ -1330,6 +1373,8 @@ final class NotchService: ObservableObject {
                                              editing: false, widgetsHeight: widgets)
         case .videoDownloader:
             return 172
+        case .urlCleaner:
+            return URLCleanerIslandLayout.height(for: URLCleanerService.shared)
         case .deviceControls:
             return DeviceControlsNavigationState.shared.contentHeight
         case .system:
@@ -1390,8 +1435,46 @@ final class NotchService: ObservableObject {
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
 
+    /// The indicator's glyph, as tall as the strip's own readings.
+    var persistentMicMuteGlyphSize: CGFloat {
+        min(15, max(11, (geometry.stripHeight - 6) * 0.52))
+    }
+
+    /// The box the glyph is centred in.
+    var persistentMicMuteBoxWidth: CGFloat { (persistentMicMuteGlyphSize + 3).rounded() }
+
+    /// Bare around a camera capsule, the indicator takes a wing of its own and
+    /// the island grows on both sides, staying centred on the camera: grown
+    /// to one side, its other end met the camera's own and showed it as a lump.
+    var persistentMicMuteSymmetric: Bool {
+        compactActivity == nil && geometry.cameraCapsule && !geometry.floats
+            && !(idleContent != .none || mascotShows(on: geometry))
+    }
+
+    /// How much one side of the island grows for the indicator: its box, the
+    /// strip's own inset from the round end, as the leading icon keeps it, and
+    /// beyond a strip's trailing reading the same gap its items keep.
+    var persistentMicMuteSlot: CGFloat {
+        let strip = compactActivityGeometry
+        let box = persistentMicMuteBoxWidth
+        let glyph = persistentMicMuteGlyphSize
+        let edge = strip.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        if persistentMicMuteSymmetric { return (NotchLayout.compactEdgeGap + box + edge).rounded() }
+        // A strip's trailing reading already stands this far in from its end.
+        let reading = min(16, strip.compactActivityContentHeight - 6) * 0.72
+        let trailing = strip.compactActivityEdgeInset(boxHeight: reading, radius: 0)
+        return max(box + edge, NotchLayout.persistentMicMuteGap + box + edge - trailing).rounded()
+    }
+
     var persistentMicMuteExtraWidth: CGFloat {
-        showsPersistentMicMuteIndicator ? 26 : 0
+        guard showsPersistentMicMuteIndicator else { return 0 }
+        return persistentMicMuteSymmetric ? persistentMicMuteSlot * 2 : persistentMicMuteSlot
+    }
+
+    /// How far the island's centre moves right for the indicator.
+    var persistentMicMuteShift: CGFloat {
+        guard showsPersistentMicMuteIndicator, !persistentMicMuteSymmetric else { return 0 }
+        return persistentMicMuteSlot / 2
     }
 
     /// True when the Dynamic Island is actually visible and owning the
@@ -1411,26 +1494,27 @@ final class NotchService: ObservableObject {
         NotificationCenter.default.post(name: .notchMicMuteOwnershipChanged, object: nil)
     }
 
-    /// Un-emphasized right edge of the closed island relative to the camera's
-    /// centre, so the persistent mic mute icon stays stationary during hover
-    /// emphasis while only the island bezel expands around it.
-    var persistentMicMuteEdgeFromCamera: CGFloat {
-        let baseWidth: CGFloat
-        if compactActivity != nil {
-            var resting = compactActivityGeometry.compactActivitySize
+    /// The indicator's centre right of the camera's, where the strip's
+    /// content is laid out: past the strip's right end, which steps out of
+    /// the system pill's reach on hover with the wings. The pointer's lean
+    /// moves only the outline, as it does for the strip.
+    var persistentMicMuteCentreFromCamera: CGFloat {
+        let stripRight: CGFloat
+        if persistentMicMuteSymmetric {
+            stripRight = geometry.cameraWidth / 2 + restingStripGeometry.pillClearance
+        } else if compactActivity != nil {
+            var width = compactActivityGeometry.compactActivitySize.width
             let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
             if let wings = asymmetricWings {
-                let wing = compactActivityGeometry.compactActivityWingWidth
-                resting.width += wings.leading + wings.trailing - wing * 2
+                width += wings.leading + wings.trailing - compactActivityGeometry.compactActivityWingWidth * 2
             }
-            resting.width += persistentMicMuteExtraWidth
-            baseWidth = resting.width
+            stripRight = width / 2 + (asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0)
         } else {
-            var resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
-            resting.width += persistentMicMuteExtraWidth
-            baseWidth = resting.width
+            stripRight = restingStripGeometry.restingSize(showsContent: true).width / 2
         }
-        return baseWidth / 2 + surfaceShift
+        let glyph = persistentMicMuteGlyphSize
+        let edge = compactActivityGeometry.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        return stripRight + persistentMicMuteSlot - edge - persistentMicMuteBoxWidth / 2
     }
 
     var surfaceSize: CGSize {
@@ -1438,13 +1522,41 @@ final class NotchService: ObservableObject {
         if fullscreenCompact { return geometry.bareCutout }
         if expanded { return showingCommandBar ? commandBarSurfaceSize : expandedSize }
         if dragPlaceholder { return CGSize(width: geometry.peek.width, height: geometry.safeContentTop + 66) }
-        if let notice {
-            guard noticeExpanded else { return geometry.noticeSize(wings: notice.wings(in: geometry)) }
+        if let notice, noticeExpanded {
             return geometry.notificationPreviewSize(
                 contentHeight: notice.previewContentHeight(width: geometry.notificationPreviewContentWidth))
         }
-        if peeking { return geometry.peek }
-        if showsCompactActivityPicker { return compactActivityPickerLayout.size }
+        if peeking, notice == nil { return geometry.peek }
+        if showsCompactActivityPicker, notice == nil { return compactActivityPickerLayout.size }
+        // An indicator grows and follows the pointer as the activity it covers does.
+        let closed = hoverRestingSurface
+        return hoverEmphasized
+            ? NotchHoverEmphasis.size(from: closed.size, geometry: geometry, reach: closed.reach, lean: hoverLean,
+                                      drop: hoverDrop)
+            : closed.size
+    }
+
+    /// What the hover emphasis grows from: an indicator showing on the closed
+    /// island, or the island itself, and how much further one side reaches.
+    private var hoverRestingSurface: (size: CGSize, reach: CGFloat) {
+        guard let notice, !noticeExpanded else { return closedRestingSurface }
+        let geometry = noticeGeometry
+        let wings = notice.wings(in: geometry)
+        return (geometry.noticeSize(wings: wings), abs(geometry.noticeShift(wings)))
+    }
+
+    /// An indicator's geometry: hovered, its sides step out of the system
+    /// pill's reach around the camera, as a strip's do, so the pill drawn
+    /// above every window never bites into a reading beside the camera.
+    var noticeGeometry: NotchGeometry {
+        var geometry = geometry
+        geometry.clearsSystemPill = hoverEmphasized
+        return geometry
+    }
+
+    /// The closed island showing an activity or resting, before the hover
+    /// emphasis, and how much further than half its width one side reaches.
+    private var closedRestingSurface: (size: CGSize, reach: CGFloat) {
         if compactActivity != nil {
             var resting = compactActivityGeometry.compactActivitySize
             // A strip naming its song reaches further on its cover's side,
@@ -1455,14 +1567,38 @@ final class NotchService: ObservableObject {
                 resting.width += wings.leading + wings.trailing - wing * 2
             }
             resting.width += persistentMicMuteExtraWidth
-            return hoverEmphasized
-                ? NotchHoverEmphasis.size(from: resting, geometry: geometry,
-                                          reach: asymmetricWings.map { abs($0.leading - $0.trailing) / 2 } ?? 0)
-                : resting
+            return (resting, asymmetricWings.map { abs($0.leading - $0.trailing) / 2 } ?? 0)
         }
-        var resting = geometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
+        var resting = restingStripGeometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
         resting.width += persistentMicMuteExtraWidth
-        return hoverEmphasized ? NotchHoverEmphasis.size(from: resting, geometry: geometry) : resting
+        return (resting, 0)
+    }
+
+    /// The resting strip's geometry: hovered, its wings step out of the
+    /// system pill's reach around a camera capsule.
+    var restingStripGeometry: NotchGeometry {
+        var resting = geometry
+        resting.clearsSystemPill = hoverEmphasized
+        // As an activity's strip, it keeps within the room the menus left.
+        if hoverEmphasized, !resting.fitsMenuRoom(resting.collapsed) { resting.clearsSystemPill = false }
+        return resting
+    }
+
+    /// How far down the hovered island follows the pointer at `point`.
+    private func pointerDrop(at point: CGPoint) -> CGFloat {
+        guard geometry.cameraCapsule, !geometry.floats, !showsCompactActivityPicker else { return 0 }
+        return NotchHoverEmphasis.drop(pointerY: point.y, top: geometry.screen.maxY - geometry.floatingDrop,
+                                       height: hoverRestingSurface.size.height)
+    }
+
+    /// Where the hovered island leans, read from the pointer at `point`.
+    private func pointerLean(at point: CGPoint) -> CGFloat {
+        guard geometry.cameraCapsule, !geometry.floats, !showsCompactActivityPicker,
+              let camera = geometry.physicalCamera else { return 0 }
+        // Bare, the island is the system's pill, which follows the pointer itself.
+        let width = hoverRestingSurface.size.width
+        guard width > geometry.cameraWidth else { return 0 }
+        return NotchHoverEmphasis.lean(pointerX: point.x, cameraMidX: camera.midX, width: width)
     }
 
     /// Beside a camera, the Screen Watcher strip keeps its left wing snug to
@@ -1495,11 +1631,32 @@ final class NotchService: ObservableObject {
     /// notice beside a camera, the music strip naming its song, or the watch
     /// strip's snug eye wing reaches further toward its wider side.
     var surfaceShift: CGFloat {
+        // Beside the system's island the island keeps its right end by it,
+        // open or closed, and grows to the left.
+        if let shift = geometry.besideShift(width: surfaceSize.width) { return shift }
         guard !geometry.floats, !fullscreenCompact, !expanded, !peeking, !dragPlaceholder else { return 0 }
-        if let notice { return noticeExpanded ? 0 : geometry.noticeShift(notice.wings(in: geometry)) }
+        if noticeExpanded { return 0 }
+        let leanShift = hoverLeanShift
+        if let notice { return noticeGeometry.noticeShift(notice.wings(in: noticeGeometry)) + leanShift }
         let asymmetricWings = namedMusicWings ?? watchStripWings ?? calendarStripWings
         let baseShift = asymmetricWings.map { ($0.trailing - $0.leading) / 2 } ?? 0
-        return baseShift + persistentMicMuteExtraWidth / 2
+        return baseShift + persistentMicMuteShift + leanShift
+    }
+
+    /// How far the hovered island's centre leans toward the pointer.
+    private var hoverLeanShift: CGFloat {
+        guard hoverEmphasized, hoverLean != 0, notice != nil || !showsCompactActivityPicker else { return 0 }
+        let resting = hoverRestingSurface
+        return NotchHoverEmphasis.shift(from: resting.size, geometry: geometry, reach: resting.reach, lean: hoverLean)
+    }
+
+    /// How far the island's top edge lifts toward the top of the screen while
+    /// following the pointer upward around a camera capsule.
+    var surfaceLift: CGFloat {
+        guard geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded, !peeking,
+              !dragPlaceholder, !noticeExpanded, notice != nil || !showsCompactActivityPicker,
+              hoverEmphasized else { return 0 }
+        return NotchHoverEmphasis.liftUp(geometry: geometry, drop: hoverDrop)
     }
 
     /// The open island around the Command Bar: the bar's width within the
@@ -1541,6 +1698,10 @@ final class NotchService: ObservableObject {
             return NotchMusicNoticeLayout.capsuleSize(title: notice.title, artist: notice.detail, geometry: geometry)
         }
         let layout = NotchCapsuleLayout.self
+        if notice.notification == nil, notice.event == .accessory, notice.level == nil {
+            return layout.surface(content: layout.accessoryContent(title: notice.title, ring: notice.batteryPercent != nil),
+                                  maximum: layout.Maximum.notice, geometry: geometry)
+        }
         guard let content = notice.notification else {
             return layout.surface(content: layout.noticeContent(title: notice.title, detail: notice.detail,
                                                                 level: notice.level != nil),
@@ -1890,6 +2051,8 @@ final class NotchService: ObservableObject {
         panel?.handleScroll = nil
         gesture = NotchGestureSupport()
         stopMenuSpaceMonitoring()
+        // The screen setup starts these again when the island comes back.
+        stopSystemIslandMonitoring()
         hoverWork?.cancel(); hoverWork = nil
         noticeWork?.cancel(); noticeWork = nil
         endDeparture()
@@ -1936,6 +2099,8 @@ final class NotchService: ObservableObject {
         _ = endMusicStripHover(leaving: true)
         endMusicStripRequest()
         hoverEmphasized = false
+        hoverLean = 0
+        hoverDrop = 0
         activitySelection = NotchActivitySelection()
         activityPickerMenuOpen = false
         hoverState = NotchHoverState()
@@ -2121,7 +2286,9 @@ final class NotchService: ObservableObject {
         // or a capture preview under the pointer can be told the pointer left.
         // An open page is followed again only from an exit report.
         if !expanded { removeHoverExitMonitors() }
+        if !expanded { takeSystemPillBeforeOpening() }
         mutatePresentation(transitionContent: changesPresentation ? (expanded ? .replace : .reveal) : .none) {
+            clearHoverForOpening()
             showingCommandBar = false
             if selected != destination { selected = destination }
             if pinned { self.pinned = true }
@@ -2141,6 +2308,27 @@ final class NotchService: ObservableObject {
         }
         if feedback, changesPresentation { provideHapticFeedback() }
         if closesCommandBar { commandBarDidClose() }
+    }
+
+    /// Bare around a camera capsule, the island first takes the system's
+    /// pill, which hides it, so it opens out of that pill as a widening
+    /// capsule instead of from beneath it as a narrow bar.
+    private func takeSystemPillBeforeOpening() {
+        guard geometry.cameraCapsule, !geometry.floats, !hoverEmphasized, compactActivity == nil,
+              notice == nil, !peeking, !dragPlaceholder,
+              NotchHoverEmphasis.systemPill(from: closedRestingSurface.size, geometry: geometry) != nil else { return }
+        hoverEmphasized = true
+        refreshPresentation(animated: false)
+    }
+
+    /// Clears closed-island hover emphasis in the same presentation pass that
+    /// opens the island, so the first pointer move mid-open never flips
+    /// `@Published hoverEmphasized` and triggers a mid-open SwiftUI re-layout.
+    private func clearHoverForOpening() {
+        isCollapsing = false
+        hoverEmphasized = false
+        hoverLean = 0
+        hoverDrop = 0
     }
 
     /// A page made for typing (the uninstaller's search) takes the keys even
@@ -2179,7 +2367,8 @@ final class NotchService: ObservableObject {
         guard islandConfirmationDepth == 0, !heldDrag else { return }
         let closeCapture = detachCaptureIfClosingOnCollapse()
         let closesCommandBar = showingCommandBar
-        hoverEmphasized = false
+        let wasOpen = expanded || noticeExpanded
+        prepareCollapseHover(wasOpen: wasOpen)
         hoverState.close(pointerInside: windowHost?.containsHover(NSEvent.mouseLocation) == true)
         pinned = false
         clipboardPinnedOnly = false
@@ -2187,8 +2376,8 @@ final class NotchService: ObservableObject {
         if noticeExpanded { noticeWork?.cancel(); noticeWork = nil }
         panel?.acceptsKeyFocus = false
         resignPanelKey()
-        if expanded || noticeExpanded { windowHost?.holdCollapsingContent() }
-        mutatePresentation(transitionContent: (expanded || noticeExpanded) ? .dismiss : .none) {
+        if wasOpen { windowHost?.holdCollapsingContent() }
+        mutatePresentation(transitionContent: wasOpen ? .dismiss : .none) {
             if noticeExpanded { notice = nil; noticeExpanded = false }
             expanded = false
             openedByHover = false
@@ -2204,6 +2393,42 @@ final class NotchService: ObservableObject {
         removeEventMonitors()
         syncVisibleConsumers()
         closeCapture?()
+        scheduleHoverRecheckAfterCollapse(wasOpen: wasOpen)
+    }
+
+    /// Around a camera capsule, collapsing while the pointer is still over the
+    /// closed island's hover band targets the hovered closed state directly
+    /// (including any upward lift) so the close animation lands there in one
+    /// continuous motion.
+    private func prepareCollapseHover(wasOpen: Bool) {
+        let point = NSEvent.mouseLocation
+        let resumeHover = wasOpen && geometry.cameraCapsule && !geometry.floats
+            && !hiddenInFullscreen && !hiddenUntilHover
+            && !defersHoverRevealForOutsideDismiss
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && closedCapsuleHoverAreaContains(point)
+        hoverEmphasized = resumeHover
+        hoverLean = resumeHover ? pointerLean(at: point) : 0
+        hoverDrop = resumeHover ? pointerDrop(at: point) : 0
+    }
+
+    /// Clears stale `inside` state when shrinking away from the pointer, and
+    /// holds `isCollapsing` until the closing spring finishes so pointer moves
+    /// over the closed island area never interrupt the closing animation.
+    private func scheduleHoverRecheckAfterCollapse(wasOpen: Bool) {
+        inside = false
+        guard wasOpen else { isCollapsing = false; return }
+        isCollapsing = true
+        windowHost?.whenSettled { [weak self] in
+            guard let self else { return }
+            self.isCollapsing = false
+            guard self.geometry.cameraCapsule, !self.geometry.floats,
+                  self.running, !self.suspended, !self.expanded else { return }
+            let over = self.containsClosedHover(NSEvent.mouseLocation)
+            if over || self.hoverEmphasized {
+                self.hover(over)
+            }
+        }
     }
 
     func toggle() { expanded ? collapse() : open() }
@@ -2286,9 +2511,9 @@ final class NotchService: ObservableObject {
         let point = NSEvent.mouseLocation
         let wasInside = inside
         let showedPicker = showsCompactActivityPicker
-        inside = watchesHiddenHover ? geometry.contains(point, in: geometry.collapsed)
+        inside = watchesHiddenHover ? hiddenHoverContains(point)
             && windowHost?.isConcealedForMissionControl == false
-            : windowHost?.containsHover(point) == true || pointerOverChildWindow(point)
+            : containsClosedHover(point) || pointerOverChildWindow(point)
         hoverState.update(pointerInside: inside)
         // The music strip names its song only while the pointer stays on the
         // island: leaving ends it, and a name left from before goes on return.
@@ -2298,16 +2523,29 @@ final class NotchService: ObservableObject {
         let hoverExpands = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
             && UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
         let opensOnHover = hoverExpands && !showsCompactActivityPicker
-        let emphasize = inside && !defersHoverRevealForOutsideDismiss
-            && !hoverState.suppressed && !hiddenInFullscreen && !hiddenUntilHover
+        let clearsCapsuleHover = geometry.cameraCapsule && !geometry.floats
+        let emphasize = inside && !isCollapsing && !defersHoverRevealForOutsideDismiss
+            && (!hoverState.suppressed || clearsCapsuleHover) && !hiddenInFullscreen && !hiddenUntilHover
             && !expanded && !peeking && !dragPlaceholder
-            && notice == nil && !opensOnHover
+            && !noticeExpanded && (!opensOnHover || (clearsCapsuleHover && hoverState.suppressed))
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if hoverEmphasized != emphasize || showedPicker != showsCompactActivityPicker || unnamesMusic {
+        // Around a camera capsule the emphasis leans toward the pointer, as
+        // the system's own pill there does; each move is followed while it shows.
+        // While fingers are actively pulling the closed island, freeze lean/drop
+        // so micro pointer jitter never fights the pull stretch.
+        let lean = emphasize ? (pulling ? hoverLean : pointerLean(at: point)) : 0
+        let drop = emphasize ? (pulling ? hoverDrop : pointerDrop(at: point)) : 0
+        let followOnly = emphasize && hoverEmphasized && showedPicker == showsCompactActivityPicker && !unnamesMusic
+        if hoverEmphasized != emphasize || hoverLean != lean || hoverDrop != drop
+            || showedPicker != showsCompactActivityPicker || unnamesMusic {
             hoverEmphasized = emphasize
+            hoverLean = lean
+            hoverDrop = drop
             // A song held on the island goes as the pointer leaves.
             if unnamesMusic { syncMenuSpaceMonitoring() }
-            refreshPresentation()
+            if !followOnly || windowHost?.updateHoverFollow(size: surfaceSize, shift: surfaceShift, lift: surfaceLift) != true {
+                refreshPresentation()
+            }
         }
         defer { syncHoverExitMonitoring(entered: entered, point: point) }
         // Out of sight, hidden until hover or kept out of full screen, the
@@ -2348,9 +2586,21 @@ final class NotchService: ObservableObject {
                       (self.notice == nil || self.hiddenUntilHover), !self.dragPlaceholder,
                       UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                       self.windowHost?.blocksHoverReveal() == false else { return }
-                var hoverGeometry = self.geometry
-                if !self.watchesHiddenHover { hoverGeometry.surfaceShift = self.surfaceShift }
-                guard hoverGeometry.contains(NSEvent.mouseLocation, in: self.watchesHiddenHover ? self.geometry.collapsed : self.surfaceSize) else { return }
+                // The pointer is still where its entry was heard: the same
+                // places count at the deadline as they did then.
+                let point = NSEvent.mouseLocation
+                let over: Bool
+                if self.watchesHiddenHover {
+                    over = self.hiddenHoverContains(point)
+                } else if self.geometry.besideSystemIsland != nil {
+                    over = self.besideColumnContains(point)
+                } else {
+                    var hoverGeometry = self.geometry
+                    hoverGeometry.surfaceShift = self.surfaceShift
+                    hoverGeometry.surfaceLift = self.surfaceLift
+                    over = hoverGeometry.contains(point, in: self.surfaceSize)
+                }
+                guard over else { return }
                 // Following the closed island ends as it opens or peeks.
                 self.removeHoverExitMonitors()
                 if UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands) {
@@ -2408,7 +2658,7 @@ final class NotchService: ObservableObject {
                 || !entered && NotchSupport.closesOnPointerExit(expanded: expanded, peeking: peeking, openedByHover: openedByHover))
             && !pinned && !heldDrag && !hiddenUntilHover && !keepsWorkingSurface
             // Once watching, a pointer that leaves and slips back unreported is still seen.
-            && (!hoverExitMonitors.isEmpty || windowHost?.containsHover(point) == true)
+            && (!hoverExitMonitors.isEmpty || containsClosedHover(point))
         guard watching else { removeHoverExitMonitors(); return }
         guard hoverExitMonitors.isEmpty else { return }
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
@@ -2564,9 +2814,19 @@ final class NotchService: ObservableObject {
                  .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
                 let item = tool.hubItem
                 if item == .system { SystemNavigationState.shared.reset() }
-                select(.hub)
                 LatticeHubService.shared.opensUtilityDirectly = false
-                LatticeHubService.shared.activeUtility = item
+                let alreadyOnHub = expanded && selected == .hub && !showingSections && !showingCommandBar
+                if !alreadyOnHub {
+                    if captureContent != nil {
+                        let close = captureClose
+                        clearCapture()
+                        close?()
+                    }
+                    LatticeHubService.shared.activeUtility = item
+                    open(.hub)
+                } else {
+                    LatticeHubService.shared.activeUtility = item
+                }
             }
         case .quickControl(let control):
             control.hubControl.run(onDismiss: { [weak self] in self?.collapse() }, fromNotch: true)
@@ -2582,6 +2842,13 @@ final class NotchService: ObservableObject {
             close?()
         }
         if target == .hub {
+            // Already open on a Hub utility: closing the utility pages back to
+            // All Tools in one pass without a redundant `open(.hub)` refresh.
+            if expanded, selected == .hub, !showingSections, !showingCommandBar,
+               LatticeHubService.shared.activeUtility != nil {
+                LatticeHubService.shared.closeUtility()
+                return
+            }
             LatticeHubService.shared.closeUtility()
         }
         open(target)
@@ -3342,7 +3609,7 @@ final class NotchService: ObservableObject {
     /// (false): the island draws into the notch at the camera's height, as it
     /// does for Mission Control, and grows back out with its content arriving.
     func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none,
-                             fullscreen entering: Bool? = nil) {
+                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false) {
         // Full screen can begin or end through any path that reads the
         // screen, some of which refresh without animating, such as the menu
         // bar hiding as an app takes the screen. The first refresh after the
@@ -3451,6 +3718,8 @@ final class NotchService: ObservableObject {
         }
         var presented = expanded ? expandedGeometry : geometry
         presented.surfaceShift = surfaceShift
+        presented.surfaceLift = surfaceLift
+        applyShrinkingPageClipOverflow(to: size, transition: contentTransition)
         windowHost?.present(size: size, geometry: presented, animated: animated,
                             transitionContent: contentTransition,
                             quickAccess: expanded && !showingCommandBar && !access.buttons.isEmpty
@@ -3459,11 +3728,18 @@ final class NotchService: ObservableObject {
                                 && UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
                                 && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                             usesGlass: !fullscreenCompact && usesGlassSurface,
-                            steady: fitsInPlace || entering == true)
+                            steady: fitsInPlace || entering == true || forceSteady,
+                            keepHoverRoom: hoverEmphasized && geometry.cameraCapsule && !geometry.floats
+                                && !expanded && !peeking && !noticeExpanded)
         // Closing can shrink the island away from a pointer that has not moved,
         // with no boundary crossing to report it. Only a pointer still over the
         // island may keep its next approach from opening it.
         if windowHost?.containsHover(NSEvent.mouseLocation) != true { hoverState.update(pointerInside: false) }
+        // Areas laid out around the camera stay over it, wherever a strip
+        // reaching to one side puts the island. Beside the system's island
+        // nothing wraps the camera: the content moves with the island, and
+        // the area with it.
+        let cameraOffset = geometry.besideAnchor == nil ? -surfaceShift : 0
         let activationRect: CGRect
         if stripNotice != nil || dragPlaceholder || (expanded && selected == .captures && captureContent != nil) {
             // The transparent native activation button is layered above SwiftUI.
@@ -3484,7 +3760,7 @@ final class NotchService: ObservableObject {
             let strip = compactActivityGeometry.compactActivitySize
             let stripArea = compactActivityGeometry.activationArea(
                 in: strip, hasHeader: false, compactActivity: true)
-                .offsetBy(dx: (size.width - strip.width) / 2 - surfaceShift, dy: 0)
+                .offsetBy(dx: (size.width - strip.width) / 2 + cameraOffset, dy: 0)
             activationRect = compactActivity == .timer && geometry.floats
                 ? NotchCapsuleLayout.timerActivationArea(
                     stripArea, geometry: compactActivityGeometry, companion: compactCompanion)
@@ -3492,12 +3768,11 @@ final class NotchService: ObservableObject {
         } else {
             var area = (expanded ? expandedGeometry : compactActivityIsVisible ? compactActivityGeometry : geometry)
                 .activationArea(in: size, hasHeader: expanded || peeking, compactActivity: compactActivityIsVisible, expandedHeader: expanded)
-                // Over the camera, wherever a strip reaching to one side puts it.
-                .offsetBy(dx: -surfaceShift, dy: 0)
+                .offsetBy(dx: cameraOffset, dy: 0)
             // Keep the persistent mic mute button clickable above the native
             // activation layer when the island is closed.
-            if !expanded && showsPersistentMicMuteIndicator && area.width > persistentMicMuteExtraWidth {
-                area.size.width -= persistentMicMuteExtraWidth
+            if !expanded && showsPersistentMicMuteIndicator && area.width > persistentMicMuteSlot {
+                area.size.width -= persistentMicMuteSlot
             }
             activationRect = area
         }
@@ -3977,15 +4252,17 @@ final class NotchService: ObservableObject {
                     base = geometry
                 }
             }
-            guard let base else {
+            guard let shown = base else {
                 if let mirror = mirrors[id], mirror.model.shown {
                     mirror.model.shown = false
                     mirror.host.hide(animated: false)
                 }
                 continue
             }
-            let (strip, size) = mirrorSurface(on: base, activity: activity)
-            let mirror = mirrors[id] ?? makeMirror(geometry: base, size: size)
+            var (strip, size) = mirrorSurface(on: shown, activity: activity)
+            var placed = shown
+            if let shift = placed.besideShift(width: size.width) { placed.surfaceShift = shift; strip.surfaceShift = shift }
+            let mirror = mirrors[id] ?? makeMirror(geometry: placed, size: size)
             mirrors[id] = mirror
             if mirror.model.outline != outline || mirror.model.timerOutline != (activity == .timer) {
                 mirror.model.outline = outline
@@ -3996,10 +4273,10 @@ final class NotchService: ObservableObject {
             if mirror.host.panel.sharingType != sharing { mirror.host.panel.sharingType = sharing }
             let revealing = !mirror.model.shown
             let previous = mirror.model.activity
-            guard mirror.model.update(geometry: base, strip: strip, size: size, activity: activity) || revealing else { continue }
+            guard mirror.model.update(geometry: placed, strip: strip, size: size, activity: activity) || revealing else { continue }
             mirror.model.shown = true
             // Shown at once where the island just left, so the two trade places.
-            mirror.host.present(size: size, geometry: base, animated: !revealing,
+            mirror.host.present(size: size, geometry: placed, animated: !revealing,
                                 transitionContent: !revealing && previous != activity ? .replace : .none)
             mirror.host.setActivationArea(CGRect(origin: .zero, size: size),
                                           title: FeatureStrings.notch(L10n.shared.language).open,
@@ -4096,7 +4373,9 @@ final class NotchService: ObservableObject {
                                            compactActivity: compactActivityIsVisible || stripNotice != nil)
         guard !area.isEmpty else { return nil }
         let frame = geometry.frame(for: size)
-        return CGRect(x: frame.minX + area.minX, y: frame.maxY - area.maxY, width: area.width, height: area.height)
+        // The bar above an island hung below the top edge takes its clicks too.
+        return CGRect(x: frame.minX + area.minX, y: frame.maxY - area.maxY, width: area.width,
+                      height: area.height + geometry.floatingDrop)
     }
 
     private func syncScreenEdgeClicks() {
@@ -4135,7 +4414,8 @@ final class NotchService: ObservableObject {
             screenEdgePress = nil
             // The menu bar a capsule leaves above itself takes its clicks too.
             guard !isNotchWindow, !keepsWorkingSurface,
-                  CGRect(x: 0, y: 0, width: area.width, height: 1 + (geometry.floatingGap ?? 0)).contains(local),
+                  CGRect(x: 0, y: 0, width: area.width,
+                         height: 1 + (geometry.floatingGap ?? 0) + geometry.floatingDrop).contains(local),
                   windowHost?.containsDestination(point) == true else { return }
             screenEdgePress = (area, point, stripNotice)
             hoverWork?.cancel(); hoverWork = nil
@@ -4199,8 +4479,11 @@ final class NotchService: ObservableObject {
             // Nothing to measure: the island keeps the room an empty bar
             // would leave it, over whatever menus and status items are there.
             stopMenuSpaceMonitoring()
-            applyMenuSpace(NotchMenuBarLayout.sideRoom(screen: geometry.screen, cameraWidth: geometry.cameraWidth,
-                                                       barHeight: geometry.menuBarHeight, occupied: []))
+            applyMenuSpace(geometry.besideAnchor.map {
+                NotchMenuBarLayout.besideRoom(screen: geometry.screen, anchor: $0, cameraWidth: geometry.cameraWidth,
+                                              barHeight: geometry.menuBarHeight, occupied: [])
+            } ?? NotchMenuBarLayout.sideRoom(screen: geometry.screen, cameraWidth: geometry.cameraWidth,
+                                            barHeight: geometry.menuBarHeight, occupied: []))
             return
         }
         guard AXIsProcessTrusted() else {
@@ -4345,9 +4628,34 @@ final class NotchService: ObservableObject {
         guard let index = screenIndex(in: screens) else { withdrawFromMissingScreen(); return }
         let screen = screens[index]
         displayID = screen.notchDisplayID
+        syncSystemIslandMonitoring(on: screen)
         var next = baseGeometry(for: screen)
         let sameMenuBar = next.hasSameMenuBar(as: geometry)
         if sameMenuBar { next.compactSideRoom = geometry.compactSideRoom }
+        // Stepping beside the system's island, or back, keeps showing until
+        // the menus are measured again. When shifting between two beside
+        // anchors, preserve the already-measured left menu edge instead of
+        // assuming an empty menu bar (which would briefly widen over app menus).
+        else if next.besideSystemIsland != nil || geometry.besideSystemIsland != nil {
+            if let oldAnchor = geometry.besideAnchor, let newAnchor = next.besideAnchor,
+               let oldRoom = geometry.compactSideRoom {
+                let oldAvailable = oldRoom * 2 + geometry.cameraWidth
+                let newAvailable = oldAvailable + (newAnchor - oldAnchor)
+                next.compactSideRoom = newAvailable >= next.cameraWidth
+                    ? ((newAvailable - next.cameraWidth) / 2).rounded(.down)
+                    : nil
+            } else if geometry.besideAnchor != nil, next.besideAnchor != nil, !NotchSupport.coversMenus() {
+                // The menus were measured and left no room: that stands until
+                // they are measured again, which this change asks for below,
+                // rather than an empty bar's room over the app's menus.
+                next.compactSideRoom = nil
+            } else {
+                next.compactSideRoom = next.besideAnchor.flatMap {
+                    NotchMenuBarLayout.besideRoom(screen: next.screen, anchor: $0, cameraWidth: next.cameraWidth,
+                                                  barHeight: next.menuBarHeight, occupied: [])
+                } ?? geometry.compactSideRoom
+            }
+        }
         let access = NotchQuickAccessEditing.presentationConfiguration(
             editing: expanded && selected == .hub && LatticeHubService.shared.isEditing)
         next.quickAccessBottomInset = access.hasBottom ? NotchQuickAccessLayout.gutter : 0
@@ -4361,6 +4669,12 @@ final class NotchService: ObservableObject {
                                         quickAccess: { AnyView(NotchQuickAccessView(service: self, motion: $0, side: $2, backdrop: $1)) })
             windowHost?.missionControlDidRestore = { [weak self] in self?.missionControlDidRestore() }
             panel?.handleSecondaryClick = { [weak self] event in self?.handleClosedIslandRightClick(event: event) ?? false }
+            panel?.handleDirectTouches = { [weak self] event in self?.handleDirectTouch(event) ?? false }
+            panel?.ownsTouchClick = { [weak self] event in
+                guard let self, let panel = self.panel, event.window === panel else { return false }
+                return self.directTouchClaimed
+                    || self.closedIslandTakesTouch(at: panel.convertPoint(toScreen: event.locationInWindow))
+            }
             panel?.takesKeyForInput = { [weak self] in self?.expanded == true }
             windowHost?.missionControlDidConceal = { [weak self] in self?.missionControlDidConceal() }
             windowHost?.setHoverHandler { [weak self] in self?.hover($0) }
@@ -4387,24 +4701,230 @@ final class NotchService: ObservableObject {
         updateFullscreenVisibility(displayID: screen.notchDisplayID)
     }
 
+    /// The system's island as the capsule beside it follows it: its horizontal
+    /// span from accessibility, anchored to the display's fixed resting pill
+    /// vertical band so mid-spring vertical bounces or taller banners on the
+    /// system island never make our side capsule wobble vertically.
+    private func compactSystemIsland(_ frame: CGRect, screenMaxY: CGFloat,
+                                     cameraDrop: CGFloat, cameraTop: CGFloat, barHeight: CGFloat) -> CGRect {
+        let maxCompactHeight = max(28, (barHeight - 6).rounded(.down))
+        let height = min(max(28, (cameraTop + 2).rounded()), maxCompactHeight)
+        let topDrop = max(0, (cameraDrop + cameraTop - height).rounded())
+        return CGRect(x: frame.minX, y: screenMaxY - topDrop - height, width: frame.width, height: height)
+    }
+
+    /// Follows the system's island on a display whose camera sits in a
+    /// capsule, the only kind whose menu bar shows one.
+    private func syncSystemIslandMonitoring(on screen: NSScreen) {
+        let capsuleCamera = NotchSupport.cameraDrop(housing: NotchSupport.cameraHousing(of: screen), screen: screen.frame) > 0
+        syncCapsuleHoverMonitoring(running && !suspended && capsuleCamera)
+        guard running, !suspended, capsuleCamera, AXIsProcessTrusted() else {
+            if systemIslandMonitor.isRunning { systemIslandMonitor.stop() }
+            releaseSystemIslandHold(refresh: false)
+            laidOutSystemIsland = nil
+            return
+        }
+        systemIslandMonitor.onChange = { [weak self] _ in self?.systemIslandDidChange() }
+        systemIslandMonitor.start()
+    }
+
+    /// Stops reading the system's island and every pointer watch kept for it.
+    private func stopSystemIslandMonitoring() {
+        syncCapsuleHoverMonitoring(false)
+        if systemIslandMonitor.isRunning { systemIslandMonitor.stop() }
+        releaseSystemIslandHold(refresh: false)
+        laidOutSystemIsland = nil
+    }
+
+    /// The system's pill around a camera capsule takes the pointer's moves
+    /// over it, so the island's own tracking never hears the pointer reach
+    /// the camera. Moves elsewhere are watched instead, and one that lands on
+    /// the island counts as an entry.
+    private func syncCapsuleHoverMonitoring(_ watching: Bool) {
+        if watching, capsuleHoverMonitors.isEmpty {
+            let checkEntry: () -> Void = { [weak self] in
+                guard let self, !self.expanded, !self.isCollapsing,
+                      (!self.inside || (!self.hoverEmphasized && self.hoverWork == nil)),
+                      self.containsClosedHover(NSEvent.mouseLocation) else { return }
+#if LATTICE_DEVELOPMENT
+                NotchTrace.log("capsule hover entry at=\(NSEvent.mouseLocation)")
+#endif
+                self.hover(true)
+            }
+            let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+            if let token = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { _ in checkEntry() }) {
+                capsuleHoverMonitors.append(token)
+            }
+            if let token = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { event in
+                checkEntry()
+                return event
+            }) {
+                capsuleHoverMonitors.append(token)
+            }
+        } else if !watching, !capsuleHoverMonitors.isEmpty {
+            capsuleHoverMonitors.forEach(NSEvent.removeMonitor)
+            capsuleHoverMonitors.removeAll()
+        }
+    }
+
+    /// Whether `point` lies in the closed island's menu-bar hover band around
+    /// a camera capsule, from the menu bar's bottom edge up to the screen's top
+    /// edge, evaluated against the resting closed surface rather than an open
+    /// island's frame.
+    private func closedCapsuleHoverAreaContains(_ point: CGPoint) -> Bool {
+        guard geometry.cameraCapsule, !geometry.floats else { return false }
+        let barBottom = geometry.screen.maxY - geometry.menuBarHeight
+        guard point.y >= barBottom, point.y <= geometry.screen.maxY else { return false }
+        let restingFrame = geometry.frame(for: closedRestingSurface.size)
+        if point.x >= restingFrame.minX, point.x <= restingFrame.maxX { return true }
+        guard let camera = geometry.physicalCamera else { return false }
+        let pillOutset = NotchLayout.systemPillHoverOutset.side
+        return point.x >= camera.minX - pillOutset && point.x <= camera.maxX + pillOutset
+    }
+
+    /// The island's hover, and around a camera capsule the full menu-bar band
+    /// above and below the closed island (from the menu bar's bottom edge up to
+    /// the display's top edge): the system's pill expands and follows the
+    /// pointer anywhere in that band, so leaving either gap out would let the
+    /// system pill grow while our island stayed at rest.
+    private func containsClosedHover(_ point: CGPoint) -> Bool {
+        if windowHost?.containsHover(point) == true { return true }
+        // Beside the system's island the island floats a few points below
+        // the screen's top edge: a pointer moving up over it into that gap
+        // left its hover, and it collapsed and grew again under the pointer.
+        if geometry.besideSystemIsland != nil {
+            guard !expanded, !peeking, !noticeExpanded else { return false }
+            return besideColumnContains(point)
+        }
+        guard geometry.cameraCapsule, !geometry.floats, !expanded,
+              !peeking, notice != nil || !showsCompactActivityPicker, !noticeExpanded else { return false }
+        return closedCapsuleHoverAreaContains(point)
+    }
+
+    /// The system's island began or stopped showing an activity, or changed
+    /// shape: the island moves beside it or back over the camera.
+    private func systemIslandDidChange() {
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("system island \(String(describing: systemIslandMonitor.frame))")
+#endif
+        guard running, !suspended else { return }
+        // Hovered, the system's island grows under the pointer: the island
+        // beside it keeps its place until the pointer leaves, rather than
+        // step away and back with every visit.
+        let laidOut = heldSystemIsland ?? laidOutSystemIsland
+        if let found = systemIslandMonitor.frame, let laidOut, found.intersects(laidOut),
+           found.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+            || laidOut.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation) {
+            if heldSystemIsland == nil {
+                heldSystemIsland = laidOut
+                watchSystemIslandHover(true)
+            }
+            return
+        }
+        releaseSystemIslandHold(refresh: false)
+        laidOutSystemIsland = systemIslandMonitor.frame
+        let wasBeside = geometry.besideSystemIsland != nil
+        updateScreen()
+        let isBeside = geometry.besideSystemIsland != nil
+        syncMenuSpaceMonitoring()
+        let crossed = wasBeside != isBeside && !expanded
+        refreshPresentation(animated: true,
+                            transitionContent: crossed ? .afterMorph : .none,
+                            steady: !expanded)
+    }
+
+    /// Beside the system's island, the island's own column: from its bottom
+    /// edge up to the screen's top, where a pointer moving up over it into
+    /// the gap above stays on it. The band around the camera is the system's
+    /// island now: hovered, it grows on its own, and ours stays as it is.
+    private func besideColumnContains(_ point: CGPoint) -> Bool {
+        var placed = geometry
+        placed.surfaceShift = surfaceShift
+        let frame = placed.frame(for: surfaceSize)
+        return point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= geometry.screen.maxY
+    }
+
+    /// Hidden until hover, where the island would show: beside the system's
+    /// island when it stands there, over the camera otherwise.
+    private func hiddenHoverContains(_ point: CGPoint) -> Bool {
+        var placed = geometry
+        if let shift = geometry.besideShift(width: geometry.collapsed.width) { placed.surfaceShift = shift }
+        return placed.contains(point, in: geometry.collapsed)
+    }
+
+    /// The system island's frame the island was last placed beside, and
+    /// the one held while the pointer is over the system's island.
+    private var laidOutSystemIsland: CGRect?
+    private var heldSystemIsland: CGRect?
+    private var systemIslandHoverMonitors: [Any] = []
+
+    private func watchSystemIslandHover(_ watching: Bool) {
+        if watching, systemIslandHoverMonitors.isEmpty {
+            let check: () -> Void = { [weak self] in
+                guard let self, let held = self.heldSystemIsland else { return }
+                let point = NSEvent.mouseLocation
+                let found = self.systemIslandMonitor.frame ?? held
+                guard !found.insetBy(dx: -2, dy: -2).contains(point), !held.insetBy(dx: -2, dy: -2).contains(point) else { return }
+                self.releaseSystemIslandHold(refresh: true)
+            }
+            let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+            if let token = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { _ in check() }) {
+                systemIslandHoverMonitors.append(token)
+            }
+            if let token = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { event in check(); return event }) {
+                systemIslandHoverMonitors.append(token)
+            }
+        } else if !watching, !systemIslandHoverMonitors.isEmpty {
+            systemIslandHoverMonitors.forEach(NSEvent.removeMonitor)
+            systemIslandHoverMonitors.removeAll()
+        }
+    }
+
+    /// The pointer left the system's island: the island catches up with
+    /// whatever shape it settled on meanwhile.
+    private func releaseSystemIslandHold(refresh: Bool) {
+        watchSystemIslandHover(false)
+        guard heldSystemIsland != nil else { return }
+        heldSystemIsland = nil
+        if refresh { systemIslandDidChange() }
+    }
+
     /// The island's geometry on a display, before its menus are measured.
     private func baseGeometry(for screen: NSScreen) -> NotchGeometry {
         let cameraWidth: CGFloat
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             cameraWidth = max(0, right.minX - left.maxX)
         } else { cameraWidth = 0 }
-        return NotchGeometry(screen: screen.frame, safeAreaTop: screen.safeAreaInsets.top,
+        // A camera in its own capsule clear of the top edge: the island takes
+        // the capsule's height and hangs at its drop.
+        let housing = NotchSupport.cameraHousing(of: screen)
+        let cameraDrop = NotchSupport.cameraDrop(housing: housing, screen: screen.frame)
+        let cameraTop = cameraDrop > 0 ? housing?.height.rounded() ?? screen.safeAreaInsets.top : screen.safeAreaInsets.top
+        let layout = NotchSize(rawValue: UserDefaults.standard.string(forKey: DefaultsKey.notchSize) ?? "") ?? .spacious
+        let barHeight = menuBarMeasurements.height(
+            displayID: screen.notchDisplayID, frame: screen.frame,
+            visibleTop: screen.visibleFrame.maxY, scale: screen.backingScaleFactor,
+            statusBarThickness: NSStatusBar.system.thickness)
+        // While the system's own island shows a live activity, the island
+        // steps aside as a capsule of its own rather than compete with it.
+        if cameraDrop > 0, let system = heldSystemIsland ?? systemIslandMonitor.frame, system.intersects(screen.frame) {
+            return NotchGeometry(screen: screen.frame, safeAreaTop: 0, cameraWidth: 0, layout: layout,
+                                 menuBarHeight: barHeight, silhouette: .capsule,
+                                 barEdge: 1 / max(1, screen.backingScaleFactor),
+                                 besideSystemIsland: compactSystemIsland(system, screenMaxY: screen.frame.maxY,
+                                                                         cameraDrop: cameraDrop, cameraTop: cameraTop,
+                                                                         barHeight: barHeight))
+        }
+        return NotchGeometry(screen: screen.frame, safeAreaTop: cameraTop,
                              cameraWidth: cameraWidth, physicalCameraX: screen.auxiliaryTopLeftArea?.maxX,
-                             layout: NotchSize(rawValue: UserDefaults.standard.string(forKey: DefaultsKey.notchSize) ?? "") ?? .spacious,
-                             menuBarHeight: menuBarMeasurements.height(
-                                displayID: screen.notchDisplayID, frame: screen.frame,
-                                visibleTop: screen.visibleFrame.maxY, scale: screen.backingScaleFactor,
-                                statusBarThickness: NSStatusBar.system.thickness),
+                             layout: layout,
+                             menuBarHeight: barHeight,
                              cameraFit: NotchCameraFit.current(), silhouette: NotchSilhouette.current(),
                              capsuleFit: NotchCapsuleFit.current(),
                              hideMenuBarGap: UserDefaults.standard.bool(forKey: DefaultsKey.notchHideMenuBarGap),
                              outline: UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
-                             barEdge: 1 / max(1, screen.backingScaleFactor))
+                             barEdge: 1 / max(1, screen.backingScaleFactor),
+                             cameraDrop: cameraDrop)
     }
 
     private func updateFullscreenVisibility(displayID: CGDirectDisplayID) {
@@ -4424,6 +4944,8 @@ final class NotchService: ObservableObject {
         if hidden {
             hoverWork?.cancel(); hoverWork = nil
             hoverEmphasized = false
+            hoverLean = 0
+            hoverDrop = 0
             heldDrag = false
             dragPlaceholder = false
             // Dismiss any active indicator immediately so the island shrinks
@@ -4752,6 +5274,9 @@ final class NotchService: ObservableObject {
                 self.collapse()
                 return
             }
+#if LATTICE_DEVELOPMENT
+            NotchTrace.log("touchprobe outside-click expanded=\(self.expanded) pinned=\(self.pinned) keeps=\(self.keepsWorkingSurfaceOnOutsideClick) inside=\(self.windowHost?.contains(NSEvent.mouseLocation) == true) at=\(NSEvent.mouseLocation)")
+#endif
             guard !self.keepsWorkingSurfaceOnOutsideClick,
                   self.windowHost?.contains(NSEvent.mouseLocation) != true,
                   (NSApp.delegate as? AppDelegate)?.isOverStatusItem(NSEvent.mouseLocation) != true,
@@ -5006,6 +5531,64 @@ final class NotchService: ObservableObject {
         }
     }
 
+    // MARK: - Touchscreen
+
+    private var directTouch = NotchDirectTouchGesture()
+    /// A finger on the closed island is being followed to its end.
+    private var directTouchClaimed = false
+
+    /// Where a finger on the closed island is the island's to answer: on its
+    /// surface, clear of a control drawn there such as the microphone's.
+    private func closedIslandTakesTouch(at point: CGPoint) -> Bool {
+        guard running, !suspended, !expanded, islandConfirmationDepth == 0, !heldDrag,
+              let panel, windowHost?.contains(point) == true else { return false }
+        if windowHost?.activationButton(at: point) != nil { return true }
+        let view = panel.contentView?.hitTest(panel.convertPoint(fromScreen: point))
+        return !NotchGestureSupport.nativeInteraction(at: view).control
+    }
+
+    /// A touchscreen has no pointer to hover the closed island open, so a
+    /// finger does it: a tap as a click would, a pull down to open, and a
+    /// sideways stroke over the music strip to skip the song.
+    private func handleDirectTouch(_ event: NSEvent) -> Bool {
+        guard let panel else { return false }
+        let touches = event.touches(matching: .any, in: nil).filter { $0.type == .direct }
+        guard let lead = touches.first else { return false }
+        let touching = touches.filter { !$0.phase.intersection(.touching).isEmpty }
+        let point = panel.convertPoint(toScreen: lead.location(in: nil))
+        if !directTouchClaimed {
+            guard touches.contains(where: { $0.phase == .began }), touching.count == 1,
+                  closedIslandTakesTouch(at: point) else { return false }
+            directTouchClaimed = true
+            directTouch = NotchDirectTouchGesture()
+            _ = directTouch.update(.began, at: point, time: event.timestamp)
+            return true
+        }
+        let phase: NotchDirectTouchGesture.Phase =
+            touches.contains(where: { $0.phase == .cancelled }) ? .cancelled
+            : touching.isEmpty ? .ended
+            : touches.contains(where: { $0.phase == .began }) ? .began : .moved
+        let swipes = NotchGestureSupport.isEnabled() && modules.contains(.music) && compactMusicSwipeIsVisible
+        let outcome = directTouch.update(phase, at: point, time: event.timestamp,
+                                         fingers: max(1, touching.count), swipes: swipes)
+        if phase == .ended || phase == .cancelled { directTouchClaimed = false }
+        guard !expanded else { return true }
+        switch outcome {
+        case .none: break
+        case .tap:
+            if let button = windowHost?.activationButton(at: point) { button.pressFromTouch() }
+            else { openDefault() }
+        case .pullDown:
+            hoverWork?.cancel()
+            openDefault()
+        case .swipe(let forward):
+            if NotchMusicService.shared.skipFromGesture(forward: forward), NotchSupport.usesHapticFeedback() {
+                NotchMusicSwipeHaptics.shared.tap()
+            }
+        }
+        return true
+    }
+
     private func musicSwipeEnabled(_ event: NSEvent) -> Bool {
         guard running, !suspended, NotchGestureSupport.isEnabled(), let panel,
               !trackingMenu, !heldDrag,
@@ -5138,7 +5721,15 @@ final class NotchService: ObservableObject {
             // Opening: stretches and blurs on the way to the threshold.
             let progress = min(1, pull / threshold)
             let eased = pow(progress, 0.8)
-            host.setPull(height: 28 * eased, widthScale: 1 + 0.08 * eased,
+            let resting = surfaceSize
+            var widening = resting.width * 0.08 * eased
+            // Around a camera capsule it grows toward the open island's
+            // proportions, so a bare island opens out rather than down.
+            if geometry.cameraCapsule {
+                widening = max(widening, NotchPullStretch.widening(from: resting, open: expandedSize, height: 28 * eased,
+                                                                   limit: NotchWindowHost.pullRoom.width))
+            }
+            host.setPull(height: 28 * eased, widthScale: 1 + widening / max(1, resting.width),
                          stretch: 1 + 0.18 * eased, blur: 5 * eased, begins: begins)
         }
     }
@@ -5277,6 +5868,19 @@ final class NotchService: ObservableObject {
 
     private func bindEvents() {
         subscriptions.removeAll()
+        // Focus / Do Not Disturb toggles briefly widen macOS's own island
+        // (including alongside an active Camera indicator); poke immediately
+        // so our shifted island moves out of its way without overlapping.
+        Publishers.Merge3(
+            DoNotDisturbState.shared.$isActive.dropFirst().removeDuplicates().map { _ in () },
+            DistributedNotificationCenter.default()
+                .publisher(for: Notification.Name("_NSDoNotDisturbEnabledNotification")).map { _ in () },
+            DistributedNotificationCenter.default()
+                .publisher(for: Notification.Name("_NSDoNotDisturbDisabledNotification")).map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.systemIslandMonitor.poke() }
+        .store(in: &subscriptions)
         if modules.contains(.timer) {
             NotchTimerService.shared.$session.removeDuplicates().receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
@@ -5302,6 +5906,7 @@ final class NotchService: ObservableObject {
             let music = NotchMusicService.shared
             music.$playback.combineLatest(music.$artwork, music.$artworkTint)
                 .sink { [weak self] playback, artwork, tint in
+                    self?.systemIslandMonitor.poke()
                     // @Published sends before storing the new value. Keep the last
                     // visible track and cover before playback disappears.
                     guard playback != nil else { return }
@@ -5438,6 +6043,28 @@ final class NotchService: ObservableObject {
                 self.refreshPresentation()
             }
             .store(in: &subscriptions)
+
+        let urlCleaner = URLCleanerService.shared
+        Publishers.Merge(
+            urlCleaner.$recent.map { _ in () },
+            urlCleaner.$isRunning.map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .map { URLCleanerIslandLayout.height(for: urlCleaner) }
+        .removeDuplicates()
+        .sink { [weak self] _ in
+            guard let self,
+                self.expanded,
+                !self.showingSections,
+                [.hub, .controls].contains(self.selected),
+                LatticeHubService.shared.activeUtility == .urlCleaner
+            else {
+                return
+            }
+
+            self.refreshPresentation()
+        }
+        .store(in: &subscriptions)
 
         WindowSnappingNavigationState.shared.$contentHeight
             .removeDuplicates()
@@ -6475,7 +7102,7 @@ extension NotchService {
     /// Where it rests in the closed island.
     private var mascotClosedTrack: NotchMascotTrack {
         NotchMascotSupport.track(stripWidth: geometry.collapsed.width, stripHeight: geometry.stripHeight,
-                                 wing: geometry.restingWingWidth, cameraWidth: geometry.cameraWidth,
+                                 wing: geometry.restingWingWidth, cameraWidth: geometry.stripCameraGap,
                                  floats: false, bodyHeight: geometry.stripBodyHeight, side: mascotSide)
     }
 

@@ -17,39 +17,16 @@ struct NotchView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private var text: NotchStrings { FeatureStrings.notch(l10n.language) }
 
+    /// How far the island stands left of the display's centre beside the
+    /// system's island; zero over the camera.
+    private var besideOffset: CGFloat {
+        service.geometry.besideAnchor != nil ? service.surfaceShift : 0
+    }
+
+    // The body is split in steps: as one chain it took the release
+    // compiler longer than it allows to type-check.
     var body: some View {
-        surface
-            // An activity arriving over the resting companion fades in as the
-            // companion fades out, and one ending fades back into it, instead
-            // of cutting from one to the other in a frame. A song leaving has its
-            // own departure. A companion that stays to react is drawn over the
-            // new strip where it stood, so the swap under it is left
-            // unanimated: two of it crossfading in one place would dim it.
-            .transaction(value: service.compactActivity) { transaction in
-                guard !reduceMotion, !service.mascotLingers else { return }
-                let arrives = service.compactActivity != nil && service.mascotJustRested
-                let leaves = service.compactActivity == nil && service.mascotAtRest
-                    && service.departingMusic == nil && service.lingeringMusic == nil
-                guard arrives || leaves else { return }
-                transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
-            }
-            .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
-            .foregroundStyle(.white)
-            // The window server leaves SwiftUI content that ignores hit tests
-            // out of its own hit test unless it is fully opaque. The backdrop
-            // ignores them (allowsHitTesting(false) in NotchSurfaceBackground),
-            // and open glass has no opaque black beneath it, so a click or a
-            // wheel over empty glass would reach the window behind: the page
-            // stops scrolling between cards and the island loses focus. A fill
-            // too faint to see takes hit tests and keeps the surface in this
-            // window, as the opaque black of a black island does.
-            .background(shape.offset(x: service.surfaceShift).fill(Color.black.opacity(0.01)))
-            .contentShape(Rectangle())
-            // The backdrop is a separate, non-interactive hosting view. Claim
-            // empty space here so SwiftUI keeps the taps that land on it. This
-            // draws nothing, so it does not hold a click in this window at the
-            // window server; the fill above does.
-            .onTapGesture { }
+        placedSurface
             .onChange(of: reduceTransparency) {
                 DispatchQueue.main.async { service.refreshPresentation(animated: false) }
             }
@@ -75,6 +52,54 @@ struct NotchView: View {
             .tint(.white)
             .focusEffectDisabled()
             .accessibilityIdentifier("notch.surface")
+    }
+
+    /// The surface at its size, with the companion's crossfade.
+    private var sizedSurface: some View {
+        surface
+            // An activity arriving over the resting companion fades in as the
+            // companion fades out, and one ending fades back into it, instead
+            // of cutting from one to the other in a frame. A song leaving has its
+            // own departure. A companion that stays to react is drawn over the
+            // new strip where it stood, so the swap under it is left
+            // unanimated: two of it crossfading in one place would dim it.
+            .transaction(value: service.compactActivity) { transaction in
+                guard !reduceMotion, !service.mascotLingers else { return }
+                let arrives = service.compactActivity != nil && service.mascotJustRested
+                let leaves = service.compactActivity == nil && service.mascotAtRest
+                    && service.departingMusic == nil && service.lingeringMusic == nil
+                guard arrives || leaves else { return }
+                transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
+            }
+            .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+    }
+
+    /// The sized surface taking its clicks and standing where the island does.
+    private var placedSurface: some View {
+        sizedSurface
+            .foregroundStyle(.white)
+            // The window server leaves SwiftUI content that ignores hit tests
+            // out of its own hit test unless it is fully opaque. The backdrop
+            // ignores them (allowsHitTesting(false) in NotchSurfaceBackground),
+            // and open glass has no opaque black beneath it, so a click or a
+            // wheel over empty glass would reach the window behind: the page
+            // stops scrolling between cards and the island loses focus. A fill
+            // too faint to see takes hit tests and keeps the surface in this
+            // window, as the opaque black of a black island does.
+            .background(shape.offset(x: service.surfaceShift - besideOffset).fill(Color.black.opacity(0.01)))
+            .contentShape(Rectangle())
+            // The backdrop is a separate, non-interactive hosting view. Claim
+            // empty space here so SwiftUI keeps the taps that land on it. This
+            // draws nothing, so it does not hold a click in this window at the
+            // window server; the fill above does.
+            .onTapGesture { }
+            // Beside the system's island the whole island stands off the
+            // display's centre. Shifting via asymmetric padding moves the
+            // actual layout frame so buttons, menus, popovers, and drag views
+            // stay interactive at their visible coordinates, while NotchCanvas
+            // carries `host.layer` smoothly in lockstep with the silhouette.
+            .padding(.leading, max(0, besideOffset * 2))
+            .padding(.trailing, max(0, -besideOffset * 2))
     }
 
     private var usesGlassSurface: Bool {
@@ -132,7 +157,10 @@ struct NotchView: View {
                 // A different live activity must not revive the legacy generic
                 // waveform/text banner. Show the same music-specific track notice
                 // used by the compact Now Playing strip.
-                NotchMusicNoticeView(service: service, notice: notice, displayGeometry: service.geometry)
+                NotchMusicNoticeView(service: service, notice: notice, displayGeometry: service.noticeGeometry)
+                    // Hovered, its sides slide out of the system pill's reach
+                    // with the island's own spring, as an activity strip's do.
+                    .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
                     .transition(.opacity)
             } else if service.noticeExpanded, let content = notice.notification {
                 NotchNotificationPreviewView(notice: notice, content: content, service: service)
@@ -151,13 +179,14 @@ struct NotchView: View {
                                                    size: service.notice == nil ? service.capsuleNoticeSurface(notice)
                                                        : service.surfaceSize)
                         } else {
-                            NotchNoticeView(notice: notice, geometry: service.geometry, hidesMascot: service.mascotBridging)
+                            NotchNoticeView(notice: notice, geometry: service.noticeGeometry, hidesMascot: service.mascotBridging)
                         }
                     }
+                    .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
                     // Beside a camera the notice reaches further toward its
                     // wider side, and takes clicks all the way to its end.
                     .contentShape(Rectangle().offset(x: floats ? 0
-                        : service.geometry.noticeShift(notice.wings(in: service.geometry))))
+                        : service.noticeGeometry.noticeShift(notice.wings(in: service.noticeGeometry))))
                 }
                 // A floating capsule lights up under the pointer. Beside a
                 // camera the wash would outline the housing, so the notch keeps
@@ -235,10 +264,14 @@ struct NotchView: View {
                     let helpText = micMute.warning?.message ?? l10n.s.micUnmuteName
                     NotchPersistentMicMuteButton(
                         height: service.geometry.stripHeight,
+                        width: service.persistentMicMuteBoxWidth,
+                        glyphSize: service.persistentMicMuteGlyphSize,
                         isWarning: isWarning,
                         helpText: helpText
                     )
-                    .offset(x: service.persistentMicMuteEdgeFromCamera - 18)
+                    // Hovered, it steps aside with the strip's wings, on their spring.
+                    .offset(x: service.persistentMicMuteCentreFromCamera)
+                    .animation(pillStepAnimation, value: service.persistentMicMuteCentreFromCamera)
                     .transition(.opacity)
                 }
             }
@@ -282,20 +315,32 @@ struct NotchView: View {
             // whose activity just ended leaves, instead of following the
             // service to an island with no activity, where they are empty.
             let geometry = service.compactActivityGeometry
-            switch activity {
-            case .timer: NotchTimerStrip(service: service, displayGeometry: geometry)
-            case .watch: NotchWatchStrip(service: service, displayGeometry: geometry)
-            case .downloads: NotchDownloadStrip(service: service, displayGeometry: geometry)
-            case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
-            case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
-            case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true, trackNotice: trackNotice)
-            case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
-            case .videoDownloader: NotchVideoDownloaderStrip(service: service, displayGeometry: geometry)
+            Group {
+                switch activity {
+                case .timer: NotchTimerStrip(service: service, displayGeometry: geometry)
+                case .watch: NotchWatchStrip(service: service, displayGeometry: geometry)
+                case .downloads: NotchDownloadStrip(service: service, displayGeometry: geometry)
+                case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
+                case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
+                case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true, trackNotice: trackNotice)
+                case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
+                case .videoDownloader: NotchVideoDownloaderStrip(service: service, displayGeometry: geometry)
+                }
             }
+            // Hovered beside a camera capsule, the wings slide out of the
+            // system pill's reach with the island's own spring, not at once.
+            .animation(pillStepAnimation, value: geometry.pillClearance)
         }
     }
 
-    private var compact: some View { NotchRestingStrip(service: service) }
+    private var pillStepAnimation: Animation? {
+        reduceMotion ? nil : .spring(duration: NotchMotion.growingWidth.duration, bounce: 0.2)
+    }
+
+    private var compact: some View {
+        NotchRestingStrip(service: service)
+            .animation(pillStepAnimation, value: service.restingStripGeometry.pillClearance)
+    }
 
     /// The Command Bar in the open island: its field below the camera, its
     /// list below the field, and the island as tall as the two.
@@ -370,6 +415,7 @@ struct NotchView: View {
                     bandRow(items, band: band, wraps: wraps)
                         .frame(width: service.contentSize.width)
                         .padding(.horizontal, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 } else if let feedback = headerFeedback {
                     // With no row, the reading covers the page's top corner on
                     // the side a row would give it, for the moment it shows.
@@ -393,6 +439,7 @@ struct NotchView: View {
                                alignment: .leading)
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.leading, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -400,6 +447,7 @@ struct NotchView: View {
                     pinMark
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.trailing, NotchLayout.horizontalInset)
+                        .environment(\.notchRoundControls, geometry.roundsEnds)
                 }
             }
             .contentShape(Rectangle())
@@ -545,7 +593,8 @@ struct NotchView: View {
     /// Compact width shows only X; the regular width shows X Close.
     /// Both use the same collapse action and accessible Close label.
     private func captureCloseButton(title: String, showsTitle: Bool) -> some View {
-        Button(action: service.collapse) {
+        let pill = showsTitle && service.expandedGeometry.roundsEnds
+        return Button(action: service.collapse) {
             HStack(spacing: 4) {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .semibold))
@@ -556,7 +605,8 @@ struct NotchView: View {
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, showsTitle ? 7 : 8)
+            .padding(.leading, pill ? 9 : (showsTitle ? 7 : 8))
+            .padding(.trailing, pill ? 11 : (showsTitle ? 7 : 8))
             .frame(height: 28)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -795,7 +845,7 @@ struct NotchRestingStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
-    private var geometry: NotchGeometry { displayGeometry ?? service.geometry }
+    private var geometry: NotchGeometry { displayGeometry ?? service.restingStripGeometry }
 
     private var batteryTint: Color {
         NotchRestingBattery.tint(for: service.power)
@@ -846,7 +896,7 @@ struct NotchRestingStrip: View {
                     .frame(width: geometry.restingWingWidth)
                     .opacity(wingStepsAside(.left) ? 0 : 1)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wingStepsAside(.left))
-                    Color.clear.frame(width: geometry.cameraWidth)
+                    Color.clear.frame(width: geometry.stripCameraGap)
                     ZStack(alignment: .leading) {
                         Color.clear
                         switch service.idleContent {
@@ -879,7 +929,7 @@ struct NotchRestingStrip: View {
                                      track: NotchMascotSupport.track(stripWidth: geometry.collapsed.width,
                                                                      stripHeight: geometry.stripHeight,
                                                                      wing: geometry.restingWingWidth,
-                                                                     cameraWidth: geometry.cameraWidth, floats: false,
+                                                                     cameraWidth: geometry.stripCameraGap, floats: false,
                                                                      bodyHeight: geometry.stripBodyHeight,
                                                                      side: service.mascotSide),
                                      rests: service.mascotAtRest, visit: service.mascotVisit,
@@ -910,6 +960,18 @@ struct NotchShape: Shape {
     /// with its own corners, instead of the outline hanging from the edge.
     var floatingGap: CGFloat? = nil
     var cutoutWidth: CGFloat = 0
+    /// A capsule around a camera capsule ends in true half circles.
+    var roundEnds = false
+    /// Around a camera capsule: how far above the camera a widened island
+    /// reaches, and the camera's width, at which it keeps to the camera.
+    var cameraLift: CGFloat = 0
+    var liftCameraWidth: CGFloat = 0
+    /// Optional interpolated top inset during an animation so the vertical
+    /// lift progresses evenly with the horizontal expansion/collapse instead
+    /// of popping across the first 20 points of width.
+    var topInsetOverride: CGFloat? = nil
+    /// Open, a round island's top corners.
+    var openTopRadius: CGFloat = 24
     var animatableData: CGFloat {
         get { radius }
         set { radius = newValue }
@@ -918,8 +980,10 @@ struct NotchShape: Shape {
     /// The island's outline at a surface of `height`, as its display draws it.
     static func island(height: CGFloat, geometry: NotchGeometry) -> NotchShape {
         NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: height),
-                   floatingGap: geometry.floatingGap,
-                   cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth)
+                   floatingGap: geometry.silhouetteGap,
+                   cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth, roundEnds: geometry.roundsEnds,
+                   cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth,
+                   openTopRadius: geometry.openTopRadius)
     }
 
     func path(in rect: CGRect) -> Path {
@@ -929,6 +993,11 @@ struct NotchShape: Shape {
                               height: max(0, rect.height.isFinite ? rect.height : 0))
         guard safeRect.width > 0, safeRect.height > 0 else { return Path(safeRect) }
         guard attached else { return Path(roundedRect: safeRect, cornerRadius: radius, style: .continuous) }
+        if roundEnds {
+            let topInset = topInsetOverride
+                ?? NotchLayout.cameraLiftInset(width: safeRect.width, cameraWidth: liftCameraWidth, lift: cameraLift)
+            return Path(NotchLayout.roundIslandPath(in: safeRect, topInset: topInset, openTop: openTopRadius))
+        }
         if let floatingGap { return Path(NotchLayout.capsulePath(in: safeRect, gap: floatingGap)) }
         let maxShoulder = NotchLayout.shoulder(height: safeRect.height)
         let wing = cutoutWidth > 0 ? max(0, (safeRect.width - cutoutWidth) / 2) : safeRect.width / 2
@@ -1086,6 +1155,8 @@ struct NotchActivityPicker: View {
 
 private struct NotchPersistentMicMuteButton: View {
     let height: CGFloat
+    let width: CGFloat
+    let glyphSize: CGFloat
     let isWarning: Bool
     let helpText: String
 
@@ -1094,9 +1165,9 @@ private struct NotchPersistentMicMuteButton: View {
             MicMuteService.shared.toggle()
         } label: {
             Image(systemName: isWarning ? "mic.badge.xmark" : "mic.slash.fill")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(isWarning ? Color.orange : Color.red)
-                .frame(width: 20, height: height)
+                .frame(width: width, height: height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

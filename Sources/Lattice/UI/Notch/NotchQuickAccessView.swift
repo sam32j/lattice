@@ -18,6 +18,12 @@ final class NotchQuickAccessMotion: ObservableObject {
     /// Where each side's layer sits on the stage, and the size of each.
     private(set) var origins: [NotchQuickAccessSide: CGPoint] = [:]
     private(set) var layerSize: CGSize = .zero
+    /// Shared across all three side views during edit-mode drag so any side
+    /// can highlight as a drop target while the carried button floats above.
+    @Published var draggedButtonID: UUID?
+    @Published var dropTargetID: UUID?
+    var stageToScreen: ((CGPoint) -> CGPoint?)?
+    weak var sourceWindow: NSWindow?
 
     /// One side's buttons as its layer draws them.
     func layerPlacements(for side: NotchQuickAccessSide) -> [NotchQuickAccessPlacement] {
@@ -34,7 +40,7 @@ final class NotchQuickAccessMotion: ObservableObject {
         self.layerSize = layerSize
         guard self.configuration != configuration || placements != values || stagePlacements != staged else { return }
         placements = values
-        let animation: Animation? = animated && visible ? .smooth(duration: 0.32, extraBounce: 0.08) : nil
+        let animation: Animation? = animated && visible ? .spring(duration: 0.36, bounce: 0.14) : nil
         withAnimation(animation) {
             self.configuration = configuration
             stagePlacements = staged
@@ -126,8 +132,7 @@ struct NotchQuickAccessView: View {
     @ObservedObject private var brightness = BrightnessService.shared
     @ObservedObject private var camera = CameraPreviewService.shared
     @ObservedObject private var cleaning = CleaningModeManager.shared
-    @State private var draggedButtonID: UUID?
-    @State private var dragTranslation: CGSize = .zero
+    @State private var suppressNextTap = false
     var body: some View {
         let placements = motion.layerPlacements(for: side)
         ZStack(alignment: .topLeading) {
@@ -150,7 +155,7 @@ struct NotchQuickAccessView: View {
                 .modifier(NotchQuickAccessDiffusion(amount: 1 - motion.progress))
                 .position(placement.center(progress: motion.progress))
                 .transition(emergenceTransition(for: placement))
-                .zIndex(draggedButtonID == placement.id ? 1 : 0)
+                .zIndex(motion.draggedButtonID == placement.id ? 1 : 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -160,9 +165,15 @@ struct NotchQuickAccessView: View {
         .foregroundStyle(.white)
         .tint(.white)
         .allowsHitTesting(motion.interactive)
+        .focusEffectDisabled()
         .accessibilityHidden(!motion.interactive)
         .onChange(of: liveEditing) { _, editing in
-            if !editing { service.quickAccessEditingPopoverID = nil }
+            if !editing {
+                service.quickAccessEditingPopoverID = nil
+                motion.draggedButtonID = nil
+                motion.dropTargetID = nil
+                NotchQuickAccessDragOverlay.shared.dismissImmediately()
+            }
         }
     }
 
@@ -196,15 +207,25 @@ struct NotchQuickAccessView: View {
     private func editingBubble(_ placement: NotchQuickAccessPlacement) -> some View {
         let button = placement.button
         let isSlot = NotchQuickAccessEditing.placeholderSide(for: button.id) != nil
-        ZStack(alignment: .topTrailing) {
+        let isDragged = motion.draggedButtonID == button.id
+        let isDropTarget = motion.dropTargetID == button.id && motion.draggedButtonID != nil && !isDragged
+        return ZStack(alignment: .topTrailing) {
             Button { service.quickAccessEditingPopoverID = button.id } label: {
                 LatticeSymbol(isSlot ? "plus" : (button.action?.symbol ?? "questionmark"))
                     .font(.system(size: 17, weight: isSlot ? .semibold : .medium))
                     .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
-                    .modifier(NotchQuickAccessButtonSurface(tint: isSlot ? .blue : nil))
+                    .modifier(NotchQuickAccessButtonSurface(selected: isDropTarget, tint: isSlot ? .blue : nil))
+                    .overlay {
+                        if isDropTarget {
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(NotchButtonStyle(cornerRadius: NotchQuickAccessLayout.diameter / 2))
+            .focusEffectDisabled()
             .accessibilityLabel(isSlot
                 ? "\(FeatureStrings.notchEditor(l10n.language).addButton) · \(sideName(button.side))"
                 : "\(FeatureStrings.notchEditor(l10n.language).editButton) · \(button.action?.title(l10n) ?? button.label)")
@@ -237,36 +258,49 @@ struct NotchQuickAccessView: View {
                         .background(.red, in: Circle())
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(NotchButtonStyle(cornerRadius: 9))
+                .focusEffectDisabled()
                 .accessibilityLabel("\(FeatureStrings.notchEditor(l10n.language).removeButton) · \(button.action?.title(l10n) ?? button.label)")
                 .offset(x: 7, y: -7)
             }
         }
-        // Lifted while it is carried, and settled with a spring wherever it
-        // lands: in its new place, or back in its own.
-        .scaleEffect(draggedButtonID == button.id ? 1.12 : 1)
-        .shadow(color: .black.opacity(draggedButtonID == button.id ? 0.35 : 0),
-                radius: draggedButtonID == button.id ? 10 : 0, y: draggedButtonID == button.id ? 4 : 0)
-        .animation(.spring(duration: 0.28, bounce: 0.2), value: draggedButtonID == button.id)
-        .offset(draggedButtonID == button.id ? dragTranslation : .zero)
+        .opacity(isDragged ? 0 : 1)
+        .scaleEffect(isDropTarget ? 1.08 : 1)
+        .animation(.spring(duration: 0.24, bounce: 0.2), value: isDropTarget)
         .highPriorityGesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("liveQuickAccessStage"))
                 .onChanged { value in
                     guard !isSlot else { return }
                     service.quickAccessEditingPopoverID = nil
-                    draggedButtonID = button.id
-                    dragTranslation = value.translation
+                    let origin = motion.origins[side] ?? .zero
+                    let stagePoint = CGPoint(x: value.location.x + origin.x, y: value.location.y + origin.y)
+                    let screenCenter = NSEvent.mouseLocation
+                    if motion.draggedButtonID != button.id {
+                        motion.draggedButtonID = button.id
+                        NotchQuickAccessDragOverlay.shared.begin(
+                            symbol: button.action?.symbol ?? "questionmark",
+                            screenCenter: screenCenter,
+                            sourceWindow: motion.sourceWindow)
+                    } else {
+                        NotchQuickAccessDragOverlay.shared.move(to: screenCenter)
+                    }
+                    let target = dropTarget(for: button, at: stagePoint)
+                    if motion.dropTargetID != target?.button.id {
+                        motion.dropTargetID = target?.button.id
+                    }
                 }
                 .onEnded { value in
-                    withAnimation(.spring(duration: 0.4, bounce: 0.18)) {
-                        if !isSlot {
-                            // From this side's layer to the stage the places are on.
-                            let origin = motion.origins[side] ?? .zero
-                            moveEditingButton(button, to: CGPoint(x: value.location.x + origin.x,
-                                                                  y: value.location.y + origin.y))
+                    guard !isSlot else { return }
+                    let origin = motion.origins[side] ?? .zero
+                    let stagePoint = CGPoint(x: value.location.x + origin.x, y: value.location.y + origin.y)
+                    moveEditingButton(button, to: stagePoint)
+                    motion.dropTargetID = nil
+                    let landedStage = motion.placements.first(where: { $0.button.id == button.id })?.center(progress: 1)
+                    let landedScreen = landedStage.flatMap { motion.stageToScreen?($0) }
+                    NotchQuickAccessDragOverlay.shared.finish(landingAt: landedScreen) {
+                        if motion.draggedButtonID == button.id {
+                            motion.draggedButtonID = nil
                         }
-                        draggedButtonID = nil
-                        dragTranslation = .zero
                     }
                 }
         )
@@ -282,15 +316,20 @@ struct NotchQuickAccessView: View {
         }
     }
 
-    private func moveEditingButton(_ button: NotchQuickButton, to point: CGPoint) {
+    private func dropTarget(for button: NotchQuickButton, at point: CGPoint) -> NotchQuickAccessPlacement? {
         guard let target = motion.placements
             .filter({ $0.button.id != button.id })
             .min(by: {
                 let first = $0.center(progress: 1), second = $1.center(progress: 1)
                 return hypot(first.x - point.x, first.y - point.y) < hypot(second.x - point.x, second.y - point.y)
-            }) else { return }
+            }) else { return nil }
         let targetPoint = target.center(progress: 1)
-        guard hypot(targetPoint.x - point.x, targetPoint.y - point.y) <= 75 else { return }
+        return hypot(targetPoint.x - point.x, targetPoint.y - point.y) <= 75 ? target : nil
+    }
+
+    private func moveEditingButton(_ button: NotchQuickButton, to point: CGPoint) {
+        guard let target = dropTarget(for: button, at: point) else { return }
+        let targetPoint = target.center(progress: 1)
         var configuration = NotchQuickAccessConfiguration.stored()
         let targetIsSlot = NotchQuickAccessEditing.placeholderSide(for: target.button.id) != nil
         let isAfter: Bool = {
@@ -315,7 +354,7 @@ struct NotchQuickAccessView: View {
 
     private func saveEditingConfiguration(_ configuration: NotchQuickAccessConfiguration) {
         UserDefaults.standard.set(configuration.sanitized().encoded, forKey: DefaultsKey.notchQuickAccessLayout)
-        service.refreshPresentation(animated: false)
+        service.refreshPresentation(animated: true)
     }
 
     private func bubble(_ button: NotchQuickButton) -> some View {
@@ -362,6 +401,10 @@ struct NotchQuickAccessView: View {
         let title = button.label.isEmpty ? actionTitle : button.label
         let warning = action == .control(.microphone) ? microphone.warning?.message : nil
         return Button {
+            if suppressNextTap {
+                suppressNextTap = false
+                return
+            }
             service.activateQuickAction(action)
         } label: {
             Group {
@@ -379,11 +422,116 @@ struct NotchQuickAccessView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: NotchQuickAccessLayout.diameter / 2))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .onEnded { _ in
+                    suppressNextTap = true
+                    if service.selected != .hub || launcher.activeUtility != nil {
+                        launcher.activeUtility = nil
+                        service.select(.hub)
+                    }
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        launcher.isEditing = true
+                    }
+                }
+        )
+        .focusEffectDisabled()
         .help(warning ?? title)
         .accessibilityLabel(title)
         .accessibilityValue(warning ?? "")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("notch.quickAccess.\(button.id.uuidString)")
+    }
+}
+
+/// Floating borderless overlay panel that carries a Quick Access button while
+/// it is dragged in edit mode, so it stays visible anywhere on screen instead
+/// of being clipped by the island window's bounds.
+@MainActor
+private final class NotchQuickAccessDragOverlay {
+    static let shared = NotchQuickAccessDragOverlay()
+    private static let panelSize: CGFloat = 88
+
+    private var panel: NSPanel?
+    private var generation = 0
+
+    func begin(symbol: String, screenCenter: CGPoint, sourceWindow: NSWindow?) {
+        generation += 1
+        let panel = ensurePanel()
+        if let sourceWindow {
+            panel.level = NSWindow.Level(rawValue: sourceWindow.level.rawValue + 1)
+        }
+        let view = ZStack {
+            LatticeSymbol(symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
+                .background(Color(white: 0.16, opacity: 0.94), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
+                .scaleEffect(1.14)
+                .shadow(color: .black.opacity(0.42), radius: 10, y: 4)
+        }
+        .frame(width: Self.panelSize, height: Self.panelSize)
+        .environment(\.colorScheme, .dark)
+        let host = NSHostingView(rootView: view)
+        host.frame = CGRect(x: 0, y: 0, width: Self.panelSize, height: Self.panelSize)
+        panel.contentView = host
+        panel.alphaValue = 1
+        panel.setFrameOrigin(origin(for: screenCenter))
+        panel.orderFrontRegardless()
+    }
+
+    func move(to screenCenter: CGPoint) {
+        panel?.setFrameOrigin(origin(for: screenCenter))
+    }
+
+    func finish(landingAt screenCenter: CGPoint?, completion: @escaping () -> Void) {
+        generation += 1
+        let token = generation
+        guard let panel, panel.isVisible, let screenCenter else {
+            dismissImmediately()
+            completion()
+            return
+        }
+        let targetOrigin = origin(for: screenCenter)
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.22
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+            panel.animator().setFrameOrigin(targetOrigin)
+        }, completionHandler: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.generation == token else { return }
+                self.panel?.orderOut(nil)
+                completion()
+            }
+        })
+    }
+
+    func dismissImmediately() {
+        generation += 1
+        panel?.orderOut(nil)
+    }
+
+    private func origin(for screenCenter: CGPoint) -> CGPoint {
+        CGPoint(x: screenCenter.x - Self.panelSize / 2, y: screenCenter.y - Self.panelSize / 2)
+    }
+
+    private func ensurePanel() -> NSPanel {
+        if let panel { return panel }
+        let created = NSPanel(
+            contentRect: CGRect(x: 0, y: 0, width: Self.panelSize, height: Self.panelSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
+        created.isOpaque = false
+        created.backgroundColor = .clear
+        created.hasShadow = false
+        created.ignoresMouseEvents = true
+        created.hidesOnDeactivate = false
+        created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        created.level = .screenSaver
+        panel = created
+        return created
     }
 }
 
