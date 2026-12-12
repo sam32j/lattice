@@ -3347,27 +3347,6 @@ enum NotchTests {
             suite.expect(opening.continued(to: roomy.collapsed, at: retarget) == nil
                          && opening.continued(to: CGSize(width: 616, height: field.height - 20), at: retarget) == nil,
                          "a motion turning back starts again from where it is drawn")
-            // Hovered, the closed content scales with the island and keeps its
-            // place in it: a cover by the leading end stays as near it, in
-            // proportion, and centred top to bottom.
-            do {
-                let resting = CGSize(width: 189, height: 35), hovered = CGSize(width: 209, height: 40)
-                let pose = NotchHoverContentPose.fitting(resting: resting, hovered: hovered, restingShift: 4, shift: 9)
-                let scale = hovered.width / resting.width
-                // The cover's leading edge, 5 pt in from the island's leading end at rest.
-                let restingCover = 4 - resting.width / 2 + 5
-                let hoveredCover = restingCover * pose.scale + pose.x
-                let hoveredEnd = 9 - hovered.width / 2
-                suite.expect(abs(pose.scale - scale) < 0.0001 && abs((hoveredCover - hoveredEnd) - 5 * scale) < 0.0001,
-                             "a hovered cover stays by the island's end, its margin grown in proportion")
-                suite.expect(abs(pose.y * 2 + resting.height * pose.scale - hovered.height) < 0.0001,
-                             "hovered content stays centred top to bottom in the taller island")
-                suite.expect(NotchHoverContentPose.fitting(resting: resting, hovered: resting, restingShift: 4, shift: 4) == .rest,
-                             "content at rest keeps its own place and size")
-                suite.expect(NotchHoverContentPose.fitting(resting: resting, hovered: CGSize(width: 400, height: 80),
-                                                           restingShift: 0, shift: 0).scale == NotchHoverContentPose.maximumScale,
-                             "content never swells past its limit")
-            }
             // A hover expansion whose target the pointer nudges back a little
             // carries on from where it is, at its speed, instead of from rest.
             let nudged = CGSize(width: 616, height: field.height - 3)

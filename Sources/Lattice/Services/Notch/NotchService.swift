@@ -1637,35 +1637,6 @@ final class NotchService: ObservableObject {
         return NotchHoverEmphasis.shift(from: resting.size, geometry: geometry, reach: resting.reach, lean: hoverLean)
     }
 
-    /// The closed content follows the hovered island around a camera capsule:
-    /// scaled with it, never stretched, and placed where it sat in the island
-    /// at rest, so a cover stays by its end and centred top to bottom rather
-    /// than left behind as the island grows past it.
-    var hoverContentPose: NotchHoverContentPose {
-        guard hoverEmphasized, geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded, !peeking,
-              !dragPlaceholder, !noticeExpanded, notice != nil || !showsCompactActivityPicker else { return .rest }
-        let resting = hoverRestingSurface.size
-        let hovered = surfaceSize
-        guard NotchHoverEmphasis.systemPill(from: resting, geometry: geometry) == nil else { return .rest }
-        // The content hangs from the island's top edge, centred on the camera.
-        let shift = surfaceShift
-        return .fitting(resting: resting, hovered: hovered, restingShift: shift - hoverLeanShift, shift: shift)
-    }
-
-    /// The island follows the pointer without SwiftUI; the content's pose
-    /// catches up a few times a second, its spring carrying it between.
-    private var hoverContentPoseWork: DispatchWorkItem?
-    private func scheduleHoverContentPoseRefresh() {
-        guard hoverContentPoseWork == nil else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.hoverContentPoseWork = nil
-            self.objectWillChange.send()
-        }
-        hoverContentPoseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
-    }
-
     /// How far the island's top edge lifts toward the top of the screen while
     /// following the pointer upward around a camera capsule.
     var surfaceLift: CGFloat {
@@ -2559,8 +2530,6 @@ final class NotchService: ObservableObject {
             if unnamesMusic { syncMenuSpaceMonitoring() }
             if !followOnly || windowHost?.updateHoverFollow(size: surfaceSize, shift: surfaceShift, lift: surfaceLift) != true {
                 refreshPresentation()
-            } else {
-                scheduleHoverContentPoseRefresh()
             }
         }
         defer { syncHoverExitMonitoring(entered: entered, point: point) }

@@ -3883,27 +3883,6 @@ enum NotchMotion {
     }
 }
 
-/// How the closed content sits in the hovered island: its scale about the
-/// island's top centre over the camera, and how far it moves from there.
-struct NotchHoverContentPose: Equatable {
-    var scale: CGFloat = 1
-    var x: CGFloat = 0
-    var y: CGFloat = 0
-    static let rest = NotchHoverContentPose()
-    /// A hover grows the island by a few points; content never swells past this.
-    static let maximumScale: CGFloat = 1.2
-
-    /// Content laid out for the island at rest, `restingShift` from the
-    /// camera, in the island hovered `shift` from it: as large as the island
-    /// grew on its less grown side, centred where the hovered island is.
-    static func fitting(resting: CGSize, hovered: CGSize, restingShift: CGFloat, shift: CGFloat) -> NotchHoverContentPose {
-        guard resting.width > 0, resting.height > 0 else { return .rest }
-        let scale = min(maximumScale, max(1, min(hovered.width / resting.width, hovered.height / resting.height)))
-        return NotchHoverContentPose(scale: scale, x: shift - scale * restingShift,
-                                     y: (hovered.height - scale * resting.height) / 2)
-    }
-}
-
 /// The island stepping out beside the system's island, or back around the
 /// camera, as something liquid rather than a rigid capsule: it stretches
 /// along the way it moves, faster for longer, and a neck of the same black
