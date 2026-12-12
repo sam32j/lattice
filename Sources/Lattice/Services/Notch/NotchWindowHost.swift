@@ -1946,9 +1946,11 @@ final class NotchPanel: NSPanel, NotchWaveHold {
                 return
             }
         }
-        if [.leftMouseDown, .leftMouseUp, .leftMouseDragged].contains(event.type),
+        // Only the clicks a touch generates are dropped: a mouse clicked
+        // just after a tap still reaches the page.
+        if [.leftMouseDown, .leftMouseUp, .leftMouseDragged].contains(event.type), event.subtype == .touch,
            ProcessInfo.processInfo.systemUptime < touchClicksDroppedUntil
-            || (receivesDirectTouches && event.subtype == .touch && ownsTouchClick?(event) == true) {
+            || (receivesDirectTouches && ownsTouchClick?(event) == true) {
             return
         }
         if event.type == .rightMouseDown, handleSecondaryClick?(event) == true { return }
