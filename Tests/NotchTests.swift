@@ -3370,6 +3370,23 @@ enum NotchTests {
             } else {
                 suite.expect(false, "a leaning hover expansion carries on when the pointer moves its target")
             }
+            do {
+                var tight = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                          safeAreaTop: 32, cameraWidth: 180, compactSideRoom: 64)
+                suite.expect(tight.fitsMenuRoom(CGSize(width: 180 + 128, height: 32))
+                             && !tight.fitsMenuRoom(CGSize(width: 180 + 140, height: 32)),
+                             "a hovered strip's clearance never reaches past the room the menus left")
+                tight.compactSideRoom = nil
+                suite.expect(tight.fitsMenuRoom(CGSize(width: 1000, height: 32)),
+                             "unmeasured menus set no bound")
+            }
+            var zigzag: NotchMotionTimeline? = opening
+            for step in 0..<20 {
+                zigzag = zigzag?.continued(to: CGSize(width: 616, height: field.height + (step % 2 == 0 ? 4 : -4)),
+                                           at: retarget + Double(step) / 100, turning: true)
+            }
+            suite.expect(zigzag == nil,
+                         "a pointer turning back and forth starts afresh past a few legs, so the work stays bounded")
             suite.expect(leaning.continued(to: rows, at: retarget) == nil,
                          "a centre on its way still starts again outside a hover carry")
             suite.expect(NotchMotionTimeline(from: idle, to: roomy.notice, begin: 0, steady: true)
