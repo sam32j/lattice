@@ -104,6 +104,8 @@ enum NotchHoverTests {
         func pointerLean(at point: CGPoint) -> CGFloat { 0 }
         func pointerDrop(at point: CGPoint) -> CGFloat { 0 }
         func containsClosedHover(_ point: CGPoint) -> Bool { windowHost?.containsHover(point) == true }
+        func hiddenHoverContains(_ point: CGPoint) -> Bool { geometry.contains(point, in: geometry.collapsed) }
+        func besideColumnContains(_ point: CGPoint) -> Bool { false }
         var pinned = false, heldDrag = false, keepsWorkingSurface = false
         var expanded = false, peeking = false, dragPlaceholder = false, openedByHover = false
         var notice: NotchNotice?

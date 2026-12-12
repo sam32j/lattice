@@ -3108,6 +3108,12 @@ struct NotchGeometry: Equatable {
     var pillClearance: CGFloat {
         cameraCapsule && clearsSystemPill ? NotchLayout.systemPillHoverOutset.side + 1 : 0
     }
+    /// Whether a strip `size` wide around the camera stays within the room
+    /// the menus left on each side, when they were measured.
+    func fitsMenuRoom(_ size: CGSize) -> Bool {
+        guard let room = compactSideRoom, room.isFinite else { return true }
+        return (size.width - cameraWidth) / 2 <= room + 0.5
+    }
     /// The camera and that clearance on both sides, which strips lay out around.
     var stripCameraGap: CGFloat { cameraWidth + pillClearance * 2 }
     /// Where the island's right end stays beside the system's island.

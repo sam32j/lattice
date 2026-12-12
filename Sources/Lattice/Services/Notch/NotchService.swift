@@ -1048,13 +1048,24 @@ final class NotchService: ObservableObject {
     private func compactGeometry(for activity: NotchCompactActivity?, companion: NotchCompactActivity? = nil,
                                  base: NotchGeometry? = nil) -> NotchGeometry {
         var geometry = base ?? self.geometry
-        // Hovered, the strip's wings step out of the system pill's reach.
-        if base == nil, hoverEmphasized { geometry.clearsSystemPill = true }
         if base == nil, showsCompactActivityPicker {
             let room = max(0, (geometry.screen.width - 24 - NotchActivityPickerLayout.horizontalInset * 2
                                - geometry.cameraWidth) / 2)
             geometry.compactSideRoom = min(geometry.compactSideRoom ?? 0, room)
         }
+        // Hovered, the strip's wings step out of the system pill's reach,
+        // as long as that still fits the room the menus left beside the
+        // camera: past it, the menus keep their room.
+        guard base == nil, hoverEmphasized else { return activityGeometry(activity, companion: companion, in: geometry) }
+        var clearing = geometry
+        clearing.clearsSystemPill = true
+        let cleared = activityGeometry(activity, companion: companion, in: clearing)
+        return clearing.fitsMenuRoom(cleared.compactActivitySize) ? cleared
+            : activityGeometry(activity, companion: companion, in: geometry)
+    }
+
+    private func activityGeometry(_ activity: NotchCompactActivity?, companion: NotchCompactActivity?,
+                                  in geometry: NotchGeometry) -> NotchGeometry {
         switch activity {
         case .music: return geometry.compactMusicGeometry
         case .timer: return geometry.compactTimerGeometry(
@@ -1568,6 +1579,8 @@ final class NotchService: ObservableObject {
     var restingStripGeometry: NotchGeometry {
         var resting = geometry
         resting.clearsSystemPill = hoverEmphasized
+        // As an activity's strip, it keeps within the room the menus left.
+        if hoverEmphasized, !resting.fitsMenuRoom(resting.collapsed) { resting.clearsSystemPill = false }
         return resting
     }
 
@@ -2038,6 +2051,8 @@ final class NotchService: ObservableObject {
         panel?.handleScroll = nil
         gesture = NotchGestureSupport()
         stopMenuSpaceMonitoring()
+        // The screen setup starts these again when the island comes back.
+        stopSystemIslandMonitoring()
         hoverWork?.cancel(); hoverWork = nil
         noticeWork?.cancel(); noticeWork = nil
         endDeparture()
@@ -2496,7 +2511,7 @@ final class NotchService: ObservableObject {
         let point = NSEvent.mouseLocation
         let wasInside = inside
         let showedPicker = showsCompactActivityPicker
-        inside = watchesHiddenHover ? geometry.contains(point, in: geometry.collapsed)
+        inside = watchesHiddenHover ? hiddenHoverContains(point)
             && windowHost?.isConcealedForMissionControl == false
             : containsClosedHover(point) || pointerOverChildWindow(point)
         hoverState.update(pointerInside: inside)
@@ -2571,12 +2586,21 @@ final class NotchService: ObservableObject {
                       (self.notice == nil || self.hiddenUntilHover), !self.dragPlaceholder,
                       UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                       self.windowHost?.blocksHoverReveal() == false else { return }
-                var hoverGeometry = self.geometry
-                if !self.watchesHiddenHover {
+                // The pointer is still where its entry was heard: the same
+                // places count at the deadline as they did then.
+                let point = NSEvent.mouseLocation
+                let over: Bool
+                if self.watchesHiddenHover {
+                    over = self.hiddenHoverContains(point)
+                } else if self.geometry.besideSystemIsland != nil {
+                    over = self.besideColumnContains(point)
+                } else {
+                    var hoverGeometry = self.geometry
                     hoverGeometry.surfaceShift = self.surfaceShift
                     hoverGeometry.surfaceLift = self.surfaceLift
+                    over = hoverGeometry.contains(point, in: self.surfaceSize)
                 }
-                guard hoverGeometry.contains(NSEvent.mouseLocation, in: self.watchesHiddenHover ? self.geometry.collapsed : self.surfaceSize) else { return }
+                guard over else { return }
                 // Following the closed island ends as it opens or peeks.
                 self.removeHoverExitMonitors()
                 if UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands) {
@@ -4620,6 +4644,11 @@ final class NotchService: ObservableObject {
                 next.compactSideRoom = newAvailable >= next.cameraWidth
                     ? ((newAvailable - next.cameraWidth) / 2).rounded(.down)
                     : nil
+            } else if geometry.besideAnchor != nil, next.besideAnchor != nil, !NotchSupport.coversMenus() {
+                // The menus were measured and left no room: that stands until
+                // they are measured again, which this change asks for below,
+                // rather than an empty bar's room over the app's menus.
+                next.compactSideRoom = nil
             } else {
                 next.compactSideRoom = next.besideAnchor.flatMap {
                     NotchMenuBarLayout.besideRoom(screen: next.screen, anchor: $0, cameraWidth: next.cameraWidth,
@@ -4699,6 +4728,14 @@ final class NotchService: ObservableObject {
         systemIslandMonitor.start()
     }
 
+    /// Stops reading the system's island and every pointer watch kept for it.
+    private func stopSystemIslandMonitoring() {
+        syncCapsuleHoverMonitoring(false)
+        if systemIslandMonitor.isRunning { systemIslandMonitor.stop() }
+        releaseSystemIslandHold(refresh: false)
+        laidOutSystemIsland = nil
+    }
+
     /// The system's pill around a camera capsule takes the pointer's moves
     /// over it, so the island's own tracking never hears the pointer reach
     /// the camera. Moves elsewhere are watched instead, and one that lands on
@@ -4757,13 +4794,7 @@ final class NotchService: ObservableObject {
         // left its hover, and it collapsed and grew again under the pointer.
         if geometry.besideSystemIsland != nil {
             guard !expanded, !peeking, !noticeExpanded else { return false }
-            // Where the island is drawn: beside the system's island, not over the camera.
-            var placed = geometry
-            placed.surfaceShift = surfaceShift
-            let frame = placed.frame(for: surfaceSize)
-            // The band around the camera is the system's island now: hovered,
-            // it grows on its own, and ours stays as it is.
-            return point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= geometry.screen.maxY
+            return besideColumnContains(point)
         }
         guard geometry.cameraCapsule, !geometry.floats, !expanded,
               !peeking, notice != nil || !showsCompactActivityPicker, !noticeExpanded else { return false }
@@ -4800,6 +4831,25 @@ final class NotchService: ObservableObject {
         refreshPresentation(animated: true,
                             transitionContent: crossed ? .afterMorph : .none,
                             steady: !expanded)
+    }
+
+    /// Beside the system's island, the island's own column: from its bottom
+    /// edge up to the screen's top, where a pointer moving up over it into
+    /// the gap above stays on it. The band around the camera is the system's
+    /// island now: hovered, it grows on its own, and ours stays as it is.
+    private func besideColumnContains(_ point: CGPoint) -> Bool {
+        var placed = geometry
+        placed.surfaceShift = surfaceShift
+        let frame = placed.frame(for: surfaceSize)
+        return point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= geometry.screen.maxY
+    }
+
+    /// Hidden until hover, where the island would show: beside the system's
+    /// island when it stands there, over the camera otherwise.
+    private func hiddenHoverContains(_ point: CGPoint) -> Bool {
+        var placed = geometry
+        if let shift = geometry.besideShift(width: geometry.collapsed.width) { placed.surfaceShift = shift }
+        return placed.contains(point, in: geometry.collapsed)
     }
 
     /// The system island's frame the island was last placed beside, and
