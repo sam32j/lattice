@@ -4156,8 +4156,14 @@ struct NotchMotionTimeline: Equatable {
         guard let last = legs.last, end != last.to else { return legs }
         let heading = legs.first { $0.from != $0.to }.map { $0.to - $0.from } ?? 0
         guard turning || heading == 0 || (end > last.to) == (heading > 0) else { return nil }
+        // Every leg is evaluated at every sample: a pointer turning back and
+        // forth starts one fresh motion past a few, rather than piling up work.
+        guard legs.count < Self.maximumLegs else { return nil }
         return legs + [Leg(begin: time, from: last.to, to: end)]
     }
+
+    /// The most legs one side carries before a retarget starts afresh.
+    static let maximumLegs = 8
 }
 
 /// How open the glass lip is at each height of a resize. Glass closing into a

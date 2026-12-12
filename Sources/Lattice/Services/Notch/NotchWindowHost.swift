@@ -1707,6 +1707,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         isAnimating = false
         concealedForFrameChange = false
         canvas.stopMotion()
+        // A hover follow's display link fires until it is invalidated.
+        canvas.stopHoverFollow()
+        pendingHoverFollow = nil
         quickAccessContainer?.stopFollowing()
         quickAccessContainer?.motion.setVisible(false, animated: false)
         quickAccessContainer?.setHoverRects([])
@@ -2908,7 +2911,10 @@ private final class NotchCanvas: NSView {
         stepSpring(&current.shift, &followVelocity.shift, target.shift)
         stepSpring(&current.lift, &followVelocity.lift, target.lift)
         // Enforce menu-bar bottom boundary on every rendered frame.
-        let maxHeight = max(0, followMaxBottomOffset + current.lift)
+        // The menu bar's bottom edge bounds a swing, never an accepted target
+        // taller than it, such as the calendar footer: clamped below it, the
+        // follow never reached it and never settled.
+        let maxHeight = max(0, followMaxBottomOffset + current.lift, target.size.height)
         if current.size.height > maxHeight {
             current.size.height = maxHeight
             if followVelocity.height > 0 { followVelocity.height = 0 }
@@ -3050,7 +3056,10 @@ private final class NotchCanvas: NSView {
         updateCanvasBlack()
     }
 
-    deinit { backdropDisplayLink?.invalidate() }
+    deinit {
+        backdropDisplayLink?.invalidate()
+        followDisplayLink?.invalidate()
+    }
 
     // MARK: - Pull
 
