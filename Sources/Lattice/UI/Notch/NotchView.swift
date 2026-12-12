@@ -54,8 +54,7 @@ struct NotchView: View {
             .accessibilityIdentifier("notch.surface")
     }
 
-    /// The surface at its size, with the companion's crossfade and the
-    /// hovered content's pose.
+    /// The surface at its size, with the companion's crossfade.
     private var sizedSurface: some View {
         surface
             // An activity arriving over the resting companion fades in as the
@@ -73,14 +72,6 @@ struct NotchView: View {
                 transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
             }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
-            // Hovered around a camera capsule, the content scales with the
-            // island and keeps its place in it, on the island's own spring.
-            .animation(pillStepAnimation) { content in
-                let pose = service.hoverContentPose
-                return content
-                    .scaleEffect(pose.scale, anchor: .top)
-                    .offset(x: pose.x, y: pose.y)
-            }
     }
 
     /// The sized surface taking its clicks and standing where the island does.
