@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-03",
+  "updated": "2026-12-15",
   "sources": [
     "https://platform.claude.com/docs/en/about-claude/pricing",
     "https://platform.claude.com/docs/en/models/overview",
@@ -1187,6 +1187,13 @@
         }
       },
       {
+        "id": "gpt-6-luna-healthcare",
+        "input": 0.1,
+        "output": 0.5,
+        "cacheRead": 0.01,
+        "cacheWrite": 0.125
+      },
+      {
         "id": "gpt-6-rosalind",
         "input": 10,
         "output": 50,
@@ -1244,6 +1251,13 @@
         }
       },
       {
+        "id": "gpt-6.1-terra-healthcare",
+        "input": 1.0,
+        "output": 5.0,
+        "cacheRead": 0.05,
+        "cacheWrite": 1.25
+      },
+      {
         "id": "gpt-6.2-astra-healthcare",
         "input": 8.0,
         "output": 40.0,
@@ -1256,6 +1270,20 @@
         "output": 10.0,
         "cacheRead": 0.1,
         "cacheWrite": 2.5
+      },
+      {
+        "id": "gpt-6.3-astra",
+        "input": 8.0,
+        "output": 40.0,
+        "cacheRead": 0.4,
+        "cacheWrite": 10.0
+      },
+      {
+        "id": "gpt-6.3-astra-healthcare",
+        "input": 8.0,
+        "output": 40.0,
+        "cacheRead": 0.4,
+        "cacheWrite": 10.0
       },
       {
         "id": "gpt-chat-latest",
