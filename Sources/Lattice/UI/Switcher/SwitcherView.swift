@@ -214,43 +214,44 @@ private struct SwitcherCloseButtonLabel: View {
     }
 }
 
-/// Dual-contrast selection highlight over clear dynamic glass: a soft dark
-/// backing paired with a luminous highlight and specular hairline so the
-/// active tile reads cleanly whether a bright white or pitch black window
-/// sits behind the glass.
+/// Dual-contrast selection highlight for icon-row tiles over clear dynamic
+/// glass: a soft dark backing paired with a luminous highlight and specular
+/// hairline so the active icon reads cleanly over both bright and dark windows.
 private struct SwitcherSelectionBackdrop: View {
-    enum Kind {
-        /// App icons: stronger lift so a compact tile pops cleanly on the clear bar.
-        case app
-        /// Window thumbnails: subtler lift since the preview card carries contrast.
-        case window
-    }
-
     let isSelected: Bool
     let cornerRadius: CGFloat
-    var kind: Kind = .app
-
-    private var backingOpacity: Double {
-        kind == .app ? 0.30 : 0.28
-    }
-
-    private var highlightOpacity: Double {
-        kind == .app ? 0.18 : 0.14
-    }
-
-    private var strokeOpacity: Double {
-        kind == .app ? 0.24 : 0.26
-    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
-            shape.fill(isSelected ? Color.black.opacity(backingOpacity) : Color.clear)
-            shape.fill(isSelected ? Color.white.opacity(highlightOpacity) : Color.clear)
+            shape.fill(isSelected ? Color.black.opacity(0.30) : Color.clear)
+            shape.fill(isSelected ? Color.white.opacity(0.18) : Color.clear)
         }
         .overlay(
-            shape.strokeBorder(isSelected ? Color.white.opacity(strokeOpacity) : Color.clear, lineWidth: 0.75)
+            shape.strokeBorder(isSelected ? Color.white.opacity(0.24) : Color.clear, lineWidth: 0.75)
         )
+    }
+}
+
+/// Crisp selection rim drawn directly on a window card's single surface so
+/// selected previews don't stack a second nested backdrop around the card.
+private struct SwitcherCardSelectionRim: View {
+    let isSelected: Bool
+    let minimalPreviews: Bool
+    var cornerRadius: CGFloat = 12
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if isSelected {
+            shape
+                .strokeBorder(Color.white.opacity(0.82), lineWidth: 1.5)
+                .shadow(color: Color.black.opacity(0.40), radius: 2)
+                .allowsHitTesting(false)
+        } else if !minimalPreviews {
+            shape
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -1153,14 +1154,8 @@ private struct SwitcherWindowPreviewTile: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
-                    .overlay {
-                        if !minimalPreviews {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                        }
-                    }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
@@ -1214,19 +1209,24 @@ private struct SwitcherWindowPreviewTile: View {
                     Spacer()
                 }
             }
+            .overlay {
+                SwitcherCardSelectionRim(isSelected: isSelected, minimalPreviews: minimalPreviews)
+            }
             .frame(width: SwitcherIconRowLayout.previewCardWidth - 8,
                    height: SwitcherIconRowLayout.previewCardHeight - 8)
         }
         .padding(4)
         .frame(width: SwitcherIconRowLayout.previewCardWidth,
                height: SwitcherIconRowLayout.previewCardHeight)
-        .background(SwitcherSelectionBackdrop(isSelected: isSelected, cornerRadius: 14, kind: .window))
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {
             guard !suppressNextCommit else { return }
             onCommit()
         }
         .onHover { isHovering = $0 }
+        .scaleEffect(isSelected ? 1.0 : 0.97)
+        .animation(instantSelection ? nil : .spring(response: 0.25, dampingFraction: 0.8),
+                   value: isSelected)
         .animation(instantSelection ? nil : .easeOut(duration: 0.12), value: showsCloseButton)
         .accessibilityLabel(window.spokenLabel(noOpenWindow: l10n.s.switcherNoOpenWindow,
                                                hiddenApp: l10n.s.panelHiddenItem,
@@ -1309,14 +1309,8 @@ private struct WindowCard: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
-                    .overlay {
-                        if !minimalPreviews {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                        }
-                    }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
@@ -1367,13 +1361,15 @@ private struct WindowCard: View {
                     Spacer()
                 }
             }
+            .overlay {
+                SwitcherCardSelectionRim(isSelected: isSelected, minimalPreviews: minimalPreviews)
+            }
             .frame(width: SwitcherGridCard.thumbnailWidth,
                    height: SwitcherGridCard.thumbnailHeight)
         }
         .padding(SwitcherGridCard.padding)
         .frame(width: SwitcherGridCard.width, height: SwitcherGridCard.height)
-        .background(SwitcherSelectionBackdrop(isSelected: isSelected, cornerRadius: 14, kind: .window))
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {
             guard !suppressNextCommit else { return }
             onCommit()
