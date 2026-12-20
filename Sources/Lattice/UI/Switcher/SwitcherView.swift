@@ -10,63 +10,73 @@ private enum SwitcherIconStyle {
     static let stroke = Color.primary.opacity(0.12)
     static let text = Color.primary
     static let secondaryText = Color.secondary
-    static let thumbnailBackground = Color.primary.opacity(0.055)
+    static let thumbnailBackground = Color.black.opacity(0.30)
 }
 
 /// The switcher's backdrop: clear dynamic Liquid Glass matching the Dynamic
-/// Island and Hub HUD (`glassEffect(.clear)` with active material appearance
-/// and a gentle vertical tint gradient so icons, thumbnails and search text
-/// stay legible over bright or dark desktops while keeping the refractive rim).
+/// Island (`NotchSurfaceBackground`), locked to dark appearance so the native
+/// specular rim and optical edge refraction stay luminous while a light
+/// top-to-bottom dark shade clears toward the lower edge. Readability on top
+/// of that clear glass comes from dark-appearance foregrounds, dark card wells,
+/// and tinted Liquid Glass controls (like `NotchControlSurface`), rather than
+/// burying the glass under opaque paint.
 /// Before macOS 26, or with Reduce Transparency on, it falls back to the
 /// shared HUD material.
 struct SwitcherGlassBackdrop: View {
     let cornerRadius: CGFloat
     var contrast: HUDBackdrop.Contrast = .standard
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Group {
 #if compiler(>=6.2)
-        if #available(macOS 26.0, *),
-           HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            let gradient = LinearGradient(stops: shadeStops, startPoint: .top, endPoint: .bottom)
-            Color.clear
-                .glassEffect(.clear, in: shape)
-                .environment(\.appearsActive, true)
-                .materialActiveAppearance(.active)
-                .overlay {
-                    gradient
-                        .clipShape(shape)
-                        .allowsHitTesting(false)
-                }
-        } else {
-            HUDBackdrop(cornerRadius: cornerRadius, contrast: contrast)
-        }
+            if #available(macOS 26.0, *),
+               HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
+                let gradient = LinearGradient(stops: shadeStops, startPoint: .top, endPoint: .bottom)
+                Color.clear
+                    .glassEffect(.clear, in: shape)
+                    .environment(\.appearsActive, true)
+                    .materialActiveAppearance(.active)
+                    .overlay {
+                        gradient
+                            .clipShape(shape)
+                            .allowsHitTesting(false)
+                    }
+            } else {
+                fallback(shape: shape)
+            }
 #else
-        HUDBackdrop(cornerRadius: cornerRadius, contrast: contrast)
+            fallback(shape: shape)
 #endif
+        }
+        .environment(\.colorScheme, .dark)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
+    @ViewBuilder
+    private func fallback(shape: RoundedRectangle) -> some View {
+        HUDBackdrop(cornerRadius: cornerRadius, contrast: contrast)
+            .overlay(
+                shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
+    }
+
+    /// Dynamic-Island-calibrated dark glass fade: grounds the upper search
+    /// region lightly, then clears down to 8–12% opacity so behind-window
+    /// light, lensing, and the Liquid Glass rim shine through unobstructed.
     private var shadeStops: [Gradient.Stop] {
         let increased = colorSchemeContrast == .increased
         let high = contrast == .high
-        let dark = colorScheme == .dark
-        let base: Color = dark ? .black : .white
-        let top: Double
-        let bottom: Double
-        if dark {
-            top = increased ? 0.88 : (high ? 0.72 : 0.60)
-            bottom = increased ? 0.72 : (high ? 0.52 : 0.40)
-        } else {
-            top = increased ? 0.84 : (high ? 0.66 : 0.54)
-            bottom = increased ? 0.68 : (high ? 0.46 : 0.34)
-        }
-        return (0...16).map { index in
-            let t = Double(index) / 16
-            return Gradient.Stop(color: base.opacity(top - (top - bottom) * pow(t, 2.0)), location: t)
+        let top: Double = increased ? (high ? 0.72 : 0.64) : (high ? 0.34 : 0.24)
+        let bottom: Double = increased ? (high ? 0.52 : 0.44) : (high ? 0.12 : 0.08)
+        return (0...24).map { index in
+            let t = Double(index) / 24
+            return Gradient.Stop(color: Color.black.opacity(top - (top - bottom) * pow(t, 1.8)), location: t)
         }
     }
 }
@@ -204,15 +214,15 @@ private struct SwitcherCloseButtonLabel: View {
     }
 }
 
-/// The one selection look every switcher tile shares, taken from the system
-/// switcher: a soft gray rounded backdrop, no accent-colored outline.
+/// Dual-contrast selection highlight over clear dynamic glass: a soft dark
+/// backing paired with a luminous highlight and specular hairline so the
+/// active tile reads cleanly whether a bright white or pitch black window
+/// sits behind the glass.
 private struct SwitcherSelectionBackdrop: View {
     enum Kind {
-        /// App icons: a darker gray on light glass and a paler one on dark
-        /// glass, so a small tile stands out from the dimmed backdrop.
+        /// App icons: stronger lift so a compact tile pops cleanly on the clear bar.
         case app
-        /// Window thumbnails: the subtler gray, since the card is large and
-        /// its picture already carries contrast.
+        /// Window thumbnails: subtler lift since the preview card carries contrast.
         case window
     }
 
@@ -220,33 +230,34 @@ private struct SwitcherSelectionBackdrop: View {
     let cornerRadius: CGFloat
     var kind: Kind = .app
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var fill: Color {
-        switch kind {
-        case .app: return colorScheme == .dark ? Color.white.opacity(0.24) : Color.black.opacity(0.2)
-        case .window: return Color.primary.opacity(0.14)
-        }
+    private var backingOpacity: Double {
+        kind == .app ? 0.30 : 0.28
     }
 
-    private var stroke: Color {
-        Color.primary.opacity(kind == .app ? 0.08 : 0.10)
+    private var highlightOpacity: Double {
+        kind == .app ? 0.18 : 0.14
+    }
+
+    private var strokeOpacity: Double {
+        kind == .app ? 0.24 : 0.26
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(isSelected ? fill : Color.clear)
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(isSelected ? stroke : Color.clear, lineWidth: 0.5)
-            )
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            shape.fill(isSelected ? Color.black.opacity(backingOpacity) : Color.clear)
+            shape.fill(isSelected ? Color.white.opacity(highlightOpacity) : Color.clear)
+        }
+        .overlay(
+            shape.strokeBorder(isSelected ? Color.white.opacity(strokeOpacity) : Color.clear, lineWidth: 0.75)
+        )
     }
 }
 
-/// A panel of the icon row. Those panels float on the desktop on their own
-/// instead of sitting inside one backdrop like the window grid, so each one
-/// draws its own: Liquid Glass when the app's setting asks for it, the solid
-/// surface otherwise.
+/// Floating control surface (such as the search pill): uses Dynamic Island's
+/// dark-tinted Liquid Glass (`NotchControlSurface` style) so text stays crisp
+/// over bright backgrounds while adding tactile glass depth over the clear
+/// outer switcher shell.
 private struct SwitcherIconRowSurface: View {
     let cornerRadius: CGFloat
     let fill: Color
@@ -254,19 +265,39 @@ private struct SwitcherIconRowSurface: View {
     var contrast: HUDBackdrop.Contrast = .standard
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
-        if HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-            // The backdrop draws its own edge.
-            SwitcherGlassBackdrop(cornerRadius: cornerRadius, contrast: contrast)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+#if compiler(>=6.2)
+        if #available(macOS 26.0, *),
+           HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
+            let tintOpacity = colorSchemeContrast == .increased ? 0.56 : (contrast == .high ? 0.36 : 0.28)
+            Color.clear
+                .glassEffect(.regular.tint(Color.black.opacity(tintOpacity)), in: shape)
+                .environment(\.appearsActive, true)
+                .materialActiveAppearance(.active)
+                .environment(\.colorScheme, .dark)
+                .overlay {
+                    if colorSchemeContrast == .increased {
+                        shape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
+                            .allowsHitTesting(false)
+                    }
+                }
         } else {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(fill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(stroke, lineWidth: 1)
-                )
+            fallback(shape: shape)
         }
+#else
+        fallback(shape: shape)
+#endif
+    }
+
+    private func fallback(shape: RoundedRectangle) -> some View {
+        shape
+            .fill(fill)
+            .overlay(
+                shape.strokeBorder(stroke, lineWidth: 1)
+            )
     }
 }
 
@@ -333,6 +364,9 @@ struct SwitcherView: View {
                 standardPanel
             }
         }
+        // Always dark like the Dynamic Island and Hub so clear Liquid Glass
+        // keeps its dark-mode specular rim and crisp white foregrounds.
+        .environment(\.colorScheme, .dark)
         .onAppear {
             lastSearchQuery = switcher.searchQuery
         }
@@ -366,16 +400,13 @@ struct SwitcherView: View {
                height: switcher.grid.panelSize.height + switcher.searchTopInset,
                alignment: .top)
         // Clip the cards, not the glass: clipping the glass renders it
-        // offscreen and frosts it. The glass rounds its own corners.
+        // offscreen and frosts it. The glass rounds its own corners and draws
+        // its own specular edge without an opaque border painted over it.
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .background(SwitcherGlassBackdrop(cornerRadius: 24, contrast: .high))
         .overlay(alignment: .top) {
             searchChip
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(minimalPreviews ? Color.clear : SwitcherIconStyle.stroke, lineWidth: 1)
-        )
     }
 
     @ViewBuilder
@@ -384,6 +415,7 @@ struct SwitcherView: View {
             Text(l10n.s.switcherNoWindows)
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
+                .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 8) {
@@ -400,6 +432,7 @@ struct SwitcherView: View {
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
+            .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -735,6 +768,7 @@ struct SwitcherView: View {
                 .truncationMode(.middle)
         }
         .foregroundStyle(.secondary)
+        .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -1018,7 +1052,7 @@ private struct SwitcherSystemTile: View {
             Text(isSelected ? window.appName : " ")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SwitcherIconStyle.text)
-                .shadow(color: Color.black.opacity(0.25), radius: 1.5, y: 0.5)
+                .shadow(color: Color.black.opacity(0.60), radius: 3, y: 1)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: box, height: SwitcherIconRowLayout.rowBand)
@@ -1077,6 +1111,7 @@ private struct SwitcherIconTile: View {
             Text(window.displayTitle)
                 .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? SwitcherIconStyle.text : SwitcherIconStyle.secondaryText)
+                .shadow(color: Color.black.opacity(0.55), radius: 2.5, y: 1)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: SwitcherIconRowLayout.windowLabelWidth,
@@ -1120,6 +1155,12 @@ private struct SwitcherWindowPreviewTile: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
+                    .overlay {
+                        if !minimalPreviews {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                        }
+                    }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
@@ -1269,7 +1310,13 @@ private struct WindowCard: View {
         VStack(spacing: 0) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(minimalPreviews ? Color.clear : Color.white.opacity(0.06))
+                    .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
+                    .overlay {
+                        if !minimalPreviews {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                        }
+                    }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
