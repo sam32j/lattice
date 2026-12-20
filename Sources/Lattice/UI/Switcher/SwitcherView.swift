@@ -81,15 +81,16 @@ struct SwitcherGlassBackdrop: View {
     /// that lands on the floor only across the lower sixth, where the clear
     /// lens shows through. The floor keeps that band tinted rather than bare.
     static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
-        let floor = contrast == .increased ? 0.72 : 0.26
-        let fadeStart = 0.30
-        let fadeEnd = 5.0 / 6.0
+        // A black overlay reads far lighter than its alpha over a bright
+        // desktop, so the shade stays deep until late and only opens across
+        // the lower sixth: ~95% at 70%, ~80% at 5/6, the floor at the lip.
+        let floor = contrast == .increased ? 0.78 : 0.42
+        let fadeStart = 0.45
         return (0...96).map { index in
             let t = Double(index) / 96
-            let u = min(1, max(0, (t - fadeStart) / (fadeEnd - fadeStart)))
-            let eased = u * u * u * (u * (u * 6 - 15) + 10)
+            let u = min(1, max(0, (t - fadeStart) / (1 - fadeStart)))
             return Gradient.Stop(
-                color: .black.opacity(1 - (1 - floor) * eased),
+                color: .black.opacity(1 - (1 - floor) * pow(u, 3)),
                 location: t)
         }
     }
