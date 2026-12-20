@@ -39,7 +39,7 @@ struct NotchMusicStrip: View {
     /// A new song stays off the strip until its notice has shown it, and a
     /// held song through a reading from its player without a name.
     private var shown: NotchCompactMusicSnapshot? {
-        if trackNotice != nil { return snapshot }
+        if let trackNotice { return snapshot ?? service.noticedMusic(for: trackNotice) }
         return snapshot ?? service.heldMusic ?? (interactive ? service.musicStripStandIn(for: music.playback) : nil)
     }
     private var playback: NotchPlayback? { shown?.playback ?? music.playback }
@@ -103,8 +103,9 @@ struct NotchMusicStrip: View {
                 if wing > 0 {
                     // Circular corners, like the strip's, so the two stay parallel.
                     Button { service.open(.music) } label: {
-                        NotchMusicCover(artwork: artwork, side: artworkSide, radius: artworkRadius,
-                                        source: playback?.track)
+                        NotchSongCoverFlip(song: title + "\u{1F}" + (artist ?? ""),
+                                           artwork: artwork, side: artworkSide, radius: artworkRadius,
+                                           source: playback?.track)
                     }
                     .buttonStyle(.plain)
                 }
@@ -113,7 +114,6 @@ struct NotchMusicStrip: View {
             .padding(.trailing, named == nil ? innerInset : wing - artworkInset - artworkSide)
             .frame(width: named ?? wing, height: geometry.compactActivityContentHeight,
                    alignment: named == nil ? .leading : .trailing)
-            .clipped()
             .contentShape(Rectangle())
             .onHover { if live { service.hoverMusicStrip(.cover, entered: $0) } }
             Group {
@@ -159,11 +159,11 @@ struct NotchMusicStrip: View {
                                        bars: NotchLayout.compactMusicBarCount,
                                        barWidth: NotchLayout.compactMusicBarWidth,
                                        height: geometry.compactMusicBarHeight,
-                                       tint: tint?.color ?? .white,
+                                       tint: tint?.color ?? palette.first ?? .white,
                                        palette: palette)
                     .opacity(showsControl ? 0 : 1)
                 if showsControl {
-                    NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,
+                    NotchMusicStripButton(playing: playing, tint: tint?.color ?? palette.first ?? .white,
                                           height: geometry.compactMusicBarHeight)
                         .transition(.opacity)
                 }
@@ -175,20 +175,22 @@ struct NotchMusicStrip: View {
     /// The song as the pointer asked for it: the title over the artist,
     /// ending at the cover.
     private var namedLabel: some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            Text(title)
-                .font(Font(Layout.titleFont as CTFont))
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if showsArtist, let artist {
-                Text(artist)
-                    .font(Font(Layout.artistFont as CTFont))
-                    .foregroundStyle(.white.opacity(0.62))
+        NotchSongTitleFade(song: title + "\u{1F}" + (artist ?? ""),
+                           title: title, artist: showsArtist ? artist : nil, alignment: .trailing) { labelTitle, labelArtist in
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(labelTitle)
+                    .font(Font(Layout.titleFont as CTFont))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                if let labelArtist {
+                    Text(labelArtist)
+                        .font(Font(Layout.artistFont as CTFont))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityHidden(true)
     }
 
@@ -237,8 +239,241 @@ struct NotchMusicStripButton: View {
     }
 }
 
-/// The playing track's cover beside the camera, with a hairline edge that
-/// keeps a dark one apart from the island.
+/// A song changing turns its cover over like a 3D disc on its vertical axis:
+/// the old cover rotates away and the new one turns in from behind it, flipping
+/// in opposite directions for next vs previous track. Uses a monotonically
+/// increasing animation step so SwiftUI never coalesces a `1 -> 0 -> 1` reset.
+struct NotchSongCoverFlip: View {
+    let song: String
+    let artwork: NSImage?
+    let side: CGFloat
+    let radius: CGFloat
+    var source: RadialNowPlayingSnapshot? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var lastSong: String?
+    @State private var lastArtwork: NSImage?
+    @State private var lastSource: RadialNowPlayingSnapshot?
+    @State private var outgoingArtwork: NSImage?
+    @State private var outgoingSource: RadialNowPlayingSnapshot?
+    @State private var baseStep = 0
+    @State private var step: Double = 1
+    @State private var flipSign: Double = 1
+    @State private var flipGeneration = 0
+
+    static let duration: Double = 0.45
+
+    var body: some View {
+        let pending = !reduceMotion && lastSong != nil && lastSong != song
+        let activeBase = pending ? Int(step.rounded()) : baseStep
+        let frontArt = pending ? lastArtwork : outgoingArtwork
+        let frontSource = pending ? lastSource : outgoingSource
+        NotchDiscFlipView(position: step, baseIndex: activeBase, sign: flipSign) {
+            NotchMusicCover(artwork: frontArt, side: side, radius: radius, source: frontSource)
+        } back: {
+            NotchMusicCover(artwork: artwork, side: side, radius: radius, source: source)
+        }
+        .frame(width: side, height: side)
+        .onAppear {
+            if lastSong == nil {
+                lastSong = song
+                lastArtwork = artwork
+                lastSource = source
+                outgoingArtwork = artwork
+                outgoingSource = source
+                baseStep = 0
+                step = 1
+            }
+        }
+        .onChange(of: artwork) { _, next in
+            if lastSong == song { lastArtwork = next }
+        }
+        .onChange(of: song) { _, next in
+            guard let previousSong = lastSong, previousSong != next else {
+                lastSong = next
+                lastArtwork = artwork
+                lastSource = source
+                return
+            }
+            if reduceMotion {
+                lastSong = next
+                lastArtwork = artwork
+                lastSource = source
+                outgoingArtwork = artwork
+                outgoingSource = source
+                baseStep = Int(step.rounded())
+                step = Double(baseStep + 1)
+                return
+            }
+            outgoingArtwork = lastArtwork
+            outgoingSource = lastSource
+            lastSong = next
+            lastArtwork = artwork
+            lastSource = source
+            flipSign = NotchMusicSwipeState.shared.turningBack ? -1 : 1
+            let start = Int(step.rounded())
+            baseStep = start
+            flipGeneration += 1
+            let generation = flipGeneration
+            // Animate `step` strictly upward (`start -> start + 1`) on the next
+            // turn of the run loop so we are outside any disabled CATransaction
+            // and SwiftUI can never coalesce the transition away.
+            DispatchQueue.main.async {
+                guard flipGeneration == generation else { return }
+                withAnimation(.easeInOut(duration: Self.duration)) {
+                    step = Double(start + 1)
+                }
+            }
+        }
+    }
+}
+
+/// Two-sided 3D disc flip with continuous angular velocity across 90 degrees.
+private struct NotchDiscFlipView<Front: View, Back: View>: View, Animatable {
+    var position: Double
+    let baseIndex: Int
+    let sign: Double
+    @ViewBuilder let front: () -> Front
+    @ViewBuilder let back: () -> Back
+
+    var animatableData: Double {
+        get { position }
+        set { position = newValue }
+    }
+
+    var body: some View {
+        let clamped = min(1, max(0, position - Double(baseIndex)))
+        let showingFront = clamped < 0.5
+        let angle = showingFront ? -180 * sign * clamped : 180 * sign * (1 - clamped)
+        ZStack {
+            front().opacity(showingFront ? 1 : 0)
+            back().opacity(showingFront ? 0 : 1)
+        }
+        .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+    }
+}
+
+/// Crossfades song metadata in place (old fades out while new fades in)
+/// without changing layout bounds or re-truncating the outgoing text to the
+/// incoming song's narrower width.
+struct NotchSongTitleFade<Content: View>: View {
+    let song: String
+    let title: String
+    let artist: String?
+    var alignment: Alignment = .trailing
+    @ViewBuilder let label: (String, String?) -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var lastSong: String?
+    @State private var lastTitle: String = ""
+    @State private var lastArtist: String?
+    @State private var lastWidth: CGFloat = 0
+    @State private var outgoingTitle: String = ""
+    @State private var outgoingArtist: String?
+    @State private var outgoingWidth: CGFloat = 0
+    @State private var baseStep = 0
+    @State private var step: Double = 1
+    @State private var generation = 0
+
+    static var duration: Double { 0.28 }
+
+    var body: some View {
+        let pending = !reduceMotion && lastSong != nil && lastSong != song
+        let activeBase = pending ? Int(step.rounded()) : baseStep
+        let outTitle = pending ? lastTitle : outgoingTitle
+        let outArtist = pending ? lastArtist : outgoingArtist
+        let outWidth = pending ? lastWidth : outgoingWidth
+        NotchCrossfadeView(position: step, baseIndex: activeBase, alignment: alignment, outgoingWidth: outWidth) {
+            label(outTitle, outArtist)
+        } incoming: {
+            label(title, artist)
+        }
+        .frame(maxWidth: .infinity, alignment: alignment)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if lastSong == song, width > 0 { lastWidth = width }
+        }
+        .onAppear {
+            if lastSong == nil {
+                lastSong = song
+                lastTitle = title
+                lastArtist = artist
+                outgoingTitle = title
+                outgoingArtist = artist
+                baseStep = 0
+                step = 1
+            }
+        }
+        .onChange(of: song) { _, next in
+            guard let previousSong = lastSong, previousSong != next else {
+                lastSong = next
+                lastTitle = title
+                lastArtist = artist
+                return
+            }
+            if reduceMotion {
+                lastSong = next
+                lastTitle = title
+                lastArtist = artist
+                outgoingTitle = title
+                outgoingArtist = artist
+                outgoingWidth = lastWidth
+                baseStep = Int(step.rounded())
+                step = Double(baseStep + 1)
+                return
+            }
+            outgoingTitle = lastTitle
+            outgoingArtist = lastArtist
+            outgoingWidth = lastWidth
+            lastSong = next
+            lastTitle = title
+            lastArtist = artist
+            let start = Int(step.rounded())
+            baseStep = start
+            generation += 1
+            let token = generation
+            DispatchQueue.main.async {
+                guard generation == token else { return }
+                withAnimation(.easeInOut(duration: Self.duration)) {
+                    step = Double(start + 1)
+                }
+            }
+        }
+    }
+}
+
+/// True crossfade: incoming view owns the layout frame while outgoing fades out
+/// at its own previous width in a trailing-aligned overlay so it is clipped
+/// smoothly by the pill's animated silhouette rather than re-truncated on frame 1.
+private struct NotchCrossfadeView<Outgoing: View, Incoming: View>: View, Animatable {
+    var position: Double
+    let baseIndex: Int
+    let alignment: Alignment
+    let outgoingWidth: CGFloat
+    @ViewBuilder let outgoing: () -> Outgoing
+    @ViewBuilder let incoming: () -> Incoming
+
+    var animatableData: Double {
+        get { position }
+        set { position = newValue }
+    }
+
+    var body: some View {
+        let clamped = min(1, max(0, position - Double(baseIndex)))
+        incoming()
+            .frame(maxWidth: .infinity, alignment: alignment)
+            .opacity(clamped)
+            .overlay(alignment: alignment) {
+                if clamped < 1 {
+                    outgoing()
+                        .frame(width: outgoingWidth > 0 ? outgoingWidth : nil, alignment: alignment)
+                        .fixedSize(horizontal: outgoingWidth <= 0, vertical: false)
+                        .opacity(1 - clamped)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 struct NotchMusicCover: View {
     let artwork: NSImage?
     let side: CGFloat

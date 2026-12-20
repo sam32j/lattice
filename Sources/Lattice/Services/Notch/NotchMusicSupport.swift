@@ -10,6 +10,15 @@ struct NotchArtworkTint: Equatable {
     let red: Double
     let green: Double
     let blue: Double
+    /// A grey from the cover rather than one of its hues. The window glow
+    /// leaves these out; the bars show them as they are.
+    var neutral = false
+
+    /// A cover's grey, lifted just enough to stay readable on black.
+    static func grey(_ luminance: Double) -> NotchArtworkTint {
+        let level = min(1, max(0.42, luminance.isFinite ? luminance : 0.42))
+        return NotchArtworkTint(red: level, green: level, blue: level, neutral: true)
+    }
 
     static func from(red: Double, green: Double, blue: Double) -> NotchArtworkTint? {
         let channels = [red, green, blue]
@@ -166,6 +175,8 @@ struct NotchArtworkCache<Artwork> {
 /// nothing, and a song counts once it plays: some players report the next one
 /// paused for a moment before it starts.
 struct NotchTrackChange {
+    enum Direction: Equatable { case next, previous }
+
     private struct Song {
         let title: String
         let artist: String?
@@ -177,16 +188,46 @@ struct NotchTrackChange {
     }
 
     private var songs: [String: Song] = [:]
+    private var history: [String: [Song]] = [:]
 
     /// Whether `playback` is a player moving on to another song. `first` marks
     /// the first reading since the reader started or changed source, which
     /// only sets where each player is.
     mutating func isNewSong(_ playback: NotchPlayback?, first: Bool) -> Bool {
-        guard let playback, let player = Self.player(of: playback), let song = Self.song(of: playback) else { return false }
-        guard !first else { songs[player] = song; return false }
-        guard playback.isPlaying else { return false }
-        guard let previous = songs.updateValue(song, forKey: player) else { return false }
-        return !previous.matches(song)
+        detectChange(playback, first: first) != nil
+    }
+
+    /// Detects a song change and returns whether it moved forward or back to
+    /// the player's previous song. An explicit direction (swipe, button or
+    /// media key) wins over history inference.
+    mutating func detectChange(_ playback: NotchPlayback?, first: Bool,
+                               explicitDirection: Direction? = nil) -> Direction? {
+        guard let playback, let player = Self.player(of: playback), let song = Self.song(of: playback) else { return nil }
+        guard !first else { songs[player] = song; return nil }
+        guard playback.isPlaying else { return nil }
+        guard let previous = songs.updateValue(song, forKey: player) else { return nil }
+        guard !previous.matches(song) else { return nil }
+        if let explicitDirection {
+            if explicitDirection == .previous {
+                if history[player]?.last?.matches(song) == true { _ = history[player]?.popLast() }
+            } else {
+                appendHistory(previous, for: player)
+            }
+            return explicitDirection
+        }
+        if history[player]?.last?.matches(song) == true {
+            _ = history[player]?.popLast()
+            return .previous
+        }
+        appendHistory(previous, for: player)
+        return .next
+    }
+
+    private mutating func appendHistory(_ song: Song, for player: String) {
+        var list = history[player] ?? []
+        list.append(song)
+        if list.count > 20 { list.removeFirst(list.count - 20) }
+        history[player] = list
     }
 
     /// Whether `next`, read after `current`, can be a player between songs:
@@ -207,7 +248,10 @@ struct NotchTrackChange {
         return !song.matches(played)
     }
 
-    mutating func reset() { songs = [:] }
+    mutating func reset() {
+        songs = [:]
+        history = [:]
+    }
 
     private static func player(of playback: NotchPlayback) -> String? {
         playback.track.appBundleIdentifier ?? playback.track.appPID.map(String.init)

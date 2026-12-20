@@ -368,6 +368,24 @@ enum NotchMusicHardeningTests {
         tracker.reset()
         suite.expect(!tracker.isNewSong(reading("Five"), first: false),
                      "after the reader stops, a player's first song is not a change")
+
+        var directional = NotchTrackChange()
+        suite.expect(directional.detectChange(reading("A"), first: true) == nil,
+                     "initial track sets baseline without direction")
+        suite.expect(directional.detectChange(reading("B"), first: false) == .next,
+                     "advancing to a new song reports forward direction")
+        suite.expect(directional.detectChange(reading("C"), first: false) == .next,
+                     "advancing again keeps forward direction")
+        suite.expect(directional.detectChange(reading("B"), first: false) == .previous,
+                     "returning to the previous song infers backward direction")
+        suite.expect(directional.detectChange(reading("A"), first: false) == .previous,
+                     "continuing back through history keeps inferring backward direction")
+        suite.expect(directional.detectChange(reading("B"), first: false) == .next,
+                     "advancing again after stepping back reports forward direction")
+        suite.expect(directional.detectChange(reading("A"), first: false, explicitDirection: .next) == .next,
+                     "an explicit next command overrides history on a short repeat loop")
+        suite.expect(directional.detectChange(reading("Z"), first: false, explicitDirection: .previous) == .previous,
+                     "an explicit previous command reports backward even for an unseen song")
         let playing = reading("Song")
         suite.expect(NotchTrackChange.isBetweenSongs(nil, after: playing)
                      && NotchTrackChange.isBetweenSongs(reading("Other", player: "com.example.other", playing: false), after: playing)

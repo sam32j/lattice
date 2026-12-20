@@ -808,13 +808,11 @@ struct NotchMusicTimeline: View {
                                 ZStack(alignment: .leading) {
                                     Text(timestamp(playback.duration)).hidden()
                                     Text(elapsedText)
-                                        .contentTransition(.numericText())
                                 }
                                 bar(position)
                                 ZStack(alignment: .trailing) {
                                     Text("−" + timestamp(playback.duration)).hidden()
                                     Text(remainingText)
-                                        .contentTransition(.numericText())
                                 }
                             }
                         } else {
@@ -822,16 +820,12 @@ struct NotchMusicTimeline: View {
                                 bar(position)
                                 HStack {
                                     Text(elapsedText)
-                                        .contentTransition(.numericText())
                                     Spacer()
                                     Text(remainingText)
-                                        .contentTransition(.numericText())
                                 }
                             }
                         }
                     }
-                    .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.25), value: elapsedText)
-                    .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.25), value: remainingText)
                     .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
