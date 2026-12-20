@@ -13,15 +13,13 @@ private enum SwitcherIconStyle {
     static let thumbnailBackground = Color.black.opacity(0.30)
 }
 
-/// The switcher's backdrop: clear dynamic Liquid Glass matching the Dynamic
-/// Island (`NotchSurfaceBackground`), locked to dark appearance so the native
-/// specular rim and optical edge refraction stay luminous while a light
-/// top-to-bottom dark shade clears toward the lower edge. Readability on top
-/// of that clear glass comes from dark-appearance foregrounds, dark card wells,
-/// and tinted Liquid Glass controls (like `NotchControlSurface`), rather than
-/// burying the glass under opaque paint.
-/// Before macOS 26, or with Reduce Transparency on, it falls back to the
-/// shared HUD material.
+/// The switcher's backdrop: Dynamic Glass matching the Dynamic Island
+/// (`NotchSurfaceBackground`) and floating Hub (`HubDynamicGlassBackdrop`).
+/// Clear Liquid Glass sits beneath a smooth dark shade that holds opaque black
+/// across the upper part and clears progressively to 8% opacity at the bottom
+/// so behind-window light and Liquid Glass refraction shine through below.
+/// Always rendered in dark appearance so foregrounds stay legible over the
+/// dark upper glass and clear lower glass alike.
 struct SwitcherGlassBackdrop: View {
     let cornerRadius: CGFloat
     var contrast: HUDBackdrop.Contrast = .standard
@@ -31,11 +29,12 @@ struct SwitcherGlassBackdrop: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let gradient = LinearGradient(stops: Self.shade(contrast: colorSchemeContrast),
+                                      startPoint: .top, endPoint: .bottom)
         Group {
 #if compiler(>=6.2)
             if #available(macOS 26.0, *),
                HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-                let gradient = LinearGradient(stops: shadeStops, startPoint: .top, endPoint: .bottom)
                 Color.clear
                     .glassEffect(.clear, in: shape)
                     .environment(\.appearsActive, true)
@@ -46,10 +45,10 @@ struct SwitcherGlassBackdrop: View {
                             .allowsHitTesting(false)
                     }
             } else {
-                fallback(shape: shape)
+                fallback(shape: shape, gradient: gradient)
             }
 #else
-            fallback(shape: shape)
+            fallback(shape: shape, gradient: gradient)
 #endif
         }
         .environment(\.colorScheme, .dark)
@@ -58,25 +57,31 @@ struct SwitcherGlassBackdrop: View {
     }
 
     @ViewBuilder
-    private func fallback(shape: RoundedRectangle) -> some View {
-        HUDBackdrop(cornerRadius: cornerRadius, contrast: contrast)
-            .overlay(
-                shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-                    .allowsHitTesting(false)
-            )
+    private func fallback(shape: RoundedRectangle, gradient: LinearGradient) -> some View {
+        if reduceTransparency {
+            shape.fill(Color(white: 0.1))
+        } else {
+            HUDBackdrop(cornerRadius: cornerRadius, contrast: .standard)
+                .overlay {
+                    gradient
+                        .clipShape(shape)
+                        .allowsHitTesting(false)
+                }
+        }
     }
 
-    /// Dynamic-Island-calibrated dark glass fade: grounds the upper search
-    /// region lightly, then clears down to 8–12% opacity so behind-window
-    /// light, lensing, and the Liquid Glass rim shine through unobstructed.
-    private var shadeStops: [Gradient.Stop] {
-        let increased = colorSchemeContrast == .increased
-        let high = contrast == .high
-        let top: Double = increased ? (high ? 0.72 : 0.64) : (high ? 0.34 : 0.24)
-        let bottom: Double = increased ? (high ? 0.52 : 0.44) : (high ? 0.12 : 0.08)
-        return (0...24).map { index in
-            let t = Double(index) / 24
-            return Gradient.Stop(color: Color.black.opacity(top - (top - bottom) * pow(t, 1.8)), location: t)
+    /// Matches `NotchSurfaceBackground.shade`: opaque black across the upper
+    /// band that clears smoothly to 8% opacity at the bottom lip so the lower
+    /// half showcases clear Liquid Glass refraction.
+    static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
+        let maxClearing = contrast == .increased ? 0.25 : 0.92
+        let pitchTop = 0.18
+        return (0...64).map { index in
+            let t = Double(index) / 64
+            let u = max(0, (t - pitchTop) / (1 - pitchTop))
+            return Gradient.Stop(
+                color: .black.opacity(1 - maxClearing * pow(u, 2.2)),
+                location: t)
         }
     }
 }
