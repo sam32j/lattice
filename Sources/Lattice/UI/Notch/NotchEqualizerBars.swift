@@ -60,7 +60,15 @@ private struct NotchEqualizerBridge: NSViewRepresentable {
 
 final class NotchEqualizerView: NSView {
     private var bars: [CAGradientLayer] = []
+    /// The width each bar is drawn at, and the slot it stands in. The bars
+    /// are drawn as the system's are, a touch narrower than their slot and
+    /// closer together, and keep to the trailing end of the room the layout
+    /// gives them, so the edge they sit against keeps its inset.
     private var barWidth: CGFloat = 0
+    private var slot: CGFloat = 0
+    static let stroke: CGFloat = 0.944
+    /// From one bar's centre to the next, in drawn bar widths.
+    static let pitch: CGFloat = 1.65
     private var height: CGFloat = 0
     private var animates = false
     private var levels: [Double]?
@@ -78,6 +86,14 @@ final class NotchEqualizerView: NSView {
     /// that show this window, then dropped so the next level can move on.
     private var pinnedHeights: [CGFloat]?
     private lazy var clock = NotchDecorativeClock { [weak self] time in self?.step(at: time) }
+    /// Following the player's levels, each bar is a weight on a spring
+    /// pulled toward its level: it gathers speed, carries on a little past
+    /// and settles, as the system's own wave does, rather than standing at
+    /// whatever each reading says.
+    private var liveTargets: [CGFloat]?
+    private var springHeights: [CGFloat] = []
+    private var springSpeeds: [CGFloat] = []
+    private var springTime: CFTimeInterval = 0
 
     /// Every copy of the wave, the island and the ones on other displays,
     /// measures from this instant. Each copy keeping its own start made the
@@ -104,7 +120,8 @@ final class NotchEqualizerView: NSView {
         let count = max(1, count)
         self.animates = animates
         self.levels = levels
-        self.barWidth = barWidth
+        self.barWidth = barWidth * Self.stroke
+        self.slot = barWidth
         self.height = height
         self.fallbackTint = tint
         self.ribbonStops = Self.resolvedRibbonStops(palette: palette)
@@ -126,52 +143,39 @@ final class NotchEqualizerView: NSView {
     }
 
     private static func resolvedRibbonStops(palette: [NSColor]) -> [(r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat)] {
+        // Only the cover's own colours, at most four: one it is made of
+        // alone colours every bar.
         guard !palette.isEmpty else { return [] }
-        let colors: [NSColor] = palette.count >= 2
-            ? Array(palette.prefix(4))
-            : harmoniousRibbon(from: palette[0])
-        return colors.compactMap { color in
+        return palette.prefix(4).compactMap { color in
             guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
             return (rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
         }
     }
 
-    private static func harmoniousRibbon(from color: NSColor) -> [NSColor] {
-        guard let rgb = color.usingColorSpace(.sRGB) else { return [color, color] }
-        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, alpha: CGFloat = 0
-        rgb.getHue(&hue, saturation: &sat, brightness: &bri, alpha: &alpha)
-        guard sat >= 0.08 else {
-            return [rgb, rgb.withAlphaComponent(0.76), rgb]
+    /// How much of bar `index` of `count` each of `colors` colours: the
+    /// colours share the wave in equal runs, and a bar where two runs meet
+    /// takes both, by how far it reaches into each. The rest are solid.
+    static func barShares(_ index: Int, of count: Int, colors: Int) -> [Double] {
+        guard colors > 1, count > 0 else { return [1] }
+        let from = Double(index) * Double(colors) / Double(count)
+        let to = Double(index + 1) * Double(colors) / Double(count)
+        return (0..<colors).map { run in
+            max(0, min(to, Double(run + 1)) - max(from, Double(run))) / (to - from)
         }
-        let warmHue = (hue - 0.07 + 1).truncatingRemainder(dividingBy: 1)
-        let coolHue = (hue + 0.08).truncatingRemainder(dividingBy: 1)
-        let warm = NSColor(hue: warmHue, saturation: min(1, sat * 0.95), brightness: min(1, bri * 1.12), alpha: alpha)
-        let cool = NSColor(hue: coolHue, saturation: min(1, sat * 1.05), brightness: min(1, max(0.72, bri * 0.96)), alpha: alpha)
-        return [warm, rgb, cool]
     }
 
-    /// Samples a static left-to-right linear gradient across `ribbonStops`
-    /// (`position` in `0...1`) so each bar holds a fixed color from the artwork palette.
-    private func sampleGradient(at position: Double) -> CGColor {
-        let count = ribbonStops.count
-        guard count >= 2 else { return fallbackTint.cgColor }
-        let clamped = min(1, max(0, position))
-        let scaled = clamped * Double(count - 1)
-        let idx0 = min(count - 2, Int(scaled))
-        let idx1 = idx0 + 1
-        let frac = CGFloat(scaled - Double(idx0))
-        let c0 = ribbonStops[idx0]
-        let c1 = ribbonStops[idx1]
-        return NSColor(
-            srgbRed: c0.r + (c1.r - c0.r) * frac,
-            green: c0.g + (c1.g - c0.g) * frac,
-            blue: c0.b + (c1.b - c0.b) * frac,
-            alpha: c0.a + (c1.a - c0.a) * frac
-        ).cgColor
+    private func barColor(_ index: Int) -> CGColor {
+        let shares = Self.barShares(index, of: bars.count, colors: ribbonStops.count)
+        var mixed: (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) = (0, 0, 0, 0)
+        for (stop, share) in zip(ribbonStops, shares) {
+            let share = CGFloat(share)
+            mixed = (mixed.r + stop.r * share, mixed.g + stop.g * share, mixed.b + stop.b * share, mixed.a + stop.a * share)
+        }
+        return NSColor(srgbRed: mixed.r, green: mixed.g, blue: mixed.b, alpha: mixed.a).cgColor
     }
 
     private func applyBarColors() {
-        guard ribbonStops.count >= 2 else {
+        guard !ribbonStops.isEmpty else {
             let solid = fallbackTint.cgColor
             for bar in bars {
                 bar.colors = nil
@@ -179,11 +183,9 @@ final class NotchEqualizerView: NSView {
             }
             return
         }
-        let denom = Double(max(1, bars.count - 1))
         for (index, bar) in bars.enumerated() {
-            let color = sampleGradient(at: bars.count > 1 ? Double(index) / denom : 0)
             bar.colors = nil
-            bar.backgroundColor = color
+            bar.backgroundColor = barColor(index)
         }
     }
 
@@ -215,10 +217,16 @@ final class NotchEqualizerView: NSView {
         super.viewDidMoveToWindow()
         visibilityObservers.forEach(NotificationCenter.default.removeObserver)
         visibilityObservers = []
+        // Rebind the display link whenever the view moves to another window
+        // or display so it never stalls on a retired screen.
+        clock.stop()
         if let window {
-            let names = [NSWindow.didChangeOcclusionStateNotification, Self.holdWaveNotification]
+            let names = [NSWindow.didChangeOcclusionStateNotification,
+                         NSWindow.didChangeScreenNotification,
+                         Self.holdWaveNotification]
             visibilityObservers = names.map { name in
-                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] note in
+                    if note.name == NSWindow.didChangeScreenNotification { self?.clock.stop() }
                     self?.updateBars()
                 }
             }
@@ -258,18 +266,32 @@ final class NotchEqualizerView: NSView {
         let now = CACurrentMediaTime()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        liveTargets = live.map { live in
+            bars.indices.map { index in Self.liveHeight(index, of: bars.count, levels: live, barWidth: barWidth, height: height) }
+        }
+        if liveTargets != nil, springHeights.count != bars.count {
+            springHeights = bars.map { max(barWidth, $0.bounds.height) }
+            springSpeeds = Array(repeating: 0, count: bars.count)
+            springTime = now
+        } else if liveTargets == nil {
+            springHeights = []
+            springSpeeds = []
+        }
+        let room = CGFloat(bars.count) * slot + CGFloat(bars.count - 1) * slot * 0.85
+        let lead = room - CGFloat(bars.count - 1) * barWidth * Self.pitch - barWidth
+        let preserveLiveBounds = liveTargets != nil && clock.isRunning && pinnedHeights == nil
         for (index, bar) in bars.enumerated() {
             var resting: CGFloat = moving ? swings[index].low : barWidth
-            // The reader already smooths its levels and sends thirty a
-            // second, so a live bar is set straight onto the layer.
-            if let live {
-                let level = live[NotchAudioLevelSupport.barIndex(index, of: bars.count, bands: live.count)]
-                resting = max(barWidth, height * CGFloat(0.1 + 0.9 * min(1, max(0, level))))
+            if liveTargets != nil {
+                // Where its spring has it; the clock carries it on.
+                resting = springHeights[index]
             } else if swinging {
                 resting = swingHeight(index, at: now)
             }
-            bar.bounds = CGRect(x: 0, y: 0, width: barWidth, height: resting)
-            bar.position = CGPoint(x: CGFloat(index) * barWidth * 1.85 + barWidth / 2, y: bounds.midY)
+            if !preserveLiveBounds || abs(bar.bounds.width - barWidth) > 0.001 {
+                bar.bounds = CGRect(x: 0, y: 0, width: barWidth, height: resting)
+            }
+            bar.position = CGPoint(x: lead + CGFloat(index) * barWidth * Self.pitch + barWidth / 2, y: bounds.midY)
             bar.cornerRadius = barWidth / 2
         }
         // The pose already on the other display wins over a fresh reading,
@@ -280,7 +302,40 @@ final class NotchEqualizerView: NSView {
             pinnedHeights = nil
         }
         CATransaction.commit()
-        if swinging { clock.start(in: self) } else { clock.stop() }
+        if swinging || liveTargets != nil { clock.start(in: self) } else { clock.stop() }
+    }
+
+    /// Each bar its own band, the bass at the left, as the system's wave:
+    /// the bars rise and fall apart from one another.
+    static func liveHeight(_ index: Int, of count: Int, levels: [Double], barWidth: CGFloat, height: CGFloat) -> CGFloat {
+        guard !levels.isEmpty, count > 0 else { return barWidth }
+        let level = min(1, max(0, levels[NotchAudioLevelSupport.barIndex(index, of: count, bands: levels.count)]))
+        let share = NotchAudioLevelSupport.restingShare
+        return max(barWidth, height * CGFloat(share + (1 - share) * level))
+    }
+
+    // Quick enough to keep with the beat, loose enough to carry past it.
+    private static let springStiffness: CGFloat = 900
+    private static let springDamping: CGFloat = 2 * 0.55 * sqrt(900)
+
+    /// Carries each bar's spring on to `time`.
+    private func stepSprings(to time: CFTimeInterval, targets: [CGFloat]) {
+        guard springHeights.count == targets.count else { return }
+        var remaining = CGFloat(min(0.1, max(0, time - springTime)))
+        springTime = time
+        let step: CGFloat = 1 / 240
+        while remaining > 0 {
+            let dt = min(step, remaining)
+            remaining -= dt
+            for index in springHeights.indices {
+                let pull = Self.springStiffness * (targets[index] - springHeights[index])
+                springSpeeds[index] += (pull - Self.springDamping * springSpeeds[index]) * dt
+                springHeights[index] += springSpeeds[index] * dt
+            }
+        }
+        for index in springHeights.indices {
+            springHeights[index] = min(height, max(barWidth, springHeights[index]))
+        }
     }
 
     private func swingHeight(_ index: Int, at time: CFTimeInterval) -> CGFloat {
@@ -292,6 +347,20 @@ final class NotchEqualizerView: NSView {
 
     func step(at time: CFTimeInterval) {
         guard clock.isRunning, pinnedHeights == nil else { return }
+        if let targets = liveTargets {
+            let elapsed = time - springTime
+            stepSprings(to: time, targets: targets)
+            // Each step glides to the next over its own length, so the
+            // springs read as smooth at any refresh rate.
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(min(0.07, max(0, elapsed)))
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .linear))
+            for (index, bar) in bars.enumerated() where index < springHeights.count {
+                bar.bounds.size.height = springHeights[index]
+            }
+            CATransaction.commit()
+            return
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (index, bar) in bars.enumerated() where index < swings.count {
