@@ -133,6 +133,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             guard let self else { return nil }
             return self.currentGeometry.screen.midX - self.panel.frame.minX - self.canvas.convert(CGPoint.zero, to: nil).x
         }
+        canvas.coveredCamera = { [weak self] in
+            guard let self, self.currentGeometry.systemPillGap > 0, let camera = self.currentGeometry.physicalCamera else { return nil }
+            let left = self.panel.frame.minX + self.canvas.convert(CGPoint.zero, to: nil).x
+            return CGRect(x: camera.minX - left, y: self.panel.frame.maxY - camera.maxY,
+                          width: camera.width, height: camera.height).insetBy(dx: 2, dy: 2)
+        }
         canvas.cutoutWidth = { [weak self] in self?.currentGeometry.floats == true ? 0 : (self?.currentGeometry.cameraWidth ?? 0) }
         canvas.setFloatingGap(geometry.silhouetteGap, roundEnds: geometry.roundsEnds,
                               lift: (geometry.cameraLift, geometry.cameraWidth), openTop: geometry.openTopRadius)
@@ -180,15 +186,17 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private var pullReserved = false
     /// The deepest a pull may draw the island below its resting bottom, and
     /// how much wider; the window reserves this room while a pull lasts.
-    static let pullRoom = CGSize(width: 40, height: 72)
+    static let pullRoom = CGSize(width: 72, height: 72)
 
     /// Draws the island pulled by the fingers: `height` points taller (or
     /// shorter, when negative), `widthScale` wider, its content stretched by
-    /// `stretch` and blurred by `blur`. A pull that `begins` while a resize
+    /// `stretch` and blurred by `blur`, all of it `drop` points further
+    /// down, as a bubble beside the system's island goes. A pull that `begins` while a resize
     /// moves (the hover the pointer set off on its way in) lands that resize
     /// at once and draws from its end; later steps wait out a resize, such as
     /// the open or close the pull itself committed.
-    func setPull(height: CGFloat, widthScale: CGFloat, stretch: CGFloat, blur: CGFloat, begins: Bool = false) {
+    func setPull(height: CGFloat, widthScale: CGFloat, stretch: CGFloat, blur: CGFloat, begins: Bool = false,
+                 drop: CGFloat = 0) {
         // Mission Control hides and restores the island with its own frames;
         // a pull would fight them.
         guard isPresented, !hidesWhenSettled, targetSize.width > 0, panel.isVisible,
@@ -225,7 +233,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             canvas.updateGeometry()
             CATransaction.commit()
         }
-        canvas.setPull(size: size, stretch: stretch, blur: blur)
+        canvas.setPull(size: size, stretch: stretch, blur: blur,
+                       drop: drop)
         // The buttons beside the island ride its edges instead of being
         // covered as it stretches toward them.
         // Pushed in as well as pulled out, so a swipe that closes it takes
@@ -238,8 +247,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     func releasePull() {
         guard canvas.pulledSize != nil || pullReserved else { return }
         pendingHoverFollow = nil
-        canvas.stopHoverFollow()
-        quickAccessContainer?.releasePull(stretched: (canvas.pulledSize?.height ?? 0) > targetSize.height)
+        // The pull already stopped any follow. Stopping it again resets the
+        // content's transform, and the spring back then read the content as
+        // already at rest: it stood whole at once while the outline sprang.
+        if canvas.hasActiveHoverFollow { canvas.stopHoverFollow() }
+        quickAccessContainer?.releasePull(stretched: (canvas.pulledSize?.height ?? 0) > targetSize.height && canvas.pulledDrop == 0)
         canvas.releasePull { [weak self] in
             guard let self, self.pullReserved, !self.isAnimating, self.canvas.pulledSize == nil,
                   !self.concealedForMissionControl, !self.restoringFromMissionControl else { return }
@@ -298,6 +310,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // opens would otherwise move it sideways mid-shrink.
         if let geometry { missionControlRestorationGeometry = geometry }
         missionControlRestorationUsesGlass = missionControlRestorationSize != nil && usesGlass
+        if staysInOverview { followSystemIslandInOverview() }
     }
 
     /// A newer move takes over a pending arrival. An attached dialog outranks
@@ -432,15 +445,27 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             restoresKeyAfterRelocation = false
             panel.contentView?.releaseEqualizerPose()
         }
-        present(size: currentGeometry.hiddenSize, geometry: currentGeometry,
+        // Beside the system's island, it merges into it.
+        let target = currentGeometry.besideSystemIsland.map {
+            currentGeometry.merged(into: $0, under: cameraGeometry?.physicalCamera)
+        }
+        present(size: target?.mergedSize ?? currentGeometry.hiddenSize,
+                geometry: target ?? currentGeometry,
                 animated: animate, transitionContent: .depart,
-                hideWhenSettled: true)
+                hideWhenSettled: true, steady: target != nil, joinsSystemIsland: target != nil)
     }
+
+    /// The content is laid out anew where it stays: only the island's
+    /// outline moves about it, as a strip beside the system's island naming
+    /// its song grows its words out to the left while its cover keeps still.
+    private var contentHoldsPlace = false
 
     func present(size: CGSize, geometry: NotchGeometry, animated: Bool, transitionContent: NotchContentTransition = .none,
                  quickAccess: NotchQuickAccessConfiguration? = nil, revealFromHidden: Bool = false,
                  hideWhenSettled: Bool = false, usesGlass: Bool = false, steady: Bool = false,
-                 preserveMissionControlRestoration: Bool = false, keepHoverRoom: Bool = false) {
+                 preserveMissionControlRestoration: Bool = false, keepHoverRoom: Bool = false,
+                 joinsSystemIsland: Bool = false, contentHoldsPlace: Bool = false) {
+        self.contentHoldsPlace = contentHoldsPlace
         if !preserveMissionControlRestoration {
             recordMissionControlRequest(size: hideWhenSettled ? nil : size, geometry: geometry, usesGlass: usesGlass)
         }
@@ -476,7 +501,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let canAnimate = animated && !relocationHidden && panel.alphaValue > 0 && (isPresented || revealing)
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 #if LATTICE_DEVELOPMENT
-        NotchTrace.log("present \(size) from \(canvas.visibleSize ?? targetSize) animated=\(animated) can=\(canAnimate) reveal=\(revealing) steady=\(steady) hide=\(hideWhenSettled) mc=\(concealedForMissionControl) restoring=\(restoringFromMissionControl) alpha=\(panel.alphaValue) visible=\(panel.isVisible) relocating=\(relocationHidden) anim=\(isAnimating)")
+        NotchTrace.log("present \(size) from \(canvas.visibleSize ?? targetSize) animated=\(animated) can=\(canAnimate) reveal=\(revealing) steady=\(steady) holds=\(contentHoldsPlace) shift=\(currentGeometry.surfaceShift)->\(geometry.surfaceShift) room=\(keepHoverRoom) hide=\(hideWhenSettled) mc=\(concealedForMissionControl) restoring=\(restoringFromMissionControl) alpha=\(panel.alphaValue) visible=\(panel.isVisible) relocating=\(relocationHidden) anim=\(isAnimating)")
 #endif
         let previousGutter = quickAccessConfiguration == nil ? 0 : NotchQuickAccessLayout.gutter
         let previousBottom = quickAccessBottomInset(for: targetSize, geometry: currentGeometry)
@@ -548,41 +573,58 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         // An ordered-out panel still has its last expanded shape. Start the
         // reveal at the screen edge, even when reopening at that same size.
+        // A side island comes out from under the system's, as it merges into it.
+        let besideReveal = revealing && geometry.besideSystemIsland != nil
+        let revealOrigin = geometry.besideSystemIsland.map { geometry.merged(into: $0) } ?? geometry
         let previousSize = revealing
-            ? (geometry.isNotched ? geometry.restingSize(showsContent: false) : CGSize(width: geometry.restingSize(showsContent: false).width, height: 0))
+            ? (besideReveal ? revealOrigin.mergedSize : revealOrigin.hiddenSize)
             : canvas.bounds.size
         let previousPath = revealing
             ? NotchShape(attached: true,
-                         radius: geometry.isNotched ? NotchLayout.surfaceRadius(height: previousSize.height) : 0,
-                         floatingGap: geometry.silhouetteGap,
-                         cutoutWidth: geometry.floats ? 0 : geometry.cameraWidth, roundEnds: geometry.roundsEnds,
-                         cameraLift: geometry.cameraLift, liftCameraWidth: geometry.cameraWidth,
-                         openTopRadius: geometry.openTopRadius)
+                         radius: revealOrigin.isNotched || besideReveal ? NotchLayout.surfaceRadius(height: previousSize.height) : 0,
+                         floatingGap: revealOrigin.silhouetteGap,
+                         cutoutWidth: revealOrigin.floats ? 0 : revealOrigin.cameraWidth, roundEnds: revealOrigin.roundsEnds,
+                         cameraLift: revealOrigin.cameraLift, liftCameraWidth: revealOrigin.cameraWidth,
+                         openTopRadius: revealOrigin.openTopRadius)
                 .path(in: CGRect(origin: .zero, size: previousSize)).cgPath
             : canvas.visiblePath
         let sameScreen = geometry.screen == currentGeometry.screen
         // Where the island's centre is now, relative to the camera's; pixel
         // rounding of a centred island is not a shift.
         let previousShift = currentGeometry.surfaceShift
-        let drawnShift = canvas.visibleShift.map { abs($0 - previousShift) < 1 ? previousShift : $0 } ?? previousShift
+        let following = canvas.hasActiveHoverFollow
+        let drawnShift = canvas.visibleShift.map { !following && abs($0 - previousShift) < 1 ? previousShift : $0 } ?? previousShift
         let startShift = revealing ? 0 : drawnShift
         let previousLift = currentGeometry.surfaceLift
-        let previousDrop = currentGeometry.floatingDrop
+        let previousDrop = revealing ? revealOrigin.floatingDrop : currentGeometry.floatingDrop
         // The shape on screen keeps its own top inset until the motion moves
         // it: a bare island around the camera is drawn from the camera's top,
         // three points below its surface, and a capsule beside the system's
         // island from its own.
-        let previousGeometry = revealing ? geometry : currentGeometry
-        let previousBeside = currentGeometry.besideAnchor != nil
+        let previousGeometry = revealing ? revealOrigin : currentGeometry
+        let previousSystemIsland = revealing ? nil : currentGeometry.besideSystemIsland
+        let previousBeside = previousSystemIsland != nil
+        // The same two as the neck meets them, round corner and all.
+        let previousOpenHeight = laidOutOpenHeight
+        laidOutOpenHeight = geometry.besideSystemIsland == nil ? nil : systemIslandOpenHeight
+        let previousPill = previousSystemIsland.map { NotchLiquid.islandBody($0, openHeight: previousOpenHeight) }
+        let nextPill = geometry.besideSystemIsland.map { NotchLiquid.islandBody($0, openHeight: systemIslandOpenHeight) }
         let drawnLift = canvas.visibleLift(roundEnds: previousGeometry.roundsEnds,
-                                           cameraLift: (previousGeometry.cameraLift, previousGeometry.cameraWidth)).map { abs($0 - previousLift) < 1 ? previousLift : $0 } ?? previousLift
+                                           cameraLift: (previousGeometry.cameraLift, previousGeometry.cameraWidth))
+            .map { !following && abs($0 - previousLift) < 1 ? previousLift : $0 } ?? previousLift
         let startLift = revealing ? 0 : drawnLift
         let drawnSize = canvas.visibleSize
+        // Where the closed content sits below the island's top edge now, to
+        // carry it from there to where the new size centres it.
+        let previousCentring = canvas.hostCentring + canvas.followCentringOffset
         canvas.stopHoverFollow()
         animationGeneration += 1
         let generation = animationGeneration
+        canvas.prepareCorners(from: revealing ? previousSize.height : (drawnSize ?? targetSize).height, to: size.height,
+                              interrupting: isAnimating && !revealing)
         targetSize = size
         currentGeometry = geometry
+        canvas.updateCameraPatch()
         resizeCount += 1
         guard canAnimate, sameScreen || revealing, let previousPath else {
             settle()
@@ -594,13 +636,42 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // Only a width/horizontal-shift change eases steadily (allowing the 1pt
         // height delta between a side capsule and a camera-capsule strip);
         // anything that opens or closes keeps the island's usual springs.
-        let steady = steady && (abs(drawn.height - size.height) <= 2 || concealedForMissionControl)
+        let restoresBeside = (restoringFromMissionControl || mergedInOverview) && !joinsSystemIsland
+            && geometry.besideSystemIsland != nil
+        // The system's island widens in steps as its activity returns: moved
+        // along with it on the way out, this one is still parting from it.
+        let stillEmerging = emergesBeside && isAnimating && !joinsSystemIsland && geometry.besideSystemIsland != nil
+        let mergesBeside = joinsSystemIsland || besideReveal || restoresBeside || stillEmerging
+        let heightChange = abs(drawn.height - size.height)
+        let steady = (steady || mergesBeside)
+            && (heightChange <= 2 || concealedForMissionControl || (mergesBeside && heightChange <= geometry.stripHeight))
+        // Stepping out beside the system's island, back, or after it as it
+        // changes width keeps the system's own pace.
+        let beside = steady && (mergesBeside || previousSystemIsland != geometry.besideSystemIsland)
         // Each frame's centre, from the new one, even when only the shift changes.
         let startOffset = startShift - geometry.surfaceShift
-        let startVerticalOffset = revealing ? 0 : (geometry.surfaceLift - startLift) + (previousDrop - geometry.floatingDrop)
-        let previousContentShift = previousBeside ? startShift : 0
+        let startVerticalOffset = revealing && !besideReveal ? 0 : (geometry.surfaceLift - startLift) + (previousDrop - geometry.floatingDrop)
+        // Where the content is drawn now. It rides the island's motion only
+        // when it was given that motion; content that held its place in a
+        // resize still under way stands where it is, and a second resize to
+        // the same island, as a refresh that follows a song's notice brings,
+        // must not carry it back to the island's drawn centre first.
+        let drawnContent = following ? nil : canvas.visibleContentOffset
+        let previousContentShift = previousBeside ? drawnContent.map { previousShift + $0 } ?? startShift : 0
         let targetContentShift = geometry.besideAnchor != nil ? geometry.surfaceShift : 0
-        let contentStartOffset = revealing ? 0 : (previousContentShift - targetContentShift)
+        let contentStartOffset: CGFloat
+        if revealing && !besideReveal {
+            contentStartOffset = 0
+        } else if contentHoldsPlace {
+            if let oldAnchor = previousGeometry.besideAnchor, let newAnchor = geometry.besideAnchor,
+               abs(oldAnchor - newAnchor) >= 0.5 {
+                contentStartOffset = (oldAnchor + (drawnContent ?? 0)) - newAnchor
+            } else {
+                contentStartOffset = 0
+            }
+        } else {
+            contentStartOffset = previousContentShift - targetContentShift
+        }
         // A resize under way whose target moves on the way it was going
         // carries on at its speed. Started again from where it was drawn, it
         // stalled; and asked for while SwiftUI drew new content, it reached the
@@ -608,19 +679,37 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let carried = isAnimating && !revealing && !steady && !withdrawing && startOffset == 0 && startVerticalOffset == 0
             ? canvas.carriedMotion(to: size, at: CACurrentMediaTime()) : nil
         let start = carried?.start ?? drawn
-        let rawMotion = carried?.frames() ?? NotchMotion.frames(from: start, to: size, steady: steady, offset: startOffset,
-                                                                verticalOffset: startVerticalOffset)
+        // Interrupting another such motion, it takes over its speed, and the body
+        // beside it from where that is drawn.
+        let turned = beside && isAnimating && !revealing ? besideMotion : nil
+        let turnTime = CACurrentMediaTime()
+        let momentum = turned?.velocity(at: turnTime) ?? NotchBesideMotion.Frame()
+        let rawMotion = carried?.frames() ?? NotchMotion.frames(
+            from: start, to: size, steady: steady, offset: startOffset, verticalOffset: startVerticalOffset, beside: beside,
+            lasting: momentum == NotchBesideMotion.Frame() ? 0 : NotchBesideMotion.momentumTime)
+        // Opening over the camera from beside the system's island, it heads
+        // down and inward first.
+        let holdsOuterEdge = previousBeside && !revealing && !steady && geometry.besideSystemIsland == nil
+            && size.height > geometry.stripHeight + 1 + NotchHoverEmphasis.sideGrowth
         var offsets = rawMotion.keyTimes.map {
-            $0 == 1 ? 0 : NotchMotion.offset(at: rawMotion.duration * $0, from: start, to: size, start: startOffset, steady: steady)
+            $0 == 1 ? 0 : NotchMotion.offset(at: rawMotion.duration * $0, from: start, to: size, start: startOffset, steady: steady,
+                                              beside: beside, holdsOuterEdge: holdsOuterEdge)
         }
         var verticalOffsets = rawMotion.keyTimes.map {
             $0 == 1 ? 0 : NotchMotion.verticalOffset(at: rawMotion.duration * $0, from: start, to: size,
-                                                     start: startVerticalOffset, steady: steady)
+                                                     start: startVerticalOffset, steady: steady, beside: beside)
+        }
+        var motionSizes = rawMotion.sizes
+        for index in motionSizes.indices.dropLast() where momentum != NotchBesideMotion.Frame() {
+            let time = rawMotion.duration * rawMotion.keyTimes[index]
+            offsets[index] += NotchBesideMotion.momentum(momentum.centre, after: time)
+            verticalOffsets[index] += NotchBesideMotion.momentum(momentum.top, after: time)
+            motionSizes[index].width = max(1, motionSizes[index].width + NotchBesideMotion.momentum(momentum.width, after: time))
+            motionSizes[index].height = max(1, motionSizes[index].height + NotchBesideMotion.momentum(momentum.height, after: time))
         }
         // A closed island around a camera capsule must never overshoot below
         // the menu bar's bottom edge, even mid-spring on hover entry or exit.
         // Never clamp when opening or closing a taller open or pulled surface.
-        var motionSizes = rawMotion.sizes
         let baseMaxHeight = geometry.menuBarHeight - geometry.floatingDrop + geometry.surfaceLift
         if geometry.cameraCapsule, !geometry.floats,
            start.height <= baseMaxHeight + 1, size.height <= baseMaxHeight + 1 {
@@ -630,45 +719,107 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             }
         }
         // Stepping beside the system's island and back, the solid island
-        // moves as something liquid: it stretches with its speed, a neck holds
-        // on to the body it leaves, or reaches for the one it joins, and once
-        // it lets go the island sways from it.
+        // moves as something liquid, one surface with the body it leaves or
+        // joins while the two are near. It stretches with its speed too,
+        // except in and out of the system's island, whose own bubble stays round.
         let leavesCamera = !previousBeside && geometry.besideSystemIsland != nil
         let joinsCamera = previousBeside && geometry.besideSystemIsland == nil
-        let liquid = steady && !revealing && carried == nil && !usesGlass && canvas.allowsLiquid
+        let leavesBody = leavesCamera || besideReveal || restoresBeside || stillEmerging
+        emergesBeside = leavesBody
+        let liquid = steady && (!revealing || besideReveal) && carried == nil && !usesGlass && canvas.allowsLiquid
             && (previousBeside || geometry.besideSystemIsland != nil)
         var neckBody: CGRect?
-        var neckStrengths: [CGFloat] = []
+        var neckBodies: [CGRect] = []
+        var bodyStart: (frame: CGRect, time: TimeInterval)?
         if liquid {
             let stretch = NotchLiquid.stretch(centres: offsets, keyTimes: rawMotion.keyTimes, duration: rawMotion.duration)
-            for index in motionSizes.indices where stretch[index] > 0 {
+            for index in motionSizes.indices where stretch[index] > 0 && !leavesBody && !joinsSystemIsland {
                 let squash = stretch[index] * NotchLiquid.squashShare
                 motionSizes[index].width += stretch[index]
                 motionSizes[index].height -= squash
                 verticalOffsets[index] += squash / 2
+                // It stretches away from the system's island, never into it.
+                if !leavesCamera, !joinsCamera { offsets[index] += (geometry.surfaceShift < 0 ? -1 : 1) * stretch[index] / 2 }
             }
-            neckBody = leavesCamera ? geometry.besideSystemIsland : joinsCamera ? geometry.physicalCamera : nil
-            if let body = neckBody {
-                let centreX = geometry.screen.midX + geometry.surfaceShift
-                let gaps = motionSizes.indices.map { index -> CGFloat in
-                    // The round body, inside the shoulders its surface keeps.
-                    let middle = centreX + offsets[index]
-                    let half = NotchLayout.capsuleBody(in: CGRect(origin: .zero, size: motionSizes[index]), gap: 0).width / 2
-                    return middle < body.midX ? body.minX - (middle + half) : (middle - half) - body.maxX
+            // Back over the camera, the system's island goes there too, in
+            // from the frame it had.
+            neckBody = leavesBody || joinsSystemIsland ? nextPill
+                : joinsCamera ? geometry.physicalCamera : nil
+            if let target = neckBody {
+                // The system's island is itself on its way to the frame it
+                // tells: the surface goes by where that one is drawn, which
+                // is a little ahead as this one only follows.
+                let joins = joinsSystemIsland || joinsCamera
+                let lead = joins ? NotchLiquid.joinLead : NotchLiquid.leaveLead
+                // Widening, it goes on with the motion it began, toward the
+                // frame it tells next.
+                var start = (frame: turned?.body(at: turnTime) ?? previousPill ?? target, time: turnTime - lead)
+                // Its end is told of a little late: it is that far along.
+                // Placed a touch behind it, the neck still shows; ahead of
+                // it, the neck would hide inside the pill.
+                if joinsCamera, !joinsSystemIsland, turned?.body(at: turnTime) == nil, let systemIslandEnded {
+                    start.time = systemIslandEnded + NotchLiquid.drawInLag
                 }
-                neckStrengths = NotchLiquid.neckStrengths(gaps: gaps, keyTimes: rawMotion.keyTimes,
-                                                          duration: rawMotion.duration, leaving: leavesCamera)
-                if leavesCamera, let held = neckStrengths.lastIndex(where: { $0 > 0 }), held + 1 < motionSizes.count - 1 {
-                    // The edge the neck held sways; the leading one keeps its way.
-                    let snapped = rawMotion.keyTimes[held + 1] * rawMotion.duration
-                    let towardBody: CGFloat = centreX + offsets[held] < body.midX ? 1 : -1
-                    for index in (held + 1)..<(motionSizes.count - 1) {
-                        let sway = NotchLiquid.recoil(after: rawMotion.keyTimes[index] * rawMotion.duration - snapped)
-                        motionSizes[index].width += sway
-                        offsets[index] += towardBody * sway / 2
-                    }
+                if stillEmerging, let began = turned?.bodyStart, turnTime - began.time < NotchLiquid.systemSteps { start = began }
+                bodyStart = start
+                let from = start.frame, under = turnTime - start.time
+                let target = joinsCamera && !joinsSystemIsland && systemIslandStandsEmpty ? from : target
+                neckBodies = rawMotion.keyTimes.map { time in
+                    NotchLiquid.body(from: from, to: target, after: time * rawMotion.duration + under)
                 }
-                if !neckStrengths.contains(where: { $0 > 0 }) { neckBody = nil }
+            }
+        }
+        // Opening from beside the system's island or closing back there, a
+        // still small island draws to that one's pill and parts from it too.
+        // Sent elsewhere on the way, or the pill changing meanwhile, it stays
+        // with the pill as that is drawn, down to the bare camera as it ends.
+        let drawnPill = isAnimating && !revealing ? pillMotion?.body(at: turnTime) : nil
+        var opensByPill = false
+        if neckBody == nil, !steady, !revealing, drawnPill != nil || (carried == nil && (leavesCamera || joinsCamera)), canvas.allowsNeck,
+           // Opening over the system's open island, that one is closing.
+           !(joinsCamera && previousOpenHeight != nil && systemIslandEnded == nil),
+           let pill = drawnPill ?? previousPill ?? nextPill {
+            opensByPill = true
+            let ended = geometry.besideSystemIsland == nil ? systemIslandEnded : nil
+            let target = nextPill
+                ?? (ended != nil && !systemIslandStandsEmpty ? geometry.physicalCamera : previousPill) ?? pill
+            neckBody = target
+            let under = max(0, turnTime - (drawnPill == nil ? ended.map { $0 + NotchLiquid.drawInLag } ?? turnTime : turnTime))
+            neckBodies = rawMotion.keyTimes.map {
+                NotchLiquid.body(from: pill, to: target, after: $0 * rawMotion.duration + under)
+            }
+        }
+        // Bare, the island goes as the system's second bubble does: small
+        // under that one's end, and growing as it gets away.
+        let bubble = previousBeside && (joinsCamera || joinsSystemIsland) ? start : size
+        let overCamera = leavesCamera && !besideReveal ? start : joinsCamera ? size : nil
+        if neckBody != nil, !opensByPill, overCamera.map({ $0.width <= (geometry.physicalCamera ?? previousGeometry.physicalCamera ?? .zero).width + 30 }) ?? true {
+            let side = previousBeside && !leavesCamera ? previousGeometry : geometry
+            let merged = side.mergedSize, rest = bubble.width / 2 - NotchLayout.shoulder(height: bubble.height) + NotchLiquid.neckReach
+            let camera = geometry.screen.midX
+            // Interrupted off that course, it comes back to it smoothly.
+            var stray: CGSize?
+            for index in motionSizes.indices.dropLast() {
+                let centre = camera + geometry.surfaceShift + offsets[index]
+                let distance = neckBodies[index].minX - centre
+                let growth = NotchLiquid.bubbleGrowth(distance: distance, rest: rest)
+                var sized = CGSize(width: merged.width + (bubble.width - merged.width) * growth,
+                                   height: merged.height + (bubble.height - merged.height) * growth)
+                if let overCamera {
+                    // Behind the camera it is the bare island again.
+                    let near = min(1, max(0, 1 - abs(centre - camera) / 20)), eased = near * near * (3 - 2 * near)
+                    sized.width += (overCamera.width - sized.width) * eased
+                    sized.height += (overCamera.height - sized.height) * eased
+                }
+                // Past its place it keeps the swing the motion gives it.
+                guard distance < rest else { continue }
+                let left = CGFloat(exp(-rawMotion.duration * rawMotion.keyTimes[index] / 0.04))
+                let off = stray ?? CGSize(width: motionSizes[index].width - sized.width, height: motionSizes[index].height - sized.height)
+                if stray == nil { stray = index == 0 ? off : .zero }
+                sized.width += (stray?.width ?? 0) * left
+                sized.height += (stray?.height ?? 0) * left
+                verticalOffsets[index] += (motionSizes[index].height - sized.height) / 2
+                motionSizes[index] = sized
             }
         }
         let motion = (sizes: motionSizes, keyTimes: rawMotion.keyTimes, duration: rawMotion.duration)
@@ -713,7 +864,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }()
         let guttersMatch = quickAccessContainer == nil
             || (quickAccessContainer?.gutter == reservedGutter && quickAccessContainer?.bottomInset == reservedBottom)
-        let keepsRoom = panel.isVisible && !revealing && !relocationHidden && !restoringFromMissionControl
+        let keepsRoom = panel.isVisible && (!revealing || besideReveal) && !relocationHidden && (!restoringFromMissionControl || restoresBeside)
             && guttersMatch && panel.frame.insetBy(dx: -0.5, dy: -0.5).contains(motionBounds)
             && panel.frame.maxY >= motionBounds.maxY - 0.25
         // The probe flushes the layer tree; the departing animation stays
@@ -796,7 +947,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                                   topInsetOverride: topInsets[index])
         }
         let neckAnimation: CAKeyframeAnimation? = neckBody.map { body in
-            let bodyFrame = maskRect(fromScreen: body)
+            // Rooted a hair inside that island's edge, all around: the end
+            // drawn here stays out of sight, its told frame being a little
+            // taller than what it draws.
+            let aside = previousBeside || abs(startShift) > 1 ? startShift : geometry.surfaceShift
+            let inward: CGFloat = aside + geometry.screen.midX < body.midX ? 1 : -1
             let necks: [CGPath] = (0..<motion.sizes.count).map { index in
                 let surface = canvas.silhouetteFrame(for: motion.sizes[index], offset: offsets[index],
                                                      verticalOffset: verticalOffsets[index])
@@ -806,13 +961,16 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                     : 0)
                 frame.origin.y += inset
                 frame.size.height -= inset
-                return NotchLiquid.neck(from: frame, to: bodyFrame, strength: neckStrengths[index])
+                return NotchLiquid.neck(from: frame, to: maskRect(fromScreen: neckBodies[index].offsetBy(dx: inward, dy: 0).insetBy(dx: 0, dy: 1)),
+                                        reach: opensByPill ? NotchLiquid.neckReach(height: frame.height) : NotchLiquid.neckReach)
             }
             let animation = CAKeyframeAnimation(keyPath: "path")
             animation.values = necks
             animation.keyTimes = motion.keyTimes.map { NSNumber(value: $0) }
             animation.calculationMode = .linear
             animation.duration = motion.duration
+            animation.fillMode = .backwards
+            if let carried { animation.beginTime = carried.begin }
             return animation
         }
         // Placed for the new size, each side of buttons is carried from where
@@ -833,16 +991,27 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         animation.keyTimes = motion.keyTimes.map { NSNumber(value: $0) }
         animation.calculationMode = .linear
         animation.duration = motion.duration
+        // A frame drawn just before it begins shows its first shape, not the
+        // one it ends on.
+        animation.fillMode = .backwards
         if let carried {
             // Timed from the moment it was taken, however long content drawn
             // in the same pass keeps it off the screen.
             animation.beginTime = carried.begin
-            animation.fillMode = .backwards
         }
         animation.delegate = self
         animation.setValue(generation, forKey: "notchGeneration")
+        // Hovered, the closed content stays centred top to bottom in the
+        // island as it grows, on the island's own frames.
+        let centringStart = previousCentring - canvas.contentCentring(for: size.height)
+        let heightSpan = size.height - start.height
+        let centrings: [CGFloat] = zip(motion.sizes, motion.keyTimes).map { frame, time in
+            guard abs(centringStart) >= 0.25, time < 1 else { return 0 }
+            let remaining = abs(heightSpan) >= 0.5 ? (size.height - frame.height) / heightSpan : CGFloat(1 - time)
+            return centringStart * remaining
+        }
         let contentTranslation: CAKeyframeAnimation? = {
-            guard abs(contentStartOffset) >= 0.5 || abs(startVerticalOffset) >= 0.5 else { return nil }
+            guard abs(contentStartOffset) >= 0.5 || abs(startVerticalOffset) >= 0.5 || abs(centringStart) >= 0.25 else { return nil }
             let contentOffsets: [CGFloat]
             if abs(contentStartOffset - startOffset) < 0.5 {
                 contentOffsets = offsets
@@ -851,27 +1020,36 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             } else {
                 contentOffsets = motion.keyTimes.map {
                     $0 == 1 ? 0 : NotchMotion.offset(at: motion.duration * $0, from: start, to: size,
-                                                     start: contentStartOffset, steady: steady)
+                                                     start: contentStartOffset, steady: steady, beside: beside)
                 }
             }
             let translation = CAKeyframeAnimation(keyPath: "transform.translation")
-            translation.values = zip(contentOffsets, verticalOffsets).map {
-                NSValue(size: CGSize(width: $0, height: $1))
+            translation.values = contentOffsets.indices.map {
+                NSValue(size: CGSize(width: contentOffsets[$0], height: verticalOffsets[$0] + centrings[$0]))
             }
             translation.keyTimes = motion.keyTimes.map { NSNumber(value: $0) }
             translation.calculationMode = .linear
             translation.duration = motion.duration
-            if let carried {
-                translation.beginTime = carried.begin
-                translation.fillMode = .backwards
-            }
+            translation.fillMode = .backwards
+            if let carried { translation.beginTime = carried.begin }
             return translation
         }()
         isAnimating = true
+        let besideRun = NotchBesideMotion(
+            frames: motion.sizes.indices.map {
+                NotchBesideMotion.Frame(centre: geometry.surfaceShift + offsets[$0],
+                                        top: geometry.floatingDrop - geometry.surfaceLift + verticalOffsets[$0],
+                                        width: motion.sizes[$0].width, height: motion.sizes[$0].height)
+            },
+            bodies: neckBodies, bodyStart: bodyStart, keyTimes: motion.keyTimes, duration: motion.duration,
+            begin: carried?.begin ?? CACurrentMediaTime())
+        besideMotion = beside ? besideRun : nil
+        pillMotion = opensByPill ? besideRun : nil
         canvas.animate(animation, from: paths.first, contentTranslation: contentTranslation, neckAnimation: neckAnimation,
                        motion: carried ?? NotchMotionTimeline(
             from: start, to: size, begin: animation.beginTime > 0 ? animation.beginTime : CACurrentMediaTime(),
-            steady: steady, offset: startOffset, verticalOffset: startVerticalOffset))
+            steady: steady, beside: beside, offset: startOffset, verticalOffset: startVerticalOffset,
+            holdsOuterEdge: holdsOuterEdge))
         CATransaction.commit()
         // The window already has its new frame; its layers go out at once,
         // not at the end of this turn of the run loop, so the screen never
@@ -957,6 +1135,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         guard generation == animationGeneration else { return }
         let overlay = canvas.hoverOverlayState
         isAnimating = false
+        // One transaction from the motion's end to the follow taking over:
+        // committed apart, the pointer's offset left the island for a frame
+        // and it showed where the hover began, a jerk of the shift and lift.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         canvas.stopHoverFollow()
         canvas.stopMotion()
         quickAccessContainer?.stopFollowing()
@@ -964,8 +1147,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // Settled glass is fully open, whatever a cut-short transition planned.
         if targetUsesGlass { canvas.backdropPresentation.openFully() }
         canvas.updateCanvasBlack()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         canvas.setContentSize(targetSize)
         if !keepsHoverFrame {
             setFrame(mainSize: settleSize, gutter: gutter, bottom: bottom)
@@ -1010,10 +1191,53 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         runSettledActions()
     }
 
+    /// Room either side of a closed island beside the system's, for its
+    /// swing and for the steps the system's island widens in.
+    private static let besideMargin: CGFloat = 16
+
     private func reservedFrame(mainSize: CGSize, gutter: CGFloat, bottom: CGFloat) -> CGRect {
         var frameGeometry = currentGeometry
         frameGeometry.surfaceLift = reservedTopLift
-        return pixelAligned(frameGeometry.frame(for: CGSize(width: mainSize.width + gutter * 2, height: mainSize.height + bottom)))
+        var frame = pixelAligned(frameGeometry.frame(for: CGSize(width: mainSize.width + gutter * 2, height: mainSize.height + bottom)))
+        // Closed beside the system's island, the window reaches to the camera
+        // already: Mission Control animates any change of its frame, which
+        // cut the neck off and dropped the island for a frame as it merged.
+        // Also cover the closed music strip's full title width and hover growth
+        // so track changes and hover never trigger synchronous setFrame calls
+        // that can desync WindowServer and Core Animation by a frame.
+        if currentGeometry.besideSystemIsland != nil,
+           targetSize.height <= currentGeometry.stripHeight + 1 + NotchHoverEmphasis.sideGrowth,
+           gutter == 0, bottom == 0 {
+            if let anchor = currentGeometry.besideAnchor {
+                let maxWidth = min(NotchCapsuleLayout.availableWidth(currentGeometry),
+                                   NotchCapsuleLayout.Maximum.music + NotchCapsuleLayout.side(currentGeometry) * 2)
+                    + NotchHoverEmphasis.sideGrowth
+                let closedMinX = max(currentGeometry.screen.minX + 8, anchor - maxWidth)
+                let hoverTop = currentGeometry.screen.maxY - currentGeometry.floatingDrop + NotchHoverEmphasis.sideGrowth / 2
+                let hoverHeight = currentGeometry.stripHeight + NotchHoverEmphasis.sideGrowth
+                let closedSpan = pixelAligned(CGRect(x: closedMinX, y: hoverTop - hoverHeight,
+                                                     width: max(0, anchor + NotchHoverEmphasis.sideGrowth / 2 - closedMinX),
+                                                     height: hoverHeight))
+                frame = frame.union(closedSpan)
+            }
+            if let cameraGeometry, cameraGeometry.screen == currentGeometry.screen {
+                frame = frame.union(cameraGeometry.frame(for: cameraGeometry.hiddenSize))
+            }
+            frame = frame.insetBy(dx: -Self.besideMargin, dy: 0)
+            // Keep the existing frame while it still covers the closed span,
+            // avoiding redundant WindowServer setFrame moves.
+            let kept = panel.frame
+            if panel.isVisible, kept.contains(frame),
+               staysInOverview || kept.width - frame.width <= Self.besideMargin * 4,
+               kept.height - frame.height <= 4 {
+                return kept
+            }
+        }
+        // AppKit puts a window on whole points: a capsule on a half point, as
+        // the system's island is, gets a window reaching past it instead, and
+        // is drawn where it belongs inside.
+        let minY = frame.minY.rounded(.down)
+        return CGRect(x: frame.minX, y: minY, width: frame.width, height: frame.maxY.rounded(.up) - minY)
     }
 
     /// Frames snap to the display's pixels here, not later inside AppKit, so
@@ -1073,6 +1297,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     /// panel returns a few milliseconds later, at the new bounds. Returns
     /// whether this call concealed the panel; only that call reinstates it.
     private func concealForFrameChange(to frame: CGRect, generation: Int) -> Bool {
+        // In a Space of its own the panel belongs to no desktop Mission
+        // Control draws, and its frame is applied at once. The probe, an
+        // ordinary window, would still report the desktops' animation.
+        guard overlaySpace == nil else { return false }
         // Ordering out ends an attached sheet; that dialog outranks a smooth resize.
         guard !concealedForFrameChange, panel.isVisible, panel.attachedSheet == nil,
               !NotchFrameProbe.matches(frame, panel.frame), let frameProbe else { return false }
@@ -1108,7 +1336,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private func setFrame(mainSize: CGSize, gutter: CGFloat, bottom: CGFloat) {
         quickAccessContainer?.gutter = gutter
         quickAccessContainer?.bottomInset = bottom
-        panel.setFrame(reservedFrame(mainSize: mainSize, gutter: gutter, bottom: bottom), display: false)
+        let target = reservedFrame(mainSize: mainSize, gutter: gutter, bottom: bottom)
+        if panel.frame != target {
+            panel.setFrame(target, display: false)
+        }
         // A media measurement can arrive during AppKit layout. A nested
         // layoutSubtreeIfNeeded is then deferred, so reserve the actual canvas
         // and hosting view now, before the animated mask can expose new pixels.
@@ -1176,20 +1407,38 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let targetFrame = pixelAligned(nextGeometry.frame(for: size))
         guard panel.frame.insetBy(dx: -0.5, dy: -0.5).contains(targetFrame),
               panel.frame.maxY >= targetFrame.maxY - 0.25 else { return false }
-        // While the initial hover-expansion spring is running on the render
-        // server, glide its layers smoothly on the GPU without interrupting the
-        // expansion spring, then hand off seamlessly on settle.
+        // Hand off directly into the unified 120Hz follow spring in a single
+        // transaction so all four axes (width, height, shift, lift) share one
+        // critically-damped physics clock instead of fighting between a bouncy
+        // keyframe animation on size and a separate overlay spring on offset.
         if isAnimating {
-            // A new size retargets the expansion on the render server, which
-            // carries on at its speed: kept for the settle, the island grew to
-            // the size it was first headed for and then moved its bottom edge
-            // again; taken over by the follow on the main thread, it stalled
-            // behind every redraw and grew in steps.
-            let resizes = abs(size.width - targetSize.width) >= 0.5 || abs(size.height - targetSize.height) >= 0.5
-            if resizes, !retargetHoverMotion(to: size, lift: lift) { return false }
-            pendingHoverFollow = (size, shift, lift)
-            canvas.setHoverOverlayTarget(dx: shift - currentGeometry.surfaceShift,
-                                         dy: currentGeometry.surfaceLift - lift)
+            let previousLift = currentGeometry.surfaceLift
+            let startSize = canvas.visibleSize ?? targetSize
+            let startShift = canvas.visibleShift ?? currentGeometry.surfaceShift
+            let startLift = canvas.visibleLift ?? previousLift
+            let overlay = canvas.hoverOverlayState
+            // The follow carries on at the speed the island is growing and
+            // moving: started from rest, its edges stalled mid-growth at the
+            // pointer's first move and then set off again.
+            let motion = canvas.motionVelocity(at: CACurrentMediaTime())
+            animationGeneration += 1
+            isAnimating = false
+            pendingHoverFollow = nil
+            targetSize = size
+            currentGeometry = nextGeometry
+            let maxBottomOffset = currentGeometry.menuBarHeight - currentGeometry.floatingDrop
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            canvas.stopMotion()
+            canvas.setHoverFollowTarget(size: size, shift: shift, lift: lift,
+                                        from: (startSize, startShift, startLift),
+                                        initialVelocity: (motion.width, motion.height,
+                                                          motion.shift + (overlay?.vx ?? 0),
+                                                          motion.lift - (overlay?.vy ?? 0)),
+                                        baseLift: previousLift,
+                                        maxBottomOffset: maxBottomOffset)
+            canvas.renderCurrentHoverFollow()
+            CATransaction.commit()
             return true
         }
         let previousLift = currentGeometry.surfaceLift
@@ -1203,74 +1452,14 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                                     from: (startSize, startShift, startLift),
                                     baseLift: previousLift,
                                     maxBottomOffset: maxBottomOffset)
+        canvas.advanceHoverFollow(at: CACurrentMediaTime())
         return true
     }
 
-    /// Carries the running hover expansion on to `size` at its speed, on the
-    /// render server: started again from where it was drawn, every pointer
-    /// move restarted the spring from rest and the island grew in steps. The
-    /// shift and lift stay with the overlay. False when it cannot carry on.
-    private func retargetHoverMotion(to size: CGSize, lift: CGFloat) -> Bool {
-        let now = CACurrentMediaTime()
-        let geometry = currentGeometry
-        guard geometry.besideAnchor == nil,
-              let carried = canvas.carriedMotion(to: size, at: now, turning: true) else { return false }
-        let raw = carried.frames()
-        var sizes = raw.sizes
-        // The centre keeps its own way home from where the hover began.
-        let times = raw.keyTimes.map { carried.begin + raw.duration * $0 }
-        let offsets = zip(raw.keyTimes, times).map { $0 == 1 ? 0 : carried.offset(at: $1) }
-        let verticalOffsets = zip(raw.keyTimes, times).map { $0 == 1 ? 0 : carried.verticalOffset(at: $1) }
-        let maxHeight = geometry.menuBarHeight - geometry.floatingDrop + max(lift, geometry.surfaceLift)
-        if geometry.cameraCapsule, !geometry.floats, size.height <= maxHeight + 1 {
-            for index in sizes.indices {
-                sizes[index].height = min(sizes[index].height, max(0, maxHeight - verticalOffsets[index]))
-            }
-        }
-        // The camera-lift inset keeps blending from where the expansion began.
-        let endInset = geometry.roundsEnds
-            ? NotchLayout.cameraLiftInset(width: size.width, cameraWidth: geometry.cameraWidth, lift: geometry.cameraLift)
-            : 0
-        let paths: [CGPath] = sizes.indices.map { index in
-            var inset: CGFloat?
-            if let origin = motionInsetOrigin, abs(origin.inset - endInset) > 0.01 {
-                let span = size.width - origin.width
-                let progress = abs(span) >= 0.5 ? min(1, max(0, (raw.sizes[index].width - origin.width) / span)) : 1
-                inset = origin.inset + (endInset - origin.inset) * progress
-            }
-            return canvas.silhouettePath(for: sizes[index], offset: offsets[index],
-                                         verticalOffset: verticalOffsets[index], topInsetOverride: inset)
-        }
-        // The content rides the top edge down as it did in the motion begun.
-        let contentTranslation: CAKeyframeAnimation? = verticalOffsets.contains(where: { abs($0) >= 0.5 }) ? {
-            let translation = CAKeyframeAnimation(keyPath: "transform.translation")
-            translation.values = verticalOffsets.map { NSValue(size: CGSize(width: 0, height: $0)) }
-            translation.keyTimes = raw.keyTimes.map { NSNumber(value: $0) }
-            translation.calculationMode = .linear
-            translation.duration = raw.duration
-            translation.beginTime = carried.begin
-            translation.fillMode = .backwards
-            return translation
-        }() : nil
-        animationGeneration += 1
-        let animation = CAKeyframeAnimation(keyPath: "path")
-        animation.values = paths
-        animation.keyTimes = raw.keyTimes.map { NSNumber(value: $0) }
-        animation.calculationMode = .linear
-        animation.duration = raw.duration
-        animation.beginTime = carried.begin
-        animation.fillMode = .backwards
-        animation.delegate = self
-        animation.setValue(animationGeneration, forKey: "notchGeneration")
-        targetSize = size
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        canvas.setContentSize(size)
-        canvas.layoutSubtreeIfNeeded()
-        canvas.animate(animation, from: nil, contentTranslation: contentTranslation, motion: carried)
-        CATransaction.commit()
-        CATransaction.flush()
-        return true
+    /// Hovered around a camera capsule, the closed content's own height, to
+    /// centre it in the taller island; nil keeps it at the top edge.
+    func setContentRestingHeight(_ height: CGFloat?) {
+        canvas.contentRestingHeight = height
     }
 
     func setHoverHandler(_ handler: @escaping (Bool) -> Void) {
@@ -1362,6 +1551,69 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         sampleMissionControl()
     }
 
+    /// How long a side island waits for the system's to return.
+    private static let systemIslandReturn: TimeInterval = 0.5
+    /// A closed side island keeps its place in Mission Control, as the
+    /// system's island does, and goes by that island alone: it moves with it,
+    /// merges into the camera once it is gone and comes out again as it
+    /// returns. Timed from Mission Control itself, whose zoom a trackpad can
+    /// hold, reverse and let go of at any point, it was always out of step.
+    private var staysInOverview = false {
+        didSet { if staysInOverview != oldValue { followsSystemIslandClosely?(staysInOverview) } }
+    }
+    /// Asks for the system's island to be read often, or no longer.
+    var followsSystemIslandClosely: ((Bool) -> Void)?
+    /// The staying island has merged away, as the system's is gone.
+    private var mergedInOverview = false
+    private var overviewGoneSince: TimeInterval?
+    /// The motion under way brings the island out from the system's.
+    private var emergesBeside = false
+    /// The latest motion in or out beside the system's island.
+    private var besideMotion: NotchBesideMotion?
+    /// The same for an island opening from beside the system's, or closing
+    /// back there: where that one's pill is drawn meanwhile.
+    private var pillMotion: NotchBesideMotion?
+    /// When the system's island began to draw in, while it shows none.
+    var systemIslandEnded: TimeInterval?
+    /// Told of no more, its pill still stands where it was: long enough to
+    /// merge into it there.
+    var systemIslandStandsEmpty = false
+    /// How tall the system's island stands while it is open, and how tall it
+    /// did when this one was last laid out beside it.
+    var systemIslandOpenHeight: CGFloat?
+    private var laidOutOpenHeight: CGFloat?
+    /// The island had begun to leave when Mission Control closed. Until then
+    /// it is still whole on screen, and its content has nothing to return from.
+    private var missionControlShrank = false
+
+    private func followSystemIslandInOverview() {
+        guard let size = missionControlRestorationSize, let geometry = missionControlRestorationGeometry,
+              geometry.besideSystemIsland != nil else {
+            mergeInOverview()
+            return
+        }
+        // Anything opened meanwhile waits for Mission Control to close.
+        guard size.height <= geometry.stripHeight + 1 + NotchHoverEmphasis.sideGrowth else { return }
+        let emerges = mergedInOverview
+        present(size: size, geometry: geometry, animated: true, transitionContent: emerges ? .reveal : .none,
+                usesGlass: missionControlRestorationUsesGlass, steady: true, preserveMissionControlRestoration: true)
+        mergedInOverview = false
+        missionControlShrank = false
+    }
+
+    private func mergeInOverview() {
+        // The system's island still up, only this one has nothing to show.
+        guard !mergedInOverview,
+              let system = missionControlRestorationGeometry?.besideSystemIsland ?? cameraGeometry?.physicalCamera
+                ?? currentGeometry.besideSystemIsland else { return }
+        let merged = currentGeometry.merged(into: system, under: cameraGeometry?.physicalCamera)
+        mergedInOverview = true
+        missionControlShrank = true
+        // Under the camera it is out of sight, and stays on screen there.
+        present(size: merged.mergedSize, geometry: merged, animated: true, transitionContent: .depart,
+                steady: true, preserveMissionControlRestoration: true, joinsSystemIsland: true)
+    }
+
     private func sampleMissionControl() {
         missionControlFrameProbeCount += 1
         let overview = NotchFrameProbe.overviewIsVisible(on: currentGeometry.screen)
@@ -1398,13 +1650,25 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             }
             desktopReadings += 1
             guard desktopReadings >= 3 else { return }
+            // An activity that ended with its desktop out of sight, as a
+            // camera preview's does, starts again now. Shown before that, the
+            // island would grow around the camera only to step aside at once.
+            if staysInOverview, mergedInOverview, missionControlRestorationSize != nil {
+                let now = ProcessInfo.processInfo.systemUptime
+                let since = overviewGoneSince ?? now
+                overviewGoneSince = since
+                guard now - since >= Self.systemIslandReturn else { return }
+            }
             restoreFromMissionControl()
         }
     }
 
     private func concealForMissionControl() {
         concealedForMissionControl = true
+        mergedInOverview = false
+        overviewGoneSince = nil
         missionControlConcealmentHandled = false
+        missionControlShrank = false
         recordMissionControlRequest(size: hidesWhenSettled ? nil : targetSize, geometry: currentGeometry, usesGlass: targetUsesGlass)
         // Reopened during the fade back in, the panel is still on its way
         // to the alpha kept from the first entry.
@@ -1413,7 +1677,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
         missionControlMouseEvents = mouseEventsBeforeHide ?? panel.ignoresMouseEvents
         panel.ignoresMouseEvents = true
-        if panel.isVisible {
+        if panel.isVisible, !hidesWhenSettled, !relocationHidden, currentGeometry.besideSystemIsland != nil,
+           targetSize.height <= currentGeometry.stripHeight + 1 + NotchHoverEmphasis.sideGrowth {
+            staysInOverview = true
+            completeMissionControlConcealment()
+        } else if panel.isVisible {
             // Mission Control's zoom holds the island's last frame on screen
             // until it ends; motion begun meanwhile showed only as a jump to
             // wherever it had got to. Keep any active indicator intact until
@@ -1443,6 +1711,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // of flashing an intermediate presentation before restore runs.
         completeMissionControlConcealment()
         concealedForMissionControl = false
+        staysInOverview = false
         // A shrink still waiting for the zoom to end has nothing to do now.
         missionControlShrinkGeneration += 1
         desktopReadings = 0
@@ -1467,9 +1736,11 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             if resumes { fadeMissionControl(to: alpha) } else { setMissionControlAlpha(alpha) }
             present(size: restoreSize, geometry: restoreGeometry,
                     animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                    transitionContent: .reveal, revealFromHidden: !resumes, usesGlass: usesGlass)
+                    transitionContent: resumes && !missionControlShrank && restoreSize == targetSize ? .none : .reveal,
+                    revealFromHidden: !resumes, usesGlass: usesGlass)
             if !panel.isVisible { panel.orderFrontRegardless() }
             restoringFromMissionControl = false
+            mergedInOverview = false
         } else {
             // An external hide cancels restoration even if the entry animation
             // is still drawing a nonzero camera cutout.
@@ -1486,28 +1757,42 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         missionControlDidConceal?()
     }
 
+    /// The island's geometry around the camera while it stands beside the
+    /// system's island: where it merges to once that one is gone.
+    var cameraGeometry: NotchGeometry?
+
     /// Mission Control opening takes the island back into the screen edge,
     /// the way it grows out of it when Mission Control closes, then fades
-    /// what is left so nothing stays where the overview draws. A hidden or
-    /// resting island, or Reduce Motion, just fades.
+    /// what is left so nothing stays where the overview draws. A side island
+    /// merges into the system's, or into the camera where that one has gone.
+    /// A hidden or resting island, or Reduce Motion, just fades.
     private func shrinkForMissionControl() {
-        let hidden = currentGeometry.hiddenSize
+        missionControlShrank = true
+        let isBeside = currentGeometry.besideSystemIsland != nil
+        // The system's island stays up in Mission Control, narrower or wider
+        // than it was: the geometry asked for since entry has it as it is now.
+        // Gone already, as a camera preview's, it leaves the camera to merge
+        // into just the same.
+        let system = isBeside ? (missionControlRestorationGeometry ?? currentGeometry).besideSystemIsland
+            ?? cameraGeometry?.physicalCamera : nil
+        // Into the camera itself: a notice reaching toward its wider side has
+        // its centre beside the camera's. The restoration keeps the geometry
+        // recorded on entry; this shrink must not replace it.
+        var centred = system.map { currentGeometry.merged(into: $0, under: cameraGeometry?.physicalCamera) }
+            ?? (isBeside ? cameraGeometry : nil) ?? currentGeometry
+        centred.surfaceShift = 0
+        let hidden = system == nil ? centred.hiddenSize : centred.mergedSize
         let drawn = canvas.visibleSize ?? targetSize
 #if LATTICE_DEVELOPMENT
         NotchTrace.log("shrinkMC drawn=\(drawn) hidden=\(hidden) anim=\(isAnimating) alpha=\(panel.alphaValue) hideSettled=\(hidesWhenSettled)")
 #endif
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !hidesWhenSettled,
-              !relocationHidden, drawn != hidden else {
+              !relocationHidden, isBeside || drawn != hidden else {
             fadeMissionControl(to: 0) { [weak self] in
                 self?.completeMissionControlConcealment()
             }
             return
         }
-        // Into the camera itself: a notice reaching toward its wider side has
-        // its centre beside the camera's. The restoration keeps the notice's
-        // geometry, recorded on entry; this shrink must not replace it.
-        var centred = currentGeometry
-        centred.surfaceShift = 0
         // Steps left from an earlier visit, cut short by a restore, stay out
         // of this one.
         missionControlShrinkGeneration += 1
@@ -1518,7 +1803,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // it is out of sight; only then does it tuck a little further in, so
         // no hairline of its outline shows as it fades.
         present(size: hidden, geometry: centred, animated: true, transitionContent: .depart,
-                steady: true, preserveMissionControlRestoration: true)
+                steady: true, preserveMissionControlRestoration: true, joinsSystemIsland: system != nil)
         whenSettled { [weak self] in
             guard let self, self.concealedForMissionControl, self.panel.alphaValue > 0,
                   shrink == self.missionControlShrinkGeneration else { return }
@@ -2282,7 +2567,7 @@ private final class NotchHoverFollowTick: NSObject {
     weak var canvas: NotchCanvas?
     init(canvas: NotchCanvas) { self.canvas = canvas }
     @objc func fire(_ sender: CADisplayLink) {
-        canvas?.advanceHoverFollow(at: sender.timestamp)
+        canvas?.advanceHoverFollow(at: sender.targetTimestamp)
     }
 }
 
@@ -2302,6 +2587,9 @@ private final class NotchCanvas: NSView {
     private var followTarget: (size: CGSize, shift: CGFloat, lift: CGFloat)?
     private var followCurrent: (size: CGSize, shift: CGFloat, lift: CGFloat)?
     private var followVelocity: (width: CGFloat, height: CGFloat, shift: CGFloat, lift: CGFloat) = (0, 0, 0, 0)
+    /// Where the content's top sits on screen, less its centring and the
+    /// follow's lift, held from the follow's start: a layout meanwhile
+    /// moves the content's frame, and the follow keeps the content in place.
     private var followHostBaseLift: CGFloat?
     private var overlayTarget: (dx: CGFloat, dy: CGFloat)?
     private var overlayCurrent: (dx: CGFloat, dy: CGFloat) = (0, 0)
@@ -2323,6 +2611,9 @@ private final class NotchCanvas: NSView {
     /// part of the mask, beside the outline rather than in it: the outline's
     /// own bounds tell the island's size, place and lift as it is drawn.
     private let neck = CAShapeLayer()
+    /// The same neck painted: an island opening into glass draws its own
+    /// black only within its outline.
+    private let neckFill = CAShapeLayer()
     private let edge = CAShapeLayer()
     private let edgeMask = CALayer()
     /// Nil hangs the island from the top edge; a capsule floats this far inside it.
@@ -2333,6 +2624,30 @@ private final class NotchCanvas: NSView {
     /// and the camera's width.
     private var cameraLift: (lift: CGFloat, cameraWidth: CGFloat) = (0, 0)
     private var openTopRadius: CGFloat = 24
+    /// How tall the island is open, at the open end of its latest resize.
+    private var openHeight: CGFloat = 0
+    /// Told before each resize from `start`. One that interrupts another
+    /// keeps that one's, so the corners go on from where they are drawn.
+    func prepareCorners(from start: CGFloat, to end: CGFloat, interrupting: Bool) {
+        openHeight = [interrupting ? openHeight : start, end].filter { $0 > openTopRadius * 2 }.min() ?? 0
+    }
+    /// The camera's housing, in this view, while the system's island sits
+    /// over the open one. macOS outlines its own the stronger the darker it
+    /// is under it, and even a dark grey there calms that line. Behind the
+    /// housing nothing of it can ever be seen.
+    var coveredCamera: (() -> CGRect?)?
+    private let cameraPatch = CALayer()
+    func updateCameraPatch() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let camera = coveredCamera?()
+        cameraPatch.isHidden = camera == nil
+        if let camera {
+            cameraPatch.frame = camera
+            cameraPatch.cornerRadius = camera.height / 2
+        }
+        CATransaction.commit()
+    }
     /// The size the silhouette's model path was drawn for.
     private var silhouetteSize = CGSize.zero
     private var outlineEnabled = false
@@ -2378,8 +2693,14 @@ private final class NotchCanvas: NSView {
         layer?.mask = silhouette
         neck.fillColor = NSColor.black.cgColor
         neck.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        neckFill.fillColor = neck.fillColor
+        neckFill.actions = neck.actions
+        neckFill.zPosition = -1
+        silhouette.actions = ["transform": NSNull()]
+        edge.actions = ["transform": NSNull()]
         silhouette.addSublayer(neck)
         addSubview(backdrop)
+        layer?.addSublayer(neckFill)
         addSubview(host)
         mascotBridge.isHidden = true
         addSubview(mascotBridge)
@@ -2398,6 +2719,10 @@ private final class NotchCanvas: NSView {
         edgeMask.frame = CGRect(x: -10_000, y: Self.outlineTopGap, width: 20_000, height: 20_000)
         edge.mask = edgeMask
         layer?.addSublayer(edge)
+        cameraPatch.isHidden = true
+        cameraPatch.zPosition = 1
+        cameraPatch.backgroundColor = NSColor(srgbRed: 0.35, green: 0.35, blue: 0.35, alpha: 1).cgColor
+        layer?.addSublayer(cameraPatch)
         contentVisibility.name = "notch.contentVisibility"
         contentVisibility.backgroundColor = NSColor.black.cgColor
         contentVisibility.opacity = 1
@@ -2690,14 +3015,46 @@ private final class NotchCanvas: NSView {
                               cutoutWidth: cutout, roundEnds: roundEnds,
                               cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
                               topInsetOverride: topInsetOverride,
-                              openTopRadius: openTopRadius)
+                              openTopRadius: openTopRadius, openHeight: openHeight)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
+    }
+
+    /// Hovered around a camera capsule, the closed content's own height: it
+    /// sits centred top to bottom in the taller island rather than hanging
+    /// from its top edge. Nil keeps it at the top.
+    var contentRestingHeight: CGFloat?
+    /// How far below the island's top edge the content is laid out, and how
+    /// much further a pointer follow carries it.
+    private(set) var hostCentring: CGFloat = 0
+    /// How far the running motion has the content from its frame, on screen
+    /// now, apart from what the layer itself is given.
+    var presentedContentMotionLift: CGFloat {
+        guard let layer = host.layer, layer.animation(forKey: Self.motionKey) != nil else { return 0 }
+        return (layer.presentation()?.transform.m42 ?? layer.transform.m42) - layer.transform.m42
+    }
+    private(set) var followCentringOffset: CGFloat = 0
+
+    func contentCentring(for height: CGFloat) -> CGFloat {
+        guard let resting = contentRestingHeight, resting > 0, height.isFinite else { return 0 }
+        return max(0, height - resting) / 2
     }
 
     /// The resize the silhouette is running, to draw the material for the
     /// frame about to be shown rather than the one already on screen.
     private var motionTimeline: NotchMotionTimeline?
+    /// How fast the running resize moves the island now, per second: its
+    /// width, height, centre and lift. Zero at rest.
+    func motionVelocity(at time: CFTimeInterval) -> (width: CGFloat, height: CGFloat, shift: CGFloat, lift: CGFloat) {
+        guard let motion = motionTimeline else { return (0, 0, 0, 0) }
+        let step: CFTimeInterval = 1.0 / 240
+        let before = motion.size(at: time - step), after = motion.size(at: time + step)
+        let span = CGFloat(step * 2)
+        return ((after.width - before.width) / span,
+                (after.height - before.height) / span,
+                (motion.offset(at: time + step) - motion.offset(at: time - step)) / span,
+                -(motion.verticalOffset(at: time + step) - motion.verticalOffset(at: time - step)) / span)
+    }
     var motionProbeStart: CGSize? { motionTimeline?.start }
     /// How far the running resize travels from where it began, nil at rest.
     var motionTravel: CGFloat? {
@@ -2716,7 +3073,13 @@ private final class NotchCanvas: NSView {
     func animate(_ animation: CAAnimation, from: CGPath?, contentTranslation: CAAnimation? = nil,
                  neckAnimation: CAAnimation? = nil,
                  motion: NotchMotionTimeline? = nil) {
-        endPull()
+        // Only a pull left on the island is dropped: dropping one that is not
+        // there reset the content's transform, and the pointer's lift it
+        // carried while a hover grew blinked out for a frame at every move.
+        if pulledSize != nil || pullRelease != nil || silhouette.animation(forKey: Self.pullKey) != nil
+            || host.layer?.animation(forKey: Self.pullKey) != nil || host.layer?.animation(forKey: Self.handoffKey) != nil {
+            endPull()
+        }
         motionStart = nil
         motionStartOffset = 0
         motionTimeline = motion
@@ -2726,9 +3089,18 @@ private final class NotchCanvas: NSView {
         silhouette.add(animation, forKey: Self.motionKey)
         neck.removeAnimation(forKey: Self.motionKey)
         neck.path = nil
-        if let neckAnimation { neck.add(neckAnimation, forKey: Self.motionKey) }
+        neckFill.removeAnimation(forKey: Self.motionKey)
+        if let neckAnimation {
+            neck.add(neckAnimation, forKey: Self.motionKey)
+            neckFill.add(neckAnimation, forKey: Self.motionKey)
+        }
         host.layer?.removeAnimation(forKey: Self.motionKey)
         if let contentTranslation {
+            // Added to what the layer is given meanwhile: the pointer's lift
+            // rides the same translation while a hover grows, and replaced by
+            // the motion's, it waited the motion out and the content jumped
+            // up by it as the motion ended.
+            (contentTranslation as? CAPropertyAnimation)?.isAdditive = true
             host.layer?.add(contentTranslation, forKey: Self.motionKey)
         }
         if let motion {
@@ -2764,11 +3136,14 @@ private final class NotchCanvas: NSView {
     func clearNeck() {
         neck.removeAnimation(forKey: Self.motionKey)
         neck.path = nil
+        neckFill.removeAnimation(forKey: Self.motionKey)
     }
 
     /// Only a solid island turns liquid: glass, or an outline, would show
     /// the neck as a seam of its own.
     var allowsLiquid: Bool { !outlineEnabled && !usesGlass }
+    /// Opening into glass, an island is still black while it is small.
+    var allowsNeck: Bool { !outlineEnabled }
 
     /// The rect the silhouette fills at `size`, as `silhouettePath` places
     /// it, in the mask layer's own coordinates.
@@ -2796,7 +3171,7 @@ private final class NotchCanvas: NSView {
                               floatingGap: floatingGap,
                               cutoutWidth: cutout, roundEnds: roundEnds,
                               cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
-                              openTopRadius: openTopRadius)
+                              openTopRadius: openTopRadius, openHeight: openHeight)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
     }
@@ -2821,10 +3196,15 @@ private final class NotchCanvas: NSView {
         overlayTarget = nil
         overlayCurrent = (0, 0)
         overlayVelocity = (0, 0)
+        if !CATransform3DIsIdentity(silhouette.transform) { silhouette.transform = CATransform3DIdentity }
+        if !CATransform3DIsIdentity(edge.transform) { edge.transform = CATransform3DIdentity }
+        if let layer = host.layer, !CATransform3DIsIdentity(layer.sublayerTransform) {
+            layer.sublayerTransform = CATransform3DIdentity
+        }
         if followCurrent == nil {
             followCurrent = start
             followVelocity = initialVelocity
-            followHostBaseLift = baseLift
+            followHostBaseLift = host.frame.minY - hostCentring + baseLift
         }
         followTarget = (size, shift, lift)
         followMaxBottomOffset = maxBottomOffset
@@ -2842,9 +3222,26 @@ private final class NotchCanvas: NSView {
         silhouetteSize = current.size
         silhouette.path = continuousSilhouettePath(for: current.size, shift: current.shift, lift: current.lift)
         edge.path = silhouette.path
-        if let baseLift = followHostBaseLift, let layer = host.layer {
-            layer.transform = CATransform3DMakeTranslation(0, baseLift - current.lift, 0)
+        applyFollowContentTransform()
+        // The glass and black behind the content follow along, as far as
+        // where the island is headed: left where the hover settled, the end
+        // the pointer stretched past them showed as an empty rim.
+        if let path = silhouette.path {
+            let contour = CGMutablePath()
+            contour.addPath(inCanvas(path))
+            if let target = followTarget {
+                contour.addPath(inCanvas(continuousSilhouettePath(for: target.size, shift: target.shift, lift: target.lift)))
+            }
+            setBackdropContour(contour)
         }
+    }
+
+    /// The content's place in a follow, from the frame it has now.
+    private func applyFollowContentTransform() {
+        guard let anchor = followHostBaseLift, let current = followCurrent, let layer = host.layer else { return }
+        followCentringOffset = contentCentring(for: current.size.height) - hostCentring
+        let y = anchor + contentCentring(for: current.size.height) - current.lift - host.frame.minY
+        layer.transform = CATransform3DMakeTranslation(0, y, 0)
     }
 
     var hasActiveHoverFollow: Bool {
@@ -2852,6 +3249,7 @@ private final class NotchCanvas: NSView {
     }
 
     func stopHoverFollow() {
+        followCentringOffset = 0
         followDisplayLink?.invalidate()
         followDisplayLink = nil
         followTarget = nil
@@ -2861,26 +3259,50 @@ private final class NotchCanvas: NSView {
         overlayTarget = nil
         overlayCurrent = (0, 0)
         overlayVelocity = (0, 0)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
+        // Left to whatever transaction the caller is in, never a commit of
+        // its own: committed alone, the island lost the pointer's offset a
+        // frame before the motion or follow that replaces it reached the
+        // screen. The layers take a transform without an implicit animation.
         if !CATransform3DIsIdentity(silhouette.transform) { silhouette.transform = CATransform3DIdentity }
         if !CATransform3DIsIdentity(edge.transform) { edge.transform = CATransform3DIdentity }
-        if let layer = host.layer, !CATransform3DIsIdentity(layer.transform) {
-            layer.transform = CATransform3DIdentity
+        if let layer = host.layer {
+            if !CATransform3DIsIdentity(layer.transform) { layer.transform = CATransform3DIdentity }
+            if !CATransform3DIsIdentity(layer.sublayerTransform) { layer.sublayerTransform = CATransform3DIdentity }
         }
-        CATransaction.commit()
     }
 
-    fileprivate func advanceHoverFollow(at timestamp: CFTimeInterval) {
-        let dt = CGFloat(min(1.0 / 30.0, max(1.0 / 240.0, timestamp - followLastTimestamp)))
+    /// Steps the follow to `timestamp` by the time actually passed. The
+    /// pointer's moves step it too: a display link just made can take a
+    /// tenth of a second to deliver its first frame, and the island stood
+    /// at its resting size meanwhile, then grew late, in a second stage.
+    /// The spring is solved exactly, so any step is stable.
+    func advanceHoverFollow(at timestamp: CFTimeInterval) {
+        let elapsed = timestamp - followLastTimestamp
+        guard elapsed >= 0.001 else { return }
+        let dt = CGFloat(min(0.1, elapsed))
         followLastTimestamp = timestamp
-        let omega: CGFloat = 26
-        let expTerm = exp(-omega * dt)
-        func stepSpring(_ x: inout CGFloat, _ v: inout CGFloat, _ goal: CGFloat) {
+        // The island's own hover springs, as its first growth and the
+        // content's step out of the system pill use: on a stiffer spring of
+        // its own, the outline arrived while the content was still on its way.
+        func stepSpring(_ x: inout CGFloat, _ v: inout CGFloat, _ goal: CGFloat,
+                        _ spring: NotchMotion.Spring = NotchMotion.growingWidth) {
+            let natural = 2 * CGFloat.pi / CGFloat(spring.duration)
+            let damping = min(1, max(0, 1 - CGFloat(spring.bounce)))
             let err = x - goal
-            let temp = (v + omega * err) * dt
-            v = (v - omega * temp) * expTerm
-            x = goal + (err + temp) * expTerm
+            if damping >= 0.999 {
+                let decay = exp(-natural * dt)
+                let temp = (v + natural * err) * dt
+                v = (v - natural * temp) * decay
+                x = goal + (err + temp) * decay
+                return
+            }
+            let damped = natural * (1 - damping * damping).squareRoot()
+            let decay = exp(-damping * natural * dt)
+            let a = err
+            let b = (v + damping * natural * err) / damped
+            let c = cos(damped * dt), s = sin(damped * dt)
+            x = goal + decay * (a * c + b * s)
+            v = decay * ((b * damped - damping * natural * a) * c - (a * damped + damping * natural * b) * s)
         }
         if let oTarget = overlayTarget {
             stepSpring(&overlayCurrent.dx, &overlayVelocity.vx, oTarget.dx)
@@ -2899,7 +3321,11 @@ private final class NotchCanvas: NSView {
             CATransaction.setDisableActions(true)
             silhouette.transform = t
             edge.transform = t
-            host.layer?.transform = CATransform3DMakeTranslation(0, overlayCurrent.dy, 0)
+            // The content's lift goes beneath the layer's own transform, which
+            // the running motion animates: on one transform, the frame a
+            // retargeted motion began drew the motion's value alone and the
+            // content dipped by the lift at every pointer move.
+            host.layer?.sublayerTransform = CATransform3DMakeTranslation(0, overlayCurrent.dy, 0)
             CATransaction.commit()
             return
         }
@@ -2909,7 +3335,7 @@ private final class NotchCanvas: NSView {
             return
         }
         stepSpring(&current.size.width, &followVelocity.width, target.size.width)
-        stepSpring(&current.size.height, &followVelocity.height, target.size.height)
+        stepSpring(&current.size.height, &followVelocity.height, target.size.height, NotchMotion.growingHeight)
         stepSpring(&current.shift, &followVelocity.shift, target.shift)
         stepSpring(&current.lift, &followVelocity.lift, target.lift)
         // Enforce menu-bar bottom boundary on every rendered frame.
@@ -2969,7 +3395,25 @@ private final class NotchCanvas: NSView {
     /// glass showed without the dark gradient meant to cover it.
     fileprivate func advanceBackdrop(to target: CFTimeInterval) {
         backdropTicks += 1
-        guard var timeline = motionTimeline else { synchronizeBackdrop(); return }
+        guard var timeline = motionTimeline else {
+            if var spring = pullRelease {
+                if let began = silhouette.animation(forKey: Self.pullKey)?.beginTime, began > spring.begin {
+                    spring.begin = began
+                    pullRelease = spring
+                }
+                // Glass draws its rim at its own edge: led past the outline,
+                // the outline clipped the rim off and the springing edge
+                // showed soft and bare. It is aimed at the frame it reaches
+                // the screen on instead; black can lead, as nothing marks its edge.
+                let time = max(target, spring.begin)
+                setBackdropContour(usesGlass ? inCanvas(silhouettePath(for: spring.size(at: time),
+                                                                       verticalOffset: releasedDrop(of: spring, at: time)))
+                                             : leadingContour(of: spring, at: time))
+            } else {
+                synchronizeBackdrop()
+            }
+            return
+        }
         // Timed from the moment the motion reached the screen, which Core
         // Animation stamps on it once committed. Timed from when it was made,
         // everything that follows it ran ahead of the drawn island by the
@@ -2984,22 +3428,53 @@ private final class NotchCanvas: NSView {
     /// How far ahead the material is drawn: past any stall of the main thread
     /// a resize usually meets, such as the new page it brings laying out.
     private static let backdropLead: CFTimeInterval = 0.12
+    private static let backdropTrail: CFTimeInterval = 0.05
 
     /// The material for the island at `time`, as large as it will grow over
     /// the lead. Drawn on the main thread, it trailed the mask whenever that
     /// thread was busy, and the island's edge lagged its own motion and the
     /// buttons riding it; ahead of the mask, the mask alone shapes the edge.
+    ///
+    /// It covers where the island was a moment before too: a closing one,
+    /// still drawn larger than that, showed the material's own edge inside.
     private func leadingContour(of timeline: NotchMotionTimeline, at time: CFTimeInterval) -> CGPath {
-        var size = timeline.size(at: time)
-        var minVerticalOffset = timeline.verticalOffset(at: time)
+        var left = CGFloat.infinity, right = -CGFloat.infinity, top = CGFloat.infinity, bottom = -CGFloat.infinity
+        let moments = (0...8).map { time + Self.backdropLead * Double($0) / 8 }
+            + (1...3).map { max(timeline.begin, time - Self.backdropTrail * Double($0) / 3) }
+        for moment in moments {
+            let size = timeline.size(at: moment), centre = timeline.offset(at: moment), y = timeline.verticalOffset(at: moment)
+            left = min(left, centre - size.width / 2)
+            right = max(right, centre + size.width / 2)
+            top = min(top, y)
+            bottom = max(bottom, y + size.height)
+        }
+        return inCanvas(silhouettePath(for: CGSize(width: right - left, height: bottom - top),
+                                       offset: (left + right) / 2, verticalOffset: top))
+    }
+
+    /// The material for a let-go pull at `time`, led as a resize's is: read
+    /// from the outline as it was drawn, it trailed a frame or more, and the
+    /// content springing back ahead of it showed past the glass.
+    private func leadingContour(of spring: NotchPullSpring, at time: CFTimeInterval) -> CGPath {
+        var size = spring.size(at: time)
+        var top = releasedDrop(of: spring, at: time)
+        var bottom = top + size.height
         for step in 1...8 {
             let aheadTime = time + Self.backdropLead * Double(step) / 8
-            let ahead = timeline.size(at: aheadTime)
-            size = CGSize(width: max(size.width, ahead.width), height: max(size.height, ahead.height))
-            minVerticalOffset = min(minVerticalOffset, timeline.verticalOffset(at: aheadTime))
+            let ahead = spring.size(at: aheadTime), drop = releasedDrop(of: spring, at: aheadTime)
+            size.width = max(size.width, ahead.width)
+            top = min(top, drop)
+            bottom = max(bottom, drop + ahead.height)
         }
-        return inCanvas(silhouettePath(for: size, offset: timeline.offset(at: time),
-                                       verticalOffset: minVerticalOffset))
+        size.height = bottom - top
+        return inCanvas(silhouettePath(for: size, verticalOffset: top))
+    }
+
+    /// How far down a let-go bubble still hangs at `time`.
+    private func releasedDrop(of spring: NotchPullSpring, at time: CFTimeInterval) -> CGFloat {
+        let travel = spring.from.height - spring.to.height
+        guard releasedDrop != 0, abs(travel) > 0.01 else { return 0 }
+        return releasedDrop * (spring.size(at: time).height - spring.to.height) / travel
     }
 
     /// The size shown while a resize is being prepared, before its motion.
@@ -3008,6 +3483,12 @@ private final class NotchCanvas: NSView {
     var motionStartOffset: CGFloat = 0
     /// How far that size's top edge still sits from the island's new one.
     var motionStartVerticalOffset: CGFloat = 0
+
+    /// How far the content is drawn from where it is laid out, sideways.
+    var visibleContentOffset: CGFloat? {
+        guard let layer = host.layer else { return nil }
+        return (layer.presentation() ?? layer).transform.m41 - layer.transform.m41
+    }
 
     /// How far the drawn island's centre sits right of the display's.
     var visibleShift: CGFloat? {
@@ -3068,15 +3549,22 @@ private final class NotchCanvas: NSView {
     /// The size the island is drawn at while the fingers pull it, before it
     /// opens or closes; nil at rest.
     private(set) var pulledSize: CGSize?
+    /// How far down the pull draws the whole island, and how far down a
+    /// let-go one began its way back.
+    private(set) var pulledDrop: CGFloat = 0
+    private var releasedDrop: CGFloat = 0
     private var pullSpringGeneration = 0
+    /// The spring a let-go pull is settling by, while it runs.
+    private var pullRelease: NotchPullSpring?
 
     /// Draws the island pulled to `size` while its content stretches by
     /// `stretch` (vertical scale from the top) and blurs by `blur` points.
     /// The outline is the island's own at that size, so corners stay true and
     /// the glass follows it.
-    func setPull(size: CGSize, stretch: CGFloat, blur: CGFloat) {
+    func setPull(size: CGSize, stretch: CGFloat, blur: CGFloat, drop: CGFloat = 0) {
         guard silhouette.animation(forKey: Self.motionKey) == nil else { return }
         pullSpringGeneration += 1
+        pullRelease = nil
         // A pull that could not draw while another resize moved, or that
         // jumps between events, eases the gap instead of snapping across it.
         let drawn = visibleSize ?? silhouetteSize
@@ -3092,8 +3580,9 @@ private final class NotchCanvas: NSView {
         silhouette.removeAnimation(forKey: Self.pullKey)
         edge.removeAnimation(forKey: Self.pullKey)
         pulledSize = size
+        pulledDrop = drop
         silhouetteSize = size
-        silhouette.path = silhouettePath(for: size)
+        silhouette.path = silhouettePath(for: size, verticalOffset: drop)
         edge.path = silhouette.path
         if eases, let from, let to = silhouette.path {
             let ease = CABasicAnimation(keyPath: "path")
@@ -3126,7 +3615,8 @@ private final class NotchCanvas: NSView {
             }
             setBackdropContour(inCanvas(path))
         }
-        applyPullContent(stretch: stretch, blur: blur)
+        // Moving as one, the content grows evenly with its island.
+        applyPullContent(stretch: stretch, blur: blur, even: drop > 0, drop: drop)
         CATransaction.commit()
     }
 
@@ -3134,13 +3624,20 @@ private final class NotchCanvas: NSView {
     /// once it has settled, unless a newer pull or resize took over.
     func releasePull(completion: @escaping () -> Void) {
         guard pulledSize != nil, silhouette.animation(forKey: Self.motionKey) == nil,
-              let from = silhouette.path else { endPull(); completion(); return }
+              let modelPath = silhouette.path else { endPull(); completion(); return }
+        // From the outline as drawn: a step's short ease may still be under
+        // way, and sprung from where that ease was headed, the outline
+        // jumped ahead of the content and then trailed it home.
+        let easing = silhouette.animation(forKey: Self.pullKey) != nil
+        let from = easing ? silhouette.presentation()?.path ?? modelPath : modelPath
+        let fromSize = easing ? surfaceSize(of: from) : pulledSize ?? contentSize
         pullSpringGeneration += 1
         let generation = pullSpringGeneration
         let rest = silhouettePath(for: contentSize)
         // Pulled out, it bounces back past rest and settles, like a band.
         // Pushed in, it has no room beyond its window to overshoot into.
-        let stretched = (pulledSize?.height ?? 0) > contentSize.height
+        // Nor has a bubble drawn down whole: the screen's edge cut its top flat.
+        let stretched = (pulledSize?.height ?? 0) > contentSize.height && pulledDrop == 0
         let spring = CASpringAnimation(keyPath: "path")
         spring.fromValue = from
         spring.toValue = rest
@@ -3149,6 +3646,14 @@ private final class NotchCanvas: NSView {
         spring.damping = stretched ? 17 : 30
         spring.initialVelocity = 0
         spring.duration = min(0.9, spring.settlingDuration)
+        // One spring times the outline, the glass behind it and the content
+        // in it, so the content cannot settle ahead of its island.
+        let release = NotchPullSpring(from: fromSize, to: contentSize, begin: CACurrentMediaTime(),
+                                      stiffness: Double(spring.stiffness), damping: Double(spring.damping),
+                                      duration: spring.duration)
+        pullRelease = release
+        releasedDrop = pulledDrop
+        pulledDrop = 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         pulledSize = nil
@@ -3159,21 +3664,40 @@ private final class NotchCanvas: NSView {
         if let border = spring.copy() as? CAAnimation { edge.add(border, forKey: Self.pullKey) }
         if let layer = host.layer {
             let presentedTransform = layer.presentation()?.transform ?? layer.transform
-            let unstretch = CASpringAnimation(keyPath: "transform")
-            unstretch.fromValue = NSValue(caTransform3D: presentedTransform)
-            unstretch.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-            unstretch.stiffness = spring.stiffness
-            unstretch.damping = spring.damping
+            // Frame by frame from the outline's own spring. A spring
+            // animation of the layer's transform never reached the screen:
+            // the content stood at rest the moment the fingers let go while
+            // the outline still sprang back around it.
+            let curve = release.curve()
+            let unstretch = CAKeyframeAnimation(keyPath: "transform")
+            unstretch.values = curve.fractions.map { fraction -> NSValue in
+                let left = 1 - CGFloat(fraction)
+                var transform = CATransform3DIdentity
+                transform.m11 = 1 + (presentedTransform.m11 - 1) * left
+                transform.m22 = 1 + (presentedTransform.m22 - 1) * left
+                transform.m41 = presentedTransform.m41 * left
+                transform.m42 = presentedTransform.m42 * left
+                return NSValue(caTransform3D: transform)
+            }
+            unstretch.keyTimes = curve.keyTimes
             unstretch.duration = spring.duration
+            unstretch.calculationMode = .linear
             layer.transform = CATransform3DIdentity
             layer.add(unstretch, forKey: Self.pullKey)
             if layer.filters?.isEmpty == false {
-                let radius = layer.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber
-                let unblur = CABasicAnimation(keyPath: "filters.\(Self.pullBlurName).inputRadius")
-                unblur.fromValue = radius ?? 0
-                unblur.toValue = 0
-                unblur.duration = spring.duration * 0.6
-                unblur.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                let presentedRadius = layer.presentation()?.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber
+                let radius = (presentedRadius ?? layer.value(forKeyPath: "filters.\(Self.pullBlurName).inputRadius") as? NSNumber)?.doubleValue ?? 0
+                // Sharpening as the outline comes home, by its spring. A
+                // point or so of blur already reads as sharp, so the radius
+                // follows the root of the way left: kept in step with the
+                // travel itself, the content looked whole with a third of
+                // the edge's way still to go.
+                let curve = release.curve()
+                let unblur = CAKeyframeAnimation(keyPath: "filters.\(Self.pullBlurName).inputRadius")
+                unblur.values = curve.fractions.map { NSNumber(value: radius * max(0, 1 - min(1, $0)).squareRoot()) }
+                unblur.keyTimes = curve.keyTimes
+                unblur.duration = spring.duration
+                unblur.calculationMode = .linear
                 layer.setValue(0, forKeyPath: "filters.\(Self.pullBlurName).inputRadius")
                 layer.add(unblur, forKey: Self.pullKey + ".blur")
             }
@@ -3199,7 +3723,9 @@ private final class NotchCanvas: NSView {
     /// a fast swipe, committing a frame or two after it began, made a jump.
     func endPull(handoff: Bool = false) {
         pullSpringGeneration += 1
+        pullRelease = nil
         pulledSize = nil
+        pulledDrop = 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
@@ -3255,7 +3781,7 @@ private final class NotchCanvas: NSView {
         CATransaction.commit()
     }
 
-    private func applyPullContent(stretch: CGFloat, blur: CGFloat) {
+    private func applyPullContent(stretch: CGFloat, blur: CGFloat, even: Bool, drop: CGFloat) {
         guard let layer = host.layer else { return }
         // What is on screen now, so a step too big for one frame (a fast
         // swipe covers the whole pull in an event or two) eases across.
@@ -3266,9 +3792,11 @@ private final class NotchCanvas: NSView {
         layer.removeAnimation(forKey: Self.pullKey + ".blur")
         layer.removeAnimation(forKey: Self.handoffKey)
         layer.removeAnimation(forKey: Self.handoffKey + ".blur")
-        let target = stretchTransform(scaleX: 1 + (stretch - 1) * 0.35, scaleY: stretch, in: layer)
+        let target = CATransform3DConcat(
+            stretchTransform(scaleX: even ? stretch : 1 + (stretch - 1) * 0.35, scaleY: stretch, in: layer),
+            CATransform3DMakeTranslation(0, drop, 0))
         layer.transform = target
-        if abs(shownTransform.m22 - target.m22) > 0.03 {
+        if abs(shownTransform.m22 - target.m22) > 0.03 || abs(shownTransform.m42 - target.m42) > 3 {
             let ease = CABasicAnimation(keyPath: "transform")
             ease.fromValue = NSValue(caTransform3D: shownTransform)
             ease.toValue = NSValue(caTransform3D: target)
@@ -3296,11 +3824,15 @@ private final class NotchCanvas: NSView {
         }
     }
 
-    /// A scale about the island's top centre, as the arrival's growth.
+    /// A scale about the island's top centre, as the arrival's growth. The
+    /// island need not sit in the middle of the content's frame: beside the
+    /// system's island it is off to one side, and scaled about the frame's
+    /// middle its content slid sideways as it stretched.
     private func stretchTransform(scaleX: CGFloat, scaleY: CGFloat, in layer: CALayer) -> CATransform3D {
         let anchor = CGPoint(x: layer.anchorPoint.x * layer.bounds.width, y: layer.anchorPoint.y * layer.bounds.height)
         let top = layer.contentsAreFlipped() ? layer.bounds.minY : layer.bounds.maxY
-        let offset = CGPoint(x: layer.bounds.midX - anchor.x, y: top - anchor.y)
+        let middle = islandX(contentSize) + contentSize.width / 2 - host.frame.minX + layer.bounds.minX
+        let offset = CGPoint(x: middle - anchor.x, y: top - anchor.y)
         let transform = CATransform3DScale(CATransform3DMakeTranslation(offset.x, offset.y, 0), scaleX, scaleY, 1)
         return CATransform3DTranslate(transform, -offset.x, -offset.y, 0)
     }
@@ -3846,20 +4378,32 @@ private final class NotchCanvas: NSView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             neck.frame = CGRect(origin: .zero, size: maskFrame.size)
+            neckFill.frame = maskFrame
             CATransaction.commit()
         }
         let topY = islandMinY?() ?? 0
-        silhouetteSize = motionStart ?? pulledSize ?? contentSize
-        silhouette.path = silhouettePath(for: silhouetteSize, offset: motionStart == nil ? 0 : motionStartOffset,
-                                         verticalOffset: motionStart == nil ? 0 : motionStartVerticalOffset)
-        edge.path = silhouette.path
+        if let current = followCurrent {
+            silhouetteSize = current.size
+            silhouette.path = continuousSilhouettePath(for: current.size, shift: current.shift, lift: current.lift)
+            edge.path = silhouette.path
+        } else {
+            silhouetteSize = motionStart ?? pulledSize ?? contentSize
+            silhouette.path = silhouettePath(for: silhouetteSize, offset: motionStart == nil ? 0 : motionStartOffset,
+                                             verticalOffset: motionStart == nil ? 0 : motionStartVerticalOffset)
+            edge.path = silhouette.path
+        }
         updateContrast()
         // Keep foreground layout fixed inside the reserved reveal area. Only
         // the separate backdrop's contour changes on animation frames.
         var hostFrame = NotchStage.frame(stage, in: bounds)
         hostFrame.origin.x = centre - stage.width / 2
-        hostFrame.origin.y += topY
-        if host.frame != hostFrame { host.frame = hostFrame }
+        hostCentring = contentCentring(for: contentSize.height)
+        hostFrame.origin.y += topY + hostCentring
+        if host.frame != hostFrame {
+            host.frame = hostFrame
+            // A follow under way keeps the content where it drew it.
+            applyFollowContentTransform()
+        }
         contentVisibility.frame = host.bounds
         layoutMascotBridge()
         if let arrival, arrival.width != host.layer?.bounds.width { installArrivalScale() }
@@ -3869,7 +4413,12 @@ private final class NotchCanvas: NSView {
         // by `topY`) so its black fill and dark top shade gradient always cover
         // a silhouette lifted above `topY` (e.g. opening from a lifted hover).
         if backdrop.frame != backdropFrame { backdrop.frame = backdropFrame }
-        synchronizeBackdrop()
+        if followCurrent != nil {
+            renderCurrentHoverFollow()
+        } else {
+            synchronizeBackdrop()
+        }
+        updateCameraPatch()
         activationButton.frame = activationRect.offsetBy(dx: islandX(contentSize), dy: topY)
         let hoverRect = CGRect(x: islandX(contentSize), y: topY, width: contentSize.width, height: contentSize.height)
         if hoverTrackingArea?.rect != hoverRect {

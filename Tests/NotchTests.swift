@@ -1246,8 +1246,75 @@ enum NotchTests {
                      && beside.stripHeight == 34 && beside.floatingDrop == 6,
                      "beside the system's island the island is a capsule as tall as it, at its height")
         suite.expect(beside.besideAnchor == 687 - NotchLayout.besideIslandGap
-                     && beside.besideShift(width: 200).map { 756 + $0 + 100 } == 679,
+                     && beside.besideShift(width: 200).map { abs(756 + $0 + 100 - (687 - NotchLayout.besideIslandGap)) <= 0.5 } == true,
                      "the island's right end stays a gap from the system's island, whatever its width")
+        let merged = beside.merged(into: system, under: CGRect(x: 726, y: 953, width: 59, height: 32))
+        let tucked = CGRect(x: screen.midX + merged.surfaceShift - merged.mergedSize.width / 2,
+                            y: screen.maxY - merged.floatingDrop - merged.mergedSize.height,
+                            width: merged.mergedSize.width, height: merged.mergedSize.height)
+        suite.expect(merged.mergedSize.height < 34 && system.contains(tucked) && abs(tucked.midY - system.midY) <= 1,
+                     "a side island leaving shrinks to rest wholly under the system's island")
+        // Hovered or pulled, the circle beside the system's island grows as one.
+        do {
+            let resting = beside.restingSize(showsContent: false)
+            let drawn = { (size: CGSize) in NotchLayout.capsuleBody(in: CGRect(origin: .zero, size: size), gap: 0).size }
+            let hovered = drawn(NotchHoverEmphasis.size(from: resting, geometry: beside))
+            let pulled = drawn(NotchHoverEmphasis.grown(resting, by: NotchPullStretch.sideGrowth))
+            let before = drawn(resting)
+            suite.expect(abs(hovered.width - before.width - 2) < 0.01 && hovered.height - before.height == 2
+                         && abs(hovered.width - hovered.height) < 1 && abs(pulled.width - pulled.height) < 1
+                         && pulled.height == 34 + NotchPullStretch.sideGrowth
+                         // Pulled from its hover it still stands clear of the system's island.
+                         && (NotchHoverEmphasis.sideGrowth + NotchPullStretch.sideGrowth) / 2 < 9,
+                         "beside the system's island a hovered or pulled circle grows as a circle")
+            let opening = stride(from: CGFloat(34), through: 76, by: 1).map {
+                NotchLayout.roundIslandCorners(height: $0, openTop: capsule.openTopRadius)
+            }
+            suite.expect(opening.allSatisfy { $0.top == $0.bottom && $0.continuous == 0 },
+                         "pulled or opening, a capsule keeps half circles for ends, never rounder above than below")
+            let way = stride(from: CGFloat(34), through: 330, by: 1).map {
+                NotchLayout.roundIslandCorners(height: $0, openTop: capsule.openTopRadius, openHeight: 330)
+            }
+            let resting330 = NotchLayout.roundIslandCorners(height: 330, openTop: capsule.openTopRadius)
+            let peak = way.map(\.bottom).max() ?? 0
+            let peakAt = way.firstIndex { $0.bottom == peak } ?? 0
+            suite.expect(peak > resting330.bottom
+                         && zip(way, way.dropFirst()).enumerated().allSatisfy { index, pair in
+                             abs(pair.1.bottom - pair.0.bottom) <= 0.51 && abs(pair.1.top - pair.0.top) <= 0.51
+                                 && (index < peakAt ? pair.1.bottom >= pair.0.bottom : pair.1.bottom <= pair.0.bottom + 0.2)
+                         }
+                         && way.last! == resting330,
+                         "opening, a capsule's roundness only settles into the open corners, never dips and grows back")
+            let wide = 84 + NotchPullStretch.capsuleWidening(width: 84, height: 61, limit: 72)
+            suite.expect(drawn(CGSize(width: wide, height: 61)).width >= 61 * 2
+                         && NotchPullStretch.capsuleWidening(width: 400, height: 61, limit: 72) == 0
+                         && NotchPullStretch.capsuleWidening(width: 60, height: 61, limit: 20) == 20,
+                         "a pulled bare island keeps a capsule's proportions, within the room it has")
+        }
+        // Open over the camera, the top row keeps clear of the system's pill.
+        do {
+            var open = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
+                                     layout: .spacious, menuBarHeight: 40, cameraDrop: 8)
+            let bare = open.headerCameraGap
+            open.systemPillGap = 138
+            suite.expect(bare == open.cameraWidth && open.headerCameraGap == 138 && open.surfaceShift == 0
+                         && NotchBand(geometry: open, contentWidth: open.contentWidth).side
+                            == (open.contentWidth - 138) / 2 - NotchBand.cameraClearance,
+                         "the open island's row keeps the system's pill as clear as the camera")
+            open.systemPillGap = 420
+            suite.expect(open.headerCameraGap == 0 && open.headerTopInset >= open.safeContentTop,
+                         "a pill too wide for the row beside it leaves the row below the camera")
+            suite.expect(NotchSystemIslandMonitor.isOpen(CGRect(x: 613, y: 830, width: 286, height: 157))
+                         && !NotchSystemIslandMonitor.isOpen(system),
+                         "the system's island is open once it is much taller than its pill")
+            let opened = CGRect(x: 613, y: 830, width: 286, height: 157), pointer = CGPoint(x: 756, y: system.midY)
+            suite.expect(NotchSystemIslandMonitor.growsUnderPointer(from: system, to: system.insetBy(dx: -6, dy: -3), pointer: pointer)
+                         && !NotchSystemIslandMonitor.growsUnderPointer(from: system, to: opened, pointer: pointer)
+                         && !NotchSystemIslandMonitor.growsUnderPointer(from: opened, to: system, pointer: pointer)
+                         && !NotchSystemIslandMonitor.growsUnderPointer(from: system, to: system.offsetBy(dx: 4, dy: 0), pointer: pointer)
+                         && !NotchSystemIslandMonitor.growsUnderPointer(from: system, to: system.insetBy(dx: -6, dy: -3), pointer: .zero),
+                         "only a hovered pill holds the island beside it; one sliding, opening or closing moves it at once")
+        }
         suite.expect(beside.restingSize(showsContent: false).height == 34
                      && beside.restingSize(showsContent: false).width - NotchLayout.shoulder(height: 34) * 2 <= 34.5,
                      "bare beside the system's island the island is a circle")
@@ -1264,12 +1331,49 @@ enum NotchTests {
         let monitor = NotchSystemIslandMonitor()
         var reported: [CGRect?] = []
         monitor.onChange = { reported.append($0) }
-        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34))
-        monitor.apply(nil)
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34), at: 1)
+        monitor.apply(nil, at: 2)
         let heldThroughOneMiss = monitor.frame != nil
-        monitor.apply(nil)
+        monitor.apply(nil, at: 2.5)
         suite.expect(heldThroughOneMiss && monitor.frame == nil && reported.count == 2,
                      "the system's island counts as idle only after two readings find nothing")
+        let standsOnceGone = monitor.standsEmpty
+        monitor.cameraWidth = 59
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34), at: 5)
+        monitor.apply(CGRect(x: 687, y: 955, width: 59, height: 32), at: 5.1)
+        let heldInPlace = monitor.frame != nil
+        monitor.apply(CGRect(x: 725, y: 954, width: 59, height: 32), at: 5.12)
+        suite.expect(standsOnceGone && heldInPlace && monitor.frame == nil && !monitor.standsEmpty,
+                     "told of no more, its empty pill still stands; drawn in to the camera, it goes once it leaves its place")
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34), at: 10)
+        let unknownWhileShown = monitor.endedAt == nil
+        monitor.cameraWidth = 59
+        monitor.apply(CGRect(x: 725, y: 953, width: 59, height: 32), at: 10.4)
+        suite.expect(unknownWhileShown && monitor.frame == nil && monitor.endedAt.map { abs($0 - 10.2) < 0.001 } == true,
+                     "its end counts from when it began, not from the reading that confirms it")
+        suite.expect(NotchSystemIslandMonitor.ending(lastSeen: 10, missed: 10.4, notified: 10.35) == 10.35
+                         && abs(NotchSystemIslandMonitor.ending(lastSeen: 10, missed: 10.4, notified: 9) - 10.2) < 0.001,
+                     "the menu bar's own word dates its end, unless it came before the island was last seen")
+        let endingPill = CGRect(x: 690, y: 954, width: 132, height: 32), bareCamera = CGRect(x: 727, y: 954, width: 59, height: 32)
+        suite.expect(NotchLiquid.body(from: endingPill, to: bareCamera, after: 0) == endingPill
+                         && NotchLiquid.body(from: endingPill, to: endingPill, after: 0.1) == endingPill
+                         && NotchLiquid.body(from: endingPill, to: bareCamera, after: 0.2).minX > 715
+                         && abs(NotchLiquid.body(from: endingPill, to: bareCamera, after: 2).minX - bareCamera.minX) < 0.5,
+                     "the neck's other end goes with the pill, from where it stood down to the camera")
+        let openedBody = NotchLiquid.islandBody(CGRect(x: 613, y: 954, width: 286, height: 33), openHeight: 157.5)
+        suite.expect(openedBody == CGRect(x: 613, y: 919, width: 286, height: 68)
+                         && NotchLiquid.islandBody(endingPill, openHeight: nil) == endingPill
+                         && NotchLiquid.islandBody(endingPill, openHeight: 60).height == 59,
+                     "open, the system's island meets the neck with its own round corner, not the pill's end")
+        monitor.followsClosely = true
+        monitor.cameraWidth = 59
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34))
+        monitor.apply(nil)
+        let heldThroughBlink = monitor.frame != nil
+        monitor.apply(CGRect(x: 687, y: 953, width: 134, height: 34))
+        monitor.apply(CGRect(x: 726, y: 953, width: 59, height: 32))
+        suite.expect(heldThroughBlink && monitor.frame == nil,
+                     "in Mission Control the system's island drawn in to the camera is gone at once, one blink is not")
         suite.expect(NotchSystemIslandMonitor.union([CGRect(x: 687, y: 6, width: 134, height: 34)], primaryTop: 993)
                      == CGRect(x: 687, y: 953, width: 134, height: 34)
                      && NotchSystemIslandMonitor.union([], primaryTop: 993) == nil,
@@ -1303,8 +1407,9 @@ enum NotchTests {
                      "a notch still hangs from the top edge")
 
         // The system's pill grows past the camera as the pointer nears it and
-        // is drawn above the island: a hovered strip's wings step out of its reach.
-        let clear = NotchLayout.systemPillHoverOutset.side + 1
+        // is drawn above the island: a hovered strip's wings step out of its
+        // reach, as far as the island grows, so they stay at its ends.
+        let clear = NotchHoverEmphasis.pulse
         let music = capsule.compactMusicGeometry
         var hoveredCapsule = capsule
         hoveredCapsule.clearsSystemPill = true
@@ -1315,7 +1420,15 @@ enum NotchTests {
         suite.expect(hoveredCapsule.pillClearance == clear && hoveredMusic.compactActivityCameraGap == 59 + clear * 2
                      && hoveredMusic.compactActivityWingWidth == music.compactActivityWingWidth
                      && hoveredMusic.compactActivitySize.width == music.compactActivitySize.width + clear * 2,
-                     "hovered, its wings step out past the system pill's reach, each as wide as before")
+                     "hovered, its wings step out as far as the island grows, past the system pill's reach, each as wide as before")
+        var roomyHovered = hoveredCapsule
+        roomyHovered.compactSideRoom = 200
+        let hoveredStrip = roomyHovered.compactMusicGeometry.compactActivitySize
+        let unleaned = NotchHoverEmphasis.growth(from: hoveredStrip, geometry: roomyHovered)
+        let leaning = NotchHoverEmphasis.growth(from: hoveredStrip, geometry: roomyHovered, lean: 1)
+        suite.expect(clear > NotchLayout.systemPillHoverOutset.side && unleaned == (0, 0)
+                     && leaning == (0, NotchHoverEmphasis.leanStretch),
+                     "a hovered strip grows only by its stepped wings, so its content stays at its ends, and stretches a little toward the pointer")
         suite.expect(capsule.collapsed.width == 59 + 88 && hoveredCapsule.collapsed.width == 59 + clear * 2 + 88,
                      "resting wings step out the same way, only while hovered")
         var hoveredNotch = hanging
@@ -1343,11 +1456,11 @@ enum NotchTests {
         let still = NotchHoverEmphasis.growth(from: wide, geometry: capsule)
         let right = NotchHoverEmphasis.growth(from: wide, geometry: capsule, lean: 1)
         let left = NotchHoverEmphasis.growth(from: wide, geometry: capsule, lean: -1)
-        suite.expect(still.leading == 10 - clear && still.trailing == 10 - clear
-                     && right.trailing > right.leading && right.leading > 0
+        suite.expect(still.leading == 0 && still.trailing == 0
+                     && right.trailing > 0 && right.leading == 0
                      && left.leading == right.trailing && left.trailing == right.leading
                      && NotchHoverEmphasis.shift(from: wide, geometry: capsule, lean: 1) > 0,
-                     "a hovered strip grows toward the side the pointer is on, as much in all as before")
+                     "a hovered strip stretches only on the side the pointer is on, its wings already at its ends")
         var roomyNotch = hanging
         roomyNotch.compactSideRoom = 100
         suite.expect(NotchHoverEmphasis.shift(from: CGSize(width: 185, height: 32), geometry: roomyNotch, lean: 1) == 0
@@ -1402,6 +1515,23 @@ enum NotchTests {
                      && NotchPullStretch.widening(from: CGSize(width: 480, height: 40), open: CGSize(width: 480, height: 329),
                                                   height: 28, limit: 40) == 0,
                      "a pull on the bare island grows it toward the open island's proportions")
+
+        // A let-go pull is drawn by one spring clock: the glass and the
+        // content's blur read the outline's spring rather than their own.
+        let band = NotchPullSpring(from: CGSize(width: 456, height: 270), to: CGSize(width: 480, height: 329),
+                                   begin: 10, stiffness: 260, damping: 17, duration: 0.9)
+        let pushed = NotchPullSpring(from: CGSize(width: 456, height: 270), to: CGSize(width: 480, height: 329),
+                                     begin: 10, stiffness: 260, damping: 30, duration: 0.9)
+        let bandPeak = (1...90).map { band.fraction(after: Double($0) / 100) }.max() ?? 0
+        let pushedCurve = pushed.curve()
+        suite.expect(band.fraction(after: 0) == 0 && bandPeak > 1.05
+                     && pushed.fraction(after: 0.1) > 0.45 && pushed.fraction(after: 0.1) < 0.55
+                     && abs(pushed.fraction(after: 0.4) - 1) < 0.01
+                     && pushed.size(at: 10) == CGSize(width: 456, height: 270)
+                     && pushed.size(at: 11) == CGSize(width: 480, height: 329)
+                     && pushedCurve.keyTimes.first == 0 && pushedCurve.keyTimes.last == 1
+                     && pushedCurve.fractions.first == 0 && abs((pushedCurve.fractions.last ?? 0) - 1) < 0.001,
+                     "a pull let go springs back on one clock: a band overshoots, a push settles without a swing")
     }
 
     private static func cameraFitContracts(_ suite: TestSuite) {
@@ -3164,25 +3294,6 @@ enum NotchTests {
                          && stretch.allSatisfy { $0 >= 0 && $0 <= NotchLiquid.maxStretch }
                          && stretch[60] > stretch[10] && stretch[60] > stretch[110],
                          "a liquid island stretches with its speed, never past its limit, and not at rest")
-            // Parting: overlapping, then apart for good from the 40th frame.
-            let parting = keyTimes.indices.map { CGFloat($0 < 40 ? -10 : min(8, Double($0 - 39) * 0.5)) }
-            let held = NotchLiquid.neckStrengths(gaps: parting, keyTimes: keyTimes, duration: 0.8, leaving: true)
-            let lastHeld = held.lastIndex(where: { $0 > 0 }) ?? 0
-            suite.expect(held[..<40].allSatisfy { $0 == 0 } && held[40] > 0.9 && lastHeld > 40
-                         && Double(lastHeld - 40) / 120 * 0.8 < NotchLiquid.neckDuration
-                         && zip(held[40...lastHeld], held[41...lastHeld]).allSatisfy { $1 <= $0 }
-                         && held.last == 0,
-                         "a neck holds on from the moment the island parts and thins until it snaps")
-            // Joining: closing in, touching from the 80th frame.
-            let joining = keyTimes.indices.map { CGFloat($0 >= 80 ? -10 : Double(80 - $0) * 0.6) }
-            let reached = NotchLiquid.neckStrengths(gaps: joining, keyTimes: keyTimes, duration: 0.8, leaving: false)
-            let firstReached = reached.firstIndex(where: { $0 > 0 }) ?? 120
-            suite.expect(firstReached < 80 && reached[79] > reached[firstReached] && reached[80] > 0.9
-                         && reached.last == 0 && reached.allSatisfy { $0 >= 0 && $0 <= 1 },
-                         "a neck reaches out ahead of the island joining and fills the notch as they meet")
-            suite.expect(NotchLiquid.neckStrengths(gaps: Array(repeating: 12, count: 121), keyTimes: keyTimes,
-                                                   duration: 0.8, leaving: true).allSatisfy { $0 == 0 },
-                         "an island that never touches the other body draws no neck")
             let capsule = CGRect(x: 0, y: 0, width: 34, height: 34)
             let body = CGRect(x: 44, y: 2, width: 58, height: 32)
             let elements = { (path: CGPath) -> [CGPathElementType] in
@@ -3190,21 +3301,58 @@ enum NotchTests {
                 path.applyWithBlock { types.append($0.pointee.type) }
                 return types
             }
-            let full = NotchLiquid.neck(from: capsule, to: body, strength: 1)
-            let faint = NotchLiquid.neck(from: capsule, to: body, strength: 0.05)
-            let none = NotchLiquid.neck(from: capsule, to: body, strength: 0)
-            let box = full.boundingBoxOfPath
-            suite.expect(elements(full) == elements(faint) && elements(full) == elements(none)
-                         && box.minX < capsule.maxX && box.maxX > body.minX
-                         && box.minY >= capsule.minY && box.maxY <= capsule.maxY
-                         && faint.boundingBoxOfPath.height < box.height
-                         && none.boundingBoxOfPath.height <= 1,
-                         "a neck roots in both bodies, stays within their height, and blends to none with the same elements")
-            suite.expect(!full.contains(CGPoint(x: 39, y: 2)) && full.contains(CGPoint(x: 39, y: 18)),
-                         "a neck dips to a waist between the two bodies")
-            suite.expect(NotchLiquid.recoil(after: 0) == 0 && abs(NotchLiquid.recoil(after: 0.6)) < 0.05
-                         && abs(NotchLiquid.recoil(after: 0.04)) <= NotchLiquid.recoilAmplitude,
-                         "the parted island sways briefly and settles")
+            // The surface half way between the two, as far up as it reaches.
+            let waist = { (gap: CGFloat) -> CGFloat in
+                let path = NotchLiquid.neck(from: capsule.offsetBy(dx: 44 - 34 - gap, dy: 1), to: body)
+                return Array(stride(from: CGFloat(0), through: 17, by: 0.25)).last { path.contains(CGPoint(x: 44 - gap / 2, y: 17.9 - $0)) } ?? 0
+            }
+            let waists = Array(stride(from: CGFloat(8), through: -12, by: -0.5)).map { waist($0) }
+            suite.expect(waists[0] == 0 && waist(0) > 6 && waist(0) < 12
+                         && zip(waists, waists.dropFirst()).allSatisfy { $1 >= $0 - 0.25 }
+                         && waist(NotchLiquid.neckReach / 2 + 0.5) == 0 && waist(NotchLiquid.neckReach / 2 - 0.5) > 0,
+                         "two bodies closing in join by a neck that only fills, and part where it snaps")
+            let near = NotchLiquid.neck(from: capsule.offsetBy(dx: 5, dy: 1), to: body)
+            let rest = NotchLiquid.neck(from: capsule, to: body)
+            suite.expect(elements(near) == elements(rest) && rest.boundingBoxOfPath.height <= 1
+                         && near.contains(CGPoint(x: 39.5, y: 18.1)) && near.contains(CGPoint(x: 43.5, y: 18.1))
+                         && !near.contains(CGPoint(x: 41.5, y: 18.1)),
+                         "past the snap each body keeps a bulge, and at rest nothing, with the same elements")
+            let sunk = CGRect(x: 23, y: 3.5, width: 29, height: 29)
+            let filled = NotchLiquid.neck(from: sunk, to: body)
+            let swallowed = NotchLiquid.neck(from: CGRect(x: 60, y: 8, width: 18, height: 18), to: body)
+            suite.expect(filled.contains(CGPoint(x: 48, y: 6.5)) && filled.contains(CGPoint(x: 48, y: 29.5))
+                         && elements(filled) == elements(near) && filled.boundingBoxOfPath.minY >= body.minY - 0.5
+                         && body.insetBy(dx: -0.5, dy: -0.5).contains(swallowed.boundingBoxOfPath),
+                         "the notch between overlapping bodies fills, and one inside the other shows nothing past it")
+            let sizes = [26, 21, 16, 11, 5, 0, -13].map { NotchLiquid.bubbleGrowth(distance: $0, rest: 26) }
+            let measured: [CGFloat] = [33, 31.4, 29.7, 27.5, 24, 20, 18]
+            suite.expect(sizes[0] == 1 && sizes.last == 0
+                         && zip(sizes, measured).allSatisfy { abs(18 + 15 * $0 - $1) < 1.6 },
+                         "beside the system's island a bubble is as large as that one's own at each distance")
+            // A small panel lower than the pill still joins it along the shortest way.
+            let panel = CGRect(x: -32, y: 4, width: 70, height: 50)
+            let joined = NotchLiquid.neck(from: panel, to: body, reach: NotchLiquid.neckReach(height: 50))
+            suite.expect(elements(joined) == elements(near) && joined.boundingBoxOfPath.maxY <= panel.maxY + 1
+                         && NotchLiquid.neckReach(height: 34) == NotchLiquid.neckReach && NotchLiquid.neckReach(height: 128) == 0,
+                         "opening or closing by the pill, the neck keeps within the two, and a panel needs none")
+            let from = CGSize(width: 20, height: 18), to = CGSize(width: 46, height: 33)
+            let side = NotchMotion.frames(from: from, to: to, beside: true)
+            let usual = NotchMotion.frames(from: from, to: to)
+            let half = side.keyTimes.first { NotchMotion.size(at: $0 * side.duration, from: from, to: to, beside: true).width > 33 }
+            suite.expect(side.duration < usual.duration && (half ?? 1) * side.duration < 0.12,
+                         "beside the system's island the island moves at that island's own pace")
+            let run = NotchBesideMotion(frames: [0, 10, 14].map { .init(centre: $0, top: 0, width: 46, height: 33) },
+                                        bodies: [0, 5, 9].map { CGRect(x: $0, y: 0, width: 60, height: 33) }, keyTimes: [0, 0.5, 1], duration: 0.2, begin: 5)
+            suite.expect(abs(run.velocity(at: 5.05).centre - 100) < 0.01 && abs(run.velocity(at: 5.15).centre - 40) < 0.01
+                         && run.velocity(at: 5.15).width == 0 && run.velocity(at: 6) == .init()
+                         && run.body(at: 5.15)?.minX == 5 && run.body(at: 4) == nil,
+                         "a motion interrupted hands on the speed it had and the body beside it, and none once over")
+            let speed = NotchBesideMotion.momentum(100, after: 0.001) / 0.001
+            suite.expect(NotchBesideMotion.momentum(100, after: 0) == 0 && abs(speed - 100) < 3
+                         && abs(NotchBesideMotion.momentum(NotchBesideMotion.topSpeed, after: NotchBesideMotion.momentumTime)) < 0.5
+                         && NotchMotion.frames(from: to, to: to, steady: true, offset: 1, beside: true,
+                                               lasting: NotchBesideMotion.momentumTime).duration == NotchBesideMotion.momentumTime,
+                         "a motion takes over at that speed from where it was, and has lost it by its end")
         }
         // Equal total widths still move when the longer notice wing changes sides.
         let sameSize = CGSize(width: 380, height: 32)
@@ -3219,6 +3367,20 @@ enum NotchTests {
                          && abs(NotchMotion.offset(at: 0.09, from: sameSize, to: sameSize, start: start)) < abs(start)
                          && motion.duration > 0.3,
                          "an equal-width notice moves its centre smoothly in either direction while its size stays put")
+        }
+        do {
+            // From beside the system's island to the open one over the camera.
+            let bubble = CGSize(width: 58, height: 45), open = CGSize(width: 520, height: 330)
+            let edges = stride(from: 0.0, through: 0.6, by: 1.0 / 120).map { time -> (held: CGFloat, free: CGFloat, right: CGFloat) in
+                let half = NotchMotion.size(at: time, from: bubble, to: open).width / 2
+                let held = NotchMotion.offset(at: time, from: bubble, to: open, start: -91, holdsOuterEdge: true)
+                return (held - half, NotchMotion.offset(at: time, from: bubble, to: open, start: -91) - half, held + half)
+            }
+            let early = edges.first { $0.free < edges[0].free - 25 }
+            suite.expect(edges[0].held == edges[0].free && early.map { edges[0].held - $0.held < 12 } == true
+                         && edges.allSatisfy { $0.held >= $0.free - 0.001 && $0.held <= edges[0].held + 0.5 }
+                         && abs(NotchMotion.offset(at: 2, from: bubble, to: open, start: -91, holdsOuterEdge: true)) < 0.5,
+                         "opening from one side the far edge starts out slowly, never turns back, and arrives with the rest")
         }
         suite.expect(NotchMotion.offset(at: 0, from: sameSize, to: sameSize, start: 0) == 0,
                      "an unchanged notice with no shift stays in place")

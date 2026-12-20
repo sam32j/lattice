@@ -106,6 +106,7 @@ enum NotchHoverTests {
         func containsClosedHover(_ point: CGPoint) -> Bool { windowHost?.containsHover(point) == true }
         func hiddenHoverContains(_ point: CGPoint) -> Bool { geometry.contains(point, in: geometry.collapsed) }
         func besideColumnContains(_ point: CGPoint) -> Bool { false }
+        func openSystemIslandContains(_ point: CGPoint) -> Bool { false }
         var pinned = false, heldDrag = false, keepsWorkingSurface = false
         var expanded = false, peeking = false, dragPlaceholder = false, openedByHover = false
         var notice: NotchNotice?
@@ -117,6 +118,7 @@ enum NotchHoverTests {
         var awaitsTrackNotice = false
         var presentedMusic: NotchCompactMusicSnapshot?
         var heldMusic: NotchCompactMusicSnapshot?
+        func rememberNoticedMusic(_ playback: NotchPlayback) {}
         var musicStripPointer: NotchMusicStripPart?
         var musicStripNamed = false
         var musicStripRequest: Bool?

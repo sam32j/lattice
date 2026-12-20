@@ -1871,7 +1871,8 @@ def main():
           + "extension NotchMissionControlPollingTests {\nfinal class Host: State {\n"
           + "".join(declaration(canvas, prefix).replace("    private ", "    ", 1) for prefix in [
               "    private func syncMissionControlMonitoring()", "    private var missionControlCheckInterval:",
-              "    private func updateMissionControlTimer()", "    private func refreshMissionControlState("])
+              "    private func updateMissionControlTimer()", "    private func refreshMissionControlState(",
+              "    private func followSystemIslandInOverview()", "    private func mergeInOverview()"])
           + "}\n}\n")
     # Exercise the capsule's production music branch with the hover fixture.
     # Other activity services are unrelated to this sizing contract.
@@ -1927,7 +1928,7 @@ def main():
         "    private func musicStripHolds(", "    var compactActivity:",
         "    var compactActivityGeometry:", "    private func compactGeometry(", "    private func activityGeometry(", "    var compactActivities:",
         "    var compactCompanion:",
-        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
+        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
     for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
@@ -1970,7 +1971,8 @@ def main():
               "    var acceptsSystemFeedback:", "    func activateNotice(",
               "    private func applyMenuSpace(",
               "    private var screenEdgeClickArea:", "    private func syncScreenEdgeClicks(",
-              "    private func handleScreenEdgeEvent(", "    private func handleScreenEdgeClick(",
+              "    private func handleScreenEdgeEvent(", "    private var screenEdgeTakesWholeIsland:",
+              "    private func handleScreenEdgeClick(",
               "    private func removeScreenEdgeClickMonitors("])
           .replace("NotchSupport.routes(selectedNotice.event)", "self.routesNotices")
           + "}\n}\n")
