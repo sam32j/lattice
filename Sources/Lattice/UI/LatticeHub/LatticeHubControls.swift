@@ -370,8 +370,9 @@ struct HubControlPressStyle: ButtonStyle {
     }
 }
 
-/// Reports press state to a shared binding so a multi-part pill (such as Stay
-/// Awake's toggle + chevron) can sink as one unit.
+/// Reports press state to a binding, for a press drawn elsewhere than on the
+/// label itself: Stay Awake's toggle sinks its whole pill, its chevron only
+/// the arrow.
 struct HubPressTrackingStyle: ButtonStyle {
     @Binding var isPressed: Bool
 

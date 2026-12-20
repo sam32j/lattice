@@ -20,6 +20,7 @@ struct HubStayAwakeControl: View {
     @State private var showingOptions = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPressed = false
+    @State private var chevronPressed = false
     @Environment(\.displayScale) private var displayScale
     /// Width of the toggle's left half, the stage the bolt and countdown share;
     /// its right edge is the separator, which the countdown emerges from.
@@ -185,11 +186,14 @@ struct HubStayAwakeControl: View {
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 7, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chevronPressed ? .primary : .secondary)
+                        .scaleEffect(chevronPressed && !reduceMotion ? 0.8 : 1)
+                        .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62), value: chevronPressed)
                         .frame(width: height < 30 ? 13 : 16, height: height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(HubPressTrackingStyle(isPressed: $isPressed))
+                // It only opens the options: the toggle beside it stays still.
+                .buttonStyle(HubPressTrackingStyle(isPressed: $chevronPressed))
                 .focusable(false)
                 .accessibilityLabel(text.options)
                 .accessibilityValue(showingOptions ? text.open : text.closed)
