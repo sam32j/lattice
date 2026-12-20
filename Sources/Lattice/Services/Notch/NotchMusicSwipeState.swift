@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import Foundation
+import AppKit
 import Combine
+import Foundation
 
 final class NotchMusicSwipeState: ObservableObject {
     static let shared = NotchMusicSwipeState()
@@ -11,6 +12,20 @@ final class NotchMusicSwipeState: ObservableObject {
     }
     @Published private(set) var frame = Frame()
     private(set) var completionPending = false
+    /// The last explicit next/previous request (swipe, transport button or media key).
+    private var lastSwitch: (direction: NotchMusicTrackSwipe.Direction, at: Date)?
+    /// The resolved direction of the most recent track change, preserved across
+    /// the track notice delay so the cover flips the matching way.
+    private(set) var lastTrackDirection: NotchMusicTrackSwipe.Direction = .next
+    /// The way a song change turns: backward for previous track, forward for next.
+    var turningBack: Bool {
+        if let lastSwitch, Date().timeIntervalSince(lastSwitch.at) < 3 {
+            return lastSwitch.direction == .previous
+        }
+        return lastTrackDirection == .previous
+    }
+    private var globalMediaKeyMonitor: Any?
+    private var localMediaKeyMonitor: Any?
     private var expiry: DispatchWorkItem?
     private let scheduleExpiry: (TimeInterval, DispatchWorkItem) -> Void
 
@@ -20,10 +35,62 @@ final class NotchMusicSwipeState: ObservableObject {
         self.scheduleExpiry = scheduleExpiry
     }
 
+    func recordSwitch(_ direction: NotchMusicTrackSwipe.Direction, at date: Date = Date()) {
+        lastSwitch = (direction, date)
+        lastTrackDirection = direction
+    }
+
+    func consumeRecentExplicitDirection(at now: Date = Date()) -> NotchMusicTrackSwipe.Direction? {
+        guard let lastSwitch else { return nil }
+        self.lastSwitch = nil
+        guard now.timeIntervalSince(lastSwitch.at) < 3 else { return nil }
+        return lastSwitch.direction
+    }
+
+    func setTrackDirection(_ direction: NotchMusicTrackSwipe.Direction) {
+        lastTrackDirection = direction
+    }
+
+    /// Passively notes hardware/radial media-key next/previous presses so the
+    /// cover's 3D flip follows keyboard skips as well as swipes and buttons.
+    func startMonitoringMediaKeys() {
+        guard globalMediaKeyMonitor == nil, localMediaKeyMonitor == nil else { return }
+        globalMediaKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .systemDefined) { [weak self] event in
+            self?.handleSystemDefined(event)
+        }
+        localMediaKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .systemDefined) { [weak self] event in
+            self?.handleSystemDefined(event)
+            return event
+        }
+    }
+
+    func stopMonitoringMediaKeys() {
+        if let monitor = globalMediaKeyMonitor { NSEvent.removeMonitor(monitor) }
+        if let monitor = localMediaKeyMonitor { NSEvent.removeMonitor(monitor) }
+        globalMediaKeyMonitor = nil
+        localMediaKeyMonitor = nil
+    }
+
+    private func handleSystemDefined(_ event: NSEvent) {
+        guard Int(event.subtype.rawValue) == MusicLaunchSupport.auxiliaryControlButtonsSubtype else { return }
+        let raw = UInt32(truncatingIfNeeded: event.data1)
+        let state = Int((raw >> 8) & 0xFF)
+        guard state == MusicLaunchSupport.keyDownState, (raw & 0x1) == 0 else { return }
+        switch MusicLaunchSupport.keyCode(data1: event.data1) {
+        case MusicLaunchSupport.nextTrackKeyCode, MusicLaunchSupport.fastForwardKeyCode:
+            recordSwitch(.next)
+        case MusicLaunchSupport.previousTrackKeyCode, MusicLaunchSupport.rewindKeyCode:
+            recordSwitch(.previous)
+        default:
+            break
+        }
+    }
+
     func show(_ frame: Frame, completed: Bool = false, held: Bool = false) {
         expiry?.cancel()
         expiry = nil
         completionPending = completed && frame.progress > 0
+        if completed, let direction = frame.direction { recordSwitch(direction) }
         if self.frame != frame { self.frame = frame }
         guard frame.progress > 0, !held else { return }
         let work = DispatchWorkItem { [weak self] in self?.clear() }
@@ -37,6 +104,9 @@ final class NotchMusicSwipeState: ObservableObject {
         completionPending = false
         if frame != Frame() { frame = Frame() }
     }
-    deinit { expiry?.cancel() }
+    deinit {
+        expiry?.cancel()
+        stopMonitoringMediaKeys()
+    }
 }
 

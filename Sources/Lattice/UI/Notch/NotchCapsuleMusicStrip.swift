@@ -25,7 +25,7 @@ struct NotchCapsuleMusicStrip: View {
     /// A new song stays off the strip until its notice has shown it, and a
     /// held song through a reading from its player without a name.
     private var shown: NotchCompactMusicSnapshot? {
-        if trackNotice != nil { return snapshot }
+        if let trackNotice { return snapshot ?? service.noticedMusic(for: trackNotice) }
         return snapshot ?? service.heldMusic ?? (interactive ? service.musicStripStandIn(for: music.playback) : nil)
     }
     private var playback: NotchPlayback? { shown?.playback ?? music.playback }
@@ -37,6 +37,8 @@ struct NotchCapsuleMusicStrip: View {
         let text = (trackNotice?.detail ?? playback?.track.artist)?.trimmingCharacters(in: .whitespaces)
         return text?.isEmpty == false ? text : nil
     }
+    /// The song the strip shows, as its title and artist name it.
+    private var song: String { title + "\u{1F}" + (artist ?? "") }
     private var live: Bool { interactive && snapshot == nil }
     private var showsControl: Bool { live && service.musicStripShowsControl }
     /// A click's request shows at once, before the player says so.
@@ -48,34 +50,44 @@ struct NotchCapsuleMusicStrip: View {
         // cover, and a strip on its way out leaves as it was. Otherwise the
         // cover and bars say enough.
         let named = !service.peeking && (trackNotice != nil || service.capsuleMusicTitleShown || (live ? service.musicStripNamesSong : snapshot?.namesSong == true))
-        NotchCapsuleRow(size: size ?? NotchMusicNoticeLayout.capsuleSize(title: named ? title : nil, artist: artist, geometry: geometry),
-                        geometry: geometry, leading: 0, trailing: 0) {
+        let restingSize = NotchMusicNoticeLayout.capsuleSize(title: named ? title : nil, artist: artist, geometry: geometry)
+        let rowSize = size ?? restingSize
+        // While hovered, the unnamed pill grows symmetrically by `rowSize.width - restingSize.width`
+        // (including shoulder growth or full pulse width), widening the gap between cover and bars.
+        // Keeping that exact extra gap when the left title wing opens prevents the cover from snapping
+        // back to the right, while an unhovered track review leaves `hoveredGap = 0` so the art stays put.
+        let hoveredGap = live && service.hoverEmphasized ? max(0, rowSize.width - restingSize.width) : 0
+        NotchCapsuleRow(size: rowSize, geometry: geometry, leading: 0, trailing: 0) {
             HStack(spacing: 0) {
                 if named {
                     Button { service.openDefault() } label: {
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(title).font(Font(NotchMusicStripLayout.titleFont as CTFont)).lineLimit(1)
-                            if let artist {
-                                Text(artist).font(Font(NotchMusicStripLayout.artistFont as CTFont))
-                                    .foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+                        NotchSongTitleFade(song: song, title: title, artist: artist, alignment: .trailing) { labelTitle, labelArtist in
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text(labelTitle).font(Font(NotchMusicStripLayout.titleFont as CTFont)).lineLimit(1)
+                                if let labelArtist {
+                                    Text(labelArtist).font(Font(NotchMusicStripLayout.artistFont as CTFont))
+                                        .foregroundStyle(.white.opacity(0.62)).lineLimit(1)
+                                }
                             }
                         }
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, CapsuleLayout.endPadding)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
                     .contentShape(Rectangle())
                     .onHover { if live { service.hoverMusicStrip(.cover, entered: $0) } }
                 }
                 Button { service.open(.music) } label: {
-                    NotchMusicCover(artwork: artwork, side: side, radius: side / 2, source: playback?.track)
+                    NotchSongCoverFlip(song: song, artwork: artwork, side: side, radius: side / 2, source: playback?.track)
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, named ? 0 : CapsuleLayout.artworkInset(geometry))
                 .frame(maxHeight: .infinity)
+                .layoutPriority(1)
                 .contentShape(Rectangle())
                 .onHover { if live { service.hoverMusicStrip(.cover, entered: $0) } }
-                if named { Color.clear.frame(width: CapsuleLayout.endPadding) }
+                // As far from the bars as without the name: only the words come and go.
+                if named { Color.clear.frame(width: CapsuleLayout.musicGap(geometry) + hoveredGap) }
                 else {
                     Button { service.openDefault() } label: {
                         Spacer(minLength: CapsuleLayout.endPadding).contentShape(Rectangle())
@@ -91,11 +103,11 @@ struct NotchCapsuleMusicStrip: View {
                                                    bars: NotchLayout.compactMusicBarCount,
                                                    barWidth: NotchLayout.compactMusicBarWidth,
                                                    height: CapsuleLayout.barsHeight(geometry),
-                                                   tint: tint?.color ?? .white,
+                                                   tint: tint?.color ?? palette.first ?? .white,
                                                    palette: palette)
                                 .opacity(showsControl ? 0 : 1)
                             if showsControl {
-                                NotchMusicStripButton(playing: playing, tint: tint?.color ?? .white,
+                                NotchMusicStripButton(playing: playing, tint: tint?.color ?? palette.first ?? .white,
                                                       height: CapsuleLayout.barsHeight(geometry))
                                     .transition(.opacity)
                             }
@@ -106,6 +118,7 @@ struct NotchCapsuleMusicStrip: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsControl)
                 .padding(.trailing, CapsuleLayout.endPadding)
                 .frame(maxHeight: .infinity)
+                .layoutPriority(1)
                 .contentShape(Rectangle())
                 .onHover { if live { service.hoverMusicStrip(.bars, entered: $0) } }
             }

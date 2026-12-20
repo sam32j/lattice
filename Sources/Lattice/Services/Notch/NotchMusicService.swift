@@ -295,8 +295,12 @@ final class NotchMusicService: ObservableObject {
 
     private func apply(_ reading: Reading) {
         let first = awaitingPlayback
-        if trackChange.isNewSong(reading.playback, first: first) { trackChanges.send() }
-        else if !first, let current = playback, NotchTrackChange.isBetweenSongs(reading.playback, after: current) {
+        let explicit = NotchMusicSwipeState.shared.consumeRecentExplicitDirection()
+            .map { $0 == .previous ? NotchTrackChange.Direction.previous : .next }
+        if let direction = trackChange.detectChange(reading.playback, first: first, explicitDirection: explicit) {
+            NotchMusicSwipeState.shared.setTrackDirection(direction == .previous ? .previous : .next)
+            trackChanges.send()
+        } else if !first, let current = playback, NotchTrackChange.isBetweenSongs(reading.playback, after: current) {
             trackEnds.send()
         }
         updateArtwork(reading.artwork, tint: reading.tint, palette: reading.palette, playback: reading.playback)
@@ -392,6 +396,9 @@ final class NotchMusicService: ObservableObject {
     /// Small, one-time sampling of a decoded cover. Kept out of the view's
     /// animation loop and out of the audio callback. The existing single
     /// averaged tint remains untouched for transport, meters and other UI.
+    /// How large a colour family must be against the cover's main one to join the palette.
+    static let paletteShare = 0.3
+
     static func artworkPalette(of image: NSImage) -> [NotchArtworkTint] {
         guard let cover = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return [] }
@@ -419,6 +426,9 @@ final class NotchMusicService: ObservableObject {
             var weight = 0.0
         }
         var buckets = Array(repeating: Bucket(), count: 18)
+        // The cover's greys: dark, mid and white, each a family of its own,
+        // so a grey cover gives grey bars rather than a stand-in white.
+        var neutrals = Array(repeating: Bucket(), count: 3)
         for offset in stride(from: 0, to: pixels.count, by: 4) {
             let alpha = Double(pixels[offset + 3]) / 255
             guard alpha > 0.5 else { continue }
@@ -428,7 +438,15 @@ final class NotchMusicService: ObservableObject {
             let hi = max(r, g, b), lo = min(r, g, b)
             let saturation = hi > 0 ? (hi - lo) / hi : 0
             let luminance = r * 0.2126 + g * 0.7152 + b * 0.0722
-            guard saturation > 0.19, luminance > 0.09, luminance < 0.93 else { continue }
+            // A colour, not a tinted grey: a near-black with a faint cast
+            // has a high saturation on paper and almost no colour to see.
+            guard saturation > 0.19, hi - lo > Self.chroma, luminance > 0.09, luminance < 0.93 else {
+                let index = luminance < Self.darkLuminance ? 0 : luminance > Self.whiteLuminance ? 2 : 1
+                let weight = alpha * Self.neutralWeight * (0.5 + luminance)
+                neutrals[index].red += luminance * weight
+                neutrals[index].weight += weight
+                continue
+            }
 
             let delta = hi - lo
             let sector: Double
@@ -445,26 +463,59 @@ final class NotchMusicService: ObservableObject {
         }
 
         // Select dominant distinct hue families, not three near-identical
-        // shades of the most common color. The tint converter also rejects
-        // grayscale / low-information covers.
-        var selected: [Int] = []
-        for index in buckets.indices.sorted(by: { buckets[$0].weight > buckets[$1].weight }) {
-            guard buckets[index].weight > 0 else { break }
-            let different = selected.allSatisfy { prior in
-                let distance = abs(index - prior)
-                return min(distance, buckets.count - distance) >= 2
+        // shades of the most common color. At most four, and only families
+        // the cover is really made of: one a fraction the size of the main
+        // one is a speck, not a colour of it. The greys compete alike.
+        let families = buckets.indices.map { (index: $0, neutral: false, weight: buckets[$0].weight) }
+            + neutrals.indices.map { (index: $0, neutral: true, weight: neutrals[$0].weight) }
+        let top = families.map(\.weight).max() ?? 0
+        var hues: [Int] = []
+        var palette: [NotchArtworkTint] = []
+        var dark = false
+        for family in families.sorted(by: { $0.weight > $1.weight }) {
+            guard family.weight > 0, family.weight >= top * Self.paletteShare else { break }
+            if family.neutral {
+                let neutral = neutrals[family.index]
+                switch family.index {
+                case 0: dark = true
+                case 1: palette.append(.grey(neutral.red / neutral.weight))
+                default: palette.append(.grey(Self.whiteLevel))
+                }
+            } else {
+                let different = hues.allSatisfy { prior in
+                    let distance = abs(family.index - prior)
+                    return min(distance, buckets.count - distance) >= 2
+                }
+                guard different else { continue }
+                hues.append(family.index)
+                let bucket = buckets[family.index]
+                if let tint = NotchArtworkTint.from(red: bucket.red / bucket.weight,
+                                                    green: bucket.green / bucket.weight,
+                                                    blue: bucket.blue / bucket.weight) {
+                    palette.append(tint)
+                }
             }
-            if different { selected.append(index) }
-            if selected.count == 4 { break }
+            if palette.count + (dark ? 1 : 0) == 4 { break }
         }
-        return selected.compactMap { index in
-            let bucket = buckets[index]
-            return NotchArtworkTint.from(
-                red: bucket.red / bucket.weight,
-                green: bucket.green / bucket.weight,
-                blue: bucket.blue / bucket.weight)
-        }
+        // Black would vanish on the island. With other colours it simply
+        // gives way to them; a cover of only black and the darkest greys
+        // gets a soft light grey in its place, not a glaring white.
+        if palette.isEmpty, dark { palette.append(.grey(Self.contrastLevel)) }
+        return palette
     }
+
+    /// How far apart a pixel's channels must be for it to count as a colour.
+    static let chroma = 0.14
+    /// Below this luminance a grey reads as black on the island.
+    static let darkLuminance = 0.14
+    /// Above it, as white.
+    static let whiteLuminance = 0.86
+    /// A grey pixel counts for this much of a vivid one of the same brightness.
+    static let neutralWeight = 0.15
+    /// White covers stay just short of pure white.
+    static let whiteLevel = 0.94
+    /// What a black cover shows instead of its own colour.
+    static let contrastLevel = 0.7
 
     func stop() {
         wantsPlayback = false
@@ -678,6 +729,8 @@ final class NotchMusicService: ObservableObject {
             // command would come back as a failure.
             guard gapWork == nil, let context, context == playback?.commandContext else { return false }
             guard !commandPending, let playback else { return false }
+            if command == .next { NotchMusicSwipeState.shared.recordSwitch(.next) }
+            else if command == .previous { NotchMusicSwipeState.shared.recordSwitch(.previous) }
             if !playback.canSendCommandsDirectly { return beginAutomation(command, playback: playback) }
         }
         let requested = generation

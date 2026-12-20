@@ -27,7 +27,7 @@ enum NotchMusicNoticeLayout {
         let titleWidth = (title as NSString).size(withAttributes: [.font: NotchMusicStripLayout.titleFont]).width
         let artistWidth = ((artist ?? "") as NSString).size(withAttributes: [.font: NotchMusicStripLayout.artistFont]).width
         let words = ceil(max(titleWidth, artistWidth)) + layout.air
-        let content = words + layout.artworkSide(geometry) + layout.barsWidth + layout.endPadding * 2
+        let content = words + layout.artworkSide(geometry) + layout.barsWidth + layout.endPadding + layout.musicGap(geometry)
         return layout.surface(content: content, maximum: layout.Maximum.music, geometry: geometry)
     }
 }
