@@ -104,6 +104,12 @@ struct NotchTimerStrip: View {
                             Image(systemName: timerSymbol)
                                 .font(.system(size: iconSize, weight: .medium))
                                 .foregroundStyle(timerTint)
+                                // The gauge's arc is open at its lower right,
+                                // where only light dots are, so its ink sits
+                                // up and left of its frame: centred in the
+                                // round end by eye rather than by frame.
+                                .offset(x: timerSymbol == "tachometer" ? iconSize * 0.035 : 0,
+                                        y: timerSymbol == "tachometer" ? iconSize * 0.05 : 0)
                         }
                     }
                 }

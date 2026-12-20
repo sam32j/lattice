@@ -2652,6 +2652,32 @@ enum NotchAgentTests {
         suite.expect(NotchAgentSupport.stripReading(limited, readout: .limit, display: .remaining, now: expiredAt)
                         == AgentFormat.percent(1),
                      "a limit that renews without a new snapshot still updates from the clock")
+        let agyLimits = AgentLimits(provider: .antigravity, windows: [
+            AgentLimitWindow(id: "antigravity.gw", kind: .weekly, minutes: 10_080, scope: "Gemini", usedPercent: 8,
+                             resetsAt: now.addingTimeInterval(86_400)),
+            AgentLimitWindow(id: "antigravity.gs", kind: .session, minutes: 300, scope: "Gemini", usedPercent: 17,
+                             resetsAt: now.addingTimeInterval(3_600)),
+            AgentLimitWindow(id: "antigravity.cw", kind: .weekly, minutes: 10_080, scope: "Claude and GPT", usedPercent: 50,
+                             resetsAt: now.addingTimeInterval(86_400)),
+            AgentLimitWindow(id: "antigravity.cs", kind: .session, minutes: 300, scope: "Claude and GPT", usedPercent: 0,
+                             resetsAt: nil)], observedAt: now, source: .account)
+        let geminiLive = AgentLiveSession(id: "agy-g", provider: .antigravity, started: now.addingTimeInterval(-60),
+                                          lastActivity: now, model: "gemini-4-neon", project: "Lattice",
+                                          tokens: AgentTokens(), cost: 0)
+        let claudeInAgyLive = AgentLiveSession(id: "agy-c", provider: .antigravity, started: now.addingTimeInterval(-60),
+                                               lastActivity: now, model: "claude-opus-5-5-high", project: "Lattice",
+                                               tokens: AgentTokens(), cost: 0)
+        let agyGemini = AgentUsageSummary.snapshot(records: [], limits: [.antigravity: agyLimits], live: [geminiLive],
+                                                   plans: [:], providers: [.antigravity], now: now)
+        let agyClaude = AgentUsageSummary.snapshot(records: [], limits: [.antigravity: agyLimits], live: [claudeInAgyLive],
+                                                   plans: [:], providers: [.antigravity], now: now)
+        suite.expect(NotchAgentSupport.stripReading(agyGemini, readout: .limit, display: .remaining, focus: .weekly, now: now)
+                        == AgentFormat.percent(0.92)
+                        && NotchAgentSupport.stripReading(agyGemini, readout: .limit, display: .remaining, focus: .mostUsed, now: now)
+                        == AgentFormat.percent(0.83)
+                        && NotchAgentSupport.stripReading(agyClaude, readout: .limit, display: .remaining, focus: .weekly, now: now)
+                        == AgentFormat.percent(0.50),
+                     "an Antigravity turn matches its own model group's allowance instead of a more-spent sibling group")
         suite.expect(NotchAgentSupport.readingShape("12:34") == NotchAgentSupport.readingShape("59:59")
                         && NotchAgentSupport.readingShape("9:59") != NotchAgentSupport.readingShape("10:00")
                         && NotchAgentSupport.readingShape("$4,56") == "$0,00",

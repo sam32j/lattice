@@ -41,14 +41,17 @@ struct NotchAgentStrip: View {
         let textInset = !geometry.compactActivityUsesFooter
             ? geometry.compactActivityEdgeInset(boxHeight: textSize * 0.72, radius: 0) : 0
         HStack(spacing: 0) {
-            Button { service.openActivity(.agents) } label: {
+            Button { service.open(.agents) } label: {
                 HStack(spacing: 1) {
                     if geometry.compactActivityWingWidth >= 28 {
                         ForEach(working) { NotchAgentGlyph(provider: $0, size: iconSize) }
                     }
                 }
+                .padding(.leading, iconInset)
+                .padding(.trailing, 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
-            .padding(.leading, iconInset)
             .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
                    alignment: .leading)
             // Under the camera, as the music, calendar and timer strips do:
@@ -56,7 +59,7 @@ struct NotchAgentStrip: View {
             Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .frame(width: geometry.compactActivityCameraGap, height: geometry.compactActivityContentHeight)
-            Button { service.openActivity(.agents) } label: {
+            Button { service.open(.agents) } label: {
                 Group {
                     if geometry.compactActivityWingWidth >= 42 {
                         NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
@@ -76,8 +79,11 @@ struct NotchAgentStrip: View {
                         }
                     }
                 }
+                .padding(.leading, 4)
+                .padding(.trailing, textInset)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
-            .padding(.trailing, textInset)
             .frame(width: geometry.compactActivityWingWidth, height: geometry.compactActivityContentHeight,
                    alignment: .trailing)
         }

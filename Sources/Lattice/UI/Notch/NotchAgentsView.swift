@@ -312,10 +312,26 @@ private struct NotchAgentLimitsCard: View {
     var account: NotchAgentAccount? = nil
     var accountName: String? = nil
     @Environment(\.locale) private var locale
+    @State private var selectedScope: String?
 
     private var limits: AgentLimits? {
         guard let account else { return snapshot.limits[provider] }
         return account.limits
+    }
+
+    /// Per-model-group quota buckets (such as Antigravity's "Gemini" vs
+    /// "Claude and GPT") when the provider reports no plan-wide window.
+    private var scopes: [String] {
+        let all = limits?.windows ?? []
+        guard !all.isEmpty, all.allSatisfy({ $0.scope != nil }) else { return [] }
+        var seen: Set<String> = []
+        return all.compactMap(\.scope).filter { seen.insert($0).inserted }
+    }
+
+    private var activeScope: String? {
+        guard scopes.count > 1 else { return nil }
+        if let selectedScope, scopes.contains(selectedScope) { return selectedScope }
+        return scopes.first
     }
 
     /// A reading from a while ago: still the latest known, shown quieter
@@ -325,11 +341,22 @@ private struct NotchAgentLimitsCard: View {
     }
 
     /// Two rows fit: the session and whichever longer window binds first.
+    /// When the provider only reports separate model-group buckets, show the
+    /// selected group's session and weekly rows together instead of mixing them.
     private var windows: [AgentLimitWindow] {
-        let all = (limits?.windows ?? []).map { AgentLimitSupport.current($0, at: now) }
+        var all = (limits?.windows ?? []).map { AgentLimitSupport.current($0, at: now) }
+        if let activeScope {
+            all = all.filter { $0.scope == activeScope }
+        }
         let session = all.first { $0.kind == .session }
         let longer = all.filter { $0.kind != .session }.max { $0.usedPercent < $1.usedPercent }
         return [session, longer].compactMap { $0 }
+    }
+
+    private func cycleScope() {
+        guard scopes.count > 1 else { return }
+        let index = activeScope.flatMap { scopes.firstIndex(of: $0) } ?? 0
+        selectedScope = scopes[(index + 1) % scopes.count]
     }
 
     var body: some View {
@@ -354,7 +381,15 @@ private struct NotchAgentLimitsCard: View {
                                 .accessibilityLabel(account.checkLabel)
                             }
                         } else {
-                            if let plan = snapshot.plans[provider] { NotchAgentChip(text: plan.name, tint: provider.tint) }
+                            if let activeScope {
+                                Button(action: cycleScope) {
+                                    NotchAgentChip(text: activeScope, tint: provider.tint)
+                                }
+                                .buttonStyle(.plain)
+                                .help(scopes.joined(separator: " / "))
+                            } else if let plan = snapshot.plans[provider] {
+                                NotchAgentChip(text: plan.name, tint: provider.tint)
+                            }
                             if !snapshot.working(provider).isEmpty { NotchAgentPulse(tint: provider.tint, size: 5) }
                         }
                     }
@@ -430,7 +465,9 @@ private struct NotchAgentLimitsCard: View {
     private func label(_ window: AgentLimitWindow) -> String {
         switch window.kind {
         case .session: return text.session
-        case .weekly: return window.scope.map { "\(text.weekly) · \($0)" } ?? text.weekly
+        case .weekly:
+            if activeScope != nil { return text.weekly }
+            return window.scope.map { "\(text.weekly) · \($0)" } ?? text.weekly
         case .other:
             guard let minutes = window.minutes else { return window.scope ?? text.readoutLimit }
             return AgentFormat.duration(TimeInterval(minutes) * 60, locale: locale, units: 1)
