@@ -77,17 +77,19 @@ struct SwitcherGlassBackdrop: View {
         }
     }
 
-    /// Matches `NotchSurfaceBackground.shade`: opaque black across the upper
-    /// band that clears smoothly to 8% opacity at the bottom lip so the lower
-    /// half shows clear Liquid Glass refraction.
+    /// Opaque black through the upper part, then a long smootherstep fade
+    /// that lands on the floor only across the lower sixth, where the clear
+    /// lens shows through. The floor keeps that band tinted rather than bare.
     static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
-        let maxClearing = contrast == .increased ? 0.25 : 0.92
-        let pitchTop = 0.18
-        return (0...64).map { index in
-            let t = Double(index) / 64
-            let u = max(0, (t - pitchTop) / (1 - pitchTop))
+        let floor = contrast == .increased ? 0.72 : 0.26
+        let fadeStart = 0.30
+        let fadeEnd = 5.0 / 6.0
+        return (0...96).map { index in
+            let t = Double(index) / 96
+            let u = min(1, max(0, (t - fadeStart) / (fadeEnd - fadeStart)))
+            let eased = u * u * u * (u * (u * 6 - 15) + 10)
             return Gradient.Stop(
-                color: .black.opacity(1 - maxClearing * pow(u, 2.2)),
+                color: .black.opacity(1 - (1 - floor) * eased),
                 location: t)
         }
     }
