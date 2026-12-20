@@ -182,7 +182,6 @@ struct NotchView: View {
                             NotchNoticeView(notice: notice, geometry: service.noticeGeometry, hidesMascot: service.mascotBridging)
                         }
                     }
-                    .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
                     // Beside a camera the notice reaches further toward its
                     // wider side, and takes clicks all the way to its end.
                     .contentShape(Rectangle().offset(x: floats ? 0
@@ -192,6 +191,11 @@ struct NotchView: View {
                 // camera the wash would outline the housing, so the notch keeps
                 // its notices plain, as its other strips are.
                 .buttonStyle(NotchButtonStyle(cornerRadius: 14, lifts: false, highlights: floats))
+                // On the button, not inside its label: there the style's own
+                // press animation took the hover's step over, and the notice's
+                // sides jumped to their new places as the island eased to its.
+                .animation(pillStepAnimation, value: service.noticeGeometry.pillClearance)
+                .animation(floats ? capsuleHoverAnimation : nil, value: service.surfaceSize.width)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(notice.accessibilityText)
                 .accessibilityAddTraits(.isButton)
@@ -230,9 +234,18 @@ struct NotchView: View {
 
                 Group {
                     if let activity = service.compactActivity {
-                        let strip = service.compactStripSize(for: activity, companion: service.compactCompanion)
+                        let strip = hoverFilled(service.compactStripSize(for: activity, companion: service.compactCompanion))
                         let trackNotice = service.notice?.event == .track ? service.notice : nil
                         activityStrip(activity, size: strip, trackNotice: trackNotice)
+                            // A capsule's row fills it as it grows on hover,
+                            // keeping the cover and the reading by its ends.
+                            // Only the hover eases it: a new name is laid out
+                            // at once at its own width, and the island grows
+                            // over it from the far side while the cover and
+                            // bars by the other end stay put. Eased around the
+                            // centre, the row carried them off by half the
+                            // change and cut the name short on the way.
+                            .animation(capsuleHoverAnimation, value: service.hoverEmphasized)
                             .modifier(NotchMascotActivityVisit(service: service,
                                                                track: service.mascotTrack(overActivityStrip: strip),
                                                                ownStrip: true))
@@ -333,8 +346,26 @@ struct NotchView: View {
         }
     }
 
+    /// A capsule's strip, as wide as the hovered capsule: laid out at its
+    /// resting width, its cover and reading sat apart from the ends that
+    /// grew away from them.
+    private func hoverFilled(_ strip: CGSize) -> CGSize {
+        let inlineTrackNotice = service.notice?.event == .track && service.compactActivity == .music
+        guard floats, service.hoverEmphasized, service.notice == nil || inlineTrackNotice else { return strip }
+        return CGSize(width: max(strip.width, service.surfaceSize.width), height: strip.height)
+    }
+
+    /// The capsule's own spring for the hover, so its row keeps to its ends.
+    private var capsuleHoverAnimation: Animation? {
+        guard floats, !reduceMotion else { return nil }
+        let spring = service.hoverEmphasized ? NotchMotion.growingWidth : NotchMotion.shrinkingWidth
+        return .spring(duration: spring.duration, bounce: spring.bounce)
+    }
+
     private var pillStepAnimation: Animation? {
-        reduceMotion ? nil : .spring(duration: NotchMotion.growingWidth.duration, bounce: 0.2)
+        guard !reduceMotion else { return nil }
+        let spring = service.hoverEmphasized ? NotchMotion.growingWidth : NotchMotion.shrinkingWidth
+        return .spring(duration: spring.duration, bounce: spring.bounce)
     }
 
     private var compact: some View {
@@ -972,6 +1003,8 @@ struct NotchShape: Shape {
     var topInsetOverride: CGFloat? = nil
     /// Open, a round island's top corners.
     var openTopRadius: CGFloat = 24
+    /// Opening or closing, how tall a round island is open.
+    var openHeight: CGFloat = 0
     var animatableData: CGFloat {
         get { radius }
         set { radius = newValue }
@@ -996,7 +1029,8 @@ struct NotchShape: Shape {
         if roundEnds {
             let topInset = topInsetOverride
                 ?? NotchLayout.cameraLiftInset(width: safeRect.width, cameraWidth: liftCameraWidth, lift: cameraLift)
-            return Path(NotchLayout.roundIslandPath(in: safeRect, topInset: topInset, openTop: openTopRadius))
+            return Path(NotchLayout.roundIslandPath(in: safeRect, topInset: topInset, openTop: openTopRadius,
+                                                    openHeight: openHeight))
         }
         if let floatingGap { return Path(NotchLayout.capsulePath(in: safeRect, gap: floatingGap)) }
         let maxShoulder = NotchLayout.shoulder(height: safeRect.height)

@@ -110,6 +110,7 @@ enum NotchPresentationRefreshContract {
     final class Host {
         let panel = Panel()
         var departsContent = false
+        var contentHoldsPlace = false
         func finishDeparture() { departsContent = false }
         var concealedForMissionControl = false
         var missionControlConcealmentHandled = false
@@ -121,6 +122,11 @@ enum NotchPresentationRefreshContract {
         var missionControlRestorationSize: CGSize?
         var missionControlRestorationGeometry: NotchGeometry?
         var missionControlRestorationUsesGlass = false
+        var missionControlShrank = true
+        var cameraGeometry: NotchGeometry?
+        var staysInOverview = false
+        var mergedInOverview = false
+        func followSystemIslandInOverview() {}
         var currentGeometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900), safeAreaTop: 38, cameraWidth: 210)
         var desktopReadings = 0
         var mouseEventsBeforeHide: Bool?
@@ -153,6 +159,8 @@ enum NotchPresentationRefreshContract {
         var outlineEnabled = false
         var outlineColor = NSColor.white
         var transitions: [NotchContentTransition] = []
+        var contentRestingHeight: CGFloat?
+        func setContentRestingHeight(_ height: CGFloat?) { contentRestingHeight = height }
         func setOutline(enabled: Bool, color: NSColor) {
             outlineEnabled = enabled
             outlineColor = color
@@ -233,6 +241,7 @@ enum NotchPresentationRefreshContract {
         var persistentMicMuteExtraWidth: CGFloat = 0
         var persistentMicMuteSlot: CGFloat = 0
         var persistentMicMuteShift: CGFloat = 0
+        var hoverCentredContentHeight: CGFloat?
         func syncMicMuteOwnership() {}
         var mascotInBar = false, mascotHasRoom = true
         var mascotLingers = false
@@ -268,6 +277,10 @@ enum NotchPresentationRefreshContract {
         func removeEventMonitors() {}
         func syncVisibleConsumers() {}
         var hoverWork: DispatchWorkItem?
+        var clickReadAheadUntil: TimeInterval = 0
+        var shownMusicStripLabel: String? { nil }
+        var presentedMusicStripLabel: String?
+        func closedStripModule(at point: CGPoint) -> NotchModule? { nil }
         var hoverState = NotchHoverState()
         var windowHost: Host? = Host()
         var panel: Panel? { windowHost?.panel }
@@ -320,6 +333,7 @@ enum NotchPresentationRefreshContract {
         var musicStripToggles = 0
         @discardableResult func toggleMusicStripSong() -> Bool { musicStripToggles += 1; return true }
         func syncHiddenHoverMonitoring() {}
+        func placeForOpening() {}
         func schedulePointerFollow() {}
         func syncMirrors() {}
         var mirrorHeldForArrival: CGDirectDisplayID?
@@ -331,6 +345,7 @@ enum NotchPresentationRefreshContract {
         func removeHiddenHoverMonitors() {}
         func toggle() { expanded.toggle() }
         var countdownOpenings = 0
+        func openActivity(_ module: NotchModule) { expanded = true }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         func collapse() { expanded = false }
         var edgeClicksEnabled = false

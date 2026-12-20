@@ -35,11 +35,92 @@ final class NotchSystemIslandMonitor {
     /// for a moment as it changes shape, so it counts as idle only after
     /// two, rather than sending the island beside it back and forth.
     private var misses = 0
+    /// When a reading last found the island, and the first word since then
+    /// from the menu bar that something changed.
+    private var lastSeen: TimeInterval = 0
+    private var notified: TimeInterval?
+    /// When the island that is gone began to draw in, as near as that is
+    /// known: told of later, whatever follows it picks it up on its way.
+    private(set) var endedAt: TimeInterval?
+    /// The menu bar's own word if it sent one, or halfway between the last
+    /// reading that found the island and the first that did not.
+    static func ending(lastSeen: TimeInterval, missed: TimeInterval, notified: TimeInterval?) -> TimeInterval {
+        if let notified, notified > lastSeen, notified <= missed { return notified }
+        return max((lastSeen + missed) / 2, missed - 0.25)
+    }
+    /// A first empty reading is checked again this soon, not with the next
+    /// regular one half a second on.
+    private static let confirmTime: TimeInterval = 0.04
+    private static let settleTime: TimeInterval = 0.015
+    /// The island is gone from what the menu bar tells, while its pill is
+    /// still drawn: the island beside it merges into that one as it stands.
+    private(set) var standsEmpty = false
+    private func read(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, delay)) { [weak self] in self?.read(immediate: true) }
+    }
     private let queue = DispatchQueue(label: "io.github.sam32j.lattice.systemIsland", qos: .utility)
 
     var isRunning: Bool { timer != nil }
 
+    /// Mission Control is up over an island beside the system's, which goes
+    /// by that one alone: it is read often, as it changes there without
+    /// always sending a notification.
+    var followsClosely = false {
+        didSet {
+            guard followsClosely != oldValue, timer != nil else { return }
+            scheduleTimer()
+            read()
+        }
+    }
+    private static let closeInterval: TimeInterval = 0.06
+
+    /// The island is open over the camera, where the system's could open too.
+    var watchesOpening = false {
+        didSet {
+            guard watchesOpening != oldValue, timer != nil else { return }
+            scheduleTimer()
+            read()
+        }
+    }
+
+    /// Taller than this, the system's island is open rather than a pill.
+    private static let openHeight: CGFloat = 50
+    static func isOpen(_ frame: CGRect) -> Bool { frame.height > openHeight }
+    /// A pill that only swells in place with the pointer over it. One that
+    /// slides aside under a swipe, widens to one side, opens or closes takes
+    /// the island beside it along at once, wherever the pointer is.
+    static func growsUnderPointer(from: CGRect, to: CGRect, pointer: CGPoint) -> Bool {
+        let leading = from.minX - to.minX, trailing = to.maxX - from.maxX
+        return !isOpen(from) && !isOpen(to) && from.intersects(to)
+            && min(leading, trailing) >= -0.5 && max(leading, trailing) <= 16 && abs(leading - trailing) <= 1
+            && [from, to].contains { $0.insetBy(dx: -2, dy: -2).contains(pointer) }
+    }
+    var showsOpen: Bool { frame.map(Self.isOpen) ?? false }
+
+    /// Closes the system's island if it is open. It offers nothing for that
+    /// but a click outside it, so one is told to the menu bar's own process,
+    /// below its island and clear of the menus: no other app hears it, and
+    /// the pointer stays where it is. Its pill ignores the click.
+    func closeOpenIsland() {
+        guard let frame, let screen = NSScreen.screens.first(where: { $0.frame.intersects(frame) }),
+              let top = NSScreen.screens.first?.frame.maxY, AXIsProcessTrusted() else { return }
+        let pid = observedPID > 0 ? observedPID
+            : NSRunningApplication.runningApplications(withBundleIdentifier: Self.menuBarAgent).first?.processIdentifier ?? 0
+        guard pid > 0 else { return }
+        let point = CGPoint(x: frame.midX, y: top - screen.frame.midY)
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
+            event?.flags = []
+            event?.postToPid(pid)
+        }
+        poke()
+    }
+    private static let neededMisses = 2
+
     private var desiredPollInterval: TimeInterval {
+        if followsClosely { return Self.closeInterval }
+        if watchesOpening, frame != nil { return 0.12 }
         if axObserver == nil || frame != nil { return 0.5 }
         return 1.5
     }
@@ -82,6 +163,8 @@ final class NotchSystemIslandMonitor {
         teardownObserver()
         pendingRead = false
         misses = 0
+        notified = nil
+        endedAt = nil
         guard frame != nil else { return }
         frame = nil
         onChange?(nil)
@@ -90,11 +173,27 @@ final class NotchSystemIslandMonitor {
     /// Triggers an immediate check plus a short follow-up burst when a live
     /// activity event (such as Now Playing or an AX notification from
     /// `MenuBarAgent`) indicates the system's island is appearing or resizing.
-    func poke() {
+    func poke() { readBurst(after: [0.04, 0.12, 0.25, 0.45]) }
+
+    /// Mission Control closing, the system's island widens back, not always
+    /// with a notification: an island beside it stood too close until the
+    /// next regular reading, half a second later.
+    func followReturn() {
+        followsReturnUntil = ProcessInfo.processInfo.systemUptime + Self.returnTime
+        readBurst(after: [])
+    }
+
+    private static let returnTime: TimeInterval = 1
+    private var followsReturnUntil: TimeInterval = 0
+
+    private func readBurst(after delays: [TimeInterval]) {
         guard timer != nil else { return }
         read(immediate: true)
         cancelBurst()
-        for delay in [0.04, 0.12, 0.25, 0.45] {
+        // A notification meanwhile starts a burst of its own in place of this one.
+        let left = followsReturnUntil - ProcessInfo.processInfo.systemUptime
+        let following = left > 0 ? Array(stride(from: 0.05, through: left, by: 0.05)) : []
+        for delay in following.isEmpty ? delays : following {
             let work = DispatchWorkItem { [weak self] in self?.read(immediate: true) }
             burstWork.append(work)
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -137,7 +236,10 @@ final class NotchSystemIslandMonitor {
         let callback: AXObserverCallback = { _, _, _, refcon in
             guard let refcon else { return }
             let monitor = Unmanaged<NotchSystemIslandMonitor>.fromOpaque(refcon).takeUnretainedValue()
-            DispatchQueue.main.async { monitor.poke() }
+            DispatchQueue.main.async {
+                if monitor.notified == nil { monitor.notified = ProcessInfo.processInfo.systemUptime }
+                monitor.poke()
+            }
         }
         guard AXObserverCreate(pid, callback, &created) == .success, let observer = created else { return }
         let app = AXUIElementCreateApplication(pid)
@@ -199,6 +301,7 @@ final class NotchSystemIslandMonitor {
         let primaryFrame = NSScreen.screens.first?.frame ?? .zero
         let cachedPID = observedPID
         let generation = stopGeneration
+        let began = ProcessInfo.processInfo.systemUptime
         queue.async { [weak self] in
             let snapshot = Self.liveActivitySnapshot(primaryFrame: primaryFrame, pid: cachedPID)
             DispatchQueue.main.async {
@@ -216,7 +319,7 @@ final class NotchSystemIslandMonitor {
                     return
                 }
                 self.refreshObservers(found: snapshot.elements)
-                self.apply(snapshot.frame)
+                self.apply(snapshot.frame, at: began)
                 self.scheduleTimer()
                 if self.pendingRead {
                     self.pendingRead = false
@@ -226,16 +329,45 @@ final class NotchSystemIslandMonitor {
         }
     }
 
-    /// Takes one reading, as `read` does once it arrives.
-    func apply(_ found: CGRect?) {
-        if let found {
+    /// The camera's own width. An activity ending leaves its element behind
+    /// for a while, drawn in to the bare camera: nothing to stand beside.
+    var cameraWidth: CGFloat = 0
+
+    private func isBareCamera(_ frame: CGRect) -> Bool {
+        cameraWidth > 0 && frame.width <= cameraWidth + 4
+    }
+
+    /// Takes one reading, begun at `time`, as `read` does once it arrives.
+    func apply(_ found: CGRect?, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        if let found, !isBareCamera(found) {
             misses = 0
+            lastSeen = time
+            endedAt = nil
+            if let told = notified, told < time { notified = nil }
             guard frame != found else { return }
             frame = found
             onChange?(found)
         } else {
-            misses += 1
-            guard frame != nil, misses >= 2 else { return }
+            // Told drawn in to the camera, it sets off there now, and the
+            // island beside it along with it. Not told of at all any more, as
+            // when the camera's own activity runs out, its empty pill still
+            // stands for a quarter of a second or longer.
+            let drawsIn = found != nil
+            // Told at its new size in its old place, it has yet to move.
+            if let found, let frame, abs(found.minX - frame.minX) < 0.5 {
+                lastSeen = time
+                notified = nil
+                read(after: Self.settleTime)
+                return
+            }
+            if frame != nil, misses == 0 || drawsIn {
+                endedAt = Self.ending(lastSeen: lastSeen, missed: time, notified: notified)
+                standsEmpty = !drawsIn
+                notified = nil
+                if !drawsIn { read(after: Self.confirmTime) }
+            }
+            misses += drawsIn ? Self.neededMisses : 1
+            guard frame != nil, misses >= Self.neededMisses else { return }
             frame = nil
             onChange?(nil)
         }
@@ -331,4 +463,57 @@ final class NotchSystemIslandMonitor {
               AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
         return CGRect(origin: point, size: extent)
     }
+}
+
+/// Clicks read ahead of the windows they go to. Open, the system's island
+/// takes every click outside it to close, and the app under the pointer may
+/// never hear of it. Only watched while that island is open, and only
+/// observed: each click still goes where it was going.
+final class NotchSystemIslandClicks {
+    var onClick: ((NSEvent.EventType, CGPoint) -> Void)?
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    var isWatching: Bool { tap != nil }
+
+    func watch(_ watching: Bool) {
+        guard watching != isWatching else { return }
+        guard watching else { return stop() }
+        let mask = [CGEventType.leftMouseDown, .leftMouseUp].reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        guard let tap = InputEventTap.create(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+                                             eventsOfInterest: mask, callback: { _, type, event, info in
+            if let info {
+                Unmanaged<NotchSystemIslandClicks>.fromOpaque(info).takeUnretainedValue().receive(type, at: event.location)
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+#if LATTICE_DEVELOPMENT
+            NotchTrace.log("system island clicks: no tap")
+#endif
+            return
+        }
+        self.tap = tap
+        source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        InputEventTap.enable(tap: tap, enable: true)
+    }
+
+    private func receive(_ type: CGEventType, at point: CGPoint) {
+        switch type {
+        case .leftMouseDown: onClick?(.leftMouseDown, point)
+        case .leftMouseUp: onClick?(.leftMouseUp, point)
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            if let tap { InputEventTap.enable(tap: tap, enable: true) }
+        default: break
+        }
+    }
+
+    private func stop() {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let tap { CFMachPortInvalidate(tap) }
+        source = nil
+        tap = nil
+    }
+
+    deinit { stop() }
 }

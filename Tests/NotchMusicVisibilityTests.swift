@@ -137,6 +137,7 @@ enum NotchMusicVisibilityTests {
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}
         func refreshPresentation() {}
+        var capsuleRestingSize: CGSize? { nil }
         func removeEventMonitors() {}
         func clearCapture() {
             captureClose = nil

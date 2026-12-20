@@ -9,6 +9,8 @@ enum NotchScreenEdgeClickTests {
     final class Host {
         var acceptsPoint = true, isConcealedForMissionControl = false
         func containsDestination(_ point: CGPoint) -> Bool { acceptsPoint }
+        var hasButton = true
+        func activationButton(at point: CGPoint) -> Panel? { hasButton ? Panel() : nil }
     }
     enum NSScreen {
         static var withMenuBar: Screen? = Screen()
@@ -56,6 +58,12 @@ enum NotchScreenEdgeClickTests {
             pending?(result)
         }
     }
+    struct SystemIsland { var showsOpen = false }
+    final class SystemIslandClicks {
+        var onClick: ((NSEvent.EventType, CGPoint) -> Void)?
+        var isWatching = false
+        func watch(_ watching: Bool) { isWatching = watching }
+    }
     class State {
         var running = true, suspended = false, expanded = false, peeking = false
         var captureControls: Bool?, notice: NotchNotice?, departingNotice: NotchNotice?
@@ -77,13 +85,20 @@ enum NotchScreenEdgeClickTests {
             return hoverEmphasized ? NotchHoverEmphasis.size(from: size, geometry: geometry) : size
         }
         var screenEdgeClickMonitors: [Any] = []
-        var screenEdgePress: (area: CGRect, point: CGPoint, notice: NotchNotice?)?
+        var screenEdgePress: (area: CGRect, point: CGPoint, notice: NotchNotice?, whole: Bool)?
+        var systemIslandMonitor = SystemIsland()
+        let systemIslandClicks = SystemIslandClicks()
+        var clickReadAheadUntil: TimeInterval = 0
+        var surfaceShift: CGFloat { geometry.besideShift(width: surfaceSize.width) ?? 0 }
         var hoverWork: DispatchWorkItem?
         var hoverState = NotchHoverState()
         var compactActivity: NotchCompactActivity?
         var openings = 0, countdownOpenings = 0
         var opened: NotchModule?
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
+        var stripModule: NotchModule?
+        func closedStripModule(at point: CGPoint) -> NotchModule? { stripModule }
+        func openActivity(_ module: NotchModule) { openings += 1; opened = module; expanded = true }
         func settleNotificationHover() {}
         func dismissNotice() { notice = nil; departingNotice = nil; noticeExpanded = false }
     }
@@ -189,6 +204,87 @@ enum NotchScreenEdgeClickTests {
         service.handleScreenEdgeClick(.leftMouseUp, at: point, isNotchWindow: false)
         suite.expect(service.openings == 1 && service.screenEdgeClickMonitors.isEmpty,
                "clicking the top edge opens a simulated notch exactly once and stops its closed-state monitors")
+        // Beside the system's open island, which takes every click outside it.
+        for opened in [false, true] {
+            let bubble = Service()
+            bubble.geometry = NotchGeometry(screen: bubble.geometry.screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 40,
+                                            silhouette: .capsule,
+                                            besideSystemIsland: CGRect(x: 592, y: 916, width: 286, height: 33))
+            bubble.geometry.compactSideRoom = 64
+            bubble.systemIslandMonitor.showsOpen = opened
+            guard let area = bubble.screenEdgeClickArea else { suite.expect(false, "the bubble takes clicks"); continue }
+            let middle = CGPoint(x: area.midX, y: area.minY + 8)
+            bubble.handleScreenEdgeClick(.leftMouseDown, at: middle, isNotchWindow: false)
+            // That one is closing by the release, and the bubble after it.
+            bubble.systemIslandMonitor.showsOpen = false
+            bubble.windowHost?.acceptsPoint = false
+            bubble.handleScreenEdgeClick(.leftMouseUp, at: middle, isNotchWindow: false)
+            suite.expect(bubble.openings == (opened ? 1 : 0),
+                         "a click on the bubble opens the island though the system's open one took it as its dismissal")
+        }
+        // Those clicks are read ahead of the windows, the monitors hearing nothing.
+        do {
+            let bubble = Service()
+            bubble.geometry = NotchGeometry(screen: bubble.geometry.screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 40,
+                                            silhouette: .capsule,
+                                            besideSystemIsland: CGRect(x: 592, y: 916, width: 286, height: 33))
+            bubble.geometry.compactSideRoom = 64
+            bubble.syncScreenEdgeClicks()
+            suite.expect(!bubble.systemIslandClicks.isWatching, "clicks are read ahead only while the system's island is open")
+            bubble.systemIslandMonitor.showsOpen = true
+            bubble.syncScreenEdgeClicks()
+            suite.expect(bubble.systemIslandClicks.isWatching, "the system's open island has clicks read ahead")
+            let area = bubble.screenEdgeClickArea ?? .zero
+            let middle = CGPoint(x: area.midX, y: area.midY), quartz = CGPoint(x: middle.x, y: 956 - middle.y)
+            suite.expect(area.width > 0 && area.maxX < 592, "the bubble takes its clicks where it is, clear of the system's island")
+            for handler in Array(NSEvent.global.values) { handler(NSEvent(.leftMouseDown, point: middle)) }
+            suite.expect(bubble.screenEdgePress == nil, "a click read ahead is not taken twice")
+            bubble.windowHost?.hasButton = false
+            bubble.systemIslandClicks.onClick?(.leftMouseDown, quartz)
+            suite.expect(bubble.screenEdgePress == nil, "a control on the bubble keeps its click")
+            bubble.windowHost?.hasButton = true
+            bubble.systemIslandClicks.onClick?(.leftMouseDown, quartz)
+            // The island's own window is told of the same press.
+            for handler in Array(NSEvent.local.values) { _ = handler(NSEvent(.leftMouseDown, point: middle, window: bubble.panel)) }
+            suite.expect(bubble.screenEdgePress != nil, "the window's copy of a press leaves the one read ahead")
+            // The system's closes under the press, and the bubble moves with it.
+            bubble.systemIslandMonitor.showsOpen = false
+            bubble.panel?.ignoresMouseEvents = true
+            bubble.syncScreenEdgeClicks()
+            suite.expect(bubble.screenEdgePress != nil && bubble.systemIslandClicks.isWatching, "the press is followed to its release")
+            bubble.systemIslandClicks.onClick?(.leftMouseUp, quartz)
+            suite.expect(bubble.openings == 1 && !bubble.systemIslandClicks.isWatching, "its release opens the island")
+            bubble.removeScreenEdgeClickMonitors()
+        }
+        // A strip whose own buttons lie under the activation area opens their page.
+        for module in [NotchModule.agents, .timer] {
+            let strip = Service()
+            strip.stripModule = module
+            strip.syncScreenEdgeClicks()
+            guard let area = strip.screenEdgeClickArea else { suite.expect(false, "the strip takes clicks"); continue }
+            let top = CGPoint(x: area.midX, y: area.maxY)
+            strip.handleScreenEdgeClick(.leftMouseDown, at: top, isNotchWindow: false)
+            strip.handleScreenEdgeClick(.leftMouseUp, at: top, isNotchWindow: false)
+            suite.expect(strip.opened == module, "a click on the \(module.rawValue) strip opens its page")
+            strip.removeScreenEdgeClickMonitors()
+        }
+        // Around a camera capsule the system's pill takes clicks anywhere on the island.
+        let capsule = Service()
+        capsule.geometry = NotchGeometry(screen: capsule.geometry.screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 705.5,
+                                         menuBarHeight: 45, hideMenuBarGap: true, cameraDrop: 8)
+        capsule.syncScreenEdgeClicks()
+        if let area = capsule.screenEdgeClickArea {
+            let low = CGPoint(x: area.midX, y: area.minY + 6)
+            capsule.handleScreenEdgeClick(.leftMouseDown, at: low, isNotchWindow: true)
+            capsule.handleScreenEdgeClick(.leftMouseUp, at: low, isNotchWindow: true)
+            suite.expect(capsule.openings == 0, "a click the island itself received opens it only once")
+            capsule.handleScreenEdgeClick(.leftMouseDown, at: low, isNotchWindow: false)
+            capsule.windowHost?.acceptsPoint = false
+            capsule.handleScreenEdgeClick(.leftMouseUp, at: low, isNotchWindow: false)
+            suite.expect(capsule.geometry.cameraCapsule && capsule.openings == 1,
+                         "a click the system's pill takes over the island around the camera opens it, all the way down")
+        } else { suite.expect(false, "an island around a camera capsule takes clicks") }
+        capsule.removeScreenEdgeClickMonitors()
         let countdown = Service()
         countdown.compactActivity = .calendar
         countdown.syncScreenEdgeClicks()
