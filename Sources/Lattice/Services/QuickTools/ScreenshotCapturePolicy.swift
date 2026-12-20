@@ -47,10 +47,11 @@ enum ScreenshotCapturePolicy {
     }
 
     static func isPickableWindowLayer(_ layer: Int, ownerName: String) -> Bool {
-        // Exposé's WindowManager surfaces include a full-screen background.
-        // They are compositor chrome, not floating app windows to capture.
+        // Exposé's WindowManager surfaces and macOS's MenuBarAgent (Dynamic
+        // Island / menu bar host) include full-screen overlays. They are
+        // compositor chrome, not floating app windows to capture.
         layer == 0 || (layer > 0 && layer <= Int(CGWindowLevelForKey(.screenSaverWindow))
-            && !["Window Server", "Dock", "WindowManager", "Control Center", "Notification Center"].contains(ownerName))
+            && !["Window Server", "Dock", "WindowManager", "Control Center", "Notification Center", "MenuBarAgent"].contains(ownerName))
     }
 
     /// One on-screen window as the capture decision needs it.
