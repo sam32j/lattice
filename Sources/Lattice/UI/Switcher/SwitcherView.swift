@@ -13,24 +13,18 @@ private enum SwitcherIconStyle {
     static let thumbnailBackground = Color.primary.opacity(0.055)
 }
 
-/// The switcher's own backdrop: clear Liquid Glass that refracts, dimmed
-/// and grayed so what sits on it reads.
-///
-/// The glass is the lens variant (11) at full strength: no blur, so nothing
-/// turns to fog, and the native refraction at its edges. Every blurring style
-/// tried, the system's own app-switcher subvariant included, read as fog, and
-/// fading one glass over another doubled the image. The gray is a plain
-/// neutral fill laid over the glass, never a second glass: it dims a light
-/// desktop and lifts a black one toward the same gray. The lens's glowing rim
-/// is clipped off, and a faint hairline keeps the outline. `.high` grays a
-/// little more, for the layouts with thumbnails and the search field. Before
-/// macOS 26, or with Reduce Transparency on, it falls back to the shared HUD
-/// material.
+/// The switcher's backdrop: clear dynamic Liquid Glass matching the Dynamic
+/// Island and Hub HUD (`glassEffect(.clear)` with active material appearance
+/// and a gentle vertical tint gradient so icons, thumbnails and search text
+/// stay legible over bright or dark desktops while keeping the refractive rim).
+/// Before macOS 26, or with Reduce Transparency on, it falls back to the
+/// shared HUD material.
 struct SwitcherGlassBackdrop: View {
     let cornerRadius: CGFloat
     var contrast: HUDBackdrop.Contrast = .standard
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
@@ -38,15 +32,16 @@ struct SwitcherGlassBackdrop: View {
         if #available(macOS 26.0, *),
            HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            SwitcherLensGlass(cornerRadius: cornerRadius)
-                .overlay(shape.fill(gray).allowsHitTesting(false))
-                // A faint edge in place of the lens's glowing rim, so the
-                // panel's outline holds over dark windows.
-                .overlay(
-                    shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.07),
-                                       lineWidth: 0.5)
+            let gradient = LinearGradient(stops: shadeStops, startPoint: .top, endPoint: .bottom)
+            Color.clear
+                .glassEffect(.clear, in: shape)
+                .environment(\.appearsActive, true)
+                .materialActiveAppearance(.active)
+                .overlay {
+                    gradient
+                        .clipShape(shape)
                         .allowsHitTesting(false)
-                )
+                }
         } else {
             HUDBackdrop(cornerRadius: cornerRadius, contrast: contrast)
         }
@@ -55,72 +50,26 @@ struct SwitcherGlassBackdrop: View {
 #endif
     }
 
-    /// A neutral gray rather than black or white: dark mode gets a deep gray
-    /// that dims, light mode a pale one.
-    private var gray: Color {
+    private var shadeStops: [Gradient.Stop] {
+        let increased = colorSchemeContrast == .increased
         let high = contrast == .high
-        if colorScheme == .dark {
-            return Color(white: 0.14).opacity(high ? 0.61 : 0.51)
+        let dark = colorScheme == .dark
+        let base: Color = dark ? .black : .white
+        let top: Double
+        let bottom: Double
+        if dark {
+            top = increased ? 0.88 : (high ? 0.72 : 0.60)
+            bottom = increased ? 0.72 : (high ? 0.52 : 0.40)
+        } else {
+            top = increased ? 0.84 : (high ? 0.66 : 0.54)
+            bottom = increased ? 0.68 : (high ? 0.46 : 0.34)
         }
-        return Color(white: 0.84).opacity(high ? 0.51 : 0.41)
+        return (0...16).map { index in
+            let t = Double(index) / 16
+            return Gradient.Stop(color: base.opacity(top - (top - bottom) * pow(t, 2.0)), location: t)
+        }
     }
 }
-
-#if compiler(>=6.2)
-@available(macOS 26.0, *)
-private struct SwitcherLensGlass: NSViewRepresentable {
-    let cornerRadius: CGFloat
-
-    /// The clear, refracting lens variant. It has no public name, so it is
-    /// set only when the view still answers to it; otherwise the public
-    /// `.clear` style stands in.
-    static let lensVariant = 11
-    /// The lens draws a glowing rim at its own edge. The glass is made this
-    /// much larger than the shape and clipped back to it, so the glow falls
-    /// outside while the refraction just inside the edge stays.
-    static let rimOverhang: CGFloat = 4
-
-    final class Container: NSView {
-        let glass = NSGlassEffectView()
-
-        override init(frame: NSRect) {
-            super.init(frame: frame)
-            wantsLayer = true
-            layer?.masksToBounds = true
-            layer?.cornerCurve = .continuous
-            glass.style = .clear
-            if glass.responds(to: NSSelectorFromString("set_variant:")) {
-                glass.setValue(SwitcherLensGlass.lensVariant, forKey: "_variant")
-            }
-            addSubview(glass)
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func layout() {
-            super.layout()
-            let overhang = SwitcherLensGlass.rimOverhang
-            glass.frame = bounds.insetBy(dx: -overhang, dy: -overhang)
-        }
-    }
-
-    func makeNSView(context: Context) -> Container {
-        let view = Container(frame: .zero)
-        apply(to: view)
-        return view
-    }
-
-    func updateNSView(_ view: Container, context: Context) {
-        apply(to: view)
-    }
-
-    private func apply(to view: Container) {
-        view.layer?.cornerRadius = cornerRadius
-        view.glass.cornerRadius = cornerRadius + Self.rimOverhang
-        view.needsLayout = true
-    }
-}
-#endif
 
 /// A window's name laid over the bottom of its thumbnail: white on a dark,
 /// rounded plate, so it reads over any picture and over any glass, and the
