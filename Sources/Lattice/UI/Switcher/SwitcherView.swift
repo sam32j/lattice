@@ -10,16 +10,20 @@ private enum SwitcherIconStyle {
     static let stroke = Color.primary.opacity(0.12)
     static let text = Color.primary
     static let secondaryText = Color.secondary
-    static let thumbnailBackground = Color.black.opacity(0.30)
+    static let thumbnailBackground = Color.black.opacity(0.46)
 }
 
-/// The switcher's backdrop: Dynamic Glass matching the Dynamic Island
-/// (`NotchSurfaceBackground`) and floating Hub (`HubDynamicGlassBackdrop`).
-/// Clear Liquid Glass sits beneath a smooth dark shade that holds opaque black
-/// across the upper part and clears progressively to 8% opacity at the bottom
-/// so behind-window light and Liquid Glass refraction shine through below.
-/// Always rendered in dark appearance so foregrounds stay legible over the
-/// dark upper glass and clear lower glass alike.
+/// The switcher's backdrop: Dynamic Glass, as on the Dynamic Island
+/// (`NotchSurfaceBackground`) and floating Hub (`HubDynamicGlassBackdrop`):
+/// opaque black across the upper part, clearing smoothly toward the bottom
+/// into clear, refracting Liquid Glass.
+///
+/// The glass is the lens variant (`SwitcherLensGlass`), not the public
+/// `.clear` style. At the switcher's size `.clear` blurs what lies behind it
+/// into soft color smears, so the lower half read as frosted glass; the lens
+/// has no blur and keeps the native refraction at its edges. The shade is a
+/// plain gradient over it, never a second glass. Always dark, so foregrounds
+/// stay legible over the black top and the clear bottom alike.
 struct SwitcherGlassBackdrop: View {
     let cornerRadius: CGFloat
     var contrast: HUDBackdrop.Contrast = .standard
@@ -35,13 +39,16 @@ struct SwitcherGlassBackdrop: View {
 #if compiler(>=6.2)
             if #available(macOS 26.0, *),
                HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-                Color.clear
-                    .glassEffect(.clear, in: shape)
-                    .environment(\.appearsActive, true)
-                    .materialActiveAppearance(.active)
+                SwitcherLensGlass(cornerRadius: cornerRadius)
                     .overlay {
                         gradient
                             .clipShape(shape)
+                            .allowsHitTesting(false)
+                    }
+                    // A faint edge in place of the lens's clipped glowing rim,
+                    // so the outline holds where the glass has cleared.
+                    .overlay {
+                        shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
                             .allowsHitTesting(false)
                     }
             } else {
@@ -72,7 +79,7 @@ struct SwitcherGlassBackdrop: View {
 
     /// Matches `NotchSurfaceBackground.shade`: opaque black across the upper
     /// band that clears smoothly to 8% opacity at the bottom lip so the lower
-    /// half showcases clear Liquid Glass refraction.
+    /// half shows clear Liquid Glass refraction.
     static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
         let maxClearing = contrast == .increased ? 0.25 : 0.92
         let pitchTop = 0.18
@@ -85,6 +92,70 @@ struct SwitcherGlassBackdrop: View {
         }
     }
 }
+
+#if compiler(>=6.2)
+/// Clear Liquid Glass without blur: `NSGlassEffectView`'s lens variant, the
+/// one that refracts at its edges and leaves what lies behind it sharp.
+/// Every public style, `.clear` included, blurs behind the switcher until
+/// it reads as frosted glass.
+@available(macOS 26.0, *)
+private struct SwitcherLensGlass: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
+    /// The clear, refracting lens variant. It has no public name, so it is
+    /// set only when the view still answers to it; otherwise the public
+    /// `.clear` style stands in.
+    static let lensVariant = 11
+    /// The lens draws a glowing rim at its own edge. The glass is made this
+    /// much larger than the shape and clipped back to it, so the glow falls
+    /// outside while the refraction just inside the edge stays.
+    static let rimOverhang: CGFloat = 4
+
+    final class Container: NSView {
+        let glass = NSGlassEffectView()
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            layer?.masksToBounds = true
+            layer?.cornerCurve = .continuous
+            appearance = NSAppearance(named: .darkAqua)
+            glass.style = .clear
+            if glass.responds(to: NSSelectorFromString("set_variant:")) {
+                glass.setValue(SwitcherLensGlass.lensVariant, forKey: "_variant")
+            }
+            addSubview(glass)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        /// Only a backdrop: clicks go to the cards and controls above it.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            let overhang = SwitcherLensGlass.rimOverhang
+            glass.frame = bounds.insetBy(dx: -overhang, dy: -overhang)
+        }
+    }
+
+    func makeNSView(context: Context) -> Container {
+        let view = Container(frame: .zero)
+        apply(to: view)
+        return view
+    }
+
+    func updateNSView(_ view: Container, context: Context) {
+        apply(to: view)
+    }
+
+    private func apply(to view: Container) {
+        view.layer?.cornerRadius = cornerRadius
+        view.glass.cornerRadius = cornerRadius + Self.rimOverhang
+        view.needsLayout = true
+    }
+}
+#endif
 
 /// A window's name laid over the bottom of its thumbnail: white on a dark,
 /// rounded plate, so it reads over any picture and over any glass, and the
@@ -260,10 +331,10 @@ private struct SwitcherCardSelectionRim: View {
     }
 }
 
-/// Floating control surface (such as the search pill): uses Dynamic Island's
-/// dark-tinted Liquid Glass (`NotchControlSurface` style) so text stays crisp
-/// over bright backgrounds while adding tactile glass depth over the clear
-/// outer switcher shell.
+/// Floating control surface (such as the search pill): the same clear lens
+/// glass as the panel under a dark plate, as the Dynamic Island's controls
+/// sit dark on its glass, so text stays crisp over bright windows without a
+/// frosted, blurring glass.
 private struct SwitcherIconRowSurface: View {
     let cornerRadius: CGFloat
     let fill: Color
@@ -278,18 +349,18 @@ private struct SwitcherIconRowSurface: View {
 #if compiler(>=6.2)
         if #available(macOS 26.0, *),
            HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-            let tintOpacity = colorSchemeContrast == .increased ? 0.56 : (contrast == .high ? 0.36 : 0.28)
-            Color.clear
-                .glassEffect(.regular.tint(Color.black.opacity(tintOpacity)), in: shape)
-                .environment(\.appearsActive, true)
-                .materialActiveAppearance(.active)
-                .environment(\.colorScheme, .dark)
+            let plateOpacity = colorSchemeContrast == .increased ? 0.82 : (contrast == .high ? 0.62 : 0.54)
+            SwitcherLensGlass(cornerRadius: cornerRadius)
                 .overlay {
-                    if colorSchemeContrast == .increased {
-                        shape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
-                            .allowsHitTesting(false)
-                    }
+                    shape.fill(Color.black.opacity(plateOpacity))
+                        .allowsHitTesting(false)
                 }
+                .overlay {
+                    shape.strokeBorder(Color.white.opacity(colorSchemeContrast == .increased ? 0.24 : 0.12),
+                                       lineWidth: 0.5)
+                        .allowsHitTesting(false)
+                }
+                .environment(\.colorScheme, .dark)
         } else {
             fallback(shape: shape)
         }
