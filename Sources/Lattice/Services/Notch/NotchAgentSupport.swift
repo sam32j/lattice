@@ -266,10 +266,40 @@ enum NotchAgentSupport {
             let cost = metered.reduce(0) { $0 + $1.cost }
             return AgentFormat.cost(cost, partial: partial)
         case .limit:
-            guard let provider = AgentProvider.allCases.first(where: { provider in live.contains { $0.provider == provider } }),
-                  let window = focusedLimit(snapshot.limits[provider], focus: focus, now: now) else { return elapsed() }
+            guard let provider = AgentProvider.allCases.first(where: { provider in live.contains { $0.provider == provider } }) else {
+                return elapsed()
+            }
+            let models = live.filter { $0.provider == provider }.map(\.model)
+            let limits = scopedLimits(snapshot.limits[provider], forModels: models)
+            guard let window = focusedLimit(limits, focus: focus, now: now) else { return elapsed() }
             return AgentFormat.percent(display == .used ? window.usedFraction : window.remainingFraction)
         }
+    }
+
+    /// When a provider only reports per-model-group buckets (such as Antigravity's
+    /// "Gemini" vs "Claude and GPT"), narrow `limits` to the bucket(s) matching
+    /// the active session models so a Gemini turn shows Gemini's own allowance
+    /// instead of Claude's, and vice versa.
+    static func scopedLimits(_ limits: AgentLimits?, forModels models: [String]) -> AgentLimits? {
+        guard let limits, !limits.windows.isEmpty,
+              limits.windows.allSatisfy({ $0.scope != nil }) else { return limits }
+        let families = Set(models.compactMap(modelFamily))
+        guard !families.isEmpty else { return limits }
+        let matching = limits.windows.filter { window in
+            guard let scope = window.scope?.lowercased() else { return false }
+            return families.contains { scope.contains($0) }
+        }
+        guard !matching.isEmpty else { return limits }
+        return AgentLimits(provider: limits.provider, windows: matching,
+                           observedAt: limits.observedAt, source: limits.source)
+    }
+
+    private static func modelFamily(_ model: String) -> String? {
+        let lower = model.lowercased()
+        if lower.contains("gemini") { return "gemini" }
+        if lower.contains("claude") { return "claude" }
+        if lower.contains("gpt") || lower.hasPrefix("o1") || lower.hasPrefix("o3") || lower.hasPrefix("o4") { return "gpt" }
+        return nil
     }
 
     /// A limit's share on the island's card. It names which share it is:

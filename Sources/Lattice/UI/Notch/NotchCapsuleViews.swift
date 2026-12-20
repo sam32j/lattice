@@ -431,11 +431,18 @@ struct NotchCapsuleAgentStrip: View {
     @ViewBuilder private func row(live: [AgentLiveSession]) -> some View {
         let working = working(live)
         NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
-            HStack(spacing: CapsuleLayout.spacing) {
-                Button { service.openActivity(.agents) } label: {
+            HStack(spacing: 0) {
+                Button { service.open(.agents) } label: {
                     NotchCapsuleAgentMarks(providers: working)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Button { service.openActivity(.agents) } label: {
+                Button { service.openDefault() } label: {
+                    Spacer(minLength: CapsuleLayout.spacing)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Button { service.open(.agents) } label: {
                     NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
                         let text = reading(at: date, live: live)
                         Text(text)
@@ -448,8 +455,15 @@ struct NotchCapsuleAgentStrip: View {
                                 DispatchQueue.main.async { service.refreshPresentation() }
                             }
                     }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
+        }
+        // Blank end margins around the icon and readout open the default page.
+        .background {
+            Button { service.openDefault() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(working.map(\.displayName).joined(separator: ", "))
