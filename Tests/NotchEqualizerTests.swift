@@ -95,9 +95,9 @@ enum NotchEqualizerTests {
                 expect(bar.frame.minX >= 0 && bar.frame.maxX <= width + 0.0001 && bar.position.y == view.bounds.midY,
                        "music bars retain their spacing and vertical center in every presentation")
             }
-            expect(zip(lowest, highest).allSatisfy { $0 >= 1.8 && $1 <= 14 }
+            expect(zip(lowest, highest).allSatisfy { $0 >= 1.8 * NotchEqualizerView.stroke - 0.0001 && $1 <= 14 }
                    && highest[count / 2] > lowest[count / 2] + 1
-                   && layers().allSatisfy { $0.cornerRadius == 0.9 },
+                   && layers().allSatisfy { abs($0.cornerRadius - 0.9 * NotchEqualizerView.stroke) < 0.0001 },
                    "music motion rises and falls within its reserved height with rounded ends")
         }
         view.removeFromSuperview()
@@ -183,7 +183,7 @@ enum NotchEqualizerTests {
         expect(arrived.barHeights() != pose, "releasing an arrival pose resumes the shared wave")
         arrived.adopt(heights: pose)
         arrived.configure(animates: false, bars: 7, barWidth: 2, height: 20, tint: .white)
-        expect(!arrived.isMoving && arrived.barHeights().allSatisfy { $0 == 2 },
+        expect(!arrived.isMoving && arrived.barHeights().allSatisfy { abs($0 - 2 * NotchEqualizerView.stroke) < 0.0001 },
                "pause or reduced motion releases a pose held for an arrival")
         window.holdsWave = false
         window.shown = false
@@ -209,9 +209,29 @@ enum NotchEqualizerTests {
                "a display change keeps the music wave drawn and in phase while the window is away")
         wave.configure(animates: true, bars: 7, barWidth: 2, height: 20, tint: .white,
                        levels: [1, 1, 1, 1, 1, 1, 1])
-        expect(wave.motionStart == phase
-               && (wave.layer?.sublayers ?? []).allSatisfy { abs($0.bounds.height - 20) < 0.001 },
-               "live levels keep updating the held wave without restarting its phase")
+        let before = wave.barHeights()
+        wave.step(at: CACurrentMediaTime() + 1.0 / 120)
+        let first = wave.barHeights()
+        expect(zip(before, first).allSatisfy { $1 >= $0 - 0.001 && $1 - $0 <= (20 - $0) * 0.5 + 0.001 } && first != before,
+               "a live level pulls each bar up with momentum rather than standing it at the level at once")
+        let settling = CACurrentMediaTime()
+        for frame in 1...60 { wave.step(at: settling + Double(frame) / 30) }
+        expect(wave.motionStart == phase && wave.isMoving
+               && zip(wave.barHeights(), (0..<7).map {
+                   NotchEqualizerView.liveHeight($0, of: 7, levels: [1, 1, 1, 1, 1, 1, 1], barWidth: 2, height: 20)
+               }).allSatisfy { abs($0 - $1) < 0.5 },
+               "live levels keep updating the held wave without restarting its phase, settling at the level")
+        let banded = (0..<7).map { NotchEqualizerView.liveHeight($0, of: 7, levels: [0.9, 0.6, 0.4, 0.3, 0.2, 0.1, 0.0],
+                                                               barWidth: 2, height: 20) }
+        expect(zip(banded, banded.dropFirst()).allSatisfy { $0 > $1 } && abs(banded[0] - 20 * 0.91) < 1e-9 && banded[6] == 2,
+               "each live bar follows its own band, the bass at the left")
+        for (count, colors) in [(7, 2), (7, 3), (7, 4), (5, 2)] {
+            let shares = (0..<count).map { NotchEqualizerView.barShares($0, of: count, colors: colors) }
+            expect(shares.allSatisfy { abs($0.reduce(0, +) - 1) < 1e-9 }
+                   && shares.filter { $0.filter { $0 > 1e-9 }.count > 1 }.count <= colors - 1
+                   && shares.first?.first == 1 && shares.last?.last == 1,
+                   "the cover's colours share the wave in runs, only a bar where two meet mixing them")
+        }
         window.holdsWave = false
         window.notifyVisibility()
         expect(!wave.isMoving && (wave.layer?.sublayers ?? []).allSatisfy { $0.bounds.height == $0.bounds.width },
@@ -230,7 +250,7 @@ enum NotchEqualizerTests {
         panel.holdsWave = true
         expect(heldWave.isMoving, "a production relocation hold starts the hidden wave")
         panel.holdsWave = false
-        expect(!heldWave.isMoving && heldWave.barHeights().allSatisfy { $0 == 2 },
+        expect(!heldWave.isMoving && heldWave.barHeights().allSatisfy { abs($0 - 2 * NotchEqualizerView.stroke) < 0.0001 },
                "releasing the production hold stops the hidden wave without a visibility event")
         panel.contentView = nil
         panel.close()

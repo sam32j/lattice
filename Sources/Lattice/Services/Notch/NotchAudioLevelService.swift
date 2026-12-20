@@ -559,6 +559,13 @@ private final class NotchAudioLevelReader {
             }
             return
         }
+        // If the Core Audio IO proc stops delivering buffers while the player
+        // is still playing, the ring would keep answering with its last
+        // samples forever and freeze the bars in place. Restart the tap.
+        if ring.isStalled(at: ProcessInfo.processInfo.systemUptime, threshold: 0.75) {
+            release(reporting: onProcessesLeft)
+            return
+        }
         guard ring.latest(into: &samples) else { return }
         if levelCompensation > 1 {
             var gain = levelCompensation
@@ -656,7 +663,16 @@ private final class NotchAudioRing {
     private var filled = 0
     private var peak: Float = 0
     private var heard = false
+    private var lastWriteAt: TimeInterval?
     private let capacity: Int
+
+    /// True once audio has been written and then stopped arriving for `threshold` seconds.
+    func isStalled(at now: TimeInterval, threshold: TimeInterval) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let lastWriteAt else { return false }
+        return now - lastWriteAt >= threshold
+    }
 
     /// Whether any sample so far, turned up by `gain`, carried sound rather
     /// than digital silence. The gain is what the tap's mixdown took, so a
@@ -692,6 +708,7 @@ private final class NotchAudioRing {
         }
         filled = min(capacity, filled + frames)
         peak = max(peak, loudest)
+        lastWriteAt = ProcessInfo.processInfo.systemUptime
     }
 
     /// The most recent `output.count` samples, oldest first. False until

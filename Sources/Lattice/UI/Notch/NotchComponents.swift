@@ -522,8 +522,12 @@ struct NotchWindowBackground: View {
             && presentation.contour.boundingRect.height >= 160
     }
 
+    /// The cover's hues. Its greys colour the bars but would only wash the
+    /// glow out.
+    private var glowPalette: [NotchArtworkTint] { music.artworkGlowPalette.filter { !$0.neutral } }
+
     private var effectivePalette: [NotchArtworkTint] {
-        music.awaitingPlayback ? heldPalette : music.artworkGlowPalette
+        music.awaitingPlayback ? heldPalette : glowPalette
     }
 
     private var effectivePlaying: Bool {
@@ -554,10 +558,10 @@ struct NotchWindowBackground: View {
             }
             .onAppear {
                 guard !music.awaitingPlayback else { return }
-                heldPalette = music.artworkGlowPalette
+                heldPalette = glowPalette
                 heldPlaying = music.playback?.isPlaying ?? false
             }
-            .onChange(of: music.artworkGlowPalette) { _, new in
+            .onChange(of: glowPalette) { _, new in
                 if !music.awaitingPlayback { heldPalette = new }
             }
             .onChange(of: music.playback?.isPlaying ?? false) { _, new in
@@ -565,7 +569,7 @@ struct NotchWindowBackground: View {
             }
             .onChange(of: music.awaitingPlayback) { _, awaiting in
                 if !awaiting {
-                    heldPalette = music.artworkGlowPalette
+                    heldPalette = glowPalette
                     heldPlaying = music.playback?.isPlaying ?? false
                 }
             }

@@ -21,16 +21,37 @@ enum NotchAudioLevelTests {
         let levels = NotchAudioLevelSupport.bandLevels(magnitudes: magnitudes, bands: bands)
         expect(levels.count == 7 && levels[3] > 0 && levels.enumerated().allSatisfy { $0.offset == 3 || $0.element == 0 },
                "a 700 Hz tone lights only the band that holds it")
+        func height(_ level: Double) -> Double {
+            NotchAudioLevelSupport.restingShare + (1 - NotchAudioLevelSupport.restingShare) * level
+        }
+        func settled(_ raw: [Double]) -> [Double] {
+            var smoother = NotchAudioLevelSupport.Smoother()
+            var levels: [Double] = []
+            for _ in 0..<30 { levels = smoother.next(raw) }
+            return levels.map(height)
+        }
+        let mix = [0.55, 0.6, 0.55, 0.5, 0.45, 0.4, 0.3]
+        let steady = settled(mix)
+        let middle = steady.reduce(0, +) / Double(steady.count)
+        expect(middle > 0.3 && middle < 0.6 && steady.allSatisfy { $0 >= 0.125 && $0 < 0.8 },
+               "a typical mix stands around half height, not at the top")
+        let even = settled(Array(repeating: 0.5, count: 7))
+        expect(even[0] < even[2] && even[2] < even[3], "the bass is set lower than the bands above it")
+        let louder = settled(mix.map { $0 + 0.1 })
+        expect(zip(steady, louder).allSatisfy { $0 < $1 }, "a louder passage stands taller")
+        expect(settled(Array(repeating: 0, count: 7)).allSatisfy { $0 < 0.15 }, "silence settles the bars")
         var smoother = NotchAudioLevelSupport.Smoother()
-        let first = smoother.next([0, 0, 0, 1, 0, 0, 0])
-        let second = smoother.next([0, 0, 0, 1, 0, 0, 0])
-        expect(first[3] > 0.4 && second[3] > first[3] && second[3] <= 1, "bars rise quickly toward their target")
-        let released = smoother.next([0, 0, 0, 0, 0, 0, 0])
-        expect(released[3] < second[3] && released[3] > second[3] * 0.7, "bars fall more slowly than they rise")
-        var quiet = NotchAudioLevelSupport.Smoother()
-        var scaled: [Double] = []
-        for _ in 0..<12 { scaled = quiet.next([0.1, 0.2, 0.3, 0.3, 0.2, 0.1, 0.05]) }
-        expect(scaled.max().map { $0 > 0.8 } == true, "a quiet source still fills the meter")
+        var before: [Double] = []
+        for _ in 0..<10 { before = smoother.next(mix) }
+        var hitBands = mix
+        hitBands[3] = 0.7
+        let hit = smoother.next(hitBands)
+        expect(abs(height(hit[3]) - settled(hitBands)[3]) < 0.0001 && height(hit[3]) > height(before[3]) + 0.2,
+               "a hit lifts its own bar in the same update")
+        let after = smoother.next(mix)
+        expect(after[3] < hit[3] && after[3] > before[3], "it lets go over a few updates")
+        expect(hit.indices.filter { $0 != 3 }.allSatisfy { abs(hit[$0] - before[$0]) < 0.0001 },
+               "a hit moves only its own bar")
         expect(NotchAudioLevelSupport.barIndex(0, of: 3, bands: 7) == 1 && NotchAudioLevelSupport.barIndex(1, of: 3, bands: 7) == 3
                && NotchAudioLevelSupport.barIndex(2, of: 3, bands: 7) == 5 && NotchAudioLevelSupport.barIndex(6, of: 7, bands: 7) == 6,
                "fewer bars sample the bands evenly")
@@ -121,8 +142,11 @@ enum NotchAudioRingContract {
                                    mData: buffer.baseAddress))
         }
         expect(ring.hasHeard(gain: 1), "later silence does not revoke the ring's proof of sound")
-        expect(!NotchAudioRing(capacity: 2).hasHeard(gain: 4),
-               "a new ring still has to prove its own sound")
+        let now = ProcessInfo.processInfo.systemUptime
+        expect(!ring.isStalled(at: now + 0.1, threshold: 0.75) && ring.isStalled(at: now + 1.0, threshold: 0.75),
+               "a ring that stops receiving writes reports a stall after its threshold")
+        expect(!NotchAudioRing(capacity: 2).hasHeard(gain: 4) && !NotchAudioRing(capacity: 2).isStalled(at: now + 10, threshold: 0.75),
+               "a new ring still has to prove its own sound and is not stalled before its first write")
     }
 }
 

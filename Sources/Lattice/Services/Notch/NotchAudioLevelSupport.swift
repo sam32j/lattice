@@ -15,6 +15,8 @@ enum NotchAudioLevelSupport {
     static let floorDecibels = 60.0
     /// Updates per second. Enough for motion, few enough to stay cheap.
     static let updatesPerSecond = 30.0
+    /// The share of the bars' height a level of zero still draws.
+    static let restingShare = 0.1
     /// How long a playing tap may stay silent before the bars go back to
     /// their synthetic motion for the rest of this play. Without the system
     /// audio recording permission a tap is created but only ever delivers
@@ -94,17 +96,19 @@ enum NotchAudioLevelSupport {
         return ranges
     }
 
-    /// Each band's mean magnitude on a decibel scale with a floor, as a
-    /// value from 0 to 1. Magnitudes are relative to full scale.
+    /// Each band's energy on a decibel scale with a floor, as a value from 0
+    /// to 1. Magnitudes are relative to full scale. The band's bins are
+    /// summed rather than averaged: a wide treble band spreads the same
+    /// sound over many more bins than the bass, and an average would read
+    /// it tens of decibels quieter than it sounds.
     static func bandLevels(magnitudes: [Float], bands: [Range<Int>]) -> [Double] {
         bands.map { band in
             let clipped = band.clamped(to: 0..<magnitudes.count)
             guard !clipped.isEmpty else { return 0 }
-            var sum: Float = 0
-            for bin in clipped { sum += magnitudes[bin] }
-            let mean = Double(sum) / Double(clipped.count)
-            guard mean > 0 else { return 0 }
-            let decibels = 20 * log10(mean)
+            var power: Float = 0
+            for bin in clipped { power += magnitudes[bin] * magnitudes[bin] }
+            guard power > 0 else { return 0 }
+            let decibels = 10 * log10(Double(power))
             return min(1, max(0, (decibels + floorDecibels) / floorDecibels))
         }
     }
@@ -117,37 +121,41 @@ enum NotchAudioLevelSupport {
         return min(bands - 1, max(0, Int(position.rounded(.down))))
     }
 
-    /// Bars rise fast and fall slowly. A shared scale fills the meter for quiet
-    /// sources; bounded per-band gain lifts quieter frequencies without inventing
-    /// energy in silent bands or making every frequency equally loud.
+    /// The system's wave, measured against the same audio on two songs:
+    /// each bar is its band's level on a fixed decibel scale, about a third
+    /// of a point per decibel on a sixteen-point bar, with no gain that
+    /// adapts to the song. So the wave stands as tall as the music is loud
+    /// and as its spectrum leans: a passage that swells lifts it, a band the
+    /// song barely uses stays low, and the bass is set lower than the rest
+    /// rather than towering as its raw energy would. A bar answers a hit in
+    /// the same update and lets go over a few.
     struct Smoother {
-        static let attack = 0.55
-        static let decay = 0.12
-        static let ceilingDecay = 0.995
-        static let peakTarget = 0.92
-        private var levels: [Double] = []
-        private var ceiling = 0.05
-        private var bandCeilings: [Double] = []
+        /// Each band's share of the bars' height at a level of zero, bass to treble.
+        static let offsets: [Double] = [-0.375, -0.328, -0.184, -0.097, -0.097, -0.088, -0.122]
+        /// The bars' height a full level adds, sixty decibels.
+        static let gain = 1.375
+        static let lowest = 0.125
+        static let decay = 0.6
+        private var heights: [Double] = []
 
         init() {}
 
         mutating func next(_ raw: [Double]) -> [Double] {
-            if levels.count != raw.count {
-                levels = Array(repeating: 0, count: raw.count)
-                bandCeilings = Array(repeating: 0.12, count: raw.count)
-                ceiling = 0.05
+            let targets = raw.indices.map { index in
+                let offset = index < Self.offsets.count ? Self.offsets[index] : Self.offsets.last ?? 0
+                return min(1, max(Self.lowest, offset + Self.gain * raw[index]))
             }
-            ceiling = max(raw.max() ?? 0, ceiling * Self.ceilingDecay, 0.05)
-            let gain = Self.peakTarget / ceiling
-            for index in raw.indices {
-                bandCeilings[index] = max(raw[index], bandCeilings[index] * Self.ceilingDecay, 0.12)
-                let localGain = min(gain * 2.5, Self.peakTarget / bandCeilings[index])
-                let balancedGain = gain * 0.35 + localGain * 0.65
-                let target = min(1, max(0, raw[index] * balancedGain))
-                let rate = target > levels[index] ? Self.attack : Self.decay
-                levels[index] += (target - levels[index]) * rate
+            if heights.count != targets.count { heights = targets }
+            for index in targets.indices {
+                let target = targets[index]
+                heights[index] = target > heights[index] ? target : heights[index] + (target - heights[index]) * Self.decay
             }
-            return levels
+            return heights.map(Self.level(forHeight:))
+        }
+
+        /// The level that draws a bar at this share of the bars' full height.
+        static func level(forHeight height: Double) -> Double {
+            min(1, max(0, (height - NotchAudioLevelSupport.restingShare) / (1 - NotchAudioLevelSupport.restingShare)))
         }
     }
 }
