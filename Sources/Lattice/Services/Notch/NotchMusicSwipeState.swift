@@ -14,6 +14,8 @@ final class NotchMusicSwipeState: ObservableObject {
     private(set) var completionPending = false
     /// The last explicit next/previous request (swipe, transport button or media key).
     private var lastSwitch: (direction: NotchMusicTrackSwipe.Direction, at: Date)?
+    /// The direction of an in-flight adapter skip command awaiting its `sent` reply.
+    private var pendingCommandDirection: NotchMusicTrackSwipe.Direction?
     /// The resolved direction of the most recent track change, preserved across
     /// the track notice delay so the cover flips the matching way.
     private(set) var lastTrackDirection: NotchMusicTrackSwipe.Direction = .next
@@ -38,6 +40,38 @@ final class NotchMusicSwipeState: ObservableObject {
     func recordSwitch(_ direction: NotchMusicTrackSwipe.Direction, at date: Date = Date()) {
         lastSwitch = (direction, date)
         lastTrackDirection = direction
+    }
+
+    func recordPendingCommandSwitch(_ direction: NotchMusicTrackSwipe.Direction, at date: Date = Date()) {
+        pendingCommandDirection = direction
+        recordSwitch(direction, at: date)
+    }
+
+    func finishPendingCommandSwitch(sent: Bool) {
+        let direction = pendingCommandDirection
+        pendingCommandDirection = nil
+        if !sent, let direction {
+            clearSwitch(direction)
+        }
+    }
+
+    func clearSwitch(_ direction: NotchMusicTrackSwipe.Direction? = nil) {
+        if direction == nil || pendingCommandDirection == direction {
+            pendingCommandDirection = nil
+        }
+        guard let current = lastSwitch else { return }
+        if direction == nil || current.direction == direction {
+            lastSwitch = nil
+        }
+    }
+
+    func peekRecentExplicitDirection(at now: Date = Date()) -> NotchMusicTrackSwipe.Direction? {
+        guard let lastSwitch else { return nil }
+        guard now.timeIntervalSince(lastSwitch.at) < 3 else {
+            self.lastSwitch = nil
+            return nil
+        }
+        return lastSwitch.direction
     }
 
     func consumeRecentExplicitDirection(at now: Date = Date()) -> NotchMusicTrackSwipe.Direction? {
