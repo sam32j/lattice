@@ -33,8 +33,10 @@ function fixture() {
   git(root, "commit", "-m", "chore: initial downstream");
   git(root, "tag", "v3.4.1-d.1");
 
+  const { GITHUB_STEP_SUMMARY: _summary, GITHUB_OUTPUT: _output, ...cleanEnv } = process.env;
   const run = (args: string[] = []) => Bun.spawnSync(["bun", script, ...args], {
     cwd: root,
+    env: cleanEnv,
     stdout: "pipe",
     stderr: "pipe",
   });
