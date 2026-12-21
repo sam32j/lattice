@@ -11,62 +11,175 @@ private enum SwitcherIconStyle {
     static let text = Color.primary
     static let secondaryText = Color.secondary
     static let thumbnailBackground = Color.black.opacity(0.46)
+
+    static func thumbnailBackground(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color(white: 0.06).opacity(0.44) : Color(white: 0.95).opacity(0.68)
+    }
 }
 
-/// The switcher's backdrop: Dynamic Glass, as on the Dynamic Island
-/// (`NotchSurfaceBackground`) and floating Hub (`HubDynamicGlassBackdrop`):
-/// opaque black across the upper part, clearing smoothly toward the bottom
-/// into clear, refracting Liquid Glass.
-///
-/// The glass is the lens variant (`SwitcherLensGlass`), not the public
-/// `.clear` style. At the switcher's size `.clear` blurs what lies behind it
-/// into soft color smears, so the lower half read as frosted glass; the lens
-/// has no blur and keeps the native refraction at its edges. The shade is a
-/// plain gradient over it, never a second glass. Always dark, so foregrounds
-/// stay legible over the black top and the clear bottom alike.
-struct SwitcherGlassBackdrop: View {
-    let cornerRadius: CGFloat
-    var contrast: HUDBackdrop.Contrast = .standard
-
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+/// Frosted-look card backdrop for each window/application tile using pure Metal
+/// gradients and highlights (zero per-card `CABackdropLayer` blurs) so scrolling
+/// 20+ cards over the panel's `NSGlassEffectView` stays locked at 120 Hz ProMotion
+/// while giving thumbnails and empty wells a calm, readable frosted surface.
+private struct SwitcherCardBackdrop: View {
+    var cornerRadius: CGFloat = 12
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let gradient = LinearGradient(stops: Self.shade(contrast: colorSchemeContrast),
-                                      startPoint: .top, endPoint: .bottom)
-        Group {
-#if compiler(>=6.2)
-            if #available(macOS 26.0, *),
-               HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-                SwitcherLensGlass(cornerRadius: cornerRadius)
-                    .overlay {
-                        gradient
-                            .clipShape(shape)
-                            .allowsHitTesting(false)
-                    }
-                    // A faint edge in place of the lens's clipped glowing rim,
-                    // so the outline holds where the glass has cleared.
-                    .overlay {
-                        shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                            .allowsHitTesting(false)
-                    }
-            } else {
-                fallback(shape: shape, gradient: gradient)
+        let isDark = colorScheme == .dark
+        if reduceTransparency {
+            shape.fill(isDark ? Color(white: 0.16) : Color(white: 0.90))
+        } else {
+            ZStack {
+                shape.fill(isDark
+                           ? Color(white: 0.13).opacity(0.76)
+                           : Color(white: 0.96).opacity(0.84))
+                shape.fill(
+                    LinearGradient(
+                        colors: isDark
+                            ? [Color.white.opacity(0.08), Color.white.opacity(0.02)]
+                            : [Color.white.opacity(0.45), Color.white.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
             }
-#else
-            fallback(shape: shape, gradient: gradient)
-#endif
+            .allowsHitTesting(false)
         }
-        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// The switcher's backdrop: Dynamic Glass, matching the Dynamic Island's
+/// smoked-top to clear-glass bottom fade (`NotchSurfaceBackground`), adapted
+/// to smoked graphite in Dark Mode and soft pearl in Light Mode so the upper
+/// half stays subtly translucent rather than a stark flat black/white slab.
+///
+/// The clear lens (`NSGlassEffectView` variant 11), shade gradient, top sheen,
+/// and border are unified in one AppKit container driven by an `Animatable`
+/// size wrapper so reflow resizes (row/column drops and Large Icons preview
+/// closes) animate glass and shade in exact lockstep with zero paint tearing.
+struct SwitcherGlassBackdrop: View {
+    let cornerRadius: CGFloat
+    var contrast: HUDBackdrop.Contrast = .standard
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        GeometryReader { proxy in
+            SwitcherAnimatedGlassLayer(
+                size: proxy.size,
+                cornerRadius: cornerRadius,
+                colorScheme: colorScheme,
+                colorSchemeContrast: colorSchemeContrast,
+                reduceTransparency: reduceTransparency,
+                contrast: contrast
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
+    /// Calm, high-readability graphite (dark) or soft pearl (light) across the
+    /// upper body so busy windows behind don't bleed through, opening smoothly
+    /// into clear refractive lens glass across the lower quarter.
+    static func shade(contrast: ColorSchemeContrast, colorScheme: ColorScheme = .dark) -> [Gradient.Stop] {
+        let isDark = colorScheme == .dark
+        let base: Color = isDark ? Color(white: 0.08) : Color(white: 0.94)
+        let ceiling: Double = isDark
+            ? (contrast == .increased ? 0.99 : 0.97)
+            : (contrast == .increased ? 0.98 : 0.96)
+        let floor: Double = isDark
+            ? (contrast == .increased ? 0.74 : 0.34)
+            : (contrast == .increased ? 0.78 : 0.38)
+        let fadeStart: Double = isDark ? 0.34 : 0.38
+        let exponent: Double = isDark ? 2.4 : 2.5
+        return (0...96).map { index in
+            let t = Double(index) / 96
+            let u = min(1, max(0, (t - fadeStart) / (1 - fadeStart)))
+            return Gradient.Stop(
+                color: base.opacity(ceiling - (ceiling - floor) * pow(u, exponent)),
+                location: t)
+        }
+    }
+
+    /// Raw `(alpha, location)` stops for Core Animation's `CAGradientLayer`
+    /// inside `SwitcherDynamicGlassView`, using the exact same curve as `shade`.
+    static func cgShadeParameters(contrast: ColorSchemeContrast, colorScheme: ColorScheme)
+        -> (white: CGFloat, colors: [CGColor], locations: [NSNumber]) {
+        let isDark = colorScheme == .dark
+        let white: CGFloat = isDark ? 0.08 : 0.94
+        let ceiling: Double = isDark
+            ? (contrast == .increased ? 0.99 : 0.97)
+            : (contrast == .increased ? 0.98 : 0.96)
+        let floor: Double = isDark
+            ? (contrast == .increased ? 0.74 : 0.34)
+            : (contrast == .increased ? 0.78 : 0.38)
+        let fadeStart: Double = isDark ? 0.34 : 0.38
+        let exponent: Double = isDark ? 2.4 : 2.5
+        var colors: [CGColor] = []
+        var locations: [NSNumber] = []
+        colors.reserveCapacity(65)
+        locations.reserveCapacity(65)
+        for index in 0...64 {
+            let t = Double(index) / 64
+            let u = min(1, max(0, (t - fadeStart) / (1 - fadeStart)))
+            let alpha = CGFloat(ceiling - (ceiling - floor) * pow(u, exponent))
+            colors.append(NSColor(calibratedWhite: white, alpha: alpha).cgColor)
+            locations.append(NSNumber(value: t))
+        }
+        return (white, colors, locations)
+    }
+}
+
+/// Interpolates the backdrop's `(width, height)` per display refresh frame
+/// during SwiftUI reflow animations so the AppKit lens view and its gradient
+/// layers resize in 100% pixel lockstep with the surrounding cards.
+private struct SwitcherAnimatedGlassLayer: View, Animatable {
+    var size: CGSize
+    let cornerRadius: CGFloat
+    let colorScheme: ColorScheme
+    let colorSchemeContrast: ColorSchemeContrast
+    let reduceTransparency: Bool
+    let contrast: HUDBackdrop.Contrast
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(size.width, size.height) }
+        set { size = CGSize(width: newValue.first, height: newValue.second) }
+    }
+
+    var body: some View {
+        let clamped = CGSize(width: max(0, size.width), height: max(0, size.height))
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Group {
+#if compiler(>=6.2)
+            if #available(macOS 26.0, *),
+               HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
+                SwitcherDynamicGlassView(
+                    cornerRadius: cornerRadius,
+                    colorScheme: colorScheme,
+                    colorSchemeContrast: colorSchemeContrast
+                )
+            } else {
+                fallback(shape: shape)
+            }
+#else
+            fallback(shape: shape)
+#endif
+        }
+        .frame(width: clamped.width, height: clamped.height)
+    }
+
     @ViewBuilder
-    private func fallback(shape: RoundedRectangle, gradient: LinearGradient) -> some View {
+    private func fallback(shape: RoundedRectangle) -> some View {
+        let gradient = LinearGradient(stops: SwitcherGlassBackdrop.shade(contrast: colorSchemeContrast, colorScheme: colorScheme),
+                                      startPoint: .top, endPoint: .bottom)
         if reduceTransparency {
-            shape.fill(Color(white: 0.1))
+            shape.fill(colorScheme == .dark ? Color(white: 0.12) : Color(white: 0.94))
         } else {
             HUDBackdrop(cornerRadius: cornerRadius, contrast: .standard)
                 .overlay {
@@ -76,69 +189,89 @@ struct SwitcherGlassBackdrop: View {
                 }
         }
     }
-
-    /// Opaque black through the upper part, then a long smootherstep fade
-    /// that lands on the floor only across the lower sixth, where the clear
-    /// lens shows through. The floor keeps that band tinted rather than bare.
-    static func shade(contrast: ColorSchemeContrast) -> [Gradient.Stop] {
-        // A black overlay reads far lighter than its alpha over a bright
-        // desktop, so the shade stays deep until late and only opens across
-        // the lower sixth: ~95% at 70%, ~80% at 5/6, the floor at the lip.
-        let floor = contrast == .increased ? 0.78 : 0.42
-        let fadeStart = 0.45
-        return (0...96).map { index in
-            let t = Double(index) / 96
-            let u = min(1, max(0, (t - fadeStart) / (1 - fadeStart)))
-            return Gradient.Stop(
-                color: .black.opacity(1 - (1 - floor) * pow(u, 3)),
-                location: t)
-        }
-    }
 }
 
 #if compiler(>=6.2)
-/// Clear Liquid Glass without blur: `NSGlassEffectView`'s lens variant, the
-/// one that refracts at its edges and leaves what lies behind it sharp.
-/// Every public style, `.clear` included, blurs behind the switcher until
-/// it reads as frosted glass.
+/// Unified clear lens glass (`NSGlassEffectView` variant 11) + Dynamic Glass
+/// shade, top specular sheen, and 0.5pt border in a single AppKit container.
+/// All visual properties are cached so scrolling, hover, and selection updates
+/// never trigger redundant `NSAppearance` or layout invalidations, while size
+/// changes update glass and layers atomically with implicit animations off.
 @available(macOS 26.0, *)
-private struct SwitcherLensGlass: NSViewRepresentable {
+private struct SwitcherDynamicGlassView: NSViewRepresentable {
     let cornerRadius: CGFloat
+    let colorScheme: ColorScheme
+    let colorSchemeContrast: ColorSchemeContrast
 
-    /// The clear, refracting lens variant. It has no public name, so it is
-    /// set only when the view still answers to it; otherwise the public
-    /// `.clear` style stands in.
     static let lensVariant = 11
-    /// The lens draws a glowing rim at its own edge. The glass is made this
-    /// much larger than the shape and clipped back to it, so the glow falls
-    /// outside while the refraction just inside the edge stays.
     static let rimOverhang: CGFloat = 4
+
+    final class OverlayView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
 
     final class Container: NSView {
         let glass = NSGlassEffectView()
+        let overlayView = OverlayView()
+        let shadeLayer = CAGradientLayer()
+        let sheenLayer = CAGradientLayer()
+        let borderLayer = CALayer()
+
+        var appliedCornerRadius: CGFloat = -1
+        var appliedColorScheme: ColorScheme?
+        var appliedContrast: ColorSchemeContrast?
+        var appliedBounds: CGRect = .zero
 
         override init(frame: NSRect) {
             super.init(frame: frame)
             wantsLayer = true
             layer?.masksToBounds = true
             layer?.cornerCurve = .continuous
-            appearance = NSAppearance(named: .darkAqua)
+
             glass.style = .clear
             if glass.responds(to: NSSelectorFromString("set_variant:")) {
-                glass.setValue(SwitcherLensGlass.lensVariant, forKey: "_variant")
+                glass.setValue(SwitcherDynamicGlassView.lensVariant, forKey: "_variant")
             }
             addSubview(glass)
+
+            overlayView.wantsLayer = true
+            overlayView.layer?.masksToBounds = true
+            overlayView.layer?.cornerCurve = .continuous
+
+            // Standard macOS CALayer coordinates: y=1 is top, y=0 is bottom.
+            shadeLayer.startPoint = CGPoint(x: 0.5, y: 1)
+            shadeLayer.endPoint = CGPoint(x: 0.5, y: 0)
+
+            sheenLayer.startPoint = CGPoint(x: 0.5, y: 1)
+            sheenLayer.endPoint = CGPoint(x: 0.5, y: 0)
+            sheenLayer.locations = [0, 0.28]
+
+            borderLayer.cornerCurve = .continuous
+            borderLayer.borderWidth = 0.5
+
+            overlayView.layer?.addSublayer(shadeLayer)
+            overlayView.layer?.addSublayer(sheenLayer)
+            overlayView.layer?.addSublayer(borderLayer)
+            addSubview(overlayView)
         }
 
         required init?(coder: NSCoder) { nil }
 
-        /// Only a backdrop: clicks go to the cards and controls above it.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func layout() {
             super.layout()
-            let overhang = SwitcherLensGlass.rimOverhang
+            guard bounds != appliedBounds else { return }
+            appliedBounds = bounds
+            let overhang = SwitcherDynamicGlassView.rimOverhang
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             glass.frame = bounds.insetBy(dx: -overhang, dy: -overhang)
+            overlayView.frame = bounds
+            shadeLayer.frame = bounds
+            sheenLayer.frame = bounds
+            borderLayer.frame = bounds
+            CATransaction.commit()
         }
     }
 
@@ -153,9 +286,116 @@ private struct SwitcherLensGlass: NSViewRepresentable {
     }
 
     private func apply(to view: Container) {
-        view.layer?.cornerRadius = cornerRadius
-        view.glass.cornerRadius = cornerRadius + Self.rimOverhang
-        view.needsLayout = true
+        let schemeChanged = view.appliedColorScheme != colorScheme
+        let contrastChanged = view.appliedContrast != colorSchemeContrast
+        let radiusChanged = view.appliedCornerRadius != cornerRadius
+
+        guard schemeChanged || contrastChanged || radiusChanged else { return }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+
+        if schemeChanged {
+            view.appliedColorScheme = colorScheme
+            view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        }
+
+        if radiusChanged {
+            view.appliedCornerRadius = cornerRadius
+            view.layer?.cornerRadius = cornerRadius
+            view.overlayView.layer?.cornerRadius = cornerRadius
+            view.borderLayer.cornerRadius = cornerRadius
+            view.glass.cornerRadius = cornerRadius + Self.rimOverhang
+        }
+
+        if schemeChanged || contrastChanged {
+            view.appliedContrast = colorSchemeContrast
+            let params = SwitcherGlassBackdrop.cgShadeParameters(contrast: colorSchemeContrast, colorScheme: colorScheme)
+            view.shadeLayer.colors = params.colors
+            view.shadeLayer.locations = params.locations
+
+            let sheenAlpha: CGFloat = colorScheme == .dark ? 0.07 : 0.24
+            view.sheenLayer.colors = [
+                NSColor(calibratedWhite: 1, alpha: sheenAlpha).cgColor,
+                NSColor(calibratedWhite: 1, alpha: 0).cgColor
+            ]
+
+            let edgeColor = colorScheme == .dark
+                ? NSColor(calibratedWhite: 1, alpha: 0.12).cgColor
+                : NSColor(calibratedWhite: 0, alpha: 0.12).cgColor
+            view.borderLayer.borderColor = edgeColor
+        }
+
+        CATransaction.commit()
+    }
+}
+
+/// Lightweight lens glass for the search pill, caching appearance and corner
+/// radius so hover/selection updates never force redundant `NSGlassEffectView`
+/// repaints.
+@available(macOS 26.0, *)
+private struct SwitcherLensGlass: NSViewRepresentable {
+    let cornerRadius: CGFloat
+    var colorScheme: ColorScheme = .dark
+
+    static let lensVariant = 11
+    static let rimOverhang: CGFloat = 4
+
+    final class Container: NSView {
+        let glass = NSGlassEffectView()
+        var appliedColorScheme: ColorScheme?
+        var appliedCornerRadius: CGFloat = -1
+        var appliedBounds: CGRect = .zero
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            layer?.masksToBounds = true
+            layer?.cornerCurve = .continuous
+            glass.style = .clear
+            if glass.responds(to: NSSelectorFromString("set_variant:")) {
+                glass.setValue(SwitcherLensGlass.lensVariant, forKey: "_variant")
+            }
+            addSubview(glass)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            guard bounds != appliedBounds else { return }
+            appliedBounds = bounds
+            let overhang = SwitcherLensGlass.rimOverhang
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            glass.frame = bounds.insetBy(dx: -overhang, dy: -overhang)
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> Container {
+        let view = Container(frame: .zero)
+        apply(to: view)
+        return view
+    }
+
+    func updateNSView(_ view: Container, context: Context) {
+        apply(to: view)
+    }
+
+    private func apply(to view: Container) {
+        if view.appliedColorScheme != colorScheme {
+            view.appliedColorScheme = colorScheme
+            view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        }
+        if view.appliedCornerRadius != cornerRadius {
+            view.appliedCornerRadius = cornerRadius
+            view.layer?.cornerRadius = cornerRadius
+            view.glass.cornerRadius = cornerRadius + Self.rimOverhang
+            view.needsLayout = true
+        }
     }
 }
 #endif
@@ -174,7 +414,12 @@ private struct SwitcherWindowTitlePill: View {
     var maxTitleWidth: CGFloat? = nil
     var scrolls = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let pillFill: Color = colorScheme == .dark
+            ? Color(white: 0.06).opacity(isSelected ? 0.78 : 0.66)
+            : Color(white: 0.10).opacity(isSelected ? 0.74 : 0.62)
         HStack(spacing: 6) {
             if let icon {
                 Image(nsImage: icon)
@@ -202,7 +447,7 @@ private struct SwitcherWindowTitlePill: View {
         .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(isSelected ? 0.72 : 0.6))
+                .fill(pillFill)
         )
     }
 }
@@ -293,22 +538,44 @@ private struct SwitcherCloseButtonLabel: View {
     }
 }
 
-/// Dual-contrast selection highlight for icon-row tiles over clear dynamic
-/// glass: a soft dark backing paired with a luminous highlight and specular
-/// hairline so the active icon reads cleanly over both bright and dark windows.
+/// Frosted selection highlight for icon-row tiles over clear dynamic glass:
+/// uses native frosted material paired with a soft highlight and hairline so
+/// the active icon stands out cleanly in both light and dark mode.
 private struct SwitcherSelectionBackdrop: View {
     let isSelected: Bool
     let cornerRadius: CGFloat
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        ZStack {
-            shape.fill(isSelected ? Color.black.opacity(0.30) : Color.clear)
-            shape.fill(isSelected ? Color.white.opacity(0.18) : Color.clear)
+        let isDark = colorScheme == .dark
+        Group {
+            if isSelected {
+                ZStack {
+                    if reduceTransparency {
+                        shape.fill(isDark ? Color(white: 0.24) : Color(white: 0.84))
+                    } else {
+                        if #available(macOS 15.0, *) {
+                            shape
+                                .fill(.thinMaterial)
+                                .materialActiveAppearance(.active)
+                        } else {
+                            shape.fill(.thinMaterial)
+                        }
+                        shape.fill(isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
+                    }
+                }
+                .overlay(
+                    shape.strokeBorder(isDark ? Color.white.opacity(0.24) : Color.black.opacity(0.16),
+                                       lineWidth: 0.75)
+                )
+            } else {
+                Color.clear
+            }
         }
-        .overlay(
-            shape.strokeBorder(isSelected ? Color.white.opacity(0.24) : Color.clear, lineWidth: 0.75)
-        )
+        .allowsHitTesting(false)
     }
 }
 
@@ -319,51 +586,64 @@ private struct SwitcherCardSelectionRim: View {
     let minimalPreviews: Bool
     var cornerRadius: CGFloat = 12
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDark = colorScheme == .dark
         if isSelected {
-            shape
-                .strokeBorder(Color.white.opacity(0.82), lineWidth: 1.5)
-                .shadow(color: Color.black.opacity(0.40), radius: 2)
-                .allowsHitTesting(false)
+            ZStack {
+                shape
+                    .strokeBorder(isDark ? Color.black.opacity(0.28) : Color.white.opacity(0.50),
+                                  lineWidth: 2.5)
+                shape
+                    .strokeBorder(isDark ? Color.white.opacity(0.76) : Color.black.opacity(0.58),
+                                  lineWidth: 1.5)
+            }
+            .allowsHitTesting(false)
         } else if !minimalPreviews {
             shape
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                .strokeBorder(isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.09),
+                              lineWidth: 0.5)
                 .allowsHitTesting(false)
         }
     }
 }
 
 /// Floating control surface (such as the search pill): the same clear lens
-/// glass as the panel under a dark plate, as the Dynamic Island's controls
-/// sit dark on its glass, so text stays crisp over bright windows without a
-/// frosted, blurring glass.
+/// glass as the panel under a tinted plate matching the current appearance,
+/// so text stays crisp over bright or dark windows without frosted blur.
 private struct SwitcherIconRowSurface: View {
     let cornerRadius: CGFloat
     let fill: Color
     var stroke: Color = SwitcherIconStyle.stroke
     var contrast: HUDBackdrop.Contrast = .standard
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDark = colorScheme == .dark
 #if compiler(>=6.2)
         if #available(macOS 26.0, *),
            HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
-            let plateOpacity = colorSchemeContrast == .increased ? 0.82 : (contrast == .high ? 0.62 : 0.54)
-            SwitcherLensGlass(cornerRadius: cornerRadius)
+            let plateColor: Color = isDark
+                ? Color(white: 0.12).opacity(colorSchemeContrast == .increased ? 0.82 : (contrast == .high ? 0.58 : 0.50))
+                : Color(white: 0.88).opacity(colorSchemeContrast == .increased ? 0.90 : (contrast == .high ? 0.72 : 0.64))
+            let strokeColor: Color = isDark
+                ? Color.white.opacity(colorSchemeContrast == .increased ? 0.24 : 0.12)
+                : Color.black.opacity(colorSchemeContrast == .increased ? 0.24 : 0.12)
+            SwitcherLensGlass(cornerRadius: cornerRadius, colorScheme: colorScheme)
                 .overlay {
-                    shape.fill(Color.black.opacity(plateOpacity))
+                    shape.fill(plateColor)
                         .allowsHitTesting(false)
                 }
                 .overlay {
-                    shape.strokeBorder(Color.white.opacity(colorSchemeContrast == .increased ? 0.24 : 0.12),
-                                       lineWidth: 0.5)
+                    shape.strokeBorder(strokeColor, lineWidth: 0.5)
                         .allowsHitTesting(false)
                 }
-                .environment(\.colorScheme, .dark)
         } else {
             fallback(shape: shape)
         }
@@ -410,6 +690,7 @@ private extension View {
 /// thumbnails, hover/keyboard selection and an optional springy highlight.
 struct SwitcherView: View {
     @EnvironmentObject private var switcher: AppSwitcher
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.minimalWindowPreviews) private var minimalPreviews = false
     @AppStorage(DefaultsKey.switcherIconRowMode) private var iconRowMode = false
@@ -420,6 +701,8 @@ struct SwitcherView: View {
     @AppStorage(DefaultsKey.switcherWindowShortcut) private var switcherWindowShortcutStorage = GlobalShortcut.switcherWindowDefault.storageValue
     @State private var lastPreviewPID: pid_t?
     @State private var lastSearchQuery = ""
+    @State private var gridScrollOffset: CGFloat = 0
+    @State private var wrappedIconScrollOffset: CGFloat = 0
 
     private var isSearchQueryTransition: Bool {
         switcher.searchQuery != lastSearchQuery
@@ -444,9 +727,6 @@ struct SwitcherView: View {
                 standardPanel
             }
         }
-        // Always dark like the Dynamic Island and Hub so clear Liquid Glass
-        // keeps its dark-mode specular rim and crisp white foregrounds.
-        .environment(\.colorScheme, .dark)
         .onAppear {
             lastSearchQuery = switcher.searchQuery
         }
@@ -491,11 +771,12 @@ struct SwitcherView: View {
 
     @ViewBuilder
     private var emptyState: some View {
+        let shadowColor = colorScheme == .dark ? Color.black.opacity(0.45) : Color.white.opacity(0.65)
         if switcher.searchQuery.isEmpty {
             Text(l10n.s.switcherNoWindows)
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
-                .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
+                .shadow(color: shadowColor, radius: 2.5, y: colorScheme == .dark ? 1 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 8) {
@@ -512,7 +793,7 @@ struct SwitcherView: View {
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
-            .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
+            .shadow(color: shadowColor, radius: 2.5, y: colorScheme == .dark ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -613,30 +894,64 @@ struct SwitcherView: View {
     }
 
     private var cardGrid: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                // Not a LazyVGrid: a lazy grid cannot animate a reflow, so
-                // after a close its cards jumped or flew in from the edge.
-                SwitcherCardGridLayout(columns: switcher.grid.columns,
-                                       cardSize: CGSize(width: SwitcherGrid.cardWidth,
-                                                        height: SwitcherGridCard.height),
-                                       spacing: SwitcherGrid.spacing) {
-                    ForEach(gridCells) { cell in
-                        let index = cell.index
-                        let window = switcher.windows[index]
-                        WindowCard(window: window,
-                                   preview: window.previewWindowID.flatMap { switcher.previews[$0] },
-                                   isSelected: index == switcher.selectedIndex,
-                                   animatesSelection: !suppressesAnimation,
-                                   onCommit: {
-                                       switcher.select(index: index)
-                                       switcher.commitSession()
-                                   },
-                                   onClose: {
-                                       switcher.closeWindow(window)
-                                   })
-                            // In a grouped cell the window shortcut swaps the
-                            // card's window in place with a cross-fade.
+        let grouped = switcher.groupsGridByApp
+        let cells = gridCells
+        let columns = max(1, switcher.grid.columns)
+        let visibleRows = max(1, switcher.grid.visibleRows)
+        let cardHeight = SwitcherGridCard.height
+        let spacing = SwitcherGrid.spacing
+        let rowStride = cardHeight + spacing
+        let viewportHeight = CGFloat(visibleRows) * cardHeight + CGFloat(max(visibleRows - 1, 0)) * spacing
+        let contentHeight = CGFloat(max(1, switcher.grid.rows)) * cardHeight
+            + CGFloat(max(switcher.grid.rows - 1, 0)) * spacing
+        let maxOffset = max(0, contentHeight - viewportHeight)
+        let selectedID = gridScrollID(for: switcher.selectedIndex)
+        let selectedCellIndex = selectedID.flatMap { id in cells.firstIndex { $0.id == id } } ?? 0
+        let selectedRow = selectedCellIndex / columns
+        let rowTop = CGFloat(selectedRow) * rowStride
+        let rowBottom = rowTop + cardHeight
+
+        func resolvedOffset(from current: CGFloat) -> CGFloat {
+            var next = min(max(0, current), maxOffset)
+            if rowTop < next {
+                next = rowTop
+            } else if rowBottom > next + viewportHeight {
+                next = rowBottom - viewportHeight
+            }
+            return min(max(0, next), maxOffset)
+        }
+
+        // Pure GPU-offset viewport instead of `NSScrollView` + `proxy.scrollTo`:
+        // macOS `AppSwitcher` handles all scroll-wheel/keyboard navigation via
+        // `selectedIndex`, and driving `.offset(y:)` directly gives true 120 Hz
+        // velocity-preserving spring retargeting with zero AppKit scroll-clip lag.
+        return SwitcherCardGridLayout(columns: columns,
+                                      cardSize: CGSize(width: SwitcherGrid.cardWidth,
+                                                       height: cardHeight),
+                                      spacing: spacing) {
+            ForEach(cells) { cell in
+                let index = cell.index
+                let window = switcher.windows[index]
+                let isSelected = index == switcher.selectedIndex
+                let card = WindowCard(window: window,
+                                      preview: window.previewWindowID.flatMap { switcher.previews[$0] },
+                                      isSelected: isSelected,
+                                      animatesSelection: !suppressesAnimation,
+                                      onCommit: {
+                                          if let current = switcher.windows.firstIndex(where: { $0.id == window.id }) {
+                                              switcher.select(index: current)
+                                          }
+                                          switcher.commitSession()
+                                      },
+                                      onClose: {
+                                          switcher.closeWindow(window)
+                                      })
+                    .equatable()
+                Group {
+                    if grouped {
+                        // In a grouped cell the window shortcut swaps
+                        // the card's window in place with a cross-fade.
+                        card
                             .id(window.id)
                             .transition(suppressesAnimation ? .identity : .opacity)
                             .overlay(alignment: .top) {
@@ -645,52 +960,53 @@ struct SwitcherView: View {
                                         .padding(.top, SwitcherGridCard.padding + 6)
                                 }
                             }
-                            .frame(width: SwitcherGrid.cardWidth, height: SwitcherGridCard.height)
+                            .frame(width: SwitcherGrid.cardWidth, height: cardHeight)
                             .clipped()
-                            .animation(suppressesAnimation ? nil : .easeInOut(duration: 0.22),
+                            .animation(suppressesAnimation ? nil : .easeInOut(duration: 0.20),
                                        value: window.id)
-                            .id(cell.id)
-                            // A closed window's card fades out where it was
-                            // while the rest slide over it.
-                            .transition(suppressesAnimation ? .identity : .opacity.combined(with: .scale(scale: 0.92)))
-                            .onHover { hovering in
-                                if hovering {
-                                    switcher.hoverSelect(index: index)
-                                } else {
-                                    switcher.hoverSelectEnded(index: index)
-                                }
-                            }
+                    } else {
+                        card
+                            .frame(width: SwitcherGrid.cardWidth, height: cardHeight)
+                    }
+                }
+                .id(cell.id)
+                .zIndex(isSelected ? 1 : 0)
+                // A closed window's card fades and scales down cleanly
+                // while the rest glide into place without fighting.
+                .transition(suppressesAnimation
+                            ? .identity
+                            : .asymmetric(insertion: .opacity,
+                                          removal: .opacity.combined(with: .scale(scale: 0.88))))
+                .onHover { hovering in
+                    if hovering {
+                        switcher.hoverSelect(index: index)
+                    } else {
+                        switcher.hoverSelectEnded(index: index)
                     }
                 }
             }
-            .scrollDisabled(switcher.grid.rows <= switcher.grid.visibleRows)
-            // Like the wrapped icon rows: a reverse start selects the last card
-            // before the grid exists, so reveal it on appear too.
-            .onAppear {
-                guard let id = gridScrollID(for: switcher.selectedIndex) else { return }
-                proxy.scrollTo(id, anchor: nil)
-            }
-            .onChange(of: switcher.selectedIndex) { _, newIndex in
-                guard let id = gridScrollID(for: newIndex) else { return }
-                if suppressesAnimation {
-                    proxy.scrollTo(id, anchor: nil)
-                } else {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(id, anchor: nil)
-                    }
+        }
+        .offset(y: -min(max(0, gridScrollOffset), maxOffset))
+        .frame(maxWidth: .infinity, minHeight: viewportHeight, maxHeight: viewportHeight, alignment: .top)
+        .clipped()
+        .onAppear {
+            gridScrollOffset = resolvedOffset(from: 0)
+        }
+        .onChange(of: selectedID) { oldID, _ in
+            let next = resolvedOffset(from: gridScrollOffset)
+            guard abs(next - gridScrollOffset) > 0.5 else { return }
+            if suppressesAnimation || oldID == nil {
+                gridScrollOffset = next
+            } else {
+                withAnimation(.spring(duration: 0.24, bounce: 0)) {
+                    gridScrollOffset = next
                 }
             }
-            // A close can keep the index while the selection moves to another
-            // app's card; follow the card itself too.
-            .onChange(of: gridScrollID(for: switcher.selectedIndex)) { oldID, newID in
-                guard let id = newID else { return }
-                if suppressesAnimation || oldID == nil {
-                    proxy.scrollTo(id, anchor: nil)
-                } else {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(id, anchor: nil)
-                    }
-                }
+        }
+        .onChange(of: switcher.grid) { _, _ in
+            let next = resolvedOffset(from: gridScrollOffset)
+            if abs(next - gridScrollOffset) > 0.5 {
+                gridScrollOffset = next
             }
         }
     }
@@ -733,8 +1049,9 @@ struct SwitcherView: View {
     }
 
     /// The selected app's windows, in a panel of their own under the row
-    /// that slides to sit beneath the selected icon. Its thumbnails
-    /// cross-fade when the selection moves to another app.
+    /// that slides to sit beneath the selected icon. Keeps one persistent
+    /// `ScrollView` across app switches so switching apps never tears down
+    /// AppKit's scroll view, while window closes smoothly fade and reflow.
     @ViewBuilder
     private var selectedAppPreviewPanel: some View {
         if selectedWindow != nil {
@@ -758,6 +1075,10 @@ struct SwitcherView: View {
                                                                   switcher.closeWindow(window)
                                                               })
                                         .id(window.id)
+                                        .transition(suppressesAnimation
+                                                    ? .identity
+                                                    : .asymmetric(insertion: .opacity,
+                                                                  removal: .opacity.combined(with: .scale(scale: 0.88))))
                                         .onHover { hovering in
                                             if hovering {
                                                 switcher.hoverSelect(index: index)
@@ -773,11 +1094,9 @@ struct SwitcherView: View {
                         .frame(width: switcher.iconRowLayout.previewContentWidth,
                                height: SwitcherIconRowLayout.previewCardHeight)
                         .onAppear { revealSelection(in: proxy, animated: false) }
-                        .onChange(of: switcher.selectedIndex) { _, _ in
-                            revealSelection(in: proxy, animated: !suppressesAnimation)
-                        }
-                        .onChange(of: appWindows.map(\.element.id)) { oldIDs, _ in
-                            revealSelection(in: proxy, animated: !oldIDs.isEmpty && !suppressesAnimation)
+                        .onChange(of: selectedWindow?.id) { oldID, _ in
+                            let sameApp = oldID.map { id in appWindows.contains { $0.element.id == id } } ?? false
+                            revealSelection(in: proxy, animated: sameApp && !suppressesAnimation)
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
                             DispatchQueue.main.async {
@@ -786,8 +1105,14 @@ struct SwitcherView: View {
                         }
                     }
                 }
-                .id(selectedWindow?.pid)
-                .transition(suppressesAnimation ? .identity : .opacity)
+                .overlay {
+                    SwitcherHorizontalScrollDriver(
+                        targetX: selectedPreviewScrollTargetX(appWindows: appWindows),
+                        animated: !suppressesAnimation && lastPreviewPID == selectedWindow?.pid,
+                        snapKey: AnyHashable(selectedWindow?.pid)
+                    )
+                    .allowsHitTesting(false)
+                }
                 .padding(SwitcherIconRowLayout.previewPanelPadding)
                 .frame(width: switcher.iconRowLayout.previewSurfaceWidth,
                        height: SwitcherIconRowLayout.previewHeight)
@@ -800,10 +1125,9 @@ struct SwitcherView: View {
             .frame(width: placement.contentWidth,
                    height: SwitcherIconRowLayout.previewHeight,
                    alignment: .topLeading)
-            // Snappy, not a glide: the panel should land under the next app
-            // about as fast as the selection moves there. Skip the slide while
-            // searching or reappearing from an empty search result.
-            .animation((suppressesAnimation || lastPreviewPID == nil) ? nil : .snappy(duration: 0.16),
+            // Snappy glide when sliding beneath another app or reflowing width
+            // after a close; skip while searching or reappearing from empty.
+            .animation((suppressesAnimation || lastPreviewPID == nil) ? nil : .snappy(duration: 0.18, extraBounce: 0),
                        value: selectedWindow?.pid)
             .onAppear {
                 lastPreviewPID = selectedWindow?.pid
@@ -848,7 +1172,8 @@ struct SwitcherView: View {
                 .truncationMode(.middle)
         }
         .foregroundStyle(.secondary)
-        .shadow(color: Color.black.opacity(0.45), radius: 2.5, y: 1)
+        .shadow(color: colorScheme == .dark ? Color.black.opacity(0.45) : Color.white.opacity(0.65),
+                radius: 2.5, y: colorScheme == .dark ? 1 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -933,58 +1258,78 @@ struct SwitcherView: View {
         }
     }
 
-    /// The icons wrapped at the user's column cap. Rows past what the screen
-    /// holds scroll, following the selection like the card grid does.
+    /// The icons wrapped at the user's column cap. Uses a GPU-offset viewport
+    /// driven by a velocity-preserving spring rather than `proxy.scrollTo` so
+    /// row jumps stay 120 Hz smooth on rapid navigation.
     private func wrappedIconRows<Content: View>(tileWidth: CGFloat,
                                                 @ViewBuilder content: () -> Content) -> some View {
         let layout = switcher.iconRowLayout
+        let columns = max(1, layout.columns)
+        let rowHeight = SwitcherIconRowLayout.rowHeight
+        let viewportHeight = layout.iconAreaHeight
+        let contentHeight = CGFloat(max(1, layout.rows)) * rowHeight
+        let maxOffset = max(0, contentHeight - viewportHeight)
+        let selectedRow: Int = {
+            if usesWindowRow {
+                return switcher.selectedIndex / columns
+            }
+            let pid = selectedWindow?.pid
+            let appIndex = appGroups.firstIndex { $0.pid == pid } ?? 0
+            return appIndex / columns
+        }()
+        let rowTop = CGFloat(selectedRow) * rowHeight
+        let rowBottom = rowTop + rowHeight
+
+        func resolvedOffset(from current: CGFloat) -> CGFloat {
+            var next = min(max(0, current), maxOffset)
+            if rowTop < next {
+                next = rowTop
+            } else if rowBottom > next + viewportHeight {
+                next = rowBottom - viewportHeight
+            }
+            return min(max(0, next), maxOffset)
+        }
+
         let tiles = content()
-        return ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(tileWidth),
-                                                       spacing: SwitcherIconRowLayout.spacing),
-                                   count: layout.columns),
-                    spacing: 0
-                ) {
-                    tiles
-                        .frame(height: SwitcherIconRowLayout.rowHeight)
+        return LazyVGrid(
+            columns: Array(repeating: GridItem(.fixed(tileWidth),
+                                               spacing: SwitcherIconRowLayout.spacing),
+                           count: columns),
+            spacing: 0
+        ) {
+            tiles
+                .frame(height: rowHeight)
+        }
+        .offset(y: -min(max(0, wrappedIconScrollOffset), maxOffset))
+        .frame(width: layout.appRowContentWidth, height: viewportHeight, alignment: .top)
+        .clipped()
+        .contentShape(Rectangle())
+        .onAppear {
+            wrappedIconScrollOffset = resolvedOffset(from: 0)
+        }
+        .onChange(of: selectedIconScrollID) { oldID, _ in
+            let next = resolvedOffset(from: wrappedIconScrollOffset)
+            guard abs(next - wrappedIconScrollOffset) > 0.5 else { return }
+            if suppressesAnimation || oldID == nil {
+                wrappedIconScrollOffset = next
+            } else {
+                withAnimation(.spring(duration: 0.24, bounce: 0)) {
+                    wrappedIconScrollOffset = next
                 }
             }
-            .scrollDisabled(layout.rows <= layout.visibleRows)
-            // The reverse shortcut opens on the last item, which is selected
-            // before this view exists, so no change fires to reveal it.
-            .onAppear { revealSelectedIcon(in: proxy, animated: false) }
-            // Follow the selected icon rather than the index: a search can keep
-            // the index while the item under it, and so its row, changes.
-            .onChange(of: selectedIconScrollID) { oldID, _ in
-                revealSelectedIcon(in: proxy, animated: oldID != nil && !suppressesAnimation)
-            }
-            .onChange(of: layout.rows) { _, _ in
-                revealSelectedIcon(in: proxy, animated: false)
+        }
+        .onChange(of: layout.rows) { _, _ in
+            let next = resolvedOffset(from: wrappedIconScrollOffset)
+            if abs(next - wrappedIconScrollOffset) > 0.5 {
+                wrappedIconScrollOffset = next
             }
         }
-        .frame(width: layout.appRowContentWidth, height: layout.iconAreaHeight)
-        .contentShape(Rectangle())
     }
 
     private var selectedIconScrollID: AnyHashable? {
         SwitcherSupport.iconRowScrollID(items: switcher.windows,
                                         selectedIndex: switcher.selectedIndex,
                                         windowRow: usesWindowRow)
-    }
-
-    /// Same guard as `revealSelection`: before macOS 26 an animated scroll can
-    /// be dropped during fast navigation, so those versions scroll at once.
-    private func revealSelectedIcon(in proxy: ScrollViewProxy, animated: Bool) {
-        guard let id = selectedIconScrollID else { return }
-        guard animated, !instantSelection, #available(macOS 26, *) else {
-            proxy.scrollTo(id, anchor: nil)
-            return
-        }
-        withAnimation(.easeOut(duration: 0.15)) {
-            proxy.scrollTo(id, anchor: nil)
-        }
     }
 
     private func singleIconRow<Content: View>(itemCount: Int,
@@ -1029,8 +1374,9 @@ struct SwitcherView: View {
     /// a window can replace the selected item at the same index. Reveal after
     /// the viewport's actual geometry changes, allowing its native scroll view
     /// to finish resizing before the queued reveal reads the current selection.
-    /// Resize corrections are unanimated. SwiftUI before macOS 26 can also drop
-    /// animated reveals during rapid navigation, so use immediate scrolling there.
+    /// Resize corrections are unanimated. Live animated moves on macOS 26+ are
+    /// driven by `SwitcherHorizontalScrollDriver`'s 120 Hz spring so AppKit's
+    /// `NSClipView.animator()` never stutters or fights rapid retargeting.
     private func revealSelection(in proxy: ScrollViewProxy, animated: Bool) {
         let index = switcher.selectedIndex
         guard switcher.windows.indices.contains(index) else { return }
@@ -1039,11 +1385,17 @@ struct SwitcherView: View {
             proxy.scrollTo(id, anchor: .center)
             return
         }
-        // A soft spring rather than a quick ease: the strip glides to center
-        // the next window, so the eye can follow where the selection went.
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) {
-            proxy.scrollTo(id, anchor: .center)
-        }
+    }
+
+    private func selectedPreviewScrollTargetX(appWindows: [(offset: Int, element: SwitcherItem)]) -> CGFloat {
+        let localIndex = appWindows.firstIndex { $0.offset == switcher.selectedIndex } ?? 0
+        let cardWidth = SwitcherIconRowLayout.previewCardWidth
+        let spacing = SwitcherIconRowLayout.spacing
+        let contentWidth = SwitcherIconRowLayout.naturalPreviewWidth(cardCount: appWindows.count)
+        let viewportWidth = switcher.iconRowLayout.previewContentWidth
+        let maxOffset = max(0, contentWidth - viewportWidth)
+        let cardCenter = CGFloat(localIndex) * (cardWidth + spacing) + cardWidth / 2
+        return min(max(0, cardCenter - viewportWidth / 2), maxOffset)
     }
 
     private var selectedAppWindows: [(offset: Int, element: SwitcherItem)] {
@@ -1101,6 +1453,7 @@ private struct SwitcherSystemTile: View {
     let onCommit: () -> Void
 
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     private var box: CGFloat { SwitcherIconRowLayout.appTileWidth }
     /// The system square's corner follows the icon's own curve outward.
@@ -1132,7 +1485,8 @@ private struct SwitcherSystemTile: View {
             Text(isSelected ? window.appName : " ")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SwitcherIconStyle.text)
-                .shadow(color: Color.black.opacity(0.60), radius: 3, y: 1)
+                .shadow(color: colorScheme == .dark ? Color.black.opacity(0.60) : Color.white.opacity(0.75),
+                        radius: colorScheme == .dark ? 3 : 2, y: colorScheme == .dark ? 1 : 0)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: box, height: SwitcherIconRowLayout.rowBand)
@@ -1156,6 +1510,7 @@ private struct SwitcherIconTile: View {
     let onCommit: () -> Void
 
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: SwitcherIconRowLayout.iconTileSpacing) {
@@ -1191,7 +1546,8 @@ private struct SwitcherIconTile: View {
             Text(window.displayTitle)
                 .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? SwitcherIconStyle.text : SwitcherIconStyle.secondaryText)
-                .shadow(color: Color.black.opacity(0.55), radius: 2.5, y: 1)
+                .shadow(color: colorScheme == .dark ? Color.black.opacity(0.55) : Color.white.opacity(0.75),
+                        radius: colorScheme == .dark ? 2.5 : 2, y: colorScheme == .dark ? 1 : 0)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: SwitcherIconRowLayout.windowLabelWidth,
@@ -1218,6 +1574,7 @@ private struct SwitcherWindowPreviewTile: View {
     let onClose: () -> Void
 
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(DefaultsKey.minimalWindowPreviews) private var minimalPreviews = false
     @State private var isHovering = false
     @State private var suppressNextCommit = false
@@ -1233,8 +1590,9 @@ private struct SwitcherWindowPreviewTile: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
+                if !minimalPreviews {
+                    SwitcherCardBackdrop(cornerRadius: 12)
+                }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
@@ -1357,7 +1715,7 @@ private struct SwitcherWindowPreviewTile: View {
     }
 }
 
-private struct WindowCard: View {
+private struct WindowCard: View, Equatable {
     let window: SwitcherItem
     let preview: CGImage?
     let isSelected: Bool
@@ -1365,7 +1723,21 @@ private struct WindowCard: View {
     let onCommit: () -> Void
     let onClose: () -> Void
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.window.id == rhs.window.id
+            && lhs.window.displayTitle == rhs.window.displayTitle
+            && lhs.window.isMinimized == rhs.window.isMinimized
+            && lhs.window.isFullscreen == rhs.window.isFullscreen
+            && lhs.window.isOnHiddenSpace == rhs.window.isOnHiddenSpace
+            && lhs.window.isAppHidden == rhs.window.isAppHidden
+            && lhs.window.isAppEntry == rhs.window.isAppEntry
+            && lhs.preview === rhs.preview
+            && lhs.isSelected == rhs.isSelected
+            && lhs.animatesSelection == rhs.animatesSelection
+    }
+
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(DefaultsKey.minimalWindowPreviews) private var minimalPreviews = false
     @State private var isHovering = false
     @State private var suppressNextCommit = false
@@ -1388,8 +1760,9 @@ private struct WindowCard: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(minimalPreviews ? Color.clear : SwitcherIconStyle.thumbnailBackground)
+                if !minimalPreviews {
+                    SwitcherCardBackdrop(cornerRadius: 12)
+                }
 
                 if let preview {
                     Image(decorative: preview, scale: 2)
@@ -1506,22 +1879,189 @@ private struct WindowCard: View {
             .accessibilityHidden(true)
     }
 
+    @ViewBuilder
     private var closeButton: some View {
-        Button {
-            suppressNextCommit = true
-            onClose()
-            DispatchQueue.main.async {
-                suppressNextCommit = false
+        // Mount the glass close button only while hovered so 20+ cards don't
+        // each hold a live `.glassEffect` backdrop pass during scrolling.
+        if showsCloseButton {
+            Button {
+                suppressNextCommit = true
+                onClose()
+                DispatchQueue.main.async {
+                    suppressNextCommit = false
+                }
+            } label: {
+                SwitcherCloseButtonLabel(size: 24)
             }
-        } label: {
-            SwitcherCloseButtonLabel(size: 24)
+            .buttonStyle(.plain)
+            .transition(.opacity)
+            .help(l10n.s.dockPreviewCloseWindow)
+            .accessibilityLabel(l10n.s.dockPreviewCloseWindow)
         }
-        .buttonStyle(.plain)
-        .opacity(showsCloseButton ? 1 : 0)
-        .animation(.easeOut(duration: 0.12), value: showsCloseButton)
-        .allowsHitTesting(showsCloseButton)
-        .help(l10n.s.dockPreviewCloseWindow)
-        .accessibilityLabel(l10n.s.dockPreviewCloseWindow)
+    }
+}
+
+/// Critically-damped 120 Hz `CADisplayLink` spring driver for the Large Icons
+/// horizontal preview `NSScrollView`. Preserves velocity across rapid `⌘\`` /
+/// arrow / scroll-wheel presses instead of relying on AppKit's non-retargeting
+/// `NSClipView.animator()` from SwiftUI `ScrollViewProxy.scrollTo`.
+private struct SwitcherHorizontalScrollDriver: NSViewRepresentable {
+    let targetX: CGFloat
+    let animated: Bool
+    let snapKey: AnyHashable
+
+    final class ProbeView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    final class Coordinator: NSObject {
+        weak var probeView: NSView?
+        weak var scrollView: NSScrollView?
+        var displayLink: CADisplayLink?
+        var lastTimestamp: CFTimeInterval = 0
+        var position: CGFloat = 0
+        var velocity: CGFloat = 0
+        var target: CGFloat = 0
+        var lastSnapKey: AnyHashable?
+        var initialized = false
+
+        deinit { stop() }
+
+        func update(targetX: CGFloat, animated: Bool, snapKey: AnyHashable) {
+            let scroll = resolveScrollView()
+            let snapped = !initialized || lastSnapKey != snapKey || !animated
+            lastSnapKey = snapKey
+            initialized = true
+            target = targetX
+
+            guard let scroll else {
+                position = targetX
+                velocity = 0
+                stop()
+                return
+            }
+
+            if snapped {
+                stop()
+                position = targetX
+                velocity = 0
+                apply(position, to: scroll)
+                return
+            }
+
+            if displayLink == nil {
+                position = scroll.contentView.bounds.origin.x
+            }
+            guard abs(target - position) > 0.25 || abs(velocity) > 1 else {
+                stop()
+                apply(target, to: scroll)
+                return
+            }
+            start(on: scroll)
+        }
+
+        private func resolveScrollView() -> NSScrollView? {
+            if let scrollView, scrollView.window != nil { return scrollView }
+            guard let probe = probeView else { return nil }
+            var ancestor: NSView? = probe.superview
+            while let current = ancestor {
+                if let found = findPreviewScrollView(in: current) {
+                    scrollView = found
+                    return found
+                }
+                ancestor = current.superview
+            }
+            return nil
+        }
+
+        private func findPreviewScrollView(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView,
+               abs(scroll.bounds.height - SwitcherIconRowLayout.previewCardHeight) < 12 {
+                return scroll
+            }
+            for subview in view.subviews {
+                if let found = findPreviewScrollView(in: subview) { return found }
+            }
+            return nil
+        }
+
+        private func start(on scroll: NSScrollView) {
+            guard displayLink == nil else { return }
+            lastTimestamp = 0
+            let link = scroll.displayLink(target: self, selector: #selector(step(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+
+        func stop() {
+            displayLink?.invalidate()
+            displayLink = nil
+            lastTimestamp = 0
+        }
+
+        @objc private func step(_ link: CADisplayLink) {
+            guard let scroll = scrollView, scroll.window != nil else {
+                stop()
+                return
+            }
+            let now = link.timestamp
+            let dt: CGFloat = lastTimestamp == 0 ? (1.0 / 120.0) : CGFloat(min(max(now - lastTimestamp, 1.0 / 240.0), 1.0 / 20.0))
+            lastTimestamp = now
+
+            // Analytical critically-damped spring: zero overshoot, stable at
+            // any frame rate, smooth velocity preservation on rapid retargeting.
+            let omega: CGFloat = 24.0
+            let expTerm = exp(-omega * dt)
+            let delta = position - target
+            let nextDelta = (delta + (velocity + omega * delta) * dt) * expTerm
+            let nextVelocity = (velocity - omega * (velocity + omega * delta) * dt) * expTerm
+            position = target + nextDelta
+            velocity = nextVelocity
+
+            if abs(target - position) < 0.25 && abs(velocity) < 1 {
+                position = target
+                velocity = 0
+                apply(position, to: scroll)
+                stop()
+                return
+            }
+            apply(position, to: scroll)
+        }
+
+        private func apply(_ x: CGFloat, to scroll: NSScrollView) {
+            let origin = CGPoint(x: x, y: scroll.contentView.bounds.origin.y)
+            guard abs(scroll.contentView.bounds.origin.x - x) > 0.05 else { return }
+            scroll.contentView.setBoundsOrigin(origin)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> ProbeView {
+        let view = ProbeView(frame: .zero)
+        context.coordinator.probeView = view
+        return view
+    }
+
+    func updateNSView(_ view: ProbeView, context: Context) {
+        context.coordinator.probeView = view
+        let coordinator = context.coordinator
+        if view.window != nil {
+            coordinator.update(targetX: targetX, animated: animated, snapKey: snapKey)
+        } else {
+            let targetX = targetX
+            let animated = animated
+            let snapKey = snapKey
+            DispatchQueue.main.async {
+                coordinator.update(targetX: targetX, animated: animated, snapKey: snapKey)
+            }
+        }
+    }
+
+    static func dismantleNSView(_ nsView: ProbeView, coordinator: Coordinator) {
+        coordinator.stop()
     }
 }
 
