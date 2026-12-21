@@ -1985,19 +1985,16 @@ final class AppSwitcher: ObservableObject {
         resumePendingCommitAfterClose()
     }
 
-    /// How a grid reflow after a close is animated, cards and glass alike.
-    static let reflowAnimation = Animation.smooth(duration: 0.3)
+    /// How a switcher reflow after a close is animated, cards and glass alike.
+    static let reflowAnimation = Animation.snappy(duration: 0.26, extraBounce: 0)
 
-    /// Runs `changes` as one SwiftUI animation. While it runs, `resizePanel`
-    /// holds the window at its larger frame and the SwiftUI glass does the
-    /// resizing, in step with the cards; the window settles to the new size
-    /// once the animation is over. AppKit's own frame animation runs on a
-    /// different clock from SwiftUI's, which is what made the glass and the
-    /// cards move separately (and cards seem to fly in).
+    /// Runs `changes` as one SwiftUI animation across both the window grid and
+    /// the Large Icons preview strip. While it runs, `resizePanel` holds the
+    /// window at its larger frame so SwiftUI's `Animatable` glass and cards
+    /// resize in lockstep; the window settles to the new size once done.
     private func withReflowAnimation(_ animates: Bool, _ changes: () -> Void) {
         guard animates,
               panel?.isVisible == true,
-              !usesIconRowLayout,
               !UserDefaults.standard.bool(forKey: DefaultsKey.switcherInstantSelection)
         else {
             changes()
@@ -2010,24 +2007,41 @@ final class AppSwitcher: ObservableObject {
 
     private func holdFrameDuringReflow(_ target: CGRect) {
         guard let panel else { return }
-        // Both frames share a center, so the content, which SwiftUI centers in
-        // the window, stays exactly where it was.
-        panel.setFrame(panel.frame.union(target), display: true, animate: false)
         reflowSettle?.cancel()
         reflowShadowTimer?.invalidate()
-        // The window shadow follows the glass as it shrinks.
-        reflowShadowTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak panel] _ in
-            panel?.invalidateShadow()
+        reflowShadowTimer = nil
+        // When closing a window doesn't change the panel's outer frame, leave
+        // AppKit's window untouched so cards reflow inside the stationary glass
+        // with zero backing-store flush or shadow recomputation.
+        guard panel.frame != target else { return }
+        // Only expand the window frame immediately if the target grew beyond it;
+        // when shrinking (row/column drop), keep the current frame untouched
+        // during the SwiftUI animation to avoid an AppKit redraw flash.
+        let union = panel.frame.union(target)
+        if union != panel.frame {
+            panel.setFrame(union, display: false, animate: false)
+        }
+        if panel.hasShadow {
+            // Keep the window shadow tracking the shrinking glass without
+            // hammering WindowServer at 60 Hz.
+            reflowShadowTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 24, repeats: true) { [weak panel] _ in
+                panel?.invalidateShadow()
+            }
         }
         let settle = DispatchWorkItem { [weak self] in
             guard let self, let panel = self.panel else { return }
             self.reflowShadowTimer?.invalidate()
             self.reflowShadowTimer = nil
-            panel.setFrame(self.centeredFrame(for: self.currentPanelSize), display: true, animate: false)
-            panel.invalidateShadow()
+            let finalFrame = self.centeredFrame(for: self.currentPanelSize)
+            if panel.frame != finalFrame {
+                panel.setFrame(finalFrame, display: false, animate: false)
+            }
+            if panel.hasShadow {
+                panel.invalidateShadow()
+            }
         }
         reflowSettle = settle
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: settle)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: settle)
     }
 
     private func finishTrackingClose(itemID: String) {
@@ -2649,7 +2663,6 @@ final class AppSwitcher: ObservableObject {
         panel.level = .statusBar
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.appearance = NSAppearance(named: .darkAqua)
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
