@@ -184,6 +184,7 @@ final class NotchMusicService: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self, self.generation == requested else { return }
                     self.commandFailed = !sent
+                    NotchMusicSwipeState.shared.finishPendingCommandSwitch(sent: sent)
                 }
                 return
             }
@@ -295,9 +296,10 @@ final class NotchMusicService: ObservableObject {
 
     private func apply(_ reading: Reading) {
         let first = awaitingPlayback
-        let explicit = NotchMusicSwipeState.shared.consumeRecentExplicitDirection()
+        let explicit = NotchMusicSwipeState.shared.peekRecentExplicitDirection()
             .map { $0 == .previous ? NotchTrackChange.Direction.previous : .next }
         if let direction = trackChange.detectChange(reading.playback, first: first, explicitDirection: explicit) {
+            _ = NotchMusicSwipeState.shared.consumeRecentExplicitDirection()
             NotchMusicSwipeState.shared.setTrackDirection(direction == .previous ? .previous : .next)
             trackChanges.send()
         } else if !first, let current = playback, NotchTrackChange.isBetweenSongs(reading.playback, after: current) {
@@ -724,31 +726,43 @@ final class NotchMusicService: ObservableObject {
         default: guard playback != nil else { return false }
         }
         guard process?.isRunning == true, let input else { return false }
+        var skipDirection: NotchMusicTrackSwipe.Direction?
         if command.requiresPlaybackContext {
             // A song held through a gap has no player left to reach, and a
             // command would come back as a failure.
             guard gapWork == nil, let context, context == playback?.commandContext else { return false }
             guard !commandPending, let playback else { return false }
-            if command == .next { NotchMusicSwipeState.shared.recordSwitch(.next) }
-            else if command == .previous { NotchMusicSwipeState.shared.recordSwitch(.previous) }
-            if !playback.canSendCommandsDirectly { return beginAutomation(command, playback: playback) }
+            if command == .next { skipDirection = .next }
+            else if command == .previous { skipDirection = .previous }
+            if !playback.canSendCommandsDirectly {
+                let started = beginAutomation(command, playback: playback)
+                if started, let skipDirection { NotchMusicSwipeState.shared.recordSwitch(skipDirection) }
+                return started
+            }
         }
         let requested = generation
         let requestedQueue = command.queueRequest
         commandFailed = false
-        return commandWriter.submit(command, context: context, write: { data in
+        let submitted = commandWriter.submit(command, context: context, write: { data in
             try input.fileHandleForWriting.write(contentsOf: data)
         }, failed: { [weak self] in
             DispatchQueue.main.async {
                 guard let self, self.generation == requested,
                       requestedQueue == nil || self.queueRequest == requestedQueue else { return }
                 self.commandFailed = true
+                if let skipDirection {
+                    NotchMusicSwipeState.shared.clearSwitch(skipDirection)
+                }
                 self.cancelAutomationAction()
                 self.queueLoading = false
                 self.queueActionPending = false
                 self.queueActionFailed = self.queueRequest != nil
             }
         })
+        if submitted, let skipDirection {
+            NotchMusicSwipeState.shared.recordPendingCommandSwitch(skipDirection)
+        }
+        return submitted
     }
 
     var canSeek: Bool {
@@ -849,6 +863,8 @@ final class NotchMusicService: ObservableObject {
         commandFailed = false
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.automationAction?.id == action.id else { return }
+            if action.command == .next { NotchMusicSwipeState.shared.clearSwitch(.next) }
+            else if action.command == .previous { NotchMusicSwipeState.shared.clearSwitch(.previous) }
             self.cancelAutomationAction()
             self.commandFailed = true
         }
@@ -865,6 +881,8 @@ final class NotchMusicService: ObservableObject {
               reply["validationRequest"] as? String == action.id.uuidString else { return }
         awaitingAutomationValidation = false
         guard reply["validationOK"] as? Bool == true, playback?.commandContext == action.playback.commandContext else {
+            if action.command == .next { NotchMusicSwipeState.shared.clearSwitch(.next) }
+            else if action.command == .previous { NotchMusicSwipeState.shared.clearSwitch(.previous) }
             cancelAutomationAction(); commandFailed = true; return
         }
         automationTimeout?.cancel(); automationTimeout = nil
@@ -877,7 +895,11 @@ final class NotchMusicService: ObservableObject {
                 guard let self, !cancellation.isCancelled, self.automationAction?.id == action.id else { return }
                 self.cancelAutomationAction()
                 self.commandFailed = !succeeded
-                if !succeeded { self.refreshAutomation() }
+                if !succeeded {
+                    if action.command == .next { NotchMusicSwipeState.shared.clearSwitch(.next) }
+                    else if action.command == .previous { NotchMusicSwipeState.shared.clearSwitch(.previous) }
+                    self.refreshAutomation()
+                }
             }
         }
     }
