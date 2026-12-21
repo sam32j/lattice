@@ -2,6 +2,51 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.4] - 2026-12-21
+
+### Added
+- **Switcher**: Add adaptive light/dark Dynamic Glass, frosted cards, and 120Hz scrolling/reflow
+- **Notch**: Add directional 3D cover flip, title crossfade, and plain playback timestamps
+- **Notch**: Calibrate live equalizer waveform and recover from stalled taps
+- **Notch**: Scope per-model-group agent limits and refine AI and timer strip targets
+- **Switcher**: Adopt dynamic clear Liquid Glass backdrop
+- **Notch**: Scale closed content with the hovered island
+- **Notch**: Give indicators the island's hover emphasis
+- **Notch**: Follow system island activities and step aside as liquid
+- **Wallpaper**: Add inter-page gap, edge fade, and morphing glass page indicator
+- **Url Cleaner**: Rework Detrack URL for Dynamic Island and Floating Hub
+- **Notch**: Optimize the island for Macs with a camera capsule
+
+### Changed
+- **Hub**: Eliminate edit-mode drag stutter and render native tile drag previews
+
+### Fixed
+- **Notch**: Copy presented equalizer bar heights on handoff and queue pending skip replies
+- **Switcher**: Track selected row on search reflow and clamp horizontal scroll origin
+- **Notch**: Preserve rendered content centring on interrupted resize, keep pulledDrop on layout, and sync equalizer springs
+- **Notch**: Route intercepted AI clicks and VoiceOver to Agents, forward side-island drags, and expose account limit scopes
+- **Notch Music**: Keep explicit skip direction through unchanged polls and clear on failure
+- **Switcher**: Render Dynamic Glass with the clear lens instead of frosted .clear
+  - Restore `SwitcherLensGlass` (NSGlassEffectView lens variant, rim clipped
+  - Draw the search chip on the same lens with a dark plate instead of the
+  - Deepen empty thumbnail wells so labels stay legible over the clear lower glass.
+- **Switcher**: Preserve clear Liquid Glass refraction and dark-glass readability
+- **Notch**: Refine system-island liquid motion, hover stability, and click routing
+- **Hub**: Isolate Stay Awake chevron press feedback from toggle pill
+- **Screenshot**: Exclude MenuBarAgent overlays from window picking
+- **Notch**: Keep hover and menu room consistent beside the system island
+- **Notch**: Observe the system island off the main thread and by identity
+- **Notch**: Drop only touch-generated clicks after a tap
+- **Notch**: Stop hover follow on close and bound hover retargets
+- **Notch**: Change timer digits without rolling
+- **Notch**: Size device notices to what they show beside the system island
+- **Notch**: Keep the side island out of the system island's hover
+- **Notch**: Align the mute indicator with the strip it joins
+- **Notch**: Keep the activation area on the side island
+- **Notch**: Carry the hover expansion on at its speed
+- **Notch**: Unify inward button press feedback and refine Quick Access drag and edit
+- **Notch**: Refine capsule-camera hover, pull, collapse, system-island shift, and page transitions
+
 ## [3.4.5-d.3] - 2026-11-30
 
 ### Added
