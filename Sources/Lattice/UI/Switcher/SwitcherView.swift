@@ -992,10 +992,10 @@ struct SwitcherView: View {
         .onAppear {
             gridScrollOffset = resolvedOffset(from: 0)
         }
-        .onChange(of: selectedID) { oldID, _ in
+        .onChange(of: selectedRow) { _, _ in
             let next = resolvedOffset(from: gridScrollOffset)
             guard abs(next - gridScrollOffset) > 0.5 else { return }
-            if suppressesAnimation || oldID == nil {
+            if suppressesAnimation {
                 gridScrollOffset = next
             } else {
                 withAnimation(.spring(duration: 0.24, bounce: 0)) {
@@ -1003,7 +1003,7 @@ struct SwitcherView: View {
                 }
             }
         }
-        .onChange(of: switcher.grid) { _, _ in
+        .onChange(of: maxOffset) { _, _ in
             let next = resolvedOffset(from: gridScrollOffset)
             if abs(next - gridScrollOffset) > 0.5 {
                 gridScrollOffset = next
@@ -1307,10 +1307,10 @@ struct SwitcherView: View {
         .onAppear {
             wrappedIconScrollOffset = resolvedOffset(from: 0)
         }
-        .onChange(of: selectedIconScrollID) { oldID, _ in
+        .onChange(of: selectedRow) { _, _ in
             let next = resolvedOffset(from: wrappedIconScrollOffset)
             guard abs(next - wrappedIconScrollOffset) > 0.5 else { return }
-            if suppressesAnimation || oldID == nil {
+            if suppressesAnimation {
                 wrappedIconScrollOffset = next
             } else {
                 withAnimation(.spring(duration: 0.24, bounce: 0)) {
@@ -1318,18 +1318,12 @@ struct SwitcherView: View {
                 }
             }
         }
-        .onChange(of: layout.rows) { _, _ in
+        .onChange(of: maxOffset) { _, _ in
             let next = resolvedOffset(from: wrappedIconScrollOffset)
             if abs(next - wrappedIconScrollOffset) > 0.5 {
                 wrappedIconScrollOffset = next
             }
         }
-    }
-
-    private var selectedIconScrollID: AnyHashable? {
-        SwitcherSupport.iconRowScrollID(items: switcher.windows,
-                                        selectedIndex: switcher.selectedIndex,
-                                        windowRow: usesWindowRow)
     }
 
     private func singleIconRow<Content: View>(itemCount: Int,
@@ -2030,8 +2024,11 @@ private struct SwitcherHorizontalScrollDriver: NSViewRepresentable {
         }
 
         private func apply(_ x: CGFloat, to scroll: NSScrollView) {
-            let origin = CGPoint(x: x, y: scroll.contentView.bounds.origin.y)
-            guard abs(scroll.contentView.bounds.origin.x - x) > 0.05 else { return }
+            let docWidth = scroll.documentView?.bounds.width ?? 0
+            let clipWidth = scroll.contentView.bounds.width
+            let clampedX = min(max(0, x), max(0, docWidth - clipWidth))
+            let origin = CGPoint(x: clampedX, y: scroll.contentView.bounds.origin.y)
+            guard abs(scroll.contentView.bounds.origin.x - clampedX) > 0.05 else { return }
             scroll.contentView.setBoundsOrigin(origin)
             scroll.reflectScrolledClipView(scroll.contentView)
         }
