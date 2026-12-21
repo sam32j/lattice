@@ -368,7 +368,15 @@ private struct NotchAgentLimitsCard: View {
                                      symbol: provider.symbol, tint: provider.tint, provider: provider) {
                     HStack(spacing: 4) {
                         if let account {
-                            if let plan = account.plan { NotchAgentChip(text: plan, tint: provider.tint) }
+                            if let activeScope {
+                                Button(action: cycleScope) {
+                                    NotchAgentChip(text: activeScope, tint: provider.tint)
+                                }
+                                .buttonStyle(.plain)
+                                .help(scopes.joined(separator: " / "))
+                            } else if let plan = account.plan {
+                                NotchAgentChip(text: plan, tint: provider.tint)
+                            }
                             // A check waiting its turn shows as one under way.
                             if account.checking {
                                 ProgressView().controlSize(.mini).scaleEffect(0.65).frame(width: 12, height: 12)

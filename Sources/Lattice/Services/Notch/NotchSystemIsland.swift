@@ -479,7 +479,8 @@ final class NotchSystemIslandClicks {
     func watch(_ watching: Bool) {
         guard watching != isWatching else { return }
         guard watching else { return stop() }
-        let mask = [CGEventType.leftMouseDown, .leftMouseUp].reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        let mask = [CGEventType.leftMouseDown, .leftMouseUp, .leftMouseDragged]
+            .reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         guard let tap = InputEventTap.create(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
                                              eventsOfInterest: mask, callback: { _, type, event, info in
             if let info {
@@ -502,6 +503,7 @@ final class NotchSystemIslandClicks {
         switch type {
         case .leftMouseDown: onClick?(.leftMouseDown, point)
         case .leftMouseUp: onClick?(.leftMouseUp, point)
+        case .leftMouseDragged: onClick?(.leftMouseDragged, point)
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { InputEventTap.enable(tap: tap, enable: true) }
         default: break
