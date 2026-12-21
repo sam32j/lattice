@@ -101,7 +101,7 @@ struct NotchAgentStrip: View {
         .accessibilityLabel(working.map(\.displayName).joined(separator: ", "))
         .accessibilityValue(reading(at: Date(), live: live))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { service.openActivity(.agents) }
+        .accessibilityAction { service.open(.agents) }
         .accessibilityAction(named: Text(FeatureStrings.notch(l10n.language).open)) {
             service.openDefault()
         }

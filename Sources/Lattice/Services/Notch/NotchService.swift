@@ -3880,7 +3880,9 @@ final class NotchService: ObservableObject {
                 }
                 // The capsule's button covers its music bars too, which play or pause there.
                 if self.geometry.floats, self.musicStripShowsControl { self.toggleMusicStripSong() }
-                else if let module = self.closedStripModule(at: NSEvent.mouseLocation) { self.openActivity(module) }
+                else if let module = self.closedStripModule(at: NSEvent.mouseLocation) {
+                    if module == .agents { self.open(.agents) } else { self.openActivity(module) }
+                }
                 else if !self.expanded, self.compactActivity == .calendar {
                     self.openCountdownEvent()
                 } else if clickToCloseDisabled {
@@ -4617,7 +4619,9 @@ final class NotchService: ObservableObject {
             }
             if press.whole { clickReadAheadUntil = ProcessInfo.processInfo.systemUptime + 0.3 }
             if let original = press.notice { activateNotice(original, fromEdgePress: true) }
-            else if let module = closedStripModule(at: point) { openActivity(module) }
+            else if let module = closedStripModule(at: point) {
+                if module == .agents { open(.agents) } else { openActivity(module) }
+            }
             else if compactActivity == .calendar { openCountdownEvent() } else { open() }
         case .leftMouseDragged:
             // A press at the screen's edge reports a drag at once, often without
