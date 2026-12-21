@@ -201,7 +201,9 @@ final class NotchEqualizerView: NSView {
     /// while the copy is still covered, so uncovering it does not blink dots.
     func refreshMotion() { updateBars() }
 
-    func barHeights() -> [CGFloat] { bars.map(\.bounds.height) }
+    func barHeights() -> [CGFloat] {
+        bars.map { ($0.presentation() ?? $0).bounds.height }
+    }
 
     /// Shows `heights` until the window is on screen and the pose is let go.
     /// The island then covers a copy without the bars jumping to their own reading.

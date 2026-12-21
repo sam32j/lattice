@@ -14,8 +14,8 @@ final class NotchMusicSwipeState: ObservableObject {
     private(set) var completionPending = false
     /// The last explicit next/previous request (swipe, transport button or media key).
     private var lastSwitch: (direction: NotchMusicTrackSwipe.Direction, at: Date)?
-    /// The direction of an in-flight adapter skip command awaiting its `sent` reply.
-    private var pendingCommandDirection: NotchMusicTrackSwipe.Direction?
+    /// FIFO queue of in-flight adapter skip commands awaiting their `sent` replies.
+    private var pendingCommandDirections: [NotchMusicTrackSwipe.Direction] = []
     /// The resolved direction of the most recent track change, preserved across
     /// the track notice delay so the cover flips the matching way.
     private(set) var lastTrackDirection: NotchMusicTrackSwipe.Direction = .next
@@ -43,21 +43,27 @@ final class NotchMusicSwipeState: ObservableObject {
     }
 
     func recordPendingCommandSwitch(_ direction: NotchMusicTrackSwipe.Direction, at date: Date = Date()) {
-        pendingCommandDirection = direction
+        pendingCommandDirections.append(direction)
         recordSwitch(direction, at: date)
     }
 
     func finishPendingCommandSwitch(sent: Bool) {
-        let direction = pendingCommandDirection
-        pendingCommandDirection = nil
-        if !sent, let direction {
+        guard !pendingCommandDirections.isEmpty else { return }
+        let direction = pendingCommandDirections.removeFirst()
+        // Only clear `lastSwitch` if no newer command is still in flight with
+        // a different direction.
+        if !sent, pendingCommandDirections.isEmpty {
             clearSwitch(direction)
         }
     }
 
     func clearSwitch(_ direction: NotchMusicTrackSwipe.Direction? = nil) {
-        if direction == nil || pendingCommandDirection == direction {
-            pendingCommandDirection = nil
+        if let direction {
+            if let index = pendingCommandDirections.firstIndex(of: direction) {
+                pendingCommandDirections.remove(at: index)
+            }
+        } else {
+            pendingCommandDirections.removeAll()
         }
         guard let current = lastSwitch else { return }
         if direction == nil || current.direction == direction {
