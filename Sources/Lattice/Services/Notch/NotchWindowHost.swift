@@ -615,8 +615,13 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let startLift = revealing ? 0 : drawnLift
         let drawnSize = canvas.visibleSize
         // Where the closed content sits below the island's top edge now, to
-        // carry it from there to where the new size centres it.
-        let previousCentring = canvas.hostCentring + canvas.followCentringOffset
+        // carry it from there to where the new size centres it. When an active
+        // content motion is interrupted, include its rendered centring offset
+        // (stripping out the silhouette's own vertical lift displacement).
+        let motionCentring = !revealing && !following && canvas.hasActiveContentMotion
+            ? canvas.presentedContentMotionLift - (previousLift - startLift)
+            : 0
+        let previousCentring = canvas.hostCentring + canvas.followCentringOffset + motionCentring
         canvas.stopHoverFollow()
         animationGeneration += 1
         let generation = animationGeneration
@@ -3027,6 +3032,10 @@ private final class NotchCanvas: NSView {
     /// How far below the island's top edge the content is laid out, and how
     /// much further a pointer follow carries it.
     private(set) var hostCentring: CGFloat = 0
+    var hasActiveContentMotion: Bool {
+        host.layer?.animation(forKey: Self.motionKey) != nil
+    }
+
     /// How far the running motion has the content from its frame, on screen
     /// now, apart from what the layer itself is given.
     var presentedContentMotionLift: CGFloat {
@@ -4388,8 +4397,9 @@ private final class NotchCanvas: NSView {
             edge.path = silhouette.path
         } else {
             silhouetteSize = motionStart ?? pulledSize ?? contentSize
+            let restingVerticalOffset = pulledSize == nil ? 0 : pulledDrop
             silhouette.path = silhouettePath(for: silhouetteSize, offset: motionStart == nil ? 0 : motionStartOffset,
-                                             verticalOffset: motionStart == nil ? 0 : motionStartVerticalOffset)
+                                             verticalOffset: motionStart == nil ? restingVerticalOffset : motionStartVerticalOffset)
             edge.path = silhouette.path
         }
         updateContrast()

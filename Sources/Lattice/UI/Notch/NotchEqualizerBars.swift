@@ -209,9 +209,20 @@ final class NotchEqualizerView: NSView {
         guard heights.count == bars.count else { return }
         pinnedHeights = heights
         updateBars()
+        syncSpringsToPose(heights)
     }
 
-    func releasePose() { pinnedHeights = nil }
+    func releasePose() {
+        if let pinned = pinnedHeights { syncSpringsToPose(pinned) }
+        pinnedHeights = nil
+    }
+
+    private func syncSpringsToPose(_ heights: [CGFloat]) {
+        guard liveTargets != nil, heights.count == bars.count else { return }
+        springHeights = heights.map { min(height, max(barWidth, $0)) }
+        springSpeeds = Array(repeating: 0, count: bars.count)
+        springTime = CACurrentMediaTime()
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
