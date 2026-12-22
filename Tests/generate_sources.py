@@ -2417,6 +2417,7 @@ def main():
           + "var visibleItems: [LatticeHubItem] { candidates.filter { $0.isAvailable(in: ReviewDefaults.current) } }\n"
           + 'func hide() { events.append("hide") }\nfunc openSettings() { events.append("openSettings") }\nfunc closeUtility() { activeUtility = nil }\n'
           + availability_declaration(service, "    func run(_ item: LatticeHubItem)")
+          + availability_declaration(service, "    private func hideThenOpen(")
           + declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", "    func prepareForPresentation()")
           + availability_declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", "    func refreshAvailability()")
           + declaration(service, "    func clampSelection()")
@@ -2476,7 +2477,7 @@ def main():
           + "final class Snippets: PresentationState {\n"
           + page_service_body(snippet_service, "    func syncWithPreferences()")
           + declaration(snippet_service, "    func hide()")
-          + page_service_body(snippet_service, "    func show()").split("        reloadSnippets()")[0]
+          + page_service_body(snippet_service, "    func show(").split("        reloadSnippets()")[0]
           + "        panel?.isVisible = true\n}\n"
           + page_service_body(snippet_service, "    func insert(_ snippet:").split("        hide()")[0]
           + "        inserted = true\n}\n"

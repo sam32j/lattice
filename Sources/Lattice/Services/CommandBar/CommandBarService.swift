@@ -1237,6 +1237,7 @@ final class CommandBarService: ObservableObject {
         guard AppFeature.commandBar.isAvailable else { return }
         rebuildCatalog()
         rebuildRunningEntries()
+        syncRowHotkeys()
         if isVisible { refreshResults() }
         objectWillChange.send()
     }

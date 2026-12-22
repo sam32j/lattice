@@ -21,6 +21,9 @@ final class SnippetLibraryService: ObservableObject {
     @Published private(set) var selectedID: UUID?
     @Published private(set) var presentationID = UUID()
     @Published private(set) var snippets: [TextSnippet] = []
+    /// Set by an empty library's Add snippet button; the settings page opens
+    /// the new snippet window for it and clears it.
+    @Published var addRequested = false
     private(set) var pasteTargetApp: NSRunningApplication?
 
     private let hotkey = QuickToolHotkey(id: 19)
@@ -35,6 +38,7 @@ final class SnippetLibraryService: ObservableObject {
 
     private init() {
         hotkey.onPress = { [weak self] in self?.toggle() }
+        reloadSnippets()
     }
 
     func syncWithPreferences() {
@@ -45,8 +49,10 @@ final class SnippetLibraryService: ObservableObject {
         shortcutRegistrationFailed = !hotkey.sync(enabled: enabled, shortcut: shortcut,
                                                   storageKey: DefaultsKey.snippetLibraryShortcut)
         if !enabled { hide() }
+        // Always reload so both the floating panel and Dynamic Island's
+        // Snippets page immediately reflect additions, edits, and deletions.
+        reloadSnippets()
         if isVisible {
-            reloadSnippets()
             // Edits made in Settings can flip the panel between its list and
             // empty states, which have different heights.
             refreshPanelLayout()
@@ -75,12 +81,24 @@ final class SnippetLibraryService: ObservableObject {
     /// Whether there is anything to put in the library at all, search aside;
     /// drives the empty state that points at the snippets settings.
     var hasLibraryContent: Bool {
-        snippets.contains { $0.enabled && $0.showsInLibrary }
+        snippets.contains(where: \.enabled)
+    }
+
+    /// Opens the snippets settings, on a new snippet when `adding`.
+    func openSettings(adding: Bool = false) {
+        hide()
+        addRequested = adding
+        SettingsRouter.shared.page = .textSnippets
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 
     func reloadSnippets() {
         snippets = TextSnippetSupport.decode(
             UserDefaults.standard.data(forKey: DefaultsKey.textSnippets))
+        let visibleRows = rows
+        if let selectedID, !visibleRows.contains(where: { $0.id == selectedID }) {
+            self.selectedID = visibleRows.first?.id
+        }
     }
 
     func rememberPasteTarget() {
@@ -99,7 +117,8 @@ final class SnippetLibraryService: ObservableObject {
     // MARK: - Presentation
 
     func toggle() {
-        if NotchSupport.routesSnippetsWindow(), NotchService.shared.showSnippets(toggle: true) { return }
+        if SnippetPresentationRouting.opensInIsland(origin: .external),
+           NotchService.shared.showSnippets(toggle: true) { return }
         if isVisible {
             hide()
         } else {
@@ -107,11 +126,12 @@ final class SnippetLibraryService: ObservableObject {
         }
     }
 
-    func show() {
-        if NotchSupport.routesSnippetsWindow(), NotchService.shared.showSnippets() { return }
+    func show(origin: CapturePresentationRouting.Origin = .external) {
+        // Loaded before the island turns to the page, as Recent Captures does.
+        reloadSnippets()
+        if SnippetPresentationRouting.opensInIsland(origin: origin), NotchService.shared.showSnippets() { return }
         guard AppFeature.textSnippets.isAvailable else { hide(); return }
         rememberPasteTarget()
-        reloadSnippets()
         let panel = ensurePanel()
         TextSnippetService.shared.setLibraryVisible(true)
         presentationID = UUID()

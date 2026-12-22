@@ -3,8 +3,8 @@
 
 import SwiftUI
 
-/// The snippet library panel: a search field, the snippets grouped by folder
-/// and a small footer. Selection is driven by the service so the key monitor
+/// The snippet library panel: a search field with the way to the settings, and
+/// the snippets grouped by folder, one line each. Selection is driven by the service so the key monitor
 /// (arrows, Enter, ⌘digits) and the mouse agree on one source of truth.
 struct SnippetLibraryView: View {
     @ObservedObject private var l10n = L10n.shared
@@ -20,8 +20,6 @@ struct SnippetLibraryView: View {
             searchBar
             Divider()
             content
-            Divider()
-            footer
         }
         .frame(width: 460)
         .background(HUDBackdrop(cornerRadius: 22, contrast: .high))
@@ -53,17 +51,30 @@ struct SnippetLibraryView: View {
                         .foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(l10n.s.urlCleanerClearButton)
             }
+            Button { library.openSettings() } label: {
+                Image(systemName: "gearshape")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help(text.manageButton)
+            .accessibilityLabel(text.manageButton)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 11)
     }
 
     @ViewBuilder
     private var content: some View {
-        if !library.hasLibraryContent {
-            emptyState
-        } else if library.rows.isEmpty {
+        let trimmed = library.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !library.rows.isEmpty {
+            list
+        } else if !trimmed.isEmpty {
             VStack {
                 Text(text.libraryNoResults)
                     .font(.callout)
@@ -72,7 +83,7 @@ struct SnippetLibraryView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 28)
         } else {
-            list
+            emptyState
         }
     }
 
@@ -81,13 +92,12 @@ struct SnippetLibraryView: View {
             Image(systemName: "text.badge.plus")
                 .font(.system(size: 28))
                 .foregroundStyle(.secondary)
-            Text(text.libraryEmpty)
+            Text(library.snippets.isEmpty ? text.emptyList : text.libraryEmpty)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
-            Button(text.manageButton) {
-                openSnippetSettings()
+            Button(library.snippets.isEmpty ? text.addButton : text.manageButton) {
+                library.openSettings(adding: library.snippets.isEmpty)
             }
         }
         .frame(maxWidth: .infinity)
@@ -95,15 +105,20 @@ struct SnippetLibraryView: View {
     }
 
     private var list: some View {
-        ScrollViewReader { proxy in
+        let places = Dictionary(uniqueKeysWithValues: library.rows.enumerated().map { ($0.element.id, $0.offset) })
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(library.sections.enumerated()), id: \.element.folder) { index, section in
                         if !section.folder.isEmpty {
                             folderHeader(section.folder, topPadding: index == 0 ? 4 : 10)
+                        } else if index > 0 {
+                            // Snippets in no folder close the list, apart
+                            // from the last folder's.
+                            Divider().padding(.horizontal, 10).padding(.vertical, 5)
                         }
                         ForEach(section.snippets) { snippet in
-                            row(snippet)
+                            row(snippet, place: places[snippet.id] ?? .max)
                                 .id(snippet.id)
                         }
                     }
@@ -120,92 +135,53 @@ struct SnippetLibraryView: View {
     }
 
     private func folderHeader(_ name: String, topPadding: CGFloat) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: "folder")
-                .font(.system(size: 10, weight: .semibold))
-            Text(name)
-                .font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .padding(.top, topPadding)
-        .padding(.bottom, 2)
+        Text(name)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.top, topPadding)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ snippet: TextSnippet) -> some View {
+    private func row(_ snippet: TextSnippet, place: Int) -> some View {
         let selected = library.selectedID == snippet.id
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return Button {
             library.insert(snippet)
         } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(snippet.name.isEmpty ? snippet.trigger : snippet.name)
-                            .font(.system(size: 13, weight: .medium))
-                            .lineLimit(1)
-                        if !snippet.trigger.isEmpty {
-                            Text(snippet.trigger)
-                                .font(.caption.monospaced())
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(Color.primary.opacity(selected ? 0.12 : 0.07))
-                                )
-                        }
+            HStack(spacing: 10) {
+                Text(snippet.title)
+                    .font(.system(size: 13, weight: .medium, design: snippet.name.isEmpty ? .monospaced : .default))
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Text(snippet.preview)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !snippet.name.isEmpty { SnippetTriggerChip(trigger: snippet.trigger) }
+                Group {
+                    if place < 9 {
+                        Text("⌘\(place + 1)").monospacedDigit()
+                    } else if selected {
+                        Image(systemName: "return")
                     }
-                    Text(preview(of: snippet))
-                        .font(.caption)
-                        .foregroundStyle(selected ? .secondary : .tertiary)
-                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
-                if selected {
-                    Image(systemName: "return")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .frame(width: 24, alignment: .trailing)
+                .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.18) : .clear)
-            )
+            .frame(height: 34)
+            .contentShape(shape)
+            .background(shape.fill(selected ? Color.accentColor.opacity(0.18) : .clear))
         }
         .buttonStyle(.plain)
         .onHover { inside in
             if inside { library.select(snippet.id) }
         }
-    }
-
-    private func preview(of snippet: TextSnippet) -> String {
-        snippet.replacement
-            .replacingOccurrences(of: "\n", with: " ")
-            .trimmingCharacters(in: .whitespaces)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 6) {
-            Text(text.libraryFooterHint)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-            Spacer()
-            Button(text.manageButton) {
-                openSnippetSettings()
-            }
-            .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-    }
-
-    private func openSnippetSettings() {
-        library.hide()
-        SettingsRouter.shared.page = .textSnippets
-        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 }

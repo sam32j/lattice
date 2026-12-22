@@ -4,425 +4,487 @@
 import AppKit
 import SwiftUI
 
-/// The text snippets page: the enable toggle, the snippet list and a simple
-/// editor sheet. Edits persist to defaults and nudge the service, so a change
-/// works on the very next keystroke.
+/// The text snippets page: the main switch and a Settings menu in the title
+/// bar, a card for snippet search, and the snippets themselves. Edits persist
+/// to defaults and nudge the services, so a change works on the very next
+/// keystroke.
 struct TextSnippetsSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var permissions = Permissions.shared
+    @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var library = SnippetLibraryService.shared
     @ObservedObject private var secureInput = SecureInputMonitor.shared
+    @Environment(\.settingsPermissionAccess) private var access
     @AppStorage(DefaultsKey.textSnippetsEnabled) private var enabled = false
-    @AppStorage(DefaultsKey.snippetLibraryEnabled) private var libraryEnabled = false
-    @AppStorage(DefaultsKey.snippetSoundEnabled) private var soundEnabled = false
-    @AppStorage(DefaultsKey.snippetSoundName) private var soundName = Defaults.defaultSnippetSoundName
-    @State private var snippets: [TextSnippet] = TextSnippetSupport.decode(
-        UserDefaults.standard.data(forKey: DefaultsKey.textSnippets))
-    @State private var editing: TextSnippet?
-    @State private var creating = false
+    @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
+    @AppStorage(DefaultsKey.textSnippets) private var stored = Data()
+    @State private var search = ""
+    @State private var sheet: SheetRequest?
+    @State private var activation: PermissionActivationCoordinator?
 
-    private var text: SnippetFeatureStrings {
-        FeatureStrings.snippets(l10n.language)
-    }
+    private var text: SnippetFeatureStrings { FeatureStrings.snippets(l10n.language) }
+    private var snippets: [TextSnippet] { TextSnippetSupport.decode(stored) }
 
     var body: some View {
-        Form {
-            Section {
-                PermissionGatedToggle(SettingsOwnershipStrings.enable(text.pageTitle, l10n.language), isOn: $enabled)
-                    .onChange(of: enabled) { _, _ in
-                        FeatureRuntime.shared.sync([.textSnippets])
-                        settingsFinishAvailabilityChange()
-                    }
-                Text(text.enableCaption)
+        Group {
+            if enabled {
+                page
+            } else {
+                emptyState
+            }
+        }
+        .toolbar {
+            SettingsTitleBarItem(id: "text-snippets-controls") {
+                TextSnippetsTitleBarControls(enabled: enabled, setEnabled: setEnabled)
+            }
+        }
+        .settingsSearchAliases(["snippet library", "trigger", "expansion", "text expansion", "abbreviation"])
+        .permissionActivationLifetime($activation)
+        .observesSecureInput(isActive: enabled)
+        .onChange(of: library.addRequested, initial: true) { _, requested in
+            guard requested else { return }
+            library.addRequested = false
+            guard enabled, sheet == nil else { return }
+            // After the page is on screen, or its window has nothing to
+            // attach the sheet to yet.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if sheet == nil { add() }
+            }
+        }
+        .sheet(item: $sheet) { request in
+            let snippet = request.snippet
+            TextSnippetEditorSheet(snippet: snippet, isNew: request.isNew,
+                                   others: snippets.filter { $0.id != snippet.id },
+                                   save: upsert,
+                                   delete: { remove(snippet.id) })
+        }
+    }
+
+    /// Off, the page is only what the feature is for and a way to turn it on,
+    /// like every other switched-off feature page.
+    private var emptyState: some View {
+        SettingsFeatureEmptyState(title: text.pageTitle, symbol: AppFeature.textSnippets.symbolName,
+                                  description: text.hubDescription) {
+            Button(SettingsOwnershipStrings.enable(text.pageTitle, l10n.language)) { setEnabled(true) }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if !permissions.accessibility {
+                    SettingsCard { PermissionRow(kind: .accessibility) }
+                        .transition(.settingsReveal)
+                }
+                if secureInput.holder != .off {
+                    SettingsCard { SecureInputRow() }
+                        .transition(.settingsReveal)
+                }
+                searchCard
+                    .settingsSectionAnchor(.snippetsLibrary, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.snippets(l10n.language).libraryTitle,
+                                        anchor: .snippetsLibrary, feature: .textSnippets,
+                                        shownWhen: DefaultsKey.textSnippetsEnabled,
+                                        aliases: [FeatureStrings.snippets(l10n.language).openAt,
+                                                  "snippet library", "quick menu", "open at", "floating window"])
+                snippetsCard
+                    .settingsSectionAnchor(.snippetsList, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.snippets(l10n.language).addButton,
+                                        anchor: .snippetsList, feature: .textSnippets,
+                                        shownWhen: DefaultsKey.textSnippetsEnabled,
+                                        aliases: ["trigger", "expansion", "text expansion", "abbreviation"])
+            }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding(22)
+        }
+        .settingsExpansionAnimation(value: [permissions.accessibility, secureInput.holder != .off, islandEnabled,
+                                            library.shortcutRegistrationFailed])
+    }
+
+    // MARK: Snippet search
+
+    private var searchCard: some View {
+        SettingsCard {
+            CompactShortcutPreferenceRow(title: text.libraryTitle, role: .snippetLibrary,
+                                         enabledKey: DefaultsKey.snippetLibraryEnabled) {
+                SnippetLibraryService.shared.syncWithPreferences()
+            }
+            .help(text.libraryCaption)
+            if library.shortcutRegistrationFailed {
+                Text(l10n.s.shortcutUnavailable)
                     .font(.caption)
+                    .foregroundStyle(.orange)
+                    .transition(.settingsReveal)
+            }
+            // Only with the Dynamic Island is there a choice; without it the
+            // menu always opens in the floating window.
+            if islandEnabled && features.isAvailable(.notch) {
+                SettingsControlRow(title: text.openAt) {
+                    SnippetPresentationPicker()
+                        .labelsHidden()
+                        .fixedSize()
+                }
+                .transition(.settingsReveal)
+            }
+        }
+    }
+
+    // MARK: Snippets
+
+    @ViewBuilder
+    private var snippetsCard: some View {
+        let snippets = snippets
+        if snippets.isEmpty {
+            // One row like the card above: nothing to title or search yet.
+            SettingsCard {
+                SettingsControlRow(title: text.emptyList) {
+                    Button(text.addButton) { add() }
+                }
+            }
+        } else {
+            listCard(snippets)
+        }
+    }
+
+    private func listCard(_ snippets: [TextSnippet]) -> some View {
+        let sections = TextSnippetSupport.sections(snippets, query: search)
+        // settings-search-ignore: `snippetsCard` carries the tag.
+        return SettingsCard(title: text.pageTitle, headerAccessory: {
+            HStack(spacing: 8) {
+                SettingsCardSearchField(text: $search, prompt: text.librarySearchPlaceholder)
+                    .frame(width: 180)
+                SettingsCardAddButton(title: text.addButton) { add() }
+            }
+        }) {
+            if sections.isEmpty {
+                Text(text.libraryNoResults)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                if enabled, !permissions.accessibility {
-                    PermissionRow(kind: .accessibility)
-                }
-                if enabled {
-                    Toggle(text.soundToggle, isOn: $soundEnabled)
-                        .onChange(of: soundEnabled) { _, _ in
-                            TextSnippetService.shared.syncExpansionSound()
-                        }
-                    Text(text.soundCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if soundEnabled {
-                        Picker(text.soundPickerLabel, selection: $soundName) {
-                            ForEach(AlertSoundStrings.sortedNames(TextSnippetSupport.alertSoundNames,
-                                                                  language: l10n.language), id: \.self) { name in
-                                Text(AlertSoundStrings.displayName(for: name, language: l10n.language)).tag(name)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(sections, id: \.folder) { section in
+                        VStack(alignment: .leading, spacing: 4) {
+                            if !section.folder.isEmpty {
+                                Label(section.folder, systemImage: "tag")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
-                            // A name stored on another Mac, or dropped by a
-                            // macOS update, needs a row of its own or the
-                            // picker shows an empty selection. Asked through
-                            // the same resolver the service arms the sound
-                            // with, so the row cannot call a name usable that
-                            // an expansion would substitute away from.
-                            if TextSnippetSupport.resolvedSoundName(stored: soundName) != soundName {
-                                Text(text.soundUnavailable).tag(soundName)
+                            VStack(spacing: 0) {
+                                ForEach(Array(section.snippets.enumerated()), id: \.element.id) { index, snippet in
+                                    if index > 0 { Divider() }
+                                    TextSnippetSettingsRow(snippet: snippet, text: text,
+                                                           edit: { sheet = SheetRequest(snippet: snippet, isNew: false) },
+                                                           delete: { remove(snippet.id) },
+                                                           setOn: { setSnippet(snippet.id, isOn: $0) },
+                                                           setFavorite: { setFavorite(snippet.id, isFavorite: $0) })
+                                }
                             }
                         }
-                        .onChange(of: soundName) { _, _ in
-                            TextSnippetService.shared.syncExpansionSound()
-                            TextSnippetService.shared.previewExpansionSound()
-                        }
                     }
                 }
             }
-            .settingsFormSectionAnchor(.snippetsGeneral)
-            .settingsSearchable(FeatureStrings.snippets(l10n.language).soundToggle,
-                                anchor: .snippetsGeneral, feature: .textSnippets,
-                                shownWhen: DefaultsKey.textSnippetsEnabled,
-                                aliases: [FeatureStrings.snippets(l10n.language).soundPickerLabel, "sound", "expansion sound"])
-
-            Section {
-                Text(text.libraryCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Group {
-                    ShortcutPreferenceRow(role: .snippetLibrary) {
-                        SnippetLibraryService.shared.syncWithPreferences()
-                    }
-                    .disabled(!enabled)
-                    if library.shortcutRegistrationFailed {
-                        Text(l10n.s.shortcutUnavailable)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                    IslandDestinationSettings(destination: .textSnippets)
-                        .padding(.leading, settingsRowTextInset)
-                }
-            } header: {
-                Text(text.libraryTitle)
-            }
-            .settingsFormSectionAnchor(.snippetsLibrary)
-            .settingsSearchable(FeatureStrings.snippets(l10n.language).libraryTitle,
-                                anchor: .snippetsLibrary, feature: .textSnippets,
-                                aliases: ["snippet library", "trigger", "expansion", "text expansion"])
-
-            // The library beeps under secure input whether or not trigger
-            // expansion is on, so either toggle earns the explanation. It
-            // answers to both, so it sits under both rather than inside the
-            // section for one of them.
-            if enabled || libraryEnabled, secureInput.holder != .off {
-                Section { SecureInputRow() }
-            }
-
-            Section {
-                if snippets.isEmpty {
-                    Text(text.emptyList)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(TextSnippetSupport.sortedForDisplay(snippets)) { snippet in
-                    SnippetRow(snippet: snippet,
-                               modeLabel: snippet.expansion == .immediate
-                                   ? text.expansionImmediate
-                                   : text.expansionDelimiter,
-                               toggle: { setEnabled($0, id: snippet.id) },
-                               edit: { editing = snippet })
-                }
-                Button {
-                    creating = true
-                } label: {
-                    Label(text.addButton, systemImage: "plus")
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(text.variablesHint)
-                    Text(text.variablesCaption)
-                    Text(text.variablesFormatCaption)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
         }
-        .formStyle(.grouped)
-        .observesSecureInput(isActive: enabled || libraryEnabled)
-        .sheet(isPresented: $creating) {
-            SnippetEditor(text: text,
-                          snippet: TextSnippet(),
-                          isNew: true,
-                          others: snippets,
-                          save: { upsert($0) },
-                          delete: nil)
-        }
-        .sheet(item: $editing) { snippet in
-            SnippetEditor(text: text,
-                          snippet: snippet,
-                          isNew: false,
-                          others: snippets.filter { $0.id != snippet.id },
-                          save: { upsert($0) },
-                          delete: { remove(id: snippet.id) })
-        }
-        .settingsExpansionAnimation(value: [enabled, soundEnabled, permissions.accessibility, libraryEnabled,
-            secureInput.holder != .off])
+    }
+
+    // MARK: Actions
+
+    /// Typing the replacement needs Accessibility, so the switch only stays on
+    /// once that is granted.
+    private func setEnabled(_ on: Bool) {
+        activation?.cancel()
+        let next = PermissionActivationCoordinator(requirements: [.accessibility],
+            verify: access.verify,
+            requestAccess: access.request,
+            applyEnabled: { on in
+                enabled = on
+                FeatureRuntime.shared.sync([.textSnippets])
+                settingsFinishAvailabilityChange()
+            })
+        activation = next
+        next.setEnabled(on)
+    }
+
+    private func add() {
+        sheet = SheetRequest(snippet: TextSnippet(), isNew: true)
+    }
+
+    private func liveSnippets() -> [TextSnippet] {
+        TextSnippetSupport.decode(UserDefaults.standard.data(forKey: DefaultsKey.textSnippets))
     }
 
     private func upsert(_ snippet: TextSnippet) {
-        if let index = snippets.firstIndex(where: { $0.id == snippet.id }) {
-            snippets[index] = snippet
+        var updated = liveSnippets()
+        if let index = updated.firstIndex(where: { $0.id == snippet.id }) {
+            updated[index] = snippet
         } else {
-            snippets.append(snippet)
+            updated.append(snippet)
         }
-        persist()
+        persist(updated)
     }
 
-    private func remove(id: UUID) {
-        snippets.removeAll { $0.id == id }
-        persist()
+    private func remove(_ id: UUID) {
+        persist(liveSnippets().filter { $0.id != id })
     }
 
-    private func setEnabled(_ on: Bool, id: UUID) {
-        guard let index = snippets.firstIndex(where: { $0.id == id }) else { return }
-        snippets[index].enabled = on
-        persist()
+    private func setSnippet(_ id: UUID, isOn: Bool) {
+        var updated = liveSnippets()
+        guard let index = updated.firstIndex(where: { $0.id == id }) else { return }
+        updated[index].enabled = isOn
+        persist(updated)
     }
 
-    private func persist() {
-        UserDefaults.standard.set(TextSnippetSupport.encode(snippets),
-                                  forKey: DefaultsKey.textSnippets)
+    private func setFavorite(_ id: UUID, isFavorite: Bool) {
+        var updated = liveSnippets()
+        guard let index = updated.firstIndex(where: { $0.id == id }) else { return }
+        updated[index].isFavorite = isFavorite
+        persist(updated)
+    }
+
+    private func persist(_ snippets: [TextSnippet]) {
+        guard let data = TextSnippetSupport.encode(snippets) else { return }
+        UserDefaults.standard.set(data, forKey: DefaultsKey.textSnippets)
+        stored = data
         TextSnippetService.shared.syncWithPreferences()
         SnippetLibraryService.shared.syncWithPreferences()
+        CommandBarService.shared.noteHubChange()
+    }
+
+    private struct SheetRequest: Identifiable {
+        let id = UUID()
+        let snippet: TextSnippet
+        let isNew: Bool
     }
 }
 
-private struct SnippetRow: View {
+/// Where snippet search opens, the choice Capture and Screen Watcher offer too.
+struct SnippetPresentationPicker: View {
+    @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.snippetPresentationDestination) private var destination = ""
+    // The island's own page switch moves the choice as well.
+    @AppStorage(DefaultsKey.notchSnippetsWindow) private var pageShown = true
+    @AppStorage(DefaultsKey.notchHiddenModules) private var hiddenPages = ""
+
+    var body: some View {
+        let copy = CaptureInterfaceStrings.localized(l10n.language)
+        Picker(FeatureStrings.snippets(l10n.language).openAt, selection: selection) {
+            Text(copy.automatic).tag(SnippetPresentationRouting.Preference.automatic)
+            Text(copy.dynamicIsland).tag(SnippetPresentationRouting.Preference.dynamicIsland)
+            Text(copy.floatingWindow).tag(SnippetPresentationRouting.Preference.floatingWindow)
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var selection: Binding<SnippetPresentationRouting.Preference> {
+        _ = (destination, pageShown, hiddenPages)
+        return Binding(get: { SnippetPresentationRouting.preference() }, set: { choice in
+            SnippetPresentationRouting.setPreference(choice)
+            NotchService.shared.syncWithPreferences()
+            SnippetLibraryService.shared.syncWithPreferences()
+        })
+    }
+}
+
+// MARK: - Title bar
+
+/// The Settings menu and the main switch, laid out like the title bar
+/// controls of the other utility pages.
+private struct TextSnippetsTitleBarControls: View {
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var router = SettingsRouter.shared
+    let enabled: Bool
+    let setEnabled: (Bool) -> Void
+    @State private var showingMenu = false
+    /// A click on the menu button while the menu is open first closes it as a click
+    /// outside; this keeps that same click from opening it again.
+    @State private var menuClosedAt = Date.distantPast
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if enabled { menuButton }
+            SettingsTitleBarSwitch(
+                title: SettingsOwnershipStrings.enable(FeatureStrings.snippets(l10n.language).pageTitle, l10n.language),
+                isOn: enabled, apply: setEnabled)
+        }
+        .padding(.horizontal, 8)
+        .onChange(of: enabled) { _, isOn in
+            if !isOn { showingMenu = false }
+        }
+        // A search for the sound lands on this menu, which is where it is.
+        .onChange(of: router.requestID, initial: true) { _, _ in
+            guard enabled, router.destination.sectionAnchor == .snippetsGeneral else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if router.destination.sectionAnchor == .snippetsGeneral { showingMenu = true }
+            }
+        }
+    }
+
+    private var menuButton: some View {
+        let label = FeatureStrings.recorder(l10n.language).moreOptions
+        return Button {
+            guard Date().timeIntervalSince(menuClosedAt) > 0.3 else { return }
+            showingMenu.toggle()
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .foregroundStyle(showingMenu ? Color.accentColor : Color.primary)
+        }
+        .buttonStyle(FlatSettingsOptionsButtonStyle())
+        // The page hands this button first focus as it opens; no ring for that.
+        .focusEffectDisabled()
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(showingMenu ? .isSelected : [])
+        .popover(isPresented: $showingMenu, arrowEdge: .bottom) { TextSnippetsSettingsMenu() }
+        .onChange(of: showingMenu) { _, open in
+            if !open { menuClosedAt = Date() }
+        }
+    }
+}
+
+/// The title bar menu: whether an expansion makes a sound, and which one.
+private struct TextSnippetsSettingsMenu: View {
+    @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.snippetSoundEnabled) private var soundEnabled = false
+    @AppStorage(DefaultsKey.snippetSoundName) private var soundName = Defaults.defaultSnippetSoundName
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let text = FeatureStrings.snippets(l10n.language)
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsMenuToggleRow(title: text.soundToggle, isOn: $soundEnabled)
+                .help(text.soundCaption)
+                .onChange(of: soundEnabled) { _, _ in
+                    TextSnippetService.shared.syncExpansionSound()
+                }
+            // The popover follows the accordion's height on every frame.
+            HubAccordion(isExpanded: soundEnabled) {
+                SettingsControlRow(title: text.soundPickerLabel) { soundPicker(text) }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .disabled(!soundEnabled)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: soundEnabled)
+        .padding(6)
+        .frame(width: 300)
+        .settingsSectionAnchor(.snippetsGeneral)
+        .settingsSearchable(FeatureStrings.snippets(l10n.language).soundToggle,
+                            anchor: .snippetsGeneral, feature: .textSnippets,
+                            shownWhen: DefaultsKey.textSnippetsEnabled,
+                            aliases: [FeatureStrings.snippets(l10n.language).soundPickerLabel, "sound", "expansion sound"])
+    }
+
+    private func soundPicker(_ text: SnippetFeatureStrings) -> some View {
+        Picker(text.soundPickerLabel, selection: $soundName) {
+            ForEach(AlertSoundStrings.sortedNames(TextSnippetSupport.alertSoundNames,
+                                                  language: l10n.language), id: \.self) { name in
+                Text(AlertSoundStrings.displayName(for: name, language: l10n.language)).tag(name)
+            }
+            // A name stored on another Mac, or dropped by a macOS update,
+            // needs a row of its own or the picker shows an empty selection.
+            // Asked through the same resolver the service arms the sound
+            // with, so the row cannot call a name usable that an expansion
+            // would substitute away from.
+            if TextSnippetSupport.resolvedSoundName(stored: soundName) != soundName {
+                Text(text.soundUnavailable).tag(soundName)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+        .onChange(of: soundName) { _, _ in
+            TextSnippetService.shared.syncExpansionSound()
+            TextSnippetService.shared.previewExpansionSound()
+        }
+    }
+}
+
+// MARK: - Rows
+
+/// A trigger as it is typed, wherever snippets are listed.
+struct SnippetTriggerChip: View {
+    let trigger: String
+
+    var body: some View {
+        Text(trigger)
+            .font(.system(size: 11, design: .monospaced))
+            .lineLimit(1)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .frame(maxWidth: 150, alignment: .trailing)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// One line per snippet: what it is called, what it types and its trigger.
+/// A click edits it.
+private struct TextSnippetSettingsRow: View {
     let snippet: TextSnippet
-    let modeLabel: String
-    let toggle: (Bool) -> Void
+    let text: SnippetFeatureStrings
     let edit: () -> Void
+    let delete: () -> Void
+    let setOn: (Bool) -> Void
+    let setFavorite: (Bool) -> Void
+    @State private var hovered = false
 
     var body: some View {
         HStack(spacing: 10) {
             Button(action: edit) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(snippet.name.isEmpty ? snippet.trigger : snippet.name)
-                            .fontWeight(.medium)
-                        Text(snippet.trigger)
-                            .font(.caption.monospaced())
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(Color.primary.opacity(0.07))
-                            )
-                        if !snippet.folder.isEmpty {
-                            Label(snippet.folder, systemImage: "folder")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    Text(preview)
-                        .font(.caption)
+                HStack(spacing: 10) {
+                    Text(snippet.title)
+                        .font(snippet.name.isEmpty ? .body.monospaced() : .body)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    Text(snippet.preview)
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    if snippet.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.yellow.opacity(0.85))
+                            .help(text.favoriteLabel)
+                            .accessibilityLabel(text.favoriteLabel)
+                    }
+                    if snippet.expansion == .immediate {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.tertiary)
+                            .help("\(text.expansionLabel): \(text.expansionImmediate)")
+                            .accessibilityLabel("\(text.expansionLabel): \(text.expansionImmediate)")
+                    }
+                    // An unnamed snippet already goes by its trigger.
+                    if !snippet.name.isEmpty { SnippetTriggerChip(trigger: snippet.trigger) }
                 }
+                .padding(.horizontal, 6)
+                .frame(height: 34)
+                .background(hovered ? Color.primary.opacity(0.05) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
+                .opacity(snippet.enabled ? 1 : 0.5)
             }
             .buttonStyle(.plain)
-            Spacer(minLength: 8)
-            Text(modeLabel)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-            Toggle("", isOn: Binding(get: { snippet.enabled }, set: toggle))
+            .onHover { hovered = $0 }
+            .help(text.editTitle)
+            Toggle(snippet.title, isOn: Binding(get: { snippet.enabled }, set: setOn))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
-        .padding(.vertical, 1)
-    }
-
-    private var preview: String {
-        snippet.replacement.replacingOccurrences(of: "\n", with: " ")
-    }
-}
-
-/// Holds the replacement field's text view so the date/time builder can
-/// edit through it. Weak, since the view belongs to the editor sheet.
-private final class EditorHandle {
-    weak var view: NSTextView?
-}
-
-private struct SnippetEditor: View {
-    let text: SnippetFeatureStrings
-    @State var snippet: TextSnippet
-    let isNew: Bool
-    let others: [TextSnippet]
-    let save: (TextSnippet) -> Void
-    let delete: (() -> Void)?
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var l10n = L10n.shared
-    @State private var replacementSelection: Range<Int>?
-    @State private var showingDateBuilder = false
-    @State private var dateBuilderInitial: TextSnippetSupport.DetectedDateToken?
-    /// @State so the handle outlives a view rebuild, and a class so the
-    /// text view can be stored into it while it is being made without
-    /// publishing a change from inside a view update.
-    @State private var replacementEditor = EditorHandle()
-
-    private var sanitizedTrigger: String {
-        TextSnippetSupport.sanitizedTrigger(snippet.trigger)
-    }
-
-    private var triggerTooShort: Bool {
-        sanitizedTrigger.count < 2
-    }
-
-    private var duplicateTrigger: Bool {
-        others.contains { other in
-            if snippet.ignoresCase || other.ignoresCase {
-                return other.trigger.compare(sanitizedTrigger, options: .caseInsensitive) == .orderedSame
-            }
-            return other.trigger == sanitizedTrigger
+        .padding(.leading, -6)
+        .contextMenu {
+            Button(text.editTitle, action: edit)
+            Toggle(text.favoriteLabel, isOn: Binding(get: { snippet.isFavorite }, set: setFavorite))
+            Divider()
+            Button(text.deleteButton, role: .destructive, action: delete)
         }
-    }
-
-    private var folderSuggestions: [String] {
-        TextSnippetSupport.folderSuggestions(others)
-    }
-
-    private var selectedRange: Range<String.Index> {
-        TextSnippetSupport.selectionRange(in: snippet.replacement,
-                                          offsets: replacementSelection)
-    }
-
-    private var detectedTokenAtCursor: TextSnippetSupport.DetectedDateToken? {
-        TextSnippetSupport.dateToken(in: snippet.replacement, at: selectedRange.lowerBound)
-    }
-
-    /// Splices the built token into the replacement text, replacing an
-    /// existing token in edit mode or the current selection otherwise.
-    /// Edits through the text view rather than the binding so the insert
-    /// joins its undo stack and leaves the caret after the token; going
-    /// through the binding replaces the whole string, which drops the
-    /// caret at the end and discards everything the user could undo.
-    private func insertDateToken(_ tokenText: String) {
-        let text = snippet.replacement
-        let range = TextSnippetSupport.selectionRange(
-            in: text, offsets: dateBuilderInitial?.offsets ?? replacementSelection)
-        guard let textView = replacementEditor.view else {
-            snippet.replacement.replaceSubrange(range, with: tokenText)
-            return
-        }
-        let target = NSRange(range, in: text)
-        guard textView.shouldChangeText(in: target, replacementString: tokenText) else { return }
-        textView.replaceCharacters(in: target, with: tokenText)
-        textView.didChangeText()
-        textView.setSelectedRange(
-            NSRange(location: target.location + (tokenText as NSString).length, length: 0))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(isNew ? text.newTitle : text.editTitle)
-                .font(.headline)
-            Form {
-                TextField(text.nameLabel, text: $snippet.name, prompt: Text(text.namePlaceholder))
-                TextField(text.triggerLabel, text: $snippet.trigger, prompt: Text(text.triggerPlaceholder))
-                    .font(.body.monospaced())
-                Picker(text.expansionLabel, selection: $snippet.expansion) {
-                    Text(text.expansionDelimiter).tag(TextSnippet.Expansion.afterDelimiter)
-                    Text(text.expansionImmediate).tag(TextSnippet.Expansion.immediate)
-                }
-                Toggle(text.ignoreCaseLabel, isOn: $snippet.ignoresCase)
-                HStack(spacing: 6) {
-                    TextField(text.folderLabel, text: $snippet.folder, prompt: Text(text.folderPlaceholder))
-                    if !folderSuggestions.isEmpty {
-                        Menu {
-                            ForEach(folderSuggestions, id: \.self) { name in
-                                Button(name) { snippet.folder = name }
-                            }
-                        } label: {
-                            Image(systemName: "folder")
-                        }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-                    }
-                }
-                Toggle(text.showInLibraryLabel, isOn: $snippet.showsInLibrary)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(text.replacementLabel)
-                        Spacer()
-                        Button {
-                            dateBuilderInitial = detectedTokenAtCursor
-                            showingDateBuilder = true
-                        } label: {
-                            Label(detectedTokenAtCursor == nil ? text.dateTimeInsertButton : text.dateTimeEditButton,
-                                  systemImage: "calendar.badge.plus")
-                        }
-                        .popover(isPresented: $showingDateBuilder) {
-                            DateVariableBuilder(
-                                text: text,
-                                cancelLabel: l10n.s.uninstallerCancel,
-                                locale: .current,
-                                initial: dateBuilderInitial,
-                                confirm: { tokenText in
-                                    insertDateToken(tokenText)
-                                    showingDateBuilder = false
-                                },
-                                cancel: { showingDateBuilder = false }
-                            )
-                            .frame(width: 340)
-                        }
-                    }
-                    PlainTextEditor(text: $snippet.replacement,
-                                    selectedRange: $replacementSelection,
-                                    onCreate: { replacementEditor.view = $0 })
-                        .frame(minHeight: 76)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.12))
-                        )
-                    Text(text.variablesHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(text.editorFormatCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .formStyle(.columns)
-            if triggerTooShort, !snippet.trigger.isEmpty {
-                Text(text.triggerTooShort)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .transition(.settingsReveal)
-            }
-            if duplicateTrigger {
-                Text(text.duplicateTrigger)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .transition(.settingsReveal)
-            }
-            HStack {
-                if let delete {
-                    Button(role: .destructive) {
-                        delete()
-                        dismiss()
-                    } label: {
-                        Text(text.deleteButton)
-                    }
-                }
-                Spacer()
-                Button(l10n.s.uninstallerCancel) { dismiss() }
-                Button(text.saveButton) {
-                    var saved = snippet
-                    saved.trigger = sanitizedTrigger
-                    saved.name = snippet.name.trimmingCharacters(in: .whitespaces)
-                    saved.folder = TextSnippetSupport.sanitizedFolder(snippet.folder)
-                    save(saved)
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(triggerTooShort || duplicateTrigger || snippet.replacement.isEmpty)
-            }
-        }
-        .padding(18)
-        .frame(width: 440)
     }
 }

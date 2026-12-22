@@ -572,6 +572,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/FanControl/FanControlSupport.swift
         Sources/Lattice/Services/FanControl/FanControlResumeSupport.swift
         Sources/Lattice/Services/Snippets/TextSnippetSupport.swift
+        Sources/Lattice/Services/Snippets/SnippetPresentationRouting.swift
         Sources/Lattice/Services/RadialMenu/RadialMenuSupport.swift
         Sources/Lattice/Services/RadialMenu/RadialProfileTabs.swift
         Sources/Lattice/Services/RadialMenu/RadialMenuTriggerMigration.swift

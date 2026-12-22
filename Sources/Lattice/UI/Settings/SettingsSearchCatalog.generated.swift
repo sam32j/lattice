@@ -168,8 +168,9 @@ enum SettingsSearchCatalog {
             ]
         case .textSnippets:
             return [
+                SettingsSearchEntry(title: FeatureStrings.snippets(language).libraryTitle, destination: FeatureSettingsDestination(.textSnippets, sectionAnchor: .snippetsLibrary), feature: .textSnippets, shownWhen: DefaultsKey.textSnippetsEnabled, shownIf: nil, aliases: [FeatureStrings.snippets(language).openAt, "snippet library", "quick menu", "open at", "floating window"]),
+                SettingsSearchEntry(title: FeatureStrings.snippets(language).addButton, destination: FeatureSettingsDestination(.textSnippets, sectionAnchor: .snippetsList), feature: .textSnippets, shownWhen: DefaultsKey.textSnippetsEnabled, shownIf: nil, aliases: ["trigger", "expansion", "text expansion", "abbreviation"]),
                 SettingsSearchEntry(title: FeatureStrings.snippets(language).soundToggle, destination: FeatureSettingsDestination(.textSnippets, sectionAnchor: .snippetsGeneral), feature: .textSnippets, shownWhen: DefaultsKey.textSnippetsEnabled, shownIf: nil, aliases: [FeatureStrings.snippets(language).soundPickerLabel, "sound", "expansion sound"]),
-                SettingsSearchEntry(title: FeatureStrings.snippets(language).libraryTitle, destination: FeatureSettingsDestination(.textSnippets, sectionAnchor: .snippetsLibrary), feature: .textSnippets, shownWhen: nil, shownIf: nil, aliases: ["snippet library", "trigger", "expansion", "text expansion"]),
             ]
         case .urlCleaner:
             return [
@@ -206,6 +207,7 @@ enum SettingsSearchCatalog {
         case .notch: return ["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]
         case .screenshot: return ["ocr", "color picker", "screen text", "scroll capture"]
         case .shortcuts: return ["hotkey", "hotkeys", "keybinding", "keyboard shortcut", "global shortcut"]
+        case .textSnippets: return ["snippet library", "trigger", "expansion", "text expansion", "abbreviation"]
         case .urlCleaner: return [Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers", "utm", "parameters"]
         case .videoDownloader: return ["yt-dlp", "download video", "quality", "ffmpeg", "youtube", "video"]
         case .windowLayout: return ["Stage Manager", "window management", "snap"]

@@ -27,9 +27,10 @@ struct TextSnippet: Codable, Identifiable, Equatable {
     /// migrate or orphan.
     var folder = ""
     var showsInLibrary = true
+    var isFavorite = false
 
     enum CodingKeys: String, CodingKey {
-        case id, name, trigger, replacement, expansion, enabled, ignoresCase, folder, showsInLibrary
+        case id, name, trigger, replacement, expansion, enabled, ignoresCase, folder, showsInLibrary, isFavorite
     }
 }
 
@@ -48,6 +49,19 @@ extension TextSnippet {
         ignoresCase = try container.decodeIfPresent(Bool.self, forKey: .ignoresCase) ?? false
         folder = try container.decodeIfPresent(String.self, forKey: .folder) ?? ""
         showsInLibrary = try container.decodeIfPresent(Bool.self, forKey: .showsInLibrary) ?? true
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+    }
+}
+
+extension TextSnippet {
+    /// What every list calls it: its name, or its trigger while unnamed.
+    var title: String { name.isEmpty ? trigger : name }
+
+    /// What it would type now, on one line, for a row. The clipboard only
+    /// shows its place: what was copied may not be for display.
+    var preview: String {
+        TextSnippetSupport.expand(replacement, date: Date(), clipboard: "…")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 
@@ -594,9 +608,7 @@ enum TextSnippetSupport {
     /// order breaking ties. Storage keeps creation order.
     static func sortedForDisplay(_ snippets: [TextSnippet]) -> [TextSnippet] {
         snippets.enumerated().sorted { lhs, rhs in
-            let left = lhs.element.name.isEmpty ? lhs.element.trigger : lhs.element.name
-            let right = rhs.element.name.isEmpty ? rhs.element.trigger : rhs.element.name
-            switch left.localizedStandardCompare(right) {
+            switch lhs.element.title.localizedStandardCompare(rhs.element.title) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return lhs.offset < rhs.offset
@@ -604,15 +616,30 @@ enum TextSnippetSupport {
         }.map(\.element)
     }
 
-    /// The library's content for a search text: enabled snippets marked to
-    /// show, matched against name, trigger, text and folder (case and
-    /// diacritic insensitive), grouped by folder. Folders come first in
-    /// alphabetical order; snippets without one close the list, both sorted
-    /// for display inside. An empty search shows everything.
+    /// The library's content for a search text: when no search is active,
+    /// enabled favorite snippets (or all enabled snippets when none are
+    /// favorited yet); when searching, every enabled snippet matched against
+    /// name, trigger, text and tag (case and diacritic insensitive), grouped
+    /// by tag. Tags come first in alphabetical order; snippets without one
+    /// close the list, both sorted for display inside.
     static func librarySections(_ snippets: [TextSnippet], query: String) -> [LibrarySection] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let enabled = snippets.filter(\.enabled)
+        let eligible: [TextSnippet]
+        if trimmed.isEmpty {
+            let favorites = enabled.filter(\.isFavorite)
+            eligible = favorites.isEmpty ? enabled : favorites
+        } else {
+            eligible = enabled
+        }
+        return sections(eligible, query: trimmed)
+    }
+
+    /// Every snippet matching a search text, in the library's order: what the
+    /// settings list shows, switched-off ones included.
+    static func sections(_ snippets: [TextSnippet], query: String) -> [LibrarySection] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let visible = sortedForDisplay(snippets).filter { snippet in
-            guard snippet.enabled, snippet.showsInLibrary else { return false }
             guard !trimmed.isEmpty else { return true }
             return snippet.name.localizedStandardContains(trimmed)
                 || snippet.trigger.localizedStandardContains(trimmed)
