@@ -12,7 +12,8 @@ function refused(team: string, metadata: unknown) {
     writeFileSync(join(root, "Sources/Lattice/Core/DownstreamIdentity.swift"),
       `static let signingTeamID = "${team}"\n`);
     writeFileSync(join(root, "Downstream/release.json"), JSON.stringify(metadata));
-    return Bun.spawnSync(["bun", preflight], { cwd: root, stdout: "pipe", stderr: "pipe" });
+    const { GITHUB_STEP_SUMMARY: _summary, GITHUB_OUTPUT: _output, ...cleanEnv } = process.env;
+    return Bun.spawnSync(["bun", preflight], { cwd: root, env: cleanEnv, stdout: "pipe", stderr: "pipe" });
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 test("missing and upstream signing pins cannot reach a release", () => {

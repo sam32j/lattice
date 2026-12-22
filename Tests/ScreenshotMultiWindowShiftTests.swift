@@ -9,6 +9,12 @@ enum ScreenshotMultiWindowShiftTests {
         let watcher = ScreenshotMultiWindowShiftMonitor(shiftIsPressed: { shiftDown },
             canConfirm: { canConfirm }, released: { captures += 1 })
         func tick() { RunLoop.main.run(until: Date().addingTimeInterval(0.12)) }
+        func waitUntil(_ condition: () -> Bool, timeout: TimeInterval = 1.0) {
+            let deadline = Date().addingTimeInterval(timeout)
+            while !condition() && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+        }
         watcher.start()
         watcher.start()
         tick()
@@ -18,7 +24,7 @@ enum ScreenshotMultiWindowShiftTests {
         tick()
         suite.expect(captures == 0, "Shift release waits for an in-progress pointer gesture or refresh")
         canConfirm = true
-        tick()
+        waitUntil { captures >= 1 }
         tick()
         suite.expect(captures == 1, "Shift release confirms once even if the monitor was started twice")
         watcher.start()
@@ -26,7 +32,7 @@ enum ScreenshotMultiWindowShiftTests {
         tick()
         suite.expect(captures == 1, "clearing or cancelling selection stops release confirmation")
         watcher.start()
-        tick()
+        waitUntil { captures >= 2 }
         suite.expect(captures == 2, "a later selection can arm its own Shift-release confirmation")
         var temporary: ScreenshotMultiWindowShiftMonitor? = ScreenshotMultiWindowShiftMonitor(
             shiftIsPressed: { false }, released: { captures += 1 })
