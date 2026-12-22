@@ -42,6 +42,10 @@ struct NotchGestureSupport {
     /// does not abort an in-progress swipe.
     var isTracking: Bool { origin != nil && !coasting }
 
+    /// This swipe has closed the island it began on, and has not opened it
+    /// again since.
+    var hasClosedIsland: Bool { origin?.expanded == true && !currentExpanded }
+
     static func nativeInteraction(at view: NSView?) -> (control: Bool, scroll: Bool) {
         var control = false
         var scroll = false

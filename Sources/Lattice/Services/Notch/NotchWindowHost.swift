@@ -1482,6 +1482,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         return container.hoverRects.contains { $0.contains(point) }
     }
 
+    /// The island is on its way to a new size.
+    var isResizing: Bool { isAnimating }
+
     func whenSettled(_ action: @escaping () -> Void) {
         settledActions.append(action)
         if !isAnimating { runSettledActions() }

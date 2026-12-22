@@ -2253,6 +2253,12 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         return true
     }
 
+    /// Moves a button to stand after `index` of that side's others.
+    mutating func move(_ id: UUID, to side: NotchQuickAccessSide, at index: Int) {
+        let others = buttons.filter { $0.side == side && $0.id != id }
+        move(id, to: side, before: others.indices.contains(index) ? others[index].id : nil)
+    }
+
     mutating func move(_ id: UUID, to side: NotchQuickAccessSide, before target: UUID? = nil) {
         guard let index = buttons.firstIndex(where: { $0.id == id }),
               buttons[index].side == side || hasRoom(on: side) else { return }
@@ -2278,7 +2284,12 @@ enum NotchQuickAccessEditing {
 
     static func presentationConfiguration(editing: Bool) -> NotchQuickAccessConfiguration {
         guard editing else { return .current() }
-        var saved = NotchQuickAccessConfiguration.stored()
+        return addingPlaceholders(to: .stored())
+    }
+
+    /// The layout as the editor draws it, a free place on each side with room.
+    static func addingPlaceholders(to configuration: NotchQuickAccessConfiguration) -> NotchQuickAccessConfiguration {
+        var saved = configuration
         for (side, id) in placeholders where saved.hasRoom(on: side) {
             saved.buttons.append(NotchQuickButton(id: id, action: .module(.hub), side: side))
         }
@@ -2379,6 +2390,51 @@ enum NotchQuickAccessLayout {
             let span = CGFloat(count(button.side) - 1) * rowSpacing
             let top = button.side == .bottom ? body.midX - span / 2 : sideTop
             return NotchQuickAccessPlacement(button: button, index: index, edge: edge, top: top)
+        }
+    }
+
+    static let dropZonePadding: CGFloat = 7
+    /// How far outside a side's zone a carried button still lands on it.
+    static let dropReach: CGFloat = 44
+
+    /// The ground one side's buttons stand on, drawn while one is carried.
+    static func dropZone(centers: [CGPoint]) -> CGRect? {
+        guard let first = centers.first else { return nil }
+        let box = centers.dropFirst().reduce(CGRect(origin: first, size: .zero)) {
+            $0.union(CGRect(origin: $1, size: .zero))
+        }
+        return box.insetBy(dx: -(diameter / 2 + dropZonePadding), dy: -(diameter / 2 + dropZonePadding))
+    }
+
+    /// Whether `side` can take the button `id`: its own always can.
+    static func accepts(_ id: UUID, on side: NotchQuickAccessSide, in placements: [NotchQuickAccessPlacement]) -> Bool {
+        realButtons(besides: id, on: side, in: placements).count < NotchQuickAccessConfiguration.maximumPerSide
+    }
+
+    /// Where the button `id` lands if let go at `point`: the side, and how
+    /// many of that side's other buttons come before it.
+    static func dropDestination(for id: UUID, at point: CGPoint,
+                                in placements: [NotchQuickAccessPlacement]) -> (side: NotchQuickAccessSide, index: Int)? {
+        let near = NotchQuickAccessSide.allCases.compactMap { side -> (side: NotchQuickAccessSide, distance: CGFloat)? in
+            guard let zone = dropZone(centers: placements.filter { $0.side == side }.map { $0.center(progress: 1) })
+            else { return nil }
+            let distance = hypot(max(zone.minX - point.x, 0, point.x - zone.maxX),
+                                 max(zone.minY - point.y, 0, point.y - zone.maxY))
+            return distance <= dropReach ? (side, distance) : nil
+        }
+        guard let side = near.min(by: { $0.distance < $1.distance })?.side, accepts(id, on: side, in: placements)
+        else { return nil }
+        let index = realButtons(besides: id, on: side, in: placements).filter {
+            let center = $0.center(progress: 1)
+            return side == .bottom ? center.x < point.x : center.y < point.y
+        }.count
+        return (side, index)
+    }
+
+    private static func realButtons(besides id: UUID, on side: NotchQuickAccessSide,
+                                    in placements: [NotchQuickAccessPlacement]) -> [NotchQuickAccessPlacement] {
+        placements.filter {
+            $0.side == side && $0.id != id && NotchQuickAccessEditing.placeholderSide(for: $0.id) == nil
         }
     }
 
