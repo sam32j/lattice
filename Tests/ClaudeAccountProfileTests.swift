@@ -76,12 +76,63 @@ enum ClaudeAccountProfileTests {
         suite.expect(tiles.first?.accountID == "work" && tiles.last?.accountID == nil
                         && NotchAgentSupport.height(of: tiles) == NotchAgentSupport.accountCardHeight,
                      "a selected Claude account has room for its identity, refresh and failure state")
-        let dedupeHome = URL(fileURLWithPath: "/tmp/claude-dedupe-home", isDirectory: true)
-        let explicitDefault = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude").path)
-        let duplicateExplicit = ClaudeAccountProfile(directory: dedupeHome.appending(path: ".claude/").path)
-        let deduped = ClaudeAccountProfile.deduplicate([ClaudeAccountProfile(), explicitDefault, duplicateExplicit], home: dedupeHome)
-        suite.expect(deduped.count == 2 && deduped[0].isDefault && deduped[1] == explicitDefault,
-                     "deduplicating by account file keeps both default (~/.claude.json) and explicit (~/.claude/.claude.json) profiles while collapsing aliases")
+        do {
+            try deduplication(suite)
+        } catch {
+            suite.expect(false, "Claude account deduplication: \(error)")
+        }
+    }
+
+    private static func deduplication(_ suite: TestSuite) throws {
+        let manager = FileManager.default
+        let dedupeHome = manager.temporaryDirectory.appending(path: "lattice-claude-dedupe-\(UUID())")
+        defer { try? manager.removeItem(at: dedupeHome) }
+        let claudeDir = dedupeHome.appending(path: ".claude", directoryHint: .isDirectory)
+        try manager.createDirectory(at: claudeDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+
+        let defaultProfile = ClaudeAccountProfile()
+        let explicitDefault = ClaudeAccountProfile(directory: claudeDir.path)
+        let duplicateExplicit = ClaudeAccountProfile(directory: claudeDir.path + "/")
+
+        // Case 1: Neither file has an oauthAccount -> collapse to Default.
+        try Data(#"{"firstStartTime":"2026-01-01"}"#.utf8).write(to: defaultProfile.profileURL(home: dedupeHome))
+        try Data(#"{"firstStartTime":"2026-01-01"}"#.utf8).write(to: explicitDefault.profileURL(home: dedupeHome))
+        let unsigned = ClaudeAccountProfile.deduplicate([defaultProfile, explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(unsigned == [defaultProfile] && defaultProfile.resolved(home: dedupeHome) == defaultProfile,
+                     "unsigned default and explicit ~/.claude stubs collapse to a single Default profile")
+
+        // Case 2: Only ~/.claude/.claude.json is signed in (e.g. CLAUDE_CONFIG_DIR=~/.claude) -> keep only explicit and resolve default to it.
+        try saveAccount("explicit", to: explicitDefault.profileURL(home: dedupeHome))
+        let explicitOnly = ClaudeAccountProfile.deduplicate([defaultProfile, explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(explicitOnly == [explicitDefault] && defaultProfile.resolved(home: dedupeHome) == explicitDefault,
+                     "when only ~/.claude/.claude.json has a login, deduplicate drops the empty Default stub and default resolves to it")
+
+        // Case 3: Only ~/.claude.json is signed in (stub in ~/.claude/.claude.json) -> keep only Default.
+        try saveAccount("default", to: defaultProfile.profileURL(home: dedupeHome))
+        try Data(#"{"firstStartTime":"2026-01-01"}"#.utf8).write(to: explicitDefault.profileURL(home: dedupeHome))
+        let defaultOnly = ClaudeAccountProfile.deduplicate([defaultProfile, explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(defaultOnly == [defaultProfile] && explicitDefault.resolved(home: dedupeHome) == defaultProfile,
+                     "when only ~/.claude.json has a login, deduplicate drops the empty ~/.claude/.claude.json stub")
+
+        // Case 4: Both files have the same oauthAccount -> collapse to the fresher one.
+        try saveAccount("shared", to: defaultProfile.profileURL(home: dedupeHome))
+        try saveAccount("shared", to: explicitDefault.profileURL(home: dedupeHome))
+        let older = Date(timeIntervalSince1970: 1_700_000_000)
+        let newer = older.addingTimeInterval(600)
+        try manager.setAttributes([.modificationDate: older], ofItemAtPath: defaultProfile.profileURL(home: dedupeHome).path)
+        try manager.setAttributes([.modificationDate: newer], ofItemAtPath: explicitDefault.profileURL(home: dedupeHome).path)
+        let sameAccount = ClaudeAccountProfile.deduplicate([defaultProfile, explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(sameAccount == [explicitDefault] && defaultProfile.resolved(home: dedupeHome) == explicitDefault,
+                     "identical accounts in ~/.claude.json and ~/.claude/.claude.json collapse to the fresher active file")
+
+        // Case 5: Two genuinely distinct accounts -> keep both while still collapsing trailing-slash aliases.
+        try saveAccount("personal", to: defaultProfile.profileURL(home: dedupeHome))
+        try saveAccount("work", to: explicitDefault.profileURL(home: dedupeHome))
+        let distinct = ClaudeAccountProfile.deduplicate([defaultProfile, explicitDefault, duplicateExplicit], home: dedupeHome)
+        suite.expect(distinct == [defaultProfile, explicitDefault]
+                        && defaultProfile.resolved(home: dedupeHome) == defaultProfile
+                        && explicitDefault.resolved(home: dedupeHome) == explicitDefault,
+                     "distinct signed-in accounts in ~/.claude.json and ~/.claude/.claude.json stay separate while collapsing aliases")
     }
 
     private static func saveAccount(_ name: String, to url: URL) throws {

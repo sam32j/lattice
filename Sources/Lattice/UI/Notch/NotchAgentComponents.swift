@@ -209,6 +209,16 @@ struct NotchAgentBars: View {
     let byCost: Bool
     @Binding var hovered: Date?
 
+    /// Resolves a horizontal pointer position to the nearest bar, splitting
+    /// inter-bar gaps in half so moving across bars never drops to `nil`.
+    static func bucketIndex(atX x: CGFloat, count: Int, width: CGFloat, gap: CGFloat) -> Int? {
+        guard count > 0, width > 0 else { return nil }
+        let totalWidth = CGFloat(count) * width + CGFloat(count - 1) * gap
+        guard x >= 0, x <= totalWidth else { return nil }
+        let stride = width + gap
+        return min(count - 1, max(0, Int(floor((x + gap / 2) / stride))))
+    }
+
     var body: some View {
         let values = buckets.map { bucket in providers.map { bucket.byProvider[$0]?.weight(byCost: byCost) ?? 0 } }
         let peak = max(values.map { $0.reduce(0, +) }.max() ?? 0, .leastNonzeroMagnitude)
@@ -238,12 +248,20 @@ struct NotchAgentBars: View {
                         }
                     }
                     .frame(width: width, height: proxy.size.height)
-                    .contentShape(Rectangle())
-                    .onHover { inside in
-                        if inside { hovered = bucket.start } else if hovered == bucket.start { hovered = nil }
-                    }
                 }
             }
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let location):
+                    let next = Self.bucketIndex(atX: location.x, count: buckets.count, width: width, gap: gap)
+                        .map { buckets[$0].start }
+                    if hovered != next { hovered = next }
+                case .ended:
+                    if hovered != nil { hovered = nil }
+                }
+            }
+            .animation(nil, value: hovered)
         }
         .accessibilityHidden(true)
     }
@@ -266,40 +284,49 @@ struct NotchAgentHeatmap: View {
         return max(0, weeks * cell + max(0, weeks - 1) * spacing)
     }
 
+    /// Resolves a pointer location inside the heatmap grid to the nearest day,
+    /// splitting cell gaps evenly so crossing gaps never drops `hovered`.
+    static func day(at location: CGPoint, columns: [[AgentBucket?]], cell: CGFloat, spacing: CGFloat) -> Date? {
+        guard !columns.isEmpty, cell > 0 else { return nil }
+        let gridWidth = CGFloat(columns.count) * cell + CGFloat(columns.count - 1) * spacing
+        let gridHeight = 7 * cell + 6 * spacing
+        guard location.x >= 0, location.x <= gridWidth, location.y >= 0, location.y <= gridHeight else { return nil }
+        let stride = cell + spacing
+        let col = min(columns.count - 1, max(0, Int(floor((location.x + spacing / 2) / stride))))
+        let row = min(6, max(0, Int(floor((location.y + spacing / 2) / stride))))
+        return columns[col][row]?.start
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let columns = Self.columns(days, calendar: calendar)
             let spacing = Self.spacing
-            let cell = min((proxy.size.height - spacing * 6) / 7,
-                           (proxy.size.width - spacing * CGFloat(max(0, columns.count - 1))) / CGFloat(max(1, columns.count)))
+            let cell = max(1, min((proxy.size.height - spacing * 6) / 7,
+                                  (proxy.size.width - spacing * CGFloat(max(0, columns.count - 1))) / CGFloat(max(1, columns.count))))
             let levels = thresholds
+            let cornerRadius = min(2.5, cell / 3)
             HStack(alignment: .top, spacing: spacing) {
                 ForEach(Array(columns.enumerated()), id: \.offset) { _, week in
                     VStack(spacing: spacing) {
                         ForEach(0..<7, id: \.self) { row in
                             if let day = week[row] {
                                 let value = day.total.weight(byCost: byCost)
-                                RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
+                                let isHovered = hovered == day.start
+                                let isMarked = !isHovered && marked == day.start
+                                let isToday = !isHovered && !isMarked && calendar.isDateInToday(day.start)
+                                let borderColor: Color = isHovered ? Color.primary.opacity(0.9)
+                                    : isMarked ? Color.orange
+                                    : isToday ? Color.primary.opacity(0.45) : .clear
+                                let borderWidth: CGFloat = isMarked ? 1.2 : 1
+                                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                                     .fill(Color.primary.opacity(opacity(value,
                                                                  observedOnly: day.total.includesUnmeteredCursorActivity,
                                                                  levels: levels)))
                                     .overlay {
-                                        if hovered == day.start {
-                                            RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                                .strokeBorder(Color.primary.opacity(0.9), lineWidth: 1)
-                                        } else if marked == day.start {
-                                            RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                                .strokeBorder(Color.orange, lineWidth: 1.2)
-                                        } else if calendar.isDateInToday(day.start) {
-                                            RoundedRectangle(cornerRadius: min(2.5, cell / 3), style: .continuous)
-                                                .strokeBorder(Color.primary.opacity(0.45), lineWidth: 1)
-                                        }
+                                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                            .strokeBorder(borderColor, lineWidth: borderWidth)
                                     }
                                     .frame(width: cell, height: cell)
-                                    .contentShape(Rectangle())
-                                    .onHover { inside in
-                                        if inside { hovered = day.start } else if hovered == day.start { hovered = nil }
-                                    }
                             } else {
                                 Color.clear.frame(width: cell, height: cell)
                             }
@@ -307,6 +334,17 @@ struct NotchAgentHeatmap: View {
                     }
                 }
             }
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let location):
+                    let next = Self.day(at: location, columns: columns, cell: cell, spacing: spacing)
+                    if hovered != next { hovered = next }
+                case .ended:
+                    if hovered != nil { hovered = nil }
+                }
+            }
+            .animation(nil, value: hovered)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .accessibilityHidden(true)

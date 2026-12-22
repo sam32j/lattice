@@ -197,9 +197,13 @@ struct NotchAgentsView: View {
     }
 
     private var claudeAccountName: String {
-        let name = usage.claudeProfile.name(defaultName: FeatureStrings.claudeAccount(l10n.language).defaultAccount)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let isHomeDefault = usage.claudeProfile.isDefault || usage.claudeProfile.isHomeDefaultDirectory(home: home)
+        let name = isHomeDefault
+            ? FeatureStrings.claudeAccount(l10n.language).defaultAccount
+            : usage.claudeProfile.name(defaultName: FeatureStrings.claudeAccount(l10n.language).defaultAccount)
         guard let email = usage.claudeAccountIdentity?.email else { return name }
-        return usage.claudeProfile.isDefault ? email : name + " · " + email
+        return isHomeDefault ? email : name + " · " + email
     }
 }
 
@@ -817,6 +821,7 @@ private struct NotchAgentTrendCard: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .animation(nil, value: hovered)
                         .accessibilityLabel(text.costDescription(caption.reading, partial: caption.partial))
                 }
                 NotchAgentBars(buckets: buckets, providers: providers, byCost: byCost, hovered: $hovered)
@@ -981,6 +986,7 @@ private struct NotchAgentActivityCard: View {
                             .accessibilityHint(busiest == nil ? "" : text.busiestDay)
                             .accessibilityHidden(busiest == nil)
                         figures(total: total, byCost: byCost)
+                            .animation(nil, value: hovered)
                             .frame(maxWidth: .infinity, maxHeight: proxy.size.height, alignment: .topLeading)
                     }
                 }
