@@ -29,6 +29,8 @@ struct LatticeHubView: View {
     }
     @StateObject private var dragOwner = DragSessionOwner()
     var dragSession: HubDragSession { dragOwner.session }
+    /// The page of tools in view, followed only by the strip's edges.
+    @State var stripPage = HubVisiblePage()
     @AppStorage(DefaultsKey.notchSize) private var islandSize = NotchSize.spacious.rawValue
 
     // Keep the common header outside the page switch. The active page stays
@@ -128,12 +130,12 @@ struct LatticeHubView: View {
         .modifier(HubTopPinnedViewport(enabled: notchSize == nil))
         .frame(maxHeight: .infinity, alignment: .top)
         .background { if notchSize == nil { HubDynamicGlassBackdrop(cornerRadius: HubDynamicGlassBackdrop.panelCornerRadius) } }
-        // In the island the page clips only its height: a pressed tile's
-        // glass swells past the page's sides into the island's margin,
-        // which the island's own outline still bounds.
+        // In the island the page clip extends into the island's margins so
+        // pressed tiles and Liquid Glass cards' shadows fade smoothly into the
+        // island's own rounded outline rather than cutting off at 90 degrees.
         .clipShape(HubPageClip(cornerRadius: notchSize == nil ? HubDynamicGlassBackdrop.panelCornerRadius : 0,
-                               horizontalBleed: notchSize == nil ? 0 : 24,
-                               bottomBleed: notchSize != nil && launcher.activeUtility == .wallpaper ? NotchLayout.bottomInset : 0))
+                               horizontalBleed: notchSize == nil ? 0 : max(24, NotchLayout.horizontalInset),
+                               bottomBleed: notchSize != nil ? NotchLayout.bottomInset : 0))
         // Dark like the island, so content reads over the dark upper glass.
         .environment(\.colorScheme, .dark)
         .transaction { if reduceMotion { $0.animation = nil } }
@@ -312,7 +314,23 @@ struct LatticeHubView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 islandRootPage
+                    .mask(alignment: .bottom) { islandEdgeFade }
             }
+        }
+    }
+
+    /// Fades the tools' neighboring pages at the island's edges. It covers the
+    /// whole page: set on the scrolling tools alone, it halved the rate at which
+    /// a swipe reached the screen.
+    private var islandEdgeFade: some View {
+        let width = notchSize?.width ?? 0
+        let layout = HubToolLayout.island(count: launcher.visibleCount, width: width,
+                                          columns: NotchService.shared.expandedGeometry.hubColumns)
+        return VStack(spacing: 0) {
+            // Clear of the glass's own shadows above and beside the page.
+            Color.black.padding(EdgeInsets(top: -24, leading: -24, bottom: Self.tileBleed, trailing: -24))
+            HubStripEdgeFade(visible: stripPage, layout: layout, viewportWidth: width)
+                .frame(height: layout.size.height)
         }
     }
 

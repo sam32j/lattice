@@ -11,6 +11,8 @@ enum HubStripLayout {
     static let itemHeight: CGFloat = NotchLayout.toolHeight  // 72
     static let spacing: CGFloat = NotchLayout.toolSpacing  // 6
     static let rowSpacing: CGFloat = NotchLayout.toolSpacing  // 6
+    /// The island's own margin beside the page, out to its straight edge.
+    static var edgeMargin: CGFloat { NotchLayout.horizontalInset - NotchLayout.shoulder }
     static let itemsPerRowPerPage: Int = NotchSupport.toolColumns  // 5
     static var columnStride: CGFloat { itemWidth + spacing }  // 82
     static var rowStride: CGFloat { itemHeight + rowSpacing }  // 78
@@ -115,6 +117,14 @@ enum HubStripLayout {
         return CGSize(width: width, height: height)
     }
 
+    /// Full size in a row, nothing for the middle two thirds of the way to another.
+    static func wrapScale(y: CGFloat, rowStride: CGFloat) -> CGFloat {
+        guard rowStride > 0 else { return 1 }
+        let rows = y / rowStride
+        let away = abs(rows - rows.rounded())
+        return max(0, 1 - away * 6)
+    }
+
     static func previewIndex(
         for originalIndex: Int, draggingFrom sourceIndex: Int?, targetIndex: Int?
     ) -> Int {
@@ -183,6 +193,13 @@ struct HubToolLayout: Equatable {
             max(0, CGFloat(page) * pageStride - inset))
     }
 
+    /// The room a page leaves before its first tile and after its last.
+    func previewRoom(for page: Int, viewportWidth: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
+        let page = min(max(0, page), pages - 1)
+        let leading = max(0, CGFloat(page) * pageStride - pageOffset(for: page, viewportWidth: viewportWidth))
+        return (leading, max(0, viewportWidth - leading - pageContentWidth))
+    }
+
     static func island(count: Int, width: CGFloat = 424, columns: Int = 5) -> Self {
         let count = max(0, count)
         let columns = max(1, columns)
@@ -203,10 +220,10 @@ struct HubToolLayout: Equatable {
         let pages = max(1, (count + capacity - 1) / capacity)
         let pageContentWidth = CGFloat(columns) * tileWidth + CGFloat(columns - 1) * gap
 
-        // At 424pt wide, the middle-page left/right neighboring tiles each
-        // reveal 7pt; 3pt is the inter-page gap. Edge pages use the space on
-        // their missing-neighbor side rather than showing blank padding.
-        let pageStride = pageContentWidth + (paged ? gap / 2 : gap)
+        // Tiles stand the same gap apart across a page break as within a
+        // page. Edge pages give all the preview room to their one neighbor;
+        // a middle page shares it between the two.
+        let pageStride = pageContentWidth + gap
         let height =
             rows == 0
             ? 0

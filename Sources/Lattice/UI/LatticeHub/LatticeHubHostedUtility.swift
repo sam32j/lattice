@@ -51,9 +51,14 @@ struct LatticeHubHostedUtility: View {
     var body: some View {
         utilityContent
             .environment(\.hubFloatingPresentation, notchSize == nil)
+            // In the Dynamic Island, extend the page clip to the island's own
+            // insets so Liquid Glass cards' ambient shadows are not chopped
+            // into sharp 90-degree corners at the content edge.
             .clipShape(HubPageClip(cornerRadius: 0,
-                                   horizontalBleed: item == .wallpaper && notchSize != nil ? WallpaperIslandLayout.edgeFade : 0,
-                                   bottomBleed: item == .wallpaper && notchSize != nil ? NotchLayout.bottomInset : 0))
+                                   horizontalBleed: notchSize != nil
+                                       ? max(NotchLayout.horizontalInset, item == .wallpaper ? WallpaperIslandLayout.edgeFade : 0)
+                                       : 0,
+                                   bottomBleed: notchSize != nil ? NotchLayout.bottomInset : 0))
     }
 
     @ViewBuilder
