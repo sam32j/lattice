@@ -117,9 +117,10 @@ enum NotchAgentTests {
                         && AgentPricing.cost(AgentBillable(tokens: AgentTokens(input: 10)), model: "gpt-reserve").cost == nil,
                      "an unlisted model or sibling has no price rather than a borrowed one")
         // Sonnet 5.5 now has published prices: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
-        suite.expect(AgentPricing.price(for: "claude-opus-5-6") == nil && AgentPricing.price(for: "claude-sonnet-5-6") == nil
-                        && AgentPricing.price(for: "claude-opus-6") == nil && AgentPricing.price(for: "gpt-7") == nil
-                        && AgentPricing.price(for: "gpt-6-sol-2") == nil,
+        // Versions far past any release: the price sync adds real ones as they ship.
+        suite.expect(AgentPricing.price(for: "claude-opus-5-99") == nil && AgentPricing.price(for: "claude-sonnet-5-99") == nil
+                        && AgentPricing.price(for: "claude-opus-99") == nil && AgentPricing.price(for: "gpt-99") == nil
+                        && AgentPricing.price(for: "gpt-6-sol-99") == nil,
                      "a version the list does not name yet has no price rather than its predecessor's")
         suite.expect(AgentPricing.price(for: "claude-opus-5-20260101")?.input == 5
                         && AgentPricing.price(for: "claude-3-5-sonnet-latest")?.input == 3
