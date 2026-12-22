@@ -18,7 +18,7 @@ struct HubDragModifier: ViewModifier {
             .scaleEffect(pressed && !reduceMotion ? 0.92 : 1)
             .overlay {
                 HubDragView(destination: .item(item), session: session, isEnabled: isEnabled,
-                            onClick: onClick) { pressedItem, animated in
+                            onClick: onClick, onPressChange: { pressedItem, animated in
                     let next = pressedItem == item
                     guard isPressed != next else { return }
                     if animated && !reduceMotion {
@@ -30,7 +30,7 @@ struct HubDragModifier: ViewModifier {
                         t.disablesAnimations = true
                         withTransaction(t) { isPressed = next }
                     }
-                }
+                })
             }
             .opacity(isDragged ? 0.4 : 1)
             .onReceive(session.$active.map { $0 == item }.removeDuplicates()) { active in
