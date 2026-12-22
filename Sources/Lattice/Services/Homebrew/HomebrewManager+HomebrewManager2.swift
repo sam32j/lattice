@@ -55,6 +55,10 @@ extension HomebrewManager {
         errorMessage = nil
         cleanupEstimateRead = nil
         isCheckingCleanup = false
+        if action != .updateHomebrew {
+            cleanupEstimate = nil
+            cleanupEstimateCheckedAt = nil
+        }
         if action == .cleanup { lastCleanupSummary = nil }
         clearUntrustedTap()
         cancelRequested = false
@@ -62,22 +66,39 @@ extension HomebrewManager {
         completedOperationCleanup = nil
         isOperationDetailsExpanded = false
         log = ""
+        var preCleanupUnreferenced = HomebrewCleanupInspector.Snapshot.empty
+        var removedUnreferenced: (bytes: UInt64, count: Int) = (0, 0)
         runStreaming(command,
+                     beforeStart: action == .cleanup ? {
+                         let cacheURL = HomebrewCleanupInspector.cacheURL(environment: HomebrewEnvironment.forBrew)
+                         preCleanupUnreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL)
+                     } : nil,
                      onOutput: { [weak self] chunk in
                          self?.appendLog(chunk)
                          self?.updateOperationStatus(from: chunk, action: action)
-                     }) { [weak self] status, output in
+                     },
+                     afterFinish: action == .cleanup ? { status in
+                         if status == 0 {
+                             removedUnreferenced = HomebrewCleanupInspector.removed(from: preCleanupUnreferenced)
+                         }
+                     } : nil) { [weak self] status, output in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.activeProcess = nil
                 self.operation = nil
                 if status == 0 {
                     if action == .cleanup {
-                        self.lastCleanupSummary = HomebrewCleanupParser.parse(output)
+                        let parsed = HomebrewCleanupParser.parse(output)
+                        self.lastCleanupSummary = HomebrewCleanupParser.combining(
+                            parsed,
+                            additionalBytes: removedUnreferenced.bytes,
+                            additionalCount: removedUnreferenced.count
+                        )
                         self.cleanupEstimate = HomebrewCleanupSummary(freedSizeText: nil, removedCount: 0)
                         self.cleanupEstimateCheckedAt = Date()
                     } else if action != .updateHomebrew {
                         self.lastCleanupSummary = nil
+                        self.cleanupEstimate = nil
                         self.cleanupEstimateCheckedAt = nil
                     }
                     self.markOperationComplete(result: .succeeded,
@@ -100,6 +121,11 @@ extension HomebrewManager {
                                                phase: self.operationStatus?.phase ?? .finalizing,
                                                activity: nil)
                     self.refreshInstalled(clearingError: false, owner: owner)
+                    if action != .updateHomebrew {
+                        self.cleanupEstimate = nil
+                        self.cleanupEstimateCheckedAt = nil
+                        self.refreshCleanupEstimate(force: true)
+                    }
                 } else if HomebrewCommandBuilder.needsTerminalFallback(output: output) {
                     self.terminalFallbackCommand = HomebrewCommandBuilder.shellCommand(command)
                     self.markOperationComplete(result: .needsTerminal,
@@ -108,6 +134,11 @@ extension HomebrewManager {
                     // Same partly-done case: `upgrade` moves the formulae, then a
                     // cask asks for a password and brew stops there.
                     self.refreshInstalled(clearingError: false, owner: owner)
+                    if action != .updateHomebrew {
+                        self.cleanupEstimate = nil
+                        self.cleanupEstimateCheckedAt = nil
+                        self.refreshCleanupEstimate(force: true)
+                    }
                 } else if let tap = HomebrewCommandBuilder.untrustedTapName(fromOutput: output) {
                     self.presentUntrustedTap(tap) { [weak self] in self?.perform(action, package: package, owner: owner) }
                     self.markOperationComplete(result: .failed,
@@ -127,6 +158,11 @@ extension HomebrewManager {
                     // non-zero. Re-read regardless, or the panel keeps showing the
                     // versions from before a run that moved most of them.
                     self.refreshInstalled(clearingError: false, owner: owner)
+                    if action != .updateHomebrew {
+                        self.cleanupEstimate = nil
+                        self.cleanupEstimateCheckedAt = nil
+                        self.refreshCleanupEstimate(force: true)
+                    }
                 }
                 self.cancelRequested = false
             }

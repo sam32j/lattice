@@ -821,14 +821,16 @@ enum HomebrewCleanupParser {
         let clean = HomebrewProgressParser.stripANSI(output)
             .replacingOccurrences(of: "\r", with: "\n")
         var freedSizeText: String?
-        if let regex = freedRegex,
-           let match = regex.firstMatch(in: clean, range: NSRange(clean.startIndex..<clean.endIndex, in: clean)),
-           let amountRange = Range(match.range(at: 1), in: clean),
-           let unitRange = Range(match.range(at: 2), in: clean) {
-            let amount = String(clean[amountRange])
-            let rawUnit = String(clean[unitRange])
-            let unit = rawUnit.lowercased() == "bytes" ? "B" : rawUnit.uppercased()
-            freedSizeText = "\(amount) \(unit)"
+        if let regex = freedRegex {
+            let matches = regex.matches(in: clean, range: NSRange(clean.startIndex..<clean.endIndex, in: clean))
+            if let match = matches.last,
+               let amountRange = Range(match.range(at: 1), in: clean),
+               let unitRange = Range(match.range(at: 2), in: clean) {
+                let amount = String(clean[amountRange])
+                let rawUnit = String(clean[unitRange])
+                let unit = rawUnit.lowercased() == "bytes" ? "B" : rawUnit.uppercased()
+                freedSizeText = "\(amount) \(unit)"
+            }
         }
 
         var removedCount = 0
@@ -853,11 +855,290 @@ enum HomebrewCleanupParser {
         return HomebrewCleanupSummary(freedSizeText: freedSizeText, removedCount: removedCount)
     }
 
+    /// Parses a Homebrew decimal-SI size string (e.g. `"84.2 MB"`, `"7 KB"`) into bytes.
+    static func parseBytes(_ text: String) -> UInt64? {
+        let parts = text.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: \.isWhitespace)
+        guard parts.count == 2, let value = Double(parts[0]), value.isFinite, value >= 0 else { return nil }
+        let multiplier: Double
+        switch parts[1].uppercased() {
+        case "B", "BYTES": multiplier = 1
+        case "KB": multiplier = 1_000
+        case "MB": multiplier = 1_000_000
+        case "GB": multiplier = 1_000_000_000
+        case "TB": multiplier = 1_000_000_000_000
+        default: return nil
+        }
+        return UInt64((value * multiplier).rounded())
+    }
+
+    /// Formats a byte count using Homebrew's decimal-SI units (`B`, `KB`, `MB`, `GB`, `TB`).
+    static func formatBytes(_ bytes: UInt64) -> String {
+        if bytes < 1_000 { return "\(bytes) B" }
+        let units: [(Double, String)] = [
+            (1_000_000_000_000, "TB"),
+            (1_000_000_000, "GB"),
+            (1_000_000, "MB"),
+            (1_000, "KB"),
+        ]
+        for (divisor, unit) in units where Double(bytes) >= divisor {
+            let scaled = Double(bytes) / divisor
+            let rounded = (scaled * 10).rounded() / 10
+            if rounded.truncatingRemainder(dividingBy: 1) == 0 {
+                return "\(Int(rounded)) \(unit)"
+            }
+            return String(format: "%.1f %@", locale: Locale(identifier: "en_US_POSIX"), rounded, unit)
+        }
+        return "\(bytes) B"
+    }
+
+    /// Combines a parsed `brew cleanup` summary with additional reclaimed bytes
+    /// and item counts that Homebrew omits from `--dry-run` / `disk_cleanup_size`
+    /// (such as unreferenced files in `cache/downloads` and autoremoved formulae).
+    static func combining(_ summary: HomebrewCleanupSummary,
+                          additionalBytes: UInt64,
+                          additionalCount: Int) -> HomebrewCleanupSummary {
+        guard additionalBytes > 0 || additionalCount > 0 else { return summary }
+        let baseBytes = summary.freedSizeText.flatMap(parseBytes) ?? 0
+        let totalBytes = baseBytes &+ additionalBytes
+        let sizeText = totalBytes > 0 ? formatBytes(totalBytes) : summary.freedSizeText
+        return HomebrewCleanupSummary(freedSizeText: sizeText,
+                                      removedCount: summary.removedCount + additionalCount)
+    }
+
+    /// Extracts formula names listed under `==> Would autoremove N unneeded formulae:`
+    /// (or `==> Autoremoving ...:`), whose Cellar kegs are not included in Homebrew's
+    /// `disk_cleanup_size` total.
+    static func autoremoveFormulaNames(from output: String) -> [String] {
+        let clean = HomebrewProgressParser.stripANSI(output)
+            .replacingOccurrences(of: "\r", with: "\n")
+        var collecting = false
+        var names: [String] = []
+        for raw in clean.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix("==>") {
+                let heading = trimmed.dropFirst(3).trimmingCharacters(in: .whitespacesAndNewlines)
+                collecting = heading.hasPrefix("Would autoremove ") || heading.hasPrefix("Autoremoving ")
+                continue
+            }
+            guard collecting else { continue }
+            if trimmed.isEmpty
+                || trimmed.hasPrefix("Removing:")
+                || trimmed.hasPrefix("Would remove")
+                || trimmed.hasPrefix("Pruning ")
+                || trimmed.hasPrefix("Would prune ")
+                || trimmed.hasPrefix("Pruned ")
+                || trimmed.hasPrefix("Warning:")
+                || trimmed.hasPrefix("Software built")
+                || trimmed.hasPrefix("To restore")
+                || trimmed.hasPrefix("Hide these") {
+                collecting = false
+                continue
+            }
+            if HomebrewCommandBuilder.isValidToken(trimmed) {
+                names.append(trimmed)
+            } else {
+                collecting = false
+            }
+        }
+        return names
+    }
+
+    /// Extracts filesystem paths explicitly listed on `Removing:` / `Would remove:` lines.
+    static func listedRemovedPaths(from output: String) -> Set<String> {
+        let clean = HomebrewProgressParser.stripANSI(output)
+            .replacingOccurrences(of: "\r", with: "\n")
+        let prefixes = [
+            "Removing: ",
+            "Would remove: ",
+            "Would remove (broken link): ",
+            "Would remove (empty directory): ",
+        ]
+        var paths = Set<String>()
+        for raw in clean.split(whereSeparator: \.isNewline) {
+            var line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            while line.hasPrefix("==>") {
+                line = String(line.dropFirst(3)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            for prefix in prefixes where line.hasPrefix(prefix) {
+                var body = String(line.dropFirst(prefix.count))
+                if let range = body.range(of: "... (", options: .backwards) {
+                    body = String(body[..<range.lowerBound])
+                } else if let range = body.range(of: " (", options: .backwards), body.hasSuffix(")") {
+                    body = String(body[..<range.lowerBound])
+                } else if body.hasSuffix("...") {
+                    body = String(body.dropLast(3))
+                }
+                let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    paths.insert(URL(fileURLWithPath: trimmed).standardizedFileURL.path)
+                }
+                break
+            }
+        }
+        return paths
+    }
+
     private static func firstInt(in line: String) -> Int? {
         for token in line.split(separator: " ") {
             if let value = Int(token) { return value }
         }
         return nil
+    }
+}
+
+/// Measures reclaimable Homebrew items that `brew cleanup --dry-run` omits from
+/// its printed size total:
+/// - Unreferenced entries in `<HOMEBREW_CACHE>/downloads` (skipped in dry-run
+///   and deleted without updating `disk_cleanup_size` during real cleanup).
+/// - Cellar kegs for formulae listed under `Would autoremove`.
+enum HomebrewCleanupInspector {
+    struct Entry: Equatable {
+        let url: URL
+        let bytes: UInt64
+    }
+
+    struct Snapshot: Equatable {
+        let entries: [Entry]
+        static let empty = Snapshot(entries: [])
+        var totalBytes: UInt64 { entries.reduce(0) { $0 &+ $1.bytes } }
+        var count: Int { entries.count }
+    }
+
+    static func cacheURL(environment: [String: String],
+                         home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        if let raw = environment["HOMEBREW_CACHE"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !raw.isEmpty {
+            return URL(fileURLWithPath: raw, isDirectory: true)
+        }
+        return home.appending(path: "Library/Caches/Homebrew", directoryHint: .isDirectory)
+    }
+
+    /// Mirrors Homebrew's `Cleanup#cleanup_unreferenced_downloads`: finds every
+    /// entry in `<cache>/downloads` that is not targeted by a symlink in the
+    /// standard Homebrew cache directories.
+    static func unreferencedDownloads(in cacheURL: URL) -> Snapshot {
+        let fm = FileManager.default
+        let downloadsDir = cacheURL.appending(path: "downloads", directoryHint: .isDirectory)
+        guard let downloadChildren = try? fm.contentsOfDirectory(at: downloadsDir,
+                                                                 includingPropertiesForKeys: nil,
+                                                                 options: []),
+              !downloadChildren.isEmpty else {
+            return .empty
+        }
+
+        var referenced = Set<String>()
+        let shallowDirs = [
+            cacheURL,
+            cacheURL.appending(path: "Cask", directoryHint: .isDirectory),
+            cacheURL.appending(path: "api/internal", directoryHint: .isDirectory),
+            cacheURL.appending(path: "api/cask", directoryHint: .isDirectory),
+            cacheURL.appending(path: "api/formula", directoryHint: .isDirectory),
+            cacheURL.appending(path: "gh-actions-artifact", directoryHint: .isDirectory),
+        ]
+        for dir in shallowDirs {
+            guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isSymbolicLinkKey], options: []) else {
+                continue
+            }
+            for item in items {
+                recordSymlinkTarget(of: item, into: &referenced, fm: fm)
+            }
+        }
+        let apiSource = cacheURL.appending(path: "api-source", directoryHint: .isDirectory)
+        if let enumerator = fm.enumerator(at: apiSource, includingPropertiesForKeys: [.isSymbolicLinkKey], options: []) {
+            for case let item as URL in enumerator {
+                recordSymlinkTarget(of: item, into: &referenced, fm: fm)
+            }
+        }
+
+        var unreferenced: [Entry] = []
+        for child in downloadChildren {
+            let stdPath = child.standardizedFileURL.path
+            let resolvedPath = child.resolvingSymlinksInPath().standardizedFileURL.path
+            if referenced.contains(stdPath) || referenced.contains(resolvedPath) {
+                continue
+            }
+            unreferenced.append(Entry(url: child, bytes: diskUsage(of: child, fm: fm)))
+        }
+        return Snapshot(entries: unreferenced)
+    }
+
+    /// Measures which entries from a pre-cleanup snapshot were deleted by `brew cleanup`.
+    static func removed(from snapshot: Snapshot) -> (bytes: UInt64, count: Int) {
+        let fm = FileManager.default
+        var bytes: UInt64 = 0
+        var count = 0
+        for entry in snapshot.entries where !fm.fileExists(atPath: entry.url.path) {
+            bytes &+= entry.bytes
+            count += 1
+        }
+        return (bytes, count)
+    }
+
+    /// Sums Cellar rack disk usage for formulae listed under `Would autoremove`
+    /// that were not already listed on a `Would remove:` line.
+    static func autoremoveKegBytes(formulaNames: [String],
+                                   brewPath: String,
+                                   alreadyListedPaths: Set<String>) -> UInt64 {
+        guard !formulaNames.isEmpty else { return 0 }
+        let fm = FileManager.default
+        let prefix = URL(fileURLWithPath: brewPath).deletingLastPathComponent().deletingLastPathComponent()
+        let cellar = prefix.appending(path: "Cellar", directoryHint: .isDirectory)
+        var total: UInt64 = 0
+        var seen = Set<String>()
+        for raw in formulaNames {
+            let name = URL(fileURLWithPath: raw).lastPathComponent
+            guard !name.isEmpty, name != ".", name != "..", seen.insert(name).inserted else { continue }
+            let rack = cellar.appending(path: name, directoryHint: .isDirectory)
+            let rackPath = rack.standardizedFileURL.path
+            guard fm.fileExists(atPath: rackPath) else { continue }
+            let alreadyCounted = alreadyListedPaths.contains { listed in
+                listed == rackPath || listed.hasPrefix(rackPath + "/")
+            }
+            if !alreadyCounted {
+                total &+= diskUsage(of: rack, fm: fm)
+            }
+        }
+        return total
+    }
+
+    private static func recordSymlinkTarget(of url: URL, into set: inout Set<String>, fm: FileManager) {
+        guard let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
+              values.isSymbolicLink == true,
+              let dest = try? fm.destinationOfSymbolicLink(atPath: url.path) else {
+            return
+        }
+        let target = dest.hasPrefix("/")
+            ? URL(fileURLWithPath: dest)
+            : url.deletingLastPathComponent().appending(path: dest)
+        set.insert(target.standardizedFileURL.path)
+        set.insert(target.resolvingSymlinksInPath().standardizedFileURL.path)
+    }
+
+    static func diskUsage(of url: URL, fm: FileManager = .default) -> UInt64 {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .fileResourceIdentifierKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
+        if values.isSymbolicLink == true {
+            return UInt64(max(0, values.fileSize ?? 0))
+        }
+        if values.isRegularFile == true {
+            return UInt64(max(0, values.fileSize ?? 0))
+        }
+        guard values.isDirectory == true,
+              let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: []) else {
+            return 0
+        }
+        var total: UInt64 = 0
+        var seenIDs = Set<AnyHashable>()
+        for case let item as URL in enumerator {
+            guard let itemValues = try? item.resourceValues(forKeys: keys) else { continue }
+            if itemValues.isDirectory == true || itemValues.isSymbolicLink == true { continue }
+            guard itemValues.isRegularFile == true else { continue }
+            if let fileID = itemValues.fileResourceIdentifier as? AnyHashable {
+                guard seenIDs.insert(fileID).inserted else { continue }
+            }
+            total &+= UInt64(max(0, itemValues.fileSize ?? 0))
+        }
+        return total
     }
 }
 

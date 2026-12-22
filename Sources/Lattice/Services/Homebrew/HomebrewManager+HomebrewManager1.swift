@@ -245,16 +245,37 @@ extension HomebrewManager {
         isCheckingCleanup = true
         let command = HomebrewCommandBuilder.cleanupDryRun(brewPath: brewPath)
         cleanupEstimateQueue.async { [weak self] in
+            let environment = HomebrewEnvironment.forBrew
             let result = FeatureReadProcess.run(command.executable, command.arguments,
                                                 timeout: Self.brewReadTimeout,
-                                                environment: HomebrewEnvironment.forBrew,
+                                                environment: environment,
                                                 cancellation: cancellation)
+            let summary: HomebrewCleanupSummary?
+            if !cancellation.isCancelled && result.status == 0 {
+                let parsed = HomebrewCleanupParser.parse(result.output)
+                let cacheURL = HomebrewCleanupInspector.cacheURL(environment: environment)
+                let unreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL)
+                let autoremoveNames = HomebrewCleanupParser.autoremoveFormulaNames(from: result.output)
+                let listedPaths = HomebrewCleanupParser.listedRemovedPaths(from: result.output)
+                let autoremoveBytes = HomebrewCleanupInspector.autoremoveKegBytes(
+                    formulaNames: autoremoveNames,
+                    brewPath: brewPath,
+                    alreadyListedPaths: listedPaths
+                )
+                summary = HomebrewCleanupParser.combining(
+                    parsed,
+                    additionalBytes: unreferenced.totalBytes &+ autoremoveBytes,
+                    additionalCount: unreferenced.count
+                )
+            } else {
+                summary = nil
+            }
             DispatchQueue.main.async {
                 guard let self, self.cleanupEstimateRead == request else { return }
                 self.cleanupEstimateRead = nil
                 self.isCheckingCleanup = false
-                guard !cancellation.isCancelled, self.operation == nil, result.status == 0 else { return }
-                self.cleanupEstimate = HomebrewCleanupParser.parse(result.output)
+                guard !cancellation.isCancelled, self.operation == nil, let summary else { return }
+                self.cleanupEstimate = summary
                 self.cleanupEstimateCheckedAt = Date()
             }
         }
