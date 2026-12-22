@@ -602,7 +602,7 @@ struct QuickStatusPopoverView: View {
                         strings: FeatureStrings.quickStatusListeningModes(l10n.language),
                         onSelect: { store.setListeningMode($0, for: device) }
                     )
-                    .padding(.leading, 40)
+                    .padding(.leading, state.available.count > 3 ? 8 : 40)
                     .padding(.trailing, 4)
                     .padding(.top, 2)
                     .padding(.bottom, 5)
@@ -1173,7 +1173,7 @@ private struct ListeningModePicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 2) {
+        ListeningModePillRowLayout(spacing: 2) {
             ForEach(state.available, id: \.self) { mode in
                 segment(mode)
             }
@@ -1188,6 +1188,8 @@ private struct ListeningModePicker: View {
         let shownMode = target ?? state.current
         let isSelected = shownMode == mode
         let isBusy = target == mode
+        let fullTitle = strings.title(for: mode)
+        let compactTitle = strings.compactTitle(for: mode)
         return Button {
             onSelect(mode)
         } label: {
@@ -1203,14 +1205,14 @@ private struct ListeningModePicker: View {
                     }
                 }
                 .frame(width: 12, height: 12)
-                Text(strings.title(for: mode))
+                Text(compactTitle)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.75)
                     .allowsTightening(true)
             }
             .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
             .foregroundStyle(isSelected ? Color.white : Color.secondary)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 7)
             .frame(maxWidth: .infinity)
             .frame(height: 24)
             .background {
@@ -1223,9 +1225,53 @@ private struct ListeningModePicker: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .disabled(target != nil)
+        .help(fullTitle)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: isSelected)
-        .accessibilityLabel(strings.title(for: mode))
+        .accessibilityLabel(fullTitle)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Allocates pill widths based on each label's natural width so short labels
+/// like `ANC` do not starve longer labels like `Transparency` inside a narrow
+/// segmented track. Extra space is distributed evenly; overflow scales down
+/// proportionally so every pill fits inside the track.
+private struct ListeningModePillRowLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 24
+        if let proposedWidth = proposal.width, proposedWidth.isFinite {
+            return CGSize(width: proposedWidth, height: height)
+        }
+        let idealTotal = subviews.reduce(CGFloat(0)) { $0 + $1.sizeThatFits(.unspecified).width }
+            + spacing * CGFloat(max(0, subviews.count - 1))
+        return CGSize(width: idealTotal, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let totalSpacing = spacing * CGFloat(max(0, subviews.count - 1))
+        let available = max(0, bounds.width - totalSpacing)
+        let ideals = subviews.map { max(24, $0.sizeThatFits(.unspecified).width) }
+        let sumIdeals = ideals.reduce(0, +)
+        let widths: [CGFloat]
+        if sumIdeals <= available {
+            let extra = (available - sumIdeals) / CGFloat(subviews.count)
+            widths = ideals.map { $0 + extra }
+        } else if sumIdeals > 0 {
+            let scale = available / sumIdeals
+            widths = ideals.map { $0 * scale }
+        } else {
+            widths = Array(repeating: available / CGFloat(subviews.count), count: subviews.count)
+        }
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.midY),
+                          anchor: .leading,
+                          proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
     }
 }
 
