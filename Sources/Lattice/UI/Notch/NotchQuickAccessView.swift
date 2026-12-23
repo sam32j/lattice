@@ -61,6 +61,9 @@ final class NotchQuickAccessMotion: ObservableObject {
                    origins: [NotchQuickAccessSide: CGPoint], layerSize: CGSize, animated: Bool) {
         let values = NotchQuickAccessLayout.placements(configuration, body: body, headerTop: headerTop)
         let staged = values.map { $0.relative(to: origins[$0.side] ?? .zero) }
+        // A preview is placed for the island it was worked out on. Once that
+        // changes, the next move of the carried button works out a new one.
+        if self.body != body || self.headerTop != headerTop || self.origins != origins { endDropPreview() }
         self.origins = origins
         self.layerSize = layerSize
         self.body = body

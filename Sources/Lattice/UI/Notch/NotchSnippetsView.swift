@@ -29,11 +29,8 @@ struct NotchSnippetsView: View {
     }
 
     var body: some View {
-        VStack(spacing: NotchLayout.rowSpacing) {
-            if searchOpen {
-                searchField
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-            }
+        VStack(spacing: searchOpen ? NotchLayout.rowSpacing : 0) {
+            searchField
             content
         }
         .animation(searchAnimation, value: searchOpen)
@@ -59,6 +56,10 @@ struct NotchSnippetsView: View {
         .onChange(of: searchOpen) { _, open in
             guard !preview else { return }
             service.setPageLayer(.snippets, close: open ? { closeSearch() } : nil)
+        }
+        .onChange(of: library.query) { _, query in
+            // Text that reaches the hidden field, pasted into it too, shows it.
+            if !preview, !query.isEmpty, !searchOpen { openSearch() }
         }
         .onChange(of: searching) { _, focused in
             if !focused, library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -212,6 +213,9 @@ struct NotchSnippetsView: View {
         .accessibilityAction(named: Text(labels.copyExpansion)) { copyExpansion(of: snippet) }
     }
 
+    /// The search field stays mounted and focused while it is hidden, as on
+    /// the clipboard page, so its editor and any input method get every key
+    /// from the first one. The magnifier or typing shows it.
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -232,19 +236,24 @@ struct NotchSnippetsView: View {
                 .allowsHitTesting(false)
         }
         .animation(.easeOut(duration: 0.15), value: searching)
-        .onAppear {
-            DispatchQueue.main.async { searching = true }
-        }
+        .scaleEffect(searchOpen ? 1 : 0.96, anchor: .top)
+        .frame(height: searchOpen ? NotchLayout.clipboardSearchHeight : 0, alignment: .top)
+        // Never clipped: it fades over the rows as they make room.
+        .opacity(searchOpen ? 1 : 0)
+        .allowsHitTesting(searchOpen)
+        .accessibilityHidden(!searchOpen)
     }
 
     private func openSearch() {
         withAnimation(searchAnimation) { searchOpen = true }
+        searching = true
     }
 
+    /// The hidden field keeps the focus, so the next key starts a new search.
     private func closeSearch() {
-        searching = false
         library.query = ""
         withAnimation(searchAnimation) { searchOpen = false }
+        searching = true
     }
 
     private func appeared() {
@@ -253,6 +262,7 @@ struct NotchSnippetsView: View {
         library.query = ""
         searchOpen = false
         highlightedID = library.rows.first?.id
+        searching = true
     }
 
     private func openSnippetSettings(adding: Bool = false) {
@@ -295,11 +305,13 @@ struct NotchSnippetsView: View {
         default:
             let typed = !characters.isEmpty && !characters.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && characters.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }
-            if typed && !searchOpen {
-                library.query = characters
-                withAnimation(searchAnimation) { searchOpen = true }
-                return true
+            if typed {
+                if !searchOpen { withAnimation(searchAnimation) { searchOpen = true } }
+                // The focus Tab took elsewhere comes back for the keys that follow.
+                if !editing { searching = true }
             }
+            // The key itself goes on to the field, never into the query as it
+            // is: with an input method it only starts a word.
             return false
         }
     }
