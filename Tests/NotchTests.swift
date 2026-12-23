@@ -3630,6 +3630,51 @@ enum NotchTests {
                              return abs(shifted.width - original.width) < 0.001 && abs(shifted.height - original.height) < 0.001
                          },
                          "a motion that reached the screen late is timed from when it did")
+            let growing = NotchMotionTimeline(from: CGSize(width: 400, height: 200), to: CGSize(width: 400, height: 420), begin: 10)
+            suite.expect((0...120).allSatisfy { step in
+                             let time = 10 + Double(step) / 100
+                             return growing.reach(at: time, lead: 0.12, trail: 0.05).contains(growing.box(at: time))
+                         } && abs(growing.reach(at: 14, lead: 0.12, trail: 0.05).maxY - growing.box(at: 14).maxY) < 0.001,
+                         "the black drawn ahead always covers the island, and matches it once settled")
+            for motion in [growing, NotchMotionTimeline(from: CGSize(width: 400, height: 420), to: CGSize(width: 400, height: 200), begin: 10)] {
+                suite.expect((0...160).allSatisfy { step in
+                                 let time = 10 + Double(step) / 160, glass = motion.within(at: time)
+                                 return [-1, 0, 1].allSatisfy { frame in
+                                     let shown = max(10, time + Double(frame) / 120)
+                                     return glass.maxY <= motion.box(at: shown).maxY + 0.3
+                                 }
+                             } && abs(motion.within(at: 14).maxY - motion.box(at: 14).maxY) < 0.001,
+                             "glass shown a frame early or late never reaches past the island, whose edge would cut its rim off")
+            }
+            // When the main thread could draw: a page's first layout, then the
+            // stalls of a Mac busy with a call as well.
+            let paced = (1...60).map { Double($0) / 60 }
+            for (name, stalls) in [("a page's first layout", [0.1]), ("a busy Mac", [0.085, 0.145, 0.195, 0.212, 0.237])] {
+                for motion in [growing, NotchMotionTimeline(from: CGSize(width: 400, height: 652), to: CGSize(width: 400, height: 336), begin: 10)] {
+                    let end = 10 + motion.frames().duration
+                    var glass = 10.0, drawn = 10.0, steps: [Double] = [], shown = motion.box(at: 10).maxY, largest: CGFloat = 0
+                    for time in (stalls + paced.map { stalls.last! + $0 }).map({ 10 + $0 }) where time <= end {
+                        let next = NotchMotionTimeline.glassMoment(after: glass, drawnAt: drawn, at: time, end: end)
+                        steps.append(next - glass)
+                        (glass, drawn) = (next, time)
+                        let edge = motion.within(at: glass).maxY
+                        largest = max(largest, abs(edge - shown))
+                        shown = edge
+                    }
+                    suite.expect(steps.allSatisfy { $0 >= 0 && $0 <= 2.0 / 60 },
+                                 "glass held up by \(name) catches up over several frames, never in one")
+                    suite.expect(largest < abs(motion.target.height - motion.start.height) / 5,
+                                 "the island's edge never leaps after \(name)")
+                    suite.expect(abs(shown - motion.target.height) < 1,
+                                 "glass held up by \(name) is home as the motion ends, with nothing left to snap")
+                }
+            }
+            let further = growing.continued(to: CGSize(width: 400, height: 500), at: 10.1)
+            suite.expect(further.map { abs($0.within(at: 10.05).maxY - growing.within(at: 10.05).maxY) < 0.001 } ?? false,
+                         "glass still behind when the island heads further on goes on from where it is drawn")
+            suite.expect(NotchMotionTimeline.glassMoment(after: 10, drawnAt: 10, at: 10.0083, end: 10.5) == 10.0083
+                         && NotchMotionTimeline.glassMoment(after: 0, drawnAt: 0, at: 10, end: 10.5) > 9.8,
+                         "glass on time stays on time, and one long out of date does not trail the whole resize")
         }
         func near(_ value: CGFloat, _ expected: CGFloat) -> Bool { abs(value - expected) < 0.000_1 }
         let closing = NotchGlassFade.plan(from: 200, to: 32, endsInGlass: false, current: 1)

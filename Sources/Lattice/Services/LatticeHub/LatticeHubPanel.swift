@@ -13,20 +13,20 @@ final class KeyableHubPanel: OverlayPanel {
 /// reconstructed using the same top coordinate, so content changes can never
 /// make the shared header move vertically. SwiftUI owns opacity/accordion
 /// changes; it does not animate the NSPanel frame.
-final class HubPanelResizer {
+final class HubPanelResizer: NSObject {
     private weak var panel: NSPanel?
-    private var timer: Timer?
-    private var startTime: TimeInterval = 0
-    private var startHeight: CGFloat = 0
-    private var targetHeight: CGFloat = 0
+    /// In step with the display the panel is on: a timer of its own, at half
+    /// the display's rate and out of phase with it, made the edge stutter.
+    private var link: CADisplayLink?
+    private var lastTick: TimeInterval = 0
+    private var height = HubPanelSpring(0)
     private var targetWidth: CGFloat = 0
     private var top: CGFloat = 0
     private var centerX: CGFloat = 0
-    private let duration: TimeInterval = 0.22
 
     func cancel() {
-        timer?.invalidate()
-        timer = nil
+        link?.invalidate()
+        link = nil
         panel = nil
     }
 
@@ -34,65 +34,64 @@ final class HubPanelResizer {
         let height = min(size.height, maximumHeight)
         guard height >= 100, size.width >= 200 else { return }
 
-        if animated, let timer, timer.isValid,
-           panel === window,
-           abs(targetHeight - height) <= 0.5,
+        if animated, link != nil, panel === window,
+           abs(self.height.target - height) <= 0.5,
            abs(targetWidth - size.width) <= 0.5 { return }
 
         // This is sampled from the window, not from SwiftUI content. Once an
         // animation begins, all subsequent frames reuse this fixed top edge.
         let frame = window.frame
-        if timer == nil,
+        if link == nil,
            abs(frame.height - height) <= 0.5,
            abs(frame.width - size.width) <= 0.5 { return }
-        let fixedTop = timer == nil ? frame.maxY : top
-        let fixedCenter = timer == nil ? frame.midX : centerX
+        let fixedTop = link == nil ? frame.maxY : top
+        let fixedCenter = link == nil ? frame.midX : centerX
         let destination = Self.topAnchoredFrame(centerX: fixedCenter, top: fixedTop,
                                                 width: size.width, height: height)
 
         // The accordion's animatable layout supplies intermediate heights.
-        // Follow it directly instead of applying a second 0.22 s animation.
+        // Follow it directly instead of adding an animation of its own.
         if !animated {
             cancel()
             window.setFrame(destination, display: true, animate: false)
             return
         }
 
+        // Sent elsewhere on its way, it turns there without stopping first.
+        let velocity = link == nil ? 0 : self.height.velocity
         cancel()
         panel = window
         top = fixedTop
         centerX = fixedCenter
-        startHeight = frame.height
-        targetHeight = height
+        self.height = HubPanelSpring(frame.height, target: height, velocity: velocity)
         targetWidth = size.width
-        startTime = ProcessInfo.processInfo.systemUptime
-        let nextTimer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer = nextTimer
-        RunLoop.main.add(nextTimer, forMode: .common)
+        lastTick = 0
+        let link = window.displayLink(target: self, selector: #selector(tick(_:)))
+        self.link = link
+        link.add(to: .main, forMode: .common)
     }
 
     // The window's upper edge is the invariant across both direct and
-    // timer-driven resizing. Use one calculation for every frame.
+    // animated resizing. Use one calculation for every frame.
     private static func topAnchoredFrame(centerX: CGFloat, top: CGFloat,
                                          width: CGFloat, height: CGFloat) -> NSRect {
         NSRect(x: centerX - width / 2, y: top - height,
                width: width, height: height)
     }
 
-    private func tick() {
+    @objc private func tick(_ link: CADisplayLink) {
         guard let panel, panel.isVisible else { cancel(); return }
-        let elapsed = ProcessInfo.processInfo.systemUptime - startTime
-        let t = min(1, max(0, elapsed / duration))
-        // Ease-in/ease-out, interpolating ONLY height. The window top cannot
-        // drift because y is recomputed as top - height on every single tick.
-        let eased = t * t * (3 - 2 * t)
-        let height = startHeight + (targetHeight - startHeight) * eased
-        let frame = Self.topAnchoredFrame(centerX: centerX, top: top,
-                                          width: targetWidth, height: height)
-        panel.setFrame(frame, display: true, animate: false)
-        if t >= 1 { cancel() }
+        // The new page's first layout can hold up a few frames. The panel
+        // waits them out and goes on from where it is rather than leaping.
+        let frame = link.targetTimestamp - link.timestamp
+        let elapsed = lastTick == 0 ? frame : min(link.targetTimestamp - lastTick, frame * 1.5)
+        lastTick = link.targetTimestamp
+        height.advance(elapsed)
+        // Only the height moves. The window's top cannot drift, because y is
+        // worked out as top - height on every tick.
+        panel.setFrame(Self.topAnchoredFrame(centerX: centerX, top: top, width: targetWidth, height: height.value),
+                       display: true, animate: false)
+        if height.settled { cancel() }
     }
 }
 

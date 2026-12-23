@@ -33,14 +33,10 @@ struct LatticeHubView: View {
     @State var stripPage = HubVisiblePage()
     @AppStorage(DefaultsKey.notchSize) private var islandSize = NotchSize.spacious.rawValue
 
-    // Keep the common header outside the page switch. The active page stays
-    // pinned at its top while the native panel animates its bottom edge.
-    private enum FloatingHUDPage {
-        case root
-        case utility(LatticeHubItem)
-    }
-    @State private var hudFadeProgress = 1.0
-    @State private var hudFadeGeneration = 0
+    // App Volumes takes Device Controls' place within one page, whose content
+    // follows the subpage at once, so it fades in alone.
+    @State private var subpageFadeProgress = 1.0
+    @State private var subpageFadeGeneration = 0
 
     // Track only the editor's actual, independently animated height. The
     // grid viewport gives up space from its BOTTOM if the panel reaches the
@@ -135,7 +131,7 @@ struct LatticeHubView: View {
         // island's own rounded outline rather than cutting off at 90 degrees.
         .clipShape(HubPageClip(cornerRadius: notchSize == nil ? HubDynamicGlassBackdrop.panelCornerRadius : 0,
                                horizontalBleed: notchSize == nil ? 0 : max(24, NotchLayout.horizontalInset),
-                               bottomBleed: notchSize != nil ? NotchLayout.bottomInset : 0))
+                               bottomBleed: notchSize != nil ? NotchLayout.bottomInset + service.pageClipOverflow : 0))
         // Dark like the island, so content reads over the dark upper glass.
         .environment(\.colorScheme, .dark)
         .transaction { if reduceMotion { $0.animation = nil } }
@@ -289,33 +285,50 @@ struct LatticeHubView: View {
         }
     }
 
-    @ViewBuilder
+    /// The common header stays outside the page switch. The page is pinned at
+    /// its top while the panel or the island moves its bottom edge.
     private var mainContent: some View {
-        if notchSize == nil {
-            floatingHUDPage(for: launcher.activeUtility.map(FloatingHUDPage.utility) ?? .root)
-                .opacity(hudFadeProgress)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .onChange(of: launcher.activeUtility) { _, _ in
-                    crossfadeFloatingHUD()
-                }
-                .onChange(of: deviceControlsNav.currentSubpage) { _, _ in
-                    if launcher.activeUtility == .deviceControls {
-                        crossfadeFloatingHUD()
-                    }
-                }
-                .onDisappear {
-                    hudFadeGeneration += 1
-                    hudFadeProgress = 1
-                }
-        } else {
-            if let utility = launcher.activeUtility, utility.isAvailable() {
-                LatticeHubHostedUtility(item: utility, notchSize: notchSize) { launcher.closeUtility() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        HubPageCrossfade(page: hubPage, size: notchSize, animated: animatesPages,
+                         presentation: launcher.presentationID) { page, size in
+            if notchSize == nil {
+                floatingHUDPage(for: page)
             } else {
-                islandRootPage
-                    .mask(alignment: .bottom) { islandEdgeFade }
+                islandPage(for: page, size: size)
             }
+        }
+        .opacity(subpageFadeProgress)
+        .fixedSize(horizontal: false, vertical: notchSize == nil)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .onChange(of: deviceControlsNav.currentSubpage) { _, _ in
+            if notchSize == nil, launcher.activeUtility == .deviceControls { fadeInSubpage() }
+        }
+        .onDisappear {
+            subpageFadeGeneration += 1
+            subpageFadeProgress = 1
+        }
+    }
+
+    private var hubPage: HubPage {
+        guard let utility = launcher.activeUtility, utility.isAvailable() else { return .root }
+        return .utility(utility)
+    }
+
+    /// The hotkey prepares its page before the panel appears, and a closed
+    /// Hub changes page unseen; neither may fade as it next opens.
+    private var animatesPages: Bool {
+        guard !reduceMotion else { return false }
+        return notchSize == nil ? launcher.isVisible && !launcher.opensUtilityDirectly : service.expanded
+    }
+
+    @ViewBuilder
+    private func islandPage(for page: HubPage, size: CGSize?) -> some View {
+        switch page {
+        case .root:
+            islandRootPage
+                .mask(alignment: .bottom) { islandEdgeFade }
+        case .utility(let utility):
+            LatticeHubHostedUtility(item: utility, notchSize: size) { launcher.closeUtility() }
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -353,7 +366,7 @@ struct LatticeHubView: View {
     }
 
     @ViewBuilder
-    private func floatingHUDPage(for page: FloatingHUDPage) -> some View {
+    private func floatingHUDPage(for page: HubPage) -> some View {
         switch page {
         case .root:
             rootContent
@@ -361,48 +374,28 @@ struct LatticeHubView: View {
                     launcher.setFloatingRootPageHeight(height)
                 }
         case .utility(let utility):
-            if utility.isAvailable() {
-                LatticeHubHostedUtility(item: utility, notchSize: nil) { launcher.closeUtility() }
-                    .id(utility)
-            } else {
-                rootContent
-            }
+            LatticeHubHostedUtility(item: utility, notchSize: nil) { launcher.closeUtility() }
         }
     }
 
-    private func crossfadeFloatingHUD() {
-        hudFadeGeneration += 1
-        let generation = hudFadeGeneration
-        if launcher.opensUtilityDirectly {
-            // The hotkey prepared the destination before the panel appeared.
-            // Never animate an opening page fade in that case.
-            hudFadeProgress = 1
+    private func fadeInSubpage() {
+        subpageFadeGeneration += 1
+        let generation = subpageFadeGeneration
+        guard animatesPages else {
+            subpageFadeProgress = 1
             return
         }
-        guard !reduceMotion else {
-            hudFadeProgress = 1
-            return
-        }
-
         // No animation transaction wraps the layout change. Only the incoming
         // page's opacity animates while the native panel resizes smoothly.
-        updateHUDWithoutAnimation {
-            hudFadeProgress = 0
-        }
-        DispatchQueue.main.async {
-            guard hudFadeGeneration == generation else { return }
-            withAnimation(.easeInOut(duration: 0.18)) {
-                hudFadeProgress = 1
-            }
-        }
-    }
-
-    // Inserting/removing the outgoing page must never start a layout animation.
-    // The explicit opacity animation above is the only page transition.
-    private func updateHUDWithoutAnimation(_ updates: () -> Void) {
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
-        withTransaction(transaction) { updates() }
+        withTransaction(transaction) { subpageFadeProgress = 0 }
+        DispatchQueue.main.async {
+            guard subpageFadeGeneration == generation else { return }
+            withAnimation(.easeInOut(duration: 0.18)) {
+                subpageFadeProgress = 1
+            }
+        }
     }
 
     private var editingContent: some View {

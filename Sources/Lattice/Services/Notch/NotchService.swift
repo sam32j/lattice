@@ -213,8 +213,9 @@ final class NotchService: ObservableObject {
     /// Keeps crossfading content unclipped while an open page shrinks into a
     /// shorter utility (such as Device Controls), letting the island's own
     /// animated mask close over it instead of cutting the lower half to black.
-    private func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition) {
-        guard expanded, transition == .page || transition == .replace,
+    private func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition,
+                                                turnsHubPage: Bool) {
+        guard expanded, turnsHubPage || transition == .page || transition == .replace,
               let previousHeight = windowHost?.targetSize.height,
               previousHeight > size.height + 0.5 else { return }
         allowPageClipOverflow(previousHeight - size.height, for: 0.48)
@@ -3683,7 +3684,8 @@ final class NotchService: ObservableObject {
     /// (false): the island draws into the notch at the camera's height, as it
     /// does for Mission Control, and grows back out with its content arriving.
     func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none,
-                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false) {
+                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false,
+                             turnsHubPage: Bool = false) {
         // Full screen can begin or end through any path that reads the
         // screen, some of which refresh without animating, such as the menu
         // bar hiding as an app takes the screen. The first refresh after the
@@ -3804,7 +3806,7 @@ final class NotchService: ObservableObject {
         var presented = expanded ? expandedGeometry : geometry
         presented.surfaceShift = surfaceShift
         presented.surfaceLift = surfaceLift
-        applyShrinkingPageClipOverflow(to: size, transition: contentTransition)
+        applyShrinkingPageClipOverflow(to: size, transition: contentTransition, turnsHubPage: turnsHubPage)
         windowHost?.setContentRestingHeight(hoverCentredContentHeight)
         windowHost?.present(size: size, geometry: presented, animated: animated,
                             transitionContent: contentTransition,

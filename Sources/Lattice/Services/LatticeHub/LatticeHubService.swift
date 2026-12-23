@@ -43,15 +43,10 @@ final class LatticeHubService: ObservableObject {
     /// Cleared when users navigate normally or dismiss the Hub.
     @Published var opensUtilityDirectly = false
     @Published var activeUtility: LatticeHubItem? {
-        willSet {
-            guard newValue != activeUtility else { return }
-            let island = NotchService.shared
-            if island.expanded, !island.showingSections,
-               [.hub, .controls, .mixer].contains(island.selected) {
-                island.holdPageTransitionSnapshot()
-            }
-        }
         didSet {
+            // The write below is followed by a preference sync that would
+            // stall the pages' fade and the resize that goes with it.
+            if activeUtility != oldValue { InterfaceMotionHold.hold(for: 0.5) }
             if let activeUtility,
                UserDefaults.standard.string(forKey: DefaultsKey.recentHubUtility) != activeUtility.rawValue {
                 UserDefaults.standard.set(activeUtility.rawValue, forKey: DefaultsKey.recentHubUtility)
@@ -65,7 +60,8 @@ final class LatticeHubService: ObservableObject {
             let island = NotchService.shared
             if island.expanded, !island.showingSections,
                [.hub, .controls, .mixer].contains(island.selected) {
-                island.refreshPresentation(transitionContent: .page)
+                // The Hub fades between its own pages (HubPageCrossfade).
+                island.refreshPresentation(turnsHubPage: true)
             }
         }
     }
