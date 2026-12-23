@@ -23,6 +23,7 @@ final class HubDragSession: ObservableObject {
     @Published private(set) var targetsHiddenTray = false
     @Published private(set) var targetIndex: Int?
     let scrolling = HubDragScrolling()
+    private var pageTurn = HubDragPageTurn()
     private let launcher: LatticeHubService
     private let now: () -> TimeInterval
     private let performHaptic: () -> Void
@@ -69,6 +70,21 @@ final class HubDragSession: ObservableObject {
         if index != nil, targetsHiddenTray { targetsHiddenTray = false }
     }
 
+    /// Whether the island is sliding to another page for this drag, turning it
+    /// first if the tile has been held at `edge` for long enough.
+    func turnsPage(at edge: Int, turn: (Int) -> Void) -> Bool {
+        guard active != nil else { return false }
+        let time = now()
+        if let step = pageTurn.update(direction: edge, now: time) {
+            performHaptic()
+            feedbackTime = time
+            turn(step)
+        }
+        return pageTurn.isSliding(now: time)
+    }
+
+    func leaveEdge() { _ = pageTurn.update(direction: 0, now: now()) }
+
     @discardableResult func commit(toIndex index: Int) -> Bool {
         guard launcher.isEditing, case .tool(let item) = active,
               launcher.visibleItems.contains(item), launcher.visibleItems.indices.contains(index) else { return false }
@@ -89,6 +105,7 @@ final class HubDragSession: ObservableObject {
 
     func cancel() {
         scrolling.stop()
+        pageTurn = HubDragPageTurn()
         feedbackIndex = nil
         feedbackTime = nil
         hideFeedbackTime = nil

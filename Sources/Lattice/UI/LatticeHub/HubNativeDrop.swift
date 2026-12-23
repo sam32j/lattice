@@ -45,11 +45,13 @@ enum HubNativeDrop {
 
     static func update(in view: HubDragView.DragView, context: HubNativeDragContext) -> NSDragOperation {
         guard let target = target(in: view, context: context), let config = view.configuration else { return [] }
+        if case .slot = target, turnsPage(in: view, context: context, config: config) { return .move }
         switch target {
         case .hidden: config.session.pointToHiddenTray(true)
         case .slot(let index): config.session.point(toIndex: index)
         }
-        if view.enclosingScrollView != nil, let window = view.window {
+        // Pages turn whole; anything else scrolls along with the pointer.
+        if config.toolPages == nil, view.enclosingScrollView != nil, let window = view.window {
             let identifier = context.identifier
             let operations = context.operations
             config.session.scrolling.update(anchor: view, screenPoint: window.convertPoint(toScreen: context.location)) {
@@ -60,6 +62,16 @@ enum HubNativeDrop {
             }
         } else { config.session.scrolling.stop() }
         return .move
+    }
+
+    private static func turnsPage(in view: HubDragView.DragView, context: HubNativeDragContext,
+                                  config: HubDragView) -> Bool {
+        guard let pages = config.toolPages, let layout = config.toolLayout,
+              let clip = view.enclosingScrollView?.contentView else { return false }
+        let page = pages.current()
+        let x = clip.convert(context.location, from: nil).x - clip.bounds.minX
+        let edge = layout.pageTurn(at: x, page: page, viewportWidth: pages.viewportWidth)
+        return config.session.turnsPage(at: edge) { pages.show(page + $0) }
     }
 
     static func accepts(in view: HubDragView.DragView, context: HubNativeDragContext) -> Bool {
@@ -81,6 +93,7 @@ enum HubNativeDrop {
             if config.session.targetsHiddenTray { config.session.pointToHiddenTray(false) }
         case .tools:
             if !config.session.targetsHiddenTray { config.session.point(toIndex: nil) }
+            config.session.leaveEdge()
         case .item: break
         }
         config.session.scrolling.stop(ifAnchoredTo: view)

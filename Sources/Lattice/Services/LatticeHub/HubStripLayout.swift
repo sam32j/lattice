@@ -200,6 +200,17 @@ struct HubToolLayout: Equatable {
         return (leading, max(0, viewportWidth - leading - pageContentWidth))
     }
 
+    /// Which neighboring page a tile dragged to `x` within the viewport asks
+    /// for: -1, 1, or 0 over this page's own tiles. Only the neighbor's edge
+    /// counts, so taking hold of an outer tile never moves the page.
+    func pageTurn(at x: CGFloat, page: Int, viewportWidth: CGFloat) -> Int {
+        guard isPaged, x.isFinite, page >= 0, page < pages else { return 0 }
+        let room = previewRoom(for: page, viewportWidth: viewportWidth)
+        if page > 0, x < room.leading { return -1 }
+        if page < pages - 1, x > viewportWidth - room.trailing { return 1 }
+        return 0
+    }
+
     static func island(count: Int, width: CGFloat = 424, columns: Int = 5) -> Self {
         let count = max(0, count)
         let columns = max(1, columns)
@@ -283,6 +294,41 @@ struct HubToolLayout: Equatable {
 
     private func distance(to index: Int, from point: CGPoint) -> CGFloat {
         hypot(point.x - frames[index].midX, point.y - frames[index].midY)
+    }
+}
+
+// MARK: - Turning pages during a drag
+/// Turns the island a whole page at a time for a tile held at its edge. The
+/// strip never rests between two pages, where slots and pointer part ways.
+struct HubDragPageTurn: Equatable {
+    static let dwell: TimeInterval = 0.4
+    /// Before the next page, for a tile still held at the edge.
+    static let pause: TimeInterval = 0.9
+    /// While the page slides, its slots pass under a pointer that chose none.
+    static let slide: TimeInterval = 0.3
+
+    private var direction = 0
+    private var due: TimeInterval = 0
+    private var turnedAt: TimeInterval?
+
+    /// The page to move by, once the edge has been held for long enough.
+    mutating func update(direction next: Int, now: TimeInterval) -> Int? {
+        guard next != 0 else {
+            direction = 0
+            return nil
+        }
+        if next != direction {
+            direction = next
+            due = now + Self.dwell
+        }
+        guard now >= due else { return nil }
+        due = now + Self.pause
+        turnedAt = now
+        return next
+    }
+
+    func isSliding(now: TimeInterval) -> Bool {
+        turnedAt.map { now - $0 < Self.slide } ?? false
     }
 }
 

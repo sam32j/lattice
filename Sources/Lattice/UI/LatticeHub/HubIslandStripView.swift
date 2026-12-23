@@ -251,6 +251,10 @@ struct HubIslandStripView<Content: View>: View {
             items: items, layout: layout, isEditing: isEditing,
             session: session, onTap: { handleTap(for: $0, proxy: proxy) },
             onManage: { launcher.isEditing = true },
+            pages: proxy.map { proxy in
+                HubToolPages(viewportWidth: notchWidth, current: { visible.page },
+                             show: { scrollToPage($0, proxy: proxy) })
+            },
             cellContent: { item in
                 cellContent(item, { handleTap(for: item, proxy: proxy) })
             })
