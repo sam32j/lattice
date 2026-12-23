@@ -202,6 +202,7 @@ struct HubControlButton: View {
                 .frame(height: height)
                 .modifier(NotchHubControlGlass(isNotch: isNotch, radius: radius, hovered: isHovered,
                                                tint: tint, active: isActive))
+                .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isActive)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isHovered)
                 .transaction {

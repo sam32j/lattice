@@ -249,7 +249,7 @@ struct AgentsSettings: View {
             let fresh: (Date) -> Bool = { now.timeIntervalSince($0) < AgentClaudeAppUsage.freshness }
             let limits = usage.snapshot.limits[.claude]
             let account = limits.flatMap { $0.source == .account ? $0.observedAt : nil }
-            let app = profile.isDefault
+            let app = profile.isUsualLogin
                 ? [limits?.source == .claudeApp ? limits?.observedAt : nil, usage.claudeAppChecked].compactMap { $0 }.filter(fresh).max()
                 : nil
             if usage.claudeAccountChecking {
@@ -365,7 +365,7 @@ struct AgentsSettings: View {
     /// Whether the Claude app is installed, looked up when the page opens.
     private func findClaudeApp() {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        guard ClaudeAccountProfile(directory: claudeProfile).resolved(home: home).isDefault else { claudeApp = nil; return }
+        guard ClaudeAccountProfile(directory: claudeProfile).resolved(home: home).isUsualLogin else { claudeApp = nil; return }
         claudeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: AgentClaudeAppUsage.bundleIdentifier)
     }
 

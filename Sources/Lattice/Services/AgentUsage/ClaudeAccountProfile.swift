@@ -9,15 +9,29 @@ import Foundation
 /// directory would select a different Keychain entry and .claude.json file.
 struct ClaudeAccountProfile: Equatable, Identifiable {
     var directory = ""
+    /// Set only by `resolved(home:)`: the account file in `~/.claude` is read,
+    /// but it holds the usual login, not a separate account.
+    private(set) var standsForDefault = false
     var id: String { directory }
     var isDefault: Bool { directory.isEmpty }
+    /// The usual login, whichever of its two account files it is read from. Its
+    /// logs can also be in `~/.config/claude`, and the Claude app can stand in
+    /// for its limits. An account chosen apart from it uses neither.
+    var isUsualLogin: Bool { isDefault || standsForDefault }
+
+    init(directory: String = "") {
+        self.directory = directory
+    }
 
     struct Identity: Equatable {
         let account: String?
         let email: String?
         let organization: String?
 
+        /// One person can sign in to several organizations, each with its own
+        /// plan and limits, so the organizations must match when both are known.
         func representsSameAccount(as other: Self) -> Bool {
+            if let lhs = organization, let rhs = other.organization, lhs != rhs { return false }
             if let lhs = account, let rhs = other.account { return lhs == rhs }
             if let lhs = email?.lowercased(), let rhs = other.email?.lowercased() { return lhs == rhs }
             return false
@@ -66,7 +80,7 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
 
     func logURLs(home: URL) -> [URL] {
         guard isAvailable(home: home) else { return [] }
-        let folders = isDefault ? [home.appending(path: ".claude"), home.appending(path: ".config/claude")]
+        let folders = isUsualLogin ? [home.appending(path: ".claude"), home.appending(path: ".config/claude")]
             : [configurationURL(home: home)]
         return folders.map { $0.appending(path: "projects", directoryHint: .isDirectory) }
     }
@@ -120,7 +134,24 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
             ? Self(directory: home.appending(path: ".claude", directoryHint: .isDirectory).path)
             : self
         guard explicitProfile.isAvailable(home: home) else { return isDefault ? defaultProfile : self }
-        return Self.preferredDefault(defaultProfile: defaultProfile, explicitProfile: explicitProfile, home: home) ?? self
+        guard var preferred = Self.preferredDefault(defaultProfile: defaultProfile, explicitProfile: explicitProfile,
+                                                    home: home) else { return self }
+        preferred.standsForDefault = !preferred.isDefault
+        return preferred
+    }
+
+    /// The profile a folder picked by hand stands for, or nil when it holds no
+    /// account. `~/.claude` keeps its login beside it in `~/.claude.json`, so
+    /// without an account file of its own it is the usual login. One that has
+    /// a file which cannot be used is refused, like any other folder.
+    static func chosen(_ folder: URL, home: URL) -> Self? {
+        let profile = Self(directory: folder.path)
+        guard profile.isHomeDefaultDirectory(home: home) else { return profile.isAvailable(home: home) ? profile : nil }
+        let file = profile.profileURL(home: home).path
+        // Unlike `fileExists`, this also finds a link that leads nowhere.
+        guard (try? FileManager.default.attributesOfItem(atPath: file)) != nil else { return Self() }
+        let resolved = profile.resolved(home: home)
+        return resolved.isAvailable(home: home) ? resolved : nil
     }
 
     /// Common profile locations only; arbitrary folders are chosen explicitly.
