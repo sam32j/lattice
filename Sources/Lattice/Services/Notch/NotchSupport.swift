@@ -10,6 +10,10 @@ enum NotchModule: String, CaseIterable, Identifiable {
     case controls, mixer, music, clipboard, captures, files, hub, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, videoDownloader, snippets
     var id: String { rawValue }
 
+    /// Pages people write on, which stay open through any shortcut even
+    /// before the text on them has the keyboard.
+    var isForWriting: Bool { self == .scratchpad || self == .snippets }
+
     init?(rawValue: String) {
         switch rawValue {
         case "controls": self = .controls

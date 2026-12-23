@@ -2,9 +2,21 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import Carbon.HIToolbox
 import UniformTypeIdentifiers
 
 enum QuickToolsSupport {
+    /// Whether a key pressed with Command, Control or Option closes the panel
+    /// it was pressed in: such a shortcut is usually meant for something else.
+    /// While text is being typed it moves the caret, deletes a word, makes
+    /// text bold or types an accent, so none of them closes the panel then.
+    /// Copy, paste, cut, undo, select all, Command-comma and Command-W always
+    /// belong to the panel.
+    static func shortcutClosesPanel(keyCode: UInt16, editingText: Bool) -> Bool {
+        let own = [kVK_ANSI_C, kVK_ANSI_V, kVK_ANSI_X, kVK_ANSI_Z, kVK_ANSI_A, kVK_ANSI_Comma, kVK_ANSI_W]
+        return !editingText && !own.contains(Int(keyCode))
+    }
+
     static func sampledColor(in image: CGImage, x: Int, y: Int) -> NSColor? {
         guard let pixel = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))
         else { return nil }
