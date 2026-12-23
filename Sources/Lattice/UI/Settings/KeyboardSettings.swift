@@ -24,7 +24,6 @@ struct KeyboardSettings: View {
     @ObservedObject var quitService = QuitProtectionService.shared
     @ObservedObject var debounce = KeyboardDebounceService.shared
     @ObservedObject var superKey = SuperKeyService.shared
-    @ObservedObject var musicBlocker = MusicLaunchBlocker.shared
     @ObservedObject var brightness = BrightnessService.shared
 
     // MARK: - Quit & Close Protection State
@@ -44,7 +43,6 @@ struct KeyboardSettings: View {
     @AppStorage(DefaultsKey.quitProtectionCloseScope) var closeScope = QuitProtectionScope.all.rawValue
     @AppStorage(DefaultsKey.quitProtectionCloseShowFeedback) var closeShowFeedback = true
 
-    @AppStorage(DefaultsKey.musicBlockEnabled) var musicBlockEnabled = false
     @AppStorage(DefaultsKey.keyboardBrightnessShortcutsEnabled) var keyboardLightShortcutsEnabled = false
 
     // MARK: - Keyboard Debounce State
@@ -94,7 +92,7 @@ struct KeyboardSettings: View {
                     .settingsSearchable(l10n.s.cleaningMenuItem,
                                         anchor: .cleaningMode, feature: .cleaningMode)
 
-                if (quitEnabled || closeEnabled || debounceEnabled || superKeyEnabled || musicBlockEnabled || AppFeature.cleaningMode.isAvailable) && !permissions.accessibility {
+                if (quitEnabled || closeEnabled || debounceEnabled || superKeyEnabled || AppFeature.cleaningMode.isAvailable) && !permissions.accessibility {
                     SettingsCard(title: l10n.s.permissionRequired) {
                         PermissionRow(kind: .accessibility)
                     }
@@ -110,13 +108,12 @@ struct KeyboardSettings: View {
             quitService.syncWithPreferences()
             debounce.syncWithPreferences()
             superKey.syncWithPreferences()
-            musicBlocker.syncWithPreferences()
             CleaningModeManager.shared.syncWithPreferences()
             globalWindow = Defaults.sanitizedKeyboardDebounceWindow(globalWindow)
             selectedWindow = Defaults.sanitizedKeyboardDebounceWindow(selectedWindow)
         }
         .settingsExpansionAnimation(value: [quitEnabled, closeEnabled, debounceEnabled, superKeyEnabled,
-            musicBlockEnabled, musicBlocker.monitoringFailed, permissions.accessibility])
+            permissions.accessibility])
         .settingsExpansionAnimation(value: [quitMode, closeMode, quitScope, closeScope])
         .settingsExpansionAnimation(value: keyWindows.map(\.keyCode))
         // The keyboard light card's slider and shortcut warning.

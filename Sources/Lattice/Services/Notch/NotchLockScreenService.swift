@@ -14,8 +14,11 @@ import SwiftUI
 /// stops none of the sources the island takes back.
 final class NotchLockScreenService {
     static let shared = NotchLockScreenService()
+    static let viewer = "lock-screen"
 
     private struct Frames: Equatable {
+        /// The whole display, for the player that fills it.
+        var artwork: CGRect?
         var player: CGRect?
         var row: CGRect?
         var island: CGRect?
@@ -118,6 +121,7 @@ final class NotchLockScreenService {
         let main = CGMainDisplayID()
         if let screen = (NSScreen.screens.first(where: { $0.notchDisplayID == main }) ?? NSScreen.screens.first)?.frame {
             frames.player = NotchLockScreenLayout.playerFrame(in: screen)
+            frames.artwork = frames.player == nil ? nil : screen
             frames.row = NotchLockScreenLayout.rowFrame(in: screen)
         }
         // The island's own reading of its camera, with the fit the person set.
@@ -141,6 +145,7 @@ final class NotchLockScreenService {
         // Each scene owns its animation state, including a scene still leaving
         // when a rapid lock/unlock starts the next one.
         let playedWhileLocked = model.playedWhileLocked
+        model.save()
         model = NotchLockScreenModel()
         model.playedWhileLocked = playedWhileLocked
         model.islandRevealed = handoff != nil || !closingPadlock
@@ -152,12 +157,19 @@ final class NotchLockScreenService {
             music: NotchLockScreenSupport.showsMusic(), timer: NotchTimerSupport.isEnabled(),
             agents: NotchAgentSupport.showsLiveActivity(),
             downloads: NotchSupport.routes(.download), countdown: NotchCalendarSupport.showsCountdown(),
-            timeLeft: NotchCalendarSupport.showsTimeLeft())
+            timeLeft: NotchCalendarSupport.showsTimeLeft(), lyrics: NotchLyricsSupport.isEnabled(),
+            queue: NotchQueueSupport.isEnabled())
         if model.gates != gates { model.gates = gates }
         var scene: [NotchLockScreenPanel] = []
         // Without the Music section there is no player to show or to click.
         if gates.music, let frame = frames.player {
-            // The one part that takes clicks: the player's buttons and timeline.
+            // The player over the whole display, beneath everything else.
+            // While it shows nothing its clear pixels let every click by.
+            if let whole = frames.artwork {
+                scene.append(Self.makePanel(frame: whole, interactive: true,
+                                            content: LockScreenPlayerView(model: model, size: whole.size)))
+            }
+            // The small player, for its buttons and timeline.
             scene.append(Self.makePanel(frame: frame, interactive: true,
                                         content: NotchLockScreenPlayer(model: model, size: frame.size)))
         }
@@ -231,7 +243,11 @@ final class NotchLockScreenService {
     }
 
     private func startSources(_ gates: NotchLockScreenModel.Gates) {
-        if gates.music { NotchMusicService.shared.start() }
+        if gates.music {
+            NotchMusicService.shared.start()
+            MusicPlayerArtwork.shared.setVisible(true, for: Self.viewer)
+            MotionArtworkService.shared.setVisible(true, for: Self.viewer)
+        }
         if gates.downloads { NotchDownloadService.shared.syncWithPreferences() }
         // An event chosen from its menu counts down with the countdown for every event off.
         if gates.countdown || gates.timeLeft || !NotchCalendarSupport.chosenCountdowns().isEmpty {
@@ -263,6 +279,17 @@ final class NotchLockScreenService {
             NotchDownloadService.shared.stop()
             NotchCalendarService.shared.stop()
             AgentUsageService.shared.pause()
+        }
+        if !scene.isEmpty {
+            MusicPlayerDetails.shared.leave(Self.viewer)
+            NotchShuffleService.shared.stop()
+            NotchRepeatService.shared.stop()
+            // On unlocking the cover fades with the scene that shows it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (unlocking ? 0.4 : 0)) { [weak self] in
+                guard self?.scene.isEmpty != false else { return }
+                MotionArtworkService.shared.setVisible(false, for: Self.viewer)
+                MusicPlayerArtwork.shared.setVisible(false, for: Self.viewer)
+            }
         }
         playbackSubscription = nil
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -344,7 +371,7 @@ final class NotchLockScreenService {
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.level = NotchPanel.normalLevel
         panel.collectionBehavior = NotchPanel.overlayCollectionBehavior
-        // Only the player's pane takes clicks, where it draws. Left unset, a
+        // Only the players take clicks, where they draw. Left unset, a
         // window lets clicks through its clear pixels, so the room around the
         // pane and a player with no song pass them to the lock screen beneath.
         // Set to false, the whole frame would take them even with nothing shown.

@@ -15,14 +15,14 @@ enum SettingsSidebarIdentityTests {
                      && lattice?.items.map(\.id) == [.page(.about), .page(.dataPermissions)],
                      "Lattice contains only About followed by Data and Permissions")
         let interface = sections.first { $0.id == 0 }?.items.map(\.id) ?? []
-        suite.expect(interface.contains(.page(.commandBar)),
-                     "Interface contains Command Bar")
+        suite.expect(interface == [.page(.general), .page(.notch), .page(.music), .page(.commandBar),
+                                   .page(.radialMenu), .page(.shortcuts)],
+                     "Interface contains Music, right after the island it shares its player with, and Command Bar")
         let withKeyboard = Directory.sidebarSections(.enUS, language: .enUS,
                             keyboardLightSupported: true, isAvailable: { _ in true })
         let deviceControls = withKeyboard.first { $0.id == 2 }?.items ?? []
         let deviceControlIDs = deviceControls.map(\.id)
-        suite.expect(deviceControlIDs == [.page(.audio),
-                                          .page(.keyboard), .page(.mouse),
+        suite.expect(deviceControlIDs == [.page(.audio), .page(.keyboard), .page(.mouse),
                                           .feature(.brightness)],
                      "Device Controls contains Audio, Keyboard, Mouse, and Display & Energy, with Bluetooth on that page")
         let audioRow = deviceControls.first { $0.id == .page(.audio) }

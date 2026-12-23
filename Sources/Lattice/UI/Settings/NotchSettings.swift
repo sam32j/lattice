@@ -28,9 +28,8 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchAgentsEnabled) var agentsEnabled = false
     @AppStorage(DefaultsKey.notchDownloadsEnabled) var downloadsEnabled = true
     @AppStorage(DefaultsKey.notchWatchEnabled) var watchEnabled = true
-    @AppStorage(DefaultsKey.notchLyricsEnabled) var lyricsEnabled = true
-    @AppStorage(DefaultsKey.notchLyricsOnline) var lyricsOnline = false
-    @AppStorage(DefaultsKey.notchQueueEnabled) var queueEnabled = true
+    @AppStorage(DefaultsKey.floatingPlayerEnabled) var floatingPlayer = true
+    @AppStorage(DefaultsKey.floatingPlayerTearOut) var tearsOut = true
     @AppStorage(DefaultsKey.notchLiveEqualizer) var liveEqualizer = false
     @AppStorage(DefaultsKey.notchEnabled) var enabled = false
     @State var dialogWindow = PermissionDialogWindowReference()
@@ -69,8 +68,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchTrackChange) var trackChange = true
     @AppStorage(DefaultsKey.notchShowPlayingMusic) var showPlayingMusic = true
     @AppStorage(DefaultsKey.notchShowMusicWhenPaused) var showMusicWhenPaused = false
-    @AppStorage(DefaultsKey.notchIncludeOtherPlayers) var includeOtherPlayers = true
-    @AppStorage(DefaultsKey.notchPreferredPlayer) var preferredPlayer = NotchPreferredPlayer.automatic
     @AppStorage(DefaultsKey.notchIdleContent) var idle = NotchIdleContent.music.rawValue
     @AppStorage(DefaultsKey.notchHiddenControls) var hiddenControls = NotchControlItem.defaultHidden
     @AppStorage(DefaultsKey.notchControlOrder) var controlOrder = ""
@@ -90,7 +87,6 @@ struct NotchSettings: View {
     @State var selectedModule = NotchModule.hub
     @State var contentSelection: NotchContentDestination?
     @State var draggingModule: NotchModule?
-    @State var preferredPlayers: [NotchPreferredPlayer.Choice]?
     @State var scrollTarget: String?
     @State var activePopover: NotchSettingsPopover?
     @State var calendarChoices: [NotchCalendarChoice] = []
@@ -114,7 +110,7 @@ struct NotchSettings: View {
     var body: some View {
         observedPageView
             .settingsExpansionAnimation(value: [hover, hideUntilHover, hoverExpand, shortcutEnabled,
-                lyricsEnabled, shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
+                shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
                 permissions.accessibility])
             .settingsExpansionAnimation(value: [idle, size, silhouette, display])
             .settingsExpansionAnimation(value: [enabled, hiddenShowsActivity, gesturesEnabled, notificationsEnabled,
@@ -153,16 +149,7 @@ struct NotchSettings: View {
         combinedPageView
             .background(PermissionDialogWindowReader(reference: dialogWindow))
             .onChange(of: configuration) { _, _ in sync() }
-            .onChange(of: lyricsEnabled) { _, enabled in
-                lyricsOnline = enabled
-                UserDefaults.standard.set(enabled, forKey: DefaultsKey.notchLyricsOnline)
-            }
             .onChange(of: accessData) { _, _ in NotchService.shared.syncWithPreferences() }
-            .task {
-                if let choices = await NotchPreferredPlayer.loadInstalled(), !Task.isCancelled {
-                    preferredPlayers = choices
-                }
-            }
             .task(id: permissions.calendarAccess == .fullAccess) {
                 await reloadCalendarChoices()
             }

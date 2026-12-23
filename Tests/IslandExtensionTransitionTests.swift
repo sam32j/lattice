@@ -6,7 +6,7 @@ extension FeatureAvailabilityTransitionTests {
         NotchWaveformNormalizationTests.run(suite)
         let owned: [AppFeature] = [.notchTimer, .notchCalendar, .notchNotifications, .notchDownloads, .notchAgents,
             .notchWatch, .notchMascot, .notchGestures, .notchLyrics, .notchQueue,
-            .notchLiveEqualizer, .notchAccessories]
+            .notchLiveEqualizer, .notchAccessories, .notchFloatingPlayer]
         suite.expect(AppFeature.hubFeatures(in: .dynamicIsland).isEmpty,
                      "Dynamic Island and all its extensions are absent from Features")
         defaults.set(true, forKey: AppFeature.notch.availabilityKey)

@@ -2522,6 +2522,7 @@ def main():
           + declaration("Sources/Lattice/UI/Notch/NotchComponents.swift", "struct NotchButtonStyle:")
               # The preview is never in the island's top row.
               .replace("@Environment(\\.notchRoundControls) private var roundControls", "private let roundControls = false")
+              .replace("@Environment(\\.notchForeground) private var foreground", "private let foreground = Color.white")
           + "enum ScreenshotQuickPreviewController {\n"
           + declaration(preview, "    enum Action {")
           + declaration(preview, "    fileprivate static func size(").replace("fileprivate", "", 1)
@@ -2772,7 +2773,12 @@ def main():
           + "var launchedAt: TimeInterval?\nvar uptime: TimeInterval = 0\nvar trackChange = NotchTrackChange()\n"
           + "func launch() { guard wantsPlayback, process == nil else { return }; launches += 1; process = Process(); input = Pipe(); commandWriter.start(); launchedAt = uptime; restoreSource() }\n"
           + "func disconnect() { endPlaybackGap(); generation = UUID(); commandWriter.stop(); process = nil; input = nil; playback = nil }\n"
+          + "var holders: Set<String> = []\nvar wantedByIsland = false\n"
           + declaration(music, "    func start()")
+          + declaration(music, "    func hold(for holder:")
+          + declaration(music, "    func release(for holder:")
+          + declaration(music, "    private func begin()").replace("private func", "func", 1)
+          + declaration(music, "    private func end()").replace("private func", "func", 1)
           + declaration(music, "    func stop()")
           + declaration(music, "    private func connectionEnded()").replace("private func", "func", 1)
             .replace("ProcessInfo.processInfo.systemUptime", "uptime")

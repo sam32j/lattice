@@ -24,7 +24,8 @@ enum AppFeature: String, CaseIterable {
          commandBar, screenRecorder, wallpaper, killProcess, videoDownloader
     // Dynamic Island, then its extensions
     case notch, notchCalendar, notchNotifications, notchGestures, notchTimer, notchAccessories, notchLyrics,
-         notchQueue, notchLiveEqualizer, notchDownloads, notchAgents, notchWatch, notchMascot
+         notchQueue, notchLiveEqualizer, notchDownloads, notchAgents, notchWatch, notchMascot,
+         notchFloatingPlayer
     // System monitor, one entry per metric family (temperatures live with
     // their parent metric: CPU temp with CPU, battery temp with power).
     case monitorCPU, monitorGPU, monitorMemory, monitorNetwork, monitorDisk, monitorPower, connectedDevices, fanControl
@@ -102,7 +103,7 @@ extension AppFeature {
         case .clipboardHistory, .pastePlain, .shelf, .urlCleaner,
              .diskImageInstaller, .textSnippets, .scratchpad:
             return .clipboardFiles
-        case .mixer, .soundOutputSwitcher, .audioPriority, .micMute:
+        case .mixer, .soundOutputSwitcher, .audioPriority, .micMute, .notchFloatingPlayer:
             return .sound
         case .keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper:
             return .energyDisplay
@@ -179,6 +180,7 @@ extension AppFeature {
         case .notchAccessories: return "dot.radiowaves.left.and.right" // drawn as the Bluetooth rune
         case .notchLyrics: return "quote.bubble"
         case .notchQueue: return "list.bullet"
+        case .notchFloatingPlayer: return "pip.exit"
         case .notchLiveEqualizer: return "waveform"
         case .notchDownloads: return "arrow.down.circle"
         case .notchNotifications: return "bell"

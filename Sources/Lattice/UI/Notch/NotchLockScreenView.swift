@@ -14,7 +14,11 @@ final class NotchLockScreenModel: ObservableObject {
         var downloads = false
         var countdown = false
         var timeLeft = false
+        var lyrics = false
+        var queue = false
     }
+    /// What the full-screen player shows beside its cover.
+    enum Panel { case queue, lyrics }
 
     @Published var gates = Gates()
     /// Kept for the whole time the Mac stays locked, across the display
@@ -22,6 +26,47 @@ final class NotchLockScreenModel: ObservableObject {
     @Published var playedWhileLocked = false
     @Published var padlockOpen = false
     @Published var islandRevealed = false
+    /// The player over the whole screen, kept for the next time the Mac
+    /// locks, as are its lyrics. The queue is opened to look at once.
+    @Published var artworkShown = UserDefaults.standard.bool(forKey: DefaultsKey.lockScreenArtwork) {
+        didSet { saveSoon() }
+    }
+    @Published var panel: Panel? {
+        didSet { saveSoon() }
+    }
+
+    init(lyrics: Bool = UserDefaults.standard.bool(forKey: DefaultsKey.lockScreenLyrics) && NotchLyricsSupport.isEnabled()) {
+        panel = lyrics ? .lyrics : nil
+    }
+
+    private var saving: DispatchWorkItem?
+
+    /// Much of the app looks again whenever a preference is written, which
+    /// would hold up the very motion that a change here begins. The choice is
+    /// written once the picture has come to rest.
+    private func saveSoon() {
+        saving?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.save() }
+        saving = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    /// Writes a choice still waiting, before another model reads it.
+    func save() {
+        guard let saving else { return }
+        saving.cancel()
+        self.saving = nil
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: DefaultsKey.lockScreenArtwork) != artworkShown { defaults.set(artworkShown, forKey: DefaultsKey.lockScreenArtwork) }
+        if defaults.bool(forKey: DefaultsKey.lockScreenLyrics) != (panel == .lyrics) { defaults.set(panel == .lyrics, forKey: DefaultsKey.lockScreenLyrics) }
+    }
+
+    deinit { save() }
+
+    /// Without a cover there is nothing to fill the screen with.
+    func fills(_ playback: NotchPlayback?, cover: NSImage?) -> Bool {
+        artworkShown && cover != nil && showsMusic(playback)
+    }
 
     func showsMusic(_ playback: NotchPlayback?) -> Bool {
         gates.music && playback.map {
@@ -98,7 +143,7 @@ struct NotchLockScreenIsland: View {
 /// photo: the glass the island itself takes when it is set to glass. Before
 /// macOS 26 the frosted panel of the app's floating surfaces stands in, and
 /// Reduce Transparency makes it solid.
-private struct NotchLockScreenGlass: ViewModifier {
+struct NotchLockScreenGlass: ViewModifier {
     let cornerRadius: CGFloat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -166,16 +211,15 @@ struct NotchLockScreenPlayer: View {
     @ObservedObject var model: NotchLockScreenModel
     let size: CGSize
     @ObservedObject private var music = NotchMusicService.shared
+    @ObservedObject private var motion = MotionArtworkService.shared
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// What a tap on play or pause asked for, shown at once as the island's
-    /// own player shows it, until the player says so.
-    @State private var requestedPlaying: Bool?
     private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
     private var accent: Color { music.artworkTint?.color ?? .white }
 
     var body: some View {
-        let shown = model.showsMusic(music.playback)
+        // The full-screen player has controls of its own.
+        let shown = model.showsMusic(music.playback) && !model.fills(music.playback, cover: music.artwork)
         ZStack {
             if shown, let playback = music.playback {
                 ViewThatFits(in: .vertical) {
@@ -188,18 +232,6 @@ struct NotchLockScreenPlayer: View {
         }
         .frame(width: size.width, height: size.height)
         .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: shown)
-        // A second tap before the player answers asks for the state after it,
-        // so only the player reaching what was asked ends the early word.
-        .onChange(of: music.playback?.isPlaying) {
-            if music.playback?.isPlaying == requestedPlaying { requestedPlaying = nil }
-        }
-        .onChange(of: music.playback?.track) { requestedPlaying = nil }
-        // A player that never answers leaves the button as it was.
-        .task(id: requestedPlaying) {
-            guard requestedPlaying != nil else { return }
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if !Task.isCancelled { requestedPlaying = nil }
-        }
     }
 
     private func player(_ playback: NotchPlayback, artwork: CGFloat) -> some View {
@@ -218,7 +250,7 @@ struct NotchLockScreenPlayer: View {
             }
             NotchMusicTimeline(playback: playback, service: music, tint: accent)
                 .padding(.top, 16)
-            transport(playback)
+            NotchLockScreenTransport(playback: playback)
         }
         .pane()
     }
@@ -241,36 +273,71 @@ struct NotchLockScreenPlayer: View {
             }
             NotchMusicTimeline(playback: playback, service: music, tint: accent)
                 .padding(.top, 12)
-            transport(playback)
+            NotchLockScreenTransport(playback: playback)
         }
         .pane()
     }
 
+    /// A press on the cover lets it fill the screen.
     private func cover(size: CGFloat, playback: NotchPlayback) -> some View {
+        Button { model.artworkShown = true } label: { artwork(size: size, playback: playback) }
+            .buttonStyle(.plain)
+            .disabled(music.artwork == nil)
+            .accessibilityLabel(FeatureStrings.musicPlayer(l10n.language).showArtwork)
+    }
+
+    private func artwork(size: CGFloat, playback: NotchPlayback) -> some View {
         NotchArtwork(image: music.artwork, size: size, source: playback.track)
+            .overlay {
+                MotionArtworkView(cover: motion.cover, isPlaying: playback.isPlaying, ignoresOcclusion: true)
+                    .clipShape(RoundedRectangle(cornerRadius: NotchLayout.innerRadius(size: size), style: .continuous))
+            }
+            .contentShape(Rectangle())
             .shadow(color: (music.artworkTint?.color ?? .black).opacity(0.5), radius: size * 0.28, y: size * 0.1)
             .scaleEffect(playback.isPlaying || reduceMotion ? 1 : 0.92)
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: playback.isPlaying)
     }
+}
 
-    /// The player's own buttons, never a permission prompt: a request made
-    /// here would open behind the lock screen, where no one can answer it.
-    private func transport(_ playback: NotchPlayback) -> some View {
-        HStack(spacing: 46) {
+/// The player's own buttons, never a permission prompt: a request made
+/// here would open behind the lock screen, where no one can answer it.
+struct NotchLockScreenTransport: View {
+    let playback: NotchPlayback
+    var scale: CGFloat = 1
+    var spacing: CGFloat = 46
+    @ObservedObject private var music = NotchMusicService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What a tap on play or pause asked for, shown at once as the island's
+    /// own player shows it, until the player says so.
+    @State private var requestedPlaying: Bool?
+    private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
+
+    var body: some View {
+        HStack(spacing: spacing) {
             if !music.lacksTrackSkipping(.previous) {
-                button("backward.fill", size: 22, title: text.mediaPrevious, command: .previous, playback: playback)
+                button("backward.fill", size: 22, title: text.mediaPrevious, command: .previous)
             }
             button((requestedPlaying ?? playback.isPlaying) ? "pause.fill" : "play.fill", size: 30,
-                   title: text.mediaPlayPause, command: .toggle, playback: playback)
+                   title: text.mediaPlayPause, command: .toggle)
             if !music.lacksTrackSkipping(.next) {
-                button("forward.fill", size: 22, title: text.mediaNext, command: .next, playback: playback)
+                button("forward.fill", size: 22, title: text.mediaNext, command: .next)
             }
         }
-        .frame(height: 46)
+        .frame(height: 46 * scale)
+        // A second tap before the player answers asks for the state after it,
+        // so only the player reaching what was asked ends the early word.
+        .onChange(of: playback.isPlaying) { if playback.isPlaying == requestedPlaying { requestedPlaying = nil } }
+        .onChange(of: playback.track) { requestedPlaying = nil }
+        // A player that never answers leaves the button as it was.
+        .task(id: requestedPlaying) {
+            guard requestedPlaying != nil else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled { requestedPlaying = nil }
+        }
     }
 
-    private func button(_ symbol: String, size: CGFloat, title: String, command: NotchMusicService.Command,
-                        playback: NotchPlayback) -> some View {
+    private func button(_ symbol: String, size: CGFloat, title: String, command: NotchMusicService.Command) -> some View {
         Button {
             let playing = requestedPlaying ?? playback.isPlaying
             // Only a player the island writes to directly answers fast enough
@@ -279,11 +346,11 @@ struct NotchLockScreenPlayer: View {
                playback.canSendCommandsDirectly { requestedPlaying = !playing }
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
+                .font(.system(size: size * scale, weight: .semibold))
                 .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: symbol)
-                .frame(width: 48, height: 44)
+                .frame(width: 48 * scale, height: 44 * scale)
                 .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 14))
@@ -311,6 +378,9 @@ private extension View {
 struct NotchLockScreenActivities: View {
     @ObservedObject var model: NotchLockScreenModel
     let size: CGSize
+    /// Inside the full-screen player, which covers the line's own window.
+    var embedded = false
+    @ObservedObject private var music = NotchMusicService.shared
     @ObservedObject private var timer = NotchTimerService.shared
     @ObservedObject private var usage = AgentUsageService.shared
     @ObservedObject private var downloads = NotchDownloadService.shared
@@ -333,6 +403,7 @@ struct NotchLockScreenActivities: View {
             .frame(width: size.width, height: size.height)
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: items)
         }
+        .opacity(embedded || !model.fills(music.playback, cover: music.artwork) ? 1 : 0)
         .allowsHitTesting(false)
     }
 

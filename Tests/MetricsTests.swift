@@ -134,6 +134,7 @@ struct MetricsTests {
             ("transient-paste", { TransientPasteTests.run(suite) }),
             ("clipboard-notice", { NotchClipboardNoticeTests.run(suite) }),
             ("notch-music", { NotchMusicExtrasTests.run(suite) }),
+            ("music-player", { MusicPlayerTests.run(suite) }),
             ("notch-input", { NotchMusicSwipeEngineTests.run(suite); NotchReviewInteractionTests.run(suite); NotchMissionControlRestorationTests.run(suite) }),
             ("notch-timer", { NotchTimerValidationTests.run(suite); NotchTimerAnnouncementTests.run(suite) }),
             ("notch", {

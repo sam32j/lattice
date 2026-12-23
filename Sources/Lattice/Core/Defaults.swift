@@ -723,6 +723,21 @@ enum DefaultsKey {
     static let notchBrowserCovers = "notchBrowserCovers"
     static let notchLiveEqualizer = "notchLiveEqualizer"
     static let notchQueueEnabled = "notchQueueEnabled"
+    static let floatingPlayerEnabled = "floatingPlayerEnabled"
+    static let floatingPlayerVisible = "floatingPlayerVisible"
+    static let floatingPlayerSize = "floatingPlayerSize"
+    static let floatingPlayerLevel = "floatingPlayerLevel"
+    static let floatingPlayerTearOut = "floatingPlayerTearOut"
+    static let floatingPlayerHidesInFullscreen = "floatingPlayerHidesInFullscreen"
+    static let floatingPlayerShows = "floatingPlayerShows"
+    static let floatingPlayerHaptics = "floatingPlayerHaptics"
+    // Unregistered, so it stays out of backups: it is a place on one Mac's displays.
+    static let floatingPlayerPlace = "floatingPlayerPlace"
+    static let musicMenuBarItem = "musicMenuBarItem"
+    static let musicMenuBarTitle = "musicMenuBarTitle"
+    static let musicMotionArtwork = "musicMotionArtwork"
+    static let lockScreenArtwork = "lockScreenArtwork"
+    static let lockScreenLyrics = "lockScreenLyrics"
     static let notchDownloadsEnabled = "notchDownloadsEnabled"
     static let notchDownloadsFolderBookmark = "notchDownloadsFolderBookmark"
     // What the Downloads page was cleared through, and the digests of the files
@@ -1197,6 +1212,19 @@ enum Defaults {
         DefaultsKey.notchBrowserCovers: false,
         DefaultsKey.notchLiveEqualizer: false,
         DefaultsKey.notchQueueEnabled: true,
+        DefaultsKey.floatingPlayerEnabled: true,
+        DefaultsKey.floatingPlayerVisible: false,
+        DefaultsKey.floatingPlayerSize: 1,
+        DefaultsKey.floatingPlayerLevel: "above",
+        DefaultsKey.floatingPlayerTearOut: true,
+        DefaultsKey.floatingPlayerHidesInFullscreen: false,
+        DefaultsKey.floatingPlayerShows: "manual",
+        DefaultsKey.floatingPlayerHaptics: true,
+        DefaultsKey.musicMenuBarItem: false,
+        DefaultsKey.musicMenuBarTitle: true,
+        DefaultsKey.musicMotionArtwork: false,
+        DefaultsKey.lockScreenArtwork: false,
+        DefaultsKey.lockScreenLyrics: false,
         DefaultsKey.notchDownloadsEnabled: true,
         DefaultsKey.notchWatchEnabled: true,
         DefaultsKey.notchWatchSound: true,

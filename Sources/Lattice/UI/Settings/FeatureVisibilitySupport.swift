@@ -8,7 +8,7 @@ import Foundation
 /// below and the unit tests can reason about pages without pulling UI in.
 enum SettingsPage: Hashable {
     case general, features, energy, monitor, cameraPreview, appManager, launcherGrid
-    case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
+    case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, music, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
     case shortcuts, dataPermissions, about, videoDownloader
     case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
     case agents, agentsDashboard, notchAgentsLiveActivity
@@ -22,6 +22,10 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case audioPriority
     case audioOutputPriority
     case musicBlocking
+    case musicPlayer
+    case musicPlayback
+    case musicLook
+    case musicMenuBar
     case keepAwake
     case keepAwakeAutomation
     case keepAwakeWhileAwake
@@ -137,8 +141,10 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .scrollDirection, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
              .middleClick, .mouseClickDebounce:
             return .mouse
-        case .quitProtection, .closeProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts, .musicBlocking:
+        case .quitProtection, .closeProtection, .keyboardDebounce, .superKey, .cleaningMode, .keyboardBrightnessShortcuts:
             return .keyboard
+        case .musicPlayer, .musicPlayback, .musicLook, .musicMenuBar, .musicBlocking:
+            return .music
         case .scratchpad:
             return .scratchpad
         // The App Switcher is a section of the Dock & Applications page.
@@ -298,7 +304,11 @@ extension AppFeature {
         case .micMute:
             return FeatureSettingsDestination(.audio, sectionAnchor: .micMute)
         case .musicBlock:
-            return FeatureSettingsDestination(.keyboard, sectionAnchor: .musicBlocking)
+            return FeatureSettingsDestination(.music, sectionAnchor: .musicBlocking)
+        case .notchFloatingPlayer:
+            return FeatureSettingsDestination(.music, sectionAnchor: .musicPlayer)
+        case .notchLyrics, .notchQueue:
+            return FeatureSettingsDestination(.music, sectionAnchor: .musicLook)
 
         case .keepAwake:
             return FeatureSettingsDestination(.energy, sectionAnchor: .keepAwake)
@@ -331,7 +341,7 @@ extension AppFeature {
             return FeatureSettingsDestination(.energy, sectionAnchor: .wallpaper)
         case .notchWatch: return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenWatcher)
         case .notchAgents: return FeatureSettingsDestination(.agents)
-        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads: return FeatureSettingsDestination(.notch)
+        case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLiveEqualizer, .notchDownloads: return FeatureSettingsDestination(.notch)
         case .notchMascot: return FeatureSettingsDestination(.notchMascot)
         case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
@@ -374,7 +384,8 @@ enum FeatureVisibilitySupport {
         case .appManager: return [.diskImageInstaller, .appUpdates, .uninstaller, .homebrew]
         case .killProcess: return [.killProcess]
         case .textSnippets: return [.textSnippets]
-        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchMascot]
+        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLiveEqualizer, .notchDownloads, .notchMascot]
+        case .music: return [.notchFloatingPlayer, .notchLyrics, .notchQueue, .musicBlock]
         case .agents, .agentsDashboard: return [.notchAgents]
         case .notchAgentsLiveActivity: return [.notch, .notchAgents]
         case .notchMascot: return [.notchMascot]

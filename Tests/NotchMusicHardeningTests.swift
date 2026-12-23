@@ -333,6 +333,25 @@ enum NotchMusicHardeningTests {
         suite.expect(service.launches == 3 && !service.includeOtherPlayers && service.restoringSource,
                      "turning the option off restores music-only discovery without losing the chosen source")
         service.stop()
+
+        let shared = Contract.Service()
+        shared.hold(for: "window")
+        suite.expect(shared.launches == 1 && shared.wantsPlayback, "a player of its own reads the song without the island")
+        shared.start()
+        shared.stop()
+        suite.expect(shared.launches == 1 && shared.wantsPlayback, "the island leaving does not take the song from it")
+        shared.hold(for: "menu")
+        shared.release(for: "window")
+        suite.expect(shared.wantsPlayback, "nor does one of two players closing")
+        shared.start()
+        shared.release(for: "menu")
+        suite.expect(shared.wantsPlayback, "nor the last one while the island still shows it")
+        shared.stop()
+        suite.expect(!shared.wantsPlayback, "with no one left the reading ends")
+        shared.hold(for: "menu")
+        shared.release(for: "menu")
+        shared.release(for: "menu")
+        suite.expect(!shared.wantsPlayback, "a player gone twice ends it once")
     }
 
     /// The island announces a new song, never what a playing song keeps

@@ -12,7 +12,7 @@ extension AppFeature {
         case .notchGestures: return []
         case .notchTimer: return []
         case .notchAccessories: return [.bluetooth]
-        case .notchLyrics, .notchQueue: return []
+        case .notchLyrics, .notchQueue, .notchFloatingPlayer: return []
         // Session logs and the saved limits sit in the home folder, outside
         // every protected location, and no sign-in or keychain item is used.
         case .notchAgents: return []

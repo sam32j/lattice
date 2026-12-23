@@ -14,6 +14,7 @@ extension SettingsDirectory {
             (categories.interface, [
                 SettingsDirectoryItem(page: .general, title: s.tabGeneral, icon: "gearshape"),
                 SettingsDirectoryItem(page: .notch, title: FeatureStrings.notch(language).title, icon: "macbook"),
+                SettingsDirectoryItem(page: .music, title: FeatureStrings.musicPlayer(language).pageTitle, icon: "music.note"),
                 SettingsDirectoryItem(page: .commandBar, title: FeatureStrings.commandBar(language).pageTitle, icon: "chevron.right.square"),
                 SettingsDirectoryItem(page: .radialMenu, title: FeatureStrings.radialMenu(language).pageTitle, icon: "circle.grid.cross"),
                 SettingsDirectoryItem(page: .shortcuts, title: s.shortcutsPageTitle, icon: "command"),

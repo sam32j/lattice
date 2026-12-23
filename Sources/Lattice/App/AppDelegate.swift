@@ -121,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.openSettingsWindow()
         }
         QuickStatusController.shared.syncWithPreferences()
+        FloatingPlayerController.shared.start()
 
         // A marker from an earlier build may name a hotkey id this build no
         // longer owns; give it back before any feature decides what to hold,

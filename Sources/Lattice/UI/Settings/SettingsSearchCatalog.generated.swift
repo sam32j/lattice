@@ -92,7 +92,6 @@ enum SettingsSearchCatalog {
             return [
                 SettingsSearchEntry(title: SettingsOrganizationStrings.text(.quitBehavior, language), destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .quitProtection), feature: .quitWindowProtection, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: SettingsOrganizationStrings.text(.closeBehavior, language), destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .closeProtection), feature: .quitWindowProtection, shownWhen: nil, shownIf: nil, aliases: []),
-                SettingsSearchEntry(title: s.musicBlockTitle, destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .musicBlocking), feature: .musicBlock, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: s.keyDebounceName, destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .keyboardDebounce), feature: .keyboardDebounce, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.superKey(language).pageTitle, destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .superKey), feature: .superKey, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.brightness(language).keyboardLight, destination: FeatureSettingsDestination(.keyboard, sectionAnchor: .keyboardBrightnessShortcuts), feature: .brightness, shownWhen: nil, shownIf: .keyboardLightSupported, aliases: ["keyboard light", "keyboard backlight", "keyboard brightness"]),
@@ -119,6 +118,16 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.mouseClickDebounce(language).title, destination: FeatureSettingsDestination(.mouse, sectionAnchor: .mouseClickDebounce), feature: .mouseClickDebounce, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: s.mouseNavigationEnable, destination: FeatureSettingsDestination(.mouse, sectionAnchor: .mouseNavigation), feature: .mouseNavigation, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.mouseButtons(language).pageTitle, destination: FeatureSettingsDestination(.mouse, sectionAnchor: .mouseButtonShortcuts), feature: .mouseButtonShortcuts, shownWhen: nil, shownIf: nil, aliases: []),
+            ]
+        case .music:
+            return [
+                SettingsSearchEntry(title: s.musicBlockSection, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicBlocking), feature: .musicBlock, shownWhen: nil, shownIf: nil, aliases: ["media keys", "play key", "music app blocker"]),
+                SettingsSearchEntry(title: FeatureStrings.musicPlayer(language).title, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicPlayer), feature: .notchFloatingPlayer, shownWhen: nil, shownIf: nil, aliases: ["mini player", "now playing", "music window"]),
+                SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).defaultPlayer, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicPlayback), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["default player", "Spotify", "Apple Music", "all media"]),
+                SettingsSearchEntry(title: FeatureStrings.musicPlayer(language).motionArtwork, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicLook), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["animated cover", "moving", "album art", "artwork"]),
+                SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).showLyrics, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicLook), feature: .notchLyrics, shownWhen: nil, shownIf: nil, aliases: ["karaoke"]),
+                SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).showPlayingNext, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicLook), feature: .notchQueue, shownWhen: nil, shownIf: nil, aliases: ["queue", "up next", "playing next"]),
+                SettingsSearchEntry(title: FeatureStrings.musicPlayer(language).menuBar, destination: FeatureSettingsDestination(.music, sectionAnchor: .musicMenuBar), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["song title", "now playing"]),
             ]
         case .notch:
             return [

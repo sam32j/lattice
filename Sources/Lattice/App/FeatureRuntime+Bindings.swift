@@ -124,11 +124,20 @@ extension FeatureRuntime {
             else { NotchAccessoryService.shared.stop() }
         },
         .notchLyrics: {
-            let enabled = NotchLyricsSupport.isEnabled()
-            UserDefaults.standard.set(enabled, forKey: DefaultsKey.notchLyricsOnline)
-            if !enabled { NotchLyricsService.shared.stop() }
+            // The lookup follows the switch alone. Whether anything is on
+            // screen to look up for is asked at each lookup.
+            UserDefaults.standard.set(AppFeature.notchLyrics.isAvailable
+                                      && UserDefaults.standard.bool(forKey: DefaultsKey.notchLyricsEnabled),
+                                      forKey: DefaultsKey.notchLyricsOnline)
+            if !NotchLyricsSupport.isEnabled() { NotchLyricsService.shared.stop() }
         },
         .notchQueue: { NotchMusicService.shared.syncQueuePreference() },
+        .notchFloatingPlayer: {
+            FloatingPlayerController.shared.syncWithPreferences()
+            // Without the island, the player alone keeps lyrics and the queue.
+            if !NotchLyricsSupport.isEnabled() { NotchLyricsService.shared.stop() }
+            NotchMusicService.shared.syncQueuePreference()
+        },
         .notchLiveEqualizer: { NotchVisualizerRuntime.syncWithPreferences() },
         .notchNotifications: {
             if !AppFeature.notchNotifications.isAvailable { NotchNotificationService.shared.stop() }

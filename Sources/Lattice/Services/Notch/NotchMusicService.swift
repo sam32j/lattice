@@ -126,11 +126,31 @@ final class NotchMusicService: ObservableObject {
         return [script.path, library.path]
     }
 
+    /// Players of their own, such as the floating one, which keep the song
+    /// read while the island has no use for it.
+    private var holders: Set<String> = []
+    private var wantedByIsland = false
+
     func start() {
+        wantedByIsland = true
+        begin()
+    }
+
+    func hold(for holder: String) {
+        holders.insert(holder)
+        begin()
+    }
+
+    func release(for holder: String) {
+        guard holders.remove(holder) != nil, holders.isEmpty, !wantedByIsland else { return }
+        end()
+    }
+
+    private func begin() {
         let includeOtherPlayers = UserDefaults.standard.bool(forKey: DefaultsKey.notchIncludeOtherPlayers)
         if wantsPlayback {
             guard self.includeOtherPlayers != includeOtherPlayers else { return }
-            stop()
+            end()
         }
         self.includeOtherPlayers = includeOtherPlayers
         wantsPlayback = true
@@ -520,6 +540,12 @@ final class NotchMusicService: ObservableObject {
     static let contrastLevel = 0.7
 
     func stop() {
+        wantedByIsland = false
+        guard holders.isEmpty else { return }
+        end()
+    }
+
+    private func end() {
         wantsPlayback = false
         awaitingPlayback = false
         restartWork?.cancel()

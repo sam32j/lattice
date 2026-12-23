@@ -12,6 +12,8 @@ struct NotchMusicView: View {
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var shuffle = NotchShuffleService.shared
     @ObservedObject private var repeating = NotchRepeatService.shared
+    @ObservedObject private var motion = MotionArtworkService.shared
+    @AppStorage(DefaultsKey.floatingPlayerTearOut) private var tearsOut = true
     @AppStorage(DefaultsKey.notchLyricsEnabled) private var lyricsEnabled = true
     @AppStorage(DefaultsKey.notchQueueEnabled) private var queueEnabled = true
     @State private var extra: MusicExtra?
@@ -108,6 +110,7 @@ struct NotchMusicView: View {
         .notchBand(trailing: {
             if band.besideCamera,
                displayedPlayback != nil || !service.sources.isEmpty || !service.sourceIsAutomatic {
+                if displayedPlayback != nil { popOutButton }
                 sourceMenu(displayedPlayback)
             }
         })
@@ -120,6 +123,7 @@ struct NotchMusicView: View {
                 lastDisplayedTint = service.artworkTint
             }
             syncExtras()
+            motion.setVisible(true, for: "island")
             service.refreshAutomation()
             shuffle.refresh(for: service.playback)
             repeating.refresh(for: service.playback)
@@ -183,8 +187,10 @@ struct NotchMusicView: View {
             guard !preview else { return }
             NotchService.shared.setMusicDetailsVisible(false)
             NotchService.shared.setPageLayer(.music, close: nil)
-            NotchLyricsService.shared.hide()
-            service.setQueueVisible(false)
+            MusicPlayerDetails.shared.leave("island")
+            motion.setVisible(false, for: "island")
+            // The floating player's menu still reads them.
+            guard !FloatingPlayerController.shared.isShown else { return }
             shuffle.stop()
             repeating.stop()
         }
@@ -195,8 +201,8 @@ struct NotchMusicView: View {
         NotchService.shared.setMusicDetailsVisible(openExtra != nil)
         // Escape closes lyrics or the queue before the island.
         NotchService.shared.setPageLayer(.music, close: openExtra == nil ? nil : { extra = nil })
-        NotchLyricsService.shared.update(playback: service.playback, visible: extra == .lyrics)
-        service.setQueueVisible(extra == .queue)
+        MusicPlayerDetails.shared.setLyrics(extra == .lyrics, playback: service.playback, for: "island")
+        MusicPlayerDetails.shared.setQueue(extra == .queue, for: "island")
     }
 
     /// No notch / floating windows have no inherited camera-side header.
@@ -207,6 +213,7 @@ struct NotchMusicView: View {
                 NotchService.shared.select(.hub)
             }
             Spacer(minLength: 0)
+            if playback != nil { popOutButton }
             if playback != nil || !service.sources.isEmpty || !service.sourceIsAutomatic {
                 sourceMenu(playback)
             }
@@ -382,6 +389,12 @@ struct NotchMusicView: View {
         HStack(alignment: .top, spacing: 12) {
             Button { RadialNowPlayingApplication.open(playback.track) } label: {
                 NotchMusicCrossfadingArtwork(image: artwork, size: artworkSize, source: nil)
+                    .overlay {
+                        if !preview {
+                            MotionArtworkView(cover: motion.cover, isPlaying: playback.isPlaying)
+                                .clipShape(RoundedRectangle(cornerRadius: NotchLayout.innerRadius(size: artworkSize), style: .continuous))
+                        }
+                    }
                     .scaleEffect(playback.isPlaying || reduceMotion ? 1 : 0.96)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: playback.isPlaying)
             }
@@ -436,6 +449,26 @@ struct NotchMusicView: View {
             .frame(height: NotchLayout.musicHeroArtworkSize)
         }
         .frame(height: NotchLayout.musicHeroArtworkSize, alignment: .top)
+        // Pulled by its cover or its title, the player leaves the island and
+        // follows the hand as a window. The row of controls beside the cover,
+        // with the volume slider in it, keeps its own drags.
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 12, coordinateSpace: .local).onChanged { drag in
+            let fromControls = drag.startLocation.x > artworkSize + 6
+                && drag.startLocation.y > NotchLayout.musicHeroArtworkSize - 38
+            guard !preview, tearsOut, !fromControls,
+                  hypot(drag.translation.width, drag.translation.height) > 28 else { return }
+            FloatingPlayerController.shared.tearOut()
+        })
+    }
+
+    @ViewBuilder private var popOutButton: some View {
+        if !preview, FloatingPlayerSupport.isEnabled() {
+            NotchIconButton(symbol: "pip.exit", title: FeatureStrings.musicPlayer(l10n.language).showPlayer, hasBackdrop: false) {
+                FloatingPlayerController.shared.show()
+                NotchService.shared.collapse()
+            }
+        }
     }
 
     /// The header's original back/player/pin actions are separate from the
@@ -656,9 +689,10 @@ private enum NotchPlayerApps {
 
 /// Mute and native system-output level controls, in one compact group after
 /// the output-device picker. Reuse the existing mixer automation and slider.
-private struct NotchMusicVolumeControls: View {
+struct NotchMusicVolumeControls: View {
     @ObservedObject private var mixer = AppVolumeMixer.shared
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.notchForeground) private var foreground
 
     private var level: Double? {
         mixer.systemOutputVolume.map { mixer.systemOutputMuted == true ? 0 : $0 }
@@ -677,7 +711,7 @@ private struct NotchMusicVolumeControls: View {
                 Image(systemName: mixer.systemOutputMuted == true
                       ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(foreground.opacity(0.72))
                     .frame(width: 18, height: 24)
                     .contentShape(Rectangle())
             }
@@ -690,7 +724,7 @@ private struct NotchMusicVolumeControls: View {
                 NotchLevelSlider(
                     value: Binding(get: { level }, set: { adjust(volume: $0) }),
                     label: FeatureStrings.notch(l10n.language).volume,
-                    trackThickness: 6, easesChanges: true
+                    tint: foreground, trackThickness: 6, easesChanges: true
                 )
                 .frame(height: 24)
             }
@@ -701,8 +735,11 @@ private struct NotchMusicVolumeControls: View {
 
 }
 
-private struct NotchMusicOutputButton: View {
+struct NotchMusicOutputButton: View {
     var compact = false
+    /// The device's name beside its glyph, where there is room for it.
+    var showsName = false
+    @Environment(\.notchForeground) private var foreground
     @ObservedObject private var notch = NotchService.shared
     @ObservedObject private var mixer = AppVolumeMixer.shared
     @ObservedObject private var l10n = L10n.shared
@@ -712,8 +749,10 @@ private struct NotchMusicOutputButton: View {
     }
 
     /// The kind of output playing now: this Mac, headphones or a speaker.
-    private var symbol: String {
-        guard let device = mixer.outputDevices.first(where: { $0.uid == mixer.currentOutputDeviceUID }) else { return "airplay.audio" }
+    private var symbol: String { Self.symbol(for: mixer.outputDevices.first { $0.uid == mixer.currentOutputDeviceUID }) }
+
+    static func symbol(for device: MixerOutputDevice?) -> String {
+        guard let device else { return "airplay.audio" }
         if device.isHeadphones { return NotchAccessorySupport.symbol(for: .audio, name: device.name) }
         switch device.priorityTier {
         case .builtIn: return PowerSampler.hasInternalBattery ? "laptopcomputer" : "desktopcomputer"
@@ -725,11 +764,17 @@ private struct NotchMusicOutputButton: View {
     var body: some View {
         NotchMenuButton(title: l10n.s.mixerSystemOutputTitle, items: items,
                         cornerRadius: compact ? 11 : 26) {
-            Image(systemName: symbol)
-                .font(.system(size: compact ? 14 : 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.72))
-                .frame(width: compact ? 28 : 44, height: compact ? 28 : 44)
-                .contentShape(Circle())
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: compact ? 14 : 16, weight: .semibold))
+                if showsName {
+                    Text(deviceName).font(.system(size: 12, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .foregroundStyle(foreground.opacity(0.72))
+            .padding(.horizontal, showsName ? 8 : 0)
+            .frame(width: showsName ? nil : compact ? 28 : 44, height: compact ? 28 : 44)
+            .contentShape(Capsule())
         }
         .help(mixer.outputSwitchError ?? deviceName)
         .accessibilityValue(deviceName)
@@ -752,6 +797,7 @@ struct NotchMusicIdleTransport: View {
     /// The player's row gives each button an equal place across the island.
     var slot: CGFloat? = nil
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.notchForeground) private var foreground
     private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
     private var height: CGFloat { compact ? 36 : 44 }
 
@@ -766,7 +812,7 @@ struct NotchMusicIdleTransport: View {
         Button { NotchPreferredPlayer.open() } label: {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(foreground)
                 .frame(width: height, height: height)
                 .contentShape(Circle())
         }
@@ -785,6 +831,8 @@ struct NotchMusicTimeline: View {
     /// The island's player sets the times beside the bar, as a phone's
     /// island does, which leaves its short row room for the artist.
     var timesBeside = false
+    /// The lock screen's full-screen player, read from further away.
+    var large = false
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrubPosition: Double?
@@ -793,7 +841,7 @@ struct NotchMusicTimeline: View {
     @State private var pendingSeek: UUID?
 
     var body: some View {
-        let height = timesBeside ? NotchLayout.musicTimelineHeight : NotchLayout.musicHeroTimelineHeight
+        let height = large ? 42 : timesBeside ? NotchLayout.musicTimelineHeight : NotchLayout.musicHeroTimelineHeight
         ZStack {
             if playback.duration > 0 {
                 TimelineView(.animation(minimumInterval: 1, paused: !playback.isPlaying)) { context in
@@ -816,7 +864,7 @@ struct NotchMusicTimeline: View {
                                 }
                             }
                         } else {
-                            VStack(spacing: 3) {
+                            VStack(spacing: large ? 6 : 3) {
                                 bar(position)
                                 HStack {
                                     Text(elapsedText)
@@ -826,9 +874,9 @@ struct NotchMusicTimeline: View {
                             }
                         }
                     }
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: large ? 14 : 10, weight: large ? .semibold : .medium))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(large ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                 }
                 .transition(.opacity)
             } else {
@@ -868,6 +916,7 @@ struct NotchMusicTimeline: View {
                 label: FeatureStrings.notch(l10n.language).playbackPosition,
                 range: 0...playback.duration,
                 tint: tint,
+                trackThickness: large ? 8 : nil,
                 valueLabel: timestamp(position),
                 easesChanges: scrubPosition == nil,
                 scrollable: false,
@@ -879,10 +928,10 @@ struct NotchMusicTimeline: View {
                         pendingSeek = UUID()
                     }
                 })
-                .frame(height: 10)
+                .frame(height: large ? 18 : 10)
                 .disabled(service.commandPending)
         } else {
-            NotchMeter(value: progress, height: 6, tint: tint)
+            NotchMeter(value: progress, height: large ? 8 : 6, tint: tint)
                 .animation(reduceMotion || scrubPosition != nil ? nil : .smooth(duration: 0.28), value: progress)
         }
     }

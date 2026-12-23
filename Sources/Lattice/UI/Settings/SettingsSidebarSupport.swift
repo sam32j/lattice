@@ -34,7 +34,7 @@ enum SettingsSidebarSupport {
         let pageItem = SettingsSidebarItem(id: .page(page),
                                            destination: FeatureSettingsDestination(page),
                                            title: title, icon: icon)
-        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .scratchpad || page == .appManager || page == .agents {
+        if page == .general || page == .monitor || page == .dock || page == .windowLayout || page == .clipboard || page == .wallpaper || page == .screenshot || page == .screenRecorder || page == .shortcuts || page == .mouse || page == .keyboard || page == .audio || page == .music || page == .scratchpad || page == .appManager || page == .agents {
             return [pageItem]
         }
         var rows = includePage ? [pageItem] : []
@@ -66,7 +66,7 @@ enum SettingsSidebarSupport {
         case .general:
             return items.contains { $0.id == .page(.general) }
                 ? nil : FeatureSettingsDestination(.general)
-        case .mouse, .keyboard, .audio, .scratchpad:
+        case .mouse, .keyboard, .audio, .music, .scratchpad:
             return items.contains { $0.id == .page(destination.page) }
                 ? nil : FeatureSettingsDestination(destination.page)
         case .energy:
