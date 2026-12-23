@@ -12,7 +12,6 @@ struct IslandDestinationSettings: View {
     @AppStorage(DefaultsKey.notchHiddenModules) private var hidden = ""
     @AppStorage(DefaultsKey.notchClipboardWindow) private var clipboardRoute = true
     @AppStorage(DefaultsKey.notchShelf) private var fileRoute = true
-    @AppStorage(DefaultsKey.notchScratchpad) private var scratchpadRoute = true
     @AppStorage(DefaultsKey.notchCameraEnabled) private var cameraRoute = true
     @AppStorage(DefaultsKey.notchQuickPanel) private var launcherRoute = true
     @AppStorage(DefaultsKey.notchVideoDownloader) private var videoDownloaderRoute = true
@@ -23,7 +22,6 @@ struct IslandDestinationSettings: View {
         _ = hidden
         _ = clipboardRoute
         _ = fileRoute
-        _ = scratchpadRoute
         _ = cameraRoute
         _ = launcherRoute
         _ = videoDownloaderRoute
@@ -50,7 +48,7 @@ struct IslandDestinationSettings: View {
                 caption: SettingsOwnershipStrings.text(.alwaysFloatingCaption, l10n.language),
                 isOn: alwaysFloating
             )
-            if shown.wrappedValue {
+            if shown.wrappedValue, destination == .files || destination == .clipboard {
                 VStack(alignment: .leading, spacing: 13) {
                     if destination == .files {
                         SettingsToggleRow(title: FeatureStrings.notch(l10n.language).dragReveal, isOn: $dragReveal)

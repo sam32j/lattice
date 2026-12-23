@@ -595,6 +595,8 @@ struct NotchView: View {
                     service.select(.hub)
                 }
             }
+        } else if service.selected == .scratchpad {
+            NotchScratchpadBackButton { service.select(.hub) }
         } else if service.selected != .hub {
             NotchBandBackButton(title: SettingsFollowupStrings.text(.allTools, l10n.language)) {
                 service.select(.hub)

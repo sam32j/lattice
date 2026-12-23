@@ -47,6 +47,8 @@ struct PlainTextEditor: NSViewRepresentable {
     /// one from something that changes will not see it re-applied.
     var textColor: NSColor?
     var textContainerInset: NSSize?
+    /// Kept free under the last line for what floats over the text there.
+    var bottomRoom: CGFloat = 0
     /// Turns on AppKit's own find bar: the real Command-F, with its counter,
     /// its highlighting and Command-G, none of which is worth rewriting.
     var usesFindBar = false
@@ -56,9 +58,13 @@ struct PlainTextEditor: NSViewRepresentable {
     /// Shift-Return carries a list on: the next line opens with the same bullet,
     /// box or number. Off, it adds a line as Return does.
     var continuesLists = false
+    /// Draws the text's Markdown as it is written. The text itself stays plain.
+    var stylesMarkdown = false
     /// Command-Return, which the caller takes for its own: the pad turns it into
     /// the formatted reading.
     var onCommandReturn: (() -> Void)?
+    /// Told when AppKit's find bar opens over the text or closes.
+    var onFindBar: ((Bool) -> Void)?
     /// False while the editor sits under something else, as the pad's
     /// formatted reading covers it: it is then hidden, so its text cursor
     /// does not show over what is on top.
@@ -71,10 +77,13 @@ struct PlainTextEditor: NSViewRepresentable {
          selectedRange: Binding<Range<Int>?>? = nil,
          textColor: NSColor? = nil,
          textContainerInset: NSSize? = nil,
+         bottomRoom: CGFloat = 0,
          usesFindBar: Bool = false,
          completesTaskBoxes: Bool = false,
          continuesLists: Bool = false,
+         stylesMarkdown: Bool = false,
          onCommandReturn: (() -> Void)? = nil,
+         onFindBar: ((Bool) -> Void)? = nil,
          isActive: Bool = true,
          onCreate: ((NSTextView) -> Void)? = nil) {
         self._text = text
@@ -82,16 +91,19 @@ struct PlainTextEditor: NSViewRepresentable {
         self.selectedRange = selectedRange
         self.textColor = textColor
         self.textContainerInset = textContainerInset
+        self.bottomRoom = bottomRoom
         self.usesFindBar = usesFindBar
         self.completesTaskBoxes = completesTaskBoxes
         self.continuesLists = continuesLists
+        self.stylesMarkdown = stylesMarkdown
         self.onCommandReturn = onCommandReturn
+        self.onFindBar = onFindBar
         self.isActive = isActive
         self.onCreate = onCreate
     }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
+        let scroll = OverlaidTextView.scrollableTextView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -120,7 +132,15 @@ struct PlainTextEditor: NSViewRepresentable {
         if let textContainerInset {
             textView.textContainerInset = textContainerInset
         }
+        if bottomRoom > 0 { (textView as? OverlaidTextView)?.keepFree(bottomRoom, in: scroll) }
         textView.string = text
+        context.coordinator.fontSize = fontSize
+        if stylesMarkdown {
+            context.coordinator.textColor = textColor ?? .textColor
+            context.coordinator.stylesMarkdown = true
+            textView.textStorage?.delegate = context.coordinator
+            context.coordinator.styleAll(in: textView)
+        }
         // Delegate last: assigning .string posts a selection notification
         // synchronously, and makeNSView runs inside SwiftUI's update pass,
         // where writing state is undefined behavior.
@@ -129,6 +149,11 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.continuesLists = continuesLists
         context.coordinator.onCommandReturn = onCommandReturn
         context.coordinator.installLineMoveMonitor(for: textView)
+        if let onFindBar {
+            context.coordinator.findBar = scroll.observe(\.isFindBarVisible) { scroll, _ in
+                onFindBar(scroll.isFindBarVisible)
+            }
+        }
         onCreate?(textView)
         return scroll
     }
@@ -143,17 +168,31 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.onCommandReturn = onCommandReturn
         // Hidden, not disabled: it keeps its text and undo history, and can
         // still be cleared through, but a hidden view has no cursor rects.
-        if nsView.isHidden == isActive { nsView.isHidden = !isActive }
+        // It lets go of the keyboard first: AppKit looks for the next view to
+        // give it to as it hides one, and SwiftUI never answers that from
+        // inside an update.
+        if nsView.isHidden == isActive {
+            if !isActive, let window = nsView.window, let holder = window.firstResponder as? NSView,
+               holder.isDescendant(of: nsView) {
+                window.makeFirstResponder(nil)
+            }
+            nsView.isHidden = !isActive
+        }
         // Size is a preference and can change under a view that is already up,
         // so it is applied before the text guard below rather than after it.
-        if textView.font?.pointSize != fontSize {
+        // The size last applied, as a styled text opens with whatever its first
+        // line is drawn at.
+        if context.coordinator.fontSize != fontSize {
+            context.coordinator.fontSize = fontSize
             textView.font = .systemFont(ofSize: fontSize)
+            context.coordinator.styleAll(in: textView)
         }
         guard textView.string != text, !textView.hasMarkedText() else { return }
         // Setting .string posts a selection notification, and answering it
         // here would write state from inside a view update.
         context.coordinator.isApplyingExternalText = true
         textView.string = text
+        context.coordinator.styleAll(in: textView)
         context.coordinator.isApplyingExternalText = false
         // Programmatic replaces (load, retention, restore) invalidate undo
         // entries recorded against the old storage; replaying one would
@@ -165,19 +204,51 @@ struct PlainTextEditor: NSViewRepresentable {
         Coordinator(text: $text, selectedRange: selectedRange)
     }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         private let text: Binding<String>
         private let selectedRange: Binding<Range<Int>?>?
         var isApplyingExternalText = false
         var completesTaskBoxes = false
         var continuesLists = false
         var onCommandReturn: (() -> Void)?
+        var fontSize: CGFloat = PlainTextEditor.defaultFontSize
+        var textColor: NSColor = .textColor
+        var stylesMarkdown = false
+        private var editedRange: NSRange?
+        private var hasFence = false
         private weak var textView: NSTextView?
         private var lineMoveMonitor: Any?
+        var findBar: NSKeyValueObservation?
 
         init(text: Binding<String>, selectedRange: Binding<Range<Int>?>?) {
             self.text = text
             self.selectedRange = selectedRange
+        }
+
+        /// Keeps what changed since the text was last styled.
+        func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+                         range: NSRange, changeInLength delta: Int) {
+            guard editedMask.contains(.editedCharacters) else { return }
+            editedRange = editedRange.map { NSUnionRange($0, range) } ?? range
+        }
+
+        func styleAll(in textView: NSTextView) {
+            editedRange = nil
+            style(textView, edited: nil)
+        }
+
+        /// Text an input method is composing keeps the marks it draws itself,
+        /// and is styled once it is committed.
+        private func style(_ textView: NSTextView, edited: NSRange?) {
+            guard stylesMarkdown, let storage = textView.textStorage, !textView.hasMarkedText() else { return }
+            let styler = ScratchpadTextStyler(fontSize: fontSize, textColor: textColor)
+            hasFence = styler.style(storage, edited: edited, hadFence: hasFence)
+            editedRange = nil
+            // An empty line starts plain, whatever the line before it is.
+            let text = textView.string as NSString
+            let caret = min(textView.selectedRange().location, text.length)
+            let line = text.paragraphRange(for: NSRange(location: caret, length: 0))
+            if text.substring(with: line).allSatisfy(\.isNewline) { textView.typingAttributes = styler.base }
         }
 
         /// Option-Up/Down moves the current line (or every line a selection
@@ -292,6 +363,7 @@ struct PlainTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard !isApplyingExternalText, let textView = notification.object as? NSTextView else { return }
+            style(textView, edited: editedRange)
             let current = textView.string
             if text.wrappedValue != current { text.wrappedValue = current }
             publishSelection(of: textView, in: current)
@@ -317,5 +389,63 @@ struct PlainTextEditor: NSViewRepresentable {
                 current.distance(from: current.startIndex, to: converted.lowerBound)
                     ..< current.distance(from: current.startIndex, to: converted.upperBound)
         }
+    }
+}
+
+/// A text view with controls floating over its last lines. It keeps room for
+/// them under the text, so the end of it scrolls clear, and leaves the pointer
+/// to them while it is on one.
+class OverlaidTextView: NSTextView {
+    private var bottomRoom: CGFloat = 0
+    private var topInset: CGFloat = 0
+
+    /// The view's inset is the same above and below, so it takes the mean of
+    /// the two and `textContainerOrigin` puts the text back at the top.
+    func keepFree(_ room: CGFloat, in scroll: NSScrollView) {
+        topInset = textContainerInset.height
+        bottomRoom = room
+        textContainerInset = NSSize(width: textContainerInset.width, height: (topInset + room) / 2)
+        invalidateTextContainerOrigin()
+        scroll.scrollerInsets = NSEdgeInsets(top: 0, left: 0, bottom: room, right: 0)
+    }
+
+    override var textContainerOrigin: NSPoint {
+        let origin = super.textContainerOrigin
+        return bottomRoom > 0 ? NSPoint(x: origin.x, y: topInset) : origin
+    }
+
+    /// A line brought into view, as the one being typed is, stops above what
+    /// floats over the text. AppKit takes one under it for visible already.
+    override func scrollRangeToVisible(_ range: NSRange) {
+        super.scrollRangeToVisible(range)
+        guard bottomRoom > 0, let start = caretRect(at: range.location),
+              let end = caretRect(at: NSMaxRange(range)) else { return }
+        var rect = start.union(end)
+        rect.size.height += bottomRoom
+        guard rect.height <= visibleRect.height else { return }
+        // The view grows a step after its text does, and would stop short.
+        if rect.maxY > bounds.maxY { setFrameSize(NSSize(width: frame.width, height: rect.maxY)) }
+        scrollToVisible(rect.intersection(bounds))
+    }
+
+    private func caretRect(at location: Int) -> NSRect? {
+        guard let window else { return nil }
+        let onScreen = firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: nil)
+        return onScreen.height > 0 ? convert(window.convertFromScreen(onScreen), from: nil) : nil
+    }
+
+    private func isCovered(at event: NSEvent) -> Bool {
+        guard bottomRoom > 0, let content = window?.contentView else { return false }
+        let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+        guard let hit = content.hitTest(point) else { return false }
+        return hit !== self && !hit.isDescendant(of: self)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if isCovered(at: event) { NSCursor.arrow.set() } else { super.cursorUpdate(with: event) }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        if isCovered(at: event) { NSCursor.arrow.set() } else { super.mouseMoved(with: event) }
     }
 }

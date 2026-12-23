@@ -349,7 +349,8 @@ final class LatticeHubService: ObservableObject {
                 ScreenRecorderService.shared.toggle()
             }
         case .scratchpad:
-            hideThenOpen { ScratchpadService.shared.show() }
+            let origin: CapturePresentationRouting.Origin = isVisible ? .floatingWindow : .dynamicIsland
+            hideThenOpen { ScratchpadService.shared.show(origin: origin) }
         case .clipboard:
             hideThenOpen(after: 0.1) { ClipboardHistoryService.shared.showHistoryWindow() }
         case .shelf:

@@ -122,9 +122,9 @@ struct TextSnippetsSettings: View {
             // menu always opens in the floating window.
             if islandEnabled && features.isAvailable(.notch) {
                 SettingsControlRow(title: text.openAt) {
-                    SnippetPresentationPicker()
-                        .labelsHidden()
-                        .fixedSize()
+                    IslandPagePicker(title: text.openAt, routing: .snippets) {
+                        SnippetLibraryService.shared.syncWithPreferences()
+                    }
                 }
                 .transition(.settingsReveal)
             }
@@ -258,34 +258,6 @@ struct TextSnippetsSettings: View {
         let id = UUID()
         let snippet: TextSnippet
         let isNew: Bool
-    }
-}
-
-/// Where snippet search opens, the choice Capture and Screen Watcher offer too.
-struct SnippetPresentationPicker: View {
-    @ObservedObject private var l10n = L10n.shared
-    @AppStorage(DefaultsKey.snippetPresentationDestination) private var destination = ""
-    // The island's own page switch moves the choice as well.
-    @AppStorage(DefaultsKey.notchSnippetsWindow) private var pageShown = true
-    @AppStorage(DefaultsKey.notchHiddenModules) private var hiddenPages = ""
-
-    var body: some View {
-        let copy = CaptureInterfaceStrings.localized(l10n.language)
-        Picker(FeatureStrings.snippets(l10n.language).openAt, selection: selection) {
-            Text(copy.automatic).tag(SnippetPresentationRouting.Preference.automatic)
-            Text(copy.dynamicIsland).tag(SnippetPresentationRouting.Preference.dynamicIsland)
-            Text(copy.floatingWindow).tag(SnippetPresentationRouting.Preference.floatingWindow)
-        }
-        .pickerStyle(.menu)
-    }
-
-    private var selection: Binding<SnippetPresentationRouting.Preference> {
-        _ = (destination, pageShown, hiddenPages)
-        return Binding(get: { SnippetPresentationRouting.preference() }, set: { choice in
-            SnippetPresentationRouting.setPreference(choice)
-            NotchService.shared.syncWithPreferences()
-            SnippetLibraryService.shared.syncWithPreferences()
-        })
     }
 }
 

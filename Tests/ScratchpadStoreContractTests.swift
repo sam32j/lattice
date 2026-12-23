@@ -253,8 +253,14 @@ enum ScratchpadExportContract {
         static var errors = 0
         static func show(icon: String, message: String) { errors += 1 }
     }
+    /// What each format makes of a note is checked with the reading it is
+    /// made from; here only the note that reaches the file matters.
+    enum Exporter {
+        static func data(for text: String, as format: ScratchpadExportFormat) throws -> Data { Data(text.utf8) }
+    }
     class Fixture {
         typealias NSSavePanel = Panel
+        typealias ScratchpadExport = Exporter
         typealias NSWindow = Window
         typealias DispatchQueue = Queue
         typealias NotchService = Island
@@ -375,7 +381,7 @@ enum ScratchpadExportContract {
         try "Previous file".write(to: kept, atomically: true, encoding: .utf8)
         closing.exportText(suggestedName: "Notes.txt", from: island)
         let added = closing.document?.addingPad(defaultName: "Notes")
-        closing.document = added?.removing(Fixture.padID)
+        closing.document = added?.removing(Fixture.padID, defaultName: "Notes")
         let failures = HUD.errors
         Panel.latest?.url = kept
         Panel.latest?.finish(.OK)
@@ -407,6 +413,9 @@ enum ScratchpadSaveContract {
         var hasLoaded = true
         var saveFailed = false
         var document: ScratchpadDocument? = .initial(defaultName: "Notes", text: "Unsaved notes")
+        var showsNotes = true
+        var renamingID: UUID?
+        func settleComposition() {}
         var applied = 0
         func apply(_ document: ScratchpadDocument, focus: Bool = false) {
             self.document = document
@@ -432,5 +441,14 @@ enum ScratchpadSaveContract {
         suite.expect(!service.saveFailed && service.applied == 1, "a successful write clears the warning")
         service.commitEdits()
         suite.expect(HUD.messages.count == 1, "a successful write on close shows no HUD")
+        // A page is blank while it still goes by the name notes are made with.
+        let name = FeatureStrings.scratchpad(L10n.shared.language).pageTitle
+        service.createPad(defaultName: name)
+        let blank = service.document?.selectedID
+        service.document = service.document.flatMap { $0.selecting($0.pads[0].id) }
+        service.showsNotes = true
+        service.createPad(defaultName: name)
+        suite.expect(service.document?.pads.count == 3 && service.document?.selectedID == blank && !service.showsNotes,
+                     "a new note takes over the blank page there already is and opens it")
     }
 }

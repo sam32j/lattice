@@ -285,11 +285,8 @@ final class NotchService: ObservableObject {
     private(set) var captureOpenedFromHistory = false
     // Hub history is a utility page, not the standalone Captures module.
     private var captureReturnsToHubHistory = false
-    /// Bumped when Command-W asks the Scratchpad page to close its selected
-    /// pad, so the confirmation stays in the page as it does in the floating pad.
-    @Published private(set) var scratchpadCloseSerial = 0
     /// Find runs against the island's own text view, which the page holds;
-    /// the key arrives here, so it is passed on the way Command-W already is.
+    /// the key arrives here, so it is passed on.
     @Published private(set) var scratchpadFindSerial = 0
     private(set) var scratchpadFindAction = NSTextFinder.Action.showFindInterface
     /// The last ⌘1–⌘9 pressed on the Clipboard page, which the page turns
@@ -2804,8 +2801,8 @@ final class NotchService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 
-    /// The floating pad's tab shortcuts work on its page too. With one pad
-    /// left, Command-W closes the island the way it hides the pad.
+    /// The floating pad's shortcuts work on its page too. From the list,
+    /// Command-W closes the island the way it hides the pad.
     private func handleScratchpadKey(_ event: NSEvent) -> Bool {
         guard selected == .scratchpad, !showingSections else { return false }
         let pad = ScratchpadService.shared
@@ -2815,13 +2812,14 @@ final class NotchService: ObservableObject {
                                                                commandOnly: commandOnly,
                                                                shift: shift,
                                                                canCreatePad: pad.canCreatePad,
-                                                               canClosePad: pad.canClosePad) else {
-            // At the tab limit Command-T still belongs to the pad, not the text.
-            return commandOnly && !shift && event.charactersIgnoringModifiers?.lowercased() == "t"
+                                                               showsNotes: pad.showsNotes) else {
+            // With no room left, the keys still belong to the pad, not the text.
+            return commandOnly && !shift && ["t", "n"].contains(event.charactersIgnoringModifiers?.lowercased())
         }
         switch action {
         case .createPad: pad.createPad(defaultName: FeatureStrings.scratchpad(L10n.shared.language).pageTitle)
-        case .closeSelectedPad: scratchpadCloseSerial += 1
+        case .showNotes: pad.showNotes()
+        case .search: pad.requestSearch()
         case .hidePad: collapse()
         case .find: requestScratchpadFind(.showFindInterface)
         case .findNext: requestScratchpadFind(.nextMatch)
@@ -2928,10 +2926,10 @@ final class NotchService: ObservableObject {
         open(target)
     }
 
-    /// The pad lives in the island when its page is on; otherwise the
-    /// shortcut opens the floating pad as it always did.
+    /// The pad stays in the island unless its settings open it in its window.
     func openScratchpad() {
-        if !showScratchpad() { perform { ScratchpadService.shared.show() } }
+        if IslandPageRouting.scratchpad.opensInIsland(origin: .dynamicIsland), showScratchpad() { return }
+        perform { ScratchpadService.shared.show(origin: .dynamicIsland) }
     }
 
     @discardableResult

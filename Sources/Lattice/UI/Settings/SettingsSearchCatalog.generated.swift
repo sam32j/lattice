@@ -148,7 +148,8 @@ enum SettingsSearchCatalog {
             ]
         case .scratchpad:
             return [
-                SettingsSearchEntry(title: FeatureStrings.scratchpad(language).pageTitle, destination: FeatureSettingsDestination(.scratchpad, sectionAnchor: .scratchpad), feature: .scratchpad, shownWhen: nil, shownIf: nil, aliases: ["notes", "quick notes", "memo", "retention", "opacity"]),
+                SettingsSearchEntry(title: FeatureStrings.scratchpad(language).openAt, destination: FeatureSettingsDestination(.scratchpad, sectionAnchor: .scratchpad), feature: .scratchpad, shownWhen: AppFeature.scratchpad.availabilityKey, shownIf: nil, aliases: [FeatureStrings.scratchpad(language).closeOnClickOutside, "shortcut", "floating window", "click outside"]),
+                SettingsSearchEntry(title: FeatureStrings.scratchpad(language).retentionTitle, destination: FeatureSettingsDestination(.scratchpad, sectionAnchor: .scratchpadNotes), feature: .scratchpad, shownWhen: AppFeature.scratchpad.availabilityKey, shownIf: nil, aliases: [FeatureStrings.scratchpad(language).textSize, FeatureStrings.scratchpad(language).showsFormatting, FeatureStrings.scratchpad(language).exportAll, "font size", "retention", "expire"]),
             ]
         case .screenshot:
             return [
@@ -214,6 +215,7 @@ enum SettingsSearchCatalog {
         case .monitor: return ["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"]
         case .mouse: return ["scroll faster", "scroll speed", "debounce"]
         case .notch: return ["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]
+        case .scratchpad: return ["notes", "quick notes", "memo", "markdown"]
         case .screenshot: return ["ocr", "color picker", "screen text", "scroll capture"]
         case .shortcuts: return ["hotkey", "hotkeys", "keybinding", "keyboard shortcut", "global shortcut"]
         case .textSnippets: return ["snippet library", "trigger", "expansion", "text expansion", "abbreviation"]

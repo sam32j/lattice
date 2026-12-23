@@ -59,6 +59,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case cameraPreview
     case wallpaper
     case scratchpad
+    case scratchpadNotes
     case cleaningMode
     case soundOutputSwitcher
     case keyboardBrightnessShortcuts
@@ -145,7 +146,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
             return .keyboard
         case .musicPlayer, .musicPlayback, .musicLook, .musicMenuBar, .musicBlocking:
             return .music
-        case .scratchpad:
+        case .scratchpad, .scratchpadNotes:
             return .scratchpad
         // The App Switcher is a section of the Dock & Applications page.
         case .switcher, .dock, .dockClick: return .dock

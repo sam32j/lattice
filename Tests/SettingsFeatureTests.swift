@@ -269,7 +269,7 @@ enum SettingsFeatureTests {
                 && backupKeys.contains(DefaultsKey.scratchpadShortcutEnabled)
                 && backupKeys.contains(DefaultsKey.scratchpadRetention)
                 && backupKeys.contains(DefaultsKey.scratchpadCloseOnClickOutside)
-                && backupKeys.contains(DefaultsKey.scratchpadBackgroundOpacity)
+                && backupKeys.contains(DefaultsKey.scratchpadPresentationDestination)
                 // The pad's own text is the user's material, kept in the app's
                 // private container instead (issue #1197).
                 && !backupKeys.contains(DefaultsKey.scratchpadDocument),
@@ -762,7 +762,7 @@ enum SettingsFeatureTests {
                 DefaultsKey.monitorInterval: true,
                 DefaultsKey.dockPreviewBackgroundOpacity: true,
                 DefaultsKey.smoothScrollStep: 60,
-                DefaultsKey.scratchpadBackgroundOpacity: 0.5,
+                DefaultsKey.scratchpadTextSize: 15.5,
                 DefaultsKey.focusFollowsMouseExceptions: [1],
                 DefaultsKey.autoQuitExceptions: ["com.example.editor"],
                 DefaultsKey.switcherAppRules: ["com.example.editor": 1],
@@ -787,7 +787,7 @@ enum SettingsFeatureTests {
                 && bridgedSettings?[DefaultsKey.switcherAppRules] == nil,
                "wrong collection element types are dropped on import")
         suite.expect(bridgedSettings?[DefaultsKey.smoothScrollStep] as? Int == 60
-                && bridgedSettings?[DefaultsKey.scratchpadBackgroundOpacity] as? Double == 0.5
+                && bridgedSettings?[DefaultsKey.scratchpadTextSize] as? Double == 15.5
                 && bridgedSettings?[DefaultsKey.autoQuitExceptions] as? [String]
                     == ["com.example.editor"]
                 && bridgedSettings?[DefaultsKey.mouseButtonShortcuts] as? [String: String]

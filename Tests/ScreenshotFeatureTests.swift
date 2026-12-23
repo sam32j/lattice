@@ -3469,18 +3469,21 @@ enum ScreenshotFeatureTests {
         suite.expect(GlobalShortcutRole.scratchpad.requiredEnableKeys == [DefaultsKey.scratchpadShortcutEnabled]
                 && GlobalShortcutRole.scratchpad.feature == .scratchpad,
                "the scratchpad shortcut role gates on its toggle and feature")
-        let scratchpadViewSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Scratchpad/ScratchpadView.swift",
-            encoding: .utf8)) ?? ""
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.scratchpadShowsFormatting] as? Bool == true
+                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.scratchpadShowsFormatting),
+               "the formatting tools show by default and the choice travels with the settings backup")
+        // A plain button is clicked only where it is drawn, so each control
+        // says its whole padded shape is its target.
         let scratchpadHitTargetContracts = [
-            "Image(systemName: \"plus\")\n                    .font(.system(size: 12, weight: .semibold))\n                    .frame(width: 22, height: 22)\n                    .contentShape(Rectangle())",
-            "Image(systemName: \"ellipsis\")\n                    .font(.system(size: 12, weight: .semibold))\n                    .frame(width: 22, height: 22)\n                    .contentShape(Rectangle())",
-            ".fill(selected ? Color.accentColor.opacity(0.16) : Color.clear)\n                }\n                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))",
-            "Image(systemName: service.isPinned ? \"pin.fill\" : \"pin\")\n                    .font(.system(size: 12, weight: .semibold))\n                    .frame(width: 22, height: 22)\n                    .contentShape(Rectangle())",
-            "Image(systemName: \"xmark.circle.fill\")\n                    .font(.system(size: 14))\n                    .foregroundStyle(.secondary)\n                    .frame(width: 22, height: 22)\n                    .contentShape(Rectangle())",
+            ("Scratchpad/ScratchpadView", ".frame(height: 28)\n                .contentShape(Capsule())"),
+            ("Scratchpad/ScratchpadToolbar", ".frame(width: side, height: side)\n            .background(.primary.opacity(selected ? 0.12 : 0), in: Circle())\n            .contentShape(Circle())"),
+            ("Scratchpad/ScratchpadNotesList", ".contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))"),
+            ("Notch/NotchComponents", ".frame(width: 28, height: 28)\n                .background(foreground.opacity(fill), in: shape)\n                .contentShape(shape)"),
         ]
-        suite.expect(scratchpadHitTargetContracts.allSatisfy { scratchpadViewSource.contains($0) },
-               "the scratchpad tab bar and header controls keep their full padded hit targets")
+        for (file, target) in scratchpadHitTargetContracts {
+            let source = (try? String(contentsOfFile: "Sources/Lattice/UI/\(file).swift", encoding: .utf8)) ?? ""
+            suite.expect(source.contains(target), "the scratchpad's controls in \(file) keep their full padded hit targets")
+        }
         suite.expect(ScratchpadRetention.sanitized("day") == .day
                 && ScratchpadRetention.sanitized("week") == .week
                 && ScratchpadRetention.sanitized("month") == .month
@@ -3517,21 +3520,6 @@ enum ScreenshotFeatureTests {
                 }
                 && markdownPreview[1].text.runs.contains { $0.link != nil },
                "the scratchpad preview renders semantic blocks and inline formatting")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.scratchpadBackgroundOpacity] as? Double == 0.0,
-               "the scratchpad keeps its familiar translucent background by default")
-        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.scratchpadBackgroundOpacity),
-               "the scratchpad background choice travels with the settings backup")
-        suite.expect(ScratchpadSupport.sanitizedBackgroundOpacity(0.7) == 0.7,
-               "a scratchpad background opacity inside the range is kept")
-        suite.expect(ScratchpadSupport.sanitizedBackgroundOpacity(0)
-                == ScratchpadSupport.backgroundOpacityRange.lowerBound
-                && ScratchpadSupport.sanitizedBackgroundOpacity(-3)
-                == ScratchpadSupport.backgroundOpacityRange.lowerBound,
-               "the scratchpad background never goes below the familiar translucent style")
-        suite.expect(ScratchpadSupport.sanitizedBackgroundOpacity(4) == 1.0
-                && ScratchpadSupport.sanitizedBackgroundOpacity(.nan) == 1.0
-                && ScratchpadSupport.sanitizedBackgroundOpacity(.infinity) == 1.0,
-               "a high or broken scratchpad opacity falls back to fully opaque")
         let scratchpadNow = Date(timeIntervalSince1970: 1_784_000_000)
         suite.expect(!ScratchpadSupport.shouldClear(lastEdited: nil, now: scratchpadNow, retention: .day)
                 && !ScratchpadSupport.shouldClear(lastEdited: scratchpadNow.addingTimeInterval(-90_000),
@@ -3575,65 +3563,33 @@ enum ScreenshotFeatureTests {
                 && threePads?.renaming(secondPadID, to: "   ") == nil,
                "scratchpad names stay single-line, bounded and never empty")
         let selectedFirst = renamedPad?.selecting(firstPadID)
-        let removedFirst = selectedFirst?.removing(firstPadID)
+        let removedFirst = selectedFirst?.removing(firstPadID, defaultName: "Scratchpad")
         suite.expect(removedFirst?.pads.map(\.id) == [secondPadID, thirdPadID]
                 && removedFirst?.selectedID == secondPadID,
-               "closing the selected scratchpad keeps order and selects its nearest neighbor")
-        suite.expect(migratedScratchpad.removing(firstPadID) == nil,
-               "the last scratchpad cannot be closed")
-        suite.expect(ScratchpadSupport.requiresCloseConfirmation(migratedScratchpad.pads[0])
-                && !ScratchpadSupport.requiresCloseConfirmation(
-                    ScratchpadDocument.initial(defaultName: "Scratchpad").pads[0]),
-               "only closing a scratchpad with content needs destructive confirmation")
+               "deleting the open scratchpad keeps order and selects its nearest neighbor")
+        let removedLast = migratedScratchpad.removing(firstPadID, defaultName: "Scratchpad")
+        suite.expect(removedLast?.pads.count == 1 && removedLast?.pads[0].text.isEmpty == true
+                && removedLast?.pads[0].id != firstPadID && removedLast?.selectedID == removedLast?.pads[0].id,
+               "deleting the last scratchpad leaves a blank page to write on")
 
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "t",
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == .createPad,
-               "Command-T creates a scratchpad tab while the pad is focused")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "t",
-                                                   commandOnly: true,
-                                                   canCreatePad: false,
-                                                   canClosePad: true) == nil,
-               "Command-T is idle at the scratchpad tab limit")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "w",
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == .closeSelectedPad,
-               "Command-W closes the selected scratchpad tab when more than one remains")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "w",
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: false) == .hidePad,
-               "Command-W on the last scratchpad tab hides the pad")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "t",
-                                                   commandOnly: false,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == nil
-                && ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "w",
-                                                       commandOnly: false,
-                                                       canCreatePad: true,
-                                                       canClosePad: true) == nil
-                && ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "a",
-                                                       commandOnly: true,
-                                                       canCreatePad: true,
-                                                       canClosePad: true) == nil,
-               "scratchpad tab shortcuts need Command alone on T or W")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "W",
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == .closeSelectedPad,
-               "Caps Lock preserves the scratchpad close shortcut")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "z",
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == nil,
+        func scratchpadKey(_ key: String?, commandOnly: Bool = true, canCreate: Bool = true,
+                           inList: Bool = false) -> ScratchpadFocusedShortcut.Action? {
+            ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: key, commandOnly: commandOnly,
+                                             canCreatePad: canCreate, showsNotes: inList)
+        }
+        suite.expect(scratchpadKey("t") == .createPad && scratchpadKey("n") == .createPad
+                && scratchpadKey("n", inList: true) == .createPad,
+               "Command-N and Command-T start a scratchpad from a note and from the list")
+        suite.expect(scratchpadKey("t", canCreate: false) == nil && scratchpadKey("n", canCreate: false) == nil,
+               "neither starts one past the limit")
+        suite.expect(scratchpadKey("w") == .showNotes && scratchpadKey("W") == .showNotes
+                && scratchpadKey("w", inList: true) == .hidePad,
+               "Command-W steps from a note to the list and from the list out of the pad, Caps Lock or not")
+        suite.expect(scratchpadKey("t", commandOnly: false) == nil && scratchpadKey("w", commandOnly: false) == nil
+                && scratchpadKey("a") == nil && scratchpadKey(nil) == nil,
+               "scratchpad shortcuts need Command alone on their own keys")
+        suite.expect(scratchpadKey("z") == nil,
                "the AZERTY Z at the US W position must not close a scratchpad")
-        suite.expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: nil,
-                                                   commandOnly: true,
-                                                   canCreatePad: true,
-                                                   canClosePad: true) == nil,
-               "events without a character do not trigger scratchpad tab shortcuts")
         var limitedScratchpads = migratedScratchpad
         for _ in 2...ScratchpadDocument.maximumPadCount {
             limitedScratchpads = limitedScratchpads.addingPad(defaultName: "Scratchpad")!
@@ -3654,6 +3610,11 @@ enum ScreenshotFeatureTests {
         suite.expect(retainedScratchpads.pads[0].text.isEmpty
                 && retainedScratchpads.pads[1].text == "recent text",
                "retention clears only scratchpads whose own text expired")
+        var keptScratchpads = ScratchpadDocument.initial(defaultName: "Scratchpad", id: firstPadID, text: "kept text",
+                                                         modifiedAt: scratchpadNow.addingTimeInterval(-90_000))
+            .pinning(firstPadID, true)!
+        keptScratchpads.applyRetention(.day, now: scratchpadNow)
+        suite.expect(keptScratchpads.pads[0].text == "kept text", "a pinned scratchpad never expires")
         let scratchpadDocumentData = renamedPad?.encoded()
         let decodedScratchpads = ScratchpadDocument.decoded(scratchpadDocumentData,
                                                             defaultName: "Scratchpad")
