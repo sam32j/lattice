@@ -1015,9 +1015,11 @@ enum HomebrewCleanupInspector {
 
     /// Mirrors Homebrew's `Cleanup#cleanup_unreferenced_downloads`: finds every
     /// entry in `<cache>/downloads` that is not targeted by a symlink in the
-    /// standard Homebrew cache directories.
-    static func unreferencedDownloads(in cacheURL: URL) -> Snapshot {
+    /// standard Homebrew cache directories. A download still in progress is left
+    /// out, as Homebrew leaves it alone while its lock is held.
+    static func unreferencedDownloads(in cacheURL: URL, brewPath: String) -> Snapshot {
         let fm = FileManager.default
+        let locks = prefix(of: brewPath).appending(path: "var/homebrew/locks", directoryHint: .isDirectory)
         let downloadsDir = cacheURL.appending(path: "downloads", directoryHint: .isDirectory)
         guard let downloadChildren = try? fm.contentsOfDirectory(at: downloadsDir,
                                                                  includingPropertiesForKeys: nil,
@@ -1057,6 +1059,10 @@ enum HomebrewCleanupInspector {
             if referenced.contains(stdPath) || referenced.contains(resolvedPath) {
                 continue
             }
+            if child.pathExtension == "incomplete",
+               isLocked(locks.appending(path: child.lastPathComponent + ".download.lock")) {
+                continue
+            }
             unreferenced.append(Entry(url: child, bytes: diskUsage(of: child, fm: fm)))
         }
         return Snapshot(entries: unreferenced)
@@ -1074,31 +1080,63 @@ enum HomebrewCleanupInspector {
         return (bytes, count)
     }
 
-    /// Sums Cellar rack disk usage for formulae listed under `Would autoremove`
-    /// that were not already listed on a `Would remove:` line.
+    private static func prefix(of brewPath: String) -> URL {
+        URL(fileURLWithPath: brewPath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// Whether another process holds the lock file. This only asks: taking the
+    /// lock, even for a moment, could make a running `brew` give up.
+    static func isLocked(_ url: URL) -> Bool {
+        let descriptor = open(url.path, O_RDONLY | O_CLOEXEC)
+        guard descriptor >= 0 else { return false }
+        defer { close(descriptor) }
+        var lock = flock()
+        lock.l_type = Int16(F_WRLCK)
+        lock.l_whence = Int16(SEEK_SET)
+        return fcntl(descriptor, F_GETLK, &lock) == 0 && lock.l_type != Int16(F_UNLCK)
+    }
+
+    /// Sums the disk usage of the kegs that go with the formulae listed under
+    /// `Would autoremove`, apart from any already on a `Would remove:` line.
+    /// Homebrew removes one keg for each formula and leaves other versions.
     static func autoremoveKegBytes(formulaNames: [String],
                                    brewPath: String,
                                    alreadyListedPaths: Set<String>) -> UInt64 {
         guard !formulaNames.isEmpty else { return 0 }
         let fm = FileManager.default
-        let prefix = URL(fileURLWithPath: brewPath).deletingLastPathComponent().deletingLastPathComponent()
+        let prefix = Self.prefix(of: brewPath)
         let cellar = prefix.appending(path: "Cellar", directoryHint: .isDirectory)
         var total: UInt64 = 0
         var seen = Set<String>()
         for raw in formulaNames {
             let name = URL(fileURLWithPath: raw).lastPathComponent
             guard !name.isEmpty, name != ".", name != "..", seen.insert(name).inserted else { continue }
-            let rack = cellar.appending(path: name, directoryHint: .isDirectory)
-            let rackPath = rack.standardizedFileURL.path
-            guard fm.fileExists(atPath: rackPath) else { continue }
-            let alreadyCounted = alreadyListedPaths.contains { listed in
-                listed == rackPath || listed.hasPrefix(rackPath + "/")
-            }
-            if !alreadyCounted {
-                total &+= diskUsage(of: rack, fm: fm)
-            }
+            guard let keg = autoremovedKeg(of: name, prefix: prefix, cellar: cellar, fm: fm) else { continue }
+            let listed = alreadyListedPaths.contains(keg.path)
+                || alreadyListedPaths.contains(keg.deletingLastPathComponent().path)
+            if !listed { total &+= diskUsage(of: keg, fm: fm) }
         }
         return total
+    }
+
+    /// Homebrew's `Formula#any_installed_keg`: the keg `opt` links to, or the
+    /// latest version when there is no such link.
+    private static func autoremovedKeg(of name: String, prefix: URL, cellar: URL, fm: FileManager) -> URL? {
+        let opt = prefix.appending(path: "opt", directoryHint: .isDirectory)
+        if let target = try? fm.destinationOfSymbolicLink(atPath: opt.appending(path: name).path) {
+            let keg = (target.hasPrefix("/") ? URL(fileURLWithPath: target) : opt.appending(path: target)).standardizedFileURL
+            if keg.deletingLastPathComponent().deletingLastPathComponent().path == cellar.standardizedFileURL.path,
+               fm.fileExists(atPath: keg.path) {
+                return keg
+            }
+        }
+        let rack = cellar.appending(path: name, directoryHint: .isDirectory).standardizedFileURL
+        let versions = (try? fm.contentsOfDirectory(at: rack, includingPropertiesForKeys: [.isDirectoryKey],
+                                                    options: [.skipsHiddenFiles])) ?? []
+        return versions
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+            .max { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedAscending }
+            .map { rack.appending(path: $0.lastPathComponent, directoryHint: .isDirectory) }
     }
 
     private static func recordSymlinkTarget(of url: URL, into set: inout Set<String>, fm: FileManager) {

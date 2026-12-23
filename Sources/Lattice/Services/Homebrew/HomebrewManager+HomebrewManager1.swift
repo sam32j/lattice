@@ -254,7 +254,7 @@ extension HomebrewManager {
             if !cancellation.isCancelled && result.status == 0 {
                 let parsed = HomebrewCleanupParser.parse(result.output)
                 let cacheURL = HomebrewCleanupInspector.cacheURL(environment: environment)
-                let unreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL)
+                let unreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL, brewPath: brewPath)
                 let autoremoveNames = HomebrewCleanupParser.autoremoveFormulaNames(from: result.output)
                 let listedPaths = HomebrewCleanupParser.listedRemovedPaths(from: result.output)
                 let autoremoveBytes = HomebrewCleanupInspector.autoremoveKegBytes(

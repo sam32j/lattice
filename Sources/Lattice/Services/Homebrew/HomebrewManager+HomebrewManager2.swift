@@ -71,7 +71,7 @@ extension HomebrewManager {
         runStreaming(command,
                      beforeStart: action == .cleanup ? {
                          let cacheURL = HomebrewCleanupInspector.cacheURL(environment: HomebrewEnvironment.forBrew)
-                         preCleanupUnreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL)
+                         preCleanupUnreferenced = HomebrewCleanupInspector.unreferencedDownloads(in: cacheURL, brewPath: brewPath)
                      } : nil,
                      onOutput: { [weak self] chunk in
                          self?.appendLog(chunk)

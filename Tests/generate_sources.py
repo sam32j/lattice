@@ -3030,9 +3030,12 @@ def main():
             .replace("private func", "func", 1)
           + "}\n}\n")
 
-    write("NotchReviewInteraction.swift", "import Foundation\nimport SwiftUI\nextension NotchReviewInteractionContract {\n"
+    write("NotchReviewInteraction.swift", "import AppKit\nimport Carbon.HIToolbox\nimport SwiftUI\nextension NotchReviewInteractionContract {\n"
           + "final class SnippetPage: SnippetState {\n"
-          + declaration("Sources/Lattice/UI/Notch/NotchSnippetsView.swift", "    private func appeared()").replace("private func", "func", 1)
+          + "".join(declaration("Sources/Lattice/UI/Notch/NotchSnippetsView.swift", prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func appeared()", "    private func openSearch()",
+                                   "    private func closeSearch()", "    private func handleKey(",
+                                   "    private func moveHighlight("])
           + "}\nfinal class Insertion: InsertionState {\n"
           + declaration("Sources/Lattice/Services/Snippets/SnippetLibraryService.swift", "    func insert(_ snippet:").split("        if let target")[0]
           + "}\n}\nfinal class MusicStrip: MusicState {\n"
@@ -3318,7 +3321,8 @@ def main():
           + "extension AgentClaudeServerTests {\nfinal class Host: Fixture {\n"
           + "".join(declaration("Sources/Lattice/Services/AgentUsage/AgentUsageService.swift", prefix)
                     .replace("private func", "func", 1)
-                    for prefix in ["    private func readClaudePlan(", "    private func readClaudeApp(", "    private func checkLimits(",
+                    for prefix in ["    private func readClaudePlan(", "    private func readsUsualClaudeLogin(", "    private func readClaudeApp(",
+                                   "    private func checkLimits(",
                                    "    private func reportRenewals(", "    private func claudeLimitsDue(",
                                    "    private func noteClaudeCheck(", "    private func networkChanged("])
           + "}\n}\n")

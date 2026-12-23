@@ -40,6 +40,11 @@ struct ClaudeAccountSheet: View {
         effectiveSelected ?? selected
     }
 
+    /// The Claude app's reading can stand in only for the usual login.
+    private var usesClaudeApp: Bool {
+        usage.claudeProfile.id == activeSelection ? usage.claudeProfile.isUsualLogin : activeSelection.isEmpty
+    }
+
     private var options: [Entry] {
         guard !entries.isEmpty else {
             return [Entry(profile: ClaudeAccountProfile(directory: selected))]
@@ -197,7 +202,7 @@ struct ClaudeAccountSheet: View {
         let limits = usage.snapshot.limits[.claude]
         let account = limits.flatMap { $0.source == .account ? $0.observedAt : nil }
         let fresh: (Date) -> Bool = { now.timeIntervalSince($0) < AgentClaudeAppUsage.freshness }
-        let app = activeSelection.isEmpty
+        let app = usesClaudeApp
             ? [limits?.source == .claudeApp ? limits?.observedAt : nil, usage.claudeAppChecked].compactMap { $0 }.filter(fresh).max()
             : nil
         let current = account.flatMap { fresh($0) ? $0 : nil } ?? app
@@ -211,7 +216,7 @@ struct ClaudeAccountSheet: View {
                                action: .refresh)
         }
         if let failure = usage.claudeAccountFailure {
-            let offerApp = failure == .missing && claudeApp == nil && activeSelection.isEmpty
+            let offerApp = failure == .missing && claudeApp == nil && usesClaudeApp
             return LimitStatus(tone: .failed, text: text.checkFailed, detail: agentText.claudeCode(failure),
                                action: offerApp ? .getClaude : .refresh)
         }
@@ -299,15 +304,17 @@ struct ClaudeAccountSheet: View {
         DispatchQueue.global(qos: .utility).async {
             let home = FileManager.default.homeDirectoryForCurrentUser
             let active = ClaudeAccountProfile(directory: current).resolved(home: home)
-            let profiles = [ClaudeAccountProfile(), active]
-                + ClaudeAccountProfile.discover(home: home)
-            let found = ClaudeAccountProfile.deduplicate(profiles, home: home).map { profile in
+            let found = ClaudeAccountProfile.listed(active: active, home: home).map { profile in
                 Entry(profile: profile, identity: profile.read(home: home).identity, available: profile.isAvailable(home: home))
             }
             DispatchQueue.main.async {
                 guard readID == id else { return }
+                // Which account file is current can change while the choice
+                // does not. The service moves first, so its limits are never
+                // shown under another account.
+                if NotchAgentSupport.isEnabled(), usage.claudeProfile != active { usage.syncWithPreferences() }
                 entries = found
-                effectiveSelected = active.id
+                effectiveSelected = NotchAgentSupport.isEnabled() ? usage.claudeProfile.id : active.id
             }
         }
     }
@@ -321,15 +328,7 @@ struct ClaudeAccountSheet: View {
         let home = FileManager.default.homeDirectoryForCurrentUser
         panel.directoryURL = home
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let profile = ClaudeAccountProfile(directory: folder.path)
-        if profile.isHomeDefaultDirectory(home: home) {
-            let resolved = profile.resolved(home: home)
-            if resolved.isDefault || resolved.isAvailable(home: home) {
-                selected = resolved.directory
-                return
-            }
-        }
-        if profile.isAvailable(home: home) {
+        if let profile = ClaudeAccountProfile.chosen(folder, home: home) {
             selected = profile.directory
         } else {
             invalidFolder = true

@@ -110,6 +110,8 @@ final class AgentUsageService: ObservableObject {
     private var claudeIdentity: ClaudeAccountProfile.Identity?
     private var readerClaudeProfile = ClaudeAccountProfile()
     private var claudeProfileModified: Date?
+    /// Whether the profile was still the usual login when these files were read.
+    private var claudeLoginCheck: (profile: ClaudeAccountProfile, files: [Date?], isUsual: Bool)?
     private var claudeAppModified: Date?
     private var claudeAppSamples: [AgentClaudeAppUsage.Sample] = []
     private var claudeAccountLimits: AgentLimits?
@@ -272,6 +274,7 @@ final class AgentUsageService: ObservableObject {
             claudeOrganization = nil
             claudeIdentity = nil
             claudeProfileModified = nil
+            claudeLoginCheck = nil
             claudeAppModified = nil
             claudeAppSamples = []
             claudeAccountLimits = nil
@@ -904,6 +907,26 @@ final class AgentUsageService: ObservableObject {
         claudePlan = reading.plan
     }
 
+    /// The usual login's two account files can come to hold two accounts while
+    /// this reads one of them. The Claude app may then be signed in to the
+    /// other, so its limits stop counting at once, and the profile is resolved
+    /// again for its logs. Runs on `queue`.
+    private func readsUsualClaudeLogin() -> Bool {
+        let profile = readerClaudeProfile
+        guard profile.standsForDefault else { return profile.isUsualLogin }
+        let files = ClaudeAccountProfile.accountFileDates(home: home)
+        if let check = claudeLoginCheck, check.profile == profile, check.files == files { return check.isUsual }
+        let isUsual = profile.resolved(home: home).isUsualLogin
+        claudeLoginCheck = (profile, files, isUsual)
+        if !isUsual {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.running, !self.paused else { return }
+                self.syncWithPreferences()
+            }
+        }
+        return isUsual
+    }
+
     /// Reads the limits the Claude app saved when the file changes, and
     /// places them at `now` on every call, since a session ages out between
     /// saves. Runs on `queue`.
@@ -918,7 +941,7 @@ final class AgentUsageService: ObservableObject {
         // Desktop history identifies an organization, not an individual
         // account. A chosen profile uses only its own CLI reading, even if
         // the default app happens to be signed in to the same organization.
-        if !readerClaudeProfile.isDefault {
+        if !readsUsualClaudeLogin() {
             claudeAppModified = nil
             claudeAppSamples = []
             if let reading = AgentClaudeServer.current(claudeAccountLimits, now: now) {

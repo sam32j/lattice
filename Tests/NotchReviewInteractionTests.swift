@@ -5,13 +5,14 @@ import SwiftUI
 enum NotchReviewInteractionContract {
     struct PowerReading { var chargePercent: Int?; var isCharging = false; var externalConnected = false }
     final class Window {}
-    struct NSEvent { let keyCode: UInt16; var window: Window? }
     struct Entry { let id = UUID() }
     final class Library {
         var query = "foo"
         var entries = [Entry()]
         var rows: [Entry] { query.isEmpty ? entries : [] }
+        var inserted: [UUID] = []
         func reloadSnippets() {}
+        func insert(_ entry: Entry) { inserted.append(entry.id) }
     }
     class SnippetState {
         var preview = false
@@ -19,6 +20,10 @@ enum NotchReviewInteractionContract {
         var searchOpen = false
         var highlightedID: UUID?
         var searching = false
+        var searchAnimation: Animation?
+    }
+    enum SnippetLibraryService {
+        static func digitIndex(for keyCode: UInt16) -> Int? { keyCode == 18 ? 0 : nil }
     }
     enum AppFeature { enum textSnippets { static let isAvailable = true } }
     struct TextSnippet {}
@@ -78,6 +83,26 @@ enum NotchReviewInteractionTests {
         suite.expect(snippets.library.query.isEmpty && !snippets.searchOpen
             && snippets.highlightedID == snippets.library.entries.first?.id,
             "opening Snippets clears a hidden stale filter and selects the first visible item")
+        // The first key belongs to the field's editor, so an input method can
+        // start a word with it. The page only shows the field.
+        suite.expect(snippets.searching
+            && !snippets.handleKey(keyCode: 45, characters: "n", modifiers: [], composing: false, editing: true)
+            && snippets.searchOpen && snippets.library.query.isEmpty,
+            "a letter typed on the Snippets page shows the search and goes on to its field")
+        suite.expect(!snippets.handleKey(keyCode: 36, characters: "\r", modifiers: [], composing: true, editing: true)
+            && snippets.library.inserted.isEmpty,
+            "Return stays the input method's while it composes in the Snippets search")
+        snippets.library.query = "foo"
+        snippets.closeSearch()
+        suite.expect(snippets.library.query.isEmpty && !snippets.searchOpen && snippets.searching,
+            "closing the Snippets search empties and hides it and keeps its field ready for the next key")
+        snippets.searching = false
+        suite.expect(!snippets.handleKey(keyCode: 45, characters: "n", modifiers: [], composing: false, editing: false)
+            && snippets.searchOpen && snippets.searching,
+            "typing after the focus left the Snippets search brings the focus back to it")
+        suite.expect(snippets.handleKey(keyCode: 36, characters: "\r", modifiers: [], composing: false, editing: true)
+            && snippets.library.inserted == [snippets.library.entries[0].id],
+            "Return still inserts the highlighted snippet")
         let preview = C.SnippetPage(); preview.preview = true; preview.appeared()
         suite.expect(preview.library.query == "foo", "settings preview leaves live snippet state alone")
         let insertion = C.Insertion()

@@ -2554,6 +2554,11 @@ enum CommandBarFeatureTests {
         suite.expect(captureEnd.contains("ShortcutRecordingTap.end()")
                 && captureEnd.contains("ShortcutCapture.end()"),
                "leaving the card gives the keyboard back")
+        let hubChangeParts = (commandBarCode.components(separatedBy: "func noteHubChange()").last ?? "")
+            .components(separatedBy: "\n    }\n")
+        suite.expect(hubChangeParts.count > 1
+                && hubChangeParts[0].contains("if !ShortcutCapture.isCapturing { syncRowHotkeys() }"),
+               "a feature change during a shortcut recording leaves the row shortcuts silent until it ends")
 
         // Dates and places, answered by the calendar this Mac carries.
         var gregorian = Calendar(identifier: .gregorian)
