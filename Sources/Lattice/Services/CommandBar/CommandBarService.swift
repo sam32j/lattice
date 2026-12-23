@@ -1237,7 +1237,9 @@ final class CommandBarService: ObservableObject {
         guard AppFeature.commandBar.isAvailable else { return }
         rebuildCatalog()
         rebuildRunningEntries()
-        syncRowHotkeys()
+        // While a shortcut is being recorded every key stays silent; the end
+        // of the recording reads them back in `syncWithPreferences`.
+        if !ShortcutCapture.isCapturing { syncRowHotkeys() }
         if isVisible { refreshResults() }
         objectWillChange.send()
     }
