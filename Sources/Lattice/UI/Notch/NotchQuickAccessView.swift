@@ -251,7 +251,6 @@ struct NotchQuickAccessView: View {
             .animation(.spring(duration: 0.42, bounce: 0.14))
     }
 
-    @ViewBuilder
     private func editingBubble(_ placement: NotchQuickAccessPlacement) -> some View {
         let button = placement.button
         let isSlot = NotchQuickAccessEditing.placeholderSide(for: button.id) != nil

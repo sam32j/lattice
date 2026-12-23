@@ -403,6 +403,10 @@ enum NotchCompactTests {
         editor.undoManager?.undo()
         suite.expect(editor.string == "- [x] done\n- [ ] open\n- [ ] new",
                      "one undo after a checkbox click puts the box back")
+        // Each Command-Z is its own event, so layout catches up between two.
+        // Undoing twice with no layout pass between them leaves TextKit 2
+        // invalidating the line the first undo removed.
+        settle(host)
         editor.undoManager?.undo()
         suite.expect(editor.string == "- [x] done\n- [ ] open",
                      "what was typed before a checkbox click can still be undone after it")

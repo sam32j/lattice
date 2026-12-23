@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import os
 
 /// A key nonactivating panel receives shortcuts, but does not necessarily own
 /// the system cursor. Claim both main and key before activating so AppKit has
@@ -27,6 +28,9 @@ final class ScreenshotCaptureFocusSession {
             })
         }
     }
+
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "lattice",
+                                    category: "capture-focus")
 
     private let application: ApplicationFocus
     private let startedInApplication: Bool
@@ -64,7 +68,7 @@ final class ScreenshotCaptureFocusSession {
                                  completion: completion)
                 return
             }
-            NSLog("Capture focus: original application could not accept activation")
+            Self.log.notice("Original application could not accept activation")
         }
         finishRestoration(completion: completion)
     }
@@ -72,7 +76,7 @@ final class ScreenshotCaptureFocusSession {
     private func awaitRestoration(until deadline: TimeInterval, completion: @escaping () -> Void) {
         guard application.isFrontmost(), ProcessInfo.processInfo.systemUptime < deadline else {
             if application.isFrontmost() {
-                NSLog("Capture focus: application handoff timed out")
+                Self.log.notice("Application handoff timed out")
             }
             finishRestoration(completion: completion)
             return

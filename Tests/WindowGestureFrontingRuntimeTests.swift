@@ -165,9 +165,9 @@ enum WindowGestureFrontingRuntimeTests {
         host.flushGestureApplies()
         RunLoop.main.run(until: Date().addingTimeInterval(0.01))
         let log = boundary.log
-        print("WINDOW_FRONTING callbackMs=\(duration * 1000) log=\(log)")
         suite.expect(duration < 0.075,
-                     "a slow application fronting response does not stall the modifier-drag input callback")
+                     "a slow application fronting response does not stall the modifier-drag input callback "
+                         + "(callback \(String(format: "%.1f", duration * 1000)) ms, log \(log))")
         suite.expect(log.firstIndex(of: "front-end:7")! < log.firstIndex(of: "suspend")!,
                      "the selected window comes forward before entering the normal drag preparation")
         suite.expect(log.filter { $0 == "front-start:7" }.count == 1
