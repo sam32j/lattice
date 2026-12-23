@@ -77,7 +77,7 @@ struct LatticeHubView: View {
                     .padding(.bottom, 12)
             }
             mainContent
-            if launcher.activeUtility == nil {
+            if launcher.activeUtility == nil || notchSize == nil {
                 if notchSize != nil {
                     editingContent.padding(.top, 6)
                         .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +85,9 @@ struct LatticeHubView: View {
                         .allowsHitTesting(launcher.isEditing && editing.isExpanded)
                         .accessibilityHidden(!editing.isExpanded)
                 } else {
-                    HubAccordion(isExpanded: editing.isExpanded) {
+                    // Kept, closed, behind a tool's page: building it again
+                    // would hold up the way back to All Tools.
+                    HubAccordion(isExpanded: editing.isExpanded && launcher.activeUtility == nil) {
                         ScrollView(.vertical) {
                             editingContent.padding(.top, 12)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -99,6 +101,7 @@ struct LatticeHubView: View {
                         .frame(height: min(floatingEditorNaturalHeight,
                                            floatingEditorViewportLimit))
                     }
+                    .disabled(launcher.activeUtility != nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -125,11 +128,11 @@ struct LatticeHubView: View {
         // natural-height page at the TOP and clip only at the bottom edge.
         .modifier(HubTopPinnedViewport(enabled: notchSize == nil))
         .frame(maxHeight: .infinity, alignment: .top)
-        .background { if notchSize == nil { HubDynamicGlassBackdrop(cornerRadius: HubDynamicGlassBackdrop.panelCornerRadius) } }
+        .modifier(HubFloatingSurface(surface: launcher.panelResizer.surface, enabled: notchSize == nil))
         // In the island the page clip extends into the island's margins so
         // pressed tiles and Liquid Glass cards' shadows fade smoothly into the
         // island's own rounded outline rather than cutting off at 90 degrees.
-        .clipShape(HubPageClip(cornerRadius: notchSize == nil ? HubDynamicGlassBackdrop.panelCornerRadius : 0,
+        .clipShape(HubPageClip(cornerRadius: 0,
                                horizontalBleed: notchSize == nil ? 0 : max(24, NotchLayout.horizontalInset),
                                bottomBleed: notchSize != nil ? NotchLayout.bottomInset + service.pageClipOverflow : 0))
         // Dark like the island, so content reads over the dark upper glass.
@@ -289,7 +292,8 @@ struct LatticeHubView: View {
     /// its top while the panel or the island moves its bottom edge.
     private var mainContent: some View {
         HubPageCrossfade(page: hubPage, size: notchSize, animated: animatesPages,
-                         presentation: launcher.presentationID) { page, size in
+                         presentation: launcher.presentationID,
+                         keepsRoot: notchSize == nil) { page, size in
             if notchSize == nil {
                 floatingHUDPage(for: page)
             } else {
@@ -548,18 +552,41 @@ extension LatticeHubView {
     static let tileBleed: CGFloat = 8
 }
 
+/// The floating panel's glass and rounded clip, at the height the resizer is
+/// moving it through. Nothing else follows that height.
+private struct HubFloatingSurface: ViewModifier {
+    @ObservedObject var surface: HubPanelSurface
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .background(alignment: .top) {
+                    HubDynamicGlassBackdrop(cornerRadius: HubDynamicGlassBackdrop.panelCornerRadius)
+                        .frame(height: surface.height)
+                }
+                .clipShape(HubPageClip(cornerRadius: HubDynamicGlassBackdrop.panelCornerRadius,
+                                       horizontalBleed: 0, height: surface.height))
+        } else {
+            content
+        }
+    }
+}
+
 /// The Hub page's clip: its rounded panel when floating, its height alone
 /// (with room at the sides) in the island.
 struct HubPageClip: Shape {
     let cornerRadius: CGFloat
     let horizontalBleed: CGFloat
     var bottomBleed: CGFloat = 0
+    var height: CGFloat?
 
     func path(in rect: CGRect) -> Path {
         let expanded = CGRect(x: rect.minX - horizontalBleed,
                               y: rect.minY,
                               width: rect.width + horizontalBleed * 2,
-                              height: rect.height + bottomBleed)
+                              height: (height ?? rect.height) + bottomBleed)
         return Path(roundedRect: expanded, cornerRadius: cornerRadius, style: .continuous)
     }
 }
