@@ -100,7 +100,9 @@ final class LatticeHubService: ObservableObject {
     @Published var selectedIndex: Int?
     @Published var keyboardIndex: Int?
     @Published var navigationToken = UUID()
-    @Published var hubIslandPage: Int = 0
+    /// Not published: the strip reads it only when it mounts, and it changes
+    /// mid-swipe, where a change broadcast would redraw the whole island.
+    var hubIslandPage: Int = 0
     var lastDismissedTime: TimeInterval = 0
     /// The menu bar reading the Hub is showing, while it was opened from
     /// one; kept through a dismissal so that reading's own click can tell
@@ -351,33 +353,22 @@ final class LatticeHubService: ObservableObject {
                 ScreenRecorderService.shared.toggle()
             }
         case .scratchpad:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                ScratchpadService.shared.show()
-            }
+            hideThenOpen { ScratchpadService.shared.show() }
         case .clipboard:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                ClipboardHistoryService.shared.showHistoryWindow()
-            }
+            hideThenOpen(after: 0.1) { ClipboardHistoryService.shared.showHistoryWindow() }
         case .shelf:
             hide()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 ShelfService.shared.summon()
             }
         case .textSnippets:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                SnippetLibraryService.shared.show()
-            }
+            let origin: CapturePresentationRouting.Origin = isVisible ? .floatingWindow : .dynamicIsland
+            hideThenOpen { SnippetLibraryService.shared.show(origin: origin) }
         case .watch:
             let fromFloatingHUD = isVisible
             let origin: CapturePresentationRouting.Origin = fromFloatingHUD ? .floatingWindow : .dynamicIsland
             if NotchWatchSupport.destination(origin: origin) == .dynamicIsland {
-                hide()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    NotchService.shared.open(.watch)
-                }
+                hideThenOpen(after: 0.1) { NotchService.shared.open(.watch) }
             } else if fromFloatingHUD {
                 hide()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -401,6 +392,15 @@ final class LatticeHubService: ObservableObject {
             opensUtilityDirectly = false
             activeUtility = item
         }
+    }
+
+    /// The floating Hub leaves the screen before the tool comes up. The island
+    /// turns to the tool's page itself, so nothing holds it back.
+    private func hideThenOpen(after delay: Double = 0.15, _ open: @escaping () -> Void) {
+        let leavesScreen = isVisible
+        hide()
+        guard leavesScreen else { open(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: open)
     }
 
     func clampSelection() {

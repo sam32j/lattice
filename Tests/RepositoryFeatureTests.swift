@@ -251,7 +251,7 @@ enum RepositoryFeatureTests {
         // left every field on the right half of its row. The hint has to
         // travel as `prompt:` and the label has to be hidden for a field to
         // own its whole row.
-        for path in ["Sources/Lattice/UI/Settings/URLSanitizerSettings.swift",
+        for path in ["Sources/Lattice/UI/Settings/SettingsCardHeaderControls.swift",
                      "Sources/Lattice/UI/Settings/URLSanitizerTestCard.swift",
                      "Sources/Lattice/UI/Settings/URLSanitizerSiteSheet.swift"] {
             let lines = repository.lines(at: path)
@@ -1016,6 +1016,104 @@ enum RepositoryFeatureTests {
                 && emptyCleanup.isEmpty,
                "Homebrew cleanup parser treats empty output as nothing to clean")
 
+        let combinedCleanup = HomebrewCleanupParser.combining(
+            HomebrewCleanupSummary(freedSizeText: "7 KB", removedCount: 1),
+            additionalBytes: 84_000_000,
+            additionalCount: 2
+        )
+        suite.expect(combinedCleanup.freedSizeText == "84 MB"
+                && combinedCleanup.removedCount == 3
+                && HomebrewCleanupParser.parseBytes("84.2 MB") == 84_200_000
+                && HomebrewCleanupParser.formatBytes(84_200_000) == "84.2 MB"
+                && HomebrewCleanupParser.formatBytes(7_000) == "7 KB",
+               "Homebrew cleanup parser combines dry-run output with omitted download bytes using decimal SI formatting")
+
+        let autoremoveOutput = """
+        ==> Would autoremove 2 unneeded formulae:
+        libfoo
+        owner/tap/libbar
+        Would remove: /opt/homebrew/Cellar/oldpkg/1.0 (2.0MB)
+        ==> This operation would free approximately 2.0MB of disk space.
+        """
+        suite.expect(HomebrewCleanupParser.autoremoveFormulaNames(from: autoremoveOutput) == ["libfoo", "owner/tap/libbar"]
+                && HomebrewCleanupParser.listedRemovedPaths(from: autoremoveOutput) == ["/opt/homebrew/Cellar/oldpkg/1.0"],
+               "Homebrew cleanup parser extracts autoremoved formula names and already-listed removal paths")
+
+        do {
+            let fm = FileManager.default
+            let tmpRoot = fm.temporaryDirectory.appending(path: "lattice-brew-cleanup-\(UUID())")
+            defer { try? fm.removeItem(at: tmpRoot) }
+            let cacheDir = tmpRoot.appending(path: "cache", directoryHint: .isDirectory)
+            let downloadsDir = cacheDir.appending(path: "downloads", directoryHint: .isDirectory)
+            let caskDir = cacheDir.appending(path: "Cask", directoryHint: .isDirectory)
+            let cellarFoo = tmpRoot.appending(path: "Cellar/libfoo/1.0", directoryHint: .isDirectory)
+            try fm.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+            try fm.createDirectory(at: caskDir, withIntermediateDirectories: true)
+            try fm.createDirectory(at: cellarFoo, withIntermediateDirectories: true)
+
+            let referencedFile = downloadsDir.appending(path: "aaa--referenced.tar.gz")
+            let referencedCask = downloadsDir.appending(path: "bbb--cask.dmg")
+            let orphanFile = downloadsDir.appending(path: "ccc--orphan.tar.gz")
+            try Data(repeating: 1, count: 10_000).write(to: referencedFile)
+            try Data(repeating: 2, count: 20_000).write(to: referencedCask)
+            try Data(repeating: 3, count: 84_000).write(to: orphanFile)
+            try fm.createSymbolicLink(atPath: cacheDir.appending(path: "foo--1.0.tar.gz").path,
+                                      withDestinationPath: "downloads/aaa--referenced.tar.gz")
+            try fm.createSymbolicLink(atPath: caskDir.appending(path: "app--1.0.dmg").path,
+                                      withDestinationPath: "../downloads/bbb--cask.dmg")
+            try Data(repeating: 4, count: 50_000).write(to: cellarFoo.appending(path: "libfoo.dylib"))
+
+            let brew = tmpRoot.appending(path: "bin/brew").path
+            let snapshot = HomebrewCleanupInspector.unreferencedDownloads(in: cacheDir, brewPath: brew)
+            let kegBytes = HomebrewCleanupInspector.autoremoveKegBytes(
+                formulaNames: ["libfoo"],
+                brewPath: brew,
+                alreadyListedPaths: []
+            )
+            suite.expect(snapshot.count == 1 && snapshot.totalBytes == 84_000 && kegBytes == 50_000,
+                   "Homebrew cleanup inspector counts only unreferenced downloads and uncounted autoremove kegs")
+            try fm.removeItem(at: orphanFile)
+            let removed = HomebrewCleanupInspector.removed(from: snapshot)
+            suite.expect(removed.count == 1 && removed.bytes == 84_000,
+                   "Homebrew cleanup inspector measures unreferenced downloads deleted by cleanup")
+
+            // Homebrew skips a download whose lock a running brew holds.
+            let locksDir = tmpRoot.appending(path: "var/homebrew/locks", directoryHint: .isDirectory)
+            try fm.createDirectory(at: locksDir, withIntermediateDirectories: true)
+            for (name, bytes) in [("ddd--active.zip.incomplete", 7_000), ("eee--left.zip.incomplete", 9_000)] {
+                try Data(repeating: 5, count: bytes).write(to: downloadsDir.appending(path: name))
+                try Data().write(to: locksDir.appending(path: name + ".download.lock"))
+            }
+            let held = open(locksDir.appending(path: "ddd--active.zip.incomplete.download.lock").path, O_RDWR)
+            suite.expect(held >= 0 && flock(held, LOCK_EX | LOCK_NB) == 0, "the test holds a download lock")
+            let whileLocked = HomebrewCleanupInspector.unreferencedDownloads(in: cacheDir, brewPath: brew)
+            close(held)
+            let unlocked = HomebrewCleanupInspector.unreferencedDownloads(in: cacheDir, brewPath: brew)
+            suite.expect(whileLocked.totalBytes == 9_000 && unlocked.totalBytes == 16_000,
+                   "a download in progress is not counted as space cleanup can free, an abandoned one is")
+
+            // Autoremove takes the linked keg, or the latest one, and leaves the rest.
+            let rack = tmpRoot.appending(path: "Cellar/libmulti", directoryHint: .isDirectory)
+            for (version, bytes) in [("1.9", 1_000), ("1.10", 2_000), ("1.10_1", 4_000)] {
+                let keg = rack.appending(path: version, directoryHint: .isDirectory)
+                try fm.createDirectory(at: keg, withIntermediateDirectories: true)
+                try Data(repeating: 6, count: bytes).write(to: keg.appending(path: "lib.dylib"))
+            }
+            func multiBytes(listed: Set<String> = []) -> UInt64 {
+                HomebrewCleanupInspector.autoremoveKegBytes(formulaNames: ["libmulti"], brewPath: brew, alreadyListedPaths: listed)
+            }
+            suite.expect(multiBytes() == 4_000, "with no linked version, autoremove counts the latest keg only")
+            let optDir = tmpRoot.appending(path: "opt", directoryHint: .isDirectory)
+            try fm.createDirectory(at: optDir, withIntermediateDirectories: true)
+            try fm.createSymbolicLink(atPath: optDir.appending(path: "libmulti").path,
+                                      withDestinationPath: "../Cellar/libmulti/1.10")
+            suite.expect(multiBytes() == 2_000 && multiBytes(listed: [rack.appending(path: "1.9").path]) == 2_000
+                    && multiBytes(listed: [rack.appending(path: "1.10").path]) == 0,
+                   "autoremove counts the linked keg, unless cleanup already lists that same keg")
+        } catch {
+            suite.expect(false, "Homebrew cleanup inspector test failed: \(error)")
+        }
+
         let panelHomebrewSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelHomebrewView.swift")
         let panelHomebrewSurfacesSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelHomebrewView+Surfaces.swift")
         let hostedUtilitySource = repository.moduleSource(at: "Sources/Lattice/UI/LatticeHub/LatticeHubHostedUtility.swift")
@@ -1030,6 +1128,9 @@ enum RepositoryFeatureTests {
                 && panelHomebrewSurfacesSource.contains("NotchControlSurface")
                 && panelHomebrewSource.contains("if inNotch"),
                "PanelHomebrewView separates Dynamic Island package updates and cache cleanup into stacked full-width modules alongside its floating hub layout")
+        suite.expect(panelHomebrewSource.contains("homebrew.installed.contains(where: \\.hasUpdateAvailable)")
+                && !panelHomebrewSource.contains("!homebrew.outdatedPackagesByID.isEmpty"),
+               "an update for a package missing from the installed list cannot leave the page checking forever")
         suite.expect(panelHomebrewSource.contains("homebrew.cleanup")
                 && panelHomebrewSource.contains("homebrew.upgradeAll")
                 && panelHomebrewSurfacesSource.contains(".hubScrollEdgeFade")

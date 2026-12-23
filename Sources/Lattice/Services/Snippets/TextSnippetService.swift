@@ -125,6 +125,7 @@ final class TextSnippetService {
         inputLock.withLock {
             immediateSnippets = all.filter { $0.enabled && $0.expansion == .immediate }
             delimiterSnippets = all.filter { $0.enabled && $0.expansion == .afterDelimiter }
+            buffer = ""
         }
     }
 

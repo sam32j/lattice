@@ -234,25 +234,38 @@ private struct NotchDownloadRow: View {
     private var downloads: NotchDownloadService { .shared }
 
     var body: some View {
-        HStack(alignment: state.inProgress ? .top : .center, spacing: 10) {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        HStack(alignment: .center, spacing: 10) {
             if state == .saved {
                 Button(action: open) { summary.contentShape(Rectangle()) }
-                    .buttonStyle(NotchButtonStyle(cornerRadius: 8, lifts: false))
+                    .buttonStyle(NotchButtonStyle(cornerRadius: 8, lifts: false, highlights: false))
                     .help(openTitle)
                     .accessibilityHint(openTitle)
             } else {
                 summary
             }
             // The file's actions show under the pointer, so a list of saved
-            // files reads as names rather than rows of buttons.
-            controls
-                .opacity(hovering ? 1 : 0)
-                .allowsHitTesting(hovering)
-                .accessibilityHidden(true)
+            // files reads as names rather than rows of buttons. In-progress
+            // rows keep full width at rest and slide in Reveal on hover.
+            if !state.inProgress || hovering {
+                controls
+                    .opacity(hovering ? 1 : 0)
+                    .allowsHitTesting(hovering)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
         }
-        .padding(10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, state.inProgress ? 9 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(NotchControlSurface(cornerRadius: 20, selected: hovering, interactive: true))
+        .overlay {
+            ZStack {
+                shape.fill(.white.opacity(hovering ? 0.06 : 0))
+                shape.strokeBorder(.white.opacity(hovering ? 0.16 : 0), lineWidth: 0.75)
+            }
+            .allowsHitTesting(false)
+        }
         .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
         .contextMenu { menu }
         .accessibilityElement(children: .contain)
@@ -262,12 +275,22 @@ private struct NotchDownloadRow: View {
     }
 
     private var summary: some View {
-        HStack(alignment: state.inProgress ? .top : .center, spacing: 10) {
+        let tint = NotchDownloadTile.tint(NotchDownloadSupport.fileKind(item.name))
+        return HStack(alignment: .center, spacing: 10) {
             NotchDownloadTile(name: item.name, state: state)
-            VStack(alignment: .leading, spacing: 4) {
-                name
+            VStack(alignment: .leading, spacing: state.inProgress ? 5 : 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    name
+                    if state.inProgress, let fraction = item.fraction {
+                        Spacer(minLength: 4)
+                        Text(fraction, format: .percent.precision(.fractionLength(0)).locale(locale))
+                            .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(state == .downloading ? tint : .white.opacity(0.55))
+                            .fixedSize()
+                    }
+                }
                 if state.inProgress {
-                    progress
+                    NotchDownloadBar(fraction: item.fraction, moving: state == .downloading, tint: tint)
                 }
                 Text(NotchDownloadSupport.statLine(item, state: state, rate: rate, now: now, text: page,
                                                    locale: locale))
@@ -293,19 +316,6 @@ private struct NotchDownloadRow: View {
         .accessibilityLabel(item.name)
     }
 
-    private var progress: some View {
-        HStack(spacing: 8) {
-            NotchDownloadBar(fraction: item.fraction, moving: state == .downloading)
-            if let fraction = item.fraction {
-                Text(fraction, format: .percent.precision(.fractionLength(0)).locale(locale))
-                    .font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(minWidth: 30, alignment: .trailing)
-            }
-        }
-        .frame(height: 14)
-    }
-
     @ViewBuilder private var controls: some View {
         switch state {
         case .saved:
@@ -321,7 +331,7 @@ private struct NotchDownloadRow: View {
                 NotchIconButton(symbol: "trash", title: page.moveToTrash) { downloads.trashPartial(item) }
             }
         case .downloading, .paused, .stalled:
-            EmptyView()
+            NotchIconButton(symbol: "folder", title: revealTitle, action: reveal)
         }
     }
 
@@ -441,11 +451,13 @@ private struct NotchDownloadTile: View {
 private struct NotchDownloadBar: View {
     let fraction: Double?
     let moving: Bool
+    let tint: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let fill = moving ? tint : tint.opacity(0.45)
         if let fraction {
-            NotchMeter(value: fraction, height: 5, tint: moving ? .white : .white.opacity(0.5))
+            NotchMeter(value: fraction, height: 4, tint: fill)
                 .animation(.easeOut(duration: 0.3), value: fraction)
         } else {
             GeometryReader { proxy in
@@ -457,16 +469,16 @@ private struct NotchDownloadBar: View {
                             let phase = context.date.timeIntervalSinceReferenceDate
                                 .truncatingRemainder(dividingBy: 1.3) / 1.3
                             let eased = (1 - cos(phase * .pi * 2)) / 2
-                            Capsule(style: .continuous).fill(.white.opacity(0.9))
+                            Capsule(style: .continuous).fill(fill.opacity(0.9))
                                 .frame(width: run)
                                 .offset(x: (proxy.size.width - run) * eased)
                         }
                     } else {
-                        Capsule(style: .continuous).fill(.white.opacity(moving ? 0.9 : 0.5)).frame(width: run)
+                        Capsule(style: .continuous).fill(fill.opacity(0.9)).frame(width: run)
                     }
                 }
             }
-            .frame(height: 5)
+            .frame(height: 4)
             .clipShape(Capsule(style: .continuous))
             .accessibilityHidden(true)
         }

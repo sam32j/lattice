@@ -47,6 +47,15 @@ extension QuickStatusListeningModeStrings {
         case .adaptive: return adaptive
         }
     }
+
+    func compactTitle(for mode: QuickStatusListeningMode) -> String {
+        switch mode {
+        case .off: return compactOff
+        case .noiseCancellation: return compactNoiseCancellation
+        case .transparency: return compactTransparency
+        case .adaptive: return compactAdaptive
+        }
+    }
 }
 
 /// One controllable AirPods endpoint.

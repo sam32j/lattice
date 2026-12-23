@@ -9,13 +9,33 @@ import Foundation
 /// directory would select a different Keychain entry and .claude.json file.
 struct ClaudeAccountProfile: Equatable, Identifiable {
     var directory = ""
+    /// Set only by `resolved(home:)`: the account file in `~/.claude` is read,
+    /// but it holds the usual login, not a separate account.
+    private(set) var standsForDefault = false
     var id: String { directory }
     var isDefault: Bool { directory.isEmpty }
+    /// The usual login, whichever of its two account files it is read from. Its
+    /// logs can also be in `~/.config/claude`, and the Claude app can stand in
+    /// for its limits. An account chosen apart from it uses neither.
+    var isUsualLogin: Bool { isDefault || standsForDefault }
+
+    init(directory: String = "") {
+        self.directory = directory
+    }
 
     struct Identity: Equatable {
         let account: String?
         let email: String?
         let organization: String?
+
+        /// One person can sign in to several organizations, each with its own
+        /// plan and limits, so the organizations must match when both are known.
+        func representsSameAccount(as other: Self) -> Bool {
+            if let lhs = organization, let rhs = other.organization, lhs != rhs { return false }
+            if let lhs = account, let rhs = other.account { return lhs == rhs }
+            if let lhs = email?.lowercased(), let rhs = other.email?.lowercased() { return lhs == rhs }
+            return false
+        }
     }
 
     struct Reading {
@@ -60,7 +80,7 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
 
     func logURLs(home: URL) -> [URL] {
         guard isAvailable(home: home) else { return [] }
-        let folders = isDefault ? [home.appending(path: ".claude"), home.appending(path: ".config/claude")]
+        let folders = isUsualLogin ? [home.appending(path: ".claude"), home.appending(path: ".config/claude")]
             : [configurationURL(home: home)]
         return folders.map { $0.appending(path: "projects", directoryHint: .isDirectory) }
     }
@@ -98,6 +118,56 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
         return String((name.hasPrefix(".claude-") ? String(name.dropFirst(8)) : name).prefix(80))
     }
 
+    func isHomeDefaultDirectory(home: URL) -> Bool {
+        guard !isDefault else { return false }
+        return configurationURL(home: home).resolvingSymlinksInPath().standardizedFileURL
+            == home.appending(path: ".claude", directoryHint: .isDirectory).resolvingSymlinksInPath().standardizedFileURL
+    }
+
+    /// Resolves the default `~/.claude` profile to the active account file when
+    /// `~/.claude.json` and `~/.claude/.claude.json` refer to the same login
+    /// (or only `~/.claude/.claude.json` is signed in, as with `CLAUDE_CONFIG_DIR=~/.claude`).
+    func resolved(home: URL) -> Self {
+        guard isDefault || isHomeDefaultDirectory(home: home) else { return self }
+        let defaultProfile = Self()
+        let explicitProfile = isDefault
+            ? Self(directory: home.appending(path: ".claude", directoryHint: .isDirectory).path)
+            : self
+        guard explicitProfile.isAvailable(home: home) else { return isDefault ? defaultProfile : self }
+        guard var preferred = Self.preferredDefault(defaultProfile: defaultProfile, explicitProfile: explicitProfile,
+                                                    home: home) else { return Self(directory: directory) }
+        preferred.standsForDefault = !preferred.isDefault
+        return preferred
+    }
+
+    /// When each of the usual login's two account files last changed.
+    static func accountFileDates(home: URL) -> [Date?] {
+        [home.appending(path: ".claude.json"), home.appending(path: ".claude/.claude.json")].map {
+            (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+    }
+
+    /// Every profile to offer. The active one is always among them, even once
+    /// its folder no longer works, so its row can say so.
+    static func listed(active: Self, home: URL) -> [Self] {
+        let profiles = deduplicate([Self(), active] + discover(home: home), home: home)
+        return profiles.contains { $0.id == active.id } ? profiles : profiles + [active]
+    }
+
+    /// The profile a folder picked by hand stands for, or nil when it holds no
+    /// account. `~/.claude` keeps its login beside it in `~/.claude.json`, so
+    /// without an account file of its own it is the usual login. One that has
+    /// a file which cannot be used is refused, like any other folder.
+    static func chosen(_ folder: URL, home: URL) -> Self? {
+        let profile = Self(directory: folder.path)
+        guard profile.isHomeDefaultDirectory(home: home) else { return profile.isAvailable(home: home) ? profile : nil }
+        let file = profile.profileURL(home: home).path
+        // Unlike `fileExists`, this also finds a link that leads nowhere.
+        guard (try? FileManager.default.attributesOfItem(atPath: file)) != nil else { return Self() }
+        let resolved = profile.resolved(home: home)
+        return resolved.isAvailable(home: home) ? resolved : nil
+    }
+
     /// Common profile locations only; arbitrary folders are chosen explicitly.
     static func discover(home: URL) -> [Self] {
         // URL enumeration can resolve a symlink in the home path. Preserve
@@ -111,15 +181,53 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
     }
 
     /// Deduplicates candidate profiles by profile ID and resolved account file
-    /// (`profileURL(home:)`) so an explicit `~/.claude` profile using
-    /// `~/.claude/.claude.json` stays distinct from the default `~/.claude.json`.
+    /// (`profileURL(home:)`), and collapses default (`~/.claude.json`) with
+    /// explicit `~/.claude` (`~/.claude/.claude.json`) unless both files hold
+    /// distinct signed-in accounts.
     static func deduplicate(_ profiles: [Self], home: URL) -> [Self] {
         var seenIDs = Set<String>()
         var seenFiles = Set<String>()
-        return profiles.filter { profile in
+        var unique = profiles.filter { profile in
             guard seenIDs.insert(profile.id).inserted else { return false }
             let file = profile.profileURL(home: home).resolvingSymlinksInPath().standardizedFileURL.path
             return seenFiles.insert(file).inserted
+        }
+        guard let defaultIndex = unique.firstIndex(where: { $0.isDefault }),
+              let explicitIndex = unique.firstIndex(where: { $0.isHomeDefaultDirectory(home: home) }),
+              let winner = preferredDefault(defaultProfile: unique[defaultIndex],
+                                            explicitProfile: unique[explicitIndex],
+                                            home: home) else {
+            return unique
+        }
+        let keepIndex = min(defaultIndex, explicitIndex)
+        let dropIndex = max(defaultIndex, explicitIndex)
+        unique[keepIndex] = winner
+        unique.remove(at: dropIndex)
+        return unique
+    }
+
+    /// Returns the single preferred profile between default (`~/.claude.json`)
+    /// and explicit `~/.claude` (`~/.claude/.claude.json`), or `nil` when both
+    /// hold distinct signed-in accounts and should remain separate.
+    private static func preferredDefault(defaultProfile: Self, explicitProfile: Self, home: URL) -> Self? {
+        let defaultReading = defaultProfile.read(home: home)
+        let explicitReading = explicitProfile.read(home: home)
+        switch (defaultReading.identity, explicitReading.identity) {
+        case (nil, .some): return explicitProfile
+        case (.some, nil), (nil, nil): return defaultProfile
+        case let (.some(lhs), .some(rhs)):
+            guard lhs.representsSameAccount(as: rhs) else { return nil }
+            switch (defaultReading.usageFetched, explicitReading.usageFetched) {
+            case let (.some(a), .some(b)) where a != b: return b > a ? explicitProfile : defaultProfile
+            case (nil, .some): return explicitProfile
+            case (.some, nil): return defaultProfile
+            default: break
+            }
+            let defaultModified = (try? defaultProfile.profileURL(home: home)
+                .resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            let explicitModified = (try? explicitProfile.profileURL(home: home)
+                .resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            return explicitModified > defaultModified ? explicitProfile : defaultProfile
         }
     }
 

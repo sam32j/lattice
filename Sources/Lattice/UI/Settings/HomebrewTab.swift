@@ -143,9 +143,15 @@ struct HomebrewTab: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Text(outdated.isEmpty ? strings.upToDate : String(format: strings.packageUpdatesFormat, outdated.count))
-                            .font(.system(size: 13, weight: .semibold))
-                            .lineLimit(1)
+                        Group {
+                            if outdated.isEmpty && (homebrew.isLoadingInstalled || homebrew.isLoadingOutdated) {
+                                AnimatedEllipsisText(base: FeatureStrings.appUpdates(l10n.language).checking)
+                            } else {
+                                Text(outdated.isEmpty ? strings.upToDate : String(format: strings.packageUpdatesFormat, outdated.count))
+                            }
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
                         if !showsCheckNowButton && !showsCheckingButton {
                             Button {
                                 refreshAll()

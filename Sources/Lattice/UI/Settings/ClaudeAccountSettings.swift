@@ -18,6 +18,7 @@ struct ClaudeAccountSheet: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var usage = AgentUsageService.shared
     @State private var entries: [Entry] = []
+    @State private var effectiveSelected: String?
     @State private var readID = UUID()
     @State private var invalidFolder = false
     /// The sheet asks Claude Code for limits as it opens; until that answer
@@ -35,13 +36,22 @@ struct ClaudeAccountSheet: View {
         var id: String { profile.id }
     }
 
+    private var activeSelection: String {
+        effectiveSelected ?? selected
+    }
+
+    /// The Claude app's reading can stand in only for the usual login.
+    private var usesClaudeApp: Bool {
+        usage.claudeProfile.id == activeSelection ? usage.claudeProfile.isUsualLogin : activeSelection.isEmpty
+    }
+
     private var options: [Entry] {
-        var options = entries
-        if !options.contains(where: { $0.id.isEmpty }) {
-            options.insert(Entry(profile: ClaudeAccountProfile()), at: 0)
+        guard !entries.isEmpty else {
+            return [Entry(profile: ClaudeAccountProfile(directory: selected))]
         }
-        if !options.contains(where: { $0.id == selected }) {
-            options.append(Entry(profile: ClaudeAccountProfile(directory: selected)))
+        var options = entries
+        if !options.contains(where: { $0.id == activeSelection }) {
+            options.append(Entry(profile: ClaudeAccountProfile(directory: activeSelection)))
         }
         return options
     }
@@ -112,13 +122,18 @@ struct ClaudeAccountSheet: View {
     }
 
     private func profileRow(_ entry: Entry, now: Date) -> some View {
-        let isSelected = entry.id == selected
-        let name = entry.profile.name(defaultName: text.defaultAccount)
-        let pathText = entry.id.isEmpty ? "~/.claude" : entry.id
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let isSelected = entry.id == activeSelection
+        let disambiguateHome = options.contains(where: { $0.profile.isDefault })
+            && options.contains(where: { $0.profile.isHomeDefaultDirectory(home: home) })
+        let name = (entry.profile.isDefault || (entry.profile.isHomeDefaultDirectory(home: home) && !disambiguateHome))
+            ? text.defaultAccount : entry.profile.name(defaultName: text.defaultAccount)
+        let pathText = displayPath(for: entry.profile, home: home, disambiguateHome: disambiguateHome)
         let status = isSelected && entry.available ? limitStatus(now: now) : nil
         return HStack(alignment: .center, spacing: Self.iconSpacing) {
             Button {
                 selected = entry.id
+                effectiveSelected = entry.id
             } label: {
                 // The mark is centered on the name and path it selects.
                 HStack(alignment: .center, spacing: Self.iconSpacing) {
@@ -187,7 +202,7 @@ struct ClaudeAccountSheet: View {
         let limits = usage.snapshot.limits[.claude]
         let account = limits.flatMap { $0.source == .account ? $0.observedAt : nil }
         let fresh: (Date) -> Bool = { now.timeIntervalSince($0) < AgentClaudeAppUsage.freshness }
-        let app = selected.isEmpty
+        let app = usesClaudeApp
             ? [limits?.source == .claudeApp ? limits?.observedAt : nil, usage.claudeAppChecked].compactMap { $0 }.filter(fresh).max()
             : nil
         let current = account.flatMap { fresh($0) ? $0 : nil } ?? app
@@ -201,7 +216,7 @@ struct ClaudeAccountSheet: View {
                                action: .refresh)
         }
         if let failure = usage.claudeAccountFailure {
-            let offerApp = failure == .missing && claudeApp == nil && selected.isEmpty
+            let offerApp = failure == .missing && claudeApp == nil && usesClaudeApp
             return LimitStatus(tone: .failed, text: text.checkFailed, detail: agentText.claudeCode(failure),
                                action: offerApp ? .getClaude : .refresh)
         }
@@ -268,20 +283,38 @@ struct ClaudeAccountSheet: View {
         min(date, now).formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(locale))
     }
 
+    private func displayPath(for profile: ClaudeAccountProfile, home: URL, disambiguateHome: Bool) -> String {
+        if disambiguateHome {
+            if profile.isDefault { return "~/.claude.json" }
+            if profile.isHomeDefaultDirectory(home: home) { return "~/.claude/.claude.json" }
+        }
+        if profile.isDefault { return "~/.claude" }
+        let homePath = home.standardizedFileURL.path
+        let prefix = homePath.hasSuffix("/") ? homePath : homePath + "/"
+        if profile.directory.hasPrefix(prefix) {
+            return "~/" + profile.directory.dropFirst(prefix.count)
+        }
+        return profile.directory
+    }
+
     private func refresh() {
         let id = UUID()
         readID = id
         let current = selected
         DispatchQueue.global(qos: .utility).async {
             let home = FileManager.default.homeDirectoryForCurrentUser
-            let profiles = [ClaudeAccountProfile(), ClaudeAccountProfile(directory: current)]
-                + ClaudeAccountProfile.discover(home: home)
-            let found = ClaudeAccountProfile.deduplicate(profiles, home: home).map { profile in
+            let active = ClaudeAccountProfile(directory: current).resolved(home: home)
+            let found = ClaudeAccountProfile.listed(active: active, home: home).map { profile in
                 Entry(profile: profile, identity: profile.read(home: home).identity, available: profile.isAvailable(home: home))
             }
             DispatchQueue.main.async {
                 guard readID == id else { return }
+                // Which account file is current can change while the choice
+                // does not. The service moves first, so its limits are never
+                // shown under another account.
+                if NotchAgentSupport.isEnabled(), usage.claudeProfile != active { usage.syncWithPreferences() }
                 entries = found
+                effectiveSelected = NotchAgentSupport.isEnabled() ? usage.claudeProfile.id : active.id
             }
         }
     }
@@ -295,11 +328,7 @@ struct ClaudeAccountSheet: View {
         let home = FileManager.default.homeDirectoryForCurrentUser
         panel.directoryURL = home
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let profile = ClaudeAccountProfile(directory: folder.path)
-        if folder.standardizedFileURL == home.appending(path: ".claude", directoryHint: .isDirectory).standardizedFileURL,
-           !FileManager.default.fileExists(atPath: profile.profileURL(home: home).path) {
-            selected = ""
-        } else if profile.isAvailable(home: home) {
+        if let profile = ClaudeAccountProfile.chosen(folder, home: home) {
             selected = profile.directory
         } else {
             invalidFolder = true

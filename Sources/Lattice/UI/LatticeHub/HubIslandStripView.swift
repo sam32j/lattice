@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Samuel Ji
 
 import AppKit
+import Combine
 import SwiftUI
 
 /// Paging and live slot feedback share the native session used by the hide
@@ -13,12 +14,14 @@ struct HubIslandStripView<Content: View>: View {
     let isEditing: Bool
     @ObservedObject var launcher: LatticeHubService
     let session: HubDragSession
+    let visible: HubVisiblePage
     let onTap: (LatticeHubItem) -> Void
     let cellContent: (LatticeHubItem, @escaping () -> Void) -> Content
 
     init(
         items: [LatticeHubItem], notchWidth: CGFloat, columns: Int,
         isEditing: Bool, launcher: LatticeHubService, session: HubDragSession,
+        visible: HubVisiblePage,
         onTap: @escaping (LatticeHubItem) -> Void,
         @ViewBuilder cellContent: @escaping (LatticeHubItem, @escaping () -> Void) -> Content
     ) {
@@ -28,6 +31,7 @@ struct HubIslandStripView<Content: View>: View {
         self.isEditing = isEditing
         self.launcher = launcher
         self.session = session
+        self.visible = visible
         self.onTap = onTap
         self.cellContent = cellContent
     }
@@ -35,19 +39,20 @@ struct HubIslandStripView<Content: View>: View {
     init(
         items: [LatticeHubItem], notchWidth: CGFloat, columns: Int,
         isEditing: Bool, launcher: LatticeHubService, session: HubDragSession,
+        visible: HubVisiblePage,
         onTap: @escaping (LatticeHubItem) -> Void,
         @ViewBuilder cellContent: @escaping (LatticeHubItem) -> Content
     ) {
         self.init(
             items: items, notchWidth: notchWidth, columns: columns,
-            isEditing: isEditing, launcher: launcher, session: session, onTap: onTap
+            isEditing: isEditing, launcher: launcher, session: session,
+            visible: visible, onTap: onTap
         ) { item, _ in
             cellContent(item)
         }
     }
 
     @StateObject private var scrollState = HubScrollState()
-    @State private var visiblePage = 0
     @State private var isTrackingOffset = false
     @State private var isDragging = false
 
@@ -129,12 +134,20 @@ struct HubIslandStripView<Content: View>: View {
                         HubIslandPagingBehavior(
                             layout: layout, viewportWidth: notchWidth, state: scrollState)
                     )
-                    .overlay { edgeNavigation(proxy: proxy) }
+                    // The neighboring page's tiles run on to the island's edge,
+                    // where the page's edge fade dissolves them.
+                    .scrollClipDisabled()
+                    .overlay {
+                        HubStripEdgeNavigation(visible: visible, session: session,
+                                               layout: layout, viewportWidth: notchWidth) { page in
+                            scrollToPage(page, proxy: proxy)
+                        }
+                    }
                     .onAppear {
                         isTrackingOffset = false
                         let target = min(max(0, launcher.hubIslandPage), max(0, layout.pages - 1))
-                        visiblePage = target
                         scrollState.currentPage = target
+                        visible.show(target)
                         scrollState.currentOffset = layout.pageOffset(for: target, viewportWidth: notchWidth)
                         scrollState.programmaticTargetPage = target > 0 ? target : nil
                         DispatchQueue.main.async {
@@ -151,7 +164,7 @@ struct HubIslandStripView<Content: View>: View {
                     // A floating-Hub presentation may change presentationID
                     // while the Island stays open; it must not reset Island paging.
                     .onChange(of: layout.pages) { _, pageCount in
-                        if visiblePage >= pageCount {
+                        if visible.page >= pageCount {
                             scrollToPage(max(0, pageCount - 1), proxy: proxy)
                         }
                     }
@@ -173,13 +186,12 @@ struct HubIslandStripView<Content: View>: View {
         }
     }
 
-    /// Only a *different* page may invalidate the launcher and its observers.
-    /// Keep the raw pixel offset in HubScrollState (not @Published) so the
-    /// native ScrollView can continue scrolling without SwiftUI re-rendering.
+    /// A swipe passes the halfway point with the scroll still moving. Only
+    /// the edge views observe the page, so no tile is built again there.
     private func commitPageIfChanged(_ page: Int) {
-        if scrollState.currentPage != page { scrollState.currentPage = page }
-        if visiblePage != page { visiblePage = page }
-        if launcher.hubIslandPage != page { launcher.hubIslandPage = page }
+        scrollState.currentPage = page
+        visible.show(page)
+        launcher.hubIslandPage = page
     }
 
     /// The saved page as a fraction of the strip's scrollable width.
@@ -196,43 +208,6 @@ struct HubIslandStripView<Content: View>: View {
             abs(layout.pageOffset(for: lhs, viewportWidth: notchWidth) - offset)
                 < abs(layout.pageOffset(for: rhs, viewportWidth: notchWidth) - offset)
         } ?? 0
-    }
-
-    /// Clickable strips cover the full area beyond this page's first/last tile,
-    /// including the neighboring page preview. The current grid stays clickable.
-    @ViewBuilder
-    private func edgeNavigation(proxy: ScrollViewProxy) -> some View {
-        let page = min(max(0, visiblePage), layout.pages - 1)
-        let offset = layout.pageOffset(for: page, viewportWidth: notchWidth)
-        let leading = max(0, CGFloat(page) * layout.pageStride - offset)
-        let trailing = max(0, notchWidth - leading - layout.pageContentWidth)
-
-        HStack(spacing: 0) {
-            if page > 0, leading > 0 {
-                Button {
-                    scrollToPage(page - 1, proxy: proxy)
-                } label: {
-                    Color.clear.frame(width: leading, height: layout.size.height)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Previous page")
-            }
-
-            Spacer(minLength: 0)
-
-            if page < layout.pages - 1, trailing > 0 {
-                Button {
-                    scrollToPage(page + 1, proxy: proxy)
-                } label: {
-                    Color.clear.frame(width: trailing, height: layout.size.height)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Next page")
-            }
-        }
-        .buttonStyle(.plain)
-        .frame(width: notchWidth, height: layout.size.height)
-        .allowsHitTesting(session.active == nil)
     }
 
     private func scrollToSelectedItem(proxy: ScrollViewProxy) {
@@ -279,6 +254,112 @@ struct HubIslandStripView<Content: View>: View {
             cellContent: { item in
                 cellContent(item, { handleTap(for: item, proxy: proxy) })
             })
+    }
+}
+
+/// Whether the island's tools are sliding. Tiles passing under a still pointer
+/// would each light up their glass in turn, which made a swipe stutter, so
+/// they leave hover alone until the page rests.
+@MainActor
+final class HubStripMotion {
+    static let shared = HubStripMotion()
+    let rested = PassthroughSubject<Void, Never>()
+    private(set) var isMoving = false
+    private var movedAt: TimeInterval = 0
+    private static let restDelay: TimeInterval = 0.12
+
+    func moved() {
+        movedAt = ProcessInfo.processInfo.systemUptime
+        guard !isMoving else { return }
+        isMoving = true
+        settle(after: Self.restDelay)
+    }
+
+    private func settle(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            let left = Self.restDelay - (ProcessInfo.processInfo.systemUptime - self.movedAt)
+            guard left <= 0.005 else { return self.settle(after: left) }
+            self.isMoving = false
+            self.rested.send()
+        }
+    }
+}
+
+/// The page in view, published apart from the scroll state so that only the
+/// strip's edges follow it.
+final class HubVisiblePage: ObservableObject {
+    @Published private(set) var page = 0
+
+    func show(_ page: Int) {
+        if self.page != page { self.page = page }
+    }
+}
+
+/// Dissolves the neighboring pages' tiles into the island's edges.
+struct HubStripEdgeFade: View {
+    @ObservedObject var visible: HubVisiblePage
+    let layout: HubToolLayout
+    let viewportWidth: CGFloat
+
+    /// Opaque over the page's own tiles, clearing only across its neighbors.
+    var body: some View {
+        let room = layout.previewRoom(for: visible.page, viewportWidth: viewportWidth)
+        HStack(spacing: 0) {
+            if layout.isPaged {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: width(room.leading))
+            }
+            Color.black
+            if layout.isPaged {
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: width(room.trailing))
+            }
+        }
+        .padding(.horizontal, -HubStripLayout.edgeMargin)
+        // Room for a tile's shadow above and below.
+        .padding(.vertical, -LatticeHubView.tileBleed)
+        .animation(.easeOut(duration: 0.2), value: visible.page)
+    }
+
+    private func width(_ room: CGFloat) -> CGFloat {
+        HubStripLayout.edgeMargin + max(0, room - HubStripLayout.spacing)
+    }
+}
+
+/// Clickable strips cover the full area beyond this page's first/last tile,
+/// including the neighboring page preview. The current grid stays clickable.
+private struct HubStripEdgeNavigation: View {
+    @ObservedObject var visible: HubVisiblePage
+    let session: HubDragSession
+    let layout: HubToolLayout
+    let viewportWidth: CGFloat
+    let show: (Int) -> Void
+
+    var body: some View {
+        let page = min(max(0, visible.page), layout.pages - 1)
+        let room = layout.previewRoom(for: page, viewportWidth: viewportWidth)
+        HStack(spacing: 0) {
+            if page > 0, room.leading > 0 {
+                strip(room.leading) { show(page - 1) }
+                    .accessibilityLabel("Previous page")
+            }
+            Spacer(minLength: 0)
+            if page < layout.pages - 1, room.trailing > 0 {
+                strip(room.trailing) { show(page + 1) }
+                    .accessibilityLabel("Next page")
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(width: viewportWidth + HubStripLayout.edgeMargin * 2, height: layout.size.height)
+        .allowsHitTesting(session.active == nil)
+    }
+
+    private func strip(_ room: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Color.clear.frame(width: room + HubStripLayout.edgeMargin, height: layout.size.height)
+                .contentShape(Rectangle())
+        }
     }
 }
 
@@ -351,6 +432,7 @@ final class TrackerNSView: NSView {
                 queue: .main
             ) { [weak self] _ in
                 guard let self, let clip = self.enclosingScrollView?.contentView else { return }
+                HubStripMotion.shared.moved()
                 self.onOffsetChange?(clip.bounds.origin.x)
             }
         }

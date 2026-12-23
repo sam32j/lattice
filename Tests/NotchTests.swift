@@ -2001,6 +2001,23 @@ enum NotchTests {
 
     /// Core Animation blends keyframe outlines segment by segment, so every
     /// size the island moves through must build the same segments.
+    private static func closedByGesture(_ suite: TestSuite) {
+        var swipe = NotchGestureSupport()
+        func step(_ y: Double, _ time: Double, began: Bool = false) -> NotchGestureSupport.Action? {
+            swipe.handle(x: 0, y: y, timestamp: time, began: began, ended: false, momentum: false, precise: true,
+                         hasPhase: true, allowVertical: true, allowHorizontal: false, expanded: true)
+        }
+        _ = step(0, 1, began: true)
+        suite.expect(!swipe.hasClosedIsland && step(-70, 1.01) == .close && swipe.hasClosedIsland,
+                     "a swipe up is known to have closed the island it began on")
+        suite.expect(step(70, 1.02) == .open && !swipe.hasClosedIsland,
+                     "turned back in time, the same swipe opens it again")
+        var opening = NotchGestureSupport()
+        _ = opening.handle(x: 0, y: 10, timestamp: 1, began: true, ended: false, momentum: false, precise: true,
+                           hasPhase: true, allowVertical: true, allowHorizontal: false, expanded: false)
+        suite.expect(!opening.hasClosedIsland, "a swipe begun on the closed island keeps its reach outside it")
+    }
+
     private static func outlineStructureContracts(_ suite: TestSuite) {
         func structure(_ size: CGSize, cutout: CGFloat) -> [CGPathElementType] {
             var kinds: [CGPathElementType] = []
@@ -2026,6 +2043,7 @@ enum NotchTests {
         NotchPresetSizeTests.run(suite)
         shortcutContracts(suite)
         outlineStructureContracts(suite)
+        closedByGesture(suite)
         let previewStrip: CGFloat = 37
         suite.expect(NotchTranslucentTint.opacity(atDepth: previewStrip, stripHeight: previewStrip,
                                                   openness: 1, increasedContrast: false) == 1
@@ -2829,6 +2847,27 @@ enum NotchTests {
         defaults.set(true, forKey: DefaultsKey.notchSnippetsWindow)
         defaults.set("clipboard,snippets,unknown", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(!NotchSupport.routesSnippetsWindow(in: defaults), "hidden snippets keeps the floating panel available")
+        typealias SnippetRoute = SnippetPresentationRouting
+        suite.expect(SnippetRoute.preference(in: defaults) == .floatingWindow
+                     && !SnippetRoute.opensInIsland(origin: .dynamicIsland, in: defaults),
+                     "a snippets page taken out of the island, as the old always-floating switch left it, reads as Floating Window")
+        SnippetRoute.setPreference(.automatic, in: defaults)
+        suite.expect(SnippetRoute.preference(in: defaults) == .automatic
+                     && SnippetRoute.opensInIsland(origin: .external, in: defaults)
+                     && !SnippetRoute.opensInIsland(origin: .floatingWindow, in: defaults)
+                     && defaults.string(forKey: DefaultsKey.notchHiddenModules) == "clipboard,unknown",
+                     "Automatic brings the snippets page back, keeps other hidden pages, and stays on the surface in use")
+        defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
+        suite.expect(!SnippetRoute.opensInIsland(origin: .external, in: defaults),
+                     "Automatic follows where Lattice opens for the snippets shortcut")
+        SnippetRoute.setPreference(.dynamicIsland, in: defaults)
+        suite.expect(SnippetRoute.opensInIsland(origin: .floatingWindow, in: defaults), "Dynamic Island always uses the island")
+        defaults.removeObject(forKey: DefaultsKey.launcherShortcutTarget)
+        SnippetRoute.setPreference(.floatingWindow, in: defaults)
+        suite.expect(!SnippetRoute.opensInIsland(origin: .dynamicIsland, in: defaults)
+                     && NotchSupport.modules(in: defaults).contains(.snippets),
+                     "Floating Window moves the menu but leaves the island its page")
+        defaults.set("clipboard,snippets,unknown", forKey: DefaultsKey.notchHiddenModules)
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
         suite.expect(NotchSupport.modules(in: defaults) == [.music, .controls, .mixer, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
@@ -2970,6 +3009,34 @@ enum NotchTests {
                     }
                 }
             }
+        }
+        // A carried quick access button lands on a side, between its buttons.
+        do {
+            let left = (0..<2).map { _ in NotchQuickButton(action: .settings, side: .left) }
+            let right = (0..<3).map { _ in NotchQuickButton(action: .settings, side: .right) }
+            let layout = NotchQuickAccessConfiguration(buttons: left + right)
+            let values = NotchQuickAccessLayout.placements(NotchQuickAccessEditing.addingPlaceholders(to: layout),
+                                                           body: CGRect(x: 72, y: 0, width: 440, height: 280), headerTop: 61)
+            func center(_ id: UUID) -> CGPoint { values.first { $0.id == id }!.center(progress: 1) }
+            func drop(_ id: UUID, _ point: CGPoint) -> (side: NotchQuickAccessSide, index: Int)? {
+                NotchQuickAccessLayout.dropDestination(for: id, at: point, in: values)
+            }
+            let between = CGPoint(x: center(left[0].id).x, y: (center(left[0].id).y + center(left[1].id).y) / 2)
+            let landing = drop(right[0].id, between)
+            suite.expect(landing?.side == .left && landing?.index == 1,
+                         "a button carried between two on another side lands between them")
+            var moved = layout
+            moved.move(right[0].id, to: .left, at: 1)
+            suite.expect(moved.buttons.filter { $0.side == .left }.map(\.id) == [left[0].id, right[0].id, left[1].id],
+                         "the drop saves the place that was shown")
+            suite.expect(drop(left[0].id, center(right[1].id)) == nil
+                         && !NotchQuickAccessLayout.accepts(left[0].id, on: .right, in: values),
+                         "a full side offers no landing")
+            let reordered = drop(right[0].id, CGPoint(x: center(right[2].id).x, y: center(right[2].id).y + 10))
+            suite.expect(reordered?.side == .right && reordered?.index == 2, "a full side still reorders its own buttons")
+            suite.expect(drop(left[0].id, CGPoint(x: 292, y: 100)) == nil, "over the island a button lands nowhere")
+            suite.expect(drop(left[0].id, center(values.first { $0.side == .bottom }!.id))?.side == .bottom,
+                         "an empty side takes a button on its free place")
         }
         // Two on the left and three on the right, beside a short page.
         let uneven = NotchQuickAccessConfiguration(buttons:

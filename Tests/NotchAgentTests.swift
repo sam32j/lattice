@@ -3631,6 +3631,33 @@ enum NotchAgentTests {
         checkState.settle(req2)
         suite.expect(stillCheckingDuringReq2 && accepted2 && !checkState.isChecking,
                      "stale settle callback from an earlier request never hides a newer request's spinner")
+
+        // Continuous hover hit-testing for Trend bars and Activity heatmap splits gaps cleanly without nil drops.
+        suite.expect(NotchAgentBars.bucketIndex(atX: 0, count: 4, width: 10, gap: 4) == 0
+                        && NotchAgentBars.bucketIndex(atX: 11.9, count: 4, width: 10, gap: 4) == 0
+                        && NotchAgentBars.bucketIndex(atX: 12.1, count: 4, width: 10, gap: 4) == 1
+                        && NotchAgentBars.bucketIndex(atX: 52, count: 4, width: 10, gap: 4) == 3
+                        && NotchAgentBars.bucketIndex(atX: -0.1, count: 4, width: 10, gap: 4) == nil
+                        && NotchAgentBars.bucketIndex(atX: 52.1, count: 4, width: 10, gap: 4) == nil,
+                     "Trend bar hit-testing maps inter-bar gaps to the nearest bar without dropping hover")
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        utc.firstWeekday = 1
+        let start = utc.date(from: DateComponents(year: 2026, month: 3, day: 1))! // Sunday
+        let days = (0..<14).map { offset in
+            AgentBucket(start: utc.date(byAdding: .day, value: offset, to: start)!)
+        }
+        let cols = NotchAgentHeatmap.columns(days, calendar: utc)
+        let cell: CGFloat = 10
+        let gap: CGFloat = 2.5
+        // Crossing horizontal and vertical 2.5pt gaps still resolves to a valid day.
+        let leftHalfGap = NotchAgentHeatmap.day(at: CGPoint(x: 11.0, y: 11.0), columns: cols, cell: cell, spacing: gap)
+        let rightHalfGap = NotchAgentHeatmap.day(at: CGPoint(x: 11.5, y: 11.5), columns: cols, cell: cell, spacing: gap)
+        let outside = NotchAgentHeatmap.day(at: CGPoint(x: 30, y: 5), columns: cols, cell: cell, spacing: gap)
+        let heatmapHoverOK = leftHalfGap == days[0].start && rightHalfGap == days[8].start && outside == nil
+        suite.expect(heatmapHoverOK,
+                     "Activity heatmap hit-testing maps cell gaps continuously to adjacent days and clears outside the grid")
     }
 }
 

@@ -111,6 +111,18 @@ struct PanelHomebrewView: View {
         installedSnapshot.outdated
     }
 
+    /// True while a package/update refresh is still in flight (or the snapshot
+    /// has not yet absorbed freshly loaded outdated packages) and no outdated
+    /// items are on screen yet. An update for a package that is not in the
+    /// installed list never reaches the snapshot, so it does not count. Prevents prematurely showing "All packages are
+    /// up to date" while the refresh arrow is still spinning.
+    var isCheckingUpdates: Bool {
+        outdated.isEmpty
+            && (homebrew.isLoadingInstalled
+                || homebrew.isLoadingOutdated
+                || homebrew.installed.contains(where: \.hasUpdateAvailable))
+    }
+
     var firstLoad: Bool {
         homebrew.isLoadingInstalled && homebrew.installed.isEmpty
     }

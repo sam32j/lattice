@@ -2417,6 +2417,7 @@ def main():
           + "var visibleItems: [LatticeHubItem] { candidates.filter { $0.isAvailable(in: ReviewDefaults.current) } }\n"
           + 'func hide() { events.append("hide") }\nfunc openSettings() { events.append("openSettings") }\nfunc closeUtility() { activeUtility = nil }\n'
           + availability_declaration(service, "    func run(_ item: LatticeHubItem)")
+          + availability_declaration(service, "    private func hideThenOpen(")
           + declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", "    func prepareForPresentation()")
           + availability_declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", "    func refreshAvailability()")
           + declaration(service, "    func clampSelection()")
@@ -2476,7 +2477,7 @@ def main():
           + "final class Snippets: PresentationState {\n"
           + page_service_body(snippet_service, "    func syncWithPreferences()")
           + declaration(snippet_service, "    func hide()")
-          + page_service_body(snippet_service, "    func show()").split("        reloadSnippets()")[0]
+          + page_service_body(snippet_service, "    func show(").split("        reloadSnippets()")[0]
           + "        panel?.isVisible = true\n}\n"
           + page_service_body(snippet_service, "    func insert(_ snippet:").split("        hide()")[0]
           + "        inserted = true\n}\n"
@@ -3023,9 +3024,12 @@ def main():
             .replace("private func", "func", 1)
           + "}\n}\n")
 
-    write("NotchReviewInteraction.swift", "import Foundation\nimport SwiftUI\nextension NotchReviewInteractionContract {\n"
+    write("NotchReviewInteraction.swift", "import AppKit\nimport Carbon.HIToolbox\nimport SwiftUI\nextension NotchReviewInteractionContract {\n"
           + "final class SnippetPage: SnippetState {\n"
-          + declaration("Sources/Lattice/UI/Notch/NotchSnippetsView.swift", "    private func appeared()").replace("private func", "func", 1)
+          + "".join(declaration("Sources/Lattice/UI/Notch/NotchSnippetsView.swift", prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func appeared()", "    private func openSearch()",
+                                   "    private func closeSearch()", "    private func handleKey(",
+                                   "    private func moveHighlight("])
           + "}\nfinal class Insertion: InsertionState {\n"
           + declaration("Sources/Lattice/Services/Snippets/SnippetLibraryService.swift", "    func insert(_ snippet:").split("        if let target")[0]
           + "}\n}\nfinal class MusicStrip: MusicState {\n"
@@ -3311,7 +3315,8 @@ def main():
           + "extension AgentClaudeServerTests {\nfinal class Host: Fixture {\n"
           + "".join(declaration("Sources/Lattice/Services/AgentUsage/AgentUsageService.swift", prefix)
                     .replace("private func", "func", 1)
-                    for prefix in ["    private func readClaudePlan(", "    private func readClaudeApp(", "    private func checkLimits(",
+                    for prefix in ["    private func readClaudePlan(", "    private func readsUsualClaudeLogin(", "    private func readClaudeApp(",
+                                   "    private func checkLimits(",
                                    "    private func reportRenewals(", "    private func claudeLimitsDue(",
                                    "    private func noteClaudeCheck(", "    private func networkChanged("])
           + "}\n}\n")

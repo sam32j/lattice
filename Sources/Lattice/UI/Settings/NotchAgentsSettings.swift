@@ -241,13 +241,15 @@ struct AgentsSettings: View {
 
     private func providerStatus(_ provider: AgentProvider, isOn: Bool, now: Date = Date()) -> ProviderStatus {
         if provider == .claude && isOn {
-            let profile = ClaudeAccountProfile(directory: claudeProfile)
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let profile = usage.claudeProfile
             let strings = FeatureStrings.claudeAccount(l10n.language)
-            let name = profile.name(defaultName: strings.defaultAccount)
+            let name = (profile.isDefault || profile.isHomeDefaultDirectory(home: home))
+                ? strings.defaultAccount : profile.name(defaultName: strings.defaultAccount)
             let fresh: (Date) -> Bool = { now.timeIntervalSince($0) < AgentClaudeAppUsage.freshness }
             let limits = usage.snapshot.limits[.claude]
             let account = limits.flatMap { $0.source == .account ? $0.observedAt : nil }
-            let app = claudeProfile.isEmpty
+            let app = profile.isUsualLogin
                 ? [limits?.source == .claudeApp ? limits?.observedAt : nil, usage.claudeAppChecked].compactMap { $0 }.filter(fresh).max()
                 : nil
             if usage.claudeAccountChecking {
@@ -354,14 +356,16 @@ struct AgentsSettings: View {
     }
 
     private func findRoots() {
-        let found = AgentLogRoot.all(claudeProfile: ClaudeAccountProfile(directory: claudeProfile))
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let found = AgentLogRoot.all(claudeProfile: ClaudeAccountProfile(directory: claudeProfile).resolved(home: home))
             .filter(\.exists).map(\.provider)
         roots = Dictionary(uniqueKeysWithValues: AgentProvider.allCases.map { ($0, found.contains($0)) })
     }
 
     /// Whether the Claude app is installed, looked up when the page opens.
     private func findClaudeApp() {
-        guard claudeProfile.isEmpty else { claudeApp = nil; return }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        guard ClaudeAccountProfile(directory: claudeProfile).resolved(home: home).isUsualLogin else { claudeApp = nil; return }
         claudeApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: AgentClaudeAppUsage.bundleIdentifier)
     }
 

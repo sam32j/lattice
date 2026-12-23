@@ -618,29 +618,45 @@ enum UtilitiesFeatureTests {
         // MARK: Snippet library (issue #340)
 
         let workMail = TextSnippet(name: "Work mail", trigger: ";wmail", replacement: "work@x.com",
-                                   expansion: .afterDelimiter, enabled: true, folder: "Work")
+                                   expansion: .afterDelimiter, enabled: true, folder: "Work", isFavorite: true)
         let workSig = TextSnippet(name: "Signature", trigger: ";sig", replacement: "Best, V",
-                                  expansion: .afterDelimiter, enabled: true, folder: "Work")
+                                  expansion: .afterDelimiter, enabled: true, folder: "Work", isFavorite: true)
         let homeNote = TextSnippet(name: "Address", trigger: ";addr", replacement: "Elm St 1",
-                                   expansion: .afterDelimiter, enabled: true, folder: "Home")
+                                   expansion: .afterDelimiter, enabled: true, folder: "Home", isFavorite: true)
         let loose = TextSnippet(name: "Loose", trigger: ";loose", replacement: "loose text",
-                                expansion: .afterDelimiter, enabled: true)
+                                expansion: .afterDelimiter, enabled: true, isFavorite: true)
         let hidden = TextSnippet(name: "Hidden", trigger: ";hide", replacement: "hidden",
-                                 expansion: .afterDelimiter, enabled: true, showsInLibrary: false)
+                                 expansion: .afterDelimiter, enabled: true, isFavorite: false)
         let disabled = TextSnippet(name: "Off", trigger: ";off", replacement: "off",
-                                   expansion: .afterDelimiter, enabled: false)
+                                   expansion: .afterDelimiter, enabled: false, isFavorite: true)
         let libraryPool = [loose, workMail, hidden, homeNote, disabled, workSig]
 
         let allSections = TextSnippetSupport.librarySections(libraryPool, query: "")
         suite.expect(allSections.map(\.folder) == ["Home", "Work", ""],
                "library folders come alphabetically with loose snippets closing the list")
         suite.expect(allSections.last?.snippets == [loose],
-               "disabled and hidden snippets never reach the library")
+               "when favorites exist, only enabled favorites appear in the default library list")
+        let noFavoritesPool = [
+            TextSnippet(name: "Alpha", trigger: ";a", replacement: "a", expansion: .afterDelimiter, enabled: true),
+            TextSnippet(name: "Beta", trigger: ";b", replacement: "b", expansion: .afterDelimiter, enabled: true),
+            disabled,
+        ]
+        suite.expect(TextSnippetSupport.librarySections(noFavoritesPool, query: "").flatMap(\.snippets).map(\.name)
+                == ["Alpha", "Beta"],
+               "when no snippets are favorited yet, the default library list falls back to all enabled snippets")
         suite.expect(allSections[1].snippets == [workSig, workMail],
                "snippets inside a folder come alphabetically, not in creation order")
         suite.expect(TextSnippetSupport.libraryRows(allSections).map(\.name)
                 == ["Address", "Signature", "Work mail", "Loose"],
                "the flat row list walks the sections in reading order")
+
+        suite.expect(TextSnippetSupport.sections(libraryPool, query: "").flatMap(\.snippets).count == libraryPool.count
+                     && TextSnippetSupport.sections(libraryPool, query: ";off").flatMap(\.snippets) == [disabled],
+                     "the settings list also shows and finds snippets that are off or out of the quick menu")
+        suite.expect(TextSnippet(trigger: ";x", replacement: " a\n\n  b\t").preview == "a b"
+                     && TextSnippet(trigger: ";x", replacement: "{{clipboard}}").preview == "…"
+                     && TextSnippet(trigger: ";x").title == ";x",
+                     "a row shows the text on one line and calls an unnamed snippet by its trigger")
 
         // MARK: Snippet display order (issue #3291)
 
@@ -677,6 +693,10 @@ enum UtilitiesFeatureTests {
                "searching matches the name")
         suite.expect(TextSnippetSupport.librarySections(libraryPool, query: "zzz").isEmpty,
                "a search with no matches yields no sections")
+        suite.expect(TextSnippetSupport.librarySections(libraryPool, query: ";hide").flatMap(\.snippets) == [hidden],
+               "searching still finds enabled non-favorite snippets")
+        suite.expect(TextSnippetSupport.librarySections(libraryPool, query: ";off").isEmpty,
+               "disabled snippets stay excluded even when searching")
         suite.expect(TextSnippetSupport.librarySections(libraryPool, query: "  ").map(\.folder) == ["Home", "Work", ""],
                "a whitespace-only search counts as empty")
 

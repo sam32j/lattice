@@ -60,9 +60,13 @@ struct HubHeaderSelector: View {
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .minimumScaleFactor(0.88)
+                    .allowsTightening(true)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .fixedSize()
             }
             .padding(.leading, 9)
             .padding(.trailing, 8)
@@ -76,7 +80,7 @@ struct HubHeaderSelector: View {
         .buttonStyle(HubHeaderButtonStyle(isSelected: anchor.isMenuOpen, overrideForeground: .primary))
         .background(NotchMenuAnchorView(anchor: anchor))
         .focusable(false)
-        .fixedSize()
+        .help(title)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(title)
     }
@@ -119,73 +123,58 @@ struct HubToolsMenuButton: View {
     }
 }
 
-private struct HubHeaderLeadingWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
+/// Single-pass layout for `[leading, title, trailing]` in the floating Hub
+/// header. Centers the title when it fits within symmetric insets, shifts it
+/// cleanly into the remaining span between leading and trailing otherwise, and
+/// caps overly wide trailing selectors so title and controls never overlap.
+private struct HubHeaderBarLayout: Layout {
+    let hasUtilityTitle: Bool
+    let gap: CGFloat = 8
 
-private struct HubHeaderTrailingWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Adaptive HUD header bar: keeps the utility title centered within the
-/// symmetric inset `max(leading, trailing) + 8` when it fits, shifts to
-/// leading-aligned between the two control rows when longer, and truncates
-/// cleanly with full-title tooltip if it still overflows.
-private struct HubUtilityTitleOverlay: View {
-    let title: String
-    let leadingWidth: CGFloat
-    let trailingWidth: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let measured = leadingWidth > 0 || trailingWidth > 0
-        let symmetricInset = measured ? max(leadingWidth, trailingWidth) + 8 : 34
-        let leadingInset = leadingWidth + 8
-        let trailingInset = trailingWidth + 8
-        ZStack {
-            Group {
-                if !measured {
-                    titleLabel
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.horizontal, symmetricInset)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        Text(title)
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.horizontal, symmetricInset)
-                        titleLabel
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, leadingInset)
-                            .padding(.trailing, trailingInset)
-                    }
-                }
-            }
-            .id(title)
-            .transition(.opacity)
-            .contentTransition(.opacity)
-        }
-        .frame(height: 30)
-        .animation(reduceMotion ? .easeInOut(duration: 0.14) : .easeInOut(duration: 0.22), value: title)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: leadingWidth)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: trailingWidth)
-        .accessibilityLabel(title)
-        // The drag area sits behind the title, which lets its clicks through to it.
-        .allowsHitTesting(false)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 356
+        return CGSize(width: width, height: 30)
     }
 
-    private var titleLabel: some View {
-        Text(title)
-            .font(.system(size: 14.5, weight: .semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .minimumScaleFactor(0.9)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let leading = subviews[0]
+        let title = subviews[1]
+        let trailing = subviews[2]
+
+        let leadingIdeal = leading.sizeThatFits(.unspecified).width
+        let leadingWidth = min(leadingIdeal, bounds.width * 0.45)
+        let titleIdeal = title.sizeThatFits(.unspecified).width
+        let trailingIdeal = trailing.sizeThatFits(.unspecified).width
+
+        // Guarantee room for the page title before letting a long localized
+        // trailing selector consume the whole bar. Short titles (e.g. "Обои")
+        // only reserve what they actually need so longer selectors stay full width.
+        let minTitleRoom: CGFloat = hasUtilityTitle ? min(titleIdeal, 118) : titleIdeal
+        let trailingBudget = max(64, bounds.width - leadingWidth - minTitleRoom - gap * 2)
+        let trailingWidth = min(trailingIdeal, trailingBudget)
+
+        leading.place(at: CGPoint(x: bounds.minX, y: bounds.midY),
+                      anchor: .leading,
+                      proposal: ProposedViewSize(width: leadingWidth, height: bounds.height))
+
+        trailing.place(at: CGPoint(x: bounds.maxX, y: bounds.midY),
+                       anchor: .trailing,
+                       proposal: ProposedViewSize(width: trailingWidth, height: bounds.height))
+
+        let symmetricInset = max(leadingWidth, trailingWidth) + gap
+        let availableMiddle = max(0, bounds.width - leadingWidth - trailingWidth - gap * 2)
+        if titleIdeal <= bounds.width - symmetricInset * 2 {
+            title.place(at: CGPoint(x: bounds.midX, y: bounds.midY),
+                        anchor: .center,
+                        proposal: ProposedViewSize(width: titleIdeal, height: bounds.height))
+        } else {
+            let clampedWidth = min(titleIdeal, availableMiddle)
+            let x = bounds.minX + leadingWidth + gap
+            title.place(at: CGPoint(x: x, y: bounds.midY),
+                        anchor: .leading,
+                        proposal: ProposedViewSize(width: clampedWidth, height: bounds.height))
+        }
     }
 }
 
@@ -194,8 +183,7 @@ private struct HubMeasuredHeaderBar<Leading: View, Trailing: View>: View {
     let colorScheme: ColorScheme
     @ViewBuilder let leading: () -> Leading
     @ViewBuilder let trailing: () -> Trailing
-    @State private var leadingWidth: CGFloat = 0
-    @State private var trailingWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -207,31 +195,35 @@ private struct HubMeasuredHeaderBar<Leading: View, Trailing: View>: View {
                 HubDragArea()
                     .frame(height: 30)
             }
-            if let utilityTitle {
-                HubUtilityTitleOverlay(title: utilityTitle,
-                                       leadingWidth: leadingWidth,
-                                       trailingWidth: trailingWidth)
-            } else {
-                BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
-                    .frame(height: 30)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .accessibilityHidden(true)
+            HubHeaderBarLayout(hasUtilityTitle: utilityTitle != nil) {
+                HStack(spacing: 0) { leading() }
+                ZStack { titleView }
                     .allowsHitTesting(false)
-            }
-            HStack(spacing: 6) {
-                leading()
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: HubHeaderLeadingWidthKey.self, value: proxy.size.width)
-                    })
-                Spacer(minLength: 0)
-                trailing()
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: HubHeaderTrailingWidthKey.self, value: proxy.size.width)
-                    })
+                HStack(spacing: 0) { trailing() }
             }
         }
-        .onPreferenceChange(HubHeaderLeadingWidthKey.self) { leadingWidth = $0 }
-        .onPreferenceChange(HubHeaderTrailingWidthKey.self) { trailingWidth = $0 }
+        .frame(height: 30)
+    }
+
+    @ViewBuilder
+    private var titleView: some View {
+        if let utilityTitle {
+            Text(utilityTitle)
+                .font(.system(size: 14.5, weight: .semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .minimumScaleFactor(0.88)
+                .allowsTightening(true)
+                .id(utilityTitle)
+                .transition(.opacity)
+                .contentTransition(.opacity)
+                .animation(reduceMotion ? .easeInOut(duration: 0.14) : .easeInOut(duration: 0.22), value: utilityTitle)
+                .accessibilityLabel(utilityTitle)
+        } else {
+            BrandMark(width: 52, tint: colorScheme == .light ? Color(white: 0.03) : .white)
+                .accessibilityHidden(true)
+        }
     }
 }
 

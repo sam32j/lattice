@@ -27,6 +27,7 @@ extension LatticeHubView {
                                isEditing: launcher.isEditing,
                                launcher: launcher,
                                session: dragSession,
+                               visible: stripPage,
                                onTap: { handleToolTap($0) }) { item, tapAction in
                 cell(item, onTap: tapAction)
             }
@@ -68,6 +69,11 @@ extension LatticeHubView {
     }
 }
 
+/// Whether the pointer is over a tile, kept without redrawing it.
+private final class HubTilePointer {
+    var isInside = false
+}
+
 struct HubToolCellView: View {
     let item: LatticeHubItem
     let isNotch: Bool
@@ -83,6 +89,7 @@ struct HubToolCellView: View {
     let iconColor: Color
 
     @State private var isHovered = false
+    @State private var pointer = HubTilePointer()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var l10n = L10n.shared
     private static var lastMouseLocation: NSPoint? = nil
@@ -128,6 +135,8 @@ struct HubToolCellView: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
         }
+        // The whole tile takes a click or a long press, not only its icon.
+        .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
 
         return Button(action: onTap) { tileContent }
             .buttonStyle(HubControlPressStyle(reduceMotion: reduceMotion, pressedScale: isNotch ? 0.93 : 0.96))
@@ -139,7 +148,15 @@ struct HubToolCellView: View {
             }
             .help(isEditing ? customizationText.dragHint : itemTitle)
             .accessibilityLabel(itemTitle)
+            .onReceive(HubStripMotion.shared.rested) {
+                if isNotch, pointer.isInside, !isDragging, !isHovered { isHovered = true }
+            }
             .onHover { hovering in
+                pointer.isInside = hovering
+                if isNotch, HubStripMotion.shared.isMoving {
+                    if !hovering, isHovered { isHovered = false }
+                    return
+                }
                 guard !isDragging else {
                     if isHovered { isHovered = false }
                     return

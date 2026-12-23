@@ -306,13 +306,13 @@ final class NotchService: ObservableObject {
     /// the subpage publisher does not run the same page transition again.
     private var pagedDeviceControlsSubpage: DeviceControlsNavigationState.Subpage?
 
-    /// Switches Device Controls between its overview and App Volumes and
-    /// pages the island in the same pass, so the new page never draws in the
-    /// old shape first.
     func holdPageTransitionSnapshot() {
         windowHost?.holdPageTransitionSnapshot()
     }
 
+    /// Switches Device Controls between its overview and App Volumes and
+    /// pages the island in the same pass, so the new page never draws in the
+    /// old shape first.
     func showDeviceControlsSubpage(_ subpage: DeviceControlsNavigationState.Subpage) {
         let navigation = DeviceControlsNavigationState.shared
         guard navigation.currentSubpage != subpage else { return }
@@ -1306,7 +1306,7 @@ final class NotchService: ObservableObject {
     /// Pages that open at the hub's own size, so the island keeps its shape
     /// going into them and back.
     static func inheritsHubSize(_ module: NotchModule) -> Bool {
-        [.camera, .calendar, .downloads, .notifications].contains(module)
+        [.camera, .calendar, .downloads, .notifications, .snippets].contains(module)
     }
 
     func hubRootSize(in geometry: NotchGeometry) -> CGSize {
@@ -2329,6 +2329,12 @@ final class NotchService: ObservableObject {
         let closesCommandBar = showingCommandBar
         let changesPresentation = !expanded || selected != destination || closesCommandBar
             || crossfadeContent
+        // To and from the Hub, pages change as its own tools do: the tiles go at
+        // once and the next page fades in. A layer crossfade would show both,
+        // with the glass tiles turned grey and their icons blurred.
+        let pagesHub = expanded && selected != destination && !closesCommandBar && !crossfadeContent
+            && (selected == .hub || destination == .hub)
+        if pagesHub { holdPageTransitionSnapshot() }
         if changesPresentation, destination == .hub {
             let launcher = LatticeHubService.shared
             launcher.prepareForPresentation()
@@ -2350,7 +2356,8 @@ final class NotchService: ObservableObject {
         // An open page is followed again only from an exit report.
         if !expanded { removeHoverExitMonitors() }
         if !expanded { takeSystemPillBeforeOpening() }
-        mutatePresentation(transitionContent: changesPresentation ? (expanded ? .replace : .reveal) : .none) {
+        mutatePresentation(transitionContent: !changesPresentation ? .none
+                           : !expanded ? .reveal : pagesHub ? .page : .replace) {
             clearHoverForOpening()
             showingCommandBar = false
             if selected != destination { selected = destination }
@@ -2873,8 +2880,9 @@ final class NotchService: ObservableObject {
                 if let module = tool.islandModule(availableModules: modules) { select(module) }
                 else { perform { ShelfService.shared.summon() } }
             case .textSnippets:
-                if let module = tool.islandModule(availableModules: modules) { select(module) }
-                else { perform { SnippetLibraryService.shared.show() } }
+                if SnippetPresentationRouting.opensInIsland(origin: .dynamicIsland),
+                   let module = tool.islandModule(availableModules: modules) { select(module) }
+                else { perform { SnippetLibraryService.shared.show(origin: .dynamicIsland) } }
             case .system, .deviceControls, .windowLayout, .media, .urlCleaner,
                  .appManager, .cleaner, .killProcess, .wallpaper, .videoDownloader:
                 let item = tool.hubItem
@@ -6061,6 +6069,10 @@ final class NotchService: ObservableObject {
         let continuesOutside = !insideIsland && gesture.isTracking
             && (!event.phase.isEmpty || !event.momentumPhase.isEmpty)
             && !event.phase.contains(.began)
+            // The fingers may turn back while the island is still closing.
+            // Closed, it opens only from the island itself, not from where
+            // the open one's edge happened to be.
+            && !(gesture.hasClosedIsland && windowHost?.isResizing != true)
         guard insideIsland || continuesOutside else {
             gesture = NotchGestureSupport()
             musicSwipe.cancel()

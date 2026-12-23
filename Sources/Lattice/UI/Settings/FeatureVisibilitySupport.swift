@@ -116,6 +116,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case shelfExclusions
     case snippetsGeneral
     case snippetsLibrary
+    case snippetsList
     case commandBarGeneral
     case notchBehavior
     case notchContent
@@ -166,7 +167,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .monitorMenuBarReadings, .monitorMenuBarStyle: return .monitorMenuBar
         case .radialMenuTriggers, .radialMenuProfiles: return .radialMenu
         case .shelfOptions, .shelfGestures, .shelfBehavior, .shelfExclusions: return .shelf
-        case .snippetsGeneral, .snippetsLibrary: return .textSnippets
+        case .snippetsGeneral, .snippetsLibrary, .snippetsList: return .textSnippets
         case .commandBarGeneral: return .commandBar
         case .notchBehavior, .notchContent: return .notch
         case .agentsProviders, .agentsAlerts: return .agents

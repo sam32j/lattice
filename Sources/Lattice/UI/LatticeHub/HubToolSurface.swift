@@ -19,6 +19,14 @@ struct HubToolSurface<Content: View>: View {
     @State private var activeTool: LatticeHubItem?
     @State private var targetIndex: Int?
     @State private var targetsHiddenTray = false
+    /// The tools shown so far, so one put back can be told from the first draw.
+    @State private var known: Set<LatticeHubItem.ID>?
+
+    private static var slide: Double { 0.14 }
+
+    private func rowStride(_ height: CGFloat) -> CGFloat {
+        height + (inNotch ? HubStripLayout.rowSpacing : 10)
+    }
 
     private var sourceIndex: Int? {
         guard let activeTool else { return nil }
@@ -39,11 +47,17 @@ struct HubToolSurface<Content: View>: View {
                 let isPressed = isEditing && pressedTool == item && activeTool == nil
                 cellContent(item)
                     .scaleEffect(isPressed && !reduceMotion ? (inNotch ? 0.93 : 0.96) : 1)
+                    .modifier(HubTileArrival(arrives: !reduceMotion && known.map { !$0.contains(item.id) } == true,
+                                             delay: Self.slide * 0.8))
                     .frame(width: frame.width, height: frame.height)
-                    .offset(x: frame.minX, y: frame.minY)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: preview)
+                    // The long press below reaches only what its tiles cover.
+                    .contentShape(Rectangle())
+                    .modifier(HubTileSlot(origin: frame.origin, rowStride: rowStride(frame.height)))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: Self.slide), value: preview)
                     .opacity(activeTool == item ? 0 : 1)
                     .id(item.id)
+                    // One taken away goes at once, as its slot closes up.
+                    .transition(.identity)
             }
             if sourceIndex != nil, let target = insertionIndex, !targetsHiddenTray {
                 let frame = layout.frames[target]
@@ -79,7 +93,11 @@ struct HubToolSurface<Content: View>: View {
             }
         }
         .onDisappear { session.cancel() }
-        .onChange(of: items) { _, _ in session.cancel() }
+        .onAppear { known = Set(items.map(\.id)) }
+        .onChange(of: items) { _, items in
+            session.cancel()
+            known = Set(items.map(\.id))
+        }
         .onChange(of: isEditing) { _, editing in if !editing { session.cancel() } }
         .onReceive(session.$active.map { active -> LatticeHubItem? in
             if case .tool(let item) = active { return item }
@@ -91,6 +109,45 @@ struct HubToolSurface<Content: View>: View {
         .onReceive(session.$targetsHiddenTray.removeDuplicates()) { next in
             if activeTool != nil || targetsHiddenTray { targetsHiddenTray = next }
         }
+    }
+}
+
+/// Places a tile in its slot. One moving along its row slides there; one that
+/// wraps to another row shrinks away and grows back there, since its path
+/// crosses the tiles sliding the other way.
+private struct HubTileSlot: ViewModifier, Animatable {
+    var origin: CGPoint
+    let rowStride: CGFloat
+
+    var animatableData: CGPoint.AnimatableData {
+        get { origin.animatableData }
+        set { origin.animatableData = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(max(0.001, HubStripLayout.wrapScale(y: origin.y, rowStride: rowStride)))
+            .offset(x: origin.x, y: origin.y)
+    }
+}
+
+/// A tool put back grows into its slot once the others have cleared it.
+private struct HubTileArrival: ViewModifier {
+    @State private var arrived: Bool
+    let delay: Double
+
+    init(arrives: Bool, delay: Double) {
+        _arrived = State(initialValue: !arrives)
+        self.delay = delay
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(arrived ? 1 : 0.001)
+            // Only this tile: `withAnimation` would also restart the slides
+            // under way around it.
+            .animation(.easeOut(duration: 0.18).delay(delay), value: arrived)
+            .onAppear { if !arrived { arrived = true } }
     }
 }
 

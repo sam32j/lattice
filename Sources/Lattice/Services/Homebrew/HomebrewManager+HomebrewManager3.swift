@@ -148,9 +148,12 @@ extension HomebrewManager {
     }
 
     func runStreaming(_ command: HomebrewCommand,
+                              beforeStart: (() -> Void)? = nil,
                               onOutput: @escaping (String) -> Void,
+                              afterFinish: ((_ status: Int32) -> Void)? = nil,
                               completion: @escaping (_ status: Int32, _ output: String) -> Void) {
         workQueue.async { [weak self] in
+            beforeStart?()
             let process = Self.makeProcess(command)
             let pipe = Pipe()
             process.standardOutput = pipe
@@ -179,6 +182,7 @@ extension HomebrewManager {
                 try process.run()
             } catch {
                 pipe.fileHandleForReading.readabilityHandler = nil
+                afterFinish?(-1)
                 completion(-1, error.localizedDescription)
                 return
             }
@@ -202,7 +206,9 @@ extension HomebrewManager {
             lock.lock()
             let finalOutput = String(data: output, encoding: .utf8) ?? ""
             lock.unlock()
-            completion(process.isRunning ? -1 : process.terminationStatus, finalOutput)
+            let status: Int32 = process.isRunning ? -1 : process.terminationStatus
+            afterFinish?(status)
+            completion(status, finalOutput)
         }
     }
 

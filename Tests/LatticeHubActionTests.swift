@@ -63,6 +63,7 @@ enum LatticeHubContract {
         func toggle() { events.append(name + ".toggle") }
         func capture() { events.append(name + ".capture") }
         func show() { events.append(name + ".show") }
+        func show(origin: CapturePresentationRouting.Origin) { show() }
         func showInNotchIfEnabled() -> Bool {
             guard name == "camera", cameraInNotch else { return false }
             events.append("camera.notch")
@@ -140,6 +141,7 @@ enum LatticeHubContract {
             events.removeAll()
             DispatchQueue.main.jobs.removeAll()
             let launcher = Launcher()
+            launcher.isVisible = true
             launcher.run(item)
             suite.expect(item.feature == feature, "\(item) follows its own feature switch")
             if let delay, let action {
@@ -166,6 +168,14 @@ enum LatticeHubContract {
             DispatchQueue.main.drain()
             suite.expect(events.isEmpty && launcher.activeUtility == nil,
                          "editing \(item) never activates it")
+        }
+        for (item, action) in [(LatticeHubItem.scratchpad, "scratchpad.show"), (.clipboard, "clipboard.showHistoryWindow"),
+                               (.textSnippets, "snippets.show"), (.watch, "notch.openWatch")] {
+            events.removeAll()
+            DispatchQueue.main.jobs.removeAll()
+            Launcher().run(item)
+            suite.expect(events == ["hide", action] && DispatchQueue.main.jobs.isEmpty,
+                         "\(item) opens from the island at once, with no Hub window to wait for")
         }
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()

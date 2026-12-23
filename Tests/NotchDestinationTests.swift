@@ -8,7 +8,7 @@ import Carbon.HIToolbox
 /// doubles. Feature choices live only in a disposable test preferences domain.
 enum NotchDestinationContract {
     enum ReviewDefaults { static var current: UserDefaults! }
-    enum NotchContentTransition { case none, reveal, replace }
+    enum NotchContentTransition { case none, reveal, replace, page }
     /// Like AppKit while Lattice stays active, makeKey and resignKey leave
     /// the app's key window as it was; tests set that record by hand.
     final class Panel {
@@ -113,6 +113,7 @@ enum NotchDestinationContract {
         var panel: Panel? = Panel()
         var windowHost: Host? = Host()
         var customBackAction: (() -> Bool)?
+        func holdPageTransitionSnapshot() {}
         var modules: [NotchModule] = []
         var selected = NotchModule.controls
         var expanded = false

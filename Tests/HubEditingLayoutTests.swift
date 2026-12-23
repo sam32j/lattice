@@ -117,6 +117,9 @@ enum HubEditingLayoutTests {
                      "dragging past the last edge safely targets the last top-row slot")
 
         // 7. Column stride & Snapping
+        suite.expect([0, 78, 156].allSatisfy { HubStripLayout.wrapScale(y: $0, rowStride: 78) == 1 }
+                     && [20, 39, 58].allSatisfy { HubStripLayout.wrapScale(y: $0, rowStride: 78) == 0 },
+                     "a tile is full size in its row and gone while it crosses to another")
         suite.expect(HubStripLayout.columnStride == 82, "column stride is 76 + 6 = 82")
         suite.expect(HubStripLayout.rowStride == 78, "row stride is 72 + 6 = 78")
 
@@ -157,13 +160,15 @@ enum HubEditingLayoutTests {
         let thirteen = HubToolLayout.island(count: 13, width: 504, columns: 6)
         suite.expect(thirteen.isPaged && thirteen.frames[12].minY == 0
                      && abs(thirteen.frames[12].minX - thirteen.pageStride) < 0.01
-                     && abs(thirteen.frames[12].minX - 487) < 0.01,
-                     "tool thirteen starts the next spacious page with a seven-point preview")
+                     && abs(thirteen.frames[12].minX - 490) < 0.01
+                     && abs(thirteen.frames[12].minX - thirteen.frames[5].maxX - HubStripLayout.spacing) < 0.01,
+                     "tool thirteen starts the next spacious page one tile gap after the last")
         let ten = HubToolLayout.island(count: 10, width: 424)
         let eleven = HubToolLayout.island(count: 11, width: 424)
         suite.expect(!ten.isPaged && ten.size.width == 424 && ten.frames[4].maxX == 424,
                      "compact single pages fill the same full viewport")
-        suite.expect(eleven.isPaged && eleven.frames[10].minX == 407 && eleven.size.width == 811,
+        suite.expect(eleven.isPaged && eleven.frames[10].minX == 410 && eleven.size.width == 814
+                     && eleven.frames[10].minX - eleven.frames[4].maxX == eleven.frames[1].minX - eleven.frames[0].maxX,
                      "compact paging retains its peek and enough trailing room for the final page")
 
         suite.expect(ten.pages == 1, "compact 10 tools is 1 page")

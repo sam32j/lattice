@@ -654,10 +654,13 @@ struct NotchView: View {
         if !isAlreadyOnHub {
             Button {
                 SystemNavigationState.shared.reset()
-                LatticeHubService.shared.closeUtility()
                 service.select(.hub)
             } label: {
                 Label(text.showAllTools, systemImage: "square.grid.2x2")
+            }
+        } else if !LatticeHubService.shared.isEditing {
+            Button(NotchQuickActionsCopy.editToolsMenu(l10n.language)) {
+                withAnimation(.easeInOut(duration: 0.22)) { LatticeHubService.shared.isEditing = true }
             }
         }
         Button {
@@ -694,10 +697,8 @@ struct NotchView: View {
         case .clipboard:
             // A complete card with its action row; the search is in the top row.
             size.height = max(size.height, NotchLayout.clipboardCardHeight)
-        case .snippets:
-            size.height = max(size.height, 160)
-        case .camera:
-            // Inherit root HUB island dimension so preview size is bigger.
+        case .camera, .snippets:
+            // Inherit root HUB island dimension.
             break
         case .music:
             size.height = max(size.height, NotchLayout.musicPlayerHeight(band: service.expandedGeometry.musicBandHeight,

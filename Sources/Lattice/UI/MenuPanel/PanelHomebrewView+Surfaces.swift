@@ -88,13 +88,23 @@ extension PanelHomebrewView {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: outdated.isEmpty)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: isCheckingUpdates)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: showsCleanupButton)
         }
     }
 
     private var islandUpdatesCard: some View {
         Group {
-            if outdated.isEmpty {
+            if isCheckingUpdates {
+                VStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    AnimatedEllipsisText(base: FeatureStrings.appUpdates(l10n.language).checking)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(1)
+                }
+            } else if outdated.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 28))
@@ -452,11 +462,20 @@ extension PanelHomebrewView {
     private var hubHeading: some View {
         HStack(alignment: .center, spacing: 10) {
             HStack(spacing: 6) {
-                Text(firstLoad ? s.homebrewLoading
-                     : (outdated.isEmpty ? strings.upToDate : String(format: strings.packageUpdatesFormat, outdated.count)))
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                Group {
+                    if firstLoad {
+                        Text(s.homebrewLoading)
+                    } else if isCheckingUpdates {
+                        AnimatedEllipsisText(base: FeatureStrings.appUpdates(l10n.language).checking)
+                    } else if outdated.isEmpty {
+                        Text(strings.upToDate)
+                    } else {
+                        Text(String(format: strings.packageUpdatesFormat, outdated.count))
+                    }
+                }
+                .font(.system(size: 11.5, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 refreshButton(size: 11)
             }
             Spacer(minLength: 8)
