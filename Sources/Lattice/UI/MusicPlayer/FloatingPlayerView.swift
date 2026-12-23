@@ -28,7 +28,7 @@ struct FloatingPlayerView: View {
             .scaleEffect(0.82 + 0.18 * model.presence)
             .opacity(min(1, max(0, model.presence * 1.6)))
             .scaleEffect(model.dragging ? 1.015 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: model.dragging)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: model.dragging)
             .offset(x: model.origin.x, y: model.origin.y)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()

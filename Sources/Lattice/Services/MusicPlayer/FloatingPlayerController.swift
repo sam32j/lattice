@@ -397,10 +397,9 @@ final class FloatingPlayerController {
         listSpring.advance(elapsed)
         presence.advance(elapsed)
         if let ease = slideEase {
-            let t = min(1, max(0, (CACurrentMediaTime() - ease.start) / 0.32))
-            let left = CGFloat(pow(1 - t, 3))
+            let left = CGFloat(FloatingPlayerSpring.glide(after: CACurrentMediaTime() - ease.start))
             slide = CGPoint(x: ease.from.x * left, y: ease.from.y * left)
-            if t >= 1 { slideEase = nil }
+            if left == 0 { slideEase = nil }
         }
         publish()
         if hiding, presence.value < 0.02, let panel { return finishClosing(panel) }
