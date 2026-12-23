@@ -28,6 +28,8 @@ enum AgentClaudeServerTests {
         var claudeIdentity: ClaudeAccountProfile.Identity?
         var claudePlan: AgentPlan?
         var claudeProfileModified: Date?
+        var claudeLoginCheck: (profile: ClaudeAccountProfile, files: [Date?], isUsual: Bool)?
+        func syncWithPreferences() {}
         var readerClaudeProfile = ClaudeAccountProfile()
         var claudeAppModified: Date?
         var claudeAppSamples: [AgentClaudeAppUsage.Sample] = []

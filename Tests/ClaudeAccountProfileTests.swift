@@ -133,6 +133,7 @@ enum ClaudeAccountProfileTests {
                         && usual.allSatisfy { !$0.isDefault && $0.isUsualLogin && $0.logURLs(home: dedupeHome) == usualLogs },
                      "the usual login read from ~/.claude/.claude.json still reads the logs in ~/.config/claude")
         try desktopFallback(suite, home: dedupeHome, profile: usual[0])
+        try saveAccount("shared", to: explicitDefault.profileURL(home: dedupeHome))
 
         // Case 5: Two genuinely distinct accounts -> keep both while still collapsing trailing-slash aliases.
         try saveAccount("personal", to: defaultProfile.profileURL(home: dedupeHome))
@@ -174,6 +175,17 @@ enum ClaudeAccountProfileTests {
         host.readClaudeApp(now: now)
         suite.expect(host.store.limits[.claude]?.source == .claudeApp,
                      "the usual login read from ~/.claude/.claude.json still falls back to the Claude app's limits")
+        // The file it reads is signed in to someone else, in the same
+        // organization, while the reader keeps running.
+        let file = profile.profileURL(home: home)
+        try saveAccount("someone-else", to: file)
+        try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(5)], ofItemAtPath: file.path)
+        host.readClaudePlan()
+        host.readClaudeApp(now: now)
+        suite.expect(host.claudeIdentity?.account == "someone-else" && host.store.limits[.claude] == nil,
+                     "once ~/.claude holds another account, the Claude app's limits are never shown for it")
+        suite.expect(!profile.resolved(home: home).standsForDefault,
+                     "resolving a profile again does not keep what an earlier account file said")
     }
 
     private static func chosenFolders(_ suite: TestSuite, home: URL, folder: URL) throws {
@@ -186,6 +198,12 @@ enum ClaudeAccountProfileTests {
         try manager.createSymbolicLink(at: file, withDestinationURL: home.appending(path: "missing.json"))
         suite.expect(ClaudeAccountProfile.chosen(folder, home: home) == nil,
                      "~/.claude with an account file that cannot be used is refused, not replaced by the usual login")
+        try manager.removeItem(at: file)
+        let removed = ClaudeAccountProfile(directory: folder.path)
+        suite.expect(ClaudeAccountProfile.listed(active: removed, home: home).filter { $0.id == removed.id }
+                        .map { $0.isAvailable(home: home) } == [false]
+                        && ClaudeAccountProfile.listed(active: ClaudeAccountProfile(), home: home).count == 1,
+                     "a selected ~/.claude that lost its account file stays listed, as unavailable")
         let other = home.appending(path: ".claude-other", directoryHint: .isDirectory)
         try manager.createDirectory(at: other, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         suite.expect(ClaudeAccountProfile.chosen(other, home: home) == nil, "another folder without an account is refused")

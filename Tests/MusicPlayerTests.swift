@@ -155,10 +155,28 @@ enum MusicPlayerTests {
             rest(&morph)
             suite.expect(morph.progress == expected.position, "and comes to rest there")
         }
+        // However hard the flick, the border lands once.
+        for (start, dy, events) in [(FloatingPlayerSize.mini, -40.0, 2), (.player, -30, 3), (.player, 30, 3), (.expanded, 40, 3),
+                                    (.mini, -25, 12), (.expanded, 25, 12)] {
+            var flicked = FloatingPlayerMorph(size: start)
+            stroke(&flicked, dy: dy, events: events)
+            let rest = flicked.target.position, from = flicked.progress
+            var past = 0.0
+            for _ in 0..<600 where flicked.isMoving {
+                flicked.advance(1.0 / 120)
+                past = max(past, rest > from ? flicked.progress - rest : rest - flicked.progress)
+            }
+            suite.expect(past < 0.002 && flicked.progress == rest, "\(start) flicked by \(dy) lands without swinging past: \(past)")
+        }
         var stretched = FloatingPlayerMorph(size: .expanded)
         stretched.begin(at: 0)
         for index in 0..<200 { stretched.drag(-20, at: Double(index) / 120) }
         suite.expect(stretched.progress > 2.1 && stretched.progress <= 2.22, "past its largest it gives a little and no more")
+        var furthest = stretched.progress
+        let released = furthest
+        stretched.end(at: 200.0 / 120)
+        for _ in 0..<600 where stretched.isMoving { stretched.advance(1.0 / 120); furthest = max(furthest, stretched.progress) }
+        suite.expect(furthest == released && stretched.progress == 2, "let go there, it only comes back")
         suite.expect(abs(FloatingPlayerMorph.stretched(FloatingPlayerMorph.unstretched(2.1)) - 2.1) < 0.0001
                      && abs(FloatingPlayerMorph.stretched(FloatingPlayerMorph.unstretched(-0.1)) + 0.1) < 0.0001, "a stretched player is picked up where it is")
 
@@ -215,7 +233,10 @@ enum MusicPlayerTests {
         suite.expect(abs(fine.value - coarse.value) < 0.03, "dropped frames do not change where it goes")
         var peak = 0.0
         for _ in 0..<400 { fine.advance(1.0 / 120); peak = max(peak, fine.value) }
-        suite.expect(fine.settled && fine.value == 1 && peak < 1.05, "it settles with barely an overshoot")
+        suite.expect(fine.settled && fine.value == 1 && peak <= 1, "it settles without an overshoot")
+        let glide = (0...120).map { FloatingPlayerSpring.glide(after: Double($0) / 120) }
+        suite.expect(glide[0] == 1 && 1 - glide[1] < 0.02 && zip(glide, glide.dropFirst()).allSatisfy { $0 >= $1 }
+                     && glide[60] < 0.01 && glide[120] == 0, "a player let go past the screen's edge glides back, gently from its start")
         fine.advance(.nan)
         suite.expect(fine.value == 1, "a broken clock moves nothing")
     }

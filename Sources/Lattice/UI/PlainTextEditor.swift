@@ -168,16 +168,7 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.onCommandReturn = onCommandReturn
         // Hidden, not disabled: it keeps its text and undo history, and can
         // still be cleared through, but a hidden view has no cursor rects.
-        // It lets go of the keyboard first: AppKit looks for the next view to
-        // give it to as it hides one, and SwiftUI never answers that from
-        // inside an update.
-        if nsView.isHidden == isActive {
-            if !isActive, let window = nsView.window, let holder = window.firstResponder as? NSView,
-               holder.isDescendant(of: nsView) {
-                window.makeFirstResponder(nil)
-            }
-            nsView.isHidden = !isActive
-        }
+        context.coordinator.setHidden(!isActive, on: nsView)
         // Size is a preference and can change under a view that is already up,
         // so it is applied before the text guard below rather than after it.
         // The size last applied, as a styled text opens with whatever its first
@@ -219,6 +210,8 @@ struct PlainTextEditor: NSViewRepresentable {
         private weak var textView: NSTextView?
         private var lineMoveMonitor: Any?
         var findBar: NSKeyValueObservation?
+        /// The hidden state the next main-queue turn applies; nil when none is due.
+        private var pendingHidden: Bool?
 
         init(text: Binding<String>, selectedRange: Binding<Range<Int>?>?) {
             self.text = text
@@ -249,6 +242,30 @@ struct PlainTextEditor: NSViewRepresentable {
             let caret = min(textView.selectedRange().location, text.length)
             let line = text.paragraphRange(for: NSRange(location: caret, length: 0))
             if text.substring(with: line).allSatisfy(\.isNewline) { textView.typingAttributes = styler.base }
+        }
+
+        /// Hiding a view makes AppKit walk the key view loop, which asks the
+        /// hosting view whether it takes first responder, and answering that
+        /// reads the very view graph SwiftUI is updating: a cycle. So the
+        /// change waits for the update to finish, and only the latest asked
+        /// state lands when several updates come in one turn.
+        func setHidden(_ hidden: Bool, on view: NSView) {
+            guard pendingHidden != nil || view.isHidden != hidden else { return }
+            let alreadyScheduled = pendingHidden != nil
+            pendingHidden = hidden
+            guard !alreadyScheduled else { return }
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let hidden = self.pendingHidden else { return }
+                self.pendingHidden = nil
+                guard let view, view.isHidden != hidden else { return }
+                // It lets go of the keyboard first, or AppKit would hand it to
+                // whichever control comes next.
+                if hidden, let window = view.window, let holder = window.firstResponder as? NSView,
+                   holder.isDescendant(of: view) {
+                    window.makeFirstResponder(nil)
+                }
+                view.isHidden = hidden
+            }
         }
 
         /// Option-Up/Down moves the current line (or every line a selection

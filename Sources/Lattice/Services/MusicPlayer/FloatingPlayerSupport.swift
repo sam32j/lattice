@@ -314,14 +314,16 @@ struct FloatingPlayerLayout: Equatable {
     }
 }
 
-/// A damped spring advanced by hand, so a new gesture can take it over at any
-/// moment with the speed it already has.
+/// A spring advanced by hand, so a new gesture can take it over at any moment
+/// with the speed it already has. It never bounces: the player sits over other
+/// work, and a border that swings back draws the eye to it.
 struct FloatingPlayerSpring: Equatable {
     var value: Double
     var velocity = 0.0
     var target: Double
-    var response = 0.36
-    var damping = 0.82
+    var response = 0.32
+    var damping = 1.0
+    private var omega: Double { 2 * Double.pi / max(0.05, response) }
 
     init(_ value: Double) {
         self.value = value
@@ -330,10 +332,28 @@ struct FloatingPlayerSpring: Equatable {
 
     var settled: Bool { abs(value - target) < 0.0008 && abs(velocity) < 0.01 }
 
+    /// Heads for `next` with the speed it has, up to the most that still comes
+    /// to rest there. Any more would carry it past and back.
+    mutating func aim(at next: Double) {
+        target = next
+        let left = next - value
+        guard velocity * left > 0 else { return }
+        let most = omega * abs(left)
+        velocity = min(most, max(-most, velocity))
+    }
+
+    /// How much of a way is left after `elapsed`, for a move that starts and
+    /// ends gently: from an edge of the screen back to its place.
+    static func glide(after elapsed: TimeInterval) -> Double {
+        let t = 2 * Double.pi / 0.36 * max(0, elapsed)
+        let left = (1 + t) * exp(-t)
+        return left < 0.002 ? 0 : left
+    }
+
     /// Small fixed steps: a dropped frame must not make the spring overshoot.
     mutating func advance(_ elapsed: TimeInterval) {
         guard elapsed.isFinite, elapsed > 0 else { return }
-        let omega = 2 * Double.pi / max(0.05, response)
+        let omega = omega
         var remaining = min(elapsed, 0.1)
         while remaining > 0 {
             let step = min(remaining, 1.0 / 240)
@@ -349,7 +369,7 @@ struct FloatingPlayerSpring: Equatable {
 }
 
 /// Turns scrolling and clicks into the player's progress. During a trackpad
-/// stroke the surface follows the fingers; on release it springs to the form
+/// stroke the surface follows the fingers; on release it settles in the form
 /// they were heading for, carrying their speed.
 struct FloatingPlayerMorph {
     /// Scroll travel between two neighbouring forms.
@@ -380,7 +400,7 @@ struct FloatingPlayerMorph {
 
     mutating func settle(_ size: FloatingPlayerSize, animated: Bool) {
         tracking = false
-        spring.target = size.position
+        spring.aim(at: size.position)
         if !animated {
             spring.value = size.position
             spring.velocity = 0
@@ -437,7 +457,10 @@ struct FloatingPlayerMorph {
         tracking = false
         if time - lastSample > 0.08 { spring.velocity = 0 }
         spring.velocity = min(14, max(-14, spring.velocity))
-        spring.target = Self.destination(from: start, at: spring.value, velocity: spring.velocity).position
+        let next = Self.destination(from: start, at: spring.value, velocity: spring.velocity).position
+        // Stretched past its limit, it only comes back.
+        if spring.value < 0 || spring.value > 2 { spring.velocity = 0 }
+        spring.aim(at: next)
         // Let go exactly on a form, it is already there.
         if spring.settled { spring.value = spring.target; spring.velocity = 0 }
     }
@@ -448,7 +471,7 @@ struct FloatingPlayerMorph {
         let next = FloatingPlayerSize(rawValue: target.rawValue + (dy < 0 ? 1 : -1))
         guard let next else { return false }
         lastWheel = time
-        spring.target = next.position
+        spring.aim(at: next.position)
         return true
     }
 
