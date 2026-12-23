@@ -304,9 +304,7 @@ struct ClaudeAccountSheet: View {
         DispatchQueue.global(qos: .utility).async {
             let home = FileManager.default.homeDirectoryForCurrentUser
             let active = ClaudeAccountProfile(directory: current).resolved(home: home)
-            let profiles = [ClaudeAccountProfile(), active]
-                + ClaudeAccountProfile.discover(home: home)
-            let found = ClaudeAccountProfile.deduplicate(profiles, home: home).map { profile in
+            let found = ClaudeAccountProfile.listed(active: active, home: home).map { profile in
                 Entry(profile: profile, identity: profile.read(home: home).identity, available: profile.isAvailable(home: home))
             }
             DispatchQueue.main.async {

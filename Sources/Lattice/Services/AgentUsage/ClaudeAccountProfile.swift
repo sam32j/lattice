@@ -135,9 +135,23 @@ struct ClaudeAccountProfile: Equatable, Identifiable {
             : self
         guard explicitProfile.isAvailable(home: home) else { return isDefault ? defaultProfile : self }
         guard var preferred = Self.preferredDefault(defaultProfile: defaultProfile, explicitProfile: explicitProfile,
-                                                    home: home) else { return self }
+                                                    home: home) else { return Self(directory: directory) }
         preferred.standsForDefault = !preferred.isDefault
         return preferred
+    }
+
+    /// When each of the usual login's two account files last changed.
+    static func accountFileDates(home: URL) -> [Date?] {
+        [home.appending(path: ".claude.json"), home.appending(path: ".claude/.claude.json")].map {
+            (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+    }
+
+    /// Every profile to offer. The active one is always among them, even once
+    /// its folder no longer works, so its row can say so.
+    static func listed(active: Self, home: URL) -> [Self] {
+        let profiles = deduplicate([Self(), active] + discover(home: home), home: home)
+        return profiles.contains { $0.id == active.id } ? profiles : profiles + [active]
     }
 
     /// The profile a folder picked by hand stands for, or nil when it holds no
