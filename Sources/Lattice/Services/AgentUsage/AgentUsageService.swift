@@ -918,7 +918,7 @@ final class AgentUsageService: ObservableObject {
         // Desktop history identifies an organization, not an individual
         // account. A chosen profile uses only its own CLI reading, even if
         // the default app happens to be signed in to the same organization.
-        if !readerClaudeProfile.isDefault {
+        if !readerClaudeProfile.isUsualLogin {
             claudeAppModified = nil
             claudeAppSamples = []
             if let reading = AgentClaudeServer.current(claudeAccountLimits, now: now) {
