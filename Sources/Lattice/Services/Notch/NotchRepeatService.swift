@@ -26,7 +26,7 @@ final class NotchRepeatService: ObservableObject {
         return availability.access == .consent || (availability.access == .granted && mode != nil)
     }
 
-    func refresh(for playback: NotchPlayback?) {
+    func refresh(for playback: NotchPlayback?, then answered: (() -> Void)? = nil) {
         let target = playback.flatMap(NotchMusicAutomation.Target.init)
         let request = UUID()
         generation = request
@@ -37,12 +37,13 @@ final class NotchRepeatService: ObservableObject {
             pending = false
             switchID = UUID()
         }
-        guard let target else { return }
+        guard let target else { answered?(); return }
         queue.async { [weak self] in
             let availability = NotchMusicAutomation.inspect(target)
                 .flatMap { $0.capabilities.repeating == nil ? nil : $0 }
             let state = availability.flatMap(NotchMusicAutomation.repeatMode(of:))
             DispatchQueue.main.async {
+                defer { answered?() }
                 guard let self, self.generation == request else { return }
                 self.availability = availability
                 self.mode = state
@@ -110,6 +111,12 @@ final class NotchRepeatService: ObservableObject {
                 }
             }
         }
+    }
+
+    /// The consent it shares was given elsewhere.
+    func accessChanged() {
+        guard open else { return }
+        refresh(for: NotchMusicService.shared.playback)
     }
 
     func stop() {

@@ -15,6 +15,19 @@ enum MotionArtworkSupport {
         let artist: String
     }
 
+    /// Each running copy of the app keeps its covers in a folder named after
+    /// its process.
+    static let folderPrefix = "io.github.sam32j.lattice.motion-artwork-"
+
+    /// The folders of copies that no longer run. Two builds can run at once,
+    /// and neither may take the other's covers away.
+    static func abandonedFolders(among names: [String], isRunning: (Int32) -> Bool) -> [String] {
+        names.filter { name in
+            guard name.hasPrefix(folderPrefix), let process = Int32(name.dropFirst(folderPrefix.count)), process > 0 else { return false }
+            return !isRunning(process)
+        }
+    }
+
     static let maximumSearchBytes = 512 * 1024
     static let maximumPageBytes = 3 * 1024 * 1024
     static let maximumPlaylistBytes = 512 * 1024

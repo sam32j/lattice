@@ -6,7 +6,33 @@ import AppKit
 /// The menu behind the player's "…" button, a right click on it and the one
 /// in the menu bar.
 enum MusicPlayerMenu {
-    static func make(sizes: Bool) -> NSMenu {
+    private static var latest = UUID()
+
+    /// Shuffle and repeat are asked of the player as the menu opens: either
+    /// may have been changed there since, or never asked for yet. A player
+    /// slow to answer holds the menu up for a moment at most.
+    static func open(sizes: Bool, show: @escaping (NSMenu) -> Void) {
+        let request = UUID()
+        latest = request
+        let ready = {
+            guard latest == request else { return }
+            latest = UUID()
+            // A menu opened from the main queue would hold up everything
+            // else on it until it closed.
+            RunLoop.main.perform { show(make(sizes: sizes)) }
+        }
+        guard let playback = NotchMusicService.shared.playback else { return ready() }
+        var waiting = 2
+        let answered = {
+            waiting -= 1
+            if waiting == 0 { ready() }
+        }
+        NotchShuffleService.shared.refresh(for: playback, then: answered)
+        NotchRepeatService.shared.refresh(for: playback, then: answered)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: ready)
+    }
+
+    private static func make(sizes: Bool) -> NSMenu {
         let language = L10n.shared.language
         let text = FeatureStrings.musicPlayer(language)
         let music = NotchMusicService.shared

@@ -80,11 +80,10 @@ final class MusicMenuBarController: NSObject {
             FloatingPlayerController.shared.toggle()
             return
         }
-        let music = NotchMusicService.shared
-        NotchShuffleService.shared.refresh(for: music.playback)
-        NotchRepeatService.shared.refresh(for: music.playback)
-        MusicPlayerMenu.make(sizes: FloatingPlayerController.shared.isShown)
-            .popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.height + 5), in: button)
+        MusicPlayerMenu.open(sizes: FloatingPlayerController.shared.isShown) { [weak button] in
+            guard let button, button.window != nil else { return }
+            $0.popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.height + 5), in: button)
+        }
     }
 }
 
