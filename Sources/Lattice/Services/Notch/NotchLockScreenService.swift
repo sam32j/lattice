@@ -201,6 +201,8 @@ final class NotchLockScreenService {
         self.scene = scene
         self.island = island
         shownFrames = frames
+        // This scene may have no room for the player the last one showed.
+        if frames.player == nil { MotionArtworkService.shared.setVisible(false, for: Self.viewer) }
         if closingPadlock {
             let work = DispatchWorkItem { [weak self] in self?.model.padlockOpen = false }
             padlockWork = work
