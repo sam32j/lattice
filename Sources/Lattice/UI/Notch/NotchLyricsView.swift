@@ -77,6 +77,10 @@ private struct NotchLyricsVerses: View {
     let position: Double
     let textSize: CGFloat
     let waiting: String
+    private struct Moment: Equatable {
+        let verse: Int?
+        let position: Double
+    }
     @State private var active: Int?
     @State private var handled = false
     @State private var settled = false
@@ -103,8 +107,10 @@ private struct NotchLyricsVerses: View {
             // Large type needs a longer way out, or a line is cut in half.
             .notchScrollEdgeFade(length: max(24, textSize * 2.4))
             .modifier(NotchLyricsHandScroll(handled: $handled))
-            .onChange(of: lyrics.activeIndex(at: position), initial: true) { _, next in
-                active = lyrics.steadyIndex(next, after: active, at: position)
+            // Asked at every reading, not only as the verse changes: one held
+            // through a small step back is let go by the next, longer one.
+            .onChange(of: Moment(verse: lyrics.activeIndex(at: position), position: position), initial: true) { _, next in
+                active = lyrics.steadyIndex(next.verse, after: active, at: next.position)
             }
             .onChange(of: active) { follow(proxy, animated: settled) }
             .onChange(of: handled) { follow(proxy, animated: true) }

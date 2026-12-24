@@ -228,10 +228,7 @@ final class NotchLockScreenService {
         }
         playbackSubscription = NotchMusicService.shared.$playback
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] playback in
-                guard let self, playback?.isPlaying == true, !self.model.playedWhileLocked else { return }
-                self.model.playedWhileLocked = true
-            }
+            .sink { [weak self] in self?.playbackChanged($0) }
         // A display attached or rearranged while locked moves the clock, the
         // login controls and the camera; the scene and the padlock follow.
         screenObserver = NotificationCenter.default.addObserver(
@@ -242,11 +239,23 @@ final class NotchLockScreenService {
             }
     }
 
+    private func playbackChanged(_ playback: NotchPlayback?) {
+        guard space != nil else { return }
+        if playback?.isPlaying == true, !model.playedWhileLocked { model.playedWhileLocked = true }
+        // A gap between two songs is no reason to let the cover go.
+        guard let playback, shownFrames.player != nil else { return }
+        // Finding a moving cover sends the song to Apple, so it waits until
+        // the player really shows the song.
+        MotionArtworkService.shared.setVisible(model.showsMusic(playback), for: Self.viewer)
+    }
+
+    /// False for a scene on its way out, whose views may still be at work.
+    func isShowing(_ model: NotchLockScreenModel) -> Bool { self.model === model }
+
     private func startSources(_ gates: NotchLockScreenModel.Gates) {
         if gates.music {
             NotchMusicService.shared.start()
             MusicPlayerArtwork.shared.setVisible(true, for: Self.viewer)
-            MotionArtworkService.shared.setVisible(true, for: Self.viewer)
         }
         if gates.downloads { NotchDownloadService.shared.syncWithPreferences() }
         // An event chosen from its menu counts down with the countdown for every event off.
