@@ -333,6 +333,37 @@ struct FloatingPlayerLayout: Equatable {
         return CGPoint(x: frame.midX, y: frame.maxY)
     }
 
+    struct Display: Equatable {
+        let frame: CGRect
+        let visible: CGRect
+    }
+
+    /// The surface as a drag may place it. It stops at the edges of the
+    /// display under the pointer, so nothing has to come back once it is let
+    /// go, and passes only where another display goes on.
+    static func held(_ surface: CGRect, pointer: CGPoint, displays: [Display]) -> CGRect {
+        func distance(_ frame: CGRect) -> CGFloat {
+            hypot(max(frame.minX - pointer.x, 0, pointer.x - frame.maxX), max(frame.minY - pointer.y, 0, pointer.y - frame.maxY))
+        }
+        guard let here = displays.min(by: { distance($0.frame) < distance($1.frame) }) else { return surface }
+        func goesOn(_ edge: (CGRect) -> CGFloat, _ next: (CGRect) -> CGFloat, sideways: Bool) -> Bool {
+            displays.contains { other in
+                abs(next(other.frame) - edge(here.frame)) < 2 && (sideways
+                    ? other.frame.minY < surface.maxY && other.frame.maxY > surface.minY
+                    : other.frame.minX < surface.maxX && other.frame.maxX > surface.minX)
+            }
+        }
+        let far = CGFloat.greatestFiniteMagnitude / 4
+        let visible = here.visible.insetBy(dx: screenMargin, dy: screenMargin)
+        let left = goesOn(\.minX, \.maxX, sideways: true) ? -far : visible.minX
+        let right = goesOn(\.maxX, \.minX, sideways: true) ? far : visible.maxX
+        let low = goesOn(\.minY, \.maxY, sideways: false) ? -far : visible.minY
+        let high = goesOn(\.maxY, \.minY, sideways: false) ? far : visible.maxY
+        return CGRect(x: clamp(surface.minX, left, right - surface.width),
+                      y: clamp(surface.maxY, low + surface.height, high) - surface.height,
+                      width: surface.width, height: surface.height)
+    }
+
     private static func clamp(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> CGFloat {
         // A screen shorter than the player keeps its top on screen.
         upper < lower ? upper : min(upper, max(lower, value))

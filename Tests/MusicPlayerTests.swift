@@ -8,6 +8,7 @@ enum MusicPlayerTests {
     static func run(_ suite: TestSuite) {
         layout(suite)
         place(suite)
+        dragging(suite)
         lockScreen(suite)
         morph(suite)
         spring(suite)
@@ -138,6 +139,41 @@ enum MusicPlayerTests {
             }
         }
         suite.expect(drawn && steady, "wherever the displays leave it, every form is drawn whole, and a place once found is kept")
+    }
+
+    private static func dragging(_ suite: TestSuite) {
+        typealias Display = FloatingPlayerLayout.Display
+        let main = Display(frame: CGRect(x: 0, y: 0, width: 1440, height: 900), visible: CGRect(x: 0, y: 60, width: 1440, height: 808))
+        let side = Display(frame: CGRect(x: 1440, y: 0, width: 1920, height: 1080), visible: CGRect(x: 1440, y: 0, width: 1920, height: 1048))
+        for size in FloatingPlayerSize.allCases {
+            let form = FloatingPlayerLayout.size(at: size.position)
+            var rests = true, last: CGRect?, smooth = true
+            // The pointer holds the player by its middle, all over and past the screen.
+            for x in stride(from: -300.0, through: 1800, by: 12) {
+                for y in [-200.0, 30, 400, 880, 1100] {
+                    let wanted = CGRect(x: x - form.width / 2, y: y - form.height / 2, width: form.width, height: form.height)
+                    let held = FloatingPlayerLayout.held(wanted, pointer: CGPoint(x: min(1440, max(0, x)), y: min(900, max(0, y))), displays: [main])
+                    let home = CGPoint(x: held.midX, y: held.maxY)
+                    let resting = FloatingPlayerLayout.screenFrame(at: size.position, home: home, visible: main.visible)
+                    rests = rests && abs(resting.minX - held.minX) < 0.001 && abs(resting.minY - held.minY) < 0.001
+                    if y == 400 {
+                        smooth = smooth && last.map { held.minX - $0.minX >= 0 && held.minX - $0.minX <= 12.001 } ?? true
+                        last = held
+                    }
+                }
+            }
+            suite.expect(rests && smooth, "wherever it is let go, the player already rests there")
+            var steps = true, before: CGRect?
+            for x in stride(from: 900.0, through: 2200, by: 12) {
+                let wanted = CGRect(x: x - form.width / 2, y: 500 - form.height / 2, width: form.width, height: form.height)
+                let held = FloatingPlayerLayout.held(wanted, pointer: CGPoint(x: x, y: 500), displays: [main, side])
+                steps = steps && before.map { abs(held.minX - $0.minX - 12) < 0.001 } ?? true
+                before = held
+            }
+            suite.expect(steps, "it passes onto the next display without a stop")
+        }
+        let free = CGRect(x: 300, y: 300, width: 304, height: 158)
+        suite.expect(FloatingPlayerLayout.held(free, pointer: CGPoint(x: 400, y: 400), displays: [main]) == free, "and away from the edges it follows the pointer")
     }
 
     private static func stroke(_ morph: inout FloatingPlayerMorph, dy: Double, events: Int, pause: Double = 0) {
