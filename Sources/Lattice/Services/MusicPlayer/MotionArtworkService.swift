@@ -42,14 +42,14 @@ final class MotionArtworkService: ObservableObject {
     private var without: Set<Key> = []
     private var failed: [Key: Date] = [:]
     private let folder = FileManager.default.temporaryDirectory
-        .appendingPathComponent("io.github.sam32j.lattice.motion-artwork-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+        .appendingPathComponent("\(MotionArtworkSupport.folderPrefix)\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
 
     private init() {
         // Covers of an earlier run that never got to clean up.
         let temporary = FileManager.default.temporaryDirectory
-        DispatchQueue.global(qos: .utility).async { [folder] in
+        DispatchQueue.global(qos: .utility).async {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: temporary.path)) ?? []
-            for name in names where name.hasPrefix("io.github.sam32j.lattice.motion-artwork-") && name != folder.lastPathComponent {
+            for name in MotionArtworkSupport.abandonedFolders(among: names, isRunning: { kill($0, 0) == 0 || errno == EPERM }) {
                 try? FileManager.default.removeItem(at: temporary.appendingPathComponent(name))
             }
         }

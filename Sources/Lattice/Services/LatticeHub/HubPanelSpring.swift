@@ -22,15 +22,33 @@ struct HubPanelSpring: Equatable {
     init(_ value: CGFloat, target: CGFloat? = nil, velocity: CGFloat = 0) {
         self.value = value
         self.target = target ?? value
-        self.velocity = velocity
-        damping = Self.damping(over: abs(self.target - value))
+        // At more than this it could not be held back in time.
+        let most = CGFloat(Self.rate) * (abs(self.target - value) + 2 * Self.give)
+        self.velocity = min(most, max(-most, velocity))
+        damping = Self.damping(over: Double(abs(self.target - value)),
+                               speed: Double(self.target >= value ? self.velocity : -self.velocity))
     }
 
-    /// A long way swings further, so it is held back more.
-    private static func damping(over distance: CGFloat) -> Double {
-        guard distance > give else { return damping }
-        let loss = log(Double(distance / give))
-        return max(damping, loss / (Double.pi * Double.pi + loss * loss).squareRoot())
+    /// A long way swings further, and so does one begun at speed, so either is
+    /// held back more: by as much as keeps the swing within `give`.
+    private static func damping(over distance: Double, speed: Double) -> Double {
+        guard swing(over: distance, speed: speed, damping: damping) > Double(give) else { return damping }
+        var loose = damping, firm = 0.99
+        for _ in 0..<16 {
+            let middle = (loose + firm) / 2
+            if swing(over: distance, speed: speed, damping: middle) > Double(give) { loose = middle } else { firm = middle }
+        }
+        return firm
+    }
+
+    /// How far past its place it goes, `speed` being towards it.
+    private static func swing(over distance: Double, speed: Double, damping: Double) -> Double {
+        let slowing = damping * rate, turning = rate * (1 - damping * damping).squareRoot()
+        let push = (speed - slowing * distance) / turning
+        var angle = atan2(speed, slowing * push - turning * distance)
+        // Begun the other way, it first turns back, and only then goes past.
+        if speed == 0 { angle = Double.pi } else if speed < 0 { angle += 2 * Double.pi }
+        return exp(-slowing * angle / turning) * (push * sin(angle) - distance * cos(angle))
     }
 
     var settled: Bool { value == target }

@@ -43,6 +43,23 @@ enum DeviceControlsTests {
         nav.resetSubpage()
         suite.expect(nav.currentSubpage == .main, "resetSubpage returns to main")
         suite.expect(nav.showInactiveApps, "filter preference is preserved when resetting subpage")
+
+        nav.pageAppeared()
+        nav.currentSubpage = .appVolumes
+        nav.leavePage()
+        suite.expect(nav.currentSubpage == .appVolumes, "App Volumes stays on the page while it fades away")
+        nav.pageDisappeared()
+        suite.expect(nav.currentSubpage == .main, "and the next visit starts on the main page")
+        nav.pageAppeared()
+        nav.currentSubpage = .appVolumes
+        nav.leavePage()
+        nav.enterPage()
+        suite.expect(nav.currentSubpage == .main, "so does one that begins before the fade is over")
+        nav.currentSubpage = .appVolumes
+        nav.pageDisappeared()
+        suite.expect(nav.currentSubpage == .appVolumes, "a page only hidden keeps its place")
+        nav.leavePage()
+        suite.expect(nav.currentSubpage == .main, "one left while out of sight starts over at once")
     }
 
     private static func testActiveAppFilteringContract(_ suite: TestSuite) {

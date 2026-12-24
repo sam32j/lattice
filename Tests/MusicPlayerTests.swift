@@ -16,6 +16,8 @@ enum MusicPlayerTests {
         strings(suite)
         search(suite)
         lyrics(suite)
+        favorite(suite)
+        folders(suite)
         page(suite)
         playlists(suite)
     }
@@ -118,6 +120,11 @@ enum MusicPlayerTests {
         suite.expect(contained, "wherever it is dropped, it rests on the screen at every size")
         let short = CGRect(x: 0, y: 0, width: 1000, height: 400)
         suite.expect(FloatingPlayerLayout.screenFrame(at: 2, home: home, visible: short).maxY == 392, "a short screen keeps its top")
+        suite.expect(FloatingPlayerLayout.place(home, at: 2, visible: visible) == home, "displays that change elsewhere move nothing")
+        let moved = FloatingPlayerLayout.place(CGPoint(x: 2600, y: 1100), at: 1, visible: visible)
+        let there = FloatingPlayerLayout.screenFrame(at: 1, home: moved, visible: visible)
+        suite.expect(visible.contains(there) && moved == CGPoint(x: there.midX, y: there.maxY),
+                     "one whose display is gone takes its place on the display left")
     }
 
     private static func stroke(_ morph: inout FloatingPlayerMorph, dy: Double, events: Int, pause: Double = 0) {
@@ -316,6 +323,35 @@ enum MusicPlayerTests {
         suite.expect(steady(4.9, after: 3) == 3 && steady(0.8, after: 0) == 0, "a clock read a little short keeps the verse")
         suite.expect(steady(4.2, after: 3) == 2 && steady(1.5, after: 3) == 0 && steady(0.2, after: 0) == nil, "going back in the song goes back")
         suite.expect(steady(5.1, after: 2) == 3 && steady(3, after: 0) == 2 && steady(2, after: 9) == 0, "and forward is never held")
+        let verses = NotchLyrics(lines: [0.0, 10].map { NotchLyricLine(time: $0, text: "la") }, plain: "", instrumental: false)
+        let held = verses.steadyIndex(verses.activeIndex(at: 9.8), after: 1, at: 9.8)
+        suite.expect(held == 1 && verses.steadyIndex(verses.activeIndex(at: 5), after: held, at: 5) == 0,
+                     "a verse held through a small step back is let go by the next reading")
+    }
+
+    private static func favorite(_ suite: TestSuite) {
+        /// What the player does: `playing` changes after so many looks at it.
+        func press(_ songs: [String], addressable: Bool = true) -> (sent: Bool, marked: [String]) {
+            var looks = 0, marked: [String] = []
+            func playing() -> String { defer { looks += 1 }; return songs[min(looks, songs.count - 1)] }
+            let sent = MusicFavoriteSupport.mark("A", current: { playing() }, identity: { $0 ?? playing() }, set: { (song: String?) in
+                if song != nil, !addressable { return false }
+                marked.append(song ?? playing())
+                return true
+            })
+            return (sent, marked)
+        }
+        suite.expect(press(["A"]) == (true, ["A"]), "the star marks the song it was pressed for")
+        suite.expect(press(["A", "B"]) == (true, ["A"]), "and still that one when the next begins on the way")
+        suite.expect(press(["B"]) == (false, []), "a press for a song that has ended marks nothing")
+        suite.expect(press(["A"], addressable: false) == (true, ["A"]), "a song known only as the current one is marked as that")
+        suite.expect(press(["A", "B"], addressable: false) == (false, []), "but not once another has taken its place")
+    }
+
+    private static func folders(_ suite: TestSuite) {
+        let names = ["12", "34", "x", ""].map { MotionArtworkSupport.folderPrefix + $0 } + ["com.example.motion-artwork-12", "12"]
+        suite.expect(MotionArtworkSupport.abandonedFolders(among: names) { $0 == 34 } == [MotionArtworkSupport.folderPrefix + "12"],
+                     "only covers of copies no longer running are cleared away")
     }
 
     // MARK: Moving covers

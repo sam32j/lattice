@@ -317,11 +317,16 @@ final class FloatingPlayerController {
         return x * x + y * y
     }
 
+    /// Where it was last let go, while that display is there.
+    private static func keptHome() -> CGPoint? {
+        guard let text = UserDefaults.standard.string(forKey: DefaultsKey.floatingPlayerPlace) else { return nil }
+        let point = NSPointFromString(text)
+        guard point != .zero, NSScreen.screens.contains(where: { $0.frame.insetBy(dx: -20, dy: -20).contains(point) }) else { return nil }
+        return point
+    }
+
     private func storedHome() -> CGPoint {
-        if let text = UserDefaults.standard.string(forKey: DefaultsKey.floatingPlayerPlace) {
-            let point = NSPointFromString(text)
-            if point != .zero, NSScreen.screens.contains(where: { $0.frame.insetBy(dx: -20, dy: -20).contains(point) }) { return point }
-        }
+        if let kept = Self.keptHome() { return kept }
         let frame = (NSScreen.withMouse ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         return CGPoint(x: frame.maxX - FloatingPlayerLayout.expanded.width / 2 - 20, y: frame.maxY - 20)
     }
@@ -356,7 +361,11 @@ final class FloatingPlayerController {
 
     private func screensChanged() {
         guard panel != nil, dragStart == nil else { return }
+        // Its display may have gone, or come back. The window goes along:
+        // the surface is drawn inside it, and nowhere else.
+        home = Self.keptHome() ?? home
         visible = Self.visibleFrame(near: home)
+        home = FloatingPlayerLayout.place(home, at: morph.progress, visible: visible)
         placeWindow()
         publish()
     }
@@ -723,14 +732,13 @@ final class FloatingPlayerController {
 
     // MARK: Menu
 
-    fileprivate func popUpMenu(with event: NSEvent) {
-        guard let view = panel?.contentView else { return }
-        NSMenu.popUpContextMenu(MusicPlayerMenu.make(sizes: true), with: event, for: view)
-    }
-
     func popUpMenu() {
         guard panel != nil else { return }
-        MusicPlayerMenu.make(sizes: true).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        let place = NSEvent.mouseLocation
+        MusicPlayerMenu.open(sizes: true) { [weak self] in
+            guard self?.isShown == true else { return }
+            $0.popUp(positioning: nil, at: place, in: nil)
+        }
     }
 }
 
@@ -764,8 +772,8 @@ final class FloatingPlayerPanel: OverlayPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .scrollWheel where controller?.scroll(event) == true: return
-        case .rightMouseDown: controller?.popUpMenu(with: event); return
-        case .leftMouseDown where event.modifierFlags.contains(.control): controller?.popUpMenu(with: event); return
+        case .rightMouseDown: controller?.popUpMenu(); return
+        case .leftMouseDown where event.modifierFlags.contains(.control): controller?.popUpMenu(); return
         default: super.sendEvent(event)
         }
     }

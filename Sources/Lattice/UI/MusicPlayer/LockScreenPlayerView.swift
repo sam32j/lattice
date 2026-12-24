@@ -76,6 +76,8 @@ struct LockScreenPlayerView: View {
     }
 
     private func syncPanel() {
+        // Every scene goes by one name, so only the one shown may speak for it.
+        guard NotchLockScreenService.shared.isShowing(model) else { return }
         let panel = model.artworkShown ? model.panel : nil
         let details = MusicPlayerDetails.shared, viewer = NotchLockScreenService.viewer
         if panel == .lyrics { details.setLyrics(true, playback: music.playback, for: viewer) }
@@ -85,7 +87,7 @@ struct LockScreenPlayerView: View {
         leaving?.cancel()
         leaving = Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.8))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, NotchLockScreenService.shared.isShowing(model) else { return }
             if panel != .lyrics { details.setLyrics(false, playback: music.playback, for: viewer) }
             if panel != .queue { details.setQueue(false, for: viewer) }
         }

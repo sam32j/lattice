@@ -889,6 +889,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.motionStartOffset = startOffset
         canvas.motionStartVerticalOffset = startVerticalOffset
         defer { canvas.motionStart = nil; canvas.motionStartOffset = 0; canvas.motionStartVerticalOffset = 0 }
+        // Asked before the motion it belongs to is taken off.
+        let glassTrails = carried != nil && canvas.showsMovingGlass
         canvas.stopMotion()
         quickAccessContainer?.stopFollowing()
         CATransaction.begin()
@@ -1055,7 +1057,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                        motion: carried ?? NotchMotionTimeline(
             from: start, to: size, begin: animation.beginTime > 0 ? animation.beginTime : CACurrentMediaTime(),
             steady: steady, beside: beside, offset: startOffset, verticalOffset: startVerticalOffset,
-            holdsOuterEdge: holdsOuterEdge), carriesOn: carried != nil)
+            holdsOuterEdge: holdsOuterEdge), glassTrails: glassTrails)
         CATransaction.commit()
         // The window already has its new frame; its layers go out at once,
         // not at the end of this turn of the run loop, so the screen never
@@ -3097,9 +3099,13 @@ private final class NotchCanvas: NSView {
         return timeline.rebased(to: began).continued(to: size, at: time, turning: turning)
     }
 
+    var showsMovingGlass: Bool { !glassClip.isHidden }
+
+    /// - Parameter glassTrails: glass still making up for a stall goes on from
+    ///   where it is drawn when the same motion only heads further on.
     func animate(_ animation: CAAnimation, from: CGPath?, contentTranslation: CAAnimation? = nil,
                  neckAnimation: CAAnimation? = nil,
-                 motion: NotchMotionTimeline? = nil, carriesOn: Bool = false) {
+                 motion: NotchMotionTimeline? = nil, glassTrails: Bool = false) {
         // Only a pull left on the island is dropped: dropping one that is not
         // there reset the content's transform, and the pointer's lift it
         // carried while a hover grew blinked out for a frame at every move.
@@ -3109,9 +3115,6 @@ private final class NotchCanvas: NSView {
         }
         motionStart = nil
         motionStartOffset = 0
-        // Glass still making up for a stall goes on from where it is drawn
-        // when the same motion only heads further on.
-        let glassTrails = carriesOn && !glassClip.isHidden
         motionTimeline = motion
         silhouette.path = silhouettePath(for: contentSize)
         silhouetteSize = contentSize

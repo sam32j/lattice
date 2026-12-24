@@ -1672,6 +1672,9 @@ enum FeatureCatalogTests {
         suite.expect(activeSet(.automationSystemEvents) == [.quickLauncher], "quick launcher uses System Events automation")
         suite.expect(AppFeature.quickLauncher.permissions == [.automationSystemEvents],
                "quick launcher declares System Events automation access")
+        suite.expect(AppFeature.notchFloatingPlayer.permissions == [.automationPlayback]
+               && activeSet(.automationPlayback, on: [DefaultsKey.floatingPlayerEnabled]) == [.notchFloatingPlayer],
+               "the floating player asks the playing app itself, with the island on or off")
         suite.expect(activeSet(.appManagement) == [.homebrew, .appUpdates, .diskImageInstaller],
                "package, update and disk-image installs declare App Management access")
         suite.expect(AppFeature.homebrew.permissions == [.appManagement],

@@ -34,6 +34,11 @@ enum HubPageTurnTests {
         back.show(); back.finish("root")
         suite.expect(back.drawn.map(\.page) == ["root"], "the page left is gone once the fade is over")
 
+        let reversed = rest.turned(to: "ai", size: tall, animated: true, keepsLeaving: true)
+            .turned(to: "root", size: small, animated: true, keepsLeaving: true)
+        suite.expect(reversed.drawn.map(\.page) == ["root"] && !reversed.isWaiting,
+                     "turning back before the fade began leaves nothing behind")
+
         let direct = rest.turned(to: "ai", size: tall, animated: false, keepsLeaving: true)
         suite.expect(direct.drawn.map(\.page) == ["ai"] && !direct.isWaiting, "an unseen change lands at once")
         let tools = direct.turned(to: "system", size: small, animated: true, keepsLeaving: false)
@@ -71,6 +76,15 @@ enum HubPageTurnTests {
         suite.expect(abs(coarse.value - fine.value) < 0.001, "it moves alike on any display")
         let turned = HubPanelSpring(fine.value, target: 500, velocity: fine.velocity)
         suite.expect(turned.velocity > 0, "sent elsewhere on its way, it keeps its speed")
+        for target in [fine.value + 0.5, fine.value + 4, 550, 640, 900, 300, fine.value - 4] as [CGFloat] {
+            for speed in [fine.velocity, -fine.velocity, 6000] {
+                var next = HubPanelSpring(fine.value, target: target, velocity: speed)
+                let way: CGFloat = target > fine.value ? 1 : -1
+                let past = (0..<240).map { _ in next.advance(1.0 / 120); return (next.value - target) * way }
+                suite.expect(next.settled && past.max()! <= HubPanelSpring.give + 0.01,
+                             "whatever speed it arrives with, it gives no more than the page's margin (\(past.max()!))")
+            }
+        }
         fine.advance(.nan)
         suite.expect(fine.value.isFinite, "a broken clock moves nothing")
     }

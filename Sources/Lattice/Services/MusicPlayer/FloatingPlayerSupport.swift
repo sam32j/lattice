@@ -308,6 +308,14 @@ struct FloatingPlayerLayout: Equatable {
         return CGRect(x: x, y: top - size.height, width: size.width, height: size.height)
     }
 
+    /// The place to hang from once the displays have changed: the same one,
+    /// unless it is gone, and then the nearest the surface can have.
+    static func place(_ home: CGPoint, at progress: Double, visible: CGRect) -> CGPoint {
+        guard !visible.insetBy(dx: -1, dy: -1).contains(home) else { return home }
+        let frame = screenFrame(at: progress, home: home, visible: visible)
+        return CGPoint(x: frame.midX, y: frame.maxY)
+    }
+
     private static func clamp(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> CGFloat {
         // A screen shorter than the player keeps its top on screen.
         upper < lower ? upper : min(upper, max(lower, value))
