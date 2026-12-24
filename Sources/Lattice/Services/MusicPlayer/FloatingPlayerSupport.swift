@@ -308,10 +308,27 @@ struct FloatingPlayerLayout: Equatable {
         return CGRect(x: x, y: top - size.height, width: size.width, height: size.height)
     }
 
+    /// Room above the surface's place for it to slide up into, and below it
+    /// to grow into. The window keeps one size and one relation to its place,
+    /// and nothing outside it is drawn.
+    static let roomAbove: CGFloat = expanded.height * 2
+    static let roomBelow: CGFloat = expanded.height + 90
+    static let windowWidth: CGFloat = expanded.width + 220
+    private static let shadowRoom: CGFloat = 20
+
+    static func window(around home: CGPoint) -> CGRect {
+        CGRect(x: (home.x - windowWidth / 2).rounded(), y: (home.y - roomBelow).rounded(), width: windowWidth, height: roomAbove + roomBelow)
+    }
+
     /// The place to hang from once the displays have changed: the same one,
-    /// unless it is gone, and then the nearest the surface can have.
+    /// unless the screen's edges now push the surface out of its window in one
+    /// of its forms, and then the nearest it can have.
     static func place(_ home: CGPoint, at progress: Double, visible: CGRect) -> CGPoint {
-        guard !visible.insetBy(dx: -1, dy: -1).contains(home) else { return home }
+        let window = window(around: home)
+        let fits = FloatingPlayerSize.allCases.allSatisfy {
+            window.contains(screenFrame(at: $0.position, home: home, visible: visible).insetBy(dx: -shadowRoom, dy: -shadowRoom))
+        }
+        guard !fits else { return home }
         let frame = screenFrame(at: progress, home: home, visible: visible)
         return CGPoint(x: frame.midX, y: frame.maxY)
     }

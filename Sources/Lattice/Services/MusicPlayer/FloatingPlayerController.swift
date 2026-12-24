@@ -240,6 +240,8 @@ final class FloatingPlayerController {
         hiding = false
         if dragStart == nil { home = storedHome() }
         visible = Self.visibleFrame(near: home)
+        // The displays may have changed since it was last let go.
+        if dragStart == nil { home = FloatingPlayerLayout.place(home, at: morph.progress, visible: visible) }
         let panel = FloatingPlayerPanel(controller: self)
         panel.contentView = FloatingPlayerHostingView(rootView: FloatingPlayerView(model: model, controller: self))
         self.panel = panel
@@ -299,11 +301,9 @@ final class FloatingPlayerController {
 
     // MARK: Place
 
-    /// Room above the surface's place for it to slide up into, and below it
-    /// to grow into. The window keeps one size and one relation to its place.
-    private static let roomAbove: CGFloat = FloatingPlayerLayout.expanded.height * 2
-    private static let roomBelow: CGFloat = FloatingPlayerLayout.expanded.height + 90
-    private static let windowWidth: CGFloat = FloatingPlayerLayout.expanded.width + 220
+    private static let roomAbove = FloatingPlayerLayout.roomAbove
+    private static let roomBelow = FloatingPlayerLayout.roomBelow
+    private static let windowWidth = FloatingPlayerLayout.windowWidth
     private var windowOrigin = CGPoint.zero
 
     private static func visibleFrame(near point: CGPoint) -> CGRect {
@@ -333,8 +333,9 @@ final class FloatingPlayerController {
 
     private func placeWindow() {
         guard let panel else { return }
-        windowOrigin = CGPoint(x: (home.x - Self.windowWidth / 2).rounded(), y: (home.y - Self.roomBelow).rounded())
-        panel.setFrame(CGRect(origin: windowOrigin, size: CGSize(width: Self.windowWidth, height: Self.roomAbove + Self.roomBelow)), display: false)
+        let frame = FloatingPlayerLayout.window(around: home)
+        windowOrigin = frame.origin
+        panel.setFrame(frame, display: false)
     }
 
     /// The surface on the screen as it is drawn now.

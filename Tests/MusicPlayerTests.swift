@@ -125,6 +125,19 @@ enum MusicPlayerTests {
         let there = FloatingPlayerLayout.screenFrame(at: 1, home: moved, visible: visible)
         suite.expect(visible.contains(there) && moved == CGPoint(x: there.midX, y: there.maxY),
                      "one whose display is gone takes its place on the display left")
+        var drawn = true, steady = true
+        for x in stride(from: -200.0, through: 1700, by: 37) {
+            for y in stride(from: -200.0, through: 1200, by: 41) {
+                for size in FloatingPlayerSize.allCases {
+                    let place = FloatingPlayerLayout.place(CGPoint(x: x, y: y), at: size.position, visible: visible)
+                    steady = steady && FloatingPlayerLayout.place(place, at: size.position, visible: visible) == place
+                    drawn = drawn && FloatingPlayerSize.allCases.allSatisfy {
+                        FloatingPlayerLayout.window(around: place).contains(FloatingPlayerLayout.screenFrame(at: $0.position, home: place, visible: visible))
+                    }
+                }
+            }
+        }
+        suite.expect(drawn && steady, "wherever the displays leave it, every form is drawn whole, and a place once found is kept")
     }
 
     private static func stroke(_ morph: inout FloatingPlayerMorph, dy: Double, events: Int, pause: Double = 0) {
