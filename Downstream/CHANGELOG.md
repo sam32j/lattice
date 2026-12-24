@@ -2,6 +2,50 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.5] - 2026-12-24
+
+### Added
+- **Scratchpad**: Rework notes, formatting, export and settings
+- **Music**: Add a floating player, lock screen player and Music settings
+- **Snippets**: Rework Settings editor, favorites, live deletion sync, and Island UI
+
+### Changed
+- **Hub**: Move the floating Hub's edge on a spring without resizing its window
+
+### Fixed
+- **Scratchpad**: Keep deleted notes deleted and exports whole
+- **Hub**: Count a click under the shrinking glass as outside
+- **Music**: Stop the floating player at the screen edge while it is dragged
+- **Music**: Stop looking a moving cover up once its song is off the lock screen
+- **Music**: Keep every form of the player inside its window near a screen edge
+- **Music**: Bind the favorite to its song and refresh the player's menu
+- **Music**: Look a moving cover up only once the lock screen shows the song
+- **Hub**: Keep a page and its glass steady when a change is overtaken
+- **Music**: Settle the floating player without a bounce
+- **Agents**: Follow a changed account in ~/.claude and keep a lost one marked
+- **Island**: Give the Snippets search its first key and refresh a stale drop preview
+- **Command Bar**: Keep row shortcuts silent while a shortcut is recorded
+- **Homebrew**: Estimate only what cleanup removes
+- **Agents**: Keep the usual Claude login's logs and app limits in either account file
+- **Island**: Turn whole pages when dragging a tool to the edge
+- **Island**: Keep the island and Hub open for shortcuts while typing
+- **Hub**: Keep page changes and island resizes smooth
+- **Hub**: Make the full quick control clickable
+- Clear two new compiler warnings in the hub and quick access views
+- Remove runtime warnings from the app and test runs
+  - PlainTextEditor: hiding the editor inside updateNSView made AppKit walk
+  - Capture focus and recorder export log through os.Logger instead of
+  - Tests: let layout run between two programmatic undos (TextKit 2
+- **Ci**: Sync model prices on a Linux runner
+- **Tests**: Wait for the Shift-release timer instead of a fixed tick
+- **Tests**: Keep release fixtures out of the job summary
+- **Notch**: Polish Quick Access editing, swipe-close gesture, and Hub page transitions
+- **Notch**: Refine Downloads hover highlight and ongoing download row layout
+- **Hub**: Prevent header selector overlap and fix Island glass shadow clipping
+- **Quick Status**: Use compact localized listening mode labels to prevent clipping
+- **Homebrew**: Avoid premature up-to-date state and report accurate cache size
+- **Agents**: Eliminate Trend/Activity hover flicker and deduplicate Claude account paths
+
 ## [3.4.5-d.4] - 2026-12-21
 
 ### Added
