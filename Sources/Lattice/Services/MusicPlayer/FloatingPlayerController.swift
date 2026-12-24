@@ -658,6 +658,8 @@ final class FloatingPlayerController {
         open()
         model.dragging = true
         startDragMonitors()
+        // Clear of the menu bar from the first frame.
+        drag()
         NotchService.shared.pinned = false
         NotchService.shared.collapse()
         FloatingPlayerController.haptics.tap()
@@ -677,7 +679,13 @@ final class FloatingPlayerController {
         guard let panel, let start = dragStart else { return }
         guard NSEvent.pressedMouseButtons & 1 != 0 else { return endDrag(cancelled: false) }
         let pointer = NSEvent.mouseLocation
-        let next = CGPoint(x: start.home.x + pointer.x - start.pointer.x, y: start.home.y + pointer.y - start.pointer.y)
+        var next = CGPoint(x: start.home.x + pointer.x - start.pointer.x, y: start.home.y + pointer.y - start.pointer.y)
+        let wanted = surface.offsetBy(dx: next.x - home.x, dy: next.y - home.y)
+        let held = FloatingPlayerLayout.held(wanted, pointer: pointer, displays: NSScreen.screens.map {
+            FloatingPlayerLayout.Display(frame: $0.frame, visible: $0.visibleFrame)
+        })
+        next.x += held.minX - wanted.minX
+        next.y += held.minY - wanted.minY
         // Only the window moves: its drawing stays as it is.
         windowOrigin.x += next.x - home.x
         windowOrigin.y += next.y - home.y
@@ -701,7 +709,8 @@ final class FloatingPlayerController {
             return
         }
         // Its place is now where it was let go. The window stays where it is,
-        // so nothing on screen moves until the surface eases off an edge.
+        // so nothing on screen moves. Only one let go between two displays has
+        // some way left to go, onto the one that holds most of it.
         home = CGPoint(x: dropped.midX, y: dropped.maxY)
         visible = Self.visibleFrame(near: CGPoint(x: dropped.midX, y: dropped.midY))
         let resting = FloatingPlayerLayout.screenFrame(at: morph.progress, home: home, visible: visible)
@@ -715,7 +724,8 @@ final class FloatingPlayerController {
     }
 
     /// After many drops of a player that had slid up, its place could near
-    /// the top of its window. The window then moves along under it.
+    /// the top of its window. The window then moves along under it, and its
+    /// drawing goes out with it: a frame later, the player would jump.
     private func keepRoom() {
         let above = windowOrigin.y + Self.roomAbove + Self.roomBelow - home.y
         let below = home.y - windowOrigin.y
@@ -723,6 +733,9 @@ final class FloatingPlayerController {
         guard above < FloatingPlayerLayout.expanded.height + 80 || below < Self.roomBelow - 1
                 || aside < FloatingPlayerLayout.expanded.width / 2 + 60 else { return }
         placeWindow()
+        publish()
+        panel?.contentView?.layoutSubtreeIfNeeded()
+        CATransaction.flush()
     }
 
     private static func isOverIsland(_ point: CGPoint) -> Bool {
