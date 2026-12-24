@@ -426,6 +426,10 @@ enum ScratchpadMarkTests {
         expect(applying(.task, to: "- milk", end).text == "- [ ] milk", "a bullet becomes a task, not a task in a bullet")
         expect(applying(.bullet, to: "- [x] milk", end).text == "- milk", "and a task becomes a bullet")
         expect(applying(.task, to: "- [x] milk", end).text == "milk", "a done task comes off whole")
+        for box in ["[ ]", "[x]", "[X]", "[]"] {
+            expect(applying(.task, to: "- \(box)\tmilk", end).text == "milk" && applying(.task, to: "* \(box)", end).text == "",
+                   "and so does one set off by a tab or with nothing after it")
+        }
         expect(applying(.numbered, to: "- [ ] a\n- [ ] b", NSRange(location: 0, length: 15)).text == "1. a\n2. b",
                "tasks become numbers without their boxes")
         expect(applying(.task, to: "a\n\n  b", NSRange(location: 0, length: 6)).text == "- [ ] a\n\n  - [ ] b",

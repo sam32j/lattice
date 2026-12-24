@@ -793,7 +793,7 @@ def main():
           + "".join(declaration("Sources/Lattice/Services/QuickTools/ScratchpadService.swift", prefix)
                     .replace("private func", "func", 1) for prefix in [
                         "    func commitEdits(", "    private func flushSave(", "    private func save(",
-                        "    func createPad("])
+                        "    func createPad(", "    func showNotes(", "    func deleteNote("])
           + "}\n}\n")
     write("WallpaperPicker.swift", "import AppKit\nimport Foundation\nimport UniformTypeIdentifiers\n"
           + "extension WallpaperPickerContract {\nfinal class Service: Fixture {\n"

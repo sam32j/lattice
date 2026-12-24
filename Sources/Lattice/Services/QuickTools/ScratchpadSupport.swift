@@ -1087,10 +1087,12 @@ extension ScratchpadSupport {
         return line
     }
 
-    /// "- [ ] " and the like, checked or not.
+    /// "- [ ] " and the like, checked or not, as `taskMarker` reads them.
     private static func taskPrefix(of line: String) -> String? {
-        ["- ", "* ", "+ "].lazy.flatMap { bullet in ["[ ] ", "[x] ", "[X] ", "[] "].map { bullet + $0 } }
-            .first { line.hasPrefix($0) }
+        guard let first = line.first, "-*+".contains(first), line.dropFirst().hasPrefix(" "),
+              let marker = taskMarker(in: String(line.dropFirst(2))) else { return nil }
+        // With the space or the tab after it, unless the line ends there.
+        return String(line.prefix(2 + marker.length + 1))
     }
 
     /// "12. " and the like, however many digits the list has run to.

@@ -22,7 +22,9 @@ struct ScratchpadTextStyler {
     private static let line = pattern(#"^([ \t]*(?:>[ \t]*)*)((?:[-*+]|\d+[.)])[ \t]+(?:\[([ xX]?)\](?:[ \t]+|$))?)?"#)
     private static let rule = pattern(#"^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$"#)
     private static let fence = pattern(#"^[ \t]*```"#)
-    private static let code = pattern(#"(`+)(?!`)(.+?)(?<!`)\1(?!`)"#)
+    // No one opens code with more marks than this, and each length met in a
+    // line may have it searched to the end.
+    private static let code = pattern(#"(?<!`)(`{1,8})(?!`)(.+?)(?<!`)\1(?!`)"#)
     private static let bold = pattern(#"(?<!\\)(?<!\*\*)(\*\*)(?=[^\s*])(.+?)(?<=\S)(\*\*)(?!\*(?!\*))"#)
     private static let italic = pattern(#"(?<![\\*\w])(\*)(?=[^\s*]|\*\*\S)(.+?)(?<=\S)(\*)(?![*\w])"#)
     private static let strikethrough = pattern(#"(?<![\\~])(~~)(?=[^\s~])(.+?)(?<=\S)(~~)(?!~)"#)

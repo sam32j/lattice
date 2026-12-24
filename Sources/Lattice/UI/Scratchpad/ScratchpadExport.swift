@@ -82,8 +82,12 @@ enum ScratchpadExport {
             layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
             NSGraphicsContext.restoreGraphicsState()
             context.endPDFPage()
-            // A container nothing fits in would add pages forever.
-            if glyphs.length == 0 { break }
+            // A page nothing fits on would add more forever, or leave the
+            // rest of the note out unsaid.
+            if glyphs.length == 0 {
+                guard layout.numberOfGlyphs == 0 else { throw CocoaError(.fileWriteUnknown) }
+                break
+            }
         } while NSMaxRange(layout.glyphRange(for: layout.textContainers[layout.textContainers.count - 1])) < layout.numberOfGlyphs
         context.closePDF()
         return data as Data

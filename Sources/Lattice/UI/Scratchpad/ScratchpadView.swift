@@ -132,6 +132,7 @@ struct ScratchpadView: View {
     private var note: some View {
         ZStack {
             PlainTextEditor(text: $service.text,
+                            document: service.selectedPadID,
                             fontSize: textSize,
                             textColor: .labelColor,
                             textContainerInset: Self.editorInset,

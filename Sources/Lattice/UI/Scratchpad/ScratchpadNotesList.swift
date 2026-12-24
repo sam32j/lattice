@@ -144,6 +144,8 @@ private struct ScratchpadNoteRow: View {
         Button { if !renaming { service.openNote(note.id) } } label: { label }
             .buttonStyle(RowStyle(hovered: hovered))
             .overlay(alignment: .trailing) { controls }
+            // Always there: the menu may be opened without a pointer over the row.
+            .background(alignment: .trailing) { NotchMenuAnchorView(anchor: anchor).frame(width: 70) }
             .onHover { hovered = $0 }
             .animation(reduceMotion ? nil : .smooth(duration: 0.16), value: hovered)
             .contextMenu { menu }
@@ -205,7 +207,6 @@ private struct ScratchpadNoteRow: View {
                         service.deleteNote(note.id)
                     }
                 }
-                .background(NotchMenuAnchorView(anchor: anchor))
                 .padding(.trailing, 8)
                 .transition(.opacity)
                 .accessibilityHidden(true)

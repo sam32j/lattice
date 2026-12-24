@@ -37,6 +37,9 @@ struct PlainTextEditor: NSViewRepresentable {
     }
 
     @Binding var text: String
+    /// Which text this is. Another one starts with no undo history, even when
+    /// both read the same.
+    var document: AnyHashable?
     /// Character offsets rather than String.Index: an index computed
     /// against one version of the text is undefined behavior to read back
     /// against another, and this binding outlives the edit that produced
@@ -73,6 +76,7 @@ struct PlainTextEditor: NSViewRepresentable {
     var onCreate: ((NSTextView) -> Void)?
 
     init(text: Binding<String>,
+         document: AnyHashable? = nil,
          fontSize: CGFloat = PlainTextEditor.defaultFontSize,
          selectedRange: Binding<Range<Int>?>? = nil,
          textColor: NSColor? = nil,
@@ -87,6 +91,7 @@ struct PlainTextEditor: NSViewRepresentable {
          isActive: Bool = true,
          onCreate: ((NSTextView) -> Void)? = nil) {
         self._text = text
+        self.document = document
         self.fontSize = fontSize
         self.selectedRange = selectedRange
         self.textColor = textColor
@@ -134,6 +139,7 @@ struct PlainTextEditor: NSViewRepresentable {
         }
         if bottomRoom > 0 { (textView as? OverlaidTextView)?.keepFree(bottomRoom, in: scroll) }
         textView.string = text
+        context.coordinator.document = document
         context.coordinator.fontSize = fontSize
         if stylesMarkdown {
             context.coordinator.textColor = textColor ?? .textColor
@@ -178,6 +184,10 @@ struct PlainTextEditor: NSViewRepresentable {
             textView.font = .systemFont(ofSize: fontSize)
             context.coordinator.styleAll(in: textView)
         }
+        if context.coordinator.document != document {
+            context.coordinator.document = document
+            textView.undoManager?.removeAllActions()
+        }
         guard textView.string != text, !textView.hasMarkedText() else { return }
         // Setting .string posts a selection notification, and answering it
         // here would write state from inside a view update.
@@ -202,6 +212,7 @@ struct PlainTextEditor: NSViewRepresentable {
         var completesTaskBoxes = false
         var continuesLists = false
         var onCommandReturn: (() -> Void)?
+        var document: AnyHashable?
         var fontSize: CGFloat = PlainTextEditor.defaultFontSize
         var textColor: NSColor = .textColor
         var stylesMarkdown = false

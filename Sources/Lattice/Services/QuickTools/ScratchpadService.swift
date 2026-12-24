@@ -300,6 +300,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
               save(next) else { return }
         showsNotes = false
         renamingID = nil
+        isPreviewing = false
         apply(next, focus: true)
     }
 
@@ -359,8 +360,9 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         settleComposition()
         let name = FeatureStrings.scratchpad(L10n.shared.language).pageTitle
         guard let document, let next = document.removing(id, defaultName: name), save(next) else { return }
-        showNotes()
+        // Before the list, which saves what is in the editor on its way.
         apply(next)
+        showNotes()
         if !hasNotes { closeSearch() }
     }
 
@@ -529,17 +531,20 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     func exportAll() {
         guard !modalInteractionActive else { return }
         let text = FeatureStrings.scratchpad(L10n.shared.language)
-        // Asked for in Settings, where no note may have been read yet.
-        guard loadApplyingRetention() else {
+        if hasLoaded { flushSave() }
+        // Asked for in Settings, where no note may have been read yet. Notes
+        // due to be cleared are still there to export: only opening the pad
+        // clears them.
+        guard let source = hasLoaded ? document : try? store.stored(defaultName: text.pageTitle) else {
             QuickToolHUD.show(icon: "exclamationmark.triangle", message: text.loadFailed)
             return
         }
-        guard pads.contains(where: { !$0.text.allSatisfy(\.isWhitespace) }) else {
+        let notes = source.pads.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        guard !notes.isEmpty else {
             QuickToolHUD.show(icon: "note.text", message: text.emptyTitle)
             return
         }
         modalInteractionActive = true
-        flushSave()
         let sourceWindow = NSApp.keyWindow
         let folderPanel = NSOpenPanel()
         folderPanel.canChooseFiles = false
@@ -551,7 +556,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
             self.modalInteractionActive = false
             if response == .OK, let folder = folderPanel.url {
                 do {
-                    let files = try self.writeAll(to: folder)
+                    let files = try Self.write(notes, to: folder)
                     NSWorkspace.shared.activateFileViewerSelecting(files)
                     return
                 } catch {
@@ -566,18 +571,26 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         folderPanel.makeKeyAndOrderFront(nil)
     }
 
-    private func writeAll(to folder: URL) throws -> [URL] {
+    /// All of them or none: a second try after a failure would otherwise put
+    /// copies next to the files the first one left.
+    private static func write(_ notes: [ScratchpadPad], to folder: URL) throws -> [URL] {
         let text = FeatureStrings.scratchpad(L10n.shared.language)
-        let notes = (document?.pads ?? []).filter { !$0.text.allSatisfy(\.isWhitespace) }
         let names = ScratchpadSupport.exportFileNames(
             titles: notes.map { ScratchpadSupport.summary(of: $0, untitled: text.pageTitle).title },
             format: .markdown,
             taken: { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) })
-        return try zip(notes, names).map { note, name in
-            let url = folder.appendingPathComponent(name)
-            try ScratchpadExport.data(for: note.text, as: .markdown).write(to: url, options: .withoutOverwriting)
-            return url
+        var written: [URL] = []
+        do {
+            for (note, name) in zip(notes, names) {
+                let url = folder.appendingPathComponent(name)
+                try ScratchpadExport.data(for: note.text, as: .markdown).write(to: url, options: .withoutOverwriting)
+                written.append(url)
+            }
+        } catch {
+            written.forEach { try? FileManager.default.removeItem(at: $0) }
+            throw error
         }
+        return written
     }
 
     /// The system's share menu, from the control that asked for it.

@@ -15,43 +15,52 @@ struct ScratchpadStore {
         self.defaults = defaults
     }
 
+    private enum Source { case file, preference, legacyFile, none }
+
+    /// What is saved, wherever an earlier version kept it.
+    private func read(defaultName: String) throws -> (document: ScratchpadDocument, source: Source) {
+        guard let directoryURL else { throw CocoaError(.fileReadUnknown) }
+        let legacyURL = directoryURL.appendingPathComponent("Scratchpad.txt")
+        if let data = try Self.readIfPresent(at: directoryURL.appendingPathComponent("Scratchpad.json")) {
+            return (try JSONDecoder().decode(ScratchpadDocument.self, from: data), .file)
+        }
+        if let preference = defaults.object(forKey: DefaultsKey.scratchpadDocument) {
+            guard let data = preference as? Data else { throw CocoaError(.fileReadCorruptFile) }
+            return (try JSONDecoder().decode(ScratchpadDocument.self, from: data), .preference)
+        }
+        if let data = try Self.readIfPresent(at: legacyURL) {
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw CocoaError(.fileReadInapplicableStringEncoding)
+            }
+            let attributes = try FileManager.default.attributesOfItem(atPath: legacyURL.path)
+            return (.initial(defaultName: defaultName, text: text,
+                             modifiedAt: attributes[.modificationDate] as? Date), .legacyFile)
+        }
+        return (.initial(defaultName: defaultName), .none)
+    }
+
+    /// The notes as they are saved, to be looked at only: nothing is cleared,
+    /// moved or written.
+    func stored(defaultName: String) throws -> ScratchpadDocument {
+        try read(defaultName: defaultName).document.sanitized(defaultName: defaultName)
+    }
+
     mutating func load(defaultName: String,
                        retention: ScratchpadRetention,
                        now: Date) throws -> ScratchpadDocument {
         canSave = false
         lastSavedDocument = nil
-        guard let directoryURL else { throw CocoaError(.fileReadUnknown) }
-        let url = directoryURL.appendingPathComponent("Scratchpad.json")
-        let legacyURL = directoryURL.appendingPathComponent("Scratchpad.txt")
-        let storedData = try Self.readIfPresent(at: url)
-        let preference = defaults.object(forKey: DefaultsKey.scratchpadDocument)
-        let decoded: ScratchpadDocument
-        var migratedLegacyFile = false
-
-        if let storedData {
-            decoded = try JSONDecoder().decode(ScratchpadDocument.self, from: storedData)
-            lastSavedDocument = decoded
-        } else if let preference {
-            guard let data = preference as? Data else { throw CocoaError(.fileReadCorruptFile) }
-            decoded = try JSONDecoder().decode(ScratchpadDocument.self, from: data)
-        } else if let data = try Self.readIfPresent(at: legacyURL) {
-            guard let text = String(data: data, encoding: .utf8) else {
-                throw CocoaError(.fileReadInapplicableStringEncoding)
-            }
-            let attributes = try FileManager.default.attributesOfItem(atPath: legacyURL.path)
-            decoded = .initial(defaultName: defaultName, text: text,
-                               modifiedAt: attributes[.modificationDate] as? Date)
-            migratedLegacyFile = true
-        } else {
-            decoded = .initial(defaultName: defaultName)
-        }
+        let (decoded, source) = try read(defaultName: defaultName)
+        if source == .file { lastSavedDocument = decoded }
 
         var loaded = decoded.sanitized(defaultName: defaultName)
         loaded.applyRetention(retention, now: now)
         canSave = true
         if save(loaded) {
-            if preference != nil { defaults.removeObject(forKey: DefaultsKey.scratchpadDocument) }
-            if migratedLegacyFile { try? FileManager.default.removeItem(at: legacyURL) }
+            defaults.removeObject(forKey: DefaultsKey.scratchpadDocument)
+            if source == .legacyFile, let directoryURL {
+                try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent("Scratchpad.txt"))
+            }
         }
         return loaded
     }
