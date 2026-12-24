@@ -118,15 +118,17 @@ extension LatticeHubService {
         let mouseEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseEvents) { [weak self, weak panel] event in
             guard let self, let panel, panel.isVisible, !self.effectivelyPinned else { return event }
-            if event.window !== panel, !Self.mouseIsInside(panel) {
+            let shown = self.panelResizer.surface.height
+            if event.window !== panel || shown != nil, !Self.mouseIsInside(panel, shownHeight: shown) {
                 self.hide()
             }
             return event
         }
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseEvents) { [weak self, weak panel] event in
             guard let self, let panel, panel.isVisible, !self.effectivelyPinned else { return }
-            if event.windowNumber != panel.windowNumber,
-               !Self.mouseIsInside(panel),
+            let shown = self.panelResizer.surface.height
+            if event.windowNumber != panel.windowNumber || shown != nil,
+               !Self.mouseIsInside(panel, shownHeight: shown),
                !AssistiveKeyboard.ownsCocoaPoint(NSEvent.mouseLocation) {
                 self.hide()
             }
@@ -250,8 +252,15 @@ extension LatticeHubService {
         return true
     }
 
-    static func mouseIsInside(_ panel: NSPanel) -> Bool {
-        panel.frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+    /// - Parameter shownHeight: how much of the panel is filled while it
+    ///   changes size. What is below is as good as outside.
+    static func mouseIsInside(_ panel: NSPanel, shownHeight: CGFloat?) -> Bool {
+        var frame = panel.frame
+        if let shownHeight {
+            frame.origin.y = frame.maxY - shownHeight
+            frame.size.height = shownHeight
+        }
+        return frame.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
     }
 
     static func digitIndex(for keyCode: UInt16) -> Int? {
