@@ -97,8 +97,15 @@ final class MotionArtworkService: ObservableObject {
     private func playbackChanged(_ playback: NotchPlayback?) {
         guard let playback, let artist = playback.track.artist, let album = playback.track.album,
               !artist.isEmpty, !album.isEmpty else {
-            // A gap between two songs keeps the cover, as the still one does.
-            guard playback != nil else { return }
+            // A gap between two songs keeps the cover, as the still one does,
+            // but nothing is looked up for a song no longer there.
+            guard playback != nil else {
+                if task != nil {
+                    stopLookup()
+                    current = nil
+                }
+                return
+            }
             stopLookup()
             current = nil
             if cover != nil { cover = nil }
