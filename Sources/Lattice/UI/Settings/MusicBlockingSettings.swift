@@ -17,11 +17,11 @@ struct MusicBlockingSettings: View {
                 title: l10n.s.musicBlockSection,
                 caption: l10n.s.musicBlockCaption
             ) {
-                PermissionGatedToggle(l10n.s.musicBlockTitle, isOn: $enabled)
+                PermissionGatedToggle(l10n.s.musicBlockSection, isOn: $enabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.regular)
-                    .accessibilityLabel(l10n.s.musicBlockTitle)
+                    .accessibilityLabel(l10n.s.musicBlockSection)
                     .onChange(of: enabled) { _, enabled in
                         FeatureRuntime.shared.setAvailable([.musicBlock], enabled)
                         musicBlocker.syncWithPreferences()

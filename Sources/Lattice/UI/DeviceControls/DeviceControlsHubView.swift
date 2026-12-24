@@ -56,6 +56,7 @@ struct DeviceControlsHubView: View {
         }
         .frame(height: notchSize?.height ?? viewportHeight ?? navigation.contentHeight, alignment: .top)
         .onAppear {
+            navigation.pageAppeared()
             if !volumeMixerEnabled, navigation.currentSubpage == .appVolumes {
                 navigation.resetSubpage()
             }
@@ -67,6 +68,7 @@ struct DeviceControlsHubView: View {
             }
         }
         .onDisappear {
+            navigation.pageDisappeared()
             NotchService.shared.noteDeviceControlsSuppression(active: false)
         }
     }

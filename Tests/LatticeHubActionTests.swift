@@ -202,6 +202,7 @@ enum LatticeHubContract {
                      "every tile has an icon")
         presentationContracts(suite)
         compositionContracts(suite)
+        shortcutContracts(suite)
         railContracts(suite)
         typeaheadContracts(suite)
     }
@@ -299,6 +300,30 @@ enum LatticeHubContract {
             suite.expect(launcher.handlePanelKey(escape) == nil && step.closed(launcher),
                          "Esc closes \(step.name) once composition ends")
         }
+    }
+
+    /// A shortcut closes the floating Hub, but never while text is typed in it.
+    private static func shortcutContracts(_ suite: TestSuite) {
+        let launcher = Launcher()
+        launcher.prepareForPresentation()
+        let window = Window()
+        let keys: [NSEvent] = [
+            NSEvent(keyCode: UInt16(kVK_LeftArrow), modifierFlags: .command, window: window),
+            NSEvent(keyCode: UInt16(kVK_Delete), modifierFlags: .option, window: window),
+            NSEvent(keyCode: UInt16(kVK_Space), modifierFlags: .option, window: window),
+            NSEvent(keyCode: UInt16(kVK_ANSI_E), modifierFlags: .control, window: window),
+        ]
+        func closes(_ event: NSEvent) -> Bool {
+            events.removeAll()
+            return launcher.handlePanelKey(event) != nil && events == ["hide"]
+        }
+        suite.expect(keys.allSatisfy(closes), "a shortcut closes the Hub while nobody is typing in it")
+        window.firstResponder = NSTextView()
+        suite.expect(!keys.contains(where: closes), "no shortcut closes the Hub while its text has the keyboard")
+        window.firstResponder = nil
+        launcher.activeUtility = .textSnippets
+        suite.expect(!keys.contains(where: closes), "no shortcut closes the Hub's snippets page")
+        events.removeAll()
     }
 
     /// Hover and the arrows both select, but only the arrows move the

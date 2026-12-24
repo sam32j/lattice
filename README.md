@@ -63,6 +63,16 @@ Only save content you own or have permission to download. Supported sites and
 available qualities depend on yt-dlp and the site; playlists, live streams,
 DRM bypass and automatic browser-cookie access are not included in this MVP.
 
+### Floating music player
+
+Turn on **Settings > Music > Floating Player** to keep the song in a window of
+its own. Open it yourself, or choose to show it during playback or always. It
+works without the Dynamic Island; with it, drag the cover out of the island or
+click its pop-out button. Scroll over it to move between a small
+capsule, a player and a tall player with the queue and lyrics; drop it back on
+the island to put it away. Animated album covers, a full-screen lock screen
+player and a menu bar item are optional and off by default.
+
 Lattice builds on Vorssaint’s Mac utilities, including per-app volume, Activity Monitor, window snapping, Clipboard History and the app uninstaller. This fork changes the settings, workflow and available tools; the upstream feature catalog is not a list of everything available in Lattice.
 
 See Lattice’s settings for the tools available in your build. For background on the original project, see [Vorssaint](https://github.com/vorssaint/vorssaint-utils).

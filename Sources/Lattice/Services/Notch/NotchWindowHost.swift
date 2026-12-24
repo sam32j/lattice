@@ -384,9 +384,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 #endif
     }
 
-    /// Freezes the current page's pixels over the hosting view before SwiftUI
-    /// mutates `activeUtility` or a subpage, so layout and rasterization of the
-    /// incoming page happen completely behind the old page with zero flash.
+    /// Freezes what can be pictured of the current page, its text and header
+    /// but no Liquid Glass, over the hosting view before SwiftUI replaces it
+    /// with another module or a tool's subpage. The Hub's own pages fade live
+    /// instead (`HubPageCrossfade`).
     func holdPageTransitionSnapshot() {
         guard panel.isVisible, panel.alphaValue > 0, !concealedForMissionControl, !relocationHidden,
               !hidesWhenSettled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
@@ -888,6 +889,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.motionStartOffset = startOffset
         canvas.motionStartVerticalOffset = startVerticalOffset
         defer { canvas.motionStart = nil; canvas.motionStartOffset = 0; canvas.motionStartVerticalOffset = 0 }
+        // Asked before the motion it belongs to is taken off.
+        let glassTrails = carried != nil && canvas.showsMovingGlass
         canvas.stopMotion()
         quickAccessContainer?.stopFollowing()
         CATransaction.begin()
@@ -1054,7 +1057,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
                        motion: carried ?? NotchMotionTimeline(
             from: start, to: size, begin: animation.beginTime > 0 ? animation.beginTime : CACurrentMediaTime(),
             steady: steady, beside: beside, offset: startOffset, verticalOffset: startVerticalOffset,
-            holdsOuterEdge: holdsOuterEdge))
+            holdsOuterEdge: holdsOuterEdge), glassTrails: glassTrails)
         CATransaction.commit()
         // The window already has its new frame; its layers go out at once,
         // not at the end of this turn of the run loop, so the screen never
@@ -2623,6 +2626,10 @@ private final class NotchCanvas: NSView {
     /// black only within its outline.
     private let neckFill = CAShapeLayer()
     private let edge = CAShapeLayer()
+    /// While one glass page grows or shrinks into another, everything on the
+    /// island is cut to the shape its glass is drawn in.
+    /// The outline's own animation goes on unseen meanwhile.
+    private let glassClip = CAShapeLayer()
     private let edgeMask = CALayer()
     /// Nil hangs the island from the top edge; a capsule floats this far inside it.
     private(set) var floatingGap: CGFloat?
@@ -2698,7 +2705,11 @@ private final class NotchCanvas: NSView {
         // animated silhouette, keeping its glass lip visible while closing.
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.masksToBounds = true
-        layer?.mask = silhouette
+        let outline = CALayer()
+        glassClip.isHidden = true
+        outline.addSublayer(silhouette)
+        outline.addSublayer(glassClip)
+        layer?.mask = outline
         neck.fillColor = NSColor.black.cgColor
         neck.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
         neckFill.fillColor = neck.fillColor
@@ -2923,10 +2934,16 @@ private final class NotchCanvas: NSView {
     /// A resting silhouette shows its model path. Until that path is
     /// committed, the presentation layer still describes the previous one,
     /// and a resize starting there would replay a size already left.
+    /// The outline on screen now, in the mask's coordinates: the glass's own
+    /// while the island is cut to that, which may trail the motion.
+    private var shownPath: CGPath? {
+        glassClip.isHidden ? silhouette.presentation()?.path ?? silhouette.path : glassClip.path
+    }
+
     var visiblePath: CGPath? {
         guard silhouette.animation(forKey: Self.motionKey) != nil || silhouette.animation(forKey: Self.pullKey) != nil
         else { return silhouette.path.map(inCanvas) }
-        return (silhouette.presentation()?.path ?? silhouette.path).map(inCanvas)
+        return shownPath.map(inCanvas)
     }
 
     /// A mask path in the canvas's coordinates.
@@ -3082,9 +3099,13 @@ private final class NotchCanvas: NSView {
         return timeline.rebased(to: began).continued(to: size, at: time, turning: turning)
     }
 
+    var showsMovingGlass: Bool { !glassClip.isHidden }
+
+    /// - Parameter glassTrails: glass still making up for a stall goes on from
+    ///   where it is drawn when the same motion only heads further on.
     func animate(_ animation: CAAnimation, from: CGPath?, contentTranslation: CAAnimation? = nil,
                  neckAnimation: CAAnimation? = nil,
-                 motion: NotchMotionTimeline? = nil) {
+                 motion: NotchMotionTimeline? = nil, glassTrails: Bool = false) {
         // Only a pull left on the island is dropped: dropping one that is not
         // there reset the content's transform, and the pointer's lift it
         // carried while a hover grew blinked out for a frame at every move.
@@ -3115,10 +3136,16 @@ private final class NotchCanvas: NSView {
             (contentTranslation as? CAPropertyAnimation)?.isAdditive = true
             host.layer?.add(contentTranslation, forKey: Self.motionKey)
         }
+        releaseGlassClip()
         if let motion {
             // Drawn ahead now, in the commit that starts the motion, before
             // whatever the new content keeps the main thread busy with.
-            setBackdropContour(leadingContour(of: motion, at: motion.begin))
+            motionLength = animation.duration
+            if !glassTrails {
+                glassMoment = motion.begin
+                glassDrawn = motion.begin
+            }
+            setBackdrop(of: motion, at: motion.begin)
             backdrop.needsLayout = true
             backdrop.layoutSubtreeIfNeeded()
         } else if let from {
@@ -3130,13 +3157,14 @@ private final class NotchCanvas: NSView {
         let link = displayLink(target: backdropTick, selector: #selector(NotchBackdropTick.fire(_:)))
         backdropDisplayLink = link
         link.add(to: .main, forMode: .common)
-        if let borderAnimation = animation.copy() as? CAAnimation {
+        if glassClip.isHidden, let borderAnimation = animation.copy() as? CAAnimation {
             borderAnimation.delegate = nil
             edge.add(borderAnimation, forKey: Self.motionKey)
         }
     }
     func stopMotion() {
         motionTimeline = nil
+        releaseGlassClip()
         silhouette.removeAnimation(forKey: Self.motionKey)
         clearNeck()
         edge.removeAnimation(forKey: Self.motionKey)
@@ -3434,34 +3462,64 @@ private final class NotchCanvas: NSView {
             timeline = timeline.rebased(to: began)
             motionTimeline = timeline
         }
-        setBackdropContour(leadingContour(of: timeline, at: max(target, timeline.begin)))
+        setBackdrop(of: timeline, at: max(target, timeline.begin))
     }
 
-    /// How far ahead the material is drawn: past any stall of the main thread
-    /// a resize usually meets, such as the new page it brings laying out.
+    /// How far ahead the black is drawn: past any stall of the main thread a
+    /// resize usually meets, such as the new page it brings laying out.
     private static let backdropLead: CFTimeInterval = 0.12
     private static let backdropTrail: CFTimeInterval = 0.05
+    /// The moment of the resize the glass was last drawn for, and when.
+    private var glassMoment: CFTimeInterval = 0
+    private var glassDrawn: CFTimeInterval = 0
+    /// How long the resize under way lasts from its beginning.
+    private var motionLength: CFTimeInterval = 0
 
-    /// The material for the island at `time`, as large as it will grow over
-    /// the lead. Drawn on the main thread, it trailed the mask whenever that
-    /// thread was busy, and the island's edge lagged its own motion and the
-    /// buttons riding it; ahead of the mask, the mask alone shapes the edge.
+    /// The material for the island at `time` of a resize.
     ///
-    /// It covers where the island was a moment before too: a closing one,
-    /// still drawn larger than that, showed the material's own edge inside.
-    private func leadingContour(of timeline: NotchMotionTimeline, at time: CFTimeInterval) -> CGPath {
-        var left = CGFloat.infinity, right = -CGFloat.infinity, top = CGFloat.infinity, bottom = -CGFloat.infinity
-        let moments = (0...8).map { time + Self.backdropLead * Double($0) / 8 }
-            + (1...3).map { max(timeline.begin, time - Self.backdropTrail * Double($0) / 3) }
-        for moment in moments {
-            let size = timeline.size(at: moment), centre = timeline.offset(at: moment), y = timeline.verticalOffset(at: moment)
-            left = min(left, centre - size.width / 2)
-            right = max(right, centre + size.width / 2)
-            top = min(top, y)
-            bottom = max(bottom, y + size.height)
+    /// Black covers everywhere the island is about to be and has just been:
+    /// drawn on the main thread, it trailed the mask whenever that thread was
+    /// busy, and nothing marks its edge, so the mask alone shapes it.
+    ///
+    /// Glass has a rim, which the mask cut off wherever the glass reached past
+    /// it: led like the black, it lost its rim on the way and flickered
+    /// between the two as the island swung into place. It keeps to the island
+    /// instead, never past it, and the edge on screen is always its own.
+    private func setBackdrop(of timeline: NotchMotionTimeline, at time: CFTimeInterval) {
+        guard usesGlass else {
+            let box = timeline.reach(at: time, lead: Self.backdropLead, trail: Self.backdropTrail)
+            return setBackdropContour(inCanvas(silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)))
         }
-        return inCanvas(silhouettePath(for: CGSize(width: right - left, height: bottom - top),
-                                       offset: (left + right) / 2, verticalOffset: top))
+        glassMoment = NotchMotionTimeline.glassMoment(after: glassMoment, drawnAt: glassDrawn, at: time,
+                                                     end: timeline.begin + motionLength)
+        glassDrawn = time
+        let box = timeline.within(at: glassMoment)
+        let path = silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)
+        guard backdropPresentation.fade == .open else { return setBackdropContour(inCanvas(path)) }
+        // The mask moves by itself and the glass is drawn here, so the two
+        // were never on the same frame for long. Cut to the glass and drawn
+        // in one commit with it, the island moves as one piece.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glassClip.frame = silhouette.frame
+        glassClip.path = path
+        glassClip.isHidden = false
+        silhouette.opacity = 0
+        edge.removeAnimation(forKey: Self.motionKey)
+        edge.path = path
+        setBackdropContour(inCanvas(path))
+        backdrop.needsLayout = true
+        backdrop.layoutSubtreeIfNeeded()
+        CATransaction.commit()
+    }
+
+    private func releaseGlassClip() {
+        guard !glassClip.isHidden else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        silhouette.opacity = 1
+        glassClip.isHidden = true
+        CATransaction.commit()
     }
 
     /// The material for a let-go pull at `time`, led as a resize's is: read
@@ -3587,7 +3645,7 @@ private final class NotchCanvas: NSView {
         let eases = abs(drawn.height - size.height) > 8 || abs(drawn.width - size.width) > 8
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawn = shownPath { silhouette.path = drawn }
         if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
         silhouette.removeAnimation(forKey: Self.pullKey)
         edge.removeAnimation(forKey: Self.pullKey)
@@ -3641,7 +3699,7 @@ private final class NotchCanvas: NSView {
         // way, and sprung from where that ease was headed, the outline
         // jumped ahead of the content and then trailed it home.
         let easing = silhouette.animation(forKey: Self.pullKey) != nil
-        let from = easing ? silhouette.presentation()?.path ?? modelPath : modelPath
+        let from = easing ? shownPath ?? modelPath : modelPath
         let fromSize = easing ? surfaceSize(of: from) : pulledSize ?? contentSize
         pullSpringGeneration += 1
         let generation = pullSpringGeneration
@@ -3740,7 +3798,7 @@ private final class NotchCanvas: NSView {
         pulledDrop = 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if let drawn = silhouette.presentation()?.path { silhouette.path = drawn }
+        if let drawn = shownPath { silhouette.path = drawn }
         if let drawnEdge = edge.presentation()?.path { edge.path = drawnEdge }
         silhouette.removeAnimation(forKey: Self.pullKey)
         edge.removeAnimation(forKey: Self.pullKey)
@@ -4052,11 +4110,16 @@ private final class NotchCanvas: NSView {
             return
         }
         pageSnapshotFadeWork?.cancel()
-        // Wait ~55ms so SwiftUI finishes first-load layout and rendering of the
-        // incoming utility page underneath before crossfading out the snapshot.
+        // The still holds no Liquid Glass, so a page of glass tiles is gone
+        // from the moment it covers them. Draw the next page now, however long
+        // that takes, while the screen still shows the old one, and begin the
+        // fade with it: a fixed wait left the panel empty in between, and a
+        // fade begun before the layout spent its first frames on it.
         let work = DispatchWorkItem { [weak self, weak snapshot] in
             guard let self, let snapshot, self.pageSnapshot === snapshot else { return }
             self.pageSnapshotFadeWork = nil
+            self.host.layoutSubtreeIfNeeded()
+            CATransaction.flush()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             CATransaction.setCompletionBlock { [weak self, weak snapshot] in
@@ -4083,7 +4146,7 @@ private final class NotchCanvas: NSView {
             CATransaction.commit()
         }
         pageSnapshotFadeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.055, execute: work)
+        DispatchQueue.main.async(execute: work)
     }
 
     func clearPageTransitionSnapshot() {

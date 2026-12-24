@@ -69,6 +69,16 @@ struct NotchLyrics: Equatable {
         }
         return lower == 0 ? nil : lower - 1
     }
+
+    /// A player's clock is read again and again, and each reading may fall a
+    /// little short of the last. Around the start of a verse that would send
+    /// the page back a verse and forward again, so a step back that small is
+    /// not taken. A real step back in the song is longer.
+    func steadyIndex(_ next: Int?, after previous: Int?, at position: Double) -> Int? {
+        guard let previous, lines.indices.contains(previous), (next ?? -1) == previous - 1,
+              lines[previous].time - position < 0.5 else { return next }
+        return previous
+    }
 }
 
 /// At most one recording's lyrics remain in memory. Hiding the
@@ -108,9 +118,8 @@ enum NotchLyricsSupport {
     static let maximumLines = 2000
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
-        NotchSupport.isEnabled(in: defaults) && AppFeature.notchLyrics.isAvailable(in: defaults)
-            && defaults.bool(forKey: DefaultsKey.notchLyricsEnabled)
-            && NotchSupport.modules(in: defaults).contains(.music)
+        AppFeature.notchLyrics.isAvailable(in: defaults) && defaults.bool(forKey: DefaultsKey.notchLyricsEnabled)
+            && FloatingPlayerSupport.hasMusicPlayer(in: defaults)
     }
 
     static func onlineEnabled(in defaults: UserDefaults = .standard) -> Bool {

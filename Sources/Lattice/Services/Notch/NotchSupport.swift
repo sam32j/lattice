@@ -10,6 +10,10 @@ enum NotchModule: String, CaseIterable, Identifiable {
     case controls, mixer, music, clipboard, captures, files, hub, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, videoDownloader, snippets
     var id: String { rawValue }
 
+    /// Pages people write on, which stay open through any shortcut even
+    /// before the text on them has the keyboard.
+    var isForWriting: Bool { self == .scratchpad || self == .snippets }
+
     init?(rawValue: String) {
         switch rawValue {
         case "controls": self = .controls
@@ -4336,6 +4340,9 @@ struct NotchMotionTimeline: Equatable {
         centreTo = to
     }
 
+    /// When its first move began, whatever it was carried on to since.
+    var origin: CFTimeInterval { min(width.first?.begin ?? begin, height.first?.begin ?? begin) }
+
     var target: CGSize { CGSize(width: width.last?.to ?? start.width, height: height.last?.to ?? start.height) }
 
     func size(at time: CFTimeInterval) -> CGSize {
@@ -4350,6 +4357,42 @@ struct NotchMotionTimeline: Equatable {
     func verticalOffset(at time: CFTimeInterval) -> CGFloat {
         NotchMotion.verticalOffset(at: time - centreBegin, from: centreFrom, to: centreTo, start: verticalOffset, steady: steady, beside: beside)
     }
+
+    /// Where the island is at `time`: its centre from the display's, and down.
+    func box(at time: CFTimeInterval) -> CGRect {
+        let size = size(at: time)
+        return CGRect(x: offset(at: time) - size.width / 2, y: verticalOffset(at: time),
+                      width: size.width, height: size.height)
+    }
+
+    /// Everywhere the island is from `trail` before `time` to `lead` after it.
+    func reach(at time: CFTimeInterval, lead: CFTimeInterval, trail: CFTimeInterval) -> CGRect {
+        let moments = (1...8).map { time + lead * Double($0) / 8 }
+            + (1...3).map { max(begin, time - trail * Double($0) / 3) }
+        return moments.reduce(box(at: time)) { $0.union(box(at: $1)) }
+    }
+
+    /// The island at `time`, no larger than it is within a frame or two of
+    /// it: a drawing that reaches the screen a frame early or late still
+    /// stays inside the island.
+    func within(at time: CFTimeInterval, slack: CFTimeInterval = 1.0 / 60) -> CGRect {
+        box(at: max(origin, time - slack)).intersection(box(at: time + slack))
+    }
+
+    /// The moment to draw the glass for, given the one last drawn and when
+    /// that was. A page laid out for the first time holds up the main thread
+    /// for several frames; made up in one, they showed as a jump, so the glass
+    /// makes them up at a quarter over its usual pace, or at whatever has it
+    /// level with the motion by its `end`: still behind then, it snapped.
+    static func glassMoment(after last: CFTimeInterval, drawnAt drawn: CFTimeInterval,
+                            at time: CFTimeInterval, end: CFTimeInterval) -> CFTimeInterval {
+        let frame = min(1.0 / 60, max(0, time - drawn))
+        let last = max(last, time - longestGlassLag)
+        let behind = max(0, time - last - frame)
+        let share = min(1, 1.5 * frame / max(frame, end - time))
+        return min(time, last + frame + max(frame / 4, behind * share))
+    }
+    static let longestGlassLag: CFTimeInterval = 0.15
 
     /// The same motion with its latest move beginning at `time`: Core
     /// Animation starts a motion when it reaches the screen, not when it is made.

@@ -70,6 +70,63 @@ enum NotchLockScreenSupport {
 
 }
 
+/// Where the full-screen player's parts stand, from the display's top left
+/// corner. Opening the queue or the lyrics moves the cover and its controls
+/// to the left half and leaves the right one to the list.
+struct LockScreenPlayerLayout: Equatable {
+    let size: CGSize
+    /// How far the cover moves aside.
+    let shift: CGFloat
+    /// The title, the timeline, the buttons and the volume.
+    let column: CGRect
+    let list: CGRect
+    let clock: CGRect
+    let handle: CGPoint
+    /// The middle of the line of activities, under the clock.
+    let activities: CGFloat
+    /// The middle of the bottom row.
+    let footer: CGFloat
+    let margin: CGFloat
+    /// One on a 14-inch display; type and buttons follow the display.
+    let unit: CGFloat
+    /// Where the cover starts to give way to a list and where it is gone, as
+    /// shares of the display's width.
+    static let fadeStart: CGFloat = 0.37
+    static let fadeEnd: CGFloat = 0.56
+    /// The picture is this much wider than the display, on the side a list
+    /// comes from: moved all the way aside, and a spring's swing beyond, its
+    /// edge is still off the display.
+    static func overscan(width: CGFloat) -> CGFloat { (max(1, width) * 0.25).rounded(.up) }
+
+    init(size: CGSize, open: Bool) {
+        let width = max(1, size.width), height = max(1, size.height)
+        self.size = CGSize(width: width, height: height)
+        unit = min(1.35, max(0.72, min(height / 982, width / 1400)))
+        margin = max(28, width * 0.075)
+        let middle = open ? width * 0.27 : width / 2
+        shift = middle - width / 2
+        let columnWidth = min(553 * unit, width * 0.54 - margin)
+        let top = height * 0.625
+        column = CGRect(x: middle - columnWidth / 2, y: top, width: columnWidth, height: height * 0.3)
+        footer = height - max(46, height * 0.052)
+        let listX = width * 0.57
+        let listTop = max(96, height * 0.115)
+        list = CGRect(x: listX, y: listTop, width: width - margin - listX, height: max(1, footer - 40 - listTop))
+        handle = CGPoint(x: width / 2, y: max(52, height * 0.063))
+        clock = open ? CGRect(x: listX, y: max(40, height * 0.05), width: width - margin - listX, height: 30)
+            : CGRect(x: width * 0.2, y: height * 0.085, width: width * 0.6, height: 48 * unit)
+        activities = open ? height * 0.085 : height * 0.085 + 48 * unit + 26
+    }
+
+    /// The cover's place on a display: in the middle and as tall as it. An
+    /// upright display cuts its sides.
+    static func cover(in size: CGSize, aspect: CGFloat) -> CGRect {
+        guard aspect.isFinite, aspect > 0, size.width > 0, size.height > 0 else { return CGRect(origin: .zero, size: size) }
+        let width = size.height * aspect
+        return CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
+    }
+}
+
 /// macOS draws the lock screen's date, clock and login controls in one window
 /// over the whole display, so their room is kept by measure. On macOS 26 and
 /// 27 the date and clock end 236 points from the top of a 956-point display,

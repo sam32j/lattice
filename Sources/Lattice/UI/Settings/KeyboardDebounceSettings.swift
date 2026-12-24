@@ -26,12 +26,6 @@ extension KeyboardSettings {
 
                 Divider()
 
-                MusicBlockingSettings()
-                    .settingsSectionAnchor(.musicBlocking, cornerRadius: 12)
-                    .settingsSearchable(l10n.s.musicBlockTitle, anchor: .musicBlocking, feature: .musicBlock)
-
-                Divider()
-
                 VStack(alignment: .leading, spacing: 12) {
                     SettingsControlRow(title: l10n.s.keyDebounceEnable,
                                        caption: l10n.s.keyDebounceCaption) {

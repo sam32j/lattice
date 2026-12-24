@@ -386,7 +386,7 @@ enum FeatureCatalogTests {
 
         // MARK: Features hub catalog
 
-        suite.expect(AppFeature.allCases.count == 75, "feature catalog has 75 features")
+        suite.expect(AppFeature.allCases.count == 76, "feature catalog has 76 features")
         suite.expect(Set(AppFeature.allCases.map(\.rawValue)).count == AppFeature.allCases.count,
                "feature ids are unique")
         suite.expect(AppFeature.allCases.map(\.rawValue) == [
@@ -399,7 +399,7 @@ enum FeatureCatalogTests {
             "keepAwake", "brightness", "extraBrightness", "bluetoothSleep",
             "quickLauncher", "colorPicker", "screenOCR", "cleaningMode", "mediaTools",
             "cleaner", "uninstaller", "homebrew", "appUpdates", "screenshot", "cameraPreview",
-            "radialMenu", "scratchpad", "commandBar", "screenRecorder", "wallpaper", "killProcess", "videoDownloader", "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "notchMascot",
+            "radialMenu", "scratchpad", "commandBar", "screenRecorder", "wallpaper", "killProcess", "videoDownloader", "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "notchMascot", "notchFloatingPlayer",
             "monitorCPU", "monitorGPU", "monitorMemory", "monitorNetwork", "monitorDisk", "monitorPower",
             "connectedDevices", "fanControl",
         ], "feature ids are stable (they persist inside availability keys)")
@@ -673,6 +673,15 @@ enum FeatureCatalogTests {
         suite.expect(AppFeature.dynamicIslandExtensions
                 == Array(AppFeature.features(in: .dynamicIsland).dropFirst()),
                "the Dynamic Island's extensions are every other feature of its section")
+        suite.expect(AppFeature.notchFloatingPlayer.group == .sound
+                     && !AppFeature.notch.initialInstallGroup.contains(.notchFloatingPlayer)
+                     && AppFeature.notchFloatingPlayer.settingsDestination
+                        == FeatureSettingsDestination(.music, sectionAnchor: .musicPlayer)
+                     && [AppFeature.notchLyrics, .notchQueue].allSatisfy {
+                         $0.settingsDestination == FeatureSettingsDestination(.music, sectionAnchor: .musicLook)
+                     }
+                     && AppFeature.notchLiveEqualizer.settingsDestination.page == .notch,
+                     "the floating player, lyrics and the queue are set up on the Music page, not with the island")
         suite.expect(AppFeature.notch.initialInstallGroup
                         == AppFeature.features(in: .dynamicIsland).filter { $0 != .notchMascot && $0 != .notchAgents }
                      && AppFeature.mixer.initialInstallGroup == [.mixer],
@@ -1663,6 +1672,9 @@ enum FeatureCatalogTests {
         suite.expect(activeSet(.automationSystemEvents) == [.quickLauncher], "quick launcher uses System Events automation")
         suite.expect(AppFeature.quickLauncher.permissions == [.automationSystemEvents],
                "quick launcher declares System Events automation access")
+        suite.expect(AppFeature.notchFloatingPlayer.permissions == [.automationPlayback]
+               && activeSet(.automationPlayback, on: [DefaultsKey.floatingPlayerEnabled]) == [.notchFloatingPlayer],
+               "the floating player asks the playing app itself, with the island on or off")
         suite.expect(activeSet(.appManagement) == [.homebrew, .appUpdates, .diskImageInstaller],
                "package, update and disk-image installs declare App Management access")
         suite.expect(AppFeature.homebrew.permissions == [.appManagement],
@@ -2127,12 +2139,16 @@ enum FeatureCatalogTests {
             let gate = FeatureVisibilitySupport.features(for: destination.page)
             return gate.isEmpty || gate.contains(feature)
         }, "every feature destination is either always visible or gated by that feature")
+        suite.expect(SettingsSidebarSupport.items(page: .music, title: "Music", icon: "music.note", preferredFeatures: [],
+                                                  includePage: true, isAvailable: { _ in true }, featureTitle: \.rawValue)
+                        .map(\.id) == [.page(.music)],
+                     "Music is one row in the sidebar, whatever it holds")
         suite.expect(AppFeature.allCases.allSatisfy { $0.settingsDestination.hasValidSectionAnchor },
                "every feature anchor belongs to its destination page")
         let featureAnchors = Set(AppFeature.allCases.compactMap(\.settingsDestination.sectionAnchor))
         let catalogPages: [SettingsPage] = [
             .general, .notch, .commandBar, .radialMenu, .shortcuts, .agents,
-            .dock, .windowLayout, .screenshot, .audio, .keyboard, .mouse, .energy,
+            .dock, .windowLayout, .screenshot, .audio, .music, .keyboard, .mouse, .energy,
             .urlCleaner, .clipboard, .textSnippets, .videoDownloader, .scratchpad, .media, .shelf,
             .monitor, .appManager, .cleaner, .killProcess, .about, .dataPermissions,
         ]
@@ -2197,7 +2213,7 @@ enum FeatureCatalogTests {
                 == FeatureSettingsDestination(.keyboard, sectionAnchor: .cleaningMode),
                "cleaning mode lands on Keyboard cleaning mode section")
         suite.expect(AppFeature.musicBlock.settingsDestination
-                == FeatureSettingsDestination(.keyboard, sectionAnchor: .musicBlocking)
+                == FeatureSettingsDestination(.music, sectionAnchor: .musicBlocking)
                 && AppFeature.diskImageInstaller.settingsDestination
                 == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller),
                "Music Blocking and DMG Installer use their owning settings pages")

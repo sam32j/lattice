@@ -213,8 +213,9 @@ final class NotchService: ObservableObject {
     /// Keeps crossfading content unclipped while an open page shrinks into a
     /// shorter utility (such as Device Controls), letting the island's own
     /// animated mask close over it instead of cutting the lower half to black.
-    private func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition) {
-        guard expanded, transition == .page || transition == .replace,
+    private func applyShrinkingPageClipOverflow(to size: CGSize, transition: NotchContentTransition,
+                                                turnsHubPage: Bool) {
+        guard expanded, turnsHubPage || transition == .page || transition == .replace,
               let previousHeight = windowHost?.targetSize.height,
               previousHeight > size.height + 0.5 else { return }
         allowPageClipOverflow(previousHeight - size.height, for: 0.48)
@@ -3683,7 +3684,8 @@ final class NotchService: ObservableObject {
     /// (false): the island draws into the notch at the camera's height, as it
     /// does for Mission Control, and grows back out with its content arriving.
     func refreshPresentation(animated: Bool = true, transitionContent: NotchContentTransition = .none,
-                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false) {
+                             fullscreen entering: Bool? = nil, steady forceSteady: Bool = false,
+                             turnsHubPage: Bool = false) {
         // Full screen can begin or end through any path that reads the
         // screen, some of which refresh without animating, such as the menu
         // bar hiding as an app takes the screen. The first refresh after the
@@ -3804,7 +3806,7 @@ final class NotchService: ObservableObject {
         var presented = expanded ? expandedGeometry : geometry
         presented.surfaceShift = surfaceShift
         presented.surfaceLift = surfaceLift
-        applyShrinkingPageClipOverflow(to: size, transition: contentTransition)
+        applyShrinkingPageClipOverflow(to: size, transition: contentTransition, turnsHubPage: turnsHubPage)
         windowHost?.setContentRestingHeight(hoverCentredContentHeight)
         windowHost?.present(size: size, geometry: presented, animated: animated,
                             transitionContent: contentTransition,
@@ -5566,6 +5568,8 @@ final class NotchService: ObservableObject {
             guard self.islandConfirmationDepth == 0 else { return }
             if event.type == .keyDown {
                 guard !self.pinned, self.expanded, !self.keepsWorkingSurface else { return }
+                // A note stays open while text for it is copied elsewhere.
+                guard self.showingSections || !self.selected.isForWriting else { return }
                 // Never close both the island and another app's window on Cmd-W.
                 // Only the island's own local key handler may consume this shortcut.
                 let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
@@ -5643,10 +5647,9 @@ final class NotchService: ObservableObject {
                 }
                 let shortcutModifiers: NSEvent.ModifierFlags = [.command, .control, .option]
                 if !event.modifierFlags.intersection(shortcutModifiers).isEmpty {
-                    let key = Int(event.keyCode)
-                    let isTextEditing = key == 8 || key == 9 || key == 7 || key == 0 || key == 6
-                    let isInsideTextField = (event.window?.firstResponder as? NSTextView)?.isFieldEditor == true
-                    if event.keyCode == 49 || (!isInsideTextField && !isTextEditing && key != 43 && key != 13) {
+                    let editingText = (event.window?.firstResponder as? NSTextView) != nil
+                        || (!self.showingSections && self.selected.isForWriting)
+                    if QuickToolsSupport.shortcutClosesPanel(keyCode: event.keyCode, editingText: editingText) {
                         if !self.pinned, self.expanded, !self.keepsWorkingSurface {
                             self.collapse()
                             return event
@@ -5677,12 +5680,7 @@ final class NotchService: ObservableObject {
             if event.type == .keyDown, event.window === self.panel, self.showingCommandBar { return event }
             if event.type == .keyDown, event.window === self.panel {
                 let shortcutModifiers: NSEvent.ModifierFlags = [.command, .control, .option]
-                if event.keyCode == 49, !event.modifierFlags.intersection(shortcutModifiers).isEmpty {
-                    if !self.pinned, !self.keepsWorkingSurface {
-                        self.collapse()
-                    }
-                    return event
-                }
+                if event.keyCode == 49, !event.modifierFlags.intersection(shortcutModifiers).isEmpty { return event }
                 let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
                 if !self.showingSections, modifiers == [.command, .option],
                    let module = NotchSupport.moduleShortcut(event.charactersIgnoringModifiers ?? "", modules: self.modules) {
@@ -5707,18 +5705,9 @@ final class NotchService: ObservableObject {
                     ? .rows(columns: NotchSupport.toolColumns)
                     : self.expandedGeometry.toolFlow(count: launcher.visibleItems.count,
                                                      controlsHeight: launcher.notchControlsHeight)
-                let result = launcher.handlePanelKey(event, flow: flow,
-                                                     isIsland: !launcher.isEditing,
-                                                     editingRequiresDone: launcher.isEditing)
-                if !self.pinned, !self.keepsWorkingSurface,
-                   !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
-                    let key = Int(event.keyCode)
-                    let isTextEditing = key == 8 || key == 9 || key == 7 || key == 0 || key == 6
-                    if event.keyCode == 49 || (!isTextEditing && key != 43 && key != 13) {
-                        self.collapse()
-                    }
-                }
-                return result
+                return launcher.handlePanelKey(event, flow: flow,
+                                               isIsland: !launcher.isEditing,
+                                               editingRequiresDone: launcher.isEditing)
             }
             let click = clicks.contains(NSEvent.EventTypeMask(rawValue: 1 << event.type.rawValue))
             let islandWindow = self.ownsWindow(event.window)

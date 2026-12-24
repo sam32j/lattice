@@ -22,7 +22,7 @@ extension AppFeature {
         case .notchDownloads: router.notchModule = .downloads
         case .notchAgents: break
         case .notchWatch: break
-        case .notchLyrics, .notchQueue, .notchLiveEqualizer: router.notchModule = .music
+        case .notchLiveEqualizer: router.notchModule = .music
         case .notchGestures: router.notchSettingsTab = "behavior"
         case .notchAccessories: router.notchSettingsTab = "activity"
         default: break
@@ -91,6 +91,7 @@ extension AppFeature {
         case .notchAgents: return FeatureStrings.notchAgents(language).title
         case .notchWatch: return FeatureStrings.notchWatch(language).title
         case .notchMascot: return FeatureStrings.notchMascot(language).title
+        case .notchFloatingPlayer: return FeatureStrings.musicPlayer(language).title
         case .notch: return FeatureStrings.notch(language).title
         case .radialMenu: return FeatureStrings.radialMenu(language).pageTitle
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
@@ -183,6 +184,7 @@ extension AppFeature {
         case .notchAgents: return FeatureStrings.notchAgents(L10n.shared.language).hubDescription
         case .notchWatch: return FeatureStrings.notchWatch(L10n.shared.language).description
         case .notchMascot: return FeatureStrings.notchMascot(L10n.shared.language).hubDescription
+        case .notchFloatingPlayer: return FeatureStrings.musicPlayer(L10n.shared.language).description
         case .notch: return FeatureStrings.notch(L10n.shared.language).description
         case .radialMenu: return FeatureStrings.radialMenu(L10n.shared.language).hubDescription
         case .scratchpad: return FeatureStrings.scratchpad(L10n.shared.language).hubDescription

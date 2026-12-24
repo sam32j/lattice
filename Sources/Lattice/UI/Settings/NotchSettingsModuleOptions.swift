@@ -224,7 +224,7 @@ extension NotchSettings {
     }
 }
 
-private struct NotchWidgetActivityRow<PopoverContent: View>: View {
+struct NotchWidgetActivityRow<PopoverContent: View>: View {
     let symbol: String
     let title: String
     let summary: String?

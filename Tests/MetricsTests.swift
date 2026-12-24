@@ -134,6 +134,7 @@ struct MetricsTests {
             ("transient-paste", { TransientPasteTests.run(suite) }),
             ("clipboard-notice", { NotchClipboardNoticeTests.run(suite) }),
             ("notch-music", { NotchMusicExtrasTests.run(suite) }),
+            ("music-player", { MusicPlayerTests.run(suite) }),
             ("notch-input", { NotchMusicSwipeEngineTests.run(suite); NotchReviewInteractionTests.run(suite); NotchMissionControlRestorationTests.run(suite) }),
             ("notch-timer", { NotchTimerValidationTests.run(suite); NotchTimerAnnouncementTests.run(suite) }),
             ("notch", {
@@ -249,6 +250,7 @@ struct MetricsTests {
             }),
             ("force-quit", { ProcessForceQuitTests.run(suite) }),
             ("hub-editing", { HubEditingLayoutTests.run(suite) }),
+            ("hub-page-turn", { HubPageTurnTests.run(suite) }),
             ("launcher", { LatticeHubContract.run(suite); HubControlActionTests.run(suite); HubStayAwakeTests.run(suite); DeviceControlsTests.run(suite) }),
             ("dock-autohide", {
                 DockPreviewPositionTests.run(suite)

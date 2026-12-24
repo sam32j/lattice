@@ -851,6 +851,19 @@ enum NotchMusicExtrasTests {
         defaults.set("music", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(!NotchLyricsSupport.onlineEnabled(in: defaults) && !NotchQueueSupport.isEnabled(in: defaults),
                "hidden music does not retain an optional lyrics or queue subscription")
+        defaults.set(false, forKey: DefaultsKey.notchEnabled)
+        defaults.set(true, forKey: DefaultsKey.floatingPlayerEnabled)
+        defaults.set(true, forKey: AppFeature.notchFloatingPlayer.availabilityKey)
+        suite.expect(NotchLyricsSupport.onlineEnabled(in: defaults) && NotchQueueSupport.isEnabled(in: defaults)
+               && NotchBrowserArtworkSupport.isEnabled(in: defaults),
+               "the floating player keeps lyrics, the queue and browser covers while the island is off")
+        defaults.set(false, forKey: DefaultsKey.notchLyricsEnabled)
+        suite.expect(!NotchLyricsSupport.isEnabled(in: defaults), "its lyrics still follow their own switch")
+        defaults.set(true, forKey: DefaultsKey.notchLyricsEnabled)
+        defaults.set(false, forKey: DefaultsKey.floatingPlayerEnabled)
+        suite.expect(!NotchLyricsSupport.isEnabled(in: defaults) && !NotchQueueSupport.isEnabled(in: defaults),
+               "with neither player on, nothing is read")
+        defaults.set(true, forKey: DefaultsKey.notchEnabled)
         suite.expect(SettingsBackupSupport.exportKeys().isSuperset(of: [DefaultsKey.notchLyricsEnabled, DefaultsKey.notchLyricsOnline,
                                                                  DefaultsKey.notchBrowserCovers,
                                                                  DefaultsKey.notchQueueEnabled, DefaultsKey.notchLiveEqualizer, AppFeature.notchLyrics.availabilityKey,

@@ -44,6 +44,7 @@ extension SettingsView {
         case .videoDownloader: VideoDownloaderSettings()
         case .clipboard: ClipboardSettings()
         case .audio: AudioSettings()
+        case .music: MusicSettings()
         case .scratchpad: ScratchpadSettings()
         case .screenshot: CaptureSettings()
         case .captureScreenshotOptions: ScreenshotSettings()

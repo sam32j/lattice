@@ -41,7 +41,8 @@ extension AppFeature {
              .mixer, .soundOutputSwitcher, .audioPriority, .micMute, .musicBlock,
              .wallpaper, .windowLayout, .switcher, .dockPreview,
              .notch, .notchTimer, .notchCalendar, .notchNotifications, .notchDownloads, .notchAgents, .notchWatch,
-             .notchMascot, .notchGestures, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchAccessories:
+             .notchMascot, .notchGestures, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchAccessories,
+             .notchFloatingPlayer:
             return true
         default:
             return false

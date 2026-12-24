@@ -402,6 +402,10 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchAccessoryConnectionMonitor.swift
         Sources/Lattice/Services/QuickTools/CameraPreviewSupport.swift
         Sources/Lattice/Core/NotchMusicExtrasStrings.swift
+        Sources/Lattice/Core/MusicPlayerStrings.swift
+        Sources/Lattice/Services/MusicPlayer/FloatingPlayerSupport.swift
+        Sources/Lattice/Services/MusicPlayer/MotionArtworkSupport.swift
+        Sources/Lattice/Services/MusicPlayer/MusicFavoriteSupport.swift
         Sources/Lattice/Core/NotchClipboardSizeStrings.swift
         Sources/Lattice/Services/Notch/NotchLyricsSupport.swift
         Sources/Lattice/Services/Notch/NotchQueueSupport.swift
@@ -830,6 +834,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/KeepAwakeAutomationSupport.swift
         Sources/Lattice/Services/LatticeHub/HubStayAwakeSupport.swift
         Sources/Lattice/Services/LatticeHub/HubStripLayout.swift
+        Sources/Lattice/Services/LatticeHub/HubPageTurn.swift
+        Sources/Lattice/Services/LatticeHub/HubPanelSpring.swift
         Sources/Lattice/Services/SudoersSupport.swift
         Sources/Lattice/Services/Metrics/BatteryTimeSupport.swift
         Sources/Lattice/Services/Metrics/BatteryPowerSupport.swift

@@ -74,7 +74,8 @@ extension AppFeature {
              .connectedDevices:
             return true
         case .focusFollowsMouse, .scrollHorizontal, .linearScroll, .scrollSpeed, .diskImageInstaller, .audioPriority,
-             .wallpaper, .killProcess, .videoDownloader, .fanControl, .notchMascot, .spacesOrder:
+             .wallpaper, .killProcess, .videoDownloader, .fanControl, .notchMascot, .notchFloatingPlayer,
+             .spacesOrder:
             return false
         }
     }

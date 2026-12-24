@@ -13,6 +13,8 @@ extension AppFeature {
         case .notchTimer: return []
         case .notchAccessories: return [.bluetooth]
         case .notchLyrics, .notchQueue: return []
+        // Its favorite, shuffle and repeat controls ask the player itself.
+        case .notchFloatingPlayer: return [.automationPlayback]
         // Session logs and the saved limits sit in the home folder, outside
         // every protected location, and no sign-in or keychain item is used.
         case .notchAgents: return []

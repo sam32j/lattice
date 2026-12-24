@@ -72,6 +72,7 @@ struct NotchLevelSlider: NSViewRepresentable {
         if slider.isVertical != vertical { slider.isVertical = vertical }
         (slider as? NotchLevelControl)?.scrollable = scrollable
         (slider.cell as? NotchLevelCell)?.fill = NSColor(tint)
+        (slider.cell as? NotchLevelCell)?.track = NSColor(context.environment.notchForeground)
         (slider.cell as? NotchLevelCell)?.marker = marker
         (slider.cell as? NotchLevelCell)?.trackThickness = trackThickness
         let bounded = value.isFinite ? min(upper, max(lower, value)) : lower
@@ -199,6 +200,7 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
 
 private final class NotchLevelCell: NSSliderCell {
     var fill: NSColor = .white
+    var track: NSColor = .white
     var marker: Double?
     var trackThickness: CGFloat?
     var trackingChanged: ((Bool) -> Void)?
@@ -244,7 +246,7 @@ private final class NotchLevelCell: NSSliderCell {
         let outline = NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius)
         NSGraphicsContext.saveGraphicsState()
         outline.addClip()
-        NSColor.white.withAlphaComponent(0.14).setFill()
+        self.track.withAlphaComponent(0.14).setFill()
         track.fill()
         let span = maxValue - minValue
         let fraction = span > 0 ? min(1, max(0, ((drawnValue ?? doubleValue) - minValue) / span)) : 0

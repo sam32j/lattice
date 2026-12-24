@@ -283,6 +283,7 @@ enum NotchKeyMonitorTests {
                       ".accessibilityAction(named:text.collapse){service.collapse()}"]
                         .allSatisfy(islandSource.contains),
                      "the open island names Keep open, Settings and Collapse as accessibility actions")
+        shortcutContracts(suite, service)
         // Hub arrows follow the rail drawn by the expanded page.
         let launcher = LatticeHubService.shared
         let items = launcher.visibleItems
@@ -317,5 +318,54 @@ enum NotchKeyMonitorTests {
         _ = NSEvent.handler?(NSEvent(window: service.panel, keyCode: 125))
         suite.expect(launcher.flows == [.columns(rows: 1)],
                      "Hub arrows follow the single tile row left below two rows of controls")
+    }
+
+    /// A shortcut pressed in the open island closes it, except where text is
+    /// being typed: there it moves the caret, deletes a word or types an accent.
+    private static func shortcutContracts(_ suite: TestSuite, _ service: Service) {
+        func press(_ key: UInt16, _ modifiers: NSEvent.ModifierFlags, _ characters: String? = nil) -> Bool {
+            actions = []
+            let event = NSEvent(window: service.panel, keyCode: key, modifierFlags: modifiers,
+                                charactersIgnoringModifiers: characters)
+            _ = NSEvent.handler?(event)
+            return actions.contains("collapse")
+        }
+        // Left arrow, Delete, B, E and Space.
+        let typing: [(UInt16, NSEvent.ModifierFlags)] = [
+            (123, .command), (123, .option), (51, .option), (51, .command), (11, .command), (14, .option),
+            (14, .control), (49, .option), (49, .control),
+        ]
+        service.showingSections = false
+        service.showingCommandBar = false
+        service.panel?.firstResponder = nil
+        service.selected = .controls
+        suite.expect(typing.allSatisfy { press($0.0, $0.1) },
+                     "a shortcut closes an island page nobody is typing on")
+        for module in [NotchModule.controls, .hub, .clipboard, .videoDownloader] {
+            for fieldEditor in [true, false] {
+                service.selected = module
+                service.panel?.firstResponder = NSTextView(isFieldEditor: fieldEditor)
+                suite.expect(!typing.contains { press($0.0, $0.1) },
+                             "no shortcut closes \(module.rawValue) while its text has the keyboard")
+            }
+        }
+        service.panel?.firstResponder = nil
+        for module in [NotchModule.scratchpad, .snippets] {
+            service.selected = module
+            suite.expect(!typing.contains { press($0.0, $0.1) },
+                         "no shortcut closes \(module.rawValue), whatever has the keyboard")
+            actions = []
+            NSEvent.globalHandler?(NSEvent(window: nil, keyCode: 8, modifierFlags: .command, charactersIgnoringModifiers: "c"))
+            suite.expect(actions.isEmpty, "copying in another app leaves \(module.rawValue) open")
+        }
+        suite.expect(press(13, .command, "w"), "Command-W still closes the island from a page for writing")
+        service.showingSections = true
+        suite.expect(press(123, .command), "the sections over a page for writing close like anywhere else")
+        service.showingSections = false
+        service.selected = .controls
+        actions = []
+        NSEvent.globalHandler?(NSEvent(window: nil, keyCode: 8, modifierFlags: .command, charactersIgnoringModifiers: "c"))
+        suite.expect(actions == ["collapse"], "a shortcut in another app closes any other page")
+        actions = []
     }
 }

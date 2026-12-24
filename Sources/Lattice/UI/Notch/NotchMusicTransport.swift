@@ -8,6 +8,8 @@ struct NotchMusicTransport: View {
     /// The player's row gives each button an equal place across the island,
     /// and keeps the place of a skip the player does not offer.
     var slot: CGFloat? = nil
+    /// The tall floating player, whose buttons are the size of its cover.
+    var large = false
     // Automation discovery and consent finish after the first render while the
     // track stays the same, so this row must observe the service itself.
     @ObservedObject private var swipe = NotchMusicSwipeState.shared
@@ -15,11 +17,12 @@ struct NotchMusicTransport: View {
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchSettingsPreview) private var preview
+    @Environment(\.notchForeground) private var foreground
     /// What a tap on play or pause asked for, shown at once while the player
     /// takes its round trip to say so. It gives way to the player's word.
     @State private var requestedPlaying: Bool?
     private var text: RadialMenuFeatureStrings { FeatureStrings.radialMenu(l10n.language) }
-    private var height: CGFloat { compact ? 36 : 44 }
+    private var height: CGFloat { large ? 54 : compact ? 36 : 44 }
     private var showsPlaying: Bool { requestedPlaying ?? playback.isPlaying }
 
     var body: some View {
@@ -86,8 +89,8 @@ struct NotchMusicTransport: View {
             } else { service.requestAutomationAccess() }
         } label: {
             Image(systemName: showsPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: compact ? 22 : slot == nil ? 26 : 28, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: large ? 38 : compact ? 22 : slot == nil ? 26 : 28, weight: .semibold))
+                .foregroundStyle(foreground)
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: showsPlaying)
                 .frame(width: height, height: height)
@@ -116,8 +119,8 @@ struct NotchMusicTransport: View {
     private func playbackButton(_ symbol: String, title: String, command: NotchMusicService.Command) -> some View {
         Button { service.send(command, context: playback.commandContext) } label: {
             Image(systemName: symbol)
-                .font(.system(size: compact ? 16 : 19, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: large ? 26 : compact ? 16 : 19, weight: .semibold))
+                .foregroundStyle(foreground)
                 .frame(width: height, height: height)
                 .background {
                     NotchMusicSwipeBackdrop(direction: command == .next ? .next : .previous,

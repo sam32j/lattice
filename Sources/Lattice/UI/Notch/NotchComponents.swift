@@ -16,6 +16,7 @@ struct NotchButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchRoundControls) private var roundControls
+    @Environment(\.notchForeground) private var foreground
 
     func makeBody(configuration: Configuration) -> some View {
         let active = enabled && hovered
@@ -28,7 +29,7 @@ struct NotchButtonStyle: ButtonStyle {
         configuration.label
             .overlay {
                 shape
-                    .fill(.white.opacity(active && highlights ? 0.09 : 0))
+                    .fill(foreground.opacity(active && highlights ? 0.09 : 0))
                     .allowsHitTesting(false)
             }
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
@@ -67,12 +68,13 @@ struct NotchMeter: View {
     let value: Double
     var height: CGFloat = 5
     var tint: Color = .white
+    @Environment(\.notchForeground) private var foreground
 
     var body: some View {
         let fraction = value.isFinite ? min(1, max(0, value)) : 0
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule(style: .continuous).fill(.white.opacity(0.14))
+                Capsule(style: .continuous).fill(foreground.opacity(0.14))
                 Capsule(style: .continuous)
                     .fill(tint.opacity(0.9))
                     .frame(width: max(fraction > 0 ? height : 0, proxy.size.width * fraction))
@@ -157,6 +159,7 @@ struct NotchIconButton: View {
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchRoundControls) private var roundControls
+    @Environment(\.notchForeground) private var foreground
 
     var body: some View {
         let fill = selected && hasBackdrop ? 0.12 : 0
@@ -166,11 +169,11 @@ struct NotchIconButton: View {
         Button(action: action) {
             LatticeSymbol(symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(tint ?? (selected ? Color.white : Color.white.opacity(0.55)))
+                .foregroundStyle(tint ?? foreground.opacity(selected ? 1 : 0.55))
                 .contentTransition(.symbolEffect(.replace))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: symbol)
                 .frame(width: 28, height: 28)
-                .background(.white.opacity(fill), in: shape)
+                .background(foreground.opacity(fill), in: shape)
                 .contentShape(shape)
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 9))
@@ -297,6 +300,19 @@ struct NotchArtwork: View {
 
 private struct NotchGlassSurfaceKey: EnvironmentKey {
     static let defaultValue = false
+}
+
+private struct NotchForegroundKey: EnvironmentKey {
+    static let defaultValue = Color.white
+}
+
+extension EnvironmentValues {
+    /// The colour of glyphs and tracks. The island is dark whatever the
+    /// system is; a player in a window of its own follows its appearance.
+    var notchForeground: Color {
+        get { self[NotchForegroundKey.self] }
+        set { self[NotchForegroundKey.self] = newValue }
+    }
 }
 
 extension EnvironmentValues {
