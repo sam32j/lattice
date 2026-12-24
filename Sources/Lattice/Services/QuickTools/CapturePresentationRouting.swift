@@ -52,3 +52,44 @@ enum CapturePresentationRouting {
         destination(origin: origin) == .dynamicIsland
     }
 }
+
+/// Where a tool with its own island page opens, by the same rules as capture
+/// previews.
+struct IslandPageRouting {
+    typealias Preference = CapturePresentationRouting.Preference
+
+    static let scratchpad = IslandPageRouting(page: .scratchpad,
+                                              key: DefaultsKey.scratchpadPresentationDestination,
+                                              islandAvailable: { NotchSupport.routesScratchpad(in: $0) })
+    static let snippets = IslandPageRouting(page: .textSnippets,
+                                            key: DefaultsKey.snippetPresentationDestination,
+                                            islandAvailable: { NotchSupport.routesSnippetsWindow(in: $0) })
+
+    let page: IslandDestination
+    let key: String
+    let islandAvailable: (UserDefaults) -> Bool
+
+    /// With its page taken out of the island the tool can only float, so that
+    /// is the choice in force. It is also how "Always open in floating window",
+    /// which this preference replaces, was stored.
+    func preference(in defaults: UserDefaults = .standard) -> Preference {
+        guard page.isShown(in: defaults) else { return .floatingWindow }
+        return Preference(rawValue: defaults.string(forKey: key) ?? "") ?? .automatic
+    }
+
+    /// Any choice that can use the island puts the page back in it.
+    func setPreference(_ preference: Preference, in defaults: UserDefaults = .standard) {
+        defaults.set(preference.rawValue, forKey: key)
+        if preference != .floatingWindow, !page.isShown(in: defaults) {
+            page.setShown(true, in: defaults)
+        }
+    }
+
+    func opensInIsland(origin: CapturePresentationRouting.Origin, in defaults: UserDefaults = .standard) -> Bool {
+        CapturePresentationRouting.destination(
+            origin: origin,
+            preference: preference(in: defaults),
+            islandAvailable: islandAvailable(defaults),
+            latticePreference: LauncherShortcutTarget.selected(in: defaults)) == .dynamicIsland
+    }
+}

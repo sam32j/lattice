@@ -224,26 +224,37 @@ enum ScratchpadMarkTests {
             ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: key,
                                              commandOnly: true,
                                              canCreatePad: true,
-                                             canClosePad: true)
+                                             showsNotes: false)
         }
         expect(shortcut("f") == .find, "Command-F opens find")
         expect(shortcut("F") == .find, "however the shift key left it cased")
         expect(ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: "f",
                                                 commandOnly: false,
                                                 canCreatePad: true,
-                                                canClosePad: true) == nil,
+                                                showsNotes: false) == nil,
                "a plain f is text, not a shortcut")
         func shifted(_ key: String) -> ScratchpadFocusedShortcut.Action? {
             ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: key,
                                              commandOnly: true,
                                              shift: true,
                                              canCreatePad: true,
-                                             canClosePad: true)
+                                             showsNotes: false)
         }
         expect(shortcut("g") == .findNext, "Command-G finds the next match")
         expect(shifted("G") == .findPrevious, "Shift-Command-G finds the previous match")
         expect(shifted("t") == nil && shifted("w") == nil && shifted("f") == nil,
                "Shift only belongs to G, so Shift-Command-T and W stay the text's")
+
+        func listed(_ key: String) -> ScratchpadFocusedShortcut.Action? {
+            ScratchpadFocusedShortcut.action(charactersIgnoringModifiers: key, commandOnly: true,
+                                             canCreatePad: true, showsNotes: true)
+        }
+        expect(listed("f") == .search && listed("g") == nil,
+               "in the list Command-F goes to its search field and there is no match to step to")
+
+        tasks(expect)
+        list(expect)
+        exports(expect)
 
         // The pad-wide size is stored, so it arrives as whatever was last
         // written there, including from a build with a different range.
@@ -406,5 +417,72 @@ enum ScratchpadMarkTests {
         expect(lineBreak("plain text") == "plain text\n" && lineBreak("- [ ] split here", caretAt: 6) == "- [ ] \n- [ ] split here"
                && lineBreak("- item", caretAt: 1) == "-\n item",
                "Shift-Return outside a list is a plain line, and inside one splits the item at the caret")
+    }
+
+    private static func tasks(_ expect: (Bool, String) -> Void) {
+        let end = NSRange(location: 0, length: 0)
+        expect(clicking(.task, 1, from: "milk", end) == "- [ ] milk", "a checklist mark makes a task")
+        expect(clicking(.task, 2, from: "milk", end) == "milk", "and the second click takes it off")
+        expect(applying(.task, to: "- milk", end).text == "- [ ] milk", "a bullet becomes a task, not a task in a bullet")
+        expect(applying(.bullet, to: "- [x] milk", end).text == "- milk", "and a task becomes a bullet")
+        expect(applying(.task, to: "- [x] milk", end).text == "milk", "a done task comes off whole")
+        for box in ["[ ]", "[x]", "[X]", "[]"] {
+            expect(applying(.task, to: "- \(box)\tmilk", end).text == "milk" && applying(.task, to: "* \(box)", end).text == "",
+                   "and so does one set off by a tab or with nothing after it")
+        }
+        expect(applying(.numbered, to: "- [ ] a\n- [ ] b", NSRange(location: 0, length: 15)).text == "1. a\n2. b",
+               "tasks become numbers without their boxes")
+        expect(applying(.task, to: "a\n\n  b", NSRange(location: 0, length: 6)).text == "- [ ] a\n\n  - [ ] b",
+               "blank lines stay blank and indents stay put")
+    }
+
+    private static func pad(_ text: String, _ edited: TimeInterval?, name: String = "Scratchpad 1",
+                            pinned: Bool? = nil) -> ScratchpadPad {
+        ScratchpadPad(id: UUID(), name: name, text: text,
+                      modifiedAt: edited.map(Date.init(timeIntervalSince1970:)), pinned: pinned)
+    }
+
+    private static func list(_ expect: (Bool, String) -> Void) {
+        let pads = [pad("# Trip\n\n- [x] Book the **train**", 10), pad("", nil), pad("  \n", 50),
+                    pad("Older", 5, pinned: true), pad("Text of it", 30, name: "Given name")]
+        let notes = ScratchpadSupport.summaries(of: pads, untitled: "New note")
+        expect(notes.map(\.title) == ["Older", "Given name", "Trip"],
+               "the list has the pinned notes first, then the latest edited, and no blank pages, got \(notes.map(\.title))")
+        expect(notes.map(\.preview) == ["", "Text of it", "Book the train"],
+               "a note goes on after its title, without its Markdown, got \(notes.map(\.preview))")
+        expect(ScratchpadSupport.summaries(of: pads, matching: " TRAIN ", untitled: "").map(\.title) == ["Trip"]
+               && ScratchpadSupport.summaries(of: pads, matching: "given", untitled: "").count == 1
+               && ScratchpadSupport.summaries(of: pads, matching: "scratchpad", untitled: "").isEmpty,
+               "search reads the text and given names, whatever their case, but not the names notes are made with")
+        for language in AppLanguage.allCases {
+            let name = FeatureStrings.scratchpad(language).pageTitle
+            expect(ScratchpadSupport.hasAutomaticName(pad("a", 1, name: name + " 12")),
+                   "a note made in \(language.rawValue) goes by its first line")
+        }
+        expect(!ScratchpadSupport.hasAutomaticName(pad("a", 1, name: "Budget 2")), "a given name with a number stays")
+        for (line, words) in [("> - [ ] a", "a"), ("12. b", "b"), ("a * b * c", "a * b * c"), ("snake_case", "snake_case"),
+                              ("[docs](https://a.b)", "docs"), ("---", ""), ("```swift", ""), ("`x` ~~y~~ *z*", "x y z")] {
+            expect(ScratchpadSupport.withoutMarks(line) == words,
+                   "\(line) reads as \(words), got \(ScratchpadSupport.withoutMarks(line))")
+        }
+        // Notes written before pins and lists were there still open.
+        let saved = Data(#"{"pads":[{"id":"00000000-0000-0000-0000-000000000001","name":"Work","text":"a"}],"selectedID":"00000000-0000-0000-0000-000000000001"}"#.utf8)
+        let opened = ScratchpadDocument.decoded(saved, defaultName: "Scratchpad")
+        expect(opened?.pads.first?.name == "Work" && opened?.pads.first?.isPinned == false, "older notes open unpinned")
+        let pinned = opened.flatMap { $0.pinning($0.selectedID, true) }
+        expect(ScratchpadDocument.decoded(pinned?.encoded(), defaultName: "Scratchpad")?.pads.first?.isPinned == true,
+               "a pin survives saving")
+    }
+
+    private static func exports(_ expect: (Bool, String) -> Void) {
+        let names = ScratchpadSupport.exportFileNames(titles: ["List", "list", "a/b:c", "..", "List"], format: .markdown,
+                                                      taken: { $0.lowercased() == "list 2.md" })
+        expect(names == ["List.md", "list 3.md", "a-b-c.md", "Scratchpad.md", "List 4.md"],
+               "no two notes get one file, no file already there is taken and no name hides itself, got \(names)")
+        let date = Date(timeIntervalSince1970: 1_784_000_000)
+        expect(ScratchpadExportFormat.allCases.map {
+            (ScratchpadSupport.exportFileName(title: "Trip", date: date, format: $0) as NSString).pathExtension
+        } == ["md", "txt", "rtf", "pdf"], "each format keeps its own extension")
+        expect(Set(ScratchpadExportFormat.allCases.map(\.contentType.identifier)).count == 4, "and its own type")
     }
 }

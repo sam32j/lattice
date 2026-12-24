@@ -1934,9 +1934,8 @@ enum FeatureCatalogTests {
                    "feedback character format keeps its placeholder (\(language.rawValue))")
             suite.expect(FeatureStrings.radialMenu(language).mediaOpenAppFormat.contains("%@"),
                    "Now Playing keeps the app-name placeholder (\(language.rawValue))")
-            suite.expect(FeatureStrings.scratchpad(language).deletePadMessageFormat.contains("%@")
-                    && FeatureStrings.scratchpad(language).padLimitFormat.contains("%d"),
-                   "scratchpad dialog formats keep their placeholders (\(language.rawValue))")
+            suite.expect(FeatureStrings.scratchpad(language).padLimitFormat.contains("%d"),
+                   "scratchpad format keeps its placeholder (\(language.rawValue))")
             suite.expect(FeatureStrings.recorder(language).frameRateFormat.contains("%d"),
                    "recorder frame rate format keeps its specifier (\(language.rawValue))")
             suite.expect(FeatureStrings.recorder(language).savedHUDFormat.contains("%@"),

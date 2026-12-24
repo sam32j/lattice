@@ -2831,6 +2831,26 @@ enum NotchTests {
         defaults.set(false, forKey: AppFeature.scratchpad.availabilityKey)
         suite.expect(!NotchSupport.routesScratchpad(in: defaults), "an unavailable Scratchpad cannot be routed to the island")
         defaults.set(true, forKey: AppFeature.scratchpad.availabilityKey)
+        // The Scratchpad opens by the same choice as the snippets below.
+        let padRoute = IslandPageRouting.scratchpad
+        suite.expect(padRoute.preference(in: defaults) == .automatic
+                     && padRoute.opensInIsland(origin: .external, in: defaults)
+                     && !padRoute.opensInIsland(origin: .floatingWindow, in: defaults),
+                     "the Scratchpad opens automatically by default and stays on the surface in use")
+        IslandDestination.scratchpad.setShown(false, in: defaults)
+        suite.expect(padRoute.preference(in: defaults) == .floatingWindow
+                     && !padRoute.opensInIsland(origin: .dynamicIsland, in: defaults),
+                     "a Scratchpad set to always float before the choice existed reads as Floating Window")
+        padRoute.setPreference(.dynamicIsland, in: defaults)
+        suite.expect(IslandDestination.scratchpad.isShown(in: defaults)
+                     && padRoute.opensInIsland(origin: .floatingWindow, in: defaults),
+                     "choosing the Dynamic Island brings the Scratchpad's page back and always uses it")
+        padRoute.setPreference(.floatingWindow, in: defaults)
+        suite.expect(!padRoute.opensInIsland(origin: .dynamicIsland, in: defaults)
+                     && NotchSupport.modules(in: defaults).contains(.scratchpad),
+                     "Floating Window moves the Scratchpad but leaves the island its page")
+        defaults.removeObject(forKey: padRoute.key)
+        defaults.set("", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(NotchSupport.routesClipboardWindow(in: defaults), "clipboard opening defaults to the enabled island")
         defaults.set(false, forKey: DefaultsKey.notchClipboardWindow)
         suite.expect(!NotchSupport.routesClipboardWindow(in: defaults), "clipboard can still use its separate window")

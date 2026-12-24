@@ -793,7 +793,7 @@ def main():
           + "".join(declaration("Sources/Lattice/Services/QuickTools/ScratchpadService.swift", prefix)
                     .replace("private func", "func", 1) for prefix in [
                         "    func commitEdits(", "    private func flushSave(", "    private func save(",
-                        "    func createPad("])
+                        "    func createPad(", "    func showNotes(", "    func deleteNote("])
           + "}\n}\n")
     write("WallpaperPicker.swift", "import AppKit\nimport Foundation\nimport UniformTypeIdentifiers\n"
           + "extension WallpaperPickerContract {\nfinal class Service: Fixture {\n"
@@ -1799,7 +1799,7 @@ def main():
           + "}\n}\n")
     scratchpad_service = "Sources/Lattice/Services/QuickTools/ScratchpadService.swift"
     scratchpad_view = "Sources/Lattice/UI/Notch/NotchScratchpadView.swift"
-    scratchpad_reading = "Sources/Lattice/UI/Scratchpad/ScratchpadView.swift"
+    scratchpad_reading = "Sources/Lattice/UI/Scratchpad/MarkdownPreview.swift"
     write("NotchCompact.swift", "import AppKit\nimport Carbon.HIToolbox\nimport SwiftUI\nextension NotchCompactTests {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchCameraView.swift", "struct NotchCameraView:")
           + declaration("Sources/Lattice/UI/Notch/NotchCalendarView.swift", "private struct NotchCalendarEventRow:")
@@ -1810,14 +1810,17 @@ def main():
               .replace("private struct", "struct", 1)
           + declaration("Sources/Lattice/UI/PlainTextEditor.swift", "struct PlainTextEditor:")
               .replace("        private func moveLine(", "        func moveLine(", 1)
+          + declaration("Sources/Lattice/UI/PlainTextEditor.swift", "class OverlaidTextView:")
           + declaration(scratchpad_view, "struct NotchScratchpadView:")
           + "".join(declaration(scratchpad_reading, prefix) for prefix in [
               "struct MarkdownPreview:", "final class TaskBoxAttachment:", "final class TaskPreviewTextView:"])
+          + declaration("Sources/Lattice/UI/Scratchpad/ScratchpadExport.swift", "enum ScratchpadExport")
+          + declaration("Sources/Lattice/UI/Scratchpad/ScratchpadControls.swift", "enum ScratchpadHost")
+          + declaration("Sources/Lattice/UI/Scratchpad/ScratchpadControls.swift", "enum ScratchpadMotion")
           + "}\n"
           + declaration("Sources/Lattice/UI/Notch/NotchCalendarView.swift", "extension NotchCalendarColor {")
           + declaration("Sources/Lattice/UI/PlainTextLineMover.swift", "enum PlainTextLineMover")
           + "extension NotchCompactTests.ScratchpadService {\n"
-          + declaration(scratchpad_service, "    func clear(")
           + declaration(scratchpad_service, "    func toggleTask(")
           + "}\nextension NotchCompactTests.Floating {\n"
           + declaration(scratchpad_service, "    private func focusText(").replace("private func", "func", 1)
@@ -2503,7 +2506,7 @@ def main():
     write("ScreenshotOCRControl.swift", "import AppKit\nimport SwiftUI\n"
           + "class NotchService { static let shared = NotchService(); func capturePreviewDragChanged(_ dragging: Bool) {} }\n"
           + "struct CaptureDeleteConfirmationButton: View {\n"
-          + "    enum Presentation { case floating, island, history }\n"
+          + "    enum Presentation { case floating, island, history, control }\n"
           + "    let presentation: Presentation\n"
           + "    let title: String\n"
           + "    let action: () -> Void\n"

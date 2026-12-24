@@ -53,6 +53,17 @@ enum ScratchpadStoreContractTests {
             suite.expect(permissions?.intValue == 0o600, "scratchpad content remains owner-only")
         }
 
+        fixture { directory, _, store in
+            let url = directory.appendingPathComponent("Scratchpad.json")
+            try originalData.write(to: url)
+            let seen = try store.stored(defaultName: "Scratchpad")
+            suite.expect(seen == original && (try? Data(contentsOf: url)) == originalData && !store.save(empty),
+                         "looking at the saved notes changes nothing")
+            _ = try store.load(defaultName: "Scratchpad", retention: .day, now: now)
+            suite.expect(try store.stored(defaultName: "Scratchpad").pads.allSatisfy { $0.text.isEmpty },
+                         "the same note is cleared once the pad is opened")
+        }
+
         for damaged in [Data(), Data("{broken".utf8), Data("{}".utf8)] {
             fixture { directory, defaults, store in
                 let url = directory.appendingPathComponent("Scratchpad.json")
@@ -253,8 +264,14 @@ enum ScratchpadExportContract {
         static var errors = 0
         static func show(icon: String, message: String) { errors += 1 }
     }
+    /// What each format makes of a note is checked with the reading it is
+    /// made from; here only the note that reaches the file matters.
+    enum Exporter {
+        static func data(for text: String, as format: ScratchpadExportFormat) throws -> Data { Data(text.utf8) }
+    }
     class Fixture {
         typealias NSSavePanel = Panel
+        typealias ScratchpadExport = Exporter
         typealias NSWindow = Window
         typealias DispatchQueue = Queue
         typealias NotchService = Island
@@ -375,7 +392,7 @@ enum ScratchpadExportContract {
         try "Previous file".write(to: kept, atomically: true, encoding: .utf8)
         closing.exportText(suggestedName: "Notes.txt", from: island)
         let added = closing.document?.addingPad(defaultName: "Notes")
-        closing.document = added?.removing(Fixture.padID)
+        closing.document = added?.removing(Fixture.padID, defaultName: "Notes")
         let failures = HUD.errors
         Panel.latest?.url = kept
         Panel.latest?.finish(.OK)
@@ -391,8 +408,10 @@ enum ScratchpadSaveContract {
     final class Store {
         var succeeds = false
         var writes = 0
+        var saved: ScratchpadDocument?
         func save(_ document: ScratchpadDocument) -> Bool {
             writes += 1
+            if succeeds { saved = document }
             return succeeds
         }
     }
@@ -407,6 +426,16 @@ enum ScratchpadSaveContract {
         var hasLoaded = true
         var saveFailed = false
         var document: ScratchpadDocument? = .initial(defaultName: "Notes", text: "Unsaved notes")
+        var showsNotes = true
+        var isPreviewing = false
+        var renamingID: UUID?
+        var textView: NSTextView?
+        var panel: NSPanel?
+        var hasNotes: Bool { document?.pads.allSatisfy(ScratchpadSupport.isBlank) == false }
+        func settleComposition() {}
+        func endListEditing() {}
+        func closeSearch() {}
+        func hideFindBar(in textView: NSTextView) {}
         var applied = 0
         func apply(_ document: ScratchpadDocument, focus: Bool = false) {
             self.document = document
@@ -432,5 +461,26 @@ enum ScratchpadSaveContract {
         suite.expect(!service.saveFailed && service.applied == 1, "a successful write clears the warning")
         service.commitEdits()
         suite.expect(HUD.messages.count == 1, "a successful write on close shows no HUD")
+        // A page is blank while it still goes by the name notes are made with.
+        let name = FeatureStrings.scratchpad(L10n.shared.language).pageTitle
+        service.createPad(defaultName: name)
+        let blank = service.document?.selectedID
+        service.document = service.document.flatMap { $0.selecting($0.pads[0].id) }
+        service.showsNotes = true
+        service.isPreviewing = true
+        service.createPad(defaultName: name)
+        suite.expect(!service.isPreviewing, "and is ready to type in, whatever the last note was read as")
+        suite.expect(service.document?.pads.count == 3 && service.document?.selectedID == blank && !service.showsNotes,
+                     "a new note takes over the blank page there already is and opens it")
+        // The one with text, deleted from the editor.
+        guard let gone = service.document?.pads.first(where: { !ScratchpadSupport.isBlank($0) })?.id else {
+            return suite.expect(false, "there is a note to delete")
+        }
+        service.document = service.document?.selecting(gone)
+        service.showsNotes = false
+        service.deleteNote(gone)
+        suite.expect(service.showsNotes && service.store.saved == service.document
+                     && service.store.saved?.pads.contains { $0.id == gone } == false,
+                     "a note deleted from the editor is gone from the saved file as well once the list shows")
     }
 }

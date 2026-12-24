@@ -215,5 +215,34 @@ enum HubEditingLayoutTests {
                      "a backward flick retreats exactly 1 page")
         suite.expect(HubIslandPagingLogic.targetPage(startPage: 2, displacement: 150, velocity: 500, maxPage: 2) == 2,
                      "paging clamps at the maximum page")
+
+        // 6. A drag turns whole pages, and only from the neighboring page's edge
+        let paged = HubToolLayout.island(count: 12), wide: CGFloat = 424
+        let picked = paged.frames[10], offset = paged.pageOffset(for: 1, viewportWidth: wide)
+        suite.expect(stride(from: picked.minX, through: picked.maxX, by: 1).allSatisfy {
+            paged.pageTurn(at: $0 - offset, page: 1, viewportWidth: wide) == 0
+        }, "holding the second page's first tile anywhere leaves the page still")
+        suite.expect(stride(from: paged.frames[4].minX, through: paged.frames[4].maxX, by: 1).allSatisfy {
+            paged.pageTurn(at: $0, page: 0, viewportWidth: wide) == 0
+        }, "holding the first page's last tile anywhere leaves the page still")
+        suite.expect(paged.pageTurn(at: 4, page: 1, viewportWidth: wide) == -1
+                     && paged.pageTurn(at: wide - 4, page: 0, viewportWidth: wide) == 1,
+                     "the neighboring page's edge asks for that page")
+        suite.expect(paged.pageTurn(at: -20, page: 0, viewportWidth: wide) == 0
+                     && paged.pageTurn(at: wide + 20, page: 1, viewportWidth: wide) == 0,
+                     "there is no page before the first or after the last")
+        suite.expect(HubToolLayout.island(count: 8).pageTurn(at: 0, page: 0, viewportWidth: wide) == 0,
+                     "a single page never turns")
+        var turn = HubDragPageTurn()
+        suite.expect(turn.update(direction: 1, now: 10) == nil && turn.update(direction: 1, now: 10.3) == nil,
+                     "passing over the edge does not turn the page")
+        suite.expect(turn.update(direction: 0, now: 10.35) == nil && turn.update(direction: 1, now: 10.5) == nil,
+                     "leaving the edge starts the wait again")
+        suite.expect(turn.update(direction: 1, now: 10.91) == 1 && turn.isSliding(now: 11) && !turn.isSliding(now: 11.3),
+                     "a held tile turns one page, then waits for it to slide in")
+        suite.expect(turn.update(direction: 1, now: 11.5) == nil && turn.update(direction: 1, now: 11.9) == 1,
+                     "kept at the edge, it goes on a page at a time")
+        suite.expect(turn.update(direction: -1, now: 12) == nil && turn.update(direction: -1, now: 12.41) == -1,
+                     "the other edge has a wait of its own")
     }
 }

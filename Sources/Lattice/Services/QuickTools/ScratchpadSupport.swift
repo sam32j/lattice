@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import Foundation
+import UniformTypeIdentifiers
 
 /// How long each scratchpad keeps text that nobody edits. The check runs only
 /// when the panel opens, against the stored edit dates, so the feature needs
@@ -59,14 +60,45 @@ struct ScratchpadPad: Codable, Equatable, Identifiable {
     var name: String
     var text: String
     var modifiedAt: Date?
+    /// Optional, as notes saved before there were pins carry none.
+    var pinned: Bool?
+
+    var isPinned: Bool { pinned == true }
+}
+
+/// A note as the list shows it.
+struct ScratchpadNoteSummary: Equatable, Identifiable {
+    let id: UUID
+    let title: String
+    let preview: String
+    let modifiedAt: Date?
+    let isPinned: Bool
+}
+
+/// What a note can be saved as. The note itself is Markdown, so that and
+/// plain text are the note as written; the others are its formatted reading.
+enum ScratchpadExportFormat: String, CaseIterable {
+    case markdown, plainText, richText, pdf
+
+    var fileExtension: String {
+        switch self {
+        case .markdown: return "md"
+        case .plainText: return "txt"
+        case .richText: return "rtf"
+        case .pdf: return "pdf"
+        }
+    }
+
+    var contentType: UTType { UTType(filenameExtension: fileExtension) ?? .plainText }
 }
 
 /// The whole scratchpad state travels as one small document. Stable ids keep
-/// selection independent from names, while array order is the tab order.
+/// selection independent from names, while array order is the order they were
+/// made in.
 struct ScratchpadDocument: Codable, Equatable {
-    /// Keeps the tab strip and Settings backup deliberately small without
-    /// imposing a limit on the text inside any pad.
-    static let maximumPadCount = 12
+    /// Every edit writes the whole document, so there is an end to it, far
+    /// past what a list of passing notes holds.
+    static let maximumPadCount = 200
     static let maximumNameLength = 40
 
     var pads: [ScratchpadPad]
@@ -105,7 +137,8 @@ struct ScratchpadDocument: Codable, Equatable {
             cleanPads.append(ScratchpadPad(id: pad.id,
                                            name: name.isEmpty ? fallback : name,
                                            text: pad.text,
-                                           modifiedAt: pad.text.isEmpty ? nil : pad.modifiedAt))
+                                           modifiedAt: pad.text.isEmpty ? nil : pad.modifiedAt,
+                                           pinned: pad.pinned))
         }
         guard !cleanPads.isEmpty else { return .initial(defaultName: defaultName) }
         let selection = cleanPads.contains(where: { $0.id == selectedID })
@@ -138,13 +171,23 @@ struct ScratchpadDocument: Codable, Equatable {
         return next
     }
 
-    func removing(_ id: UUID) -> ScratchpadDocument? {
-        guard pads.count > 1, let index = pads.firstIndex(where: { $0.id == id }) else { return nil }
+    /// Without the note. The last one leaves a blank page behind, since there
+    /// is always one to write on.
+    func removing(_ id: UUID, defaultName: String) -> ScratchpadDocument? {
+        guard let index = pads.firstIndex(where: { $0.id == id }) else { return nil }
+        guard pads.count > 1 else { return .initial(defaultName: defaultName) }
         var next = self
         next.pads.remove(at: index)
         if selectedID == id {
             next.selectedID = next.pads[min(index, next.pads.count - 1)].id
         }
+        return next
+    }
+
+    func pinning(_ id: UUID, _ pinned: Bool) -> ScratchpadDocument? {
+        guard let index = pads.firstIndex(where: { $0.id == id }) else { return nil }
+        var next = self
+        next.pads[index].pinned = pinned ? true : nil
         return next
     }
 
@@ -156,7 +199,8 @@ struct ScratchpadDocument: Codable, Equatable {
     }
 
     mutating func applyRetention(_ retention: ScratchpadRetention, now: Date) {
-        for index in pads.indices where ScratchpadSupport.shouldClear(
+        // A pin says to keep a note, however long nobody touches it.
+        for index in pads.indices where !pads[index].isPinned && ScratchpadSupport.shouldClear(
             lastEdited: pads[index].modifiedAt, now: now, retention: retention
         ) {
             pads[index].text = ""
@@ -165,18 +209,20 @@ struct ScratchpadDocument: Codable, Equatable {
     }
 }
 
-/// What the keyboard means while the pad has focus. Tabs mirror the browser:
-/// Command-T opens one and Command-W closes one, or hides the pad when only the
-/// last tab remains. Command-F is the system's own find, which the text view
-/// already knows how to run, and Command-G and Shift-Command-G step through
-/// its matches, since no menu in the app carries them. One table, so both
-/// pads answer the same keys. `commandOnly` is Command without Control or
-/// Option; Shift is its own flag because only G takes it.
+/// What the keyboard means while the pad has focus. Command-N or Command-T
+/// starts a note, and Command-W steps back: from a note to the list, and from
+/// the list out of the pad. Command-F is the system's own find in a note,
+/// which the text view already knows how to run, and the search field in the
+/// list; Command-G and Shift-Command-G step through a note's matches, since
+/// no menu in the app carries them. One table, so both pads answer the same
+/// keys. `commandOnly` is Command without Control or Option; Shift is its own
+/// flag because only G takes it.
 enum ScratchpadFocusedShortcut {
     enum Action: Equatable {
         case createPad
-        case closeSelectedPad
+        case showNotes
         case hidePad
+        case search
         case find
         case findNext
         case findPrevious
@@ -186,19 +232,20 @@ enum ScratchpadFocusedShortcut {
                        commandOnly: Bool,
                        shift: Bool = false,
                        canCreatePad: Bool,
-                       canClosePad: Bool) -> Action? {
+                       showsNotes: Bool) -> Action? {
         guard commandOnly else { return nil }
         switch charactersIgnoringModifiers?.lowercased() {
         case "g":
+            guard !showsNotes else { return nil }
             return shift ? .findPrevious : .findNext
         case _ where shift:
             return nil
-        case "t":
+        case "t", "n":
             return canCreatePad ? .createPad : nil
         case "w":
-            return canClosePad ? .closeSelectedPad : .hidePad
+            return showsNotes ? .hidePad : .showNotes
         case "f":
-            return .find
+            return showsNotes ? .search : .find
         default:
             return nil
         }
@@ -206,10 +253,6 @@ enum ScratchpadFocusedShortcut {
 }
 
 enum ScratchpadSupport {
-    /// The fill sits over the existing material: zero preserves the familiar
-    /// frosted pad, while one fully covers what is behind the window.
-    static let backgroundOpacityRange: ClosedRange<Double> = 0...1
-
     /// The size the whole pad draws at, for anyone who finds the editor's own
     /// 13 small to live in. It is a preference rather than a mark: plain text cannot carry a
     /// point size, so one selection cannot differ from another, and the heading
@@ -222,11 +265,6 @@ enum ScratchpadSupport {
     static func sanitizedTextSize(_ value: Double) -> Double {
         guard value.isFinite else { return defaultTextSize }
         return min(max(value.rounded(), textSizeRange.lowerBound), textSizeRange.upperBound)
-    }
-
-    static func sanitizedBackgroundOpacity(_ value: Double) -> Double {
-        guard value.isFinite else { return backgroundOpacityRange.upperBound }
-        return min(max(value, backgroundOpacityRange.lowerBound), backgroundOpacityRange.upperBound)
     }
 
     static func dismissesOnOutsideClick(isPinned: Bool, exportModalActive: Bool) -> Bool {
@@ -516,8 +554,77 @@ enum ScratchpadSupport {
         return "\(safeBase) \(existingNames.count + 1)"
     }
 
-    static func requiresCloseConfirmation(_ pad: ScratchpadPad) -> Bool {
-        !pad.text.isEmpty
+    /// Every language's name for the scratchpad: the names given to notes
+    /// follow the language of the day they were made in.
+    private static let automaticNames: Set<String> = Set(AppLanguage.allCases.map {
+        sanitizedPadName(FeatureStrings.scratchpad($0).pageTitle)
+    }).union(["Scratchpad"])
+
+    /// Whether a note still goes by the name it was made with, so its first
+    /// line says better what it is.
+    static func hasAutomaticName(_ pad: ScratchpadPad) -> Bool {
+        if automaticNames.contains(pad.name) { return true }
+        guard let space = pad.name.lastIndex(of: " "),
+              Int(pad.name[pad.name.index(after: space)...]) != nil else { return false }
+        return automaticNames.contains(String(pad.name[..<space]))
+    }
+
+    /// A page nobody has written on, named or pinned. The list leaves it out,
+    /// and a new note takes it over instead of adding another.
+    static func isBlank(_ pad: ScratchpadPad) -> Bool {
+        !pad.isPinned && hasAutomaticName(pad)
+            && pad.text.allSatisfy(\.isWhitespace)
+    }
+
+    /// The notes for the list: the pinned ones first, then the latest edited.
+    static func summaries(of pads: [ScratchpadPad], matching query: String = "",
+                          untitled: String) -> [ScratchpadNoteSummary] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return pads.enumerated()
+            .filter { !isBlank($0.element) }
+            .filter { query.isEmpty || $0.element.text.localizedStandardContains(query)
+                || (!hasAutomaticName($0.element) && $0.element.name.localizedStandardContains(query)) }
+            .sorted { a, b in
+                if a.element.isPinned != b.element.isPinned { return a.element.isPinned }
+                let first = a.element.modifiedAt ?? .distantPast, second = b.element.modifiedAt ?? .distantPast
+                return first == second ? a.offset > b.offset : first > second
+            }
+            .map { summary(of: $0.element, untitled: untitled) }
+    }
+
+    /// A note's title is the name it was given or its first line with words
+    /// on it, and its preview the next one.
+    static func summary(of pad: ScratchpadPad, untitled: String) -> ScratchpadNoteSummary {
+        let named = !hasAutomaticName(pad)
+        var lines: [String] = []
+        // A long note is read only as far as the list shows it.
+        pad.text.enumerateLines { line, stop in
+            let words = withoutMarks(line)
+            if !words.isEmpty { lines.append(String(words.prefix(120))) }
+            stop = lines.count == (named ? 1 : 2)
+        }
+        let title = named ? pad.name : lines.first ?? untitled
+        return ScratchpadNoteSummary(id: pad.id, title: title,
+                                     preview: (named ? lines.first : lines.dropFirst().first) ?? "",
+                                     modifiedAt: pad.modifiedAt, isPinned: pad.isPinned)
+    }
+
+    /// A line as it reads, without the Markdown that formats it.
+    static func withoutMarks(_ line: String) -> String {
+        var words = line.trimmingCharacters(in: .whitespaces)
+        for (pattern, template) in linePatterns {
+            words = pattern.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words),
+                                                     withTemplate: template)
+        }
+        return words.trimmingCharacters(in: .whitespaces)
+    }
+
+    private static let linePatterns: [(NSRegularExpression, String)] = [
+        (#"^(?:>[ \t]*)+"#, ""), (#"^#{1,6}[ \t]+"#, ""), (#"^(?:[-*+]|\d+[.)])[ \t]+"#, ""),
+        (#"^\[[ xX]?\](?:[ \t]+|$)"#, ""), (#"^(?:```.*|[-*_]{3,})$"#, ""),
+        (#"!?\[([^\]]*)\]\([^)]*\)"#, "$1"), (#"\*\*|~~|`"#, ""), (#"(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])"#, "")
+    ].compactMap { pattern, template in
+        (try? NSRegularExpression(pattern: pattern)).map { ($0, template) }
     }
 
     /// Whether the saved text expired: it only clears when a retention period
@@ -529,15 +636,38 @@ enum ScratchpadSupport {
         return idle > limit
     }
 
-    /// Suggested name for the exported file, like "Scratchpad 2026-07-17.txt".
-    static func exportFileName(title: String, date: Date) -> String {
+    /// Suggested name for the exported file, like "Scratchpad 2026-07-17.md".
+    static func exportFileName(title: String, date: Date, format: ScratchpadExportFormat = .plainText) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let safeTitle = sanitizedPadName(title)
+        return "\(fileTitle(title)) \(formatter.string(from: date)).\(format.fileExtension)"
+    }
+
+    private static func fileTitle(_ title: String) -> String {
+        let safe = sanitizedPadName(title)
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
-        return "\(safeTitle) \(formatter.string(from: date)).txt"
+        // A leading dot would hide the file.
+        let shown = String(safe.drop { $0 == "." })
+        return shown.isEmpty ? "Scratchpad" : shown
+    }
+
+    /// A file name for each note, none taken twice: the disk may not tell
+    /// "List" from "list".
+    static func exportFileNames(titles: [String], format: ScratchpadExportFormat,
+                                taken: (String) -> Bool = { _ in false }) -> [String] {
+        var used = Set<String>()
+        return titles.map { title in
+            let base = fileTitle(title)
+            var name = "\(base).\(format.fileExtension)", number = 2
+            while used.contains(name.lowercased()) || taken(name) {
+                name = "\(base) \(number).\(format.fileExtension)"
+                number += 1
+            }
+            used.insert(name.lowercased())
+            return name
+        }
     }
 }
 
@@ -545,8 +675,9 @@ enum ScratchpadSupport {
 /// Markdown a user would have typed by hand, so the pad stays plain text and
 /// the preview parser needs nothing new to understand it.
 enum ScratchpadMark: String, CaseIterable {
-    case bold, italic, strikethrough, heading, bullet
-    case numbered, quote, code, link
+    case heading, bold, italic, strikethrough
+    case bullet, numbered, task
+    case quote, code, link
 
     /// Inline marks wrap the selection.
     var wrap: String? {
@@ -555,7 +686,7 @@ enum ScratchpadMark: String, CaseIterable {
         case .italic: return "*"
         case .strikethrough: return "~~"
         case .code: return "`"
-        case .heading, .bullet, .numbered, .quote, .link: return nil
+        case .heading, .bullet, .numbered, .task, .quote, .link: return nil
         }
     }
 
@@ -568,6 +699,7 @@ enum ScratchpadMark: String, CaseIterable {
         case .heading: return ["# ", "## ", "### "]
         case .bullet: return ["- "]
         case .numbered: return ["1. "]
+        case .task: return ["- [ ] "]
         case .quote: return ["> "]
         case .bold, .italic, .strikethrough, .code, .link: return []
         }
@@ -591,6 +723,7 @@ enum ScratchpadMark: String, CaseIterable {
         case .heading: return "textformat.size"
         case .bullet: return "list.bullet"
         case .numbered: return "list.number"
+        case .task: return "checklist"
         case .quote: return "text.quote"
         case .code: return "chevron.left.slash.chevron.right"
         case .link: return "link"
@@ -898,8 +1031,11 @@ extension ScratchpadSupport {
         let step: Int?
         if mark.isNumbered {
             step = !written.isEmpty && written.allSatisfy { numberedPrefix(of: $0) != nil } ? 0 : nil
+        } else if mark == .task {
+            step = !written.isEmpty && written.allSatisfy { taskPrefix(of: $0) != nil } ? 0 : nil
         } else {
-            step = cycle.firstIndex { prefix in
+            // A task opens as a bullet does, but it is not one yet.
+            step = written.contains { taskPrefix(of: $0) != nil } ? nil : cycle.firstIndex { prefix in
                 !written.isEmpty && written.allSatisfy { $0.hasPrefix(prefix) }
             }
         }
@@ -939,6 +1075,9 @@ extension ScratchpadSupport {
         if !hashes.isEmpty, hashes.count <= 6, line.dropFirst(hashes.count).hasPrefix(" ") {
             return String(line.dropFirst(hashes.count + 1))
         }
+        if let task = taskPrefix(of: line) {
+            return String(line.dropFirst(task.count))
+        }
         if let first = line.first, "-*+>".contains(first), line.dropFirst().hasPrefix(" ") {
             return String(line.dropFirst(2))
         }
@@ -946,6 +1085,14 @@ extension ScratchpadSupport {
             return String(line.dropFirst(numbered.count))
         }
         return line
+    }
+
+    /// "- [ ] " and the like, checked or not, as `taskMarker` reads them.
+    private static func taskPrefix(of line: String) -> String? {
+        guard let first = line.first, "-*+".contains(first), line.dropFirst().hasPrefix(" "),
+              let marker = taskMarker(in: String(line.dropFirst(2))) else { return nil }
+        // With the space or the tab after it, unless the line ends there.
+        return String(line.prefix(2 + marker.length + 1))
     }
 
     /// "12. " and the like, however many digits the list has run to.

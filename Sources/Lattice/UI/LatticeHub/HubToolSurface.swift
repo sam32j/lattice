@@ -12,6 +12,7 @@ struct HubToolSurface<Content: View>: View {
     let session: HubDragSession
     let onTap: (LatticeHubItem) -> Void
     let onManage: () -> Void
+    var pages: HubToolPages?
     @ViewBuilder let cellContent: (LatticeHubItem) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchPresentation) private var inNotch
@@ -77,7 +78,7 @@ struct HubToolSurface<Content: View>: View {
         )
         .overlay {
             HubDragView(destination: .tools, session: session, isEnabled: isEditing,
-                        toolItems: items, toolLayout: layout, onToolTap: onTap) { pressedItem, animated in
+                        toolItems: items, toolLayout: layout, toolPages: pages, onToolTap: onTap) { pressedItem, animated in
                 let next: LatticeHubItem?
                 if case .tool(let tool) = pressedItem { next = tool } else { next = nil }
                 guard pressedTool != next else { return }

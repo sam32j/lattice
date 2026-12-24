@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 /// A floating pad for short-lived text: meeting notes, numbers, fragments on
 /// their way somewhere else. Summoned from the panel, the quick panel or a
-/// global shortcut, it saves every edit by itself in a small tabbed document, so
+/// global shortcut, it saves every edit by itself in a small document of notes, so
 /// nothing runs at rest and edits remain available between openings. It steps
 /// aside on a click outside, and an option keeps it floating over other apps
 /// instead.
@@ -16,20 +16,22 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     static let shared = ScratchpadService()
 
     @Published private(set) var shortcutRegistrationFailed = false
-    @Published private(set) var isPinned = false
     @Published private(set) var isPreviewing = false
-    /// Not a preference: the row is a thing you reach for while writing, not a
-    /// choice about the pad, so every opening starts without it and one click
-    /// brings it back. Held here rather than in either view so both pads agree
-    /// while the pad is up.
-    @Published private(set) var marksExpanded = false
+    /// Whether the pad is on its list of notes rather than in one of them. It
+    /// opens where it was left, and at first in the last note, ready to type.
+    @Published private(set) var showsNotes = false
+    /// Whether the list shows its search field.
+    @Published private(set) var searchOpen = false
+    /// Bumped when Command-F asks for the keyboard in that field.
+    @Published private(set) var searchSerial = 0
     @Published private(set) var pads: [ScratchpadPad] = []
     @Published private(set) var selectedPadID: UUID?
+    /// What the list is searched for.
+    @Published var query = ""
+    /// The note whose name is being changed in its row.
+    @Published var renamingID: UUID?
     /// Both pads show this in place until a write succeeds again.
     @Published private(set) var saveFailed = false
-    /// Bumped when Command-W asks the view to close the selected tab
-    /// (so confirmation stays in SwiftUI).
-    @Published private(set) var keyboardCloseSelectedPadSerial = 0
     @Published var text = "" {
         didSet {
             guard hasLoaded, !isReplacingText, var document else { return }
@@ -41,12 +43,17 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     private let hotkey = QuickToolHotkey(id: 18)
+    private let sharePresenter = ShelfSharePresenter()
     private var panel: NSPanel?
     private var keyMonitor: Any?
     private var localClickMonitor: Any?
     private var outsideClickMonitor: Any?
     private weak var textView: NSTextView?
     private var pendingSave: DispatchWorkItem?
+    /// Set while the panel fades out, when it is still on screen but gone for
+    /// everyone who asks, and where it comes back if it is opened again.
+    private var isClosing = false
+    private var restingOrigin: NSPoint?
     private var document: ScratchpadDocument?
     private var store = ScratchpadStore(directoryURL: PrivateFileStore.containerURL,
                                         defaults: .standard)
@@ -68,7 +75,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         shortcutRegistrationFailed = !hotkey.sync(enabled: enabled, shortcut: shortcut,
                                                   storageKey: DefaultsKey.scratchpadShortcut)
         if !available {
-            hide()
+            hide(animated: false)
             // Uninstalled in the hub: nothing stays resident.
             panel = nil
         }
@@ -76,11 +83,11 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     func suspend() {
         hotkey.unregister()
-        hide()
+        hide(animated: false)
     }
 
     var isVisible: Bool {
-        panel?.isVisible == true
+        panel?.isVisible == true && !isClosing
     }
 
     /// The shortcut is a strict toggle only while the pad has the keyboard:
@@ -88,32 +95,33 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// always lands the caret in the text.
     func toggle() {
         guard !modalInteractionActive else { return }
-        if NotchService.shared.showScratchpad(toggle: true) {
-            if isVisible { hide() }
-            return
-        }
         if isVisible, panel?.isKeyWindow == true {
             hide()
-        } else {
-            show()
+            return
         }
+        if IslandPageRouting.scratchpad.opensInIsland(origin: .external),
+           NotchService.shared.showScratchpad(toggle: true) {
+            if isVisible { hide(animated: false) }
+            return
+        }
+        show()
     }
 
-    /// The island's own open action passes false: it moves the document out
-    /// to the floating pad instead of routing it back into the island.
-    func show(allowsIsland: Bool = true) {
+    func show(origin: CapturePresentationRouting.Origin = .external) {
         guard AppFeature.scratchpad.isAvailable, !modalInteractionActive else { return }
-        if allowsIsland, NotchService.shared.showScratchpad() {
-            if isVisible { hide() }
+        if IslandPageRouting.scratchpad.opensInIsland(origin: origin), NotchService.shared.showScratchpad() {
+            if isVisible { hide(animated: false) }
             return
         }
         if isVisible {
             focusText(requiresKeyWindow: false)
             return
         }
+        // The island hands its page over rather than keep a second caret in it.
+        let island = NotchService.shared
+        if island.expanded, island.selected == .scratchpad { island.collapse() }
         isPreviewing = false
-        marksExpanded = false
-        isPinned = !closesOnClickOutside
+        endListEditing()
         guard loadApplyingRetention() else {
             QuickToolHUD.show(
                 icon: "exclamationmark.triangle",
@@ -127,21 +135,31 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
             center(panel)
         }
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        focusText(requiresKeyWindow: false)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.13
-            panel.animator().alphaValue = 1
-        }
+        present(panel)
     }
 
     /// The island edits the same document in place: load it (or the current
     /// copy) without showing the floating pad, and commit when it leaves.
     func loadForEmbedding() -> Bool {
         guard AppFeature.scratchpad.isAvailable else { return false }
-        marksExpanded = false
+        endListEditing()
         return loadApplyingRetention()
+    }
+
+    private func endListEditing() {
+        closeSearch()
+        renamingID = nil
+    }
+
+    /// Esc puts away what is open in the list before it closes the pad.
+    func handleEscape() -> Bool {
+        if renamingID != nil {
+            renamingID = nil
+            return true
+        }
+        guard showsNotes, searchOpen else { return false }
+        closeSearch()
+        return true
     }
 
     /// The inline warning leaves with the pad or the island, so a final
@@ -155,14 +173,60 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
-    func hide() {
-        guard panel != nil else { return }
+    func hide(animated: Bool = true) {
+        guard let panel, !isClosing else { return }
         commitEdits()
         removeMonitors()
-        panel?.orderOut(nil)
-        isPinned = false
-        isPreviewing = false
         modalInteractionActive = false
+        guard animated, panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel.orderOut(nil)
+            isPreviewing = false
+            return
+        }
+        isClosing = true
+        let origin = panel.frame.origin
+        restingOrigin = origin
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.14
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+            panel.animator().setFrame(panel.frame.offsetBy(dx: 0, dy: -Self.travel / 2), display: true)
+        }, completionHandler: { [weak self] in
+            guard let self, self.isClosing else { return }
+            self.isClosing = false
+            self.restingOrigin = nil
+            panel.orderOut(nil)
+            panel.setFrameOrigin(origin)
+            self.isPreviewing = false
+        })
+    }
+
+    /// How far the panel rises as it opens.
+    private static let travel: CGFloat = 10
+
+    /// Rises into place as it fades in. Opened again while it is still on its
+    /// way out, it turns back from where it is.
+    private func present(_ panel: NSPanel) {
+        let origin = restingOrigin ?? panel.frame.origin
+        let turnsBack = isClosing
+        isClosing = false
+        restingOrigin = nil
+        let moves = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if !turnsBack {
+            panel.alphaValue = 0
+            if moves { panel.setFrameOrigin(NSPoint(x: origin.x, y: origin.y - Self.travel)) }
+        }
+        panel.orderFrontRegardless()
+        focusText(requiresKeyWindow: false)
+        // On the list nothing asks for the keyboard yet, so no button of the
+        // header takes it as the first control in the window.
+        if showsNotes { panel.makeFirstResponder(nil) }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = moves ? 0.26 : 0.13
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(NSRect(origin: origin, size: panel.frame.size), display: true)
+        }
     }
 
     // MARK: - Document
@@ -220,33 +284,93 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         if focus { focusText() }
     }
 
-    var canCreatePad: Bool { pads.count < ScratchpadDocument.maximumPadCount }
-    var canClosePad: Bool { pads.count > 1 }
-    var selectedPadName: String {
-        pads.first(where: { $0.id == selectedPadID })?.name
-            ?? FeatureStrings.scratchpad(L10n.shared.language).pageTitle
+    /// A blank page is taken over rather than added to, so there is always
+    /// room while one is left.
+    var canCreatePad: Bool {
+        pads.count < ScratchpadDocument.maximumPadCount || pads.contains(where: ScratchpadSupport.isBlank)
     }
+
+    var selectedPad: ScratchpadPad? { pads.first { $0.id == selectedPadID } }
 
     func createPad(defaultName: String) {
-        guard let document, let next = document.addingPad(defaultName: defaultName), save(next) else { return }
+        settleComposition()
+        guard let document else { return }
+        let blank = document.pads.first(where: ScratchpadSupport.isBlank)
+        guard let next = blank.flatMap({ document.selecting($0.id) }) ?? document.addingPad(defaultName: defaultName),
+              save(next) else { return }
+        showsNotes = false
+        renamingID = nil
+        isPreviewing = false
         apply(next, focus: true)
     }
 
-    func selectPad(_ id: UUID) {
-        guard id != selectedPadID, let document, let next = document.selecting(id), save(next) else { return }
+    func openNote(_ id: UUID) {
+        settleComposition()
+        guard let document, let next = document.selecting(id), next == document || save(next) else { return }
+        showsNotes = false
+        renamingID = nil
+        isPreviewing = false
         apply(next, focus: true)
     }
 
+    func showNotes() {
+        guard !showsNotes else { return }
+        settleComposition()
+        flushSave()
+        endListEditing()
+        if let textView, textView.window === panel {
+            hideFindBar(in: textView)
+            panel?.makeFirstResponder(nil)
+        }
+        showsNotes = true
+    }
+
+    /// Whether there is any note to look through.
+    var hasNotes: Bool { !pads.allSatisfy(ScratchpadSupport.isBlank) }
+
+    func requestSearch() {
+        guard hasNotes else { return }
+        searchOpen = true
+        searchSerial += 1
+    }
+
+    func closeSearch() {
+        query = ""
+        searchOpen = false
+    }
+
+    /// An empty name gives the note back to its first line.
     func renamePad(_ id: UUID, to name: String) {
-        guard let document, let next = document.renaming(id, to: name), save(next) else { return }
-        apply(next, focus: id == selectedPadID)
+        guard let document else { return }
+        let name = ScratchpadSupport.sanitizedPadName(name).isEmpty
+            ? ScratchpadSupport.nextPadName(defaultName: FeatureStrings.scratchpad(L10n.shared.language).pageTitle,
+                                            existingNames: document.pads.map(\.name))
+            : name
+        guard let next = document.renaming(id, to: name), save(next) else { return }
+        apply(next)
     }
 
-    @discardableResult
-    func closePad(_ id: UUID) -> Bool {
-        guard let document, let next = document.removing(id), save(next) else { return false }
-        apply(next, focus: true)
-        return true
+    func setPinned(_ id: UUID, _ pinned: Bool) {
+        guard let document, let next = document.pinning(id, pinned), save(next) else { return }
+        apply(next)
+    }
+
+    /// Deletes for good and lands on the list. Whoever calls has asked first.
+    func deleteNote(_ id: UUID) {
+        settleComposition()
+        let name = FeatureStrings.scratchpad(L10n.shared.language).pageTitle
+        guard let document, let next = document.removing(id, defaultName: name), save(next) else { return }
+        // Before the list, which saves what is in the editor on its way.
+        apply(next)
+        showNotes()
+        if !hasNotes { closeSearch() }
+    }
+
+    /// Text an input method is still composing belongs to the note it was
+    /// typed in, so it is committed before another takes the editor.
+    private func settleComposition() {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.hasMarkedText() else { return }
+        editor.unmarkText()
     }
 
     func setModalInteractionActive(_ active: Bool) {
@@ -272,36 +396,15 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     // MARK: - Actions
 
     func copyAll() {
+        copy(text)
+    }
+
+    func copy(_ text: String) {
         guard !text.isEmpty else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.declareLatticeSource()
         pasteboard.setString(text, forType: .string)
-    }
-
-    /// Clearing goes through the text view when it is up, so one Cmd+Z brings
-    /// everything back while the pad stays open. The island passes its own
-    /// editor for the same undo there.
-    func clear(through editor: NSTextView? = nil) {
-        guard !text.isEmpty else { return }
-        if let textView = editor ?? textView.flatMap({ $0.window === panel ? $0 : nil }) {
-            // A live input-method composition holds a marked range into the
-            // storage; replacing the whole text underneath it leaves that
-            // range pointing at nothing. Commit it first.
-            if textView.hasMarkedText() { textView.unmarkText() }
-            let full = NSRange(location: 0, length: (textView.string as NSString).length)
-            if textView.shouldChangeText(in: full, replacementString: "") {
-                textView.replaceCharacters(in: full, with: "")
-                textView.didChangeText()
-            }
-        } else {
-            text = ""
-        }
-        if isPreviewing {
-            isPreviewing = false
-            focusText()
-        }
-        flushSave()
     }
 
     /// A checkbox clicked in the formatted reading flips its box through the
@@ -350,14 +453,9 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         flushSave()
     }
 
-    func toggleMarks() {
-        marksExpanded.toggle()
-    }
-
     func togglePreview() {
         guard !text.isEmpty else { return }
         isPreviewing.toggle()
-        if isPreviewing { marksExpanded = false }
         if isPreviewing {
             if let textView = textView, textView.window === panel { hideFindBar(in: textView) }
             panel?.makeFirstResponder(nil)
@@ -366,26 +464,18 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
-    func togglePin() {
-        guard isVisible else { return }
-        isPinned.toggle()
-    }
-
-    func outsideClickPreferenceDidChange() {
-        guard isVisible else { return }
-        isPinned = !closesOnClickOutside
-    }
-
     /// Activate for dialog input and return focus to the originating host.
     /// The island's dialog floats just above it: a sheet would move and
     /// reskin the borderless surface.
-    func exportText(suggestedName: String, from window: NSWindow? = nil) {
-        guard !text.isEmpty, !modalInteractionActive, let padID = selectedPadID,
+    func exportText(suggestedName: String, format: ScratchpadExportFormat = .plainText,
+                    padID: UUID? = nil, from window: NSWindow? = nil) {
+        guard !modalInteractionActive, let padID = padID ?? selectedPadID,
+              document?.pads.first(where: { $0.id == padID })?.text.isEmpty == false,
               let sourceWindow = window ?? panel, sourceWindow.isVisible else { return }
         modalInteractionActive = true
         flushSave()
         let savePanel = NSSavePanel()
-        savePanel.allowedContentTypes = [.plainText]
+        savePanel.allowedContentTypes = [format.contentType]
         savePanel.canCreateDirectories = true
         savePanel.isExtensionHidden = false
         savePanel.nameFieldStringValue = suggestedName
@@ -394,12 +484,12 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
             if response == .OK, let url = savePanel.url {
                 do {
                     // The island's dialog leaves the pad editable, so the file
-                    // gets the pad as it is when the save is confirmed. A pad
-                    // closed meanwhile is reported like any failed write.
+                    // gets the note as it is when the save is confirmed. A note
+                    // deleted meanwhile is reported like any failed write.
                     guard let content = self?.document?.pads.first(where: { $0.id == padID })?.text else {
                         throw CocoaError(.fileNoSuchFile)
                     }
-                    try content.write(to: url, atomically: true, encoding: .utf8)
+                    try ScratchpadExport.data(for: content, as: format).write(to: url, options: .atomic)
                 } catch {
                     // A read-only volume or a full disk used to end here in
                     // silence, with the save panel closed and nothing written.
@@ -429,10 +519,94 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    func export(_ pad: ScratchpadPad, as format: ScratchpadExportFormat, from window: NSWindow? = nil) {
+        let title = ScratchpadSupport.summary(
+            of: pad, untitled: FeatureStrings.scratchpad(L10n.shared.language).pageTitle).title
+        exportText(suggestedName: ScratchpadSupport.exportFileName(title: title, date: Date(), format: format),
+                   format: format, padID: pad.id, from: window)
+    }
+
+    /// Every note as its own Markdown file, in a folder the user picks. Files
+    /// already there keep their names and their contents.
+    func exportAll() {
+        guard !modalInteractionActive else { return }
+        let text = FeatureStrings.scratchpad(L10n.shared.language)
+        if hasLoaded { flushSave() }
+        // Asked for in Settings, where no note may have been read yet. Notes
+        // due to be cleared are still there to export: only opening the pad
+        // clears them.
+        guard let source = hasLoaded ? document : try? store.stored(defaultName: text.pageTitle) else {
+            QuickToolHUD.show(icon: "exclamationmark.triangle", message: text.loadFailed)
+            return
+        }
+        let notes = source.pads.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        guard !notes.isEmpty else {
+            QuickToolHUD.show(icon: "note.text", message: text.emptyTitle)
+            return
+        }
+        modalInteractionActive = true
+        let sourceWindow = NSApp.keyWindow
+        let folderPanel = NSOpenPanel()
+        folderPanel.canChooseFiles = false
+        folderPanel.canChooseDirectories = true
+        folderPanel.canCreateDirectories = true
+        folderPanel.prompt = text.export
+        folderPanel.begin { [weak self] response in
+            guard let self else { return }
+            self.modalInteractionActive = false
+            if response == .OK, let folder = folderPanel.url {
+                do {
+                    let files = try Self.write(notes, to: folder)
+                    NSWorkspace.shared.activateFileViewerSelecting(files)
+                    return
+                } catch {
+                    QuickToolHUD.show(icon: "exclamationmark.triangle", message: text.exportFailed)
+                }
+            }
+            DispatchQueue.main.async {
+                if let sourceWindow, sourceWindow.isVisible { sourceWindow.makeKey() }
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        folderPanel.makeKeyAndOrderFront(nil)
+    }
+
+    /// All of them or none: a second try after a failure would otherwise put
+    /// copies next to the files the first one left.
+    private static func write(_ notes: [ScratchpadPad], to folder: URL) throws -> [URL] {
+        let text = FeatureStrings.scratchpad(L10n.shared.language)
+        let names = ScratchpadSupport.exportFileNames(
+            titles: notes.map { ScratchpadSupport.summary(of: $0, untitled: text.pageTitle).title },
+            format: .markdown,
+            taken: { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) })
+        var written: [URL] = []
+        do {
+            for (note, name) in zip(notes, names) {
+                let url = folder.appendingPathComponent(name)
+                try ScratchpadExport.data(for: note.text, as: .markdown).write(to: url, options: .withoutOverwriting)
+                written.append(url)
+            }
+        } catch {
+            written.forEach { try? FileManager.default.removeItem(at: $0) }
+            throw error
+        }
+        return written
+    }
+
+    /// The system's share menu, from the control that asked for it.
+    func share(_ pad: ScratchpadPad, from view: NSView?) {
+        guard let view, !pad.text.isEmpty, !modalInteractionActive else { return }
+        modalInteractionActive = true
+        let shows = sharePresenter.present(for: [pad.text], from: view) { [weak self] _ in
+            self?.modalInteractionActive = false
+        }
+        if !shows { modalInteractionActive = false }
+    }
+
     // MARK: - Focus
 
     /// The editor registers itself while the pad's view is alive; the service
-    /// only ever aims focus and the undoable clear at it.
+    /// only ever aims focus and undoable edits at it.
     func registerTextView(_ view: NSTextView) {
         textView = view
     }
@@ -442,6 +616,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     private func focusText(requiresKeyWindow: Bool = true) {
         guard let panel, panel.isVisible, !requiresKeyWindow || panel.isKeyWindow else { return }
         panel.makeKey()
+        guard !showsNotes else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let panel = self.panel, panel.isVisible, panel.isKeyWindow,
                   let textView = self.textView else { return }
@@ -460,9 +635,11 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         override var canBecomeKey: Bool { true }
     }
 
+    private static let openingSize = NSSize(width: 400, height: 440)
+
     private func ensurePanel() -> NSPanel {
         if let panel { return panel }
-        let panel = KeyableScratchpadPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
+        let panel = KeyableScratchpadPanel(contentRect: NSRect(origin: .zero, size: Self.openingSize),
                                            styleMask: [.borderless, .nonactivatingPanel, .resizable],
                                            backing: .buffered,
                                            defer: false)
@@ -477,8 +654,8 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.hasShadow = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentMinSize = NSSize(width: 280, height: 220)
-        panel.minSize = NSSize(width: 280, height: 220)
+        panel.contentMinSize = ScratchpadView.minimumSize
+        panel.minSize = ScratchpadView.minimumSize
         panel.delegate = self
         let host = NSHostingController(rootView: ScratchpadView())
         // No preferred-size tracking: the pad is user-resizable and the view
@@ -487,14 +664,15 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         panel.contentViewController = host
         // Assigning the content controller shrinks the window to the view's
         // minimum; restore the pad's starting size.
-        panel.setContentSize(NSSize(width: 380, height: 300))
+        panel.setContentSize(Self.openingSize)
         center(panel)
         self.panel = panel
         return panel
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        NSSize(width: max(280, frameSize.width), height: max(220, frameSize.height))
+        NSSize(width: max(ScratchpadView.minimumSize.width, frameSize.width),
+               height: max(ScratchpadView.minimumSize.height, frameSize.height))
     }
 
     private func center(_ panel: NSPanel) {
@@ -523,18 +701,20 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// The export dialog is a click outside the pad by geometry, so saving to
     /// a file must never be what closes it.
     private var dismissesOnOutsideClick: Bool {
-        ScratchpadSupport.dismissesOnOutsideClick(isPinned: isPinned,
+        ScratchpadSupport.dismissesOnOutsideClick(isPinned: !closesOnClickOutside,
                                                   exportModalActive: modalInteractionActive)
     }
 
-    private func performFocusedTabShortcut(_ action: ScratchpadFocusedShortcut.Action) {
+    private func perform(_ action: ScratchpadFocusedShortcut.Action) {
         switch action {
         case .createPad:
             createPad(defaultName: FeatureStrings.scratchpad(L10n.shared.language).pageTitle)
-        case .closeSelectedPad:
-            keyboardCloseSelectedPadSerial += 1
+        case .showNotes:
+            showNotes()
         case .hidePad:
             hide()
+        case .search:
+            requestSearch()
         case .find:
             performFind(.showFindInterface)
         case .findNext:
@@ -587,6 +767,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                 // The find bar puts itself away on Esc and hands the keyboard
                 // back to the text; the pad hides on the next one.
                 if PlainTextEditor.findBarHasKeyboard(in: panel) { return event }
+                if self.handleEscape() { return nil }
                 self.hide()
                 return nil
             }
@@ -599,13 +780,13 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                 commandOnly: commandOnly,
                 shift: shift,
                 canCreatePad: self.canCreatePad,
-                canClosePad: self.canClosePad
+                showsNotes: self.showsNotes
             ) {
-                self.performFocusedTabShortcut(action)
+                self.perform(action)
                 return nil
             }
-            // At the tab limit Command-T still belongs to the pad, not the text.
-            if commandOnly, !shift, event.charactersIgnoringModifiers?.lowercased() == "t" {
+            // With no room left, the keys still belong to the pad, not the text.
+            if commandOnly, !shift, ["t", "n"].contains(event.charactersIgnoringModifiers?.lowercased()) {
                 return nil
             }
             return event

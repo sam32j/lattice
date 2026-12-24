@@ -193,7 +193,7 @@ extension LatticeHubService {
 
     func hide() {
         opensUtilityDirectly = false
-        panelResizer.cancel()
+        panelResizer.land()
         lastDismissedTime = ProcessInfo.processInfo.systemUptime
         resetPanelUninstallerIfActive()
         // Only a Hub still showing a reading can have been closed by that

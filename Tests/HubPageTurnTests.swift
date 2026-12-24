@@ -44,16 +44,31 @@ enum HubPageTurnTests {
         let tools = direct.turned(to: "system", size: small, animated: true, keepsLeaving: false)
         suite.expect(tools.drawn.map(\.page) == ["system"] && tools.isWaiting,
                      "two tools are never mounted together; the next one fades in alone")
+
+        var kept = rest.turned(to: "ai", size: nil, animated: true, keepsLeaving: true, keeping: "root")
+        kept.show(); kept.finish("ai")
+        suite.expect(kept.drawn.map(\.page) == ["root", "ai"] && kept.leaving == nil && kept.shown == "ai",
+                     "All Tools stays laid out behind the page that covers it")
+        kept = kept.turned(to: "system", size: nil, animated: true, keepsLeaving: false, keeping: "root")
+        suite.expect(kept.drawn.map(\.page) == ["root", "system"], "and behind the next tool, with no second tool")
+        kept = kept.turned(to: "root", size: nil, animated: true, keepsLeaving: true, keeping: "root")
+        suite.expect(kept.drawn.map(\.page) == ["system", "root"], "it is drawn once when it returns")
+        let opened = direct.turned(to: "ai", size: tall, animated: true, keepsLeaving: true, keeping: "root")
+        suite.expect(opened.drawn.map(\.page) == ["ai"], "a Hub opened on a tool lays out nothing else")
     }
 
     private static func panel(_ suite: TestSuite) {
-        for (from, to) in [(380.0, 640.0), (640.0, 380.0)] as [(CGFloat, CGFloat)] {
+        for (from, to) in [(380.0, 640.0), (640.0, 380.0), (450.0, 544.0), (210.0, 900.0)] as [(CGFloat, CGFloat)] {
             var spring = HubPanelSpring(from, target: to), heights = [from]
             for _ in 0..<120 where !spring.settled { spring.advance(1.0 / 120); heights.append(spring.value) }
-            let steps = zip(heights, heights.dropFirst()).map { ($1 - $0) * (to > from ? 1 : -1) }
-            suite.expect(spring.settled && spring.value == to && heights.count < 72 && steps.allSatisfy { $0 >= 0 },
-                         "the panel reaches the next page's height in half a second and never swings past it")
-            suite.expect(zip(steps, steps.dropFirst().dropLast()).allSatisfy { abs($1 - $0) < 6 }, "it gathers and loses speed without a jolt")
+            let way: CGFloat = to > from ? 1 : -1, past = heights.map { ($0 - to) * way }.max() ?? 0
+            let steps = zip(heights, heights.dropFirst()).map { ($1 - $0) * way }
+            suite.expect(spring.settled && spring.value == to && heights.count < 80,
+                         "the panel comes to rest at the next page's height within two thirds of a second")
+            suite.expect(past > 1 && past <= HubPanelSpring.give + 0.01,
+                         "its edge gives a little as it arrives, within the page's own margin (\(past))")
+            suite.expect(zip(steps, steps.dropFirst().dropLast()).allSatisfy { abs($1 - $0) < abs(to - from) / 30 },
+                         "it gathers and loses speed without a jolt")
         }
         var coarse = HubPanelSpring(380, target: 640), fine = coarse
         for _ in 0..<6 { coarse.advance(1.0 / 60) }
@@ -61,10 +76,14 @@ enum HubPageTurnTests {
         suite.expect(abs(coarse.value - fine.value) < 0.001, "it moves alike on any display")
         let turned = HubPanelSpring(fine.value, target: 500, velocity: fine.velocity)
         suite.expect(turned.velocity > 0, "sent elsewhere on its way, it keeps its speed")
-        for target in [fine.value + 4, 550, 640, 300] as [CGFloat] {
-            var closer = HubPanelSpring(fine.value, target: target, velocity: fine.velocity)
-            let ahead = target > fine.value, furthest = (0..<240).map { _ in closer.advance(1.0 / 120); return closer.value }
-            suite.expect(closer.settled && (!ahead || furthest.max()! <= target), "a nearer height is not passed at the speed meant for a further one")
+        for target in [fine.value + 0.5, fine.value + 4, 550, 640, 900, 300, fine.value - 4] as [CGFloat] {
+            for speed in [fine.velocity, -fine.velocity, 6000] {
+                var next = HubPanelSpring(fine.value, target: target, velocity: speed)
+                let way: CGFloat = target > fine.value ? 1 : -1
+                let past = (0..<240).map { _ in next.advance(1.0 / 120); return (next.value - target) * way }
+                suite.expect(next.settled && past.max()! <= HubPanelSpring.give + 0.01,
+                             "whatever speed it arrives with, it gives no more than the page's margin (\(past.max()!))")
+            }
         }
         fine.advance(.nan)
         suite.expect(fine.value.isFinite, "a broken clock moves nothing")

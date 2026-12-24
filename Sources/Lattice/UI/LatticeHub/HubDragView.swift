@@ -4,6 +4,13 @@
 import AppKit
 import SwiftUI
 
+/// The island's pages of tools, for a drag to turn.
+struct HubToolPages {
+    let viewportWidth: CGFloat
+    let current: () -> Int
+    let show: (Int) -> Void
+}
+
 struct HubDragView: NSViewRepresentable {
     enum Destination: Equatable {
         case item(HubDragItem)
@@ -16,6 +23,7 @@ struct HubDragView: NSViewRepresentable {
     let isEnabled: Bool
     var toolItems: [LatticeHubItem] = []
     var toolLayout: HubToolLayout?
+    var toolPages: HubToolPages?
     var onClick: () -> Void = {}
     var onToolTap: (LatticeHubItem) -> Void = { _ in }
     var onPressChange: (HubDragItem?, Bool) -> Void = { _, _ in }

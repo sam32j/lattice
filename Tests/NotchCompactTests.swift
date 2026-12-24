@@ -32,7 +32,6 @@ enum NotchCompactTests {
     }
     final class NotchService: ObservableObject {
         var presentationWindow: NSWindow?
-        @Published var scratchpadCloseSerial = 0
         @Published var scratchpadFindSerial = 0
         var scratchpadFindAction = NSTextFinder.Action.showFindInterface
         var contentSize = CGSize(width: 304, height: 122)
@@ -49,6 +48,7 @@ enum NotchCompactTests {
             return result
         }
         func perform(_ action: () -> Void) { action() }
+        func setPageLayer(_ module: NotchModule, close: (() -> Void)?) {}
     }
     final class NotchTimerService {
         static let shared = NotchTimerService()
@@ -62,27 +62,22 @@ enum NotchCompactTests {
         @Published var selectedPadID: UUID?
         @Published var saveFailed = false
         var canCreatePad: Bool { true }
-        var canClosePad: Bool { false }
-        var selectedPadName: String { "pad" }
+        @Published var showsNotes = false
+        @Published var renamingID: UUID?
+        @Published var query = ""
+        @Published var searchOpen = false
         var panel: NSPanel?
         weak var textView: NSTextView?
         func flushSave() {}
         func focusText() {}
         func loadForEmbedding() -> Bool { true }
         func commitEdits() {}
-        func createPad(defaultName: String) {}
-        func closePad(_ id: UUID) -> Bool { true }
-        func renamePad(_ id: UUID, to name: String) {}
-        func selectPad(_ id: UUID) {}
-        func copyAll() {}
-        func apply(_ mark: ScratchpadMark, through editor: NSTextView? = nil) {}
-        @Published var marksExpanded = false
-        func toggleMarks() { marksExpanded.toggle() }
         func performFind(_ action: NSTextFinder.Action, in editor: NSTextView? = nil) {}
         func hideFindBar(in editor: NSTextView) {}
         func togglePreview() { isPreviewing.toggle() }
-        func show(allowsIsland: Bool = true) {}
-        func exportText(suggestedName: String, from window: NSWindow? = nil) {}
+        func show() {}
+        func showNotes() { showsNotes = true }
+        func handleEscape() -> Bool { false }
     }
     struct NotchEmptyView: View {
         let symbol: String
@@ -136,10 +131,25 @@ enum NotchCompactTests {
         @ViewBuilder let label: () -> Label
         var body: some View { label() }
     }
-    struct ScratchpadFormatBar: View {
-        enum Style { case pad, island }
-        let style: Style
-        var editor: NSTextView?
+    enum ScratchpadToolbar { static func room(_ host: ScratchpadHost) -> CGFloat { 50 } }
+    struct ScratchpadToolbarOverlay: ViewModifier {
+        let host: ScratchpadHost
+        var topFade: CGFloat = 0
+        var editor: () -> NSTextView? = { nil }
+        func body(content: Content) -> some View { content }
+    }
+    struct ScratchpadNotesList: View {
+        let host: ScratchpadHost
+        var window: () -> NSWindow? = { nil }
+        var body: some View { Text("list") }
+    }
+    struct ScratchpadNoteActions: View {
+        let host: ScratchpadHost
+        var window: () -> NSWindow? = { nil }
+        var body: some View { Color.clear }
+    }
+    struct ScratchpadListActions: View {
+        let host: ScratchpadHost
         var body: some View { Color.clear }
     }
     struct Music { var playback: Bool? = true }
@@ -174,6 +184,7 @@ enum NotchCompactTests {
     final class Floating {
         var panel: Window? = Window()
         var textView: TextView? = TextView()
+        var showsNotes = false
     }
     final class Embedded {
         class Handle { var view: TextView? = TextView() }
@@ -286,10 +297,14 @@ enum NotchCompactTests {
             settle(host)
             suite.expect(descendants(host).contains { $0 === editor },
                          "preview preserves the same editor and undo history")
-            pad.clear(through: editor)
+            let full = NSRange(location: 0, length: (editor.string as NSString).length)
+            if editor.shouldChangeText(in: full, replacementString: "") {
+                editor.replaceCharacters(in: full, with: "")
+                editor.didChangeText()
+            }
             settle(host)
             suite.expect(pad.text.isEmpty && editor.undoManager?.canUndo == true,
-                         "clearing from preview or editing records an undoable text edit")
+                         "an edit from preview or editing records an undoable step")
             window.makeFirstResponder(editor)
             editor.undoManager?.undo()
             suite.expect(editor.string == "original note", "one native undo restores the complete note")
@@ -299,6 +314,20 @@ enum NotchCompactTests {
             settle(host)
             suite.expect(pad.text == "original note", "committing the restored text updates the shared document")
         }
+        // The list takes the note's place and gives it back: same editor, same
+        // undo, hidden only while the list is over it.
+        pad.showsNotes = true
+        for _ in 0..<3 { settle(host) }
+        suite.expect(descendants(host).contains { $0 === editor } && editor.enclosingScrollView?.isHidden == true,
+                     "the list keeps the note's editor behind it, hidden")
+        pad.showsNotes = false
+        settle(host)
+        suite.expect(descendants(host).contains { $0 === editor } && editor.enclosingScrollView?.isHidden == false
+                     && editor.undoManager?.canRedo == true,
+                     "coming back from the list shows the same editor with its undo history")
+        styling(suite, pad: pad, host: host, editor: editor)
+        roomUnderText(suite, pad: pad, host: host, editor: editor, window: window)
+        exports(suite)
         pad.isPreviewing = true
         settle(host)
         pad.text = "another pad"
@@ -345,6 +374,135 @@ enum NotchCompactTests {
         settle(host)
         window.contentView = nil
     }
+    /// The tools float over the note's last lines: whatever line is written
+    /// stands above them, in the text and in its formatted reading.
+    private static func roomUnderText(_ suite: TestSuite, pad: ScratchpadService, host: NSView,
+                                      editor: NSTextView, window: NSWindow) {
+        func gap(_ view: NSTextView, at location: Int) -> CGFloat {
+            let line = view.convert(window.convertFromScreen(
+                view.firstRect(forCharacterRange: NSRange(location: location, length: 0), actualRange: nil)), from: nil)
+            return view.visibleRect.maxY - line.maxY
+        }
+        let original = pad.text
+        pad.text = (1...30).map { "line \($0)" }.joined(separator: "\n")
+        settle(host)
+        let first = editor.convert(window.convertFromScreen(
+            editor.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)), from: nil)
+        suite.expect(abs(first.minY - 8) < 1, "room kept under the text leaves its first line where it was")
+        let end = NSRange(location: (editor.string as NSString).length, length: 0)
+        editor.setSelectedRange(end)
+        editor.scrollRangeToVisible(end)
+        settle(host)
+        suite.expect(gap(editor, at: end.location) >= 49, "the last line scrolls clear of the tools")
+        // Lines typed inside the covered part, where AppKit sees them already.
+        editor.enclosingScrollView?.contentView.scroll(to: .zero)
+        let covered = (1...30).lazy.map { ("line 1\n" as NSString).length * $0 }.first {
+            let left = gap(editor, at: $0); return left > 0 && left < 30
+        }
+        suite.expect(covered != nil, "a line can stand under the tools")
+        if let covered {
+            editor.setSelectedRange(NSRange(location: covered, length: 0))
+            editor.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            suite.expect(gap(editor, at: covered) >= 49, "a line typed under the tools moves out from under them")
+        }
+        // Preview takes a text that still holds the keyboard.
+        window.makeFirstResponder(editor)
+        pad.isPreviewing = true
+        settle(host)
+        suite.expect(editor.enclosingScrollView?.isHidden == true && window.firstResponder !== editor,
+                     "the reading covers the text only once the text let go of the keyboard")
+        if let reading = descendants(host).compactMap({ $0 as? TaskPreviewTextView }).first {
+            let last = NSRange(location: (reading.string as NSString).length, length: 0)
+            reading.scrollRangeToVisible(last)
+            suite.expect(gap(reading, at: last.location) >= 49, "the reading's last line scrolls clear of the tools too")
+        } else {
+            suite.expect(false, "the reading shows its text view")
+        }
+        pad.isPreviewing = false
+        pad.text = original
+        settle(host)
+    }
+    /// Markdown is drawn as it is typed. Only its look changes: the text, the
+    /// selection and what undo takes back stay the typist's own.
+    private static func styling(_ suite: TestSuite, pad: ScratchpadService, host: NSView, editor: NSTextView) {
+        func font(_ words: String) -> NSFont? {
+            let at = (editor.string as NSString).range(of: words).location
+            return at == NSNotFound ? nil : editor.textStorage?.attribute(.font, at: at, effectiveRange: nil) as? NSFont
+        }
+        func attribute(_ key: NSAttributedString.Key, _ words: String) -> Any? {
+            let at = (editor.string as NSString).range(of: words).location
+            return at == NSNotFound ? nil : editor.textStorage?.attribute(key, at: at, effectiveRange: nil)
+        }
+        func bold(_ words: String) -> Bool { font(words)?.fontDescriptor.symbolicTraits.contains(.bold) == true }
+        func italic(_ words: String) -> Bool { font(words)?.fontDescriptor.symbolicTraits.contains(.italic) == true }
+        func type(_ text: String, at location: Int) {
+            editor.setSelectedRange(NSRange(location: location, length: 0))
+            editor.insertText(text, replacementRange: NSRange(location: location, length: 0))
+        }
+        let note = "# Title\nplain **bold** and *slanted* and ***both***\n- [x] finished\n- [ ] waiting\n2 * 3 * 4 `**code**`"
+        pad.text = note
+        settle(host)
+        let body = font("plain")?.pointSize ?? 0
+        suite.expect(editor.string == note && (font("Title")?.pointSize ?? 0) > body && bold("bold") && italic("slanted")
+                     && bold("both") && italic("both") && !bold("plain") && !italic("3 *"),
+                     "headings, bold and italic look it, and a product stays a product")
+        suite.expect(attribute(.strikethroughStyle, "finished") != nil && attribute(.strikethroughStyle, "waiting") == nil
+                     && !bold("code") && font("code")?.isFixedPitch == true,
+                     "a done task is struck through and code is only code")
+        editor.undoManager?.removeAllActions()
+        type("# ", at: (editor.string as NSString).range(of: "plain").location)
+        suite.expect((font("plain")?.pointSize ?? 0) > body && editor.selectedRange().location == 10,
+                     "a mark takes effect as it is typed and the caret stays after it")
+        editor.undoManager?.undo()
+        suite.expect(editor.string == note && editor.undoManager?.canUndo == false,
+                     "one undo takes the mark back, with no step of the styling's own")
+        editor.didChangeText()
+        suite.expect(font("plain")?.pointSize == body, "and the line is plain again")
+        type("```\n", at: 8)
+        suite.expect(font("finished")?.isFixedPitch == true && !bold("bold"), "a fence turns what follows it to code")
+        editor.insertText("", replacementRange: NSRange(location: 8, length: 4))
+        suite.expect(font("finished")?.isFixedPitch == false && bold("bold"), "and removing it turns all of it back")
+        editor.string = "# Title\n"
+        editor.setSelectedRange(NSRange(location: 8, length: 0))
+        editor.didChangeText()
+        suite.expect((editor.typingAttributes[.font] as? NSFont)?.pointSize == body, "the line after a heading starts plain")
+        pad.text = "original note"
+        settle(host)
+        editor.undoManager?.removeAllActions()
+    }
+
+    private static func exports(_ suite: TestSuite) {
+        let note = "# Trip\nfirst line\nsecond line\n\n- [x] packed\n- [ ] **tickets**"
+        func written(_ format: ScratchpadExportFormat, _ text: String = note) -> Data {
+            (try? ScratchpadExport.data(for: text, as: format)) ?? Data()
+        }
+        suite.expect(written(.markdown) == Data(note.utf8) && written(.plainText) == Data(note.utf8),
+                     "Markdown and plain text are the note as it was written")
+        let rich = NSAttributedString(rtf: written(.richText), documentAttributes: nil)
+        let words = rich?.string ?? ""
+        let tickets = (words as NSString).range(of: "tickets")
+        let font = tickets.location == NSNotFound ? nil
+            : rich?.attribute(.font, at: tickets.location, effectiveRange: nil) as? NSFont
+        suite.expect(words.contains("☑ packed") && words.contains("☐ tickets") && !words.contains("#") && !words.contains("*")
+                     && font?.fontDescriptor.symbolicTraits.contains(.bold) == true,
+                     "rich text is the formatted note with its boxes as characters")
+        suite.expect(!words.contains("first line second line"), "lines that end in the note end in its reading")
+        var dark = false
+        NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance {
+            let content = ScratchpadExport.formatted("word")
+            let color = content.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+            dark = (color?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.5
+        }
+        suite.expect(dark, "exported text is dark on paper even while the Mac is dark")
+        func pages(_ text: String) -> CGPDFDocument? {
+            CGDataProvider(data: written(.pdf, text) as CFData).flatMap(CGPDFDocument.init)
+        }
+        suite.expect(pages(note)?.numberOfPages == 1, "a short note is one page")
+        let long = (1...200).map { "Line \($0)" }.joined(separator: "\n")
+        let count = pages(long)?.numberOfPages ?? 0
+        suite.expect(count > 1 && count < 12, "a long note runs over pages, got \(count)")
+    }
+
     /// The formatted reading draws each task with the system checklist
     /// circle, which VoiceOver meets as a checkbox, and keeps done tasks
     /// where they are. A click on a box is one edit of the editor's own: one
@@ -728,6 +886,10 @@ extension EnvironmentValues {
 }
 
 extension View {
+    func notchBand<Trailing: View>(@ViewBuilder trailing: () -> Trailing) -> some View {
+        notchBand(leading: { EmptyView() }, trailing: trailing)
+    }
+
     func notchBand<Leading: View, Trailing: View>(@ViewBuilder leading: () -> Leading,
                                                   @ViewBuilder trailing: () -> Trailing) -> some View {
         VStack(spacing: 0) {

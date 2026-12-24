@@ -492,9 +492,10 @@ enum DefaultsKey {
     static let commandBarFileIgnores = "commandBarFileIgnores" // names a file search never shows
     static let scratchpadRetention = "scratchpadRetention"   // never | day | week | month
     static let scratchpadCloseOnClickOutside = "scratchpadCloseOnClickOutside"
-    static let scratchpadBackgroundOpacity = "scratchpadBackgroundOpacity" // opaque fill over the pad material (ScratchpadSupport.backgroundOpacityRange)
-    static let scratchpadDocument = "scratchpadDocument"     // Data: ScratchpadDocument JSON, including named tabs
+    static let scratchpadPresentationDestination = "scratchpadPresentationDestination" // automatic | dynamicIsland | floatingWindow
+    static let scratchpadDocument = "scratchpadDocument"     // Data: ScratchpadDocument JSON, one entry per note
     static let scratchpadTextSize = "scratchpadTextSize"     // pad-wide point size (ScratchpadSupport.textSizeRange)
+    static let scratchpadShowsFormatting = "scratchpadShowsFormatting" // the formatting tools under a note
     static let micMuteActive = "micMuteActive"               // mic muted by the app (survives relaunch)
     static let micMuteSavedVolumes = "micMuteSavedVolumes"   // [device uid: input volume] to restore on unmute
     static let micMuteMenuBarIndicator = "micMuteMenuBarIndicator" // badge the status icon while muted
@@ -1466,8 +1467,9 @@ enum Defaults {
         DefaultsKey.commandBarEmojiSkinTone: "",
         DefaultsKey.scratchpadRetention: ScratchpadRetention.never.rawValue,
         DefaultsKey.scratchpadCloseOnClickOutside: true,
-        DefaultsKey.scratchpadBackgroundOpacity: 0.0,
+        DefaultsKey.scratchpadPresentationDestination: CapturePresentationRouting.Preference.automatic.rawValue,
         DefaultsKey.scratchpadTextSize: ScratchpadSupport.defaultTextSize,
+        DefaultsKey.scratchpadShowsFormatting: true,
         DefaultsKey.micMuteActive: false,
         DefaultsKey.micMuteMenuBarIndicator: true,  // owner's call: on by default in 3.1.8 (badge only shows while muted)
         DefaultsKey.quickLauncherShortcutEnabled: true,

@@ -678,10 +678,14 @@ private struct RecentCapturePreviewThumbnail: View {
 
 /// Shared two-click deletion with a three-second minimum armed state.
 struct CaptureDeleteConfirmationButton: View {
-    enum Presentation { case floating, island, history }
+    /// `control` stands among `NotchIconButton`s and looks like one of them
+    /// until it asks.
+    enum Presentation { case floating, island, history, control }
     let presentation: Presentation
     let title: String
     let action: () -> Void
+    @Environment(\.notchRoundControls) private var roundControls
+    @Environment(\.notchForeground) private var foreground
     @State private var armed = false
     @State private var hovered = false
     @State private var armedAt: Date?
@@ -690,9 +694,21 @@ struct CaptureDeleteConfirmationButton: View {
     private let confirmAnimation = Animation.easeInOut(duration: 0.08)
     private let minimumArmedDuration: TimeInterval = 3
 
-    private var width: CGFloat { presentation == .island ? 28 : 24 }
+    private var width: CGFloat { presentation == .island || presentation == .control ? 28 : 24 }
     private var height: CGFloat { presentation == .history ? 22 : width }
-    private var radius: CGFloat { presentation == .island ? 8 : 5 }
+    private var radius: CGFloat { presentation == .control ? 9 : presentation == .island ? 8 : 5 }
+    private var font: Font {
+        switch presentation {
+        case .control: return .system(size: 12, weight: .medium)
+        case .island: return .system(size: 14, weight: .semibold)
+        case .floating, .history: return .system(size: 11, weight: .semibold)
+        }
+    }
+    private var shape: AnyShape {
+        presentation == .floating || (presentation == .control && roundControls)
+            ? AnyShape(Circle())
+            : AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
 
     private var backdrop: Color {
         if armed { return .red }
@@ -700,6 +716,7 @@ struct CaptureDeleteConfirmationButton: View {
         case .floating: return Color.black.opacity(0.65)
         case .island: return Color.white.opacity(0.07)
         case .history: return hovered ? Color.primary.opacity(0.10) : Color.primary.opacity(0.06)
+        case .control: return .clear
         }
     }
     private var stroke: Color {
@@ -707,7 +724,7 @@ struct CaptureDeleteConfirmationButton: View {
         switch presentation {
         case .floating: return Color.red.opacity(0.42)
         case .island: return Color.white.opacity(0.12)
-        case .history: return Color.clear
+        case .history, .control: return Color.clear
         }
     }
 
@@ -717,6 +734,7 @@ struct CaptureDeleteConfirmationButton: View {
         case .floating: return .red
         case .island: return .primary
         case .history: return hovered ? .primary : .secondary
+        case .control: return foreground.opacity(0.55)
         }
     }
 
@@ -746,6 +764,26 @@ struct CaptureDeleteConfirmationButton: View {
     }
 
     var body: some View {
+        Group {
+            if presentation == .control {
+                button.buttonStyle(NotchButtonStyle(cornerRadius: radius))
+            } else {
+                button.buttonStyle(.plain)
+            }
+        }
+        .focusable(false)
+        .onHover(perform: hoverChanged)
+        .onDisappear {
+            disarmWork?.cancel()
+            disarmWork = nil
+            armed = false
+            armedAt = nil
+        }
+        .help(armed ? CaptureInterfaceStrings.localized(L10n.shared.language).clickAgain : title)
+        .accessibilityLabel(armed ? CaptureInterfaceStrings.localized(L10n.shared.language).confirmDelete : title)
+    }
+
+    private var button: some View {
         Button {
             guard armed else {
                 disarmWork?.cancel()
@@ -758,37 +796,20 @@ struct CaptureDeleteConfirmationButton: View {
             action()
         } label: {
             Image(systemName: armed ? "checkmark" : "trash")
-                .font(.system(size: presentation == .island ? 14 : 11, weight: .semibold))
+                .font(font)
                 .foregroundStyle(iconColor)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: width, height: height)
-                .background {
-                    if presentation == .floating {
-                        Circle().fill(backdrop)
-                    } else {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(backdrop)
-                    }
-                }
+                .background(backdrop, in: shape)
                 .overlay {
                     if presentation == .floating {
                         Circle().strokeBorder(stroke, lineWidth: 0.8)
-                    } else {
+                    } else if presentation != .control {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
                             .strokeBorder(stroke, lineWidth: 0.8)
                     }
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .onHover(perform: hoverChanged)
-        .onDisappear {
-            disarmWork?.cancel()
-            disarmWork = nil
-            armed = false
-            armedAt = nil
-        }
-        .help(armed ? CaptureInterfaceStrings.localized(L10n.shared.language).clickAgain : title)
-        .accessibilityLabel(armed ? CaptureInterfaceStrings.localized(L10n.shared.language).confirmDelete : title)
     }
 }

@@ -582,6 +582,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/RadialMenu/RadialMenuTriggerMigration.swift
         Sources/Lattice/Services/QuickTools/ScratchpadSupport.swift
         Sources/Lattice/Services/QuickTools/ScratchpadStore.swift
+        Sources/Lattice/UI/Scratchpad/ScratchpadTextStyler.swift
         Sources/Lattice/Services/KillProcess/KillProcessSupport.swift
         Sources/Lattice/Services/KillProcess/KillProcessCatalog.swift
         Sources/Lattice/UI/LatticeSymbol.swift

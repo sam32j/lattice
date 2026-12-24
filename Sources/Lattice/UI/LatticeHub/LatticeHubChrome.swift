@@ -552,7 +552,7 @@ extension LatticeHubView {
 /// view its mouse-down, so the window could not be dragged at all. The
 /// header's buttons sit above this layer and keep their clicks.
 private struct HubDragArea: View {
-    @State private var start: (mouse: NSPoint, origin: NSPoint)?
+    @State private var start: (mouse: NSPoint, corner: NSPoint)?
 
     var body: some View {
         Color.clear
@@ -566,12 +566,14 @@ private struct HubDragArea: View {
                         // the window moves under the gesture's own frame.
                         let mouse = NSEvent.mouseLocation
                         if start == nil {
-                            launcher.panelResizer.cancel()
-                            start = (mouse, panel.frame.origin)
+                            launcher.panelResizer.releaseTop()
+                            start = (mouse, NSPoint(x: panel.frame.minX, y: panel.frame.maxY))
                         }
                         guard let start else { return }
-                        panel.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x,
-                                                     y: start.origin.y + mouse.y - start.mouse.y))
+                        // By its top corner: a page may still be changing the
+                        // panel's height underneath.
+                        panel.setFrameTopLeftPoint(NSPoint(x: start.corner.x + mouse.x - start.mouse.x,
+                                                           y: start.corner.y + mouse.y - start.mouse.y))
                     }
                     .onEnded { _ in start = nil }
             )

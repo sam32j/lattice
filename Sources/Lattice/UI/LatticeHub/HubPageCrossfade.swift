@@ -19,15 +19,18 @@ struct HubPageCrossfade<Content: View>: View {
     let animated: Bool
     /// Each presentation starts on its page, with nothing left to fade.
     let presentation: UUID
+    /// Whether All Tools stays laid out behind a tool's page.
+    let keepsRoot: Bool
     @ViewBuilder let content: (HubPage, CGSize?) -> Content
     @State private var turn: HubPageTurn<HubPage>
 
-    init(page: HubPage, size: CGSize?, animated: Bool, presentation: UUID,
+    init(page: HubPage, size: CGSize?, animated: Bool, presentation: UUID, keepsRoot: Bool = false,
          @ViewBuilder content: @escaping (HubPage, CGSize?) -> Content) {
         self.page = page
         self.size = size
         self.animated = animated
         self.presentation = presentation
+        self.keepsRoot = keepsRoot
         self.content = content
         _turn = State(initialValue: HubPageTurn(page: page, size: size))
     }
@@ -38,13 +41,17 @@ struct HubPageCrossfade<Content: View>: View {
         // are never mounted together: each claims the panel as it appears and
         // releases it as it goes, and the one leaving would go last.
         let turn = turn.turned(to: page, size: size, animated: animated,
-                               keepsLeaving: page == .root || self.turn.current.page == .root)
+                               keepsLeaving: page == .root || self.turn.current.page == .root,
+                               keeping: keepsRoot ? .root : nil)
         HubPageLayout {
             ForEach(turn.drawn, id: \.page) { drawn in
                 let isCurrent = drawn.page == page
                 content(drawn.page, drawn.size)
                     .opacity(drawn.page == turn.shown ? 1 : 0)
                     .allowsHitTesting(isCurrent)
+                    // Out of sight, its controls are out of Tab's reach too.
+                    // Not before: they would dim while it fades.
+                    .disabled(!isCurrent && drawn != turn.leaving)
                     .accessibilityHidden(!isCurrent)
                     .layoutValue(key: HubPageIsCurrent.self, value: isCurrent)
             }
@@ -66,7 +73,11 @@ struct HubPageCrossfade<Content: View>: View {
             withAnimation(.easeInOut(duration: 0.18)) {
                 turn.show()
             } completion: {
-                withoutAnimation { turn.finish(page) }
+                // Taking a page down costs a frame or two, which would show
+                // while the panel or the island is still coming to rest.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    withoutAnimation { turn.finish(page) }
+                }
             }
         }
     }
