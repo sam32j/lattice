@@ -18,7 +18,9 @@ struct HubPanelSpring: Equatable {
     init(_ value: CGFloat, target: CGFloat? = nil, velocity: CGFloat = 0) {
         self.value = value
         self.target = target ?? value
-        self.velocity = velocity
+        // Faster than this it would pass a target nearer than the last one.
+        let most = CGFloat(Self.rate) * abs(self.target - value)
+        self.velocity = self.target >= value ? min(velocity, most) : max(velocity, -most)
     }
 
     var settled: Bool { value == target }

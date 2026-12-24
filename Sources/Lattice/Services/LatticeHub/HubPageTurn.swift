@@ -38,7 +38,8 @@ struct HubPageTurn<Page: Hashable>: Equatable {
         var next = self
         next.current = Drawn(page: page, size: size)
         if page != current.page {
-            next.leaving = keepsLeaving ? current : nil
+            // Back to the page still on screen, there is nothing to trade.
+            next.leaving = keepsLeaving && page != shown ? current : nil
         }
         if !animated {
             next.leaving = nil

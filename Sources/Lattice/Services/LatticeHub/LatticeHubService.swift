@@ -55,7 +55,9 @@ final class LatticeHubService: ObservableObject {
             // Leaving Device Controls from App Volumes, straight to All Tools
             // or by closing, lands back on its own page next time.
             if oldValue == .deviceControls {
-                DeviceControlsNavigationState.shared.resetSubpage()
+                DeviceControlsNavigationState.shared.leavePage()
+            } else if activeUtility == .deviceControls {
+                DeviceControlsNavigationState.shared.enterPage()
             }
             let island = NotchService.shared
             if island.expanded, !island.showingSections,

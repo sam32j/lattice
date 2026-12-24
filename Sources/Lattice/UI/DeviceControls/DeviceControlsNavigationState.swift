@@ -104,7 +104,30 @@ final class DeviceControlsNavigationState: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// How many panels have the page mounted: the island, the floating Hub.
+    private var mounted = 0
+    private var resetsOnceGone = false
+
+    func pageAppeared() { mounted += 1 }
+
+    func pageDisappeared() {
+        mounted = max(0, mounted - 1)
+        if mounted == 0, resetsOnceGone { resetSubpage() }
+    }
+
+    /// The next visit starts on the main page. The one being left keeps what
+    /// it shows until it has faded away.
+    func leavePage() {
+        if mounted > 0 { resetsOnceGone = true } else { resetSubpage() }
+    }
+
+    /// Back before the last visit had faded away.
+    func enterPage() {
+        if resetsOnceGone { resetSubpage() }
+    }
+
     func resetSubpage() {
+        resetsOnceGone = false
         currentSubpage = .main
     }
 
