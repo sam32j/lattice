@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Medya tuşları",
         musicBlockCaption: "Oynat tuşu Müzik uygulamasını açmaz. Çalanı denetlemeye devam eder.",
         musicBlockUnavailable: "Bu koruma şu anda kullanılamıyor. Yeniden denemek için kapatıp açın.",
-        musicBlockPlayReplacement: "Yerine açılan uygulama açıldığında çal",
         cleanerName: "Temizlik",
         cleanerIntroTitle: "Mac içindeki gereksizleri temizle",
         cleanerIntroCaption: "Kaldırılmış uygulama kalıntılarını, önbellekleri, günlükleri ve Çöp Sepetini arar. Önce her şeyi gözden geçirirsin ve kaldırılanlar Çöp Sepetine gider.",

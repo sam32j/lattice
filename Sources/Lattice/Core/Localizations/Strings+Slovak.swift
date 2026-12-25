@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Multimediálne klávesy",
         musicBlockCaption: "Kláves Prehrať neotvorí aplikáciu Hudba. Naďalej ovláda to, čo hrá.",
         musicBlockUnavailable: "Táto ochrana je teraz nedostupná. Vypnite ju a znova zapnite, aby ste to skúsili ešte raz.",
-        musicBlockPlayReplacement: "Prehrať po otvorení náhradnej aplikácie",
         cleanerName: "Čistenie",
         cleanerIntroTitle: "Vyčistite si Mac",
         cleanerIntroCaption: "Vyhľadá zvyšky po odinštalovaných aplikáciách, cache, protokoly a Kôš. Najprv si všetko prezriete a odstránené položky idú do Koša.",

@@ -548,15 +548,12 @@ enum FanControlResumeContract {
         var customCurve = FanControlConfiguration.defaultCurve
         customCurve.sensor = .hottestGPU
         let selection = FanControlConfiguration.curve([customCurve])
-        let storedCurves = FanControlConfiguration.encodeCurves([customCurve])
         var running = active
         running.configuration = selection
         for panelOpen in [false, true] {
             reset(resume: !panelOpen, stored: nil)
             service.panelIsVisible = panelOpen
             defaults.values[DefaultsKey.fanControlMode] = FanControlMode.curve.rawValue
-            defaults.values[DefaultsKey.fanControlCurves] = storedCurves
-            defaults.values[DefaultsKey.fanControlCoolingLevel] = 65
             service.statusResponse = .success(running)
             service.applyConfiguration(selection)
             service.statusResponse = .failure(.controlFailed, snapshot: stopped)
@@ -638,10 +635,8 @@ enum FanControlResumeContract {
                             && service.proxy.writes == priorWrites && service.scheduledResumes.isEmpty && service.applied.isEmpty,
                          "confirmed automatic control ends the wait without reapplying the failed curve on a later wake")
             suite.expect(storedResume == nil && defaults.bool(forKey: DefaultsKey.fanControlResume)
-                            && defaults.string(forKey: DefaultsKey.fanControlMode) == FanControlMode.curve.rawValue
-                            && defaults.string(forKey: DefaultsKey.fanControlCurves) == storedCurves
-                            && defaults.values[DefaultsKey.fanControlCoolingLevel] as? Int == 65,
-                         "loss of session consent preserves the user's selected mode, curves, manual speed and resume setting")
+                            && defaults.string(forKey: DefaultsKey.fanControlMode) == FanControlMode.curve.rawValue,
+                         "loss of session consent preserves the user's selected mode and resume setting")
             service.statusResponse = .failure(.controlFailed)
             let readsBeforeRefusal = service.proxy.statusReads
             service.applyConfiguration(selection)

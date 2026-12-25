@@ -797,7 +797,6 @@ struct Strings {
     let musicBlockTitle: String
     let musicBlockCaption: String
     let musicBlockUnavailable: String
-    let musicBlockPlayReplacement: String
 
     // MARK: Cleaner
     let cleanerName: String
@@ -1485,7 +1484,6 @@ extension Strings {
         musicBlockTitle: "Teclas de mídia",
         musicBlockCaption: "A tecla Reproduzir não abre o app Música, mas continua controlando o que está tocando.",
         musicBlockUnavailable: "Esta proteção está indisponível agora. Desligue e ligue a opção para tentar novamente.",
-        musicBlockPlayReplacement: "Reproduzir após abrir o app substituto",
         cleanerName: "Limpeza",
         cleanerIntroTitle: "Limpe o lixo do Mac",
         cleanerIntroCaption: "Procura restos de apps desinstalados, caches, registros e a Lixeira. Você revisa tudo antes e os itens removidos vão para a Lixeira.",
@@ -2172,7 +2170,6 @@ extension Strings {
         musicBlockTitle: "Media Keys",
         musicBlockCaption: "The Play key won’t open the Music app. It still controls what’s playing.",
         musicBlockUnavailable: "This protection is unavailable right now. Turn it off and on to try again.",
-        musicBlockPlayReplacement: "Play after opening replacement",
         cleanerName: "Cleaner",
         cleanerIntroTitle: "Clean up your Mac",
         cleanerIntroCaption: "Scans for leftovers from uninstalled apps, caches, logs and the Trash. You review everything first and removed items go to the Trash.",

@@ -577,7 +577,6 @@ extension Strings {
         musicBlockTitle: "미디어 키",
         musicBlockCaption: "재생 키를 눌러도 음악 앱이 열리지 않습니다. 재생 중인 항목은 계속 제어할 수 있습니다.",
         musicBlockUnavailable: "지금은 이 보호 기능을 사용할 수 없습니다. 껐다가 다시 켜서 시도하세요.",
-        musicBlockPlayReplacement: "대신 실행할 앱을 연 후 재생",
         cleanerName: "정리",
         cleanerIntroTitle: "Mac의 불필요한 파일 정리",
         cleanerIntroCaption: "삭제한 앱의 남은 파일, 캐시, 로그와 휴지통을 검사합니다. 실행 전에 모두 검토할 수 있고 삭제한 항목은 휴지통으로 이동합니다.",

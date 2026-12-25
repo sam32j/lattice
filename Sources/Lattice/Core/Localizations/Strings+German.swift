@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Medientasten",
         musicBlockCaption: "Die Wiedergabetaste öffnet die App „Musik“ nicht mehr. Sie steuert weiterhin die laufende Wiedergabe.",
         musicBlockUnavailable: "Dieser Schutz ist gerade nicht verfügbar. Schalte ihn aus und wieder ein, um es erneut zu versuchen.",
-        musicBlockPlayReplacement: "Nach dem Öffnen der Ersatz-App abspielen",
         cleanerName: "Aufräumen",
         cleanerIntroTitle: "Räume den Mac auf",
         cleanerIntroCaption: "Sucht Reste deinstallierter Apps, Caches, Protokolle und den Papierkorb. Du prüfst alles vorher und Entferntes landet im Papierkorb.",

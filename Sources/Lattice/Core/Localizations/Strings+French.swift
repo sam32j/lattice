@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Touches multimédias",
         musicBlockCaption: "La touche Lecture n’ouvre plus l’app Musique. Elle contrôle toujours la lecture en cours.",
         musicBlockUnavailable: "Cette protection est indisponible pour le moment. Désactivez-la puis réactivez-la pour réessayer.",
-        musicBlockPlayReplacement: "Lire après l’ouverture de l’app de remplacement",
         cleanerName: "Nettoyage",
         cleanerIntroTitle: "Nettoyez votre Mac",
         cleanerIntroCaption: "Recherche les restes d’apps désinstallées, les caches, les journaux et la corbeille. Vous vérifiez tout avant et les éléments retirés vont à la corbeille.",

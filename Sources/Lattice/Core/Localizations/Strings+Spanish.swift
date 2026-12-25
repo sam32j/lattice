@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Teclas multimedia",
         musicBlockCaption: "La tecla Reproducir no abre la app Música, pero sigue controlando lo que suena.",
         musicBlockUnavailable: "Esta protección no está disponible ahora. Desactívala y vuelve a activarla para reintentar.",
-        musicBlockPlayReplacement: "Reproducir tras abrir la app sustituta",
         cleanerName: "Limpieza",
         cleanerIntroTitle: "Limpia la basura del Mac",
         cleanerIntroCaption: "Busca restos de apps desinstaladas, cachés, registros y la Papelera. Revisas todo antes y lo eliminado va a la Papelera.",

@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Tasti multimediali",
         musicBlockCaption: "Il tasto Riproduci non apre l’app Musica. Continua a controllare ciò che è in riproduzione.",
         musicBlockUnavailable: "Questa protezione non è disponibile al momento. Disattivala e riattivala per riprovare.",
-        musicBlockPlayReplacement: "Riproduci dopo aver aperto l’app sostitutiva",
         cleanerName: "Pulizia",
         cleanerIntroTitle: "Pulisci il Mac",
         cleanerIntroCaption: "Cerca residui di app disinstallate, cache, log e il Cestino. Rivedi tutto prima e gli elementi rimossi vanno nel Cestino.",

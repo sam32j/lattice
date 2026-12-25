@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "メディアキー",
         musicBlockCaption: "再生キーを押しても「ミュージック」アプリは開きません。再生中の曲の操作は引き続きできます。",
         musicBlockUnavailable: "この保護は現在利用できません。オフにしてから再びオンにしてお試しください。",
-        musicBlockPlayReplacement: "代わりのアプリを開いた後に再生",
         cleanerName: "クリーンアップ",
         cleanerIntroTitle: "Mac の不要ファイルを掃除",
         cleanerIntroCaption: "アンインストール済みアプリの残骸、キャッシュ、ログ、ゴミ箱を調べます。実行前にすべて確認でき、削除した項目はゴミ箱に移動します。",

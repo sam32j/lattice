@@ -2948,7 +2948,6 @@ enum FeatureCatalogTests {
 enum MusicLaunchBlockerContract {
     enum Environment {
         static var enabled = true
-        static var playReplacement = true
         static var available = true
         static var trusted = true
         static var createsTap = true
@@ -2965,8 +2964,7 @@ enum MusicLaunchBlockerContract {
         static let standard = Store()
         final class Store {
             func bool(forKey key: String) -> Bool {
-                key == DefaultsKey.musicBlockPlayReplacement
-                    ? Environment.playReplacement : Environment.enabled
+                Environment.enabled
             }
         }
     }

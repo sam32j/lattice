@@ -576,7 +576,6 @@ extension Strings {
         musicBlockTitle: "媒体键",
         musicBlockCaption: "按播放键不会打开“音乐”App，但仍可控制正在播放的内容。",
         musicBlockUnavailable: "此保护目前不可用。请关闭后重新开启，再试一次。",
-        musicBlockPlayReplacement: "打开替代应用后播放",
         cleanerName: "清理",
         cleanerIntroTitle: "清理 Mac 垃圾",
         cleanerIntroCaption: "查找已卸载应用的残留、缓存、日志和废纸篓。清理前可逐项确认，移除的项目会进入废纸篓。",
