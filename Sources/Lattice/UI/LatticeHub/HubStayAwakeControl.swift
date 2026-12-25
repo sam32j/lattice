@@ -205,13 +205,13 @@ struct HubStayAwakeControl: View {
             .frame(height: height)
             .background { tintBackground }
             .clipShape(RoundedRectangle(cornerRadius: isNotch ? height / 2 : HubFloatingRadius.control, style: .continuous))
-            .modifier(NotchHubTileSurface(enabled: isNotch,
-                                          cornerRadius: isNotch ? height / 2 : HubFloatingRadius.control,
-                                          selected: shownActive))
             // Each frame is placed exactly; an animation handed down by a
             // parent would chase those positions and make the motion lag.
             .transaction { $0.animation = nil }
-            .scaleEffect(isPressed && !reduceMotion ? 0.92 : 1)
+            .modifier(NotchHubTileSurface(enabled: isNotch,
+                                          cornerRadius: isNotch ? height / 2 : HubFloatingRadius.control,
+                                          selected: shownActive))
+            .modifier(HubGlassScale(scale: isPressed && !reduceMotion ? 0.92 : 1))
             .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62), value: isPressed)
             .contextMenu {
                 NotchHubItemContextMenu(kind: .control, isNotch: isNotch, onHide: onHide) {

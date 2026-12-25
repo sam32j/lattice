@@ -107,6 +107,8 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case urlCleanerTest
     case urlCleanerSites
     case urlCleanerRecent
+    case videoDownloaderLink
+    case videoDownloaderRecent
     case aboutUpdates
     case monitorRefresh
     case monitorAlerts
@@ -118,7 +120,6 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case shelfOptions
     case shelfGestures
     case shelfBehavior
-    case shelfExclusions
     case snippetsGeneral
     case snippetsLibrary
     case snippetsList
@@ -169,11 +170,12 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
             return .screenRecorder
         case .windowMaximizer, .spacesOrder, .windowSnapping: return .windowLayout
         case .urlCleanerTest, .urlCleanerSites, .urlCleanerRecent: return .urlCleaner
+        case .videoDownloaderLink, .videoDownloaderRecent: return .videoDownloader
         case .aboutUpdates: return .about
         case .monitorRefresh, .monitorAlerts: return .monitor
         case .monitorMenuBarReadings, .monitorMenuBarStyle: return .monitorMenuBar
         case .radialMenuTriggers, .radialMenuProfiles: return .radialMenu
-        case .shelfOptions, .shelfGestures, .shelfBehavior, .shelfExclusions: return .shelf
+        case .shelfOptions, .shelfGestures, .shelfBehavior: return .shelf
         case .snippetsGeneral, .snippetsLibrary, .snippetsList: return .textSnippets
         case .commandBarGeneral: return .commandBar
         case .notchBehavior, .notchContent: return .notch

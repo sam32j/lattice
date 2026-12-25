@@ -53,6 +53,53 @@ enum RecorderExportRenderingTests {
 
     private enum FixtureFailure: Error { case writeFailed }
 
+    /// A stored recording keeps its pointer beside the movie. What leaves
+    /// Lattice is a copy with the pointer in the picture.
+    private static func finishedRecordingHasPointer(_ suite: TestSuite, take: RecorderTakeStore.Take,
+                                                    folder: URL) async throws {
+        let stored = folder.appendingPathComponent("stored-\(UUID().uuidString).mov")
+        try FileManager.default.copyItem(at: take.videoURL, to: stored)
+        suite.expect(await RecorderTakeStore.finishedRecording(for: stored) == stored,
+                     "a recording without a pointer track is already finished")
+        let side = 32
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let png = NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+        let track = RecorderPointerTrack(
+            samples: [.init(time: 0, point: CGPoint(x: 0.5, y: 0.5)),
+                      .init(time: 2, point: CGPoint(x: 0.5, y: 0.5))],
+            shapes: [.init(png: png, hotSpot: CGPoint(x: side / 2, y: side / 2),
+                           pointSize: CGSize(width: side, height: side))],
+            displayScale: 1)
+        try track.encoded().write(to: RecorderTakeStore.sidecarPointerURL(for: stored))
+        suite.expect(RecorderTakeStore.finishedRecordingIfReady(for: stored) == nil,
+                     "a recording with a pointer track is not finished until the pointer is drawn")
+        // Asked for twice at once, as when Save is pressed right after a recording.
+        async let first = RecorderTakeStore.finishedRecording(for: stored)
+        async let second = RecorderTakeStore.finishedRecording(for: stored)
+        let (finished, same) = await (first, second)
+        suite.expect(finished != stored && finished == same
+                     && RecorderTakeStore.finishedRecordingIfReady(for: stored) == finished,
+                     "the pointer is drawn once, for everyone who asked")
+        suite.expect(finished.lastPathComponent == stored.deletingPathExtension().lastPathComponent + ".mp4",
+                     "the finished movie goes out under the recording's own name")
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: finished))
+        let frame = NSBitmapImageRep(cgImage: try await generator.image(at: CMTime(value: 1, timescale: 1)).image)
+        let middle = frame.colorAt(x: frame.pixelsWide / 2, y: frame.pixelsHigh / 2)?.usingColorSpace(.sRGB)
+        suite.expect((middle?.redComponent ?? 0) > 0.7 && (middle?.greenComponent ?? 1) < 0.35,
+                     "the finished movie shows the pointer: \(String(describing: middle))")
+        RecorderTakeStore.removeCachedDragRender(for: stored)
+        let deadline = Date().addingTimeInterval(3)
+        while FileManager.default.fileExists(atPath: finished.path), Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        suite.expect(!FileManager.default.fileExists(atPath: finished.path),
+                     "deleting a recording deletes its finished copy too")
+    }
+
     private static func probe(_ suite: TestSuite) async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("recorder-export-test-\(UUID().uuidString)")
@@ -126,6 +173,7 @@ enum RecorderExportRenderingTests {
             progress: videoProgress.record)
         suite.expect(plainFailure == nil, "the progress fixture exports")
         expectThrottledProgress(suite, videoProgress.entries, frameReportsUpTo: 0.9, "video export")
+        try await finishedRecordingHasPointer(suite, take: take, folder: folder)
         try await gifRetainsExportSpeed(suite, take: take, folder: folder)
         try await audioAndGIF(suite, take: take)
         try await gifQuality(suite, folder: folder)

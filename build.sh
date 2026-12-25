@@ -58,8 +58,15 @@ if (( DEV )); then
     EXECUTABLE="LatticeDeveloper"
     APP_BUNDLE_ID="io.github.sam32j.lattice.dev"
     BUILD_VARIANT_FLAGS=(-D LATTICE_DEVELOPMENT)
-    APP_OPTIMIZATION_FLAGS=(-Onone)
-    BUILD_CONFIGURATION="debug"
+    # An installed copy is used every day, and unoptimized Swift takes several
+    # times as long on the main thread: a frame's work no longer fits a frame.
+    if (( INSTALL )); then
+        APP_OPTIMIZATION_FLAGS=(-O)
+        BUILD_CONFIGURATION="optimized"
+    else
+        APP_OPTIMIZATION_FLAGS=(-Onone)
+        BUILD_CONFIGURATION="debug"
+    fi
     LINKER_FLAGS=()
 else
     APP_NAME="Lattice"
@@ -350,6 +357,7 @@ if (( TEST )); then
         Sources/Lattice/Services/VideoDownloader/ToolchainManager.swift
         Sources/Lattice/Services/VideoDownloader/VideoDownloader.swift
         Sources/Lattice/Services/VideoDownloader/VideoWebsiteSessions.swift
+        Sources/Lattice/Services/VideoDownloader/VideoBrowserCookies.swift
         Sources/Lattice/Services/VideoDownloader/VideoDownloaderWebsiteSessions.swift
         Sources/Lattice/UI/Notch/VideoDownloaderSearchBar.swift
         Sources/Lattice/Services/VideoDownloader/VideoDownloadInfo.swift
@@ -358,6 +366,7 @@ if (( TEST )); then
         Sources/Lattice/Services/VideoDownloader/VideoDownloaderDownload.swift
         Sources/Lattice/Services/VideoDownloader/VideoDownloaderJob.swift
         Sources/Lattice/Core/QuitProtectionSupport.swift
+        Sources/Lattice/Core/OutgoingDrag.swift
         Sources/Lattice/Core/QuitProtectionStrings.swift
         Sources/Lattice/Core/CaptureInterfaceStrings.swift
         Sources/Lattice/Core/LiquidGlassSupport.swift
@@ -536,6 +545,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Wallpaper/WallpaperSupport.swift
         Sources/Lattice/UI/MenuPanel/WallpaperThumbnailView.swift
         Sources/Lattice/Core/ScratchpadStrings.swift
+        Sources/Lattice/Core/FileCacheStrings.swift
         Sources/Lattice/Core/CommandBarStrings.swift
         Sources/Lattice/Core/FeedbackStrings.swift
         Sources/Lattice/Core/FeedbackDraftStrings.swift
@@ -837,6 +847,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/LatticeHub/HubStripLayout.swift
         Sources/Lattice/Services/LatticeHub/HubPageTurn.swift
         Sources/Lattice/Services/LatticeHub/HubPanelSpring.swift
+        Sources/Lattice/UI/LatticeHub/HubDragScrolling.swift
         Sources/Lattice/Services/SudoersSupport.swift
         Sources/Lattice/Services/Metrics/BatteryTimeSupport.swift
         Sources/Lattice/Services/Metrics/BatteryPowerSupport.swift
@@ -909,6 +920,8 @@ if (( ! DEV )); then
     find build -mindepth 1 -maxdepth 1 ! -name objects -exec rm -rf {} + 2>/dev/null || true
 fi
 APP_OBJECT_DIR="build/objects/$EXECUTABLE"
+# Optimized and plain objects are kept apart, so neither build redoes the other.
+if [[ "$BUILD_CONFIGURATION" == "optimized" ]]; then APP_OBJECT_DIR+="-optimized"; fi
 mkdir -p build "$APP_OBJECT_DIR"
 APP_OUTPUT_FILE_MAP="$APP_OBJECT_DIR/output-file-map.json"
 write_swift_output_file_map "$APP_OUTPUT_FILE_MAP" "$APP_OBJECT_DIR" "${APP_SOURCES[@]}"

@@ -22,12 +22,18 @@ enum NotchDestinationContract {
         func resignKey() { isKeyWindow = false }
     }
     enum NSWorkspace { static let shared = Workspace() }
-    final class Workspace { var frontmostApplication: RunningApplication? }
+    final class Workspace {
+        var frontmostApplication: RunningApplication?
+        var accessibilityDisplayShouldReduceMotion = false
+    }
     struct RunningApplication {
         let processIdentifier: Int32
         func activate() {}
     }
-    final class Host { func containsHover(_ point: CGPoint) -> Bool { false } }
+    final class Host {
+        var awaitsPage = false
+        func containsHover(_ point: CGPoint) -> Bool { false }
+    }
     enum NSEvent { static let mouseLocation = CGPoint.zero }
     final class AppDelegate { func closePopover(preservingNotch: Bool) {} }
     final class Application {
@@ -117,6 +123,7 @@ enum NotchDestinationContract {
         var modules: [NotchModule] = []
         var selected = NotchModule.controls
         var expanded = false
+        var pageWaits = false
         var showsKeyboardFocus = false
         var showingSections = false
         var lastVisitedSections = false
@@ -161,6 +168,28 @@ enum NotchDestinationContract {
         func reactMascot(_ reaction: NotchMascotReaction) {}
     }
 
+    /// Building a page takes several frames, and an island that built it
+    /// first stood still for all of them.
+    private static func pageAfterMotionContracts(_ suite: TestSuite) {
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        let island = Service()
+        island.open(.controls)
+        suite.expect(island.expanded && island.pageWaits && island.windowHost?.awaitsPage == true,
+                     "an island that opens starts its motion before its page is built")
+        settle()
+        suite.expect(island.expanded && !island.pageWaits && island.windowHost?.awaitsPage == false,
+                     "the page of an opening island is built right after the motion starts")
+        island.open(.music)
+        suite.expect(!island.pageWaits && island.windowHost?.awaitsPage == false,
+                     "an island already open changes pages without an empty one between")
+        island.collapse()
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = true
+        defer { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = false }
+        island.open(.controls)
+        suite.expect(island.expanded && !island.pageWaits && island.windowHost?.awaitsPage == false,
+                     "with Reduce Motion the island opens with its page in it")
+    }
+
     static func run(_ suite: TestSuite) {
         let domain = "io.github.sam32j.lattice.tests.notch-destinations"
         let defaults = UserDefaults(suiteName: domain)!
@@ -189,6 +218,7 @@ enum NotchDestinationContract {
         focus.collapse()
         focus.open(.controls, takeFocus: false)
         suite.expect(!focus.showsKeyboardFocus, "hover opening starts without an automatic focus indicator")
+        pageAfterMotionContracts(suite)
         scratchpadContracts(defaults: defaults, suite: suite)
         reopeningContracts(defaults: defaults, suite: suite)
         countdownContracts(defaults: defaults, suite: suite)

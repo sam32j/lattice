@@ -102,7 +102,7 @@ struct NotchMenuBarAXReader {
         var p = CGPoint.zero, s = CGSize.zero
         guard AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &p),
               AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &s),
-              p.x.isFinite, p.y.isFinite, s.width.isFinite, s.height.isFinite, s.width > 0, s.height > 0
+              p.x.isFinite, p.y.isFinite, s.width.isFinite, s.height.isFinite, s.width >= 0, s.height > 0
         else { return nil }
         return CGRect(x: p.x, y: primaryTop - p.y - s.height, width: s.width, height: s.height)
     }
@@ -111,8 +111,9 @@ struct NotchMenuBarAXReader {
 /// Which running apps own status items, and where those items are now.
 /// Finding the owners asks every running app over AX and takes seconds when
 /// some answer slowly, so that search runs on its own queue now and then;
-/// each measurement asks only the owners already found. Until the first
-/// search finishes there are no frames, and the measurement fails closed.
+/// each measurement asks only the owners already found. Where one process
+/// hosts the whole bar, its slots stand in until a search has finished;
+/// elsewhere there are no frames yet, and the measurement fails closed.
 final class NotchStatusItemOwners: @unchecked Sendable {
     static let shared = NotchStatusItemOwners()
 
@@ -132,7 +133,7 @@ final class NotchStatusItemOwners: @unchecked Sendable {
     /// Status item frames in the same flipped coordinates as the menus, or
     /// nil while the owners are unknown or a read runs out of time.
     fileprivate func frames(reader: NotchMenuBarAXReader, modernBar: CGRect?) -> [CGRect]? {
-        guard let discovery = currentOwners() else { return nil }
+        guard let discovery = currentOwners(modern: modernBar != nil) else { return nil }
         var hostWindows: [AXUIElement] = []
         for pid in discovery.hosts {
             let app = AXUIElementCreateApplication(pid)
@@ -149,6 +150,18 @@ final class NotchStatusItemOwners: @unchecked Sendable {
         private(set) var owners: [pid_t] = []
         private(set) var hosts: Set<pid_t> = []
         private var hasUnresolvedApps = false
+
+        /// What stands in while the search is still running, or an app opened
+        /// or quit since the last one: the host's own bar, which has a slot
+        /// for every item whoever owns it, is read in the owners' place.
+        static func provisional(_ last: Discovery?, hosts: Set<pid_t>, running: Set<pid_t>) -> Discovery? {
+            guard !hosts.isEmpty else { return nil }
+            var found = Discovery()
+            found.owners = (last?.owners ?? []).filter { running.contains($0) && !hosts.contains($0) } + hosts.sorted()
+            found.hosts = hosts
+            found.hasUnresolvedApps = true
+            return found
+        }
 
         mutating func record(pid: pid_t, isHost: Bool, result: AXError, hasBar: Bool, previous: Set<pid_t>) {
             if isHost { hosts.insert(pid) }
@@ -171,7 +184,8 @@ final class NotchStatusItemOwners: @unchecked Sendable {
                     continue
                 }
                 // Once an owner lists its items, each one must be accounted for.
-                guard let measured = NotchMenuBarLayout.completeFrames(items, limit: 128, read: frame) else { return nil }
+                guard let measured = NotchMenuBarLayout.completeFrames(items, limit: 128, skipsCollapsed: true,
+                                                                       read: frame) else { return nil }
                 frames += measured
             }
             let requiredBar = needsHostBar ? modernBar : nil
@@ -186,7 +200,8 @@ final class NotchStatusItemOwners: @unchecked Sendable {
                        abs(bounds.maxY - bar.maxY) <= 1, bounds.minY <= bar.midY, bounds.height <= bar.height + 2 {
                         // The host lays out one direct child per slot, including items
                         // whose app did not answer. A slot can be a group or have no role.
-                        guard let slots = NotchMenuBarLayout.completeFrames(items, limit: 128, read: frame) else { return nil }
+                        guard let slots = NotchMenuBarLayout.completeFrames(items, limit: 128, skipsCollapsed: true,
+                                                                            read: frame) else { return nil }
                         if slots.contains(where: { bar.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { measuredBar = true }
                         frames += slots
                         continue
@@ -197,7 +212,7 @@ final class NotchStatusItemOwners: @unchecked Sendable {
                     guard let itemRole = role(item) else { return nil }
                     if itemRole == kAXMenuBarItemRole as String {
                         guard let rect = frame(item) else { return nil }
-                        frames.append(rect)
+                        if rect.width > 0 { frames.append(rect) }
                     }
                 }
             }
@@ -207,8 +222,9 @@ final class NotchStatusItemOwners: @unchecked Sendable {
         }
     }
 
-    private func currentOwners() -> Discovery? {
-        let running = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
+    private func currentOwners(modern: Bool) -> Discovery? {
+        let apps = NSWorkspace.shared.runningApplications
+        let running = Set(apps.map(\.processIdentifier))
         lock.lock(); defer { lock.unlock() }
         let elapsed = ProcessInfo.processInfo.systemUptime - searchedAt
         let stale = elapsed > Self.refreshInterval || running != searchedRunning
@@ -216,7 +232,13 @@ final class NotchStatusItemOwners: @unchecked Sendable {
             searching = true
             queue.async { [self] in search() }
         }
-        guard running == searchedRunning else { return nil }
+        // A browser's helpers come and go all the time. Knowing nothing until
+        // the next search ended took the activity off the island each time.
+        guard running == searchedRunning else {
+            guard modern else { return nil }
+            let hosts = apps.filter { $0.bundleIdentifier == Self.windowHostBundleID }.map(\.processIdentifier)
+            return Discovery.provisional(discovery, hosts: Set(hosts), running: running)
+        }
         return discovery
     }
 

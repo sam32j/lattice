@@ -38,9 +38,9 @@ struct LatticeHubView: View {
     @State private var subpageFadeProgress = 1.0
     @State private var subpageFadeGeneration = 0
 
-    // Track only the editor's actual, independently animated height. The
-    // grid viewport gives up space from its BOTTOM if the panel reaches the
-    // screen limit; the header, controls, and first grid row never move.
+    // The grid viewport gives up space to the editor from its BOTTOM if the
+    // panel reaches the screen limit; the header, controls, and first grid
+    // row never move.
     @State private var floatingAccordionHeight: CGFloat = 0
     @State private var floatingEditorNaturalHeight: CGFloat = 1
 
@@ -87,7 +87,7 @@ struct LatticeHubView: View {
                 } else {
                     // Kept, closed, behind a tool's page: building it again
                     // would hold up the way back to All Tools.
-                    HubAccordion(isExpanded: editing.isExpanded && launcher.activeUtility == nil) {
+                    HubEditorReveal(isExpanded: editing.isExpanded && launcher.activeUtility == nil) {
                         ScrollView(.vertical) {
                             editingContent.padding(.top, 12)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -105,8 +105,6 @@ struct LatticeHubView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        // This is a presentation height, not a desired height.
-                        // The animator above already interpolates it.
                         if abs(floatingAccordionHeight - height) > 0.5 {
                             floatingAccordionHeight = height
                         }
@@ -194,9 +192,15 @@ struct LatticeHubView: View {
                             NotchAgentPeriodMenu(surface: .island)
                         }
                         if launcher.activeUtility == .killProcess {
-                            // No search field in the island: the band holds the scope.
+                            // No search field in the island: the band holds the
+                            // triage scope and a jump to the full Settings list.
                             KillProcessScopeMenu(surface: .island)
                                 .font(.system(size: 11, weight: .semibold))
+                            NotchIconButton(symbol: "arrow.up.forward.app",
+                                            title: FeatureStrings.killProcessList(l10n.language).openFullList,
+                                            hasBackdrop: false) {
+                                openKillProcessSettings()
+                            }
                         }
                         if launcher.activeUtility == .windowLayout {
                             // The band holds the snapping mode, freeing the
@@ -329,6 +333,7 @@ struct LatticeHubView: View {
         switch page {
         case .root:
             islandRootPage
+                .modifier(HubGlassGroup())
                 .mask(alignment: .bottom) { islandEdgeFade }
         case .utility(let utility):
             LatticeHubHostedUtility(item: utility, notchSize: size) { launcher.closeUtility() }

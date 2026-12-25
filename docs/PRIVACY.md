@@ -37,6 +37,13 @@ files. Production and Developer builds use separate app folders. Downloads are
 saved to the destination you choose; owned partial files are removed after
 cancellation or failure, and existing files are not overwritten.
 
+Browser cookies are read only after you choose a browser under Browser Session.
+yt-dlp then reads that browser's cookies itself. From a Chromium-based browser
+yt-dlp has no name for, Lattice reads the chosen profile's cookies for the linked
+site only, with that browser's "Safe Storage" key, which macOS asks you to allow.
+yt-dlp gets them in a file only your account can read, removed as soon as it is
+done. The cookies go to the site they belong to and nowhere else.
+
 The downloader discovers existing tools in its managed folder and system paths,
 including Homebrew locations. Its explicit tool-install action downloads pinned
 yt-dlp binaries from `github.com/yt-dlp/yt-dlp` and FFmpeg/ffprobe binaries from

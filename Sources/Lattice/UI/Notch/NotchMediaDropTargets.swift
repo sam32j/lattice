@@ -51,10 +51,10 @@ struct NotchMediaDropTargets: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.white.opacity(selected ? 0.14 : 0.04), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(selected ? 0.7 : 0.2),
-                                                                  lineWidth: selected ? 1.5 : 0.75) }
-        .opacity(available ? 1 : 0.35)
+        // Only the one the file is over is lit; the others lie on the island.
+        .background { ShelfDropGlow(lit: selected) }
+        .opacity(!available ? 0.35 : selected ? 1 : 0.6)
+        .animation(.easeOut(duration: 0.16), value: selected)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

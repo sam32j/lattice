@@ -9,6 +9,7 @@ import Foundation
 /// per language, all in this file. Counted phrases come as a one/other pair;
 /// `count(_:one:other:)` picks between them.
 struct KillProcessListStrings {
+    let scopeAttention: String
     let scopeApps: String
     let scopeBackground: String
     let scopeSystem: String
@@ -17,6 +18,8 @@ struct KillProcessListStrings {
     /// "All Processes" shortened for the Island's scope button.
     let scopeEverythingShort: String
     let scopeLabel: String
+    let openFullList: String
+    let emptyIslandPorts: String
     let searchApps: String
     let searchBackground: String
     let searchSystem: String
@@ -101,6 +104,7 @@ struct KillProcessListStrings {
 
     func scopeName(_ scope: KillProcessScope) -> String {
         switch scope {
+        case .attention: return scopeAttention
         case .apps: return scopeApps
         case .background: return scopeBackground
         case .ports: return scopePorts
@@ -111,6 +115,7 @@ struct KillProcessListStrings {
 
     func searchPlaceholder(_ scope: KillProcessScope) -> String {
         switch scope {
+        case .attention: return searchEverything
         case .apps: return searchApps
         case .background: return searchBackground
         case .ports: return searchPorts
@@ -188,6 +193,7 @@ enum KillProcessDescriptions {
 
 extension KillProcessListStrings {
     static let enUS = KillProcessListStrings(
+        scopeAttention: "Needs Attention",
         scopeApps: "Apps",
         scopeBackground: "Daemons",
         scopeSystem: "System",
@@ -195,6 +201,8 @@ extension KillProcessListStrings {
         scopeEverything: "All Processes",
         scopeEverythingShort: "All",
         scopeLabel: "Scope",
+        openFullList: "Open full process list",
+        emptyIslandPorts: "No active app or dev ports.",
         searchApps: "Search apps…",
         searchBackground: "Search daemons…",
         searchSystem: "Search system processes…",
@@ -258,6 +266,7 @@ extension KillProcessListStrings {
     )
 
     static let ptBR = KillProcessListStrings(
+        scopeAttention: "Precisa de atenção",
         scopeApps: "Apps",
         scopeBackground: "Daemons",
         scopeSystem: "Sistema",
@@ -265,6 +274,8 @@ extension KillProcessListStrings {
         scopeEverything: "Todos os processos",
         scopeEverythingShort: "Todos",
         scopeLabel: "Escopo",
+        openFullList: "Abrir lista completa de processos",
+        emptyIslandPorts: "Nenhuma porta de app ou desenvolvimento ativa.",
         searchApps: "Buscar apps…",
         searchBackground: "Buscar daemons…",
         searchSystem: "Buscar processos do sistema…",
@@ -328,6 +339,7 @@ extension KillProcessListStrings {
     )
 
     static let tr = KillProcessListStrings(
+        scopeAttention: "Dikkat Gerektiriyor",
         scopeApps: "Uygulamalar",
         scopeBackground: "Daemon’lar",
         scopeSystem: "Sistem",
@@ -335,6 +347,8 @@ extension KillProcessListStrings {
         scopeEverything: "Tüm işlemler",
         scopeEverythingShort: "Tümü",
         scopeLabel: "Kapsam",
+        openFullList: "Tüm işlem listesini aç",
+        emptyIslandPorts: "Etkin uygulama veya geliştirme bağlantı noktası yok.",
         searchApps: "Uygulamalarda ara…",
         searchBackground: "Daemon’larda ara…",
         searchSystem: "Sistem işlemlerinde ara…",
@@ -398,6 +412,7 @@ extension KillProcessListStrings {
     )
 
     static let ru = KillProcessListStrings(
+        scopeAttention: "Требует внимания",
         scopeApps: "Приложения",
         scopeBackground: "Демоны",
         scopeSystem: "Система",
@@ -405,6 +420,8 @@ extension KillProcessListStrings {
         scopeEverything: "Все процессы",
         scopeEverythingShort: "Все",
         scopeLabel: "Область",
+        openFullList: "Открыть полный список процессов",
+        emptyIslandPorts: "Нет активных портов приложений или разработки.",
         searchApps: "Поиск приложений…",
         searchBackground: "Поиск демонов…",
         searchSystem: "Поиск системных процессов…",
@@ -468,6 +485,7 @@ extension KillProcessListStrings {
     )
 
     static let es = KillProcessListStrings(
+        scopeAttention: "Requiere atención",
         scopeApps: "Apps",
         scopeBackground: "Daemons",
         scopeSystem: "Sistema",
@@ -475,6 +493,8 @@ extension KillProcessListStrings {
         scopeEverything: "Todos los procesos",
         scopeEverythingShort: "Todos",
         scopeLabel: "Ámbito",
+        openFullList: "Abrir lista completa de procesos",
+        emptyIslandPorts: "No hay puertos de apps ni de desarrollo activos.",
         searchApps: "Buscar apps…",
         searchBackground: "Buscar daemons…",
         searchSystem: "Buscar procesos del sistema…",
@@ -538,6 +558,7 @@ extension KillProcessListStrings {
     )
 
     static let sk = KillProcessListStrings(
+        scopeAttention: "Vyžaduje pozornosť",
         scopeApps: "Aplikácie",
         scopeBackground: "Démony",
         scopeSystem: "Systém",
@@ -545,6 +566,8 @@ extension KillProcessListStrings {
         scopeEverything: "Všetky procesy",
         scopeEverythingShort: "Všetky",
         scopeLabel: "Rozsah",
+        openFullList: "Otvoriť úplný zoznam procesov",
+        emptyIslandPorts: "Žiadne aktívne porty aplikácií ani vývoja.",
         searchApps: "Hľadať aplikácie…",
         searchBackground: "Hľadať démony…",
         searchSystem: "Hľadať systémové procesy…",
@@ -608,6 +631,7 @@ extension KillProcessListStrings {
     )
 
     static let de = KillProcessListStrings(
+        scopeAttention: "Erfordert Aufmerksamkeit",
         scopeApps: "Apps",
         scopeBackground: "Daemons",
         scopeSystem: "System",
@@ -615,6 +639,8 @@ extension KillProcessListStrings {
         scopeEverything: "Alle Prozesse",
         scopeEverythingShort: "Alle",
         scopeLabel: "Bereich",
+        openFullList: "Vollständige Prozessliste öffnen",
+        emptyIslandPorts: "Keine aktiven App- oder Entwicklungsports.",
         searchApps: "Apps durchsuchen …",
         searchBackground: "Daemons durchsuchen …",
         searchSystem: "Systemprozesse durchsuchen …",
@@ -678,6 +704,7 @@ extension KillProcessListStrings {
     )
 
     static let fr = KillProcessListStrings(
+        scopeAttention: "Requiert votre attention",
         scopeApps: "Apps",
         scopeBackground: "Daemons",
         scopeSystem: "Système",
@@ -685,6 +712,8 @@ extension KillProcessListStrings {
         scopeEverything: "Tous les processus",
         scopeEverythingShort: "Tous",
         scopeLabel: "Portée",
+        openFullList: "Ouvrir la liste complète des processus",
+        emptyIslandPorts: "Aucun port d’app ou de développement actif.",
         searchApps: "Rechercher des apps…",
         searchBackground: "Rechercher des daemons…",
         searchSystem: "Rechercher des processus système…",
@@ -748,6 +777,7 @@ extension KillProcessListStrings {
     )
 
     static let it = KillProcessListStrings(
+        scopeAttention: "Richiede attenzione",
         scopeApps: "App",
         scopeBackground: "Daemon",
         scopeSystem: "Sistema",
@@ -755,6 +785,8 @@ extension KillProcessListStrings {
         scopeEverything: "Tutti i processi",
         scopeEverythingShort: "Tutti",
         scopeLabel: "Ambito",
+        openFullList: "Apri elenco completo dei processi",
+        emptyIslandPorts: "Nessuna porta di app o sviluppo attiva.",
         searchApps: "Cerca app…",
         searchBackground: "Cerca daemon…",
         searchSystem: "Cerca processi di sistema…",
@@ -818,6 +850,7 @@ extension KillProcessListStrings {
     )
 
     static let ja = KillProcessListStrings(
+        scopeAttention: "要確認",
         scopeApps: "アプリ",
         scopeBackground: "デーモン",
         scopeSystem: "システム",
@@ -825,6 +858,8 @@ extension KillProcessListStrings {
         scopeEverything: "すべてのプロセス",
         scopeEverythingShort: "すべて",
         scopeLabel: "範囲",
+        openFullList: "すべてのプロセス一覧を開く",
+        emptyIslandPorts: "アクティブなアプリまたは開発ポートはありません。",
         searchApps: "アプリを検索…",
         searchBackground: "デーモンを検索…",
         searchSystem: "システムプロセスを検索…",
@@ -888,6 +923,7 @@ extension KillProcessListStrings {
     )
 
     static let ko = KillProcessListStrings(
+        scopeAttention: "확인 필요",
         scopeApps: "앱",
         scopeBackground: "데몬",
         scopeSystem: "시스템",
@@ -895,6 +931,8 @@ extension KillProcessListStrings {
         scopeEverything: "모든 프로세스",
         scopeEverythingShort: "전체",
         scopeLabel: "범위",
+        openFullList: "전체 프로세스 목록 열기",
+        emptyIslandPorts: "활성 앱 또는 개발 포트가 없습니다.",
         searchApps: "앱 검색…",
         searchBackground: "데몬 검색…",
         searchSystem: "시스템 프로세스 검색…",
@@ -958,6 +996,7 @@ extension KillProcessListStrings {
     )
 
     static let zhHans = KillProcessListStrings(
+        scopeAttention: "需要注意",
         scopeApps: "应用",
         scopeBackground: "守护进程",
         scopeSystem: "系统",
@@ -965,6 +1004,8 @@ extension KillProcessListStrings {
         scopeEverything: "所有进程",
         scopeEverythingShort: "全部",
         scopeLabel: "范围",
+        openFullList: "打开完整进程列表",
+        emptyIslandPorts: "没有活跃的应用或开发端口。",
         searchApps: "搜索应用…",
         searchBackground: "搜索守护进程…",
         searchSystem: "搜索系统进程…",
@@ -1028,6 +1069,7 @@ extension KillProcessListStrings {
     )
 
     static let zhTW = KillProcessListStrings(
+        scopeAttention: "需要注意",
         scopeApps: "應用程式",
         scopeBackground: "常駐程式",
         scopeSystem: "系統",
@@ -1035,6 +1077,8 @@ extension KillProcessListStrings {
         scopeEverything: "所有程序",
         scopeEverythingShort: "全部",
         scopeLabel: "範圍",
+        openFullList: "打開完整程序列表",
+        emptyIslandPorts: "沒有活躍的應用程式或開發埠。",
         searchApps: "搜尋應用程式…",
         searchBackground: "搜尋常駐程式…",
         searchSystem: "搜尋系統程序…",
@@ -1098,6 +1142,7 @@ extension KillProcessListStrings {
     )
 
     static let zhHK = KillProcessListStrings(
+        scopeAttention: "需要注意",
         scopeApps: "應用程式",
         scopeBackground: "常駐程式",
         scopeSystem: "系統",
@@ -1105,6 +1150,8 @@ extension KillProcessListStrings {
         scopeEverything: "所有程序",
         scopeEverythingShort: "全部",
         scopeLabel: "範圍",
+        openFullList: "開啟完整程序列表",
+        emptyIslandPorts: "沒有活躍的應用程式或開發埠。",
         searchApps: "搜尋應用程式…",
         searchBackground: "搜尋常駐程式…",
         searchSystem: "搜尋系統程序…",
@@ -1168,6 +1215,7 @@ extension KillProcessListStrings {
     )
 
     static let uk = KillProcessListStrings(
+        scopeAttention: "Потребує уваги",
         scopeApps: "Програми",
         scopeBackground: "Демони",
         scopeSystem: "Система",
@@ -1175,6 +1223,8 @@ extension KillProcessListStrings {
         scopeEverything: "Усі процеси",
         scopeEverythingShort: "Усі",
         scopeLabel: "Область",
+        openFullList: "Відкрити повний список процесів",
+        emptyIslandPorts: "Немає активних портів програм або розробки.",
         searchApps: "Пошук програм…",
         searchBackground: "Пошук демонів…",
         searchSystem: "Пошук системних процесів…",

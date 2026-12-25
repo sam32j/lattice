@@ -57,7 +57,7 @@ class ShelfPanelMoveView: NSView {
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let accepted = acceptsDrops && ShelfService.shared.accept(draggingInfo: sender)
+        let accepted = acceptsDrops && ShelfService.shared.receive(sender)
         ShelfService.shared.setDropTargeted(false)
         return accepted
     }
@@ -74,12 +74,7 @@ class ShelfPanelMoveView: NSView {
     }
 
     private func dropOperation(for sender: NSDraggingInfo) -> NSDragOperation {
-        guard acceptsDrops,
-              !ShelfService.shared.isInternalDragActive,
-              ShelfService.shared.canAcceptPasteboard(sender.draggingPasteboard) else {
-            return []
-        }
-        return .copy
+        acceptsDrops ? ShelfService.shared.dropOperation(for: sender.draggingPasteboard) : []
     }
 }
 
@@ -96,25 +91,36 @@ struct ShelfTilesView: NSViewRepresentable {
     var pinnedIDs: Set<UUID>
     var revealID: UUID?
     var revealSerial: Int
+    /// Only here to redraw the tiles as their files' sizes arrive.
+    var detailsRevision: Int
+    /// Tiles that leave their picture out, while it travels there.
+    var awaited: Set<UUID> = []
     /// The island lays tiles out sideways: rows fill its height and columns
     /// continue past its edge, so a short strip never scrolls down.
     var sideways = false
+    /// Room past the last row for controls floating over it.
+    var footerRoom: CGFloat = 0
+    /// Built and laid out, and out of reach until it is shown.
+    var dormant = false
+    /// Told how far the tiles are scrolled, and what lies past each end.
+    var scrolled: ((ShelfTilesScroll) -> Void)?
 
-    static let tileSize = NSSize(width: 78, height: 88)
-    static let spacing: CGFloat = 10
-    static let inset: CGFloat = 4
+    static let tileSize = ShelfTileLayout.tileSize
+    static let spacing = ShelfTileLayout.spacing
+    static let inset = ShelfTileLayout.inset
 
     func makeNSView(context: Context) -> NSScrollView {
         // A view built now has nothing to reveal: the docked shelf rebuilds
         // one whenever a drag comes near, and it must open where it left off.
         context.coordinator.revealedSerial = revealSerial
         let scroll = ResizingScrollView()
-        // SwiftUI lays the strip out before it has a size, so the sideways
-        // strip lays out again on resize, keeping its tiles while one is dragged.
+        // SwiftUI fills the view before it has a size, so the tiles are laid
+        // out again on resize, but never from under one being dragged.
         let coordinator = context.coordinator
         scroll.sizeChanged = { [weak scroll, sideways] in
-            guard sideways, let scroll, let items = coordinator.lastRebuiltItems,
-                  !ShelfService.shared.isInternalDragActive else { return }
+            guard let scroll, let items = coordinator.lastRebuiltItems,
+                  sideways || scroll.contentSize.width != coordinator.lastRebuiltContentSize?.width,
+                  !ShelfService.shared.isDragging(from: scroll) else { return }
             Self.rebuildTiles(scroll: scroll, items: items,
                               selection: coordinator.lastRebuiltSelection ?? [],
                               expandedBatches: coordinator.lastRebuiltExpandedBatches ?? [],
@@ -128,7 +134,14 @@ struct ShelfTilesView: NSViewRepresentable {
         scroll.horizontalScrollElasticity = sideways ? .allowed : .none
         scroll.verticalScrollElasticity = sideways ? .none : .allowed
         scroll.contentView.drawsBackground = false
+        scroll.contentView.postsBoundsChangedNotifications = true
+        coordinator.scrollObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: nil) { [weak scroll, weak coordinator] _ in
+            guard let scroll, let coordinator else { return }
+            coordinator.report(scroll)
+        }
         let document = FlippedView()
+        document.footerRoom = footerRoom
         // The island's own surface takes drops there, so a media drop can
         // still offer optimizing instead of landing straight on the shelf.
         document.acceptsDrops = !sideways
@@ -139,7 +152,18 @@ struct ShelfTilesView: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         Self.rebuildTiles(scroll: scroll, items: items, selection: selection, expandedBatches: expandedBatches,
-                          pinnedIDs: pinnedIDs, revealID: revealID, revealSerial: revealSerial, coordinator: context.coordinator)
+                          pinnedIDs: pinnedIDs, revealID: revealID, revealSerial: revealSerial,
+                          detailsRevision: detailsRevision, coordinator: context.coordinator)
+        for case let tile as ShelfTileView in scroll.documentView?.subviews ?? [] { tile.awaitPicture(awaited) }
+        // A transparent view would still take drops and show its tooltips.
+        if scroll.isHidden != dormant { scroll.isHidden = dormant }
+        context.coordinator.scrolled = scrolled
+        context.coordinator.report(scroll)
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        coordinator.scrollObserver.map(NotificationCenter.default.removeObserver)
+        coordinator.scrollObserver = nil
     }
 
     /// Updates the tile layout. Shared with `ShelfTileView`, which
@@ -161,6 +185,7 @@ struct ShelfTilesView: NSViewRepresentable {
                              pinnedIDs: Set<UUID>,
                              revealID: UUID? = nil,
                              revealSerial: Int = 0,
+                             detailsRevision: Int = 0,
                              coordinator: Coordinator? = nil) {
         guard let document = scroll.documentView else { return }
 
@@ -170,7 +195,8 @@ struct ShelfTilesView: NSViewRepresentable {
         // The document remembers its flow, so a rebuild started by a tile
         // after a merge lays out the same way SwiftUI did.
         let sideways = (document as? FlippedView)?.sideways == true
-        let contentWidth = max(scroll.contentSize.width, 276)
+        let footerRoom = (document as? FlippedView)?.footerRoom ?? 0
+        let contentWidth = max(scroll.contentSize.width, tile.width + inset * 2)
         let columns = ShelfTileLayout.columnCount(contentWidth: contentWidth,
                                                    tileWidth: tile.width,
                                                    spacing: spacing,
@@ -197,6 +223,7 @@ struct ShelfTilesView: NSViewRepresentable {
                 && selection == $0.lastRebuiltSelection
                 && expandedBatches == $0.lastRebuiltExpandedBatches
                 && pinnedIDs == $0.lastRebuiltPinnedIDs
+                && detailsRevision == $0.lastRebuiltDetailsRevision
                 && scroll.contentSize == $0.lastRebuiltContentSize
         } ?? false
         if unchanged {
@@ -215,6 +242,7 @@ struct ShelfTilesView: NSViewRepresentable {
         coordinator?.lastRebuiltSelection = selection
         coordinator?.lastRebuiltExpandedBatches = expandedBatches
         coordinator?.lastRebuiltPinnedIDs = pinnedIDs
+        coordinator?.lastRebuiltDetailsRevision = detailsRevision
         coordinator?.lastRebuiltContentSize = scroll.contentSize
 
         // AppKit sends the rest of a mouse gesture to the original view.
@@ -247,7 +275,7 @@ struct ShelfTilesView: NSViewRepresentable {
             scroll.hasHorizontalScroller = size.width > scroll.contentSize.width + 1
             document.frame = NSRect(origin: .zero, size: size)
         } else {
-            let contentHeight = inset * 2 + CGFloat(rows) * tile.height + CGFloat(max(0, rows - 1)) * spacing
+            let contentHeight = inset * 2 + CGFloat(rows) * tile.height + CGFloat(max(0, rows - 1)) * spacing + footerRoom
             scroll.hasVerticalScroller = contentHeight > scroll.contentSize.height + 1
             document.frame = NSRect(x: 0,
                                     y: 0,
@@ -273,7 +301,23 @@ struct ShelfTilesView: NSViewRepresentable {
         var lastRebuiltSelection: Set<UUID>?
         var lastRebuiltExpandedBatches: Set<UUID>?
         var lastRebuiltPinnedIDs: Set<UUID>?
+        var lastRebuiltDetailsRevision: Int?
         var lastRebuiltContentSize: NSSize?
+        var scrollObserver: NSObjectProtocol?
+        var scrolled: ((ShelfTilesScroll) -> Void)?
+        private var reported: ShelfTilesScroll?
+
+        /// After the current pass: a view being updated may not change state.
+        func report(_ scroll: NSScrollView) {
+            guard scrolled != nil, let document = scroll.documentView else { return }
+            let visible = scroll.contentView.bounds, size = document.frame.size
+            let now = ShelfTilesScroll(offset: visible.origin,
+                                       beforeStart: visible.minX > 1 || visible.minY > 1,
+                                       pastEnd: visible.maxX < size.width - 1 || visible.maxY < size.height - 1)
+            guard now != reported else { return }
+            reported = now
+            DispatchQueue.main.async { [weak self] in self?.scrolled?(now) }
+        }
     }
 
     /// Brings a newly added tile into view. scrollToVisible already does
@@ -318,6 +362,7 @@ struct ShelfTilesView: NSViewRepresentable {
 
     private final class FlippedView: ShelfPanelMoveView {
         var sideways = false
+        var footerRoom: CGFloat = 0
         override var isFlipped: Bool { true }
 
         // The island is a fixed window, so its empty tile space must not
@@ -326,7 +371,20 @@ struct ShelfTilesView: NSViewRepresentable {
             guard !sideways else { return }
             super.mouseDown(with: event)
         }
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            guard sideways else { return super.menu(for: event) }
+            let menu = NSMenu()
+            menu.addItem(ShelfFileActions.shared.windowItem())
+            return menu
+        }
     }
+}
+
+struct ShelfTilesScroll: Equatable {
+    var offset: CGPoint = .zero
+    var beforeStart = false
+    var pastEnd = false
 }
 
 /// One tile. Click toggles selection; dragging starts a drag of the whole
@@ -344,8 +402,10 @@ final class ShelfTileView: NSView, NSDraggingSource {
     private var didDrag = false
     private var draggedIDs: [UUID] = []
     private var isDropTargeted = false
+    private var isHovered = false
     private var pendingRebuildAfterDrag = false
     private let iconView = NSImageView()
+    private let detailLabel = NSTextField(labelWithString: "")
     private var closeButton: NSButton!
     private var pinBadge: NSImageView?
     private var expandButton: NSButton?
@@ -358,7 +418,8 @@ final class ShelfTileView: NSView, NSDraggingSource {
         self.isPinned = isPinned
         super.init(frame: NSRect(origin: .zero, size: ShelfTilesView.tileSize))
         wantsLayer = true
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = 14
+        layer?.cornerCurve = .continuous
         syncChrome()
         registerForDraggedTypes(ShelfService.tileDropTypes)
         buildSubviews()
@@ -377,28 +438,34 @@ final class ShelfTileView: NSView, NSDraggingSource {
         let iconChanged = self.item.icon !== item.icon || self.item.hasContentThumbnail != item.hasContentThumbnail
         self.item = item
         if iconChanged { updateIcon() }
+        detailLabel.stringValue = ShelfFileDetails.shared.text(for: item)
         return true
+    }
+
+    fileprivate func awaitPicture(_ awaited: Set<UUID>) {
+        let hidden = awaited.contains(item.id)
+        if iconView.isHidden != hidden { iconView.isHidden = hidden }
     }
 
     private func updateIcon() {
         guard let well = iconView.superview else { return }
-        // The fallback icon keeps its generic inset until a decoded frame arrives.
+        // The fallback icon keeps a little air around it; a real picture
+        // fills the room it has, and its own outline gets the round corners.
         let hasThumbnail = item.hasContentThumbnail
-        iconView.frame = well.bounds.insetBy(dx: hasThumbnail ? 4 : 13, dy: hasThumbnail ? 4 : 8)
+        iconView.frame = ShelfTileLayout.fitted(item.icon.size, in: well.bounds.insetBy(dx: 0, dy: hasThumbnail ? 0 : 2))
         iconView.image = item.icon
+        iconView.wantsLayer = true
+        iconView.layer?.masksToBounds = hasThumbnail
+        iconView.layer?.cornerRadius = hasThumbnail ? 6 : 0
+        iconView.layer?.cornerCurve = .continuous
     }
 
     private func syncChrome() {
         layer?.backgroundColor = isSelected
-            ? NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
-            : nil
-        if isSelected || isDropTargeted {
-            layer?.borderWidth = 2
-            layer?.borderColor = NSColor.controlAccentColor.cgColor
-        } else {
-            layer?.borderWidth = 0
-            layer?.borderColor = nil
-        }
+            ? NSColor.controlAccentColor.cgColor
+            : NSColor.white.withAlphaComponent(isDropTargeted ? 0.14 : isHovered ? 0.08 : 0).cgColor
+        layer?.borderWidth = isDropTargeted ? 2 : 0
+        layer?.borderColor = NSColor.controlAccentColor.cgColor
     }
 
     private func setDropTargeted(_ targeted: Bool) {
@@ -410,106 +477,72 @@ final class ShelfTileView: NSView, NSDraggingSource {
     private func buildSubviews() {
         if item.isBatch { addStackBackplates() }
 
-        let iconWell = NSView(frame: NSRect(x: 7, y: 6, width: 64, height: 50))
-        iconWell.wantsLayer = true
-        iconWell.layer?.cornerRadius = 8
-        iconWell.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.06).cgColor
+        let iconWell = NSView(frame: ShelfTileLayout.pictureArea)
         addSubview(iconWell)
 
         iconView.imageScaling = .scaleProportionallyUpOrDown
-        iconView.autoresizingMask = [.width, .height]
         iconWell.addSubview(iconView)
         updateIcon()
 
-        if item.isBatch {
-            let badge = NSTextField(labelWithString: "\(item.leafCount)")
-            badge.frame = NSRect(x: 50, y: 39, width: 22, height: 15)
-            badge.font = .systemFont(ofSize: 9, weight: .bold)
-            badge.alignment = .center
-            badge.textColor = .white
-            badge.wantsLayer = true
-            badge.layer?.cornerRadius = 7.5
-            badge.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
-            addSubview(badge)
-
-            let expand = NSButton(frame: NSRect(x: 4, y: 4, width: 17, height: 17))
-            expand.image = NSImage(systemSymbolName: isExpanded ? "chevron.down.circle.fill" : "chevron.right.circle.fill",
-                                   accessibilityDescription: nil)
-            expand.isBordered = false
-            expand.bezelStyle = .regularSquare
-            expand.imagePosition = .imageOnly
-            expand.contentTintColor = .secondaryLabelColor
-            expand.target = self
-            expand.action = #selector(toggleBatchExpansion)
-            expandButton = expand
-            addSubview(expand)
-        }
-
         let label = NSTextField(labelWithString: item.title)
-        label.frame = NSRect(x: 3, y: 59, width: 72, height: 24)
-        label.font = .systemFont(ofSize: 10)
+        label.frame = NSRect(x: 2, y: 63, width: 94, height: 15)
+        label.font = .systemFont(ofSize: 11, weight: .semibold)
         label.alignment = .center
         label.lineBreakMode = .byTruncatingMiddle
-        label.maximumNumberOfLines = 2
-        label.textColor = .secondaryLabelColor
+        label.textColor = NSColor.white.withAlphaComponent(isSelected ? 1 : 0.92)
         addSubview(label)
 
-        if isSelected {
-            let badgeY: CGFloat = item.isBatch ? 22 : 4
-            let badge = NSImageView(frame: NSRect(x: 4, y: badgeY, width: 16, height: 16))
-            badge.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
-            badge.contentTintColor = .controlAccentColor
-            addSubview(badge)
+        detailLabel.stringValue = ShelfFileDetails.shared.text(for: item)
+        detailLabel.frame = NSRect(x: 2, y: 78, width: 94, height: 13)
+        detailLabel.font = .monospacedDigitSystemFont(ofSize: 9, weight: .regular)
+        detailLabel.alignment = .center
+        detailLabel.lineBreakMode = .byTruncatingTail
+        detailLabel.textColor = NSColor.white.withAlphaComponent(isSelected ? 0.85 : 0.5)
+        addSubview(detailLabel)
+
+        func cornerButton(_ symbol: String, x: CGFloat, action: Selector) -> NSButton {
+            let button = NSButton(frame: NSRect(x: x, y: 4, width: 20, height: 20))
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold)
+                    .applying(.init(paletteColors: [.white, NSColor.black.withAlphaComponent(0.6)])))
+            button.isBordered = false
+            button.bezelStyle = .regularSquare
+            button.imagePosition = .imageOnly
+            button.target = self
+            button.action = action
+            addSubview(button)
+            return button
         }
 
+        if item.isBatch {
+            expandButton = cornerButton(isExpanded ? "chevron.down.circle.fill" : "chevron.right.circle.fill",
+                                        x: 4, action: #selector(toggleBatchExpansion))
+        }
         // Shares the corner with the remove button, which takes over on hover.
         if isPinned {
-            let badge = NSImageView(frame: NSRect(x: 58, y: 4, width: 17, height: 17))
-            badge.image = NSImage(systemSymbolName: "pin.circle.fill", accessibilityDescription: nil)
-            badge.contentTintColor = .controlAccentColor
+            let badge = NSImageView(frame: NSRect(x: 74, y: 4, width: 20, height: 20))
+            badge.image = NSImage(systemSymbolName: "pin.circle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold)
+                    .applying(.init(paletteColors: [.white, isSelected ? NSColor.black.withAlphaComponent(0.4) : .controlAccentColor])))
             pinBadge = badge
             addSubview(badge)
         }
-
-        closeButton = NSButton(frame: NSRect(x: 58, y: 4, width: 17, height: 17))
-        closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)
-        closeButton.isBordered = false
-        closeButton.bezelStyle = .regularSquare
-        closeButton.imagePosition = .imageOnly
-        closeButton.contentTintColor = .secondaryLabelColor
-        closeButton.target = self
-        closeButton.action = #selector(removeSelf)
+        closeButton = cornerButton("xmark.circle.fill", x: 74, action: #selector(removeSelf))
         closeButton.isHidden = true
-        addSubview(closeButton)
     }
 
     private static func tooltipText(for item: ShelfService.Item) -> String {
         switch item.payload {
         case let .file(url):
-            return ShelfTooltipSupport.text(forFileNamed: item.title, resolvedKind: resolvedFileKind(for: url))
+            return ShelfTooltipSupport.text(forFileNamed: item.title, resolvedKind:
+                [resolvedFileKind(for: url), ShelfFileDetails.shared.dimensions(of: item)].compactMap { $0 }.joined(separator: " · "))
         case let .text(string):
             return ShelfTooltipSupport.text(forText: string)
         case let .link(url):
             return ShelfTooltipSupport.text(forLink: url)
         case .batch:
-            let breakdown = ShelfTooltipSupport.breakdown(of: item.tooltipLeafKinds)
-            let s = L10n.shared.s
-            let strings = ShelfTooltipStrings(itemsFormat: s.shelfTooltipItemsFormat,
-                                              itemsFew: s.shelfTooltipItemsFew,
-                                              imageSingular: s.shelfTooltipImageSingular,
-                                              imageFew: s.shelfTooltipImageFew,
-                                              imagePlural: s.shelfTooltipImagePlural,
-                                              fileSingular: s.shelfTooltipFileSingular,
-                                              fileFew: s.shelfTooltipFileFew,
-                                              filePlural: s.shelfTooltipFilePlural,
-                                              noteSingular: s.shelfTooltipNoteSingular,
-                                              noteFew: s.shelfTooltipNoteFew,
-                                              notePlural: s.shelfTooltipNotePlural,
-                                              linkSingular: s.shelfTooltipLinkSingular,
-                                              linkFew: s.shelfTooltipLinkFew,
-                                              linkPlural: s.shelfTooltipLinkPlural,
-                                              agreement: L10n.shared.language.countAgreement)
-            return ShelfTooltipSupport.text(forPile: breakdown, strings: strings)
+            return ShelfTooltipSupport.text(forPile: ShelfTooltipSupport.breakdown(of: item.tooltipLeafKinds),
+                                            strings: ShelfCountText.strings)
         }
     }
 
@@ -522,18 +555,19 @@ final class ShelfTileView: NSView, NSDraggingSource {
         (try? url.resourceValues(forKeys: [.localizedTypeDescriptionKey]))?.localizedTypeDescription
     }
 
+    /// The rest of a pile, as the corners of two more sheets under its first.
     private func addStackBackplates() {
-        for (index, offset) in [2, 1].enumerated() {
-            let view = NSView(frame: NSRect(x: 7 + CGFloat(offset) * 3,
-                                           y: 6 + CGFloat(offset) * 3,
-                                           width: 64,
-                                           height: 50))
-            view.wantsLayer = true
-            view.layer?.cornerRadius = 8
-            view.layer?.backgroundColor = NSColor.white.withAlphaComponent(index == 0 ? 0.035 : 0.055).cgColor
-            view.layer?.borderWidth = 1
-            view.layer?.borderColor = NSColor.white.withAlphaComponent(0.05).cgColor
-            addSubview(view)
+        let face = ShelfTileLayout.fitted(item.icon.size, in: ShelfTileLayout.pictureArea)
+        for angle in [7.0, -6.0] {
+            let sheet = CALayer()
+            sheet.frame = face
+            sheet.cornerRadius = 6
+            sheet.cornerCurve = .continuous
+            sheet.backgroundColor = NSColor(white: angle > 0 ? 0.42 : 0.56, alpha: 1).cgColor
+            sheet.borderWidth = 0.5
+            sheet.borderColor = NSColor.black.withAlphaComponent(0.35).cgColor
+            sheet.setAffineTransform(CGAffineTransform(rotationAngle: angle * .pi / 180))
+            layer?.addSublayer(sheet)
         }
     }
 
@@ -548,12 +582,16 @@ final class ShelfTileView: NSView, NSDraggingSource {
     override func mouseEntered(with event: NSEvent) {
         closeButton.isHidden = false
         pinBadge?.isHidden = true
+        isHovered = true
+        syncChrome()
         ShelfTooltipPopover.shared.scheduleShow(text: Self.tooltipText(for: item), for: self)
     }
 
     override func mouseExited(with event: NSEvent) {
         closeButton.isHidden = true
         pinBadge?.isHidden = false
+        isHovered = false
+        syncChrome()
         ShelfTooltipPopover.shared.hide()
     }
 
@@ -575,64 +613,68 @@ final class ShelfTileView: NSView, NSDraggingSource {
         // context menu covers the same corner of the tile it anchors to.
         ShelfTooltipPopover.shared.hide()
 
-        let strings = L10n.shared.s
-        let menu = NSMenu()
-        let pin = NSMenuItem(title: isPinned ? strings.shelfActionUnpin : strings.shelfActionPin,
-                             action: #selector(togglePin),
-                             keyEquivalent: "")
-        pin.target = self
-        pin.image = NSImage(systemSymbolName: isPinned ? "pin.slash" : "pin", accessibilityDescription: nil)
-        menu.addItem(pin)
-        // Notes and links have nothing to open or reveal.
-        guard !urls.isEmpty else { return menu }
-        menu.addItem(.separator())
+        let shelf = ShelfService.shared
+        let strings = L10n.shared.s, cacheStrings = FeatureStrings.fileCache(L10n.shared.language)
+        func entry(_ title: String, _ symbol: String, _ action: Selector?) -> NSMenuItem {
+            let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            entry.target = self
+            entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            return entry
+        }
 
-        let open = NSMenuItem(title: strings.shelfActionOpen,
-                              action: #selector(openFiles),
-                              keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
+        // Getting to the file, working on it, where it is kept, and letting
+        // go of it. Notes and links have nothing to open or work on.
+        var groups: [[NSMenuItem]] = []
+        if !urls.isEmpty {
+            let openWith = entry(strings.shelfActionOpenWith, "square.grid.2x2", nil)
+            let applications = commonApplications(for: urls)
+            openWith.isEnabled = !applications.isEmpty
+            if !applications.isEmpty { openWith.submenu = applicationsMenu(applications) }
+            let share = sharePresenter.shareMenuItem(for: urls, title: strings.shelfActionShare)
+            share.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
+            groups.append([entry(strings.shelfActionOpen, "arrow.up.forward.app", #selector(openFiles)), openWith,
+                           entry(strings.cleanerRevealInFinder, "folder", #selector(revealFiles)), share])
 
-        let openWith = NSMenuItem(title: strings.shelfActionOpenWith,
-                                  action: nil,
-                                  keyEquivalent: "")
-        let applications = commonApplications(for: urls)
-        if applications.isEmpty {
-            openWith.isEnabled = false
-        } else {
-            let submenu = NSMenu(title: strings.shelfActionOpenWith)
-            for applicationURL in applications.prefix(40) {
-                let entry = NSMenuItem(title: FileManager.default.displayName(atPath: applicationURL.path),
-                                       action: #selector(openFilesWithApplication(_:)),
-                                       keyEquivalent: "")
-                entry.target = self
-                entry.representedObject = applicationURL
-                let icon = NSWorkspace.shared.icon(forFile: applicationURL.path)
-                icon.size = NSSize(width: 16, height: 16)
-                entry.image = icon
-                submenu.addItem(entry)
+            var tools = ShelfFileActions.shared.items(for: urls)
+            if AppFeature.screenshot.isAvailable, ShelfInteractionSupport.editableImage(in: urls) != nil {
+                tools.insert(entry(FeatureStrings.screenshot(L10n.shared.language).editButton,
+                                   "pencil.and.outline", #selector(editImage)), at: 0)
             }
-            openWith.submenu = submenu
+            groups.append(tools)
         }
-        menu.addItem(openWith)
-
-        if AppFeature.screenshot.isAvailable, ShelfInteractionSupport.editableImage(in: urls) != nil {
-            let edit = NSMenuItem(title: FeatureStrings.screenshot(L10n.shared.language).editButton,
-                                  action: #selector(editImage),
-                                  keyEquivalent: "")
-            edit.target = self
-            menu.addItem(edit)
+        var places = [entry(isPinned ? strings.shelfActionUnpin : strings.shelfActionPin,
+                            isPinned ? "pin.slash" : "pin", #selector(togglePin))]
+        // Another way to split a cache up than dragging.
+        if shelf.dragItemsForTile(item.id).count < shelf.leaves.count {
+            places.append(entry(cacheStrings.moveToNewCache, "tray.and.arrow.down", #selector(moveToNewCache)))
         }
+        if window === NotchService.shared.presentationWindow { places.append(ShelfFileActions.shared.windowItem()) }
+        groups.append(places)
+        groups.append([entry(FeatureStrings.mouseExceptions(L10n.shared.language).removeButton,
+                             "minus.circle", #selector(removeFromCache))])
 
-        menu.addItem(sharePresenter.shareMenuItem(for: urls, title: strings.shelfActionShare))
-        menu.addItem(.separator())
-
-        let reveal = NSMenuItem(title: strings.cleanerRevealInFinder,
-                                action: #selector(revealFiles),
-                                keyEquivalent: "")
-        reveal.target = self
-        menu.addItem(reveal)
+        let menu = NSMenu()
+        for group in groups where !group.isEmpty {
+            if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+            group.forEach(menu.addItem)
+        }
         return menu
+    }
+
+    private func applicationsMenu(_ applications: [URL]) -> NSMenu {
+        let submenu = NSMenu(title: L10n.shared.s.shelfActionOpenWith)
+        for applicationURL in applications.prefix(40) {
+            let entry = NSMenuItem(title: FileManager.default.displayName(atPath: applicationURL.path),
+                                   action: #selector(openFilesWithApplication(_:)),
+                                   keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = applicationURL
+            let icon = NSWorkspace.shared.icon(forFile: applicationURL.path)
+            icon.size = NSSize(width: 16, height: 16)
+            entry.image = icon
+            submenu.addItem(entry)
+        }
+        return submenu
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -670,8 +712,18 @@ final class ShelfTileView: NSView, NSDraggingSource {
         ShelfService.shared.removeItem(item.id)
     }
 
+    /// The whole selection, when the tile is part of it.
+    @objc private func removeFromCache() {
+        let shelf = ShelfService.shared
+        shelf.removeItems(shelf.selection.contains(item.id) ? Array(shelf.selection) : [item.id])
+    }
+
     @objc private func togglePin() {
         ShelfService.shared.toggleItemPin(item.id)
+    }
+
+    @objc private func moveToNewCache() {
+        ShelfService.shared.moveToNewCache(startingAt: item)
     }
 
     @objc private func toggleBatchExpansion() {
@@ -751,9 +803,12 @@ final class ShelfTileView: NSView, NSDraggingSource {
             shelf.finishPreparingDrag(prepared)
             guard !prepared.living.isEmpty else { return }
             self.draggedIDs = prepared.living.map(\.id)
+            // Picked up as it lies in the tile, where the pile's other files are.
+            let area = self.iconView.superview?.frame ?? ShelfTileLayout.pictureArea
             let draggingItems = prepared.living.map { entry in
                 let draggingItem = NSDraggingItem(pasteboardWriter: shelf.pasteboardWriter(for: entry))
-                draggingItem.setDraggingFrame(self.bounds, contents: entry.icon)
+                draggingItem.setDraggingFrame(
+                    ShelfTileLayout.fitted(entry.icon.size, in: area.insetBy(dx: 0, dy: entry.hasContentThumbnail ? 0 : 2)), contents: entry.icon)
                 return draggingItem
             }
             shelf.beginInternalDrag(items: prepared.living, from: source,
@@ -771,7 +826,7 @@ final class ShelfTileView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        ShelfService.shared.internalDragMoved(to: screenPoint)
+        ShelfService.shared.followInternalDrag(to: screenPoint, from: self)
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {

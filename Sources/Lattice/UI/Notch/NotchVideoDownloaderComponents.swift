@@ -88,9 +88,7 @@ extension NotchVideoDownloaderView {
             Spacer(minLength: 4)
 
             // Download Button
-            Button {
-                downloader.download()
-            } label: {
+            Button(action: startDownload) {
                 Text(VideoDownloaderStrings.download)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white)
@@ -212,7 +210,7 @@ extension NotchVideoDownloaderView {
 
     // MARK: - Controls Row (Failed State: Occupies same slot as review/completed controls)
 
-    func failedControlsRow(info: VideoDownloadInfo, error: String) -> some View {
+    var failedControlsRow: some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.red)
@@ -224,7 +222,7 @@ extension NotchVideoDownloaderView {
                     .foregroundStyle(.red)
                     .lineLimit(1)
 
-                Text(VideoDownloadRequest.cleanErrorMessage(error))
+                Text(downloader.notice ?? "")
                     .font(.system(size: 9.5))
                     .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(1)
@@ -255,9 +253,7 @@ extension NotchVideoDownloaderView {
                 .fixedSize(horizontal: true, vertical: false)
             }
 
-            Button {
-                downloader.download()
-            } label: {
+            Button(action: startDownload) {
                 Text(VideoDownloaderStrings.retry)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
@@ -288,21 +284,14 @@ extension NotchVideoDownloaderView {
             Image(systemName: "exclamationmark.circle")
                 .font(.system(size: 18))
                 .foregroundStyle(.secondary)
-            let displayError: String = {
-                if downloader.websiteFailure == .authentication {
-                    return downloader.websiteSessions.hasSession
-                        ? VideoDownloaderStrings.noAccessNotice
-                        : VideoDownloaderStrings.loginRequiredNotice
-                }
-                return downloader.error ?? VideoDownloaderStrings.fetchFailedNotice
-            }()
-            Text(displayError)
+                .frame(height: 22)
+            Text(downloader.notice ?? "")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
+                .frame(maxWidth: VideoDownloader.noticeWidth)
             if downloader.websiteFailure != nil {
                 let sessionButtonTitle = downloader.websiteSessions.hasSession
                     ? VideoDownloaderStrings.tryDifferentSessions
@@ -326,7 +315,8 @@ extension NotchVideoDownloaderView {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 15)
+        // The page's own gap makes up the rest.
+        .padding(.top, 6)
     }
 
     // MARK: - Missing Tools Gate
@@ -361,6 +351,11 @@ extension NotchVideoDownloaderView {
     }
 
     // MARK: - Helpers
+
+    private func startDownload() {
+        downloader.download()
+        if surface == .island, !isSettingsPreview { NotchService.shared.videoDownloadBegan() }
+    }
 
     func thumbnailBox(duration: String?, width: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .bottomTrailing) {

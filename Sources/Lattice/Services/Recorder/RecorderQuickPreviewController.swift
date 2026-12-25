@@ -171,7 +171,7 @@ final class RecorderQuickPreviewController {
 
     private func scheduleAutoDismiss() {
         guard !closed, !quickLookOpen, !pointerInside, !systemSharing, !menuOpen,
-              !model.sharing, let timeout = closePolicy.timeout else { return }
+              !model.sharing, model.handover == nil, let timeout = closePolicy.timeout else { return }
         dismissWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.close() }
         dismissWork = work
@@ -183,6 +183,7 @@ final class RecorderQuickPreviewController {
         focusLoss = PreviewFocusLoss(window: window, ignoresLoss: { [weak self] in
             guard let self else { return true }
             return self.closed || self.quickLookOpen || self.systemSharing || self.menuOpen || self.model.sharing
+                || self.model.handover != nil
         }, onLoss: { [weak self] in self?.close() })
     }
 
@@ -256,47 +257,87 @@ final class RecorderQuickPreviewController {
         if wasInNotch { NotchService.shared.collapse() }
     }
 
-    private func performCopy() {
-        guard let url, RecordingFileActions.copy(url) else { return }
-        completeQuickAction()
+    /// Runs an action on the recording as it leaves Lattice, its pointer drawn
+    /// in. That is usually ready by now; until it is, the button that asked
+    /// shows progress and the preview stays.
+    private func withFinishedRecording(_ handover: RecorderQuickPreviewModel.Handover,
+                                       _ action: @escaping (URL) -> Void) {
+        guard !closed, model.handover == nil, let url else { return }
+        dismissWork?.cancel()
+        dismissWork = nil
+        if let ready = RecorderTakeStore.finishedRecordingIfReady(for: url) { action(ready); return }
+        model.handover = handover
+        Task { @MainActor [weak self] in
+            let finished = await RecorderTakeStore.finishedRecording(for: url)
+            guard let self, !self.closed, self.url == url else { return }
+            self.model.handover = nil
+            action(finished)
+        }
     }
 
+    private func performCopy() {
+        withFinishedRecording(.copy) { [weak self] file in
+            guard let self else { return }
+            if RecordingFileActions.place(file) { self.completeQuickAction() } else { self.scheduleAutoDismiss() }
+        }
+    }
+
+    /// Closing the preview meanwhile does not stop the save: it was asked for.
     private func performDownload() {
-        guard let url else { return }
-        if RecordingFileActions.save(url) { completeQuickAction() } else { scheduleAutoDismiss() }
+        guard !closed, model.handover == nil, let url else { return }
+        dismissWork?.cancel()
+        dismissWork = nil
+        model.handover = .save
+        RecordingFileActions.save(url) { [weak self] saved in
+            guard let self, !self.closed, self.url == url else { return }
+            self.model.handover = nil
+            if saved { self.completeQuickAction() } else { self.scheduleAutoDismiss() }
+        }
     }
 
     private func performSaveAs() {
-        guard let url else { return }
+        guard let url, model.handover == nil else { return }
         dismissWork?.cancel()
         dismissWork = nil
+        let strings = FeatureStrings.recorder(L10n.shared.language)
+        // The pointer is drawn into an MP4; a recording without one goes out as it is.
+        let ext = RecorderTakeStore.keepsPointerApart(url) ? "mp4" : url.pathExtension
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = url.lastPathComponent
+        panel.nameFieldStringValue = ScreenRecorderService.saveDestination(
+            strings: strings, fileExtension: ext, date: RecordingFileActions.recordedAt(url)).lastPathComponent
         panel.canCreateDirectories = true
         let response = ScreenshotWindowLayering.runModalPanel(panel, above: self.panel)
         guard response == .OK, let target = panel.url else {
             scheduleAutoDismiss()
             return
         }
-        do {
-            try RecorderFileCopy.save(from: url, to: target, replacing: true)
-            let strings = FeatureStrings.recorder(L10n.shared.language)
-            let folder = target.deletingLastPathComponent().lastPathComponent
-            QuickToolHUD.show(icon: "square.and.arrow.down",
-                              message: String(format: strings.savedHUDFormat, folder))
-            completeQuickAction()
-        } catch {
-            NSSound.beep()
-            scheduleAutoDismiss()
+        withFinishedRecording(.save) { [weak self] file in
+            guard let self else { return }
+            do {
+                // The movie as recorded, when its pointer could not be drawn,
+                // is another kind of file than the one just named.
+                guard file.pathExtension.lowercased() == ext.lowercased() else { throw CocoaError(.fileWriteUnknown) }
+                try RecorderFileCopy.save(from: file, to: target, replacing: true)
+                let folder = target.deletingLastPathComponent().lastPathComponent
+                QuickToolHUD.show(icon: "square.and.arrow.down",
+                                  message: String(format: strings.savedHUDFormat, folder))
+                self.completeQuickAction()
+            } catch {
+                NSSound.beep()
+                QuickToolHUD.show(icon: "square.and.arrow.down", message: strings.exportFailed)
+                self.scheduleAutoDismiss()
+            }
         }
     }
 
     /// Present the system picker from the *visible* window. The zero-sized
     /// representable behind the embedded toolbar is not a reliable popover anchor.
     private func performSystemShare() {
-        guard !closed, !systemSharing, let url else { return }
-        dismissWork?.cancel()
-        dismissWork = nil
+        guard !systemSharing else { return }
+        withFinishedRecording(.share) { [weak self] file in self?.showSharePicker(for: file) }
+    }
+
+    private func showSharePicker(for file: URL) {
         let window = shownInNotch ? NotchService.shared.presentationWindow : panel
         guard let window, let content = window.contentView, window.isVisible else {
             NSSound.beep()
@@ -310,7 +351,7 @@ final class RecorderQuickPreviewController {
         let anchorPoint = CGPoint(x: min(max(pointInContent.x, bounds.minX + 1), bounds.maxX - 1),
                                   y: min(max(pointInContent.y, bounds.minY + 1), bounds.maxY - 1))
         systemSharing = true
-        let shown = sharePresenter.present(for: [url], from: content,
+        let shown = sharePresenter.present(for: [file], from: content,
                                           relativeTo: CGRect(origin: anchorPoint,
                                                              size: CGSize(width: 1, height: 1))) { [weak self] chosen in
             guard let self else { return }
@@ -470,7 +511,7 @@ final class RecorderQuickPreviewController {
         }
         quickLookOpen = true
         let shown = ScreenshotQuickLookController.shared.show(
-            url: url, owner: panel ?? NotchService.shared.presentationWindow,
+            url: url, owner: panel ?? NotchService.shared.windowForQuickLook(),
             onDismiss: { [weak self] in
                 guard let self, self.url == url else { return }
                 self.quickLookOpen = false
@@ -494,7 +535,11 @@ final class RecorderQuickPreviewController {
     private func openWith(_ app: URL) {
         guard let url else { return }
         close()
-        NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        Task { @MainActor in
+            let file = await RecorderTakeStore.finishedRecording(for: url)
+            _ = try? await NSWorkspace.shared.open([file], withApplicationAt: app,
+                                                   configuration: NSWorkspace.OpenConfiguration())
+        }
     }
 
     private func revealInFinder() {
@@ -503,42 +548,74 @@ final class RecorderQuickPreviewController {
     }
 }
 
-/// Copy, save and edit for a recording file, shared by the recording preview
-/// and the recent captures list.
+/// Copy, save and edit for a recording file, shared by the recording preview,
+/// the recent captures list and what happens after a recording by itself.
+/// Whatever leaves Lattice here has the pointer drawn in.
 enum RecordingFileActions {
+    static func recordedAt(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+    }
+
+    /// Puts a finished file on the clipboard.
     @discardableResult
-    static func copy(_ url: URL) -> Bool {
+    static func place(_ file: URL, announces: Bool = true) -> Bool {
+        let strings = FeatureStrings.recorder(L10n.shared.language)
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        guard pasteboard.writeObjects([url as NSURL]) else {
+        guard pasteboard.writeObjects([file as NSURL]) else {
             NSSound.beep()
+            if !announces { QuickToolHUD.show(icon: "doc.on.doc", message: strings.exportFailed) }
             return false
         }
         pasteboard.declareLatticeSource()
-        QuickToolHUD.show(icon: "doc.on.doc", message: FeatureStrings.recorder(L10n.shared.language).copiedHUD)
+        if announces { QuickToolHUD.show(icon: "doc.on.doc", message: strings.copiedHUD) }
         return true
     }
 
-    /// Saves a copy into the capture folder; false when nothing was saved.
-    @discardableResult
-    static func save(_ url: URL) -> Bool {
+    /// Copies the recording once its pointer is drawn. Something copied while
+    /// that took its time is newer and stays on the clipboard.
+    static func copy(_ url: URL, announces: Bool = true) {
+        if let ready = RecorderTakeStore.finishedRecordingIfReady(for: url) {
+            _ = place(ready, announces: announces)
+            return
+        }
+        let before = NSPasteboard.general.changeCount
+        Task { @MainActor in
+            let file = await RecorderTakeStore.finishedRecording(for: url)
+            guard NSPasteboard.general.changeCount == before else { return }
+            _ = place(file, announces: announces)
+        }
+    }
+
+    /// Saves a copy into the capture folder and says whether it did. A movie
+    /// can be gigabytes, so none of it is read or written on the main thread.
+    static func save(_ url: URL, recordedAt date: Date? = nil, icon: String = "square.and.arrow.down",
+                     completion: ((Bool) -> Void)? = nil) {
         let strings = FeatureStrings.recorder(L10n.shared.language)
-        let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension
-        do {
-            let destination = try CaptureSaveLocation.withFolder { folder in
-                try CaptureSaveNaming.copyFile(from: url, in: folder,
-                                               date: (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date(),
-                                               media: .recording, ext: ext)
+        let waits = RecorderTakeStore.finishedRecordingIfReady(for: url) == nil
+        if waits, completion == nil { QuickToolHUD.show(icon: icon, message: strings.exportingLabel) }
+        Task { @MainActor in
+            let file = await RecorderTakeStore.finishedRecording(for: url)
+            let saved = await Task.detached(priority: .userInitiated) { () -> Result<URL, Error> in
+                Result {
+                    try CaptureSaveLocation.withFolder { folder in
+                        try CaptureSaveNaming.copyFile(from: file, in: folder, date: date ?? recordedAt(url),
+                                                       media: .recording,
+                                                       ext: file.pathExtension.isEmpty ? "mov" : file.pathExtension)
+                    }
+                }
+            }.value
+            switch saved {
+            case .success(let destination):
+                let folder = destination.deletingLastPathComponent().lastPathComponent
+                QuickToolHUD.show(icon: icon, message: String(format: strings.savedHUDFormat, folder))
+                completion?(true)
+            case .failure(CaptureSaveLocation.Failure.notSelected):
+                completion?(false)
+            case .failure(let error):
+                CaptureSaveLocation.presentSaveError(error)
+                completion?(false)
             }
-            let folder = destination.deletingLastPathComponent().lastPathComponent
-            QuickToolHUD.show(icon: "square.and.arrow.down",
-                              message: String(format: strings.savedHUDFormat, folder))
-            return true
-        } catch CaptureSaveLocation.Failure.notSelected {
-            return false
-        } catch {
-            CaptureSaveLocation.presentSaveError(error)
-            return false
         }
     }
 

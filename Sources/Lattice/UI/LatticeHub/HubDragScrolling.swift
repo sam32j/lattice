@@ -48,12 +48,18 @@ final class HubDragScrolling {
             let point = clip.convert(windowPoint, from: nil)
             let viewport = clip.bounds
             if viewport.insetBy(dx: -8, dy: -8).contains(point), let document = scroll.documentView {
-                let maxX = max(0, document.bounds.width - viewport.width)
-                let maxY = max(0, document.bounds.height - viewport.height)
-                let dx = maxX > 0 ? speed(point.x, minimum: viewport.minX, maximum: viewport.maxX) : 0
-                let dy = maxY > 0 ? speed(point.y, minimum: viewport.minY, maximum: viewport.maxY) : 0
-                let next = CGPoint(x: min(maxX, max(0, viewport.minX + dx * elapsed)),
-                                   y: min(maxY, max(0, viewport.minY + dy * elapsed)))
+                // Content margins put the resting origin before zero. Clamping
+                // to zero took them for a scrolled distance and threw every
+                // tile out of line with the page as soon as a drag began.
+                let insets = scroll.contentInsets
+                let minX = -insets.left, minY = -insets.top
+                let maxX = max(minX, document.bounds.width + insets.right - viewport.width)
+                let maxY = max(minY, document.bounds.height + insets.bottom - viewport.height)
+                let dx = maxX > minX ? speed(point.x, minimum: viewport.minX, maximum: viewport.maxX) : 0
+                let dy = maxY > minY ? speed(point.y, minimum: viewport.minY, maximum: viewport.maxY) : 0
+                let next = CGPoint(
+                    x: dx == 0 ? viewport.minX : min(maxX, max(minX, viewport.minX + dx * elapsed)),
+                    y: dy == 0 ? viewport.minY : min(maxY, max(minY, viewport.minY + dy * elapsed)))
                 if next != viewport.origin {
                     clip.scroll(to: next)
                     scroll.reflectScrolledClipView(clip)

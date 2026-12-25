@@ -13,8 +13,9 @@ enum QuickToggleAction: String, CaseIterable {
     }
 }
 
-/// One-click system actions, all on demand: nothing runs, observes or polls
-/// while the panel is closed. Each action reports a short-lived state so the
+/// One-click system actions, all on demand: nothing runs or polls while the
+/// panel is closed, and only a change of the system's appearance is listened
+/// for. Each action reports a short-lived state so the
 /// row can show progress and the outcome.
 final class QuickTogglesService: ObservableObject {
     static let shared = QuickTogglesService()
@@ -30,8 +31,14 @@ final class QuickTogglesService: ObservableObject {
     private let workQueue = DispatchQueue(label: "io.github.sam32j.lattice.quick-toggles", qos: .userInitiated)
     private var trashConfirmationPending = false
     private let darkModeHotkey = QuickToolHotkey(id: 26)
+    private var appearanceObserver: NSObjectProtocol?
 
     private init() {
+        systemAppearanceIsDark = Self.appearanceTheme?.get()
+        appearanceObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
+            self?.systemAppearanceIsDark = Self.appearanceTheme?.get()
+        }
         syncWithPreferences()
         DesktopCurtainService.shared.syncWithPreferences()
     }
@@ -56,23 +63,17 @@ final class QuickTogglesService: ObservableObject {
         Permissions.shared.openAutomationSettings()
     }
 
-    // MARK: - Current system state (read on demand, never observed)
+    // MARK: - Current system state
 
     var hiddenFilesShown: Bool {
         finderFlag(QuickTogglesSupport.showAllFilesKey, default: false)
     }
 
-    /// Current system appearance, read from the same WindowServer switch the
-    /// toggle flips; nil when the symbol is unavailable.
-    var systemAppearanceIsDark: Bool? {
-        pendingDarkMode ?? Self.appearanceTheme?.get()
-    }
-
-    /// The appearance a toggle has asked for but not yet applied. Its icon
-    /// reads this, so the symbol animates before the switch.
-    @Published private var pendingDarkMode: Bool?
-    /// Long enough for the control's symbol to finish turning over.
-    static let darkModeApplyDelay: TimeInterval = 0.3
+    /// Current system appearance, from the same WindowServer switch the toggle
+    /// flips; nil when the symbol is unavailable. Kept rather than asked for:
+    /// controls read it whenever they are drawn, and an answer from the window
+    /// server can take several frames while the island is opening.
+    @Published private(set) var systemAppearanceIsDark: Bool?
 
     var desktopIconsShown: Bool {
         if DesktopCurtainService.shared.isCurtainActive {
@@ -108,9 +109,9 @@ final class QuickTogglesService: ObservableObject {
             return
         }
         let target = !theme.get()
-        pendingDarkMode = nil
         states[.darkMode] = nil
         theme.set(target)
+        systemAppearanceIsDark = target
     }
 
     // MARK: - Trash

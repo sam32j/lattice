@@ -68,7 +68,7 @@ final class DoNotDisturbState: ObservableObject {
 
     private func setupPollTimer() {
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.refresh()
+            if !OutgoingDrag.isActive { self?.refresh() }
         }
         RunLoop.main.add(timer, forMode: .common)
         pollTimer = timer

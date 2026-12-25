@@ -47,7 +47,7 @@ struct HubToolSurface<Content: View>: View {
                 let frame = layout.frames[preview]
                 let isPressed = isEditing && pressedTool == item && activeTool == nil
                 cellContent(item)
-                    .scaleEffect(isPressed && !reduceMotion ? (inNotch ? 0.93 : 0.96) : 1)
+                    .modifier(HubGlassScale(scale: isPressed && !reduceMotion ? (inNotch ? 0.93 : 0.96) : 1))
                     .modifier(HubTileArrival(arrives: !reduceMotion && known.map { !$0.contains(item.id) } == true,
                                              delay: Self.slide * 0.8))
                     .frame(width: frame.width, height: frame.height)
@@ -55,6 +55,7 @@ struct HubToolSurface<Content: View>: View {
                     .contentShape(Rectangle())
                     .modifier(HubTileSlot(origin: frame.origin, rowStride: rowStride(frame.height)))
                     .animation(reduceMotion ? nil : .easeInOut(duration: Self.slide), value: preview)
+                    .environment(\.hubGlassLifted, activeTool == item)
                     .opacity(activeTool == item ? 0 : 1)
                     .id(item.id)
                     // One taken away goes at once, as its slot closes up.
@@ -127,7 +128,7 @@ private struct HubTileSlot: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(max(0.001, HubStripLayout.wrapScale(y: origin.y, rowStride: rowStride)))
+            .modifier(HubGlassScale(scale: max(0.001, HubStripLayout.wrapScale(y: origin.y, rowStride: rowStride))))
             .offset(x: origin.x, y: origin.y)
     }
 }
@@ -144,7 +145,7 @@ private struct HubTileArrival: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(arrived ? 1 : 0.001)
+            .modifier(HubGlassScale(scale: arrived ? 1 : 0.001))
             // Only this tile: `withAnimation` would also restart the slides
             // under way around it.
             .animation(.easeOut(duration: 0.18).delay(delay), value: arrived)

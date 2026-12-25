@@ -765,6 +765,14 @@ final class ScreenRecorderService: ObservableObject {
             finishPresentation(take, cachedURL: cachedURL, savedURL: nil, reason: reason)
             return
         }
+        // The saved movie has the pointer drawn in, which takes a while. The
+        // recording shows right away and its file follows. A disk that just
+        // filled up has no room to draw into: the movie is saved as recorded.
+        if reason == nil, let cachedURL, FileManager.default.fileExists(atPath: take.pointerURL.path) {
+            finishPresentation(take, cachedURL: cachedURL, savedURL: nil, reason: nil)
+            RecordingFileActions.save(cachedURL, recordedAt: take.startedAt, icon: "record.circle")
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let saved: Result<URL, Error> = Result {
                 try CaptureSaveLocation.withFolder { folder in
@@ -789,6 +797,11 @@ final class ScreenRecorderService: ObservableObject {
         let defaults = UserDefaults.standard
         let opensEditor = defaults.object(forKey: DefaultsKey.recorderOpenEditor) as? Bool ?? true
         let stableURL = cachedURL ?? savedURL
+        // First: whatever leaves Lattice below is drawn from these.
+        if let cachedURL {
+            RecorderTakeStore.shared.saveSidecars(from: take, alongside: cachedURL)
+            RecorderTakeStore.prewarmDragRender(for: cachedURL)
+        }
 
         // File Cache is separate from Recent Captures. Give Shelf a durable
         // source before deleting the private take; its copy runs on its own
@@ -796,7 +809,14 @@ final class ScreenRecorderService: ObservableObject {
         if defaults.bool(forKey: DefaultsKey.recorderAddToFileCache),
            AppFeature.shelf.isAvailable,
            defaults.bool(forKey: DefaultsKey.shelfEnabled) {
-            ShelfService.shared.shelveRecordingCopy(from: stableURL ?? take.videoURL)
+            if let stableURL, RecorderTakeStore.finishedRecordingIfReady(for: stableURL) == nil {
+                Task { @MainActor in
+                    ShelfService.shared.shelveRecordingCopy(
+                        from: await RecorderTakeStore.finishedRecording(for: stableURL))
+                }
+            } else {
+                ShelfService.shared.shelveRecordingCopy(from: stableURL ?? take.videoURL)
+            }
         }
         // A low-space stop is important regardless of the auto-save setting.
         if let reason {
@@ -813,23 +833,12 @@ final class ScreenRecorderService: ObservableObject {
             // An editor owns and deletes its *private* take on close. Never
             // promise a clipboard file URL that the editor can invalidate.
             if let stableURL {
-                let pasteboard = NSPasteboard.general
-                pasteboard.clearContents()
-                if pasteboard.writeObjects([stableURL as NSURL]) {
-                    pasteboard.declareLatticeSource()
-                } else {
-                    NSSound.beep()
-                    QuickToolHUD.show(icon: "doc.on.doc", message: strings.exportFailed)
-                }
+                RecordingFileActions.copy(stableURL, announces: false)
             } else {
                 NSSound.beep()
             }
         }
 
-        if let cachedURL {
-            RecorderTakeStore.shared.saveSidecars(from: take, alongside: cachedURL)
-            RecorderTakeStore.prewarmDragRender(for: cachedURL)
-        }
         if opensEditor, openEditor(with: take, preservedRecordingURL: stableURL) {
             return  // The editor retains the master until its window closes.
         }

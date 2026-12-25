@@ -110,6 +110,18 @@ struct VideoDownloaderFeatureStrings {
     let disconnectConfirmMessage: String
     let selectProfilePanelPrompt: String
     let selectProfilePanelMessage: String
+    let keychainNoteFormat: String
+
+    // Recent downloads
+    let copyFilePath: String
+    let removeFromHistory: String
+    let fileNotFoundTitle: String
+    let fileNotFoundDetail: String
+
+    // Settings page cards
+    let cardTitle: String
+    let supportedSites: String
+    let recentEmpty: String
 
     func readyTitle(browser: String) -> String {
         String(format: readyTitleFormat, browser)
@@ -191,7 +203,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Cancel",
         download: "Download",
         retry: "Retry",
-        recent: "Recent",
+        recent: "Recent downloads",
         clearHistory: "Clear history",
         showInFinder: "Show in Finder",
         fetchFailedNotice: "Couldn't fetch the video. Check the link and retry.",
@@ -253,7 +265,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Disconnect Browser Session?",
         disconnectConfirmMessage: "Are you sure you want to disconnect this browser session? Downloads will no longer use your signed-in cookies.",
         selectProfilePanelPrompt: "Select Profile",
-        selectProfilePanelMessage: "Choose the browser profile directory containing your session cookies"
+        selectProfilePanelMessage: "Choose the browser profile directory containing your session cookies",
+        keychainNoteFormat: "macOS asks once for “%@”. Enter your Mac password and choose Always Allow.",
+        copyFilePath: "Copy File Path",
+        removeFromHistory: "Remove from History",
+        fileNotFoundTitle: "File Not Found",
+        fileNotFoundDetail: "It was moved or deleted:",
+        cardTitle: "Download video",
+        supportedSites: "Works with YouTube, Bilibili, TikTok, X, and many other sites",
+        recentEmpty: "Nothing downloaded yet"
     )
 
     static let zhHans = VideoDownloaderFeatureStrings(
@@ -284,7 +304,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "取消",
         download: "下载",
         retry: "重试",
-        recent: "最近",
+        recent: "最近下载",
         clearHistory: "清除历史记录",
         showInFinder: "在访达中显示",
         fetchFailedNotice: "无法获取视频，请检查链接后重试。",
@@ -346,7 +366,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "断开浏览器会话？",
         disconnectConfirmMessage: "确定要断开此浏览器会话吗？下载将不再使用已登录的 Cookie。",
         selectProfilePanelPrompt: "选择个人资料",
-        selectProfilePanelMessage: "选择包含会话 Cookie 的浏览器个人资料目录"
+        selectProfilePanelMessage: "选择包含会话 Cookie 的浏览器个人资料目录",
+        keychainNoteFormat: "macOS 会询问一次“%@”。请输入 Mac 登录密码并选择“始终允许”。",
+        copyFilePath: "拷贝文件路径",
+        removeFromHistory: "从历史记录中移除",
+        fileNotFoundTitle: "未找到文件",
+        fileNotFoundDetail: "文件已被移动或删除：",
+        cardTitle: "下载视频",
+        supportedSites: "支持 YouTube、哔哩哔哩、TikTok、X 等众多网站",
+        recentEmpty: "尚未下载任何内容"
     )
 
     static let zhTW = VideoDownloaderFeatureStrings(
@@ -377,7 +405,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "取消",
         download: "下載",
         retry: "重試",
-        recent: "最近",
+        recent: "最近下載",
         clearHistory: "清除記錄",
         showInFinder: "在 Finder 中顯示",
         fetchFailedNotice: "無法取得影片，請檢查連結後重試。",
@@ -439,7 +467,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "中斷瀏覽器工作階段連線？",
         disconnectConfirmMessage: "確定要中斷此瀏覽器工作階段嗎？下載將不再使用已登入的 Cookie。",
         selectProfilePanelPrompt: "選擇設定檔",
-        selectProfilePanelMessage: "選擇包含工作階段 Cookie 的瀏覽器個人設定檔目錄"
+        selectProfilePanelMessage: "選擇包含工作階段 Cookie 的瀏覽器個人設定檔目錄",
+        keychainNoteFormat: "macOS 會詢問一次「%@」。請輸入 Mac 登入密碼並選擇「永遠允許」。",
+        copyFilePath: "複製檔案路徑",
+        removeFromHistory: "從記錄中移除",
+        fileNotFoundTitle: "找不到檔案",
+        fileNotFoundDetail: "檔案已移動或刪除：",
+        cardTitle: "下載影片",
+        supportedSites: "支援 YouTube、Bilibili、TikTok、X 等眾多網站",
+        recentEmpty: "尚未下載任何內容"
     )
 
     static let zhHK = VideoDownloaderFeatureStrings(
@@ -470,7 +506,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "取消",
         download: "下載",
         retry: "重試",
-        recent: "最近",
+        recent: "最近下載",
         clearHistory: "清除記錄",
         showInFinder: "在 Finder 中顯示",
         fetchFailedNotice: "無法取得影片，請檢查連結後重試。",
@@ -532,7 +568,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "中斷瀏覽器工作階段連線？",
         disconnectConfirmMessage: "確定要中斷此瀏覽器工作階段嗎？下載將不再使用已登入的 Cookie。",
         selectProfilePanelPrompt: "選擇設定檔",
-        selectProfilePanelMessage: "選擇包含工作階段 Cookie 的瀏覽器個人設定檔目錄"
+        selectProfilePanelMessage: "選擇包含工作階段 Cookie 的瀏覽器個人設定檔目錄",
+        keychainNoteFormat: "macOS 會詢問一次「%@」。請輸入 Mac 登入密碼並選擇「永遠允許」。",
+        copyFilePath: "複製檔案路徑",
+        removeFromHistory: "從記錄中移除",
+        fileNotFoundTitle: "找不到檔案",
+        fileNotFoundDetail: "檔案已移動或刪除：",
+        cardTitle: "下載影片",
+        supportedSites: "支援 YouTube、Bilibili、TikTok、X 等眾多網站",
+        recentEmpty: "仲未下載任何內容"
     )
 
     static let ja = VideoDownloaderFeatureStrings(
@@ -563,7 +607,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "キャンセル",
         download: "ダウンロード",
         retry: "再試行",
-        recent: "履歴",
+        recent: "最近のダウンロード",
         clearHistory: "履歴を消去",
         showInFinder: "Finderで表示",
         fetchFailedNotice: "動画を取得できませんでした。リンクを確認して再試行してください。",
@@ -625,7 +669,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "ブラウザセッションを解除しますか？",
         disconnectConfirmMessage: "このブラウザセッションを解除してもよろしいですか？ダウンロードにログインCookieが使用されなくなります。",
         selectProfilePanelPrompt: "プロファイルを選択",
-        selectProfilePanelMessage: "セッションCookieを含むブラウザプロファイルディレクトリを選択してください"
+        selectProfilePanelMessage: "セッションCookieを含むブラウザプロファイルディレクトリを選択してください",
+        keychainNoteFormat: "macOSが「%@」について一度確認します。Macのパスワードを入力し、「常に許可」を選択してください。",
+        copyFilePath: "ファイルパスをコピー",
+        removeFromHistory: "履歴から削除",
+        fileNotFoundTitle: "ファイルが見つかりません",
+        fileNotFoundDetail: "移動または削除されています:",
+        cardTitle: "動画をダウンロード",
+        supportedSites: "YouTube、Bilibili、TikTok、Xなど多数のサイトに対応",
+        recentEmpty: "まだありません"
     )
 
     static let ko = VideoDownloaderFeatureStrings(
@@ -656,7 +708,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "취소",
         download: "다운로드",
         retry: "재시도",
-        recent: "최근 항목",
+        recent: "최근 다운로드",
         clearHistory: "기록 지우기",
         showInFinder: "Finder에서 보기",
         fetchFailedNotice: "비디오를 가져올 수 없습니다. 링크를 확인하고 다시 시도하세요.",
@@ -718,7 +770,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "브라우저 세션의 연결을 해제하시겠습니까?",
         disconnectConfirmMessage: "이 브라우저 세션의 연결을 해제하시겠습니까? 다운로드 시 더 이상 로그인 쿠키를 사용하지 않습니다.",
         selectProfilePanelPrompt: "프로필 선택",
-        selectProfilePanelMessage: "세션 쿠키가 포함된 브라우저 프로필 디렉토리를 선택하세요"
+        selectProfilePanelMessage: "세션 쿠키가 포함된 브라우저 프로필 디렉토리를 선택하세요",
+        keychainNoteFormat: "macOS에서 “%@”에 대해 한 번 묻습니다. Mac 암호를 입력하고 ‘항상 허용’을 선택하세요.",
+        copyFilePath: "파일 경로 복사",
+        removeFromHistory: "기록에서 제거",
+        fileNotFoundTitle: "파일을 찾을 수 없음",
+        fileNotFoundDetail: "이동되었거나 삭제되었습니다:",
+        cardTitle: "비디오 다운로드",
+        supportedSites: "YouTube, Bilibili, TikTok, X 등 다양한 사이트 지원",
+        recentEmpty: "아직 다운로드한 항목 없음"
     )
 
     static let de = VideoDownloaderFeatureStrings(
@@ -749,7 +809,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Abbrechen",
         download: "Laden",
         retry: "Wiederholen",
-        recent: "Zuletzt",
+        recent: "Letzte Downloads",
         clearHistory: "Verlauf löschen",
         showInFinder: "Im Finder anzeigen",
         fetchFailedNotice: "Video konnte nicht geladen werden. Link prüfen und wiederholen.",
@@ -811,7 +871,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Browsersitzung trennen?",
         disconnectConfirmMessage: "Möchten Sie diese Browsersitzung wirklich trennen? Downloads nutzen keine angemeldeten Cookies mehr.",
         selectProfilePanelPrompt: "Profil auswählen",
-        selectProfilePanelMessage: "Browser-Profilordner mit Ihren Sitzungs-Cookies auswählen"
+        selectProfilePanelMessage: "Browser-Profilordner mit Ihren Sitzungs-Cookies auswählen",
+        keychainNoteFormat: "macOS fragt einmal nach „%@“. Mac-Passwort eingeben und „Immer erlauben“ wählen.",
+        copyFilePath: "Dateipfad kopieren",
+        removeFromHistory: "Aus Verlauf entfernen",
+        fileNotFoundTitle: "Datei nicht gefunden",
+        fileNotFoundDetail: "Sie wurde bewegt oder gelöscht:",
+        cardTitle: "Video herunterladen",
+        supportedSites: "Für YouTube, Bilibili, TikTok, X und viele weitere Websites",
+        recentEmpty: "Noch nichts heruntergeladen"
     )
 
     static let fr = VideoDownloaderFeatureStrings(
@@ -842,7 +910,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Annuler",
         download: "Télécharger",
         retry: "Réessayer",
-        recent: "Récents",
+        recent: "Téléchargements récents",
         clearHistory: "Effacer l'historique",
         showInFinder: "Afficher dans le Finder",
         fetchFailedNotice: "Impossible de récupérer la vidéo. Vérifiez le lien et réessayez.",
@@ -904,7 +972,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Déconnecter la session du navigateur ?",
         disconnectConfirmMessage: "Voulez-vous vraiment déconnecter cette session ? Les téléchargements n'utiliseront plus vos cookies de connexion.",
         selectProfilePanelPrompt: "Sélectionner le profil",
-        selectProfilePanelMessage: "Choisissez le répertoire de profil du navigateur contenant vos cookies de session"
+        selectProfilePanelMessage: "Choisissez le répertoire de profil du navigateur contenant vos cookies de session",
+        keychainNoteFormat: "macOS demandera une fois l’accès à « %@ ». Saisissez le mot de passe de votre Mac et choisissez Toujours autoriser.",
+        copyFilePath: "Copier le chemin du fichier",
+        removeFromHistory: "Retirer de l’historique",
+        fileNotFoundTitle: "Fichier introuvable",
+        fileNotFoundDetail: "Il a été déplacé ou supprimé :",
+        cardTitle: "Télécharger une vidéo",
+        supportedSites: "Compatible avec YouTube, Bilibili, TikTok, X et bien d’autres sites",
+        recentEmpty: "Rien de téléchargé pour l’instant"
     )
 
     static let es = VideoDownloaderFeatureStrings(
@@ -935,7 +1011,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Cancelar",
         download: "Descargar",
         retry: "Reintentar",
-        recent: "Recientes",
+        recent: "Descargas recientes",
         clearHistory: "Borrar historial",
         showInFinder: "Mostrar en el Finder",
         fetchFailedNotice: "No se pudo obtener el video. Revisa el enlace y reintenta.",
@@ -997,7 +1073,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "¿Desconectar sesión de navegador?",
         disconnectConfirmMessage: "¿Seguro que deseas desconectar esta sesión? Las descargas ya no usarán tus cookies de inicio de sesión.",
         selectProfilePanelPrompt: "Seleccionar perfil",
-        selectProfilePanelMessage: "Elige el directorio de perfil del navegador que contiene tus cookies de sesión"
+        selectProfilePanelMessage: "Elige el directorio de perfil del navegador que contiene tus cookies de sesión",
+        keychainNoteFormat: "macOS preguntará una vez por «%@». Introduce la contraseña del Mac y elige Permitir siempre.",
+        copyFilePath: "Copiar ruta del archivo",
+        removeFromHistory: "Eliminar del historial",
+        fileNotFoundTitle: "Archivo no encontrado",
+        fileNotFoundDetail: "Se ha movido o eliminado:",
+        cardTitle: "Descargar video",
+        supportedSites: "Compatible con YouTube, Bilibili, TikTok, X y muchos otros sitios",
+        recentEmpty: "Nada descargado aún"
     )
 
     static let it = VideoDownloaderFeatureStrings(
@@ -1028,7 +1112,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Annulla",
         download: "Scarica",
         retry: "Riprova",
-        recent: "Recenti",
+        recent: "Download recenti",
         clearHistory: "Cancella cronologia",
         showInFinder: "Mostra nel Finder",
         fetchFailedNotice: "Impossibile recuperare il video. Verifica il link e riprova.",
@@ -1090,7 +1174,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Disconnettere la sessione del browser?",
         disconnectConfirmMessage: "Vuoi davvero disconnettere questa sessione? I download non useranno più i tuoi cookie di accesso.",
         selectProfilePanelPrompt: "Seleziona profilo",
-        selectProfilePanelMessage: "Scegli la cartella del profilo del browser contenente i tuoi cookie di sessione"
+        selectProfilePanelMessage: "Scegli la cartella del profilo del browser contenente i tuoi cookie di sessione",
+        keychainNoteFormat: "macOS chiederà una volta l’accesso a “%@”. Inserisci la password del Mac e scegli Consenti sempre.",
+        copyFilePath: "Copia percorso file",
+        removeFromHistory: "Rimuovi dalla cronologia",
+        fileNotFoundTitle: "File non trovato",
+        fileNotFoundDetail: "È stato spostato o eliminato:",
+        cardTitle: "Scarica video",
+        supportedSites: "Compatibile con YouTube, Bilibili, TikTok, X e molti altri siti",
+        recentEmpty: "Ancora niente di scaricato"
     )
 
     static let ptBR = VideoDownloaderFeatureStrings(
@@ -1121,7 +1213,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Cancelar",
         download: "Baixar",
         retry: "Tentar novamente",
-        recent: "Recentes",
+        recent: "Downloads recentes",
         clearHistory: "Limpar histórico",
         showInFinder: "Mostrar no Finder",
         fetchFailedNotice: "Não foi possível obter o vídeo. Verifique o link e tente novamente.",
@@ -1183,7 +1275,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Desconectar sessão do navegador?",
         disconnectConfirmMessage: "Tem certeza de que deseja desconectar esta sessão? Os downloads não usarão mais seus cookies de login.",
         selectProfilePanelPrompt: "Selecionar perfil",
-        selectProfilePanelMessage: "Escolha a pasta do perfil do navegador contendo seus cookies de sessão"
+        selectProfilePanelMessage: "Escolha a pasta do perfil do navegador contendo seus cookies de sessão",
+        keychainNoteFormat: "O macOS perguntará uma vez por “%@”. Digite a senha do Mac e escolha Permitir Sempre.",
+        copyFilePath: "Copiar Caminho do Arquivo",
+        removeFromHistory: "Remover do Histórico",
+        fileNotFoundTitle: "Arquivo Não Encontrado",
+        fileNotFoundDetail: "Ele foi movido ou apagado:",
+        cardTitle: "Baixar vídeo",
+        supportedSites: "Compatível com YouTube, Bilibili, TikTok, X e muitos outros sites",
+        recentEmpty: "Nada baixado ainda"
     )
 
     static let ru = VideoDownloaderFeatureStrings(
@@ -1214,7 +1314,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Отмена",
         download: "Скачать",
         retry: "Повторить",
-        recent: "Недавние",
+        recent: "Недавние загрузки",
         clearHistory: "Очистить историю",
         showInFinder: "Показать в Finder",
         fetchFailedNotice: "Не удалось получить видео. Проверьте ссылку и повторите попытку.",
@@ -1276,7 +1376,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Отключить сеанс браузера?",
         disconnectConfirmMessage: "Вы действительно хотите отключить этот сеанс? Для загрузок больше не будут использоваться файлы cookie входа.",
         selectProfilePanelPrompt: "Выбрать профиль",
-        selectProfilePanelMessage: "Выберите каталог профиля браузера с файлами cookie сеанса"
+        selectProfilePanelMessage: "Выберите каталог профиля браузера с файлами cookie сеанса",
+        keychainNoteFormat: "macOS один раз запросит доступ к «%@». Введите пароль Mac и выберите «Разрешать всегда».",
+        copyFilePath: "Скопировать путь к файлу",
+        removeFromHistory: "Удалить из истории",
+        fileNotFoundTitle: "Файл не найден",
+        fileNotFoundDetail: "Он был перемещён или удалён:",
+        cardTitle: "Скачать видео",
+        supportedSites: "Работает с YouTube, Bilibili, TikTok, X и многими другими сайтами",
+        recentEmpty: "Пока ничего не скачано"
     )
 
     static let uk = VideoDownloaderFeatureStrings(
@@ -1307,7 +1415,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Скасувати",
         download: "Завантажити",
         retry: "Повторити",
-        recent: "Недавні",
+        recent: "Недавні завантаження",
         clearHistory: "Очистити історію",
         showInFinder: "Показати у Finder",
         fetchFailedNotice: "Не вдалося отримати відео. Перевірте посилання та повторіть спробу.",
@@ -1369,7 +1477,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Від'єднати сеанс браузера?",
         disconnectConfirmMessage: "Ви дійсно бажаєте від'єднати цей сеанс? Для завантажень більше не використовуватимуться файли cookie входу.",
         selectProfilePanelPrompt: "Вибрати профіль",
-        selectProfilePanelMessage: "Виберіть каталог профілю браузера з файлами cookie сеансу"
+        selectProfilePanelMessage: "Виберіть каталог профілю браузера з файлами cookie сеансу",
+        keychainNoteFormat: "macOS один раз запитає доступ до «%@». Введіть пароль Mac і виберіть «Завжди дозволяти».",
+        copyFilePath: "Скопіювати шлях до файлу",
+        removeFromHistory: "Вилучити з історії",
+        fileNotFoundTitle: "Файл не знайдено",
+        fileNotFoundDetail: "Його переміщено або видалено:",
+        cardTitle: "Завантажити відео",
+        supportedSites: "Працює з YouTube, Bilibili, TikTok, X та багатьма іншими сайтами",
+        recentEmpty: "Поки нічого не завантажено"
     )
 
     static let tr = VideoDownloaderFeatureStrings(
@@ -1400,7 +1516,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Vazgeç",
         download: "İndir",
         retry: "Tekrar dene",
-        recent: "Son kullanılanlar",
+        recent: "Son indirilenler",
         clearHistory: "Geçmişi temizle",
         showInFinder: "Finder'da göster",
         fetchFailedNotice: "Video alınamadı. Bağlantıyı kontrol edip tekrar deneyin.",
@@ -1462,7 +1578,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Tarayıcı Oturumu Bağlantısı Kesilsin mi?",
         disconnectConfirmMessage: "Bu tarayıcı oturumunun bağlantısını kesmek istediğinizden emin misiniz? İndirmeler artık giriş çerezlerinizi kullanmayacak.",
         selectProfilePanelPrompt: "Profil Seç",
-        selectProfilePanelMessage: "Oturum çerezlerinizi içeren tarayıcı profil dizinini seçin"
+        selectProfilePanelMessage: "Oturum çerezlerinizi içeren tarayıcı profil dizinini seçin",
+        keychainNoteFormat: "macOS bir kez “%@” için izin ister. Mac parolanızı girin ve Her Zaman İzin Ver’i seçin.",
+        copyFilePath: "Dosya Yolunu Kopyala",
+        removeFromHistory: "Geçmişten Kaldır",
+        fileNotFoundTitle: "Dosya Bulunamadı",
+        fileNotFoundDetail: "Taşınmış veya silinmiş:",
+        cardTitle: "Video indir",
+        supportedSites: "YouTube, Bilibili, TikTok, X ve daha birçok siteyle çalışır",
+        recentEmpty: "Henüz indirilen yok"
     )
 
     static let sk = VideoDownloaderFeatureStrings(
@@ -1493,7 +1617,7 @@ extension VideoDownloaderFeatureStrings {
         cancel: "Zrušiť",
         download: "Stiahnuť",
         retry: "Znova",
-        recent: "Nedávne",
+        recent: "Nedávne stiahnutia",
         clearHistory: "Vymazať históriu",
         showInFinder: "Zobraziť vo Finderi",
         fetchFailedNotice: "Video sa nepodarilo získať. Skontrolujte odkaz a skúste to znova.",
@@ -1555,7 +1679,15 @@ extension VideoDownloaderFeatureStrings {
         disconnectConfirmTitle: "Odpojiť reláciu prehliadača?",
         disconnectConfirmMessage: "Naozaj chcete odpojiť túto reláciu prehliadača? Sťahovanie už nebude používať vaše prihlasovacie cookies.",
         selectProfilePanelPrompt: "Vybrať profil",
-        selectProfilePanelMessage: "Vyberte priečinok profilu prehliadača obsahujúci relačné cookies"
+        selectProfilePanelMessage: "Vyberte priečinok profilu prehliadača obsahujúci relačné cookies",
+        keychainNoteFormat: "macOS sa raz opýta na „%@“. Zadajte heslo Macu a vyberte Vždy povoliť.",
+        copyFilePath: "Kopírovať cestu k súboru",
+        removeFromHistory: "Odstrániť z histórie",
+        fileNotFoundTitle: "Súbor sa nenašiel",
+        fileNotFoundDetail: "Bol presunutý alebo vymazaný:",
+        cardTitle: "Stiahnuť video",
+        supportedSites: "Funguje s YouTube, Bilibili, TikTok, X a mnohými ďalšími stránkami",
+        recentEmpty: "Zatiaľ nič stiahnuté"
     )
 }
 
@@ -1660,6 +1792,15 @@ enum VideoDownloaderStrings {
     static var disconnectConfirmMessage: String { current.disconnectConfirmMessage }
     static var selectProfilePanelPrompt: String { current.selectProfilePanelPrompt }
     static var selectProfilePanelMessage: String { current.selectProfilePanelMessage }
+    static func keychainNote(item: String) -> String { String(format: current.keychainNoteFormat, item) }
+    static var copyFilePath: String { current.copyFilePath }
+    static var removeFromHistory: String { current.removeFromHistory }
+    static var fileNotFoundTitle: String { current.fileNotFoundTitle }
+    static var fileNotFoundDetail: String { current.fileNotFoundDetail }
+
+    static var cardTitle: String { current.cardTitle }
+    static var supportedSites: String { current.supportedSites }
+    static var recentEmpty: String { current.recentEmpty }
 
     static func readyTitle(browser: String) -> String {
         current.readyTitle(browser: browser)

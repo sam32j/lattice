@@ -134,6 +134,7 @@ struct HubToolCellView: View {
             // it, where the grid's clip cut it off along the first and last rows.
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                .modifier(HubGlassOverlayScale())
         }
         // The whole tile takes a click or a long press, not only its icon.
         .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))

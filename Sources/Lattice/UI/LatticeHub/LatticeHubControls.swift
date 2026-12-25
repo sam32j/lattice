@@ -365,7 +365,7 @@ struct HubControlPressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
+            .modifier(HubGlassScale(scale: configuration.isPressed && !reduceMotion ? pressedScale : 1))
             .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.62),
                        value: configuration.isPressed)
     }

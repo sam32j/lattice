@@ -100,7 +100,8 @@ enum VideoWebsiteSessionsTests {
 
     private static func testSessionsService(_ suite: TestSuite) {
         let testDefaults = UserDefaults(suiteName: "io.github.sam32j.lattice.tests.sessions-\(UUID())")!
-        let store = VideoWebsiteSessions(defaults: testDefaults)
+        // No browser on this Mac has a say in these names.
+        let store = VideoWebsiteSessions(defaults: testDefaults, cookies: VideoBrowserCookies(hasKey: { _ in false }))
 
         suite.expect(!store.hasSession && store.activeSession == nil, "new store has no active session")
         suite.expect(store.summaryText == VideoDownloaderStrings.noneAnonymous,

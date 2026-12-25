@@ -282,8 +282,8 @@ enum SettingsReviewRegressionTests {
         let clearOnCloseGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "clear on close", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
-        suite.expect(clearOnCloseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfBehavior },
-                     "searching 'clear on close' routes to Shelf's .shelfBehavior section")
+        suite.expect(clearOnCloseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
+                     "searching 'clear on close' routes to Shelf's .shelfGestures section")
         let dropZoneGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "edge drag", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })

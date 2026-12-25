@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import ApplicationServices
 import Darwin
 import Foundation
 
@@ -215,8 +216,47 @@ extension KillProcessService {
         return arguments.isEmpty ? nil : arguments
     }
 
+    // MARK: - WindowServer responsiveness
+
+    private typealias GetProcessForPIDFunction =
+        @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> OSStatus
+    private typealias CGSConnectionID = UInt32
+    private typealias CGSMainConnectionIDFunction = @convention(c) () -> CGSConnectionID
+    private typealias CGSEventIsAppUnresponsiveFunction =
+        @convention(c) (CGSConnectionID, UnsafePointer<ProcessSerialNumber>) -> Bool
+
+    private static let unresponsiveProbe: (
+        getPSN: GetProcessForPIDFunction,
+        connection: CGSConnectionID,
+        isUnresponsive: CGSEventIsAppUnresponsiveFunction
+    )? = {
+        let handle = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let psnSym = dlsym(handle, "GetProcessForPID"),
+              let connSym = dlsym(handle, "CGSMainConnectionID"),
+              let unrespSym = dlsym(handle, "CGSEventIsAppUnresponsive")
+        else { return nil }
+        let conn = unsafeBitCast(connSym, to: CGSMainConnectionIDFunction.self)()
+        guard conn != 0 else { return nil }
+        return (
+            unsafeBitCast(psnSym, to: GetProcessForPIDFunction.self),
+            conn,
+            unsafeBitCast(unrespSym, to: CGSEventIsAppUnresponsiveFunction.self)
+        )
+    }()
+
+    /// WindowServer's own unresponsive flag for a GUI app: cheap, does not
+    /// require Accessibility permission, and never wakes App Nap apps.
+    static func isAppUnresponsive(pid: pid_t) -> Bool {
+        guard let probe = unresponsiveProbe else { return false }
+        var psn = ProcessSerialNumber()
+        guard probe.getPSN(pid, &psn) == noErr else { return false }
+        return probe.isUnresponsive(probe.connection, &psn)
+    }
+
     /// Lines look like "  437     1    88  12.5  20480 /System/Library/.../WindowServer".
     static func parsePS(_ output: String) -> [(entry: KillProcessEntry, probe: KillProcessProbe)] {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let currentUID = getuid()
         var rows: [(entry: KillProcessEntry, probe: KillProcessProbe)] = []
         for line in output.split(separator: "\n").dropFirst() {
             let columns = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
@@ -250,6 +290,9 @@ extension KillProcessService {
                 isProtected: isProt,
                 startedAt: startedAt)
             let bundlePath = running?.bundleURL.map(\.path).flatMap { $0.hasSuffix(".app") ? $0 : nil }
+            let probeProtected = pid != ownPID && isProtected(pid: pid, name: shortName, path: commandPath)
+            let checkUnresponsive = uid == currentUID && pid != ownPID && !probeProtected
+                && (running?.activationPolicy == .regular || running?.activationPolicy == .accessory)
             let probe = KillProcessProbe(
                 pid: pid,
                 ppid: ppid,
@@ -265,8 +308,8 @@ extension KillProcessService {
                 responsiblePID: ResponsibleProcess.owner(of: pid),
                 // Lattice is its own kind; only the session's vital processes
                 // are protected here.
-                isProtected: pid != ProcessInfo.processInfo.processIdentifier
-                    && isProtected(pid: pid, name: shortName, path: commandPath))
+                isProtected: probeProtected,
+                isUnresponsive: checkUnresponsive && isAppUnresponsive(pid: pid))
             rows.append((entry, probe))
         }
         return rows

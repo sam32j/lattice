@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import CryptoKit
 import Darwin
 import UniformTypeIdentifiers
 
@@ -102,6 +103,18 @@ enum SettingsBackup {
 
     /// Reads and validates a backup; nil when the file is not one of ours.
     static func readSettings(at url: URL) -> [String: Any]? {
+        readFile(at: url).flatMap(settings(in:))
+    }
+
+    static func settings(in data: Data) -> [String: Any]? {
+        guard let payload = try? PropertyListSerialization.propertyList(from: data,
+                                                                        options: [],
+                                                                        format: nil) as? [String: Any]
+        else { return nil }
+        return SettingsBackupSupport.sanitizedSettings(from: payload)
+    }
+
+    static func readFile(at url: URL) -> Data? {
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
             if accessing {
@@ -119,12 +132,7 @@ enum SettingsBackup {
         coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { readURL in
             coordinatedData = read(readURL)
         }
-        guard let data = coordinatedData ?? read(url),
-              let payload = try? PropertyListSerialization.propertyList(from: data,
-                                                                        options: [],
-                                                                        format: nil) as? [String: Any]
-        else { return nil }
-        return SettingsBackupSupport.sanitizedSettings(from: payload)
+        return coordinatedData ?? read(url)
     }
 
     /// Applies the file's values and relaunches.
@@ -257,20 +265,49 @@ enum SettingsBackup {
     /// The Data & Permissions page's explicit save to the settings file. The app
     /// never writes it on its own. The next launch must be able to read the snapshot.
     static func writeConfigFile(to url: URL = configFileURL, from defaults: UserDefaults = .standard) -> Bool {
-        write(to: url, from: defaults, requiresOwnerRead: true)
+        guard write(to: url, from: defaults, requiresOwnerRead: true) else { return false }
+        // It holds what this Mac already uses; there is nothing to load back.
+        if let data = readFile(at: url) { defaults.set(fingerprint(data), forKey: DefaultsKey.settingsFileLoaded) }
+        return true
+    }
+
+    /// Which contents of the settings file this Mac has loaded.
+    static func fingerprint(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// A normal app launch overlays the declared keys after migrating local
     /// settings, so a migration cannot copy a declaration into an omitted key.
     /// The plist is owned by the user or their dotfiles manager.
+    ///
+    /// The file is loaded when it is new or its contents changed, not on every
+    /// launch. A snapshot saved once used to come back each time over
+    /// everything changed since, and over a backup just imported, so the
+    /// island's layout kept going back to the day of the snapshot.
     static func applyConfigFileAtLaunch(arguments: [String] = CommandLine.arguments,
                                         bundleID: String? = Bundle.main.bundleIdentifier,
                                         url: URL = configFileURL,
                                         defaults: UserDefaults = .standard,
                                         running: (String) -> Bool = anotherInstanceIsRunning) -> Set<String> {
         guard let bundleID, SettingsBackupSupport.appliesConfigFile(arguments: arguments),
-              FileManager.default.fileExists(atPath: url.path), !running(bundleID),
-              let imported = readSettings(at: url) else { return [] }
+              !running(bundleID) else { return [] }
+        let loaded = defaults.string(forKey: DefaultsKey.settingsFileLoaded)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            // Remembered too: a file put here later is a new one.
+            if loaded != "" { defaults.set("", forKey: DefaultsKey.settingsFileLoaded) }
+            return []
+        }
+        guard let data = readFile(at: url) else { return [] }
+        let current = fingerprint(data)
+        guard loaded != current else { return [] }
+        // Earlier versions loaded it on every launch without keeping count, so
+        // on a Mac that has run one, what differs was changed since.
+        if loaded == nil, defaults.object(forKey: DefaultsKey.lastLaunchedVersion) != nil {
+            defaults.set(current, forKey: DefaultsKey.settingsFileLoaded)
+            return []
+        }
+        guard let imported = settings(in: data) else { return [] }
+        defaults.set(current, forKey: DefaultsKey.settingsFileLoaded)
         let settings = SettingsBackupSupport.configOverrides(from: imported)
         guard !settings.isEmpty else { return [] }
         let availability = AppFeature.availabilityDefaults

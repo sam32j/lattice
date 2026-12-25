@@ -78,11 +78,8 @@ enum LocalizationFeatureContractTests {
             expectFormat(strings.uninstallerSelectedFormat, ["d", "d"], "\(prefix) uninstaller selected format")
             expectFormat(strings.uninstallerFreedFormat, ["@"], "\(prefix) uninstaller freed format")
             expectFormat(strings.shelfSelectedFormat, ["d"], "\(prefix) shelf selection format")
-            suite.expect(!strings.shelfClearOnClose.isEmpty
-                   && !strings.shelfClearOnCloseCaption.isEmpty
-                   && !strings.shelfClearOnClose.contains("—")
-                   && !strings.shelfClearOnCloseCaption.contains("—"),
-                   "\(prefix) shelf clear-on-close labels are present without em dash")
+            suite.expect(!strings.shelfClearOnClose.isEmpty && !strings.shelfClearOnClose.contains("—"),
+                   "\(prefix) shelf clear-on-close label is present without em dash")
             expectFormat(strings.powerAdapterMaxFormat, ["@"], "\(prefix) adapter max format")
             expectFormat(strings.mixerInputErrorFormat, ["@"], "\(prefix) mixer input error format")
             suite.expect(!strings.mixerSoundEffectsOutputTitle.isEmpty

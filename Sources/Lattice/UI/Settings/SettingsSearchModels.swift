@@ -10,6 +10,7 @@ enum SettingsSearchCondition: Hashable {
     case captureEnabled
     case captureSharingVisible
     case islandEnabled
+    case fileCacheFloats
     case agentsEnabled
     case menuBarIconVisible
     case menuBarReadingsAvailable

@@ -15,6 +15,10 @@ enum NotchAppFullscreen {
         let layer: Int
         let alpha: Double
         let bounds: CGRect
+
+        /// The picture of what is being dragged, which belongs to the app it
+        /// comes from and has a window of the whole display to move in.
+        var showsDrag: Bool { layer == Int(CGWindowLevelForKey(.draggingWindow)) }
     }
 
     /// Displays the frontmost app covers with a window raised above normal
@@ -23,7 +27,7 @@ enum NotchAppFullscreen {
     static func coveredDisplays(windows: [WindowInfo], frontmostPID: pid_t?, ownPID: pid_t,
                                 displays: [CGDirectDisplayID: CGRect]) -> Set<CGDirectDisplayID> {
         guard let frontmostPID, frontmostPID != ownPID else { return [] }
-        let raised = windows.filter { $0.ownerPID == frontmostPID && $0.layer > 0 && $0.alpha > 0 }
+        let raised = windows.filter { $0.ownerPID == frontmostPID && $0.layer > 0 && $0.alpha > 0 && !$0.showsDrag }
         guard !raised.isEmpty else { return [] }
         return Set(displays.compactMap { id, frame in
             raised.contains { covers($0.bounds, frame) } ? id : nil
@@ -52,6 +56,23 @@ enum NotchAppFullscreen {
             guard let frame = displays[id] else { return false }
             return takesOverScreen(presentation: NSApp.currentSystemPresentationOptions,
                                    mainWindow: mainWindowFrame(of: frontmostPID), display: frame)
+        }
+    }
+
+    private static let readQueue = DispatchQueue(label: "io.github.sam32j.lattice.notch.fullscreen", qos: .utility)
+
+    /// Whether the frontmost app has a raised window over a display, read away
+    /// from the main thread and answered on it. Only a yes needs the closer
+    /// look of `coveredDisplays()`.
+    static func mayCoverDisplay(_ answer: @escaping (Bool) -> Void) {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        guard let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              frontmostPID != ownPID else { return answer(false) }
+        readQueue.async {
+            let windows = onScreenWindows(ownerPID: frontmostPID) ?? []
+            let covers = !coveredDisplays(windows: windows, frontmostPID: frontmostPID, ownPID: ownPID,
+                                          displays: activeDisplays()).isEmpty
+            DispatchQueue.main.async { answer(covers) }
         }
     }
 

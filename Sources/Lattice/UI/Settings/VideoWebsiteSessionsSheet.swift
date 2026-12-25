@@ -281,7 +281,8 @@ struct VideoWebsiteSessionsSheet: View {
                         .font(.system(size: 16))
                         .foregroundStyle(.blue)
                 ),
-                title: displayFolderName(selectedProfile),
+                title: customBrowser.map { [$0.browser, $0.profile].compactMap { $0 }.joined(separator: " · ") }
+                    ?? displayFolderName(selectedProfile),
                 description: displayPath(selectedProfile),
                 isMonospacedDescription: true,
                 isWarning: false,
@@ -357,8 +358,14 @@ struct VideoWebsiteSessionsSheet: View {
 
     // MARK: - Footnote
 
+    /// The browser behind a chosen folder where Lattice reads its sign-in
+    /// itself, with a key macOS guards.
+    private var customBrowser: (browser: String, profile: String?)? {
+        selectedBrowser.flatMap { sessions.customBrowser(for: $0, profile: selectedProfile) }
+    }
+
     private var footnoteView: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: selectedBrowser == nil ? "shield.slash" : "lock")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -367,11 +374,13 @@ struct VideoWebsiteSessionsSheet: View {
             Text(
                 selectedBrowser == nil
                     ? VideoDownloaderStrings.footnoteAnonymous
-                    : VideoDownloaderStrings.footnoteSignedIn
+                    : [VideoDownloaderStrings.footnoteSignedIn,
+                       customBrowser.map { VideoDownloaderStrings.keychainNote(item: VideoBrowserCookies.keyTitle($0.browser)) }]
+                        .compactMap { $0 }.joined(separator: "\n")
             )
             .font(.caption)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 0)
         }

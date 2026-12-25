@@ -51,6 +51,7 @@ enum NotchMusicVisibilityTests {
     }
 
     class State {
+        var measuredActivities: [NotchCompactActivity]?
         var islandConfirmationDepth = 0
         var activitySelection = NotchActivitySelection()
         var timerCompanions: [NotchCompactActivity] = []
@@ -133,6 +134,9 @@ enum NotchMusicVisibilityTests {
         var persistentMicMuteExtraWidth: CGFloat = 0
         var persistentMicMuteSlot: CGFloat = 0
         var persistentMicMuteShift: CGFloat = 0
+        var persistentMicMuteSymmetric = false
+        var showsPersistentMicMuteIndicator = false
+        var wantsPersistentMicMuteIndicator = false
         var musicStripHeldSong: NotchPlaybackContext?
         var showsCopies = false
         func syncMenuSpaceMonitoring() {}

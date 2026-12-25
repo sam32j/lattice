@@ -15,7 +15,7 @@ struct HubDragModifier: ViewModifier {
     func body(content: Content) -> some View {
         let pressed = isEnabled && isPressed && !isDragged
         content
-            .scaleEffect(pressed && !reduceMotion ? 0.92 : 1)
+            .modifier(HubGlassScale(scale: pressed && !reduceMotion ? 0.92 : 1))
             .overlay {
                 HubDragView(destination: .item(item), session: session, isEnabled: isEnabled,
                             onClick: onClick, onPressChange: { pressedItem, animated in
@@ -32,6 +32,7 @@ struct HubDragModifier: ViewModifier {
                     }
                 })
             }
+            .environment(\.hubGlassLifted, isDragged)
             .opacity(isDragged ? 0.4 : 1)
             .onReceive(session.$active.map { $0 == item }.removeDuplicates()) { active in
                 isDragged = active

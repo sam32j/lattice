@@ -18,7 +18,7 @@ extension VideoDownloader {
               let ffprobe = dependencies.tools["ffprobe"] else { return }
 
         let tools = dependencies
-        let sessionArguments = inspectedSession?.arguments ?? []
+        let session = inspectedSession, cookies = websiteSessions.cookies
         let videoTitle = info?.title ?? "video"
         let qualityTag = quality.title
 
@@ -33,7 +33,8 @@ extension VideoDownloader {
             try manager.createDirectory(at: staging, withIntermediateDirectories: false)
             defer { try? manager.removeItem(at: staging) }
 
-            func executeYtdlp(compatibility: VideoDownloadCompatibilityOptions) throws -> VideoDownloadProcess.Output {
+            func executeYtdlp(compatibility: VideoDownloadCompatibilityOptions,
+                              sessionArguments: [String]) throws -> VideoDownloadProcess.Output {
                 var tracker = VideoDownloadProgressTracker()
                 return try process.run(
                     executable: ytdlp,
@@ -61,15 +62,16 @@ extension VideoDownloader {
             }
 
             var didUseRangeFallback = false
-            let result: VideoDownloadProcess.Output
-            do {
-                result = try executeYtdlp(compatibility: .init(bilibiliRangeFallback: false))
-            } catch {
-                if VideoDownloadRequest.shouldRetryBilibili567(
-                    url: url,
-                    output: error.localizedDescription,
-                    didUseRangeFallback: didUseRangeFallback
-                ) {
+            let result = try cookies.withArguments(for: session, url: url) { sessionArguments in
+                do {
+                    return try executeYtdlp(compatibility: .init(bilibiliRangeFallback: false),
+                                            sessionArguments: sessionArguments)
+                } catch {
+                    guard VideoDownloadRequest.shouldRetryBilibili567(
+                        url: url,
+                        output: error.localizedDescription,
+                        didUseRangeFallback: didUseRangeFallback
+                    ) else { throw error }
                     didUseRangeFallback = true
                     #if DEBUG
                     print("[BiliBili] HTTP 567 detected")
@@ -81,9 +83,8 @@ extension VideoDownloader {
                         self?.downloadProgress = nil
                         self?.phase = VideoDownloaderStrings.downloading
                     }
-                    result = try executeYtdlp(compatibility: .init(bilibiliRangeFallback: true))
-                } else {
-                    throw error
+                    return try executeYtdlp(compatibility: .init(bilibiliRangeFallback: true),
+                                            sessionArguments: sessionArguments)
                 }
             }
 

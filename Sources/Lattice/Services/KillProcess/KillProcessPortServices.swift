@@ -13,6 +13,17 @@ enum KillProcessPortService: Equatable, Hashable {
     case remoteLogin, fileSharing, screenSharing, musicSharing, printerSharing, remoteManagement
     /// A tool or script a runtime is running, such as `vite` or `server`.
     case tool(String)
+
+    /// True for built-in macOS system/sharing services rather than a user dev tool.
+    var isMacOSService: Bool {
+        switch self {
+        case .tool: return false
+        case .airPlayAudio, .airPlayReceiver, .continuity, .airDropAndHandoff,
+             .remoteLogin, .fileSharing, .screenSharing, .musicSharing,
+             .printerSharing, .remoteManagement:
+            return true
+        }
+    }
 }
 
 enum KillProcessPortServices {
@@ -43,8 +54,8 @@ enum KillProcessPortServices {
     static func service(processName: String, port: Int, arguments: [String]?) -> KillProcessPortService? {
         let name = processName.lowercased()
         switch (name, port) {
-        case ("controlcenter", 5000): return .airPlayAudio
-        case ("controlcenter", 7000): return .airPlayReceiver
+        case ("controlcenter", 5000), ("airplay receiver", 5000): return .airPlayAudio
+        case ("controlcenter", 7000), ("airplay receiver", 7000): return .airPlayReceiver
         case ("rapportd", _): return .continuity
         case ("sharingd", _): return .airDropAndHandoff
         default: break

@@ -11,17 +11,14 @@ struct IslandDestinationSettings: View {
     @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
     @AppStorage(DefaultsKey.notchHiddenModules) private var hidden = ""
     @AppStorage(DefaultsKey.notchClipboardWindow) private var clipboardRoute = true
-    @AppStorage(DefaultsKey.notchShelf) private var fileRoute = true
     @AppStorage(DefaultsKey.notchCameraEnabled) private var cameraRoute = true
     @AppStorage(DefaultsKey.notchQuickPanel) private var launcherRoute = true
     @AppStorage(DefaultsKey.notchVideoDownloader) private var videoDownloaderRoute = true
-    @AppStorage(DefaultsKey.notchDragReveal) private var dragReveal = true
     @AppStorage(DefaultsKey.notchClipboardCardSize) private var cardSize = NotchClipboardCardSize.comfortable.rawValue
 
     private var shown: Binding<Bool> {
         _ = hidden
         _ = clipboardRoute
-        _ = fileRoute
         _ = cameraRoute
         _ = launcherRoute
         _ = videoDownloaderRoute
@@ -48,22 +45,14 @@ struct IslandDestinationSettings: View {
                 caption: SettingsOwnershipStrings.text(.alwaysFloatingCaption, l10n.language),
                 isOn: alwaysFloating
             )
-            if shown.wrappedValue, destination == .files || destination == .clipboard {
-                VStack(alignment: .leading, spacing: 13) {
-                    if destination == .files {
-                        SettingsToggleRow(title: FeatureStrings.notch(l10n.language).dragReveal, isOn: $dragReveal)
-                            .onChange(of: dragReveal) { _, _ in sync() }
-                    }
-                    if destination == .clipboard {
-                        SettingsControlRow(title: styleTitle) {
-                            Picker(styleTitle, selection: $cardSize) {
-                                Text(SettingsOwnershipStrings.text(.compact, l10n.language)).tag(NotchClipboardCardSize.compact.rawValue)
-                                Text(SettingsOwnershipStrings.text(.regular, l10n.language)).tag(NotchClipboardCardSize.comfortable.rawValue)
-                            }.labelsHidden().pickerStyle(.menu)
-                        }
-                        .onChange(of: cardSize) { _, _ in sync() }
-                    }
+            if shown.wrappedValue, destination == .clipboard {
+                SettingsControlRow(title: styleTitle) {
+                    Picker(styleTitle, selection: $cardSize) {
+                        Text(SettingsOwnershipStrings.text(.compact, l10n.language)).tag(NotchClipboardCardSize.compact.rawValue)
+                        Text(SettingsOwnershipStrings.text(.regular, l10n.language)).tag(NotchClipboardCardSize.comfortable.rawValue)
+                    }.labelsHidden().pickerStyle(.menu)
                 }
+                .onChange(of: cardSize) { _, _ in sync() }
                 .transition(.settingsReveal)
             }
             }

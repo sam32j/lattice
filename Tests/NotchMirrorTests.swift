@@ -84,6 +84,8 @@ enum NotchMirrorContract {
         var mirrors: [CGDirectDisplayID: NotchMirror] = [:]
         var fullscreenDisplays: Set<CGDirectDisplayID> = []
         var coverageSnapshot: Set<CGDirectDisplayID>?
+        var followsFileDrag = false
+        var appFullscreenDisplays: Set<CGDirectDisplayID> = []
         var compactActivity: NotchCompactActivity?
         var compactCompanion: NotchCompactActivity?
         var idleContent = NotchIdleContent.none

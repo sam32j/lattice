@@ -15,8 +15,17 @@ enum NotchMissionControlPollingTests {
         static var reads = 0
         static func overviewIsVisible(on screen: CGRect) -> Bool { reads += 1; return visible }
     }
+    /// Holds what is handed over until the test runs it.
+    final class Queue {
+        private var held: [() -> Void] = []
+        func async(_ work: @escaping () -> Void) { held.append(work) }
+        func run() { let work = held; held = []; work.forEach { $0() } }
+    }
+    enum DispatchQueue { static let main = Queue() }
     class State {
         final class Panel { var isVisible = true }
+        static let overviewQueue = Queue()
+        var overviewRequested = false
         let panel = Panel()
         var missionControlTimer: Timer?
         var concealedForMissionControl = false
@@ -89,7 +98,45 @@ enum NotchMissionControlPollingTests {
         host.syncMissionControlMonitoring()
         suite.expect(host.missionControlTimer == nil && !restoredTimer.isValid,
                      "an ordinary hidden island stops polling completely")
+        timerPoll(suite)
         sideIsland(suite)
+    }
+
+    /// The timer's look at the window list never waits on the main thread.
+    private static func timerPoll(_ suite: TestSuite) {
+        let host = Host()
+        defer { host.missionControlTimer?.invalidate() }
+        host.syncMissionControlMonitoring()
+        ProcessInfo.processInfo.systemUptime += 0.2
+        NotchFrameProbe.visible = true
+        let reads = NotchFrameProbe.reads
+        host.pollMissionControlState()
+        suite.expect(NotchFrameProbe.reads == reads && !host.overviewWasVisible, "the timer never reads the window list itself")
+        host.pollMissionControlState()
+        Host.overviewQueue.run()
+        suite.expect(NotchFrameProbe.reads == reads + 1 && !host.overviewWasVisible,
+                     "one look at a time is under way, and its answer waits for the main thread")
+        DispatchQueue.main.run()
+        suite.expect(host.overviewWasVisible && host.frameReads == 1 && !host.overviewRequested,
+                     "an overview the timer finds is taken in")
+        ProcessInfo.processInfo.systemUptime += 0.2
+        host.pollMissionControlState()
+        Host.overviewQueue.run()
+        NotchFrameProbe.visible = false
+        ProcessInfo.processInfo.systemUptime += 0.01
+        host.refreshMissionControlState(now: true)
+        DispatchQueue.main.run()
+        suite.expect(!host.overviewWasVisible && !host.overviewRequested, "an older answer never replaces one read at once")
+        ProcessInfo.processInfo.systemUptime += 0.2
+        NotchFrameProbe.visible = true
+        host.pollMissionControlState()
+        Host.overviewQueue.run()
+        host.panel.isVisible = false
+        host.updateMissionControlTimer()
+        DispatchQueue.main.run()
+        suite.expect(!host.overviewWasVisible && host.missionControlTimer == nil,
+                     "an answer for an island gone meanwhile starts nothing")
+        NotchFrameProbe.visible = false
     }
 
     /// In Mission Control a side island goes by the system's island alone.

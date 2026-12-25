@@ -2217,6 +2217,7 @@ enum SwitcherSupport {
         guard frontmostPID != ownPID else { return false }
         return windows.contains { window in
             window.ownerPID == frontmostPID && window.layer >= NSWindow.Level.statusBar.rawValue && window.alpha > 0
+                && !window.showsDrag
                 && displays.contains { NotchAppFullscreen.covers(window.bounds, $0) }
         }
     }

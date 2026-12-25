@@ -9,21 +9,17 @@ struct VideoDownloaderSettings: View {
     @ObservedObject var model: VideoDownloader
     @ObservedObject var toolchain: ToolchainManager
     @ObservedObject var history: DownloadHistoryStore = .shared
-    @ObservedObject var router: SettingsRouter = .shared
     @ObservedObject var sessions: VideoWebsiteSessions
     @ObservedObject var l10n = L10n.shared
 
     @AppStorage(DefaultsKey.videoDownloaderEnabled) var enabled = true
     @State var showDownloadConfirmation = false
-    @State var detectedClipboardURL: String? = nil
-    @State var pasteboardChangeCount = -1
     @State var skeletonPulsing = false
-    @State var isSearchHovered = false
     @State private var showingMenu = false
     /// A click on the menu button while the menu is open first closes it as a
     /// click outside; this keeps that same click from opening it again.
     @State private var menuClosedAt = Date.distantPast
-    let clipboardTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+
 
     init(model: VideoDownloader = .shared, toolchain: ToolchainManager = .shared) {
         self.model = model
@@ -93,209 +89,87 @@ struct VideoDownloaderSettings: View {
         GeometryReader { geometry in
             let isCompact = geometry.size.width < 540
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if enabled {
-                        VStack(alignment: .leading, spacing: 18) {
-                            // Toolchain Installing State
-                            if case .installing(_, _, let fraction, let message) = toolchain.state {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text(VideoDownloaderStrings.gettingReady)
-                                            .font(.headline)
-                                        Spacer()
-                                        Text("\(Int(fraction * 100))%")
-                                            .font(.caption.monospacedDigit())
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    ProgressView(value: fraction)
-                                    Text(message)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color(nsColor: .controlBackgroundColor))
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(Color.secondary.opacity(0.12), lineWidth: 1)
-                                )
-                            } else if !toolchain.dependencies.ready {
-                                if !showDownloadConfirmation {
-                                    // Containerized section: "Some tools are missing"
-                                    VStack(alignment: .leading, spacing: 10) {
-                                        HStack(alignment: .center) {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(VideoDownloaderStrings.missingToolsTitle)
-                                                    .font(.headline)
-                                                Text(VideoDownloaderStrings.missingToolsBody)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                                    .fixedSize(horizontal: false, vertical: true)
-                                            }
-                                            Spacer()
-                                            Button(VideoDownloaderStrings.repairAction) {
-                                                toolchain.install()
-                                            }
-                                            .buttonStyle(.bordered)
-                                            .tint(.orange)
-                                            .foregroundStyle(.orange)
-                                        }
-                                    }
-                                    .padding(14)
-                                    .background(Color(nsColor: .controlBackgroundColor))
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .stroke(Color.secondary.opacity(0.12), lineWidth: 1)
-                                    )
-                                    .transition(.settingsReveal)
-                                }
-                            } else if case .failed(let error) = toolchain.state {
-                                // Failed State
-                                VStack(alignment: .leading, spacing: 12) {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "exclamationmark.triangle.fill")
-                                            .foregroundStyle(.red)
-                                        Text(VideoDownloaderStrings.installationFailed)
-                                            .font(.headline)
-                                    }
-                                    Text(error)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    HStack {
-                                        Spacer()
-                                        Button(VideoDownloaderStrings.keepOff) {
-                                            enabled = false
-                                        }
-                                        .buttonStyle(.bordered)
-
-                                        Button(VideoDownloaderStrings.retry) {
-                                            toolchain.install()
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                    }
-                                }
-                                .padding(16)
-                                .background(Color(nsColor: .controlBackgroundColor))
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(Color.secondary.opacity(0.12), lineWidth: 1)
-                                )
-                            } else {
-                                // Active Video Downloader Surfaces
-                                searchInput(isCompact: isCompact)
-
-                                // Fetching Video Details Skeleton Screen
-                                if model.isFetching {
-                                    skeletonMediaCard(isCompact: isCompact)
-                                } else if let error = model.error, model.info == nil {
-                                    VStack(spacing: 8) {
-                                        Image(systemName: "exclamationmark.circle")
-                                            .font(.system(size: 26, weight: .regular))
-                                            .foregroundStyle(.secondary)
-
-                                        let displayError: String = {
-                                            if model.websiteFailure == .authentication {
-                                                return model.websiteSessions.hasSession
-                                                    ? VideoDownloaderStrings.noAccessNotice
-                                                    : VideoDownloaderStrings.loginRequiredNotice
-                                            }
-                                            if error.contains("Command failed") || error.contains("ERROR:") {
-                                                return VideoDownloaderStrings.fetchFailedNotice
-                                            }
-                                            return error
-                                        }()
-
-                                        Text(displayError)
-                                            .font(.system(size: 13, weight: .medium))
-                                            .foregroundStyle(.secondary)
-                                            .multilineTextAlignment(.center)
-                                        if model.websiteFailure != nil {
-                                            let sessionButtonTitle = model.websiteSessions.hasSession
-                                                ? VideoDownloaderStrings.tryDifferentSessions
-                                                : VideoDownloaderStrings.manageSessions
-                                            Button(sessionButtonTitle) { model.showWebsiteSessions = true }
-                                                .buttonStyle(.bordered)
-                                                .controlSize(.small)
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 28)
-                                    .padding(.horizontal, 20)
-                                    .background(Color(nsColor: .controlBackgroundColor))
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .stroke(Color.secondary.opacity(0.10), lineWidth: 1)
-                                    )
-                                }
-
-                                // Media Preview Card
-                                if let info = model.info, !model.isFetching {
-                                    mediaCard(info: info, isCompact: isCompact)
-                                }
-
-                                // RECENT Section
-                                if !history.items.isEmpty {
-                                    recentSection
-                                        .id("recentSection")
-                                }
-                            }
-                        }
-                        .transition(.settingsReveal)
-                    }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    content(isCompact: isCompact)
                 }
-                .padding(.horizontal, isCompact ? 14 : 20)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: 760, alignment: .topLeading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, isCompact ? 14 : 22)
+                .padding(.vertical, 22)
             }
-            .onAppear {
-                if router.videoDownloaderSection == "recent" {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            proxy.scrollTo("recentSection", anchor: .top)
-                        }
-                        router.videoDownloaderSection = nil
-                    }
-                }
-            }
-            .onChange(of: router.videoDownloaderSection) { _, section in
-                if section == "recent" {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            proxy.scrollTo("recentSection", anchor: .top)
-                        }
-                        router.videoDownloaderSection = nil
-                    }
-                }
-            }
+            .settingsExpansionAnimation(value: stage)
         }
-    }
         .onAppear {
-            updateClipboardURL()
             skeletonPulsing = true
-            if enabled {
-                model.refreshDependencies()
-            }
+            model.refreshDependencies()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            updateClipboardURL()
-            if enabled {
-                model.refreshDependencies()
-            }
+            model.refreshDependencies()
         }
-        .onReceive(clipboardTimer) { _ in
-            let count = NSPasteboard.general.changeCount
-            if count != pasteboardChangeCount {
-                pasteboardChangeCount = count
-                updateClipboardURL()
+    }
+
+    @ViewBuilder
+    private func content(isCompact: Bool) -> some View {
+        if case .installing(_, _, let fraction, let message) = toolchain.state {
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(VideoDownloaderStrings.gettingReady)
+                            .font(.headline)
+                        Spacer()
+                        Text("\(Int(fraction * 100))%")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: fraction)
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
+        } else if !toolchain.dependencies.ready {
+            if !showDownloadConfirmation {
+                AppManagerStatusCard(leading: {
+                    AppManagerSymbolTile(symbol: "wrench.and.screwdriver", tint: .orange)
+                }, headline: VideoDownloaderStrings.missingToolsTitle, detail: VideoDownloaderStrings.missingToolsBody) {
+                    Button(VideoDownloaderStrings.repairAction) { toolchain.install() }
+                        .buttonStyle(.appManager())
+                }
+                .transition(.settingsReveal)
+            }
+        } else if case .failed(let error) = toolchain.state {
+            AppManagerStatusCard(leading: {
+                AppManagerSymbolTile(symbol: "exclamationmark.triangle", tint: .red)
+            }, headline: VideoDownloaderStrings.installationFailed, detail: error) {
+                HStack(spacing: 8) {
+                    Button(VideoDownloaderStrings.keepOff) { enabled = false }
+                        .buttonStyle(.appManager(.neutral))
+                    Button(VideoDownloaderStrings.retry) { toolchain.install() }
+                        .buttonStyle(.appManager())
+                }
+            }
+        } else {
+            linkCard
+            if model.isFetching || model.info != nil {
+                ZStack(alignment: .top) {
+                    if model.isFetching {
+                        skeletonMediaCard(isCompact: isCompact)
+                            .transition(.opacity)
+                    } else if let info = model.info {
+                        mediaCard(info: info, isCompact: isCompact)
+                            .transition(.opacity)
+                    }
+                }
+                .transition(.settingsReveal)
+            }
+            recentSection
         }
+    }
+
+    /// Everything that adds, removes or resizes a card.
+    private var stage: [AnyHashable] {
+        [model.isFetching, model.info != nil, model.isDownloading, model.output, model.notice, history.items.count]
     }
 
     // MARK: - Subviews

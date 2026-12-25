@@ -126,6 +126,12 @@ enum VideoDownloaderLocalizationTests {
             suite.expect(!s.disconnectConfirmMessage.isEmpty, "\(lang.rawValue): disconnectConfirmMessage is non-empty")
             suite.expect(!s.selectProfilePanelPrompt.isEmpty, "\(lang.rawValue): selectProfilePanelPrompt is non-empty")
             suite.expect(!s.selectProfilePanelMessage.isEmpty, "\(lang.rawValue): selectProfilePanelMessage is non-empty")
+            suite.expect(String(format: s.keychainNoteFormat, "Yab Safe Storage").contains("Yab Safe Storage"),
+                         "\(lang.rawValue): the Keychain note names what macOS asks for")
+            for text in [s.copyFilePath, s.removeFromHistory, s.fileNotFoundTitle, s.fileNotFoundDetail] {
+                suite.expect(!text.isEmpty && (lang == .enUS || !["Copy File Path", "Remove from History", "File Not Found"].contains(text)),
+                             "\(lang.rawValue): the recent downloads speak its language")
+            }
         }
     }
 

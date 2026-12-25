@@ -11,6 +11,9 @@ enum DefaultsKey {
     static let appearance = "appAppearance"               // AppAppearance.rawValue
     static let clamshellPreferred = "clamshellPreferred"  // apply closed-lid mode to every session
     static let lastLaunchedVersion = "lastUpdateIntroVersion"
+    /// Fingerprint of the settings file's contents this Mac has loaded; empty
+    /// when it last started without one. Unregistered, so it stays out of backups.
+    static let settingsFileLoaded = "settingsFileLoaded"
     static let featureHubKeptFeatures = "featureHubKeptFeatures" // comma-joined AppFeature raw values
     static let pendingPermissionActivation = "pendingPermissionActivation"
     static let defaultDuration = "defaultDurationMinutes" // 0 = indefinite
@@ -272,7 +275,7 @@ enum DefaultsKey {
     static let desktopCurtainActive = "desktopCurtainActive"
     static let killProcessSortBy = "killProcessSortBy" // cpu | memory | name | pid
     static let killProcessSortAscending = "killProcessSortAscending"
-    // Kill Process's scope (apps | background | system | everything), one per surface.
+    // Kill Process's scope (apps | background | ports | system | everything; Island uses apps | ports), one per surface.
     static let killProcessScopeSettings = "killProcessScopeSettings"
     static let killProcessScopeHUD = "killProcessScopeHUD"
     static let killProcessScopeIsland = "killProcessScopeIsland"
@@ -1302,7 +1305,7 @@ enum Defaults {
         DefaultsKey.killProcessSortAscending: false,
         DefaultsKey.killProcessScopeSettings: KillProcessScope.everything.rawValue,
         DefaultsKey.killProcessScopeHUD: KillProcessScope.everything.rawValue,
-        DefaultsKey.killProcessScopeIsland: KillProcessScope.everything.rawValue,
+        DefaultsKey.killProcessScopeIsland: KillProcessScope.apps.rawValue,
         DefaultsKey.quitAppsKeepRunning: [String](),
         DefaultsKey.homebrewGroupDependencies: true,
         // The list itself costs nothing until it is opened; only the

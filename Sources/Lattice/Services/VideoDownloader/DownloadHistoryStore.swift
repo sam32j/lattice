@@ -18,31 +18,24 @@ struct RecentDownloadItem: Identifiable, Codable, Equatable {
         f.countStyle = .file
         return f
     }()
-    private static let todayTimeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.timeStyle = .short
-        return f
-    }()
-    private static let shortDateTimeFormatter: DateFormatter = {
+    /// "Today" and "Yesterday" in the app's language, then the short date.
+    private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateStyle = .short
         f.timeStyle = .short
+        f.doesRelativeDateFormatting = true
         return f
     }()
 
     var formattedSubtitle: String {
         let sizeStr = Self.byteFormatter.string(fromByteCount: fileSize)
-        let isToday = Calendar.current.isDateInToday(date)
+        let locale = L10n.shared.language.formattingLocale()
         let dateStr: String = Self.formatterLock.withLock {
-            // Cached, so they follow a time zone changed while the app runs.
+            // Cached, so it follows a language or time zone changed while the app runs.
             let zone = TimeZone.current
-            if Self.todayTimeFormatter.timeZone != zone { Self.todayTimeFormatter.timeZone = zone }
-            if Self.shortDateTimeFormatter.timeZone != zone { Self.shortDateTimeFormatter.timeZone = zone }
-            if isToday {
-                return "Today, \(Self.todayTimeFormatter.string(from: date))"
-            } else {
-                return Self.shortDateTimeFormatter.string(from: date)
-            }
+            if Self.dateFormatter.timeZone != zone { Self.dateFormatter.timeZone = zone }
+            if Self.dateFormatter.locale != locale { Self.dateFormatter.locale = locale }
+            return Self.dateFormatter.string(from: date)
         }
         return "\(qualityTag) · \(sizeStr) · \(dateStr)"
     }
@@ -77,10 +70,10 @@ final class DownloadHistoryStore: ObservableObject {
             NSWorkspace.shared.activateFileViewerSelecting([item.fileURL])
         } else {
             let alert = NSAlert()
-            alert.messageText = "File Not Found"
-            alert.informativeText = "The file could not be found at:\n\(item.fileURL.path)"
+            alert.messageText = VideoDownloaderStrings.fileNotFoundTitle
+            alert.informativeText = VideoDownloaderStrings.fileNotFoundDetail + "\n" + item.fileURL.path
             alert.alertStyle = .informational
-            alert.addButton(withTitle: "Remove from History")
+            alert.addButton(withTitle: VideoDownloaderStrings.removeFromHistory)
             alert.runModal()
             remove(item)
         }

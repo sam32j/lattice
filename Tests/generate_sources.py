@@ -86,10 +86,11 @@ def main():
               .splitlines() if not line.startswith("#sourceLocation")) + "\n"
           + "}\n}\n")
     backup = "Sources/Lattice/Services/SettingsBackup.swift"
-    write("SettingsFileContract.swift", "import AppKit\nimport Darwin\n"
+    write("SettingsFileContract.swift", "import AppKit\nimport CryptoKit\nimport Darwin\n"
           + "extension SettingsFileTests {\nenum Backup {\n"
           + "".join(declaration(backup, prefix) for prefix in [
               "    static func write(to ", "    static func readSettings(at ",
+              "    static func settings(in data:", "    static func readFile(at ", "    static func fingerprint(",
               "    static func apply(settings:", "    static var configFileURL:", "    static func writeConfigFile(",
               "    static func applyConfigFileAtLaunch(", "    static func anotherInstanceIsRunning("])
           + "}\n}\n")
@@ -356,6 +357,10 @@ def main():
                 .replace("UserDefaults.standard", "self.defaults")
               for prefix in ["    private func deliver(", "    private func finishDelivery(",
                              "    private func finishPresentation(", "    private func sweepTakes()"])
+          + "}\nenum RecordingFileActions {\n"
+          + "".join(declaration("Sources/Lattice/Services/Recorder/RecorderQuickPreviewController.swift", prefix)
+              for prefix in ["    static func recordedAt(", "    static func place(",
+                             "    static func copy(_ url: URL,", "    static func save(_ url: URL,"])
           + "}\n}\n")
     shortcut = "Sources/Lattice/UI/CompactShortcutRecorder.swift"
     write("BindingRecorderEvents.swift", "import AppKit\nimport Carbon.HIToolbox\nextension BindingRecorderEventTests {\nfinal class Recorder: State {\n"
@@ -1729,9 +1734,10 @@ def main():
           + declaration(shelf, "    func internalDragMoved(")
           + declaration(shelf, "    func finishInternalDrag(")
           + declaration(shelf, "    func completeInternalDrag(")
-          + "}\nenum ShelfTilesView {\n"
+          + "}\n" + declaration(shelf_tiles, "struct ShelfTilesScroll:")
+          + "enum ShelfTilesView {\n"
           + "static let tileSize = NSSize(width: 78, height: 88), spacing: CGFloat = 10, inset: CGFloat = 4\n"
-          + "final class FlippedView: NSView { var sideways = false }\n"
+          + "final class FlippedView: NSView { var sideways = false; var footerRoom: CGFloat = 0 }\n"
           + declaration(shelf_tiles, "    final class Coordinator")
           + declaration(shelf_tiles, "    private static func revealIfNeeded(")
           + declaration(shelf_tiles, "    static func rebuildTiles(")
@@ -1745,6 +1751,7 @@ def main():
               .replace("private func", "func", 1)
           + "}\n}\nextension ShelfDragCompletionContract.TileState {\n"
           + declaration(shelf_tiles, "    private func buildSubviews(").replace("private func", "func", 1)
+              .replace("ShelfFileDetails.", "ShelfDragCompletionContract.ShelfFileDetails.")
           + declaration(shelf_tiles, "    private func updateIcon(").replace("private func", "func", 1)
           + declaration(shelf_tiles, "    private func addStackBackplates(")
           + "}\n")
@@ -1756,12 +1763,23 @@ def main():
           + declaration(notch, "    var acceptsSystemFeedback: Bool {")
           + declaration(notch, "    var acceptsIndicators: Bool {")
           + declaration(notch, "    private func updateFullscreenVisibility(").replace("private func", "func", 1)
+          + declaration(notch, "    private func readCoveredDisplays()").replace("private func", "func", 1)
+          + declaration(notch, "    private func readAppFullscreen()").replace("private func", "func", 1)
+          + declaration(notch, "    private func appFullscreenWasRead(").replace("private func", "func", 1)
           + declaration(notch, "    private func fullscreenEnvironmentDidChange()").replace("private func", "func", 1)
           + "}\nfinal class PreciseVolumeRollerService: VolumeState {\n"
           + "static let shared = PreciseVolumeRollerService()\n"
           + declaration("Sources/Lattice/Services/Audio/PreciseVolumeRollerService.swift", "    func syncWithPreferences()")
           + declaration("Sources/Lattice/Services/Audio/PreciseVolumeRollerService.swift", "    private func renewNativeKeyDrain(")
               .replace("private func", "func", 1)
+          + "}\n}\n")
+    write("VideoDownloaderSurface.swift", "import Foundation\nextension VideoDownloaderSurfaceTests {\nfinal class Island: IslandState {\n"
+          + "".join(declaration(notch, prefix).replace("private var", "var", 1)
+                    for prefix in ["    private var showsVideoDownloader:", "    private var holdsVideoDownloader:",
+                                   "    func videoDownloadBegan()"])
+          + "}\nfinal class Hub: HubState {\n"
+          + "".join(declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", prefix)
+                    for prefix in ["    var keepsSurfaceOpenOnOutsideClick:", "    var effectivelyPinned:"])
           + "}\n}\n")
     write("NotchNotice.swift", "import AppKit\n" + declaration(notch, "struct NotchNotice:"))
     agent_view = "Sources/Lattice/UI/Notch/NotchAgentsView.swift"
@@ -1874,7 +1892,9 @@ def main():
           + "extension NotchMissionControlPollingTests {\nfinal class Host: State {\n"
           + "".join(declaration(canvas, prefix).replace("    private ", "    ", 1) for prefix in [
               "    private func syncMissionControlMonitoring()", "    private var missionControlCheckInterval:",
-              "    private func updateMissionControlTimer()", "    private func refreshMissionControlState(",
+              "    private func updateMissionControlTimer()", "    private func pollMissionControlState()",
+              "    private func overviewWasRead(", "    private func refreshMissionControlState(",
+              "    private func noteOverview(",
               "    private func followSystemIslandInOverview()", "    private func mergeInOverview()"])
           + "}\n}\n")
     # Exercise the capsule's production music branch with the hover fixture.
@@ -1901,7 +1921,8 @@ def main():
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    private var hiddenUntilHover:", "    private var hiddenAtRestInFullscreen:",
               "    private var watchesHiddenHover:", "    func hover(",
-              "    func shelfDragMoved(",
+              "    func shelfDragMoved(", "    private func comeBack(", "    private func followFileDrag(",
+              "    private var fileDragArea:", "    private func holdsFileDrag(",
               "    private func syncHoverExitMonitoring(", "    private func removeHoverExitMonitors(",
               "    var showsCompactActivityPicker:",
               "    private func missionControlDidRestore()",
@@ -1930,7 +1951,7 @@ def main():
         "    private var hiddenUntilHover:", "    var fullscreenCompact:", "    var idleContent:", "    var hasMusicActivity:",
         "    private func musicStripHolds(", "    var compactActivity:",
         "    var compactActivityGeometry:", "    private func compactGeometry(", "    private func activityGeometry(", "    var compactActivities:",
-        "    var compactCompanion:",
+        "    private func measuring<", "    private func readCompactActivities()", "    var compactCompanion:",
         "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
@@ -1962,6 +1983,14 @@ def main():
     write("NotchMusicVisibility.swift", "import Foundation\nextension NotchMusicVisibilityTests {\n"
           + "final class Service: State {\nfunc resignPanelKey() { panel?.resignKey() }\n"
           + music_visibility + "}\n}\n")
+    write("NotchMicMute.swift", "import Foundation\nextension NotchMicMuteTests {\nfinal class Service: State {\n"
+          + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
+              "    var showsPersistentMicMuteIndicator:", "    var persistentMicMuteGlyphSize:", "    var persistentMicMuteBoxWidth:",
+              "    var persistentMicMuteSymmetric:", "    var persistentMicMuteSlot:", "    var persistentMicMuteExtraWidth:",
+              "    var persistentMicMuteShift:", "    var persistentMicMuteCentreFromCamera:",
+              "    private var persistentMicMuteStripRight:", "    private var closedRestingSurface:",
+              "    var restingStripGeometry:", "    private func measuring<"])
+          + "}\n}\n")
     write("NotchScreenEdgeClicks.swift", "import AppKit\nextension NotchScreenEdgeClickTests.State {\n"
           + declaration(notch, "    func capsuleNoticeSurface(")
           + declaration(notch, "    private func capsuleNoticeSize(").replace("private func", "func", 1)
@@ -2000,7 +2029,7 @@ def main():
     write("NotchMirrors.swift", "import AppKit\nextension NotchMirrorContract {\nfinal class Service: State {\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    private func syncMirrors()", "    private func mirrorSurface(", "    private func mirrorSideRoom(",
-              "    private func closeMirrors()", "    private func updateFullscreenDisplays()",
+              "    private func closeMirrors()", "    private func updateFullscreenDisplays()", "    private func readCoveredDisplays()",
               "    private func bringIsland("])
           .replace("NotchSupport.hidesUntilHover()", "hidesUntilHover")
           .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
@@ -2034,6 +2063,9 @@ def main():
     write("NotchKeyMonitor.swift", "import Foundation\nextension NotchKeyMonitorTests {\nfinal class Service: State {\n"
           + declaration(notch, "    private func installEventMonitors()").replace("private func", "func", 1)
           + declaration(notch, "    private func dismissForOutsideClick()").replace("private func", "func", 1)
+          + declaration(notch, "    private var quickLookStandsBeside: Bool {").replace("private var", "var", 1)
+          + declaration(notch, "    private func pointerOverQuickLook(").replace("private func", "func", 1)
+          + declaration(notch, "    func windowForQuickLook()").replace("NSWindow?", "Panel?", 1)
           + "}\n}\n")
     write("NotchCommandBarHeight.swift", "import Foundation\nextension NotchCommandBarHeightTests {\nfinal class Service: State {\n"
           + declaration(notch, "    fileprivate func commandBarDidClose()").replace("fileprivate func", "func", 1)
@@ -2152,7 +2184,7 @@ def main():
               if line.startswith("    func toggle() {")]
     if len(toggle) != 1 or not toggle[0].rstrip().endswith("}"):
         raise ValueError("Expected a one-line toggle() in NotchService")
-    write("NotchDestinations.swift", "import Foundation\n\nextension NotchDestinationContract {\n"
+    write("NotchDestinations.swift", "import SwiftUI\n\nextension NotchDestinationContract {\n"
           + "enum MetricDetailKind: String {\n" + metric_cases + "\n}\n"
           + "enum MenuBarMetric: String, CaseIterable {\n" + menu_metric_cases + "\n"
           + declaration(renderer, "    var feature: AppFeature")
@@ -2164,6 +2196,7 @@ def main():
               .replace("NotchSupport.modules()", "NotchSupport.modules(in: ReviewDefaults.current)")
           + declaration(notch, "    func open(_ module:")
               .replace("NotchSupport.isEnabled()", "NotchSupport.isEnabled(in: ReviewDefaults.current)")
+          + declaration(notch, "    private func bringInPage(")
           + "func removeHoverExitMonitors() {}\n"
           + "func takeSystemPillBeforeOpening() {}\n"
           + "func clearHoverForOpening() {}\n"
@@ -2199,7 +2232,7 @@ def main():
           + declaration(notch, "    private func syncShortcut()").replace("private func", "func", 1)
               .replace("NotchSupport.holdsShortcut()", "NotchSupport.holdsShortcut(in: ReviewDefaults.current)")
           + "}\n}\n")
-    write("ShelfDropRouting.swift", "import AppKit\n\nextension ShelfDropRoutingContract {\n"
+    write("ShelfDropRouting.swift", "import AppKit\nimport SwiftUI\n\nextension ShelfDropRoutingContract {\n"
           + declaration(canvas, "struct NotchFileDropActions {")
           + declaration("Sources/Lattice/Services/Notch/NotchFileToolsService.swift", "struct NotchMediaSession:")
           + declaration("Sources/Lattice/Services/Notch/NotchAppDrop.swift", "enum NotchAppDrop:")
@@ -2223,6 +2256,10 @@ def main():
           + declaration(notch, "    func beginFileDrop(")
           + declaration(notch, "    func updateFileDrop(")
           + declaration(notch, "    func endFileDrop(")
+          + declaration(notch, "    private func clearFileDrop(")
+          + declaration(notch, "    private func scheduleFileDrop(").replace("private func", "func", 1)
+          + declaration(notch, "    private func beginPendingFileDrop(").replace("private func", "func", 1)
+          + declaration(notch, "    private func inOnePass<T>(")
           + declaration(notch, "    func accept(_ pasteboard:")
           + "}\nfinal class Canvas {\nvar acceptingDrag = false\n"
           + "var dropActions: NotchFileDropActions?\n"
@@ -2234,6 +2271,11 @@ def main():
           + declaration(canvas, "    override func draggingUpdated(").replace("override func", "func", 1)
           + declaration(canvas, "    override func draggingExited(").replace("override func", "func", 1)
           + declaration(canvas, "    override func performDragOperation(").replace("override func", "func", 1)
+          + "}\nfinal class DragHold: DragHoldState {\n"
+          + declaration(notch, "    private var heldDrag = false {").replace("private var", "var", 1)
+          + "}\nfinal class GlassHost: GlassHostState {\n"
+          + declaration(canvas, "    private func prepareGlass(").replace("private func", "func", 1)
+              .replace(".now() + 1)", ".now() + 0.01)").replace(".now() + 0.3)", ".now() + 0.01)")
           + "}\n}\n")
     write("ShortcutsExpansion.swift", "import SwiftUI\n\nextension FeatureCatalogTests {\n"
           + "final class Expansion { var features: [String: Set<AppFeature>] = [:] }\n"

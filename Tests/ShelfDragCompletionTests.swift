@@ -22,6 +22,10 @@ enum ShelfDragCompletionContract {
         let clickCount = 1
         let modifierFlags: AppKit.NSEvent.ModifierFlags = []
     }
+    enum ShelfFileDetails {
+        struct Texts { func text(for item: Service.Item) -> String { item.title } }
+        static let shared = Texts()
+    }
     enum QuickToolHUD {
         static func show(icon: String, message: String) {}
     }
@@ -38,6 +42,7 @@ enum ShelfDragCompletionContract {
         let isExpanded: Bool
         let isPinned: Bool
         let iconView = NSImageView()
+        let detailLabel = NSTextField(labelWithString: "")
         var closeButton: NSButton!
         var pinBadge: NSImageView?
         var expandButton: NSButton?

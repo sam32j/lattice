@@ -111,6 +111,10 @@ enum SettingsBackupSupport {
         DefaultsKey.lastLaunchedVersion,
         DefaultsKey.featureHubKeptFeatures,
         DefaultsKey.panelCollapsedResetVersion,
+        // What a page's switch brings back when it is turned on again.
+        DefaultsKey.monitorModulesBeforeOff,
+        DefaultsKey.appManagerModulesBeforeOff,
+        DefaultsKey.diskImageInstallerOpensDiskImages,
     ]
 
     /// Never exported: live state, per-machine placement, private content and

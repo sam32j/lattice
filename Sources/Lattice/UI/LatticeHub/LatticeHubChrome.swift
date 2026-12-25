@@ -482,6 +482,12 @@ extension LatticeHubView {
         (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 
+    func openKillProcessSettings() {
+        if notchSize == nil { launcher.hide() }
+        SettingsRouter.shared.request(FeatureSettingsDestination(.killProcess))
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
+    }
+
     var emptyState: some View {
         let isStateA = launcher.canManageTools && (!launcher.hiddenItems.isEmpty || !launcher.hiddenControls.isEmpty)
         let headline = isStateA ? customizationText.allHidden : customizationText.noneAvailable

@@ -51,7 +51,9 @@ final class NotchDecorativeClock {
     private final class Target: NSObject {
         weak var clock: NotchDecorativeClock?
         init(clock: NotchDecorativeClock) { self.clock = clock }
-        @objc func fire(_ link: CADisplayLink) { clock?.step(link.targetTimestamp) }
+        @objc func fire(_ link: CADisplayLink) {
+            if !OutgoingDrag.isActive { clock?.step(link.targetTimestamp) }
+        }
     }
 
     /// Where a swing to and fro stands at `phase`, counted in half cycles: 0

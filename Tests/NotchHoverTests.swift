@@ -63,6 +63,9 @@ enum NotchHoverTests {
                 .contains(CGPoint(x: point.x - rect.minX, y: rect.maxY - point.y)) || controls.contains { $0.contains(point) })
         }
         func updateHoverFollow(size: CGSize, shift: CGFloat, lift: CGFloat) -> Bool { false }
+        var steppedAside = false
+        func setSteppedAside(_ aside: Bool) { steppedAside = aside }
+        func whenSettled(_ action: @escaping () -> Void) { action() }
     }
     enum NotchContentTransition { case none, reveal, dismiss, depart, replace }
     enum NotchMusicService {
@@ -147,6 +150,14 @@ enum NotchHoverTests {
         var hoverExitMonitors: [Any] = []
         var hoverWork: DispatchWorkItem?
         var shelfDragExitWork: DispatchWorkItem?
+        var steppedAside = false, followsFileDrag = false, takesPayload = true
+        var fileDragCatchWork: DispatchWorkItem?
+        var pendingFileDrop: NSPasteboard?
+        var offeredFileDrop: Int?
+        var scheduledDrops = 0
+        func canAcceptFilePayload(_ pasteboard: NSPasteboard) -> Bool { takesPayload }
+        func scheduleFileDrop(_ pasteboard: NSPasteboard) { scheduledDrops += 1; pendingFileDrop = pasteboard }
+        func clearFileDrop() -> Bool { offeredFileDrop = nil; return true }
         var captureHover: ((Bool) -> Void)?
         var childWindowFrames: [CGRect] = []
         func pointerOverChildWindow(_ point: CGPoint) -> Bool { childWindowFrames.contains { $0.contains(point) } }
@@ -1012,11 +1023,78 @@ enum NotchHoverTests {
         musicStripClickContracts(fixture: fixture, leave: leave, expect: expect)
         musicStripCapsuleSizingContracts(fixture: fixture, leave: leave, expect: expect)
         shelfDragContracts(fixture: fixture, expect: expect)
+        fileDragContracts(fixture: fixture, expect: expect)
     }
 
-    /// A shelf tile dragged out of the open island closes it once the tile
+    /// A file dragged from another app opens the island from nearby, and an
+    /// open island stays while the file is still around it.
+    private static func fileDragContracts(fixture: (Bool) -> Service, expect: (Bool, String) -> Void) {
+        for physical in [false, true] {
+            func hinting() -> (Service, near: CGPoint, far: CGPoint) {
+                let service = fixture(physical)
+                service.followsFileDrag = true
+                service.dragPlaceholder = true
+                service.updateBounds()
+                let hint = service.geometry.frame(for: service.surfaceSize)
+                return (service, CGPoint(x: hint.minX - 40, y: hint.minY - 40),
+                        CGPoint(x: hint.minX - 90, y: hint.minY - 90))
+            }
+            func drag(_ service: Service, to point: CGPoint) {
+                NSEvent.mouseLocation = point
+                service.followFileDrag(at: point)
+            }
+            let (service, near, far) = hinting()
+            drag(service, to: far)
+            DispatchQueue.main.advance(1)
+            expect(service.scheduledDrops == 0, "a file elsewhere on the screen leaves the hint alone")
+            drag(service, to: near)
+            expect(service.scheduledDrops == 0, "a file has to stay near for a moment")
+            DispatchQueue.main.advance(0.1)
+            expect(service.scheduledDrops == 1, "a file held beside the hint opens the island")
+            drag(service, to: near)
+            DispatchQueue.main.advance(1)
+            expect(service.scheduledDrops == 1, "the same approach opens it once")
+
+            let passing = hinting()
+            drag(passing.0, to: passing.near)
+            DispatchQueue.main.advance(0.04)
+            drag(passing.0, to: passing.far)
+            DispatchQueue.main.advance(1)
+            expect(passing.0.scheduledDrops == 0, "a file only passing by opens nothing")
+
+            let refused = hinting()
+            refused.0.takesPayload = false
+            drag(refused.0, to: refused.near)
+            DispatchQueue.main.advance(1)
+            expect(refused.0.scheduledDrops == 0, "something the island cannot take opens nothing")
+
+            let open = fixture(physical)
+            open.open(.files, takeFocus: false)
+            open.followsFileDrag = true
+            let island = open.geometry.frame(for: open.surfaceSize)
+            let beside = CGPoint(x: island.midX, y: island.minY - 40)
+            drag(open, to: CGPoint(x: island.midX, y: island.midY))
+            drag(open, to: beside)
+            DispatchQueue.main.advance(2)
+            expect(open.expanded && open.closures == 0, "a file that slips just outside keeps the island open")
+            drag(open, to: CGPoint(x: island.midX, y: island.minY - 120))
+            DispatchQueue.main.advance(2)
+            expect(!open.expanded, "a file taken away closes it")
+
+            let pointer = fixture(physical)
+            pointer.open(.files, takeFocus: false)
+            NSEvent.mouseLocation = CGPoint(x: island.midX, y: island.midY)
+            pointer.hover(true)
+            NSEvent.mouseLocation = beside
+            pointer.hover(false)
+            DispatchQueue.main.advance(2)
+            expect(!pointer.expanded, "without a file the island closes as soon as before")
+        }
+    }
+
+    /// A shelf tile dragged out of the open island hides it once the tile
     /// stays out for the close delay, so what the island covers, such as a
-    /// browser's tabs, can take the drop.
+    /// browser's tabs, can take the drop. It closes when the drag ends.
     private static func shelfDragContracts(fixture: (Bool) -> Service, expect: (Bool, String) -> Void) {
         func dragging(physical: Bool = false) -> (Service, inside: CGPoint, outside: CGPoint) {
             let service = fixture(physical)
@@ -1052,27 +1130,32 @@ enum NotchHoverTests {
             DispatchQueue.main.advance(0.05)
             move(service, to: outside)
             DispatchQueue.main.advance(0.1)
-            expect(service.expanded, "leaving again starts the close delay over")
+            expect(!service.steppedAside, "leaving again starts the close delay over")
             move(service, to: inside)
             DispatchQueue.main.advance(1)
             move(service, to: outside)
             DispatchQueue.main.advance(0.17)
-            expect(service.expanded, "the island waits for the close delay before stepping aside")
+            expect(!service.steppedAside, "the island waits for the close delay before stepping aside")
             DispatchQueue.main.advance(0.02)
-            expect(!service.expanded && service.closures == 1 && !service.heldDrag
+            expect(service.steppedAside && service.windowHost?.steppedAside == true && service.closures == 0
                    && service.shelfDragExitWork == nil,
-                   "a tile that stays out closes the island on either display and lets the drag go on without it")
+                   "a tile that stays out hides the island on either display, without closing it under the drag")
             move(service, to: outside)
-            expect(service.shelfDragExitWork == nil, "a closed island has nothing left to close")
+            expect(service.shelfDragExitWork == nil, "a hidden island has nothing left to hide")
+            service.comeBack()
+            DispatchQueue.main.advance(0.1)
+            expect(!service.expanded && service.closures == 1 && !service.heldDrag && !service.steppedAside
+                   && service.windowHost?.steppedAside == false,
+                   "the end of the drag closes the island and shows it again")
         }
 
         let slow = dragging()
         UserDefaults.standard.closeDelay = 0.6
         move(slow.0, to: slow.outside)
         DispatchQueue.main.advance(0.5)
-        expect(slow.0.expanded, "a longer close delay keeps the island a little longer")
+        expect(!slow.0.steppedAside, "a longer close delay keeps the island a little longer")
         DispatchQueue.main.advance(0.11)
-        expect(!slow.0.expanded, "the island steps aside after the chosen close delay")
+        expect(slow.0.steppedAside, "the island steps aside after the chosen close delay")
 
         // Pinning, a menu or dialog, or a popover under the pointer keeps the
         // island, as an ending drag does.
@@ -1088,14 +1171,14 @@ enum NotchHoverTests {
             protect(held.0, held.outside)
             move(held.0, to: held.outside)
             DispatchQueue.main.advance(1)
-            expect(held.0.expanded && held.0.closures == 0,
+            expect(held.0.expanded && held.0.closures == 0 && !held.0.steppedAside,
                    "pinning, a menu or dialog, a popover or a finished drag keeps the island open")
         }
         let ended = dragging()
         move(ended.0, to: ended.outside)
         ended.0.heldDrag = false
         DispatchQueue.main.advance(1)
-        expect(ended.0.expanded && ended.0.closures == 0, "a drag that ends before the delay leaves the island alone")
+        expect(ended.0.expanded && !ended.0.steppedAside, "a drag that ends before the delay leaves the island alone")
     }
 
     /// The production capsule sizing branch must measure the same song the

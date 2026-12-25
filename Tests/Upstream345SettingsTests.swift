@@ -23,9 +23,8 @@ enum Upstream345SettingsTests {
         suite.expect(dataPerms.contains("doc.badge.gearshape")
                      && dataPerms.contains("backup.configFileButton")
                      && dataPerms.contains("backup.configFileAction")
-                     && dataPerms.contains("SettingsBackup.writeConfigFile()")
-                     && dataPerms.contains("backup.importConfigFileNotice"),
-                     "Data & Permissions hosts the Save to settings file row, confirmation alert, and import precedence notice")
+                     && dataPerms.contains("SettingsBackup.writeConfigFile()"),
+                     "Data & Permissions hosts the Save to settings file row and its confirmation alert")
 
         // U7: Stay Awake power-loss delay follow-up in StayAwakeSettings.
         let stayAwake = source("Sources/Lattice/UI/Settings/StayAwakeSettings.swift")
@@ -89,7 +88,7 @@ enum Upstream345SettingsTests {
             let m = FeatureStrings.monitorAlerts(language)
             let f = FeatureStrings.fanControl(language)
             let shipped = [
-                b.invalidFile, b.configFileConfirmFormat, b.importConfigFileNotice,
+                b.invalidFile, b.configFileConfirmFormat,
                 k.powerDisconnectDelay, k.waitingForPower,
                 m.caption, f.controlUnconfirmed, f.awaitingSystemControl,
                 SettingsOwnershipStrings.micMuteCaveat(language),

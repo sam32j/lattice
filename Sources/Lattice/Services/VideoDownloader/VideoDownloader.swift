@@ -45,19 +45,26 @@ final class VideoDownloader: ObservableObject {
     let historyStore: DownloadHistoryStore
     let completionFeedback: () -> Void
     let readClipboard: () -> String?
+    /// Changes with whatever is copied, so an open page need not read the
+    /// clipboard to know that nothing new is there.
+    let clipboardChangeCount: () -> Int
     var terminationObserver: NSObjectProtocol?
 
     init(discover: @escaping () -> VideoDownloadDependencies = { .discover() },
          historyStore: DownloadHistoryStore = .shared,
          completionFeedback: @escaping () -> Void = VideoDownloader.playCompletionSound,
          readClipboard: @escaping () -> String? = { NSPasteboard.general.string(forType: .string) },
+         clipboardChangeCount: @escaping () -> Int = { NSPasteboard.general.changeCount },
          websiteSessions: VideoWebsiteSessions = .shared) {
         self.discover = discover
         self.dependencies = discover()
         self.historyStore = historyStore
         self.completionFeedback = completionFeedback
         self.readClipboard = readClipboard
+        self.clipboardChangeCount = clipboardChangeCount
         self.websiteSessions = websiteSessions
+
+        DispatchQueue.global(qos: .utility).async { VideoBrowserCookies.removeLeftovers() }
 
         // Load saved destination or default to ~/Downloads
         if let savedPath = UserDefaults.standard.string(forKey: DefaultsKey.videoDownloaderDestination) {
@@ -117,6 +124,51 @@ final class VideoDownloader: ObservableObject {
     var hasCurrentSearchResult: Bool { inspectedURL != nil && (info != nil || output != nil) }
 
     var isSearchInputEnabled: Bool { !isDownloading && !isPaused }
+
+    /// A video is being looked up, or found and waiting for a yes: a click
+    /// elsewhere, to copy a title or answer a message, must not put it away.
+    /// Once it downloads, or nothing came of it, there is nothing to hold.
+    var holdsSurface: Bool {
+        isFetching || (info != nil && !busy && output == nil && error == nil)
+    }
+
+    /// What went wrong, in words for the person rather than the tool's own.
+    var notice: String? {
+        guard let error else { return nil }
+        if websiteFailure == .authentication {
+            return websiteSessions.hasSession ? VideoDownloaderStrings.noAccessNotice : VideoDownloaderStrings.loginRequiredNotice
+        }
+        if info == nil, error.contains("Command failed") || error.contains("ERROR:") {
+            return VideoDownloaderStrings.fetchFailedNotice
+        }
+        return VideoDownloadRequest.cleanErrorMessage(error)
+    }
+    /// The notice wraps here in the island and the floating Hub alike.
+    static let noticeWidth: CGFloat = 320
+
+    /// The link field in the island and the floating Hub.
+    static let fieldHeight: CGFloat = 36
+
+    /// How tall its page stands in the island and the floating Hub: the
+    /// field, and under it only what there is to show.
+    var panelHeight: CGFloat {
+        let below: CGFloat
+        if !dependencies.ready {
+            below = 4
+        } else if output != nil || isCompletedSustaining || (info != nil && error != nil) {
+            below = 124
+        } else if info != nil || isDownloading || isPaused {
+            below = 98
+        } else if let notice {
+            // 14 above, the glyph and its gap, then the button and its own.
+            let words = NSAttributedString(string: notice, attributes: [.font: NSFont.systemFont(ofSize: 11)])
+                .boundingRect(with: NSSize(width: Self.noticeWidth, height: 200), options: .usesLineFragmentOrigin)
+            below = 14 + 30 + min(28, ceil(words.height)) + (websiteFailure != nil ? 34 : 0)
+        } else {
+            below = 0
+        }
+        return 12 + Self.fieldHeight + below
+    }
 
     func pasteFromClipboard() {
         guard isSearchInputEnabled,

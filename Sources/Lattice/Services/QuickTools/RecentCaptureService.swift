@@ -729,21 +729,22 @@ final class RecentCaptureService: ObservableObject {
     }
 
     /// Opens a stored capture in the system's Quick Look, over the floating
-    /// Hub, which stays open meanwhile.
+    /// Hub or the island, which stays open meanwhile and afterwards.
     func quickLook(_ entry: RecentCaptureEntry) {
         let hub = LatticeHubService.shared
-        let owner = hub.isVisible ? hub.panel : nil
+        let floating = hub.isVisible ? hub.panel : nil
+        let owner: NSWindow? = floating ?? NotchService.shared.windowForQuickLook()
         func present(_ show: (@escaping () -> Void) -> Bool) {
             // Close an open preview first: its dismissal puts the Hub's monitors
             // back, and they would then read the new preview as leaving.
             if ScreenshotQuickLookController.shared.isVisible { ScreenshotQuickLookController.shared.close() }
             // Quick Look takes focus; the Hub must not read that as leaving.
-            if owner != nil { hub.removeMonitors() }
+            if floating != nil { hub.removeMonitors() }
             let shown = show {
-                if let owner, owner.isVisible { hub.installMonitors(for: owner) }
+                if let floating, floating.isVisible { hub.installMonitors(for: floating) }
             }
             if !shown {
-                if let owner, owner.isVisible { hub.installMonitors(for: owner) }
+                if let floating, floating.isVisible { hub.installMonitors(for: floating) }
                 NSSound.beep()
             }
         }
@@ -780,13 +781,14 @@ final class RecentCaptureService: ObservableObject {
         }
     }
 
-    /// A file to hand to the share sheet: the recording itself, or the
+    /// A file to hand to the share sheet: the recording with its pointer, or the
     /// screenshot as it would be saved, written to a temporary file.
     func shareFile(for entry: RecentCaptureEntry, completion: @escaping (URL?) -> Void) {
         switch entry.kind {
         case .recording:
-            let url = entry.recordingURL.flatMap { RecentCaptureStore.isRegularFile($0) ? $0 : nil }
-            completion(url)
+            guard let url = entry.recordingURL, RecentCaptureStore.isRegularFile(url) else { completion(nil); return }
+            if let ready = RecorderTakeStore.finishedRecordingIfReady(for: url) { completion(ready); return }
+            Task { @MainActor in completion(await RecorderTakeStore.finishedRecording(for: url)) }
         case .screenshot:
             let strings = FeatureStrings.screenshot(L10n.shared.language)
             queue.async { [weak self] in
