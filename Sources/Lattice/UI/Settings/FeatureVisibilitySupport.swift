@@ -8,7 +8,7 @@ import Foundation
 /// below and the unit tests can reason about pages without pulling UI in.
 enum SettingsPage: Hashable {
     case general, features, energy, monitor, cameraPreview, appManager, launcherGrid
-    case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, music, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchMascot, notchWidget(NotchModule), notchCompanion
+    case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, music, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchWidget(NotchModule)
     case shortcuts, dataPermissions, about, videoDownloader
     case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
     case agents, agentsDashboard, notchAgentsLiveActivity
@@ -240,7 +240,6 @@ struct SettingsFeatureTargetRequest: Equatable {
     let feature: AppFeature
 }
 
-
 extension AppFeature {
     /// The hub itself is the honest fallback for features without a separate
     /// configuration surface, but linking a row back to its current page would
@@ -345,7 +344,6 @@ extension AppFeature {
         case .notchWatch: return FeatureSettingsDestination(.screenshot, sectionAnchor: .screenWatcher)
         case .notchAgents: return FeatureSettingsDestination(.agents)
         case .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLiveEqualizer, .notchDownloads: return FeatureSettingsDestination(.notch)
-        case .notchMascot: return FeatureSettingsDestination(.notchMascot)
         case .radialMenu: return FeatureSettingsDestination(.radialMenu)
         case .scratchpad:
             return FeatureSettingsDestination(.scratchpad, sectionAnchor: .scratchpad)
@@ -387,11 +385,10 @@ enum FeatureVisibilitySupport {
         case .appManager: return [.diskImageInstaller, .appUpdates, .uninstaller, .homebrew]
         case .killProcess: return [.killProcess]
         case .textSnippets: return [.textSnippets]
-        case .notch, .notchCompanion: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLiveEqualizer, .notchDownloads, .notchMascot]
+        case .notch: return [.notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer, .notchAccessories, .notchLiveEqualizer, .notchDownloads]
         case .music: return [.notchFloatingPlayer, .notchLyrics, .notchQueue, .musicBlock]
         case .agents, .agentsDashboard: return [.notchAgents]
         case .notchAgentsLiveActivity: return [.notch, .notchAgents]
-        case .notchMascot: return [.notchMascot]
         case .notchWidget: return [.notch]
         case .radialMenu: return [.radialMenu]
         case .commandBar: return [.commandBar]

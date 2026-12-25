@@ -25,10 +25,9 @@ extension AppFeature {
         features(in: .dynamicIsland).filter { $0 != .notch }
     }
 
-    /// Agents reads local session histories, and the companion changes the
-    /// resting island. Both are separate choices when installing the island.
+    /// Agents reads local session histories and requires a separate choice.
     static var dynamicIslandInitialExtensions: [AppFeature] {
-        dynamicIslandExtensions.filter { $0 != .notchMascot && $0 != .notchAgents }
+        dynamicIslandExtensions.filter { $0 != .notchAgents }
     }
 
     var initialInstallGroup: [AppFeature] {
@@ -74,7 +73,7 @@ extension AppFeature {
              .connectedDevices:
             return true
         case .focusFollowsMouse, .scrollHorizontal, .linearScroll, .scrollSpeed, .diskImageInstaller, .audioPriority,
-             .wallpaper, .killProcess, .videoDownloader, .fanControl, .notchMascot, .notchFloatingPlayer,
+             .wallpaper, .killProcess, .videoDownloader, .fanControl, .notchFloatingPlayer,
              .spacesOrder:
             return false
         }

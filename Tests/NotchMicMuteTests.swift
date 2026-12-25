@@ -20,12 +20,10 @@ enum NotchMicMuteTests {
             return compactActivity.map { [$0] } ?? []
         }
         var idleContent = NotchIdleContent.none
-        var companion = false
         var namedMusicWings: NotchNoticeWings?
         var watchStripWings: NotchNoticeWings?
         var calendarStripWings: NotchNoticeWings?
         var wantsPersistentMicMuteIndicator: Bool { muted }
-        func mascotShows(on geometry: NotchGeometry) -> Bool { companion }
         /// As an activity's strip: hovered, it steps out where that still fits.
         var compactActivityGeometry: NotchGeometry {
             var strip = geometry.compactAgentGeometry(wing: 60)

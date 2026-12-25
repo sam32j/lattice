@@ -165,7 +165,6 @@ enum NotchDestinationContract {
         func finishLockHandoff() { handoffCompletions.append(presentationSyncs) }
         func scheduleSessionPresentationResume(fromUnlock: Bool, fromScreenSaver: Bool, _ work: @escaping () -> Void) { work() }
         func cancelSessionPresentationResume() {}
-        func reactMascot(_ reaction: NotchMascotReaction) {}
     }
 
     /// Building a page takes several frames, and an island that built it

@@ -271,7 +271,6 @@ final class NotchLockScreenService {
         let service = NotchService.shared
         return NotchLockScreenSupport.retractsOnUnlock(
             hasActivity: !service.compactActivities.isEmpty, idle: service.idleContent,
-            companion: service.mascotShows(on: service.geometry),
             hiddenUntilHover: NotchSupport.hidesUntilHover(), showsHiddenActivity: NotchSupport.hiddenShowsActivity())
     }
 

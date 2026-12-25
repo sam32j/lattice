@@ -64,9 +64,6 @@ final class SettingsRouter: ObservableObject {
     /// can open its own options. Consumed and cleared on arrival.
     @Published var notchModule: NotchModule?
     @Published var notchSettingsTab: String?
-    /// One-shot hint for the Dynamic Island page to show the companion's content page,
-    /// where its settings live. Consumed and cleared on arrival.
-    @Published var notchCompanion = false
 
     /// The view inside the page that is open, if any, and how to close it.
     @Published private(set) var subpage: String?
@@ -89,15 +86,6 @@ final class SettingsRouter: ObservableObject {
                     sidebarFeature: targetFeature, replacingVisit: replacingVisit)
             return
         }
-        // The companion's settings are a content destination of the Dynamic Island page.
-        if destination.page == .notchMascot {
-            request(FeatureSettingsDestination(.notch), targetFeature: targetFeature,
-                    sidebarFeature: sidebarFeature, replacingVisit: replacingVisit)
-            notchCompanion = true
-            return
-        }
-        // Any other request, history included, drops a hint nobody took.
-        notchCompanion = false
         notchSettingsTab = nil
         let requestID = UUID()
         let samePage = page == destination.page

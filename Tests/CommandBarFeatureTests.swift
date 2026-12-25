@@ -2203,7 +2203,7 @@ enum CommandBarFeatureTests {
         suite.expect(CommandBarSearch.featureOrdered([0, 1, 2, 3], id: { habitIDs[$0] }, priority: { $0 == 0 ? 300 : 0 })
                 == [0, 2, 3, 1],
                "a switch run often keeps its place, and its presets still come before its Settings page")
-        let switchIDs = ["settings.notchMascot", "app.companion", "toggle.notchMascot", "settings.setting.panelConfiguration"]
+        let switchIDs = ["settings.notchTimer", "app.clock", "toggle.notchTimer", "settings.setting.panelConfiguration"]
         suite.expect(CommandBarSearch.featureOrdered([0, 1, 2, 3], id: { switchIDs[$0] }, priority: { _ in 0 })
                 == [2, 1, 0, 3],
                "a feature's switch leads the page of its own named like it, and nothing else moves")
@@ -3589,22 +3589,20 @@ enum CommandBarDropletContract {
         suite.expect(hurry.contains("guard falling, let fall, let reveal else { return }")
                      && hurry.contains("generation += 1") && hurry.contains("stage.removeAnimation(forKey: \"reveal\")")
                      && hurry.contains("fall.motion.remainder(from:") && hurry.contains("reveal(length)")
-                     && hurry.contains("fadeOut(current, duration: length)") && hurry.contains("CATransaction.flush()")
-                     && hurry.contains("mascot.root.opacity = 0"),
+                     && hurry.contains("fadeOut(current, duration: length)") && hurry.contains("CATransaction.flush()"),
                      "typing as the drop falls shows the bar at once and plays the rest of the fall under it")
 
-        let retract = body(droplet, "func retract(from bar: CGRect, look: NotchMascotLook, mood: NotchMascotMood) {")
-        let rewindCall = retract.range(of: "if falling, !Self.reducesMotion, rewind(homecoming: mood) { return }")
+        let retract = body(droplet, "func retract(from bar: CGRect) {")
+        let rewindCall = retract.range(of: "if falling, !Self.reducesMotion, rewind() { return }")
         let cancelCall = retract.range(of: "cancel()")
         suite.expect(rewindCall != nil && cancelCall != nil && rewindCall!.lowerBound < cancelCall!.lowerBound,
                      "closing a drop that still falls rewinds it before anything cancels it")
 
-        let rewind = body(droplet, "private func rewind(homecoming mood: NotchMascotMood) -> Bool {")
+        let rewind = body(droplet, "private func rewind() -> Bool {")
         suite.expect(rewind.contains("generation += 1") && rewind.contains("stage.removeAnimation(forKey: \"reveal\")")
                      && rewind.contains("fall.motion.rewound(from:")
-                     && rewind.contains("self.panel?.orderOut(nil)")
-                     && rewind.contains("NotchService.shared.setMascotInBar(false, homecoming: mood)"),
-                     "a rewound drop never shows the bar, rises as motion of its own and brings the companion home")
+                     && rewind.contains("self.panel?.orderOut(nil)"),
+                     "a rewound drop never shows the bar, rises as motion of its own")
         // Played backward through the layer's clock, Core Animation drops the
         // fill before the first frame and the bar's shape flashes. The way
         // back is a motion of its own instead.

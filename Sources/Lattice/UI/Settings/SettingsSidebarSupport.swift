@@ -124,7 +124,6 @@ enum SettingsSidebarSupport {
             return tool.id
         }
         if case .notchWidget = destination.page { return .page(.notch) }
-        if destination.page == .notchCompanion || destination.page == .notchMascot { return .page(.notch) }
         if items.contains(where: { $0.id == .page(destination.page) }) {
             return .page(destination.page)
         }

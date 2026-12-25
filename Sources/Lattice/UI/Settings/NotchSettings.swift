@@ -33,12 +33,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchLiveEqualizer) var liveEqualizer = false
     @AppStorage(DefaultsKey.notchEnabled) var enabled = false
     @State var dialogWindow = PermissionDialogWindowReference()
-    @AppStorage(DefaultsKey.notchMascotEnabled) var mascotEnabled = false
-    @AppStorage(DefaultsKey.notchMascotHidesWhenIdle) var mascotHidesWhenIdle = true
-    @AppStorage(DefaultsKey.notchMascotStyle) var mascotStyle = NotchMascotStyle.minimal.rawValue
-    @AppStorage(DefaultsKey.notchMascotShape) var mascotShape = NotchMascotShape.ball.rawValue
-    @AppStorage(DefaultsKey.notchMascotPalette) var mascotPalette = NotchMascotPalette.pearl.rawValue
-    @AppStorage(DefaultsKey.notchMascotSide) var mascotSide = NotchMascotSide.left.rawValue
     @AppStorage(DefaultsKey.notchDisplay) var display = NotchDisplay.automatic.rawValue
     @AppStorage(DefaultsKey.notchSilhouette) var silhouette = NotchSilhouette.capsule.rawValue
     @AppStorage(DefaultsKey.notchOpenOnHover) var hover = false
@@ -85,7 +79,7 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchQuickAccessLayout) var accessData = Data()
     @State var tab = NotchSettingsTab.layout
     @State var selectedModule = NotchModule.hub
-    @State var contentSelection: NotchContentDestination?
+    @State var contentSelection: NotchModule?
     @State var draggingModule: NotchModule?
     @State var scrollTarget: String?
     @State var activePopover: NotchSettingsPopover?
@@ -100,10 +94,10 @@ struct NotchSettings: View {
     var text: NotchStrings { FeatureStrings.notch(l10n.language) }
     var editor: NotchEditorStrings { FeatureStrings.notchEditor(l10n.language) }
 
-    init(initialTab: NotchSettingsTab = .layout, initialContent: NotchContentDestination? = nil) {
+    init(initialTab: NotchSettingsTab = .layout, initialContent: NotchModule? = nil) {
         _tab = State(initialValue: initialTab)
         _contentSelection = State(initialValue: initialContent)
-        if case .module(let module) = initialContent { _selectedModule = State(initialValue: module) }
+        if let module = initialContent { _selectedModule = State(initialValue: module) }
     }
 
     @ViewBuilder
@@ -123,7 +117,7 @@ struct NotchSettings: View {
         permissionObservedPageView
             .onAppear {
                 enforceIdleSelection()
-                if case .module(let module) = contentSelection {
+                if let module = contentSelection {
                     switch module {
                     case .music: activePopover = .music
                     case .calendar: activePopover = .calendar
@@ -141,8 +135,6 @@ struct NotchSettings: View {
             .onChange(of: router.notchSettingsTab) { _, _ in consumeTabHint() }
             .onAppear(perform: consumeModuleHint)
             .onChange(of: router.notchModule) { _, _ in consumeModuleHint() }
-            .onAppear(perform: consumeCompanionHint)
-            .onChange(of: router.notchCompanion) { _, _ in consumeCompanionHint() }
     }
 
     private var permissionObservedPageView: some View {
@@ -211,13 +203,6 @@ struct NotchSettings: View {
         scrollTarget = requested
     }
 
-    /// The companion's own settings were asked for; the hint is one-shot.
-    func consumeCompanionHint() {
-        guard router.notchCompanion else { return }
-        router.notchCompanion = false
-        router.request(FeatureSettingsDestination(.notchCompanion))
-    }
-
     @ViewBuilder
     var combinedPageView: some View {
         ScrollViewReader { proxy in
@@ -238,8 +223,6 @@ struct NotchSettings: View {
                                             page: .notchWidget(.notifications), feature: .notchNotifications)
                         .settingsSearchable(FeatureStrings.notchFiles(l10n.language).downloadsTitle,
                                             page: .notchWidget(.downloads), feature: .notchDownloads)
-                        .settingsSearchable(FeatureStrings.notchMascot(l10n.language).title,
-                                            page: .notchMascot, feature: .notchMascot)
                         .settingsSearchAliases(["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"])
                         if enabled {
                             VStack(alignment: .leading, spacing: 13) {

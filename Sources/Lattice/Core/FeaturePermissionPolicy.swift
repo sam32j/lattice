@@ -19,7 +19,6 @@ extension AppFeature {
         // every protected location, and no sign-in or keychain item is used.
         case .notchAgents: return []
         // It only draws, and hears of what happens from the island itself.
-        case .notchMascot: return []
         // The bars read the player's own audio output, which macOS gates
         // behind the same permission the mixer and the recorder ask for.
         case .notchLiveEqualizer: return [.audioCapture]
@@ -70,7 +69,6 @@ extension AppFeature {
             return [.automationSystemEvents]
         }
     }
-
 
     /// Features that are available, engaged and using `permission` right now.
     /// Readers are injectable so the logic stays testable without touching

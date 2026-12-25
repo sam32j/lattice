@@ -422,8 +422,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchFilesStrings.swift
         Sources/Lattice/Core/NotchWatchStrings.swift
         Sources/Lattice/Services/Notch/NotchWatchSupport.swift
-        Sources/Lattice/Core/NotchMascotStrings.swift
-        Sources/Lattice/Services/Notch/NotchMascotSupport.swift
+        Sources/Lattice/Core/CommandBarIslandStrings.swift
+        Sources/Lattice/Services/CommandBar/CommandBarPresentation.swift
         Sources/Lattice/Services/CommandBar/CommandBarDropletMotion.swift
         Sources/Lattice/Services/Notch/NotchFileToolsSupport.swift
         Sources/Lattice/Services/Notch/NotchDownloadSupport.swift

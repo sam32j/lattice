@@ -2162,8 +2162,7 @@ enum NotchTests {
         NotchActivityTests.run(suite)
         NotchPageRedesignTests.run(suite)
         NotchWatchTests.run(suite)
-        NotchMascotTests.run(suite)
-        NotchMascotHidingContract.run(suite)
+        CommandBarPresentationTests.run(suite)
         NotchMusicExtrasTests.run(suite)
         NotchLockScreenTests.run(suite)
         NowPlayingOpenContract.run(suite)
@@ -2569,15 +2568,10 @@ enum NotchTests {
                "stopped idle music shrinks to the physical camera without reserving empty side space")
         defaults.set(NotchIdleContent.none.rawValue, forKey: DefaultsKey.notchIdleContent)
         defaults.set(true, forKey: DefaultsKey.notchShowPlayingMusic)
-        let savedMascotAvailability = defaults.object(forKey: AppFeature.notchMascot.availabilityKey)
-        let savedMascotEnabled = defaults.object(forKey: DefaultsKey.notchMascotEnabled)
-        let savedMascotHideWhenIdle = defaults.object(forKey: DefaultsKey.notchMascotHidesWhenIdle)
-        defaults.set(false, forKey: AppFeature.notchMascot.availabilityKey)
-        defaults.set(false, forKey: DefaultsKey.notchMascotEnabled)
         suite.expect(NotchSupport.watchesMusicActivity(in: defaults)
                && NotchSupport.showsMusicActivity(isPlaying: true, in: defaults)
                && NotchSupport.visibleIdleContent(isPlaying: true, in: defaults) == .none,
-               "Nothing at rest still shows live playing music without needing companion enabled")
+               "Nothing at rest still shows live playing music")
         defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
         suite.expect(!NotchSupport.watchesMusicActivity(in: defaults)
                && !NotchSupport.showsMusicActivity(isPlaying: true, in: defaults),
@@ -2585,20 +2579,11 @@ enum NotchTests {
         defaults.set(true, forKey: DefaultsKey.notchShowPlayingMusic)
         suite.expect(NotchSupport.isEnabled(in: defaults) && NotchSupport.modules(in: defaults).contains(.music),
                "Nothing at rest keeps the island and its on-demand music section available")
-        defaults.set(true, forKey: AppFeature.notchMascot.availabilityKey)
-        defaults.set(true, forKey: DefaultsKey.notchMascotEnabled)
-        defaults.set(false, forKey: DefaultsKey.notchMascotHidesWhenIdle)
-        suite.expect(NotchSupport.watchesMusicActivity(in: defaults)
-               && NotchSupport.visibleIdleContent(isPlaying: false, in: defaults) == .none,
-               "playing music takes the idle companion's place and the companion returns when the island is empty")
-        let companionAndMusic = NotchSupport.compactActivities(
+        let agentsAndMusic = NotchSupport.compactActivities(
             timer: false, downloads: false, agents: true, calendar: false,
             music: NotchSupport.showsMusicActivity(isPlaying: true, in: defaults))
-        suite.expect(companionAndMusic == [.agents, .music],
-                     "music remains selectable beside a live AI activity while the companion yields")
-        defaults.set(savedMascotAvailability, forKey: AppFeature.notchMascot.availabilityKey)
-        defaults.set(savedMascotEnabled, forKey: DefaultsKey.notchMascotEnabled)
-        defaults.set(savedMascotHideWhenIdle, forKey: DefaultsKey.notchMascotHidesWhenIdle)
+        suite.expect(agentsAndMusic == [.agents, .music],
+                     "music remains selectable beside a live AI activity")
         defaults.set(NotchIdleContent.music.rawValue, forKey: DefaultsKey.notchIdleContent)
         defaults.set("music", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(!NotchSupport.watchesMusicActivity(in: defaults)

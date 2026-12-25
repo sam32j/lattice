@@ -16,11 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build/generated-tests"
 EMITTED = set()
 
-
 def module_source(path):
     source = ROOT / path
     return "\n".join(p.read_text() for p in [source, *sorted(source.parent.glob(source.stem + "+*.swift"))])
-
 
 def declaration(path, prefix, scope=None, *, closing="}"):
     source = ROOT / path
@@ -62,17 +60,14 @@ def declaration(path, prefix, scope=None, *, closing="}"):
         .replace("InputEventTap.enable(", "CGEvent.tapEnable(")
     return f'#sourceLocation(file: {json.dumps(path)}, line: {start + 1})\n{body}\n#sourceLocation()\n'
 
-
 def write(name, text):
     EMITTED.add(name)
     path = OUTPUT / name
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
 
-
 def availability_declaration(path, prefix):
     return declaration(path, prefix).replace(".feature.isAvailable", ".feature.isAvailable(in: ReviewDefaults.current)").replace(".isAvailable()", ".isAvailable(in: ReviewDefaults.current)")
-
 
 def main():
     EMITTED.clear()
@@ -2050,16 +2045,6 @@ def main():
           + declaration(notch, "    private func stopClipboardMonitoring()").replace("private func", "func", 1)
           + declaration(notch, "    func noteOwnClipboardChange(")
           + "}\n}\n")
-    write("NotchMascotHiding.swift", "import CoreGraphics\nimport Foundation\n"
-          + "extension NotchMascotHidingContract {\nfinal class Service: State {\n"
-          + "".join(declaration(notch, prefix).replace("    fileprivate ", "    ", 1).replace("    private ", "    ", 1)
-                    for prefix in ["    fileprivate func syncMascotHiding(", "    fileprivate func noteMascotStirred()",
-                                   "    private func scheduleMascotTuck(", "    private func tuckMascotIfQuiet(",
-                                   "    private func stageMascotTuck()", "    private func untuckMascot()"])
-              .replace("    func noteMascotStirred()", "    override func noteMascotStirred()")
-              .replace("NotchMascotSupport.hidesWhenIdle()", "hidesWhenIdle")
-              .replace("CACurrentMediaTime()", "mediaTime()")
-          + "}\n}\n")
     write("NotchKeyMonitor.swift", "import Foundation\nextension NotchKeyMonitorTests {\nfinal class Service: State {\n"
           + declaration(notch, "    private func installEventMonitors()").replace("private func", "func", 1)
           + declaration(notch, "    private func dismissForOutsideClick()").replace("private func", "func", 1)
@@ -2094,7 +2079,6 @@ def main():
           + declaration(notch, "    var acceptsIndicators:")
           + declaration(notch, "    var showsIndicators:")
               .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
-          + declaration(notch, "    private func canHostMascotVisit(").replace("private func", "func", 1)
           + declaration(notch, "    var usesGlassSurface:")
           + declaration(notch, "    var lingeringMusic:")
           + declaration(notch, "    var expandedGeometry:").replace("var expandedGeometry", "override var expandedGeometry", 1)
@@ -3488,7 +3472,6 @@ def main():
     for path in OUTPUT.glob("*.swift"):
         if path.name not in EMITTED:
             path.unlink()
-
 
 if __name__ == "__main__":
     main()

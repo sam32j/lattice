@@ -217,8 +217,6 @@ enum DefaultsKey {
     // Monitors behind an MCDP29XX HDMI converter were probed at an address
     // it swallows; recheck them once now that it is addressed.
     static let brightnessDDCHDMIConverterRechecked = "brightnessDDCHDMIConverterRechecked"
-    /// A beta already installed the companion for this Command Bar user, once.
-    static let notchMascotBetaInstalled = "notchMascotBetaInstalled"
     // Per-monitor connection paths a person has told this app to dim in
     // software: the only way to know a write-only channel swallows its writes
     // is to watch the panel, which no probe can do. Issue #1589.
@@ -841,16 +839,6 @@ enum DefaultsKey {
     static let notchShowInCaptures = "notchShowInCaptures"
     static let notchLockScreen = "notchLockScreen" // music and live activities over the lock screen
     static let notchLockSounds = "notchLockSounds" // padlock sounds as the Mac locks and unlocks
-    // Companion: a small friend who rests in the closed island and is the Command Bar's face.
-    static let notchMascotEnabled = "notchMascotEnabled"
-    static let notchMascotVisits = "notchMascotVisits" // passes through the island now and then
-    static let notchMascotReactions = "notchMascotReactions" // comes out to react to what the island sees
-    static let notchMascotStyle = "notchMascotStyle" // NotchMascotStyle.rawValue
-    static let notchMascotShape = "notchMascotShape" // NotchMascotShape.rawValue
-    static let notchMascotPalette = "notchMascotPalette" // NotchMascotPalette.rawValue
-    static let notchMascotSide = "notchMascotSide" // NotchMascotSide.rawValue, beside the camera
-    static let notchMascotVisitFrequency = "notchMascotVisitFrequency" // NotchMascotVisitFrequency.rawValue
-    static let notchMascotHidesWhenIdle = "notchMascotHidesWhenIdle" // hops into the island after a quiet while
     static let notchCommandBar = "notchCommandBar" // the Command Bar comes out of the island
     static let notchCommandBarStyle = "notchCommandBarStyle" // NotchCommandBarStyle.rawValue
     // Legacy inverse preference; the explicit visibility switch supersedes it.
@@ -1277,15 +1265,6 @@ enum Defaults {
         DefaultsKey.notchShowInCaptures: true,
         DefaultsKey.notchLockScreen: false,
         DefaultsKey.notchLockSounds: false,
-        DefaultsKey.notchMascotEnabled: false,
-        DefaultsKey.notchMascotVisits: true,
-        DefaultsKey.notchMascotReactions: true,
-        DefaultsKey.notchMascotStyle: NotchMascotStyle.minimal.rawValue,
-        DefaultsKey.notchMascotShape: NotchMascotShape.ball.rawValue,
-        DefaultsKey.notchMascotPalette: NotchMascotPalette.pearl.rawValue,
-        DefaultsKey.notchMascotSide: NotchMascotSide.left.rawValue,
-        DefaultsKey.notchMascotVisitFrequency: NotchMascotVisitFrequency.normal.rawValue,
-        DefaultsKey.notchMascotHidesWhenIdle: true,
         DefaultsKey.notchCommandBar: true,
         DefaultsKey.notchCommandBarStyle: NotchCommandBarStyle.droplet.rawValue,
         DefaultsKey.radialMenuEnabled: false,
@@ -1650,7 +1629,6 @@ enum Defaults {
         defaults.register(defaults: ["NSInitialToolTipDelay": 300])
         migrateRadialMenuTriggers(defaults: defaults)
         activateBetaChannelIfRunningBeta(in: defaults)
-        installCompanionForBetaCommandBar(in: defaults)
         migrateLegacyMenuBarTemperatureMetric(in: defaults)
         migrateLegacySwitcherWindowShortcut(in: defaults)
         migrateLegacyKeyboardDebounceWindow(in: defaults)
@@ -1871,22 +1849,6 @@ enum Defaults {
         defaults.set(true, forKey: markerKey)
         defaults.set(true, forKey: DefaultsKey.includeBetaUpdates)
     }
-
-    /// A beta may install the companion once for existing Command Bar users.
-    static func installsCompanionForBeta(in defaults: UserDefaults, isBeta: Bool = AppInfo.isBeta) -> Bool {
-        isBeta
-            && !defaults.bool(forKey: DefaultsKey.notchMascotBetaInstalled)
-            && AppFeature.commandBar.isAvailable(in: defaults)
-            && AppFeature.notch.isAvailable(in: defaults)
-    }
-
-    static func installCompanionForBetaCommandBar(in defaults: UserDefaults, isBeta: Bool = AppInfo.isBeta) {
-        guard installsCompanionForBeta(in: defaults, isBeta: isBeta) else { return }
-        defaults.set(true, forKey: DefaultsKey.notchMascotBetaInstalled)
-        defaults.set(true, forKey: AppFeature.notchMascot.availabilityKey)
-        defaults.set(true, forKey: DefaultsKey.notchMascotEnabled)
-    }
-
 
     /// The former single switch also reversed vertical wheel events redirected
     /// sideways with Shift. Mirror that choice once so updates and older
@@ -2275,7 +2237,6 @@ enum Defaults {
     static func sanitizedMenuBarMemoryStyle(_ style: String) -> String {
         allowedMenuBarMemoryStyles.contains(style) ? style : "percent"
     }
-
 
     static func sanitizedClipboardHistoryLimit(_ value: Int) -> Int {
         allowedClipboardHistoryLimits.contains(value) ? value : 50

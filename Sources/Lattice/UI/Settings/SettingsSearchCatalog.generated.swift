@@ -47,6 +47,7 @@ enum SettingsSearchCatalog {
             ]
         case .commandBar:
             return [
+                SettingsSearchEntry(title: CommandBarIslandStrings.localized(language).commandBar, destination: FeatureSettingsDestination(.commandBar), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.commandBar(language).pageTitle, destination: FeatureSettingsDestination(.commandBar, sectionAnchor: .commandBarGeneral), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: ["launcher", "spotlight", "raycast", "calculator", "emoji", "app alias", "sources", "compact mode"]),
             ]
         case .dataPermissions:
@@ -137,7 +138,6 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.notchCalendar(language).title, destination: FeatureSettingsDestination(.notchWidget(.calendar)), feature: .notchCalendar, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchNotifications(language).title, destination: FeatureSettingsDestination(.notchWidget(.notifications)), feature: .notchNotifications, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchFiles(language).downloadsTitle, destination: FeatureSettingsDestination(.notchWidget(.downloads)), feature: .notchDownloads, shownWhen: nil, shownIf: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.notchMascot(language).title, destination: FeatureSettingsDestination(.notchMascot), feature: .notchMascot, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchOpening(language).opening, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchBehavior), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["hover", "click to open", "silhouette", "capsule", "camera fit"]),
                 SettingsSearchEntry(title: FeatureStrings.notchEditor(language).content, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchContent), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["widgets", "modules", "music", "calendar", "timer", "downloads", "live activity"]),
             ]

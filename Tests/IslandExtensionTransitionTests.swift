@@ -5,7 +5,7 @@ extension FeatureAvailabilityTransitionTests {
         IslandSettingsFocusTests.run(suite)
         NotchWaveformNormalizationTests.run(suite)
         let owned: [AppFeature] = [.notchTimer, .notchCalendar, .notchNotifications, .notchDownloads, .notchAgents,
-            .notchWatch, .notchMascot, .notchGestures, .notchLyrics, .notchQueue,
+            .notchWatch, .notchGestures, .notchLyrics, .notchQueue,
             .notchLiveEqualizer, .notchAccessories, .notchFloatingPlayer]
         suite.expect(AppFeature.hubFeatures(in: .dynamicIsland).isEmpty,
                      "Dynamic Island and all its extensions are absent from Features")
@@ -41,7 +41,7 @@ extension FeatureAvailabilityTransitionTests {
         // A previous user choice survives switching the parent off and back on.
         defaults.set(true, forKey: AppFeature.notchTimer.availabilityKey)
         defaults.set(true, forKey: DefaultsKey.notchTimerEnabled)
-        defaults.set(false, forKey: AppFeature.notchMascot.availabilityKey)
+        defaults.set(false, forKey: AppFeature.notchAgents.availabilityKey)
         var running = false
         State.bindings = [.notch: {
             running = AppFeature.notch.isAvailable(in: defaults) && defaults.bool(forKey: DefaultsKey.notchEnabled)
@@ -53,11 +53,11 @@ extension FeatureAvailabilityTransitionTests {
                      && !defaults.bool(forKey: DefaultsKey.notchEnabled),
                      "main Island toggle uninstalls and reaches runtime teardown")
         suite.expect(AppFeature.notchTimer.isAvailable(in: defaults) && defaults.bool(forKey: DefaultsKey.notchTimerEnabled)
-                     && !AppFeature.notchMascot.isAvailable(in: defaults),
+                     && !AppFeature.notchAgents.isAvailable(in: defaults),
                      "removing Island retains selected and unselected child choices")
         service.setIslandFeature(.notch, enabled: true)
         suite.expect(running && AppFeature.notchTimer.isAvailable(in: defaults)
-                     && !AppFeature.notchMascot.isAvailable(in: defaults),
+                     && !AppFeature.notchAgents.isAvailable(in: defaults),
                      "re-enabling Island restores selected extensions without installing unselected ones")
         // Bulk Features actions no longer control this page-owned installation.
         service.setAllAvailable(false)

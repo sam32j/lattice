@@ -398,16 +398,6 @@ MUTATIONS = [
      "            || ((!hiddenUntilHover || NotchSupport.hiddenShowsActivity())",
      "            || ((!hiddenUntilHover)",
      "paused and out of sight, a hidden island set to show activity keeps reading for the next song"),
-    ("the companion visits a hidden island", "notch",
-     "Sources/Lattice/Services/Notch/NotchService.swift",
-     "        showsSystemFeedback && !hiddenUntilHover && (returning || !mascotInBar)",
-     "        showsSystemFeedback && (returning || !mascotInBar)",
-     "a hidden island set to show activity hosts no companion visit with nothing to show"),
-    ("a companion out of sight yields to an activity", "notch",
-     "Sources/Lattice/Services/Notch/NotchService.swift",
-     "            mascotRestedInView = mascotRestsInView && !expanded && !hiddenUntilHover",
-     "            mascotRestedInView = mascotRestsInView && !expanded",
-     "an activity bringing a hidden island into view finds no companion there to fade out"),
     ("a simulated cutout hidden in full screen ignores the hover set to open it", "notch",
      "Sources/Lattice/Services/Notch/NotchService.swift",
      "guard running, !suspended, !hiddenAtRestInFullscreen || watchesHiddenHover else",
@@ -994,10 +984,6 @@ MUTATIONS = [
      "        else if inside != wasInside { captureHover?(inside) }",
      "        else if hiddenUntilHover, inside != wasInside { captureHover?(inside) }",
      "the pointer reaching a simulated cutout hidden in full screen pauses its held capture once"),
-    ("companion hides from under the pointer", "notch", "Sources/Lattice/Services/Notch/NotchService.swift",
-     "        if !now, mascotRestsInView, windowHost?.containsHover(NSEvent.mouseLocation) == true {\n",
-     "        if false {\n",
-     "it never hides while the pointer is on it, looking at it or petting it"),
     ("editor toggle stops routing captures directly to the editor", "screenshots",
      "Sources/Lattice/Services/QuickTools/ScreenshotService.swift",
      "        if defaults.bool(forKey: DefaultsKey.screenshotOpenEditorAfterCapture) {",
@@ -1696,7 +1682,6 @@ MUTATIONS = [
      "no window over a display needs no closer look"),
 ]
 
-
 def run(directory, arguments):
     process = subprocess.Popen(["./build.sh", *arguments], cwd=directory,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -1708,7 +1693,6 @@ def run(directory, arguments):
         process.communicate()
         raise RuntimeError("Mutation run timed out; this is not a detected regression")
     return process.returncode, output
-
 
 def main():
     with tempfile.TemporaryDirectory(prefix="vorss-mutation-") as temporary:
@@ -1745,7 +1729,6 @@ def main():
             finally:
                 path.write_text(original)
         print(f"MUTATION CHECKS OK ({len(MUTATIONS)} regressions detected)", flush=True)
-
 
 if __name__ == "__main__":
     main()
