@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice 設定",
         tabGeneral: "通用",
-        tabEnergy: "電源",
         tabMouse: "滑鼠與觸控板",
         tabSwitcher: "應用程式切換",
         tabAbout: "關於",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "登入時啟動",
         languageLabel: "語言",
-        hotkeyToggle: "啟用「保持喚醒」快捷鍵",
 
         batteryNever: "從不",
         configuring: "設定中…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "取得螢幕上任意像素的顏色，並以你喜歡的格式拷貝。",
         micMuteName: "靜音麥克風",
         micUnmuteName: "取消靜音麥克風",
-        micMuteCaption: "嘗試開啟可用的靜音開關，並將可調校的輸入音量降至零。如果出現警告，部分輸入可能仍在收音。Siri 和部分應用程式仍可能聽到你的聲音。",
         micMutedHUD: "麥克風已靜音",
         micUnmutedHUD: "靜音已關閉",
         micMuteMenuBarToggle: "顯示靜音狀態指示器",
@@ -152,7 +149,6 @@ extension Strings {
         switcherNoOpenWindow: "沒有開啟視窗",
         switcherOtherDesktop: "其他桌面",
         dockPreviewName: "Dock 預覽",
-        dockPreviewEnable: "在 Dock 中預覽視窗",
         dockPreviewCurrentSpaceOnly: "僅顯示目前桌面的視窗",
         dockPreviewCurrentSpaceOnlyCaption: "隱藏其他桌面的視窗。",
         dockPreviewCurrentSpaceOnlyInfo: "選取其他桌面上的視窗時會自動切換至該桌面。",
@@ -185,7 +181,6 @@ extension Strings {
         finderAutomationNote: "首次使用時，macOS 會要求控制 Finder 的權限。",
 
         autoQuitName: "無視窗開啟時結束應用程式",
-        autoQuitEnable: "關閉應用程式最後一個視窗時結束該應用程式",
         autoQuitEnableCaption: "關閉應用程式的最後一個視窗時，亦會結束該應用程式。",
         autoQuitExceptionsTitle: "例外",
 
@@ -225,10 +220,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "請在 Finder 中選取可移除的應用程式，或從列表中選擇其他應用程式。",
 
         urlCleanerName: "移除連結追蹤項",
-        urlCleanerActiveNow: "目前已啟用",
-        urlCleanerManualTitle: "立即清理",
         urlCleanerInputPlaceholder: "貼上 URL",
-        urlCleanerOutputPlaceholder: "清理後的 URL 會顯示在這裡",
         urlCleanerPasteButton: "貼上",
         urlCleanerCopyButton: "複製",
         urlCleanerClearButton: "清空輸入欄",
@@ -425,7 +417,6 @@ extension Strings {
         microphoneControlEnable: "音訊輸入控制",
         mixerInputLevelLabel: "輸入音量",
         mixerInputSourceLabel: "音訊輸入來源",
-        muteAudioInputSubtitle: "靜音音訊輸入",
         manageAudioInputPriorityTitle: "管理音訊輸入偏好",
         manageAudioOutputPriorityTitle: "管理音訊輸出偏好",
         mixerOutputLevelLabel: "輸出音量",
@@ -504,7 +495,6 @@ extension Strings {
         networkApps: "正使用網路的應用程式",
         networkAppsIdle: "無應用程式使用網路中",
 
-        diskSection: "磁碟",
         diskMenuBarStyleLabel: "磁碟顯示",
         diskMenuBarUsedPercentage: "已用百分比",
         diskMenuBarAvailableSpace: "可用空間",

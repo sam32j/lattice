@@ -11,10 +11,8 @@ struct NotchActivityStrings {
     let focus: String
     let shortBreak: String
     let longBreak: String
-    let pomodoroHint: String
     let totalSessions: String
     let longBreakInterval: String
-    let sessionProgress: String
     let pomodoroFinished: String
     let minutes: String
     let start: String
@@ -23,14 +21,12 @@ struct NotchActivityStrings {
     let soundEnabled: String
     let hideTimerCountdown: String
     let cameraUnavailable: String
-    let cameraHint: String
     let startCamera: String
     let accessories: String
     let accessoryDescription: String
     let connected: String
     let lowBattery: String
     let keepAwakeActivity: String
-    let keepAwakeActivityHint: String
 
     func phase(_ phase: NotchTimerPhase) -> String {
         switch phase {
@@ -54,10 +50,8 @@ extension FeatureStrings {
             focus: "Focus",
             shortBreak: "Short break",
             longBreak: "Long break",
-            pomodoroHint: "Start each phase when you are ready. The cycle ends after the last focus session.",
             totalSessions: "Total sessions",
             longBreakInterval: "Sessions between long breaks",
-            sessionProgress: "Session %d of %d",
             pomodoroFinished: "Pomodoro completed",
             minutes: "Minutes",
             start: "Start",
@@ -66,14 +60,12 @@ extension FeatureStrings {
             soundEnabled: "Play sound when time is up",
             hideTimerCountdown: "Hide timer countdown",
             cameraUnavailable: "The camera could not start. Try opening it again.",
-            cameraHint: "The camera starts when you open this page and stops when you leave it.",
             startCamera: "Open camera",
             accessories: "Bluetooth Devices",
             accessoryDescription: "Show connected accessories and warn once when their battery falls to 20%.",
             connected: "Connected",
             lowBattery: "Low battery",
-            keepAwakeActivity: "Show “Keep awake” in the closed island",
-            keepAwakeActivityHint: "A running session appears beside the camera with the time it has left, or ∞ when it has no end.")
+            keepAwakeActivity: "Show “Keep awake” in the closed island")
         case .ptBR: return NotchActivityStrings(
             timer: "Temporizador",
             timerDescription: "Temporizadores, cronômetro e sessões de foco na Ilha Dinâmica.",
@@ -82,10 +74,8 @@ extension FeatureStrings {
             focus: "Foco",
             shortBreak: "Pausa curta",
             longBreak: "Pausa longa",
-            pomodoroHint: "Comece cada etapa quando estiver pronto. O ciclo termina após a última sessão de foco.",
             totalSessions: "Total de sessões",
             longBreakInterval: "Sessões entre pausas longas",
-            sessionProgress: "Sessão %d de %d",
             pomodoroFinished: "Pomodoro concluído",
             minutes: "Minutos",
             start: "Iniciar",
@@ -94,14 +84,12 @@ extension FeatureStrings {
             soundEnabled: "Tocar som ao terminar",
             hideTimerCountdown: "Ocultar contagem do temporizador",
             cameraUnavailable: "Não foi possível iniciar a câmera. Tente abri-la novamente.",
-            cameraHint: "A câmera liga ao abrir esta página e para ao sair dela.",
             startCamera: "Abrir câmera",
             accessories: "Status dos acessórios",
             accessoryDescription: "Mostra acessórios conectados e avisa uma vez quando a bateria cai para 20%.",
             connected: "Conectado",
             lowBattery: "Bateria baixa",
-            keepAwakeActivity: "Mostrar “Manter acordado” na ilha fechada",
-            keepAwakeActivityHint: "A sessão em andamento aparece ao lado da câmera com o tempo restante, ou ∞ quando não tem fim.")
+            keepAwakeActivity: "Mostrar “Manter acordado” na ilha fechada")
         case .es: return NotchActivityStrings(
             timer: "Temporizador",
             timerDescription: "Temporizadores, cronómetro y sesiones de concentración en la Isla Dinámica.",
@@ -110,10 +98,8 @@ extension FeatureStrings {
             focus: "Concentración",
             shortBreak: "Descanso corto",
             longBreak: "Descanso largo",
-            pomodoroHint: "Inicia cada fase cuando quieras. El ciclo termina tras la última sesión de concentración.",
             totalSessions: "Total de sesiones",
             longBreakInterval: "Sesiones entre descansos largos",
-            sessionProgress: "Sesión %d de %d",
             pomodoroFinished: "Pomodoro completado",
             minutes: "Minutos",
             start: "Iniciar",
@@ -122,14 +108,12 @@ extension FeatureStrings {
             soundEnabled: "Reproducir sonido al terminar",
             hideTimerCountdown: "Ocultar cuenta atrás del temporizador",
             cameraUnavailable: "No se pudo iniciar la cámara. Intenta abrirla de nuevo.",
-            cameraHint: "La cámara se enciende al abrir esta página y se detiene al salir.",
             startCamera: "Abrir cámara",
             accessories: "Estado de accesorios",
             accessoryDescription: "Muestra accesorios conectados y avisa una vez cuando la batería baja al 20 %.",
             connected: "Conectado",
             lowBattery: "Batería baja",
-            keepAwakeActivity: "Mostrar “Mantener activo” en la isla cerrada",
-            keepAwakeActivityHint: "La sesión en curso aparece junto a la cámara con el tiempo restante, o ∞ si no tiene fin.")
+            keepAwakeActivity: "Mostrar “Mantener activo” en la isla cerrada")
         case .sk: return NotchActivityStrings(
             timer: "Časovač",
             timerDescription: "Časovače, stopky a sústredené pracovné sedenia v Dynamickom ostrove.",
@@ -138,10 +122,8 @@ extension FeatureStrings {
             focus: "Sústredenie",
             shortBreak: "Krátka prestávka",
             longBreak: "Dlhá prestávka",
-            pomodoroHint: "Každú fázu spustite, keď budete pripravení. Cyklus končí po poslednom sedení sústredenia.",
             totalSessions: "Celkový počet sedení",
             longBreakInterval: "Sedenia medzi dlhými prestávkami",
-            sessionProgress: "Sedenie %d z %d",
             pomodoroFinished: "Pomodoro dokončené",
             minutes: "Minúty",
             start: "Spustiť",
@@ -150,14 +132,12 @@ extension FeatureStrings {
             soundEnabled: "Prehrať zvuk po uplynutí času",
             hideTimerCountdown: "Skryť odpočítavanie časovača",
             cameraUnavailable: "Kameru sa nepodarilo spustiť. Skúste ju otvoriť znova.",
-            cameraHint: "Kamera sa zapne pri otvorení tejto stránky a zastaví sa, keď ju opustíte.",
             startCamera: "Otvoriť kameru",
             accessories: "Stav príslušenstva",
             accessoryDescription: "Zobrazí pripojené príslušenstvo a raz upozorní, keď jeho batéria klesne na 20 %.",
             connected: "Pripojené",
             lowBattery: "Slabá batéria",
-            keepAwakeActivity: "Zobraziť „Bdelý režim“ v zatvorenom Dynamický ostrov",
-            keepAwakeActivityHint: "Prebiehajúca relácia sa zobrazí vedľa kamery so zostávajúcim časom alebo so znakom ∞, ak nemá koniec.")
+            keepAwakeActivity: "Zobraziť „Bdelý režim“ v zatvorenom Dynamický ostrov")
         case .de: return NotchActivityStrings(
             timer: "Timer",
             timerDescription: "Timer, Stoppuhr und konzentrierte Arbeitsphasen im Dynamic Island.",
@@ -166,10 +146,8 @@ extension FeatureStrings {
             focus: "Fokus",
             shortBreak: "Kurze Pause",
             longBreak: "Lange Pause",
-            pomodoroHint: "Starte jede Phase, wenn du bereit bist. Der Zyklus endet nach der letzten Fokusphase.",
             totalSessions: "Sitzungen insgesamt",
             longBreakInterval: "Sitzungen zwischen langen Pausen",
-            sessionProgress: "Sitzung %d von %d",
             pomodoroFinished: "Pomodoro abgeschlossen",
             minutes: "Minuten",
             start: "Starten",
@@ -178,14 +156,12 @@ extension FeatureStrings {
             soundEnabled: "Ton nach Ablauf abspielen",
             hideTimerCountdown: "Timer-Countdown ausblenden",
             cameraUnavailable: "Die Kamera konnte nicht starten. Versuche, sie erneut zu öffnen.",
-            cameraHint: "Die Kamera startet beim Öffnen dieser Seite und stoppt beim Verlassen.",
             startCamera: "Kamera öffnen",
             accessories: "Zubehörstatus",
             accessoryDescription: "Zeigt verbundenes Zubehör und warnt einmal, wenn der Batteriestand auf 20 % fällt.",
             connected: "Verbunden",
             lowBattery: "Batterie schwach",
-            keepAwakeActivity: "„Wachhalten“ in der geschlossenen Insel zeigen",
-            keepAwakeActivityHint: "Eine laufende Sitzung erscheint neben der Kamera mit der verbleibenden Zeit oder ∞, wenn sie kein Ende hat.")
+            keepAwakeActivity: "„Wachhalten“ in der geschlossenen Insel zeigen")
         case .fr: return NotchActivityStrings(
             timer: "Minuteur",
             timerDescription: "Des minuteurs, un chronomètre et des séances de concentration dans le Dynamic Island.",
@@ -194,10 +170,8 @@ extension FeatureStrings {
             focus: "Concentration",
             shortBreak: "Pause courte",
             longBreak: "Pause longue",
-            pomodoroHint: "Commencez chaque étape à votre rythme. Le cycle se termine après la dernière séance de concentration.",
             totalSessions: "Nombre de séances",
             longBreakInterval: "Séances entre les pauses longues",
-            sessionProgress: "Séance %d sur %d",
             pomodoroFinished: "Pomodoro terminé",
             minutes: "Minutes",
             start: "Démarrer",
@@ -206,14 +180,12 @@ extension FeatureStrings {
             soundEnabled: "Jouer un son à la fin",
             hideTimerCountdown: "Masquer le compte à rebours",
             cameraUnavailable: "La caméra n’a pas pu démarrer. Essayez de l’ouvrir à nouveau.",
-            cameraHint: "La caméra démarre à l’ouverture de cette page et s’arrête quand vous la quittez.",
             startCamera: "Ouvrir la caméra",
             accessories: "État des accessoires",
             accessoryDescription: "Affiche les accessoires connectés et avertit une fois quand leur batterie atteint 20 %.",
             connected: "Connecté",
             lowBattery: "Batterie faible",
-            keepAwakeActivity: "Afficher «\u{00A0}Garder éveillé\u{00A0}» dans l’île fermée",
-            keepAwakeActivityHint: "Une session en cours apparaît à côté de la caméra avec le temps restant, ou ∞ si elle n’a pas de fin.")
+            keepAwakeActivity: "Afficher «\u{00A0}Garder éveillé\u{00A0}» dans l’île fermée")
         case .it: return NotchActivityStrings(
             timer: "Timer",
             timerDescription: "Timer, cronometro e sessioni di concentrazione nel Dynamic Island.",
@@ -222,10 +194,8 @@ extension FeatureStrings {
             focus: "Concentrazione",
             shortBreak: "Pausa breve",
             longBreak: "Pausa lunga",
-            pomodoroHint: "Inizia ogni fase quando vuoi. Il ciclo termina dopo l’ultima sessione di concentrazione.",
             totalSessions: "Sessioni totali",
             longBreakInterval: "Sessioni tra le pause lunghe",
-            sessionProgress: "Sessione %d di %d",
             pomodoroFinished: "Pomodoro completato",
             minutes: "Minuti",
             start: "Avvia",
@@ -234,14 +204,12 @@ extension FeatureStrings {
             soundEnabled: "Riproduci un suono al termine",
             hideTimerCountdown: "Nascondi conto alla rovescia",
             cameraUnavailable: "Impossibile avviare la fotocamera. Prova ad aprirla di nuovo.",
-            cameraHint: "La fotocamera si avvia quando apri questa pagina e si ferma quando la lasci.",
             startCamera: "Apri fotocamera",
             accessories: "Stato accessori",
             accessoryDescription: "Mostra gli accessori connessi e avvisa una volta quando la batteria scende al 20%.",
             connected: "Connesso",
             lowBattery: "Batteria scarica",
-            keepAwakeActivity: "Mostra “Mantieni attivo” nell’isola chiusa",
-            keepAwakeActivityHint: "Una sessione in corso appare accanto alla fotocamera con il tempo rimanente, o ∞ se non ha una fine.")
+            keepAwakeActivity: "Mostra “Mantieni attivo” nell’isola chiusa")
         case .ru: return NotchActivityStrings(
             timer: "Таймер",
             timerDescription: "Таймеры, секундомер и сеансы сосредоточенной работы в вырезе экрана.",
@@ -250,10 +218,8 @@ extension FeatureStrings {
             focus: "Работа",
             shortBreak: "Короткий перерыв",
             longBreak: "Длинный перерыв",
-            pomodoroHint: "Начинайте каждый этап, когда будете готовы. Цикл заканчивается после последнего сеанса работы.",
             totalSessions: "Всего сеансов",
             longBreakInterval: "Сеансов между длинными перерывами",
-            sessionProgress: "Сеанс %d из %d",
             pomodoroFinished: "Помодоро завершён",
             minutes: "Минуты",
             start: "Начать",
@@ -262,14 +228,12 @@ extension FeatureStrings {
             soundEnabled: "Звук по окончании",
             hideTimerCountdown: "Скрывать отсчёт таймера",
             cameraUnavailable: "Не удалось запустить камеру. Попробуйте открыть её снова.",
-            cameraHint: "Камера включается при открытии этой страницы и выключается, когда вы её покидаете.",
             startCamera: "Открыть камеру",
             accessories: "Статус аксессуаров",
             accessoryDescription: "Показывает подключённые аксессуары и предупреждает один раз при снижении заряда до 20%.",
             connected: "Подключено",
             lowBattery: "Низкий заряд",
-            keepAwakeActivity: "Показывать «Не давать Mac уснуть» в закрытом острове",
-            keepAwakeActivityHint: "Текущий сеанс появляется рядом с камерой с оставшимся временем или знаком ∞, если у него нет окончания.")
+            keepAwakeActivity: "Показывать «Не давать Mac уснуть» в закрытом острове")
         case .tr: return NotchActivityStrings(
             timer: "Zamanlayıcı",
             timerDescription: "Çentikte zamanlayıcılar, kronometre ve odaklanma oturumları.",
@@ -278,10 +242,8 @@ extension FeatureStrings {
             focus: "Odaklanma",
             shortBreak: "Kısa mola",
             longBreak: "Uzun mola",
-            pomodoroHint: "Her aşamayı hazır olduğunuzda başlatın. Döngü son odaklanma oturumundan sonra biter.",
             totalSessions: "Toplam oturum",
             longBreakInterval: "Uzun molalar arasındaki oturumlar",
-            sessionProgress: "Oturum %d / %d",
             pomodoroFinished: "Pomodoro tamamlandı",
             minutes: "Dakika",
             start: "Başlat",
@@ -290,14 +252,12 @@ extension FeatureStrings {
             soundEnabled: "Süre dolunca ses çal",
             hideTimerCountdown: "Zamanlayıcı geri sayımını gizle",
             cameraUnavailable: "Kamera başlatılamadı. Yeniden açmayı deneyin.",
-            cameraHint: "Kamera bu sayfayı açınca başlar, sayfadan çıkınca durur.",
             startCamera: "Kamerayı aç",
             accessories: "Aksesuar durumu",
             accessoryDescription: "Bağlı aksesuarları gösterir ve pil %20’ye düştüğünde bir kez uyarır.",
             connected: "Bağlandı",
             lowBattery: "Pil zayıf",
-            keepAwakeActivity: "“Uyanık tut” özelliğini kapalı adada göster",
-            keepAwakeActivityHint: "Süren oturum, kalan süresiyle ya da bitişi yoksa ∞ ile kameranın yanında görünür.")
+            keepAwakeActivity: "“Uyanık tut” özelliğini kapalı adada göster")
         case .ja: return NotchActivityStrings(
             timer: "タイマー",
             timerDescription: "Dynamic Islandでタイマー、ストップウォッチ、集中セッションを使えます。",
@@ -306,10 +266,8 @@ extension FeatureStrings {
             focus: "集中",
             shortBreak: "短い休憩",
             longBreak: "長い休憩",
-            pomodoroHint: "準備ができたら各段階を開始してください。最後の集中セッションでサイクルが終了します。",
             totalSessions: "セッションの合計",
             longBreakInterval: "長い休憩までのセッション数",
-            sessionProgress: "セッション %d / %d",
             pomodoroFinished: "ポモドーロ完了",
             minutes: "分",
             start: "開始",
@@ -318,14 +276,12 @@ extension FeatureStrings {
             soundEnabled: "終了時にサウンドを再生",
             hideTimerCountdown: "タイマーのカウントダウンを非表示",
             cameraUnavailable: "カメラを開始できませんでした。もう一度開いてください。",
-            cameraHint: "このページを開くとカメラが起動し、離れると停止します。",
             startCamera: "カメラを開く",
             accessories: "アクセサリの状態",
             accessoryDescription: "接続したアクセサリを表示し、バッテリーが20%に低下したときに一度通知します。",
             connected: "接続済み",
             lowBattery: "バッテリー残量低下",
-            keepAwakeActivity: "閉じた島に「スリープ防止」を表示",
-            keepAwakeActivityHint: "実行中のセッションが残り時間とともにカメラの横に表示されます。終了時刻がない場合は∞になります。")
+            keepAwakeActivity: "閉じた島に「スリープ防止」を表示")
         case .ko: return NotchActivityStrings(
             timer: "타이머",
             timerDescription: "Dynamic Island에서 타이머, 스톱워치, 집중 세션을 사용하세요.",
@@ -334,10 +290,8 @@ extension FeatureStrings {
             focus: "집중",
             shortBreak: "짧은 휴식",
             longBreak: "긴 휴식",
-            pomodoroHint: "준비되면 각 단계를 시작하세요. 마지막 집중 세션이 끝나면 주기가 종료됩니다.",
             totalSessions: "총 세션 수",
             longBreakInterval: "긴 휴식 사이의 세션 수",
-            sessionProgress: "세션 %d / %d",
             pomodoroFinished: "뽀모도로 완료",
             minutes: "분",
             start: "시작",
@@ -346,14 +300,12 @@ extension FeatureStrings {
             soundEnabled: "종료 시 소리 재생",
             hideTimerCountdown: "타이머 카운트다운 숨기기",
             cameraUnavailable: "카메라를 시작할 수 없습니다. 다시 열어 보세요.",
-            cameraHint: "이 페이지를 열면 카메라가 켜지고, 나가면 멈춥니다.",
             startCamera: "카메라 열기",
             accessories: "액세서리 상태",
             accessoryDescription: "연결된 액세서리를 표시하고 배터리가 20%로 떨어지면 한 번 알립니다.",
             connected: "연결됨",
             lowBattery: "배터리 부족",
-            keepAwakeActivity: "닫힌 섬에 절전 방지 표시",
-            keepAwakeActivityHint: "진행 중인 세션이 남은 시간과 함께 카메라 옆에 표시되며, 끝이 없으면 ∞로 표시됩니다.")
+            keepAwakeActivity: "닫힌 섬에 절전 방지 표시")
         case .zhHans: return NotchActivityStrings(
             timer: "计时器",
             timerDescription: "在灵动岛中使用计时器、秒表和专注时段。",
@@ -362,10 +314,8 @@ extension FeatureStrings {
             focus: "专注",
             shortBreak: "短休息",
             longBreak: "长休息",
-            pomodoroHint: "准备好后再开始每个阶段。最后一次专注结束后，本轮计时完成。",
             totalSessions: "总专注次数",
             longBreakInterval: "长休息间隔次数",
-            sessionProgress: "第 %d 次，共 %d 次",
             pomodoroFinished: "番茄钟已完成",
             minutes: "分钟",
             start: "开始",
@@ -374,14 +324,12 @@ extension FeatureStrings {
             soundEnabled: "结束时播放声音",
             hideTimerCountdown: "隐藏计时器倒计时",
             cameraUnavailable: "无法启动摄像头，请尝试重新打开。",
-            cameraHint: "打开此页面时摄像头启动，离开时停止。",
             startCamera: "打开摄像头",
             accessories: "配件状态",
             accessoryDescription: "显示已连接的配件，并在电量降至20%时提醒一次。",
             connected: "已连接",
             lowBattery: "电量低",
-            keepAwakeActivity: "在收起的岛中显示“保持唤醒”",
-            keepAwakeActivityHint: "进行中的唤醒时段会显示在摄像头旁，并附上剩余时间；没有结束时间时显示 ∞。")
+            keepAwakeActivity: "在收起的岛中显示“保持唤醒”")
         case .zhTW: return NotchActivityStrings(
             timer: "計時器",
             timerDescription: "在動態島中使用計時器、碼錶與專注時段。",
@@ -390,10 +338,8 @@ extension FeatureStrings {
             focus: "專注",
             shortBreak: "短休息",
             longBreak: "長休息",
-            pomodoroHint: "準備好後再開始每個階段。最後一次專注結束後，本輪計時完成。",
             totalSessions: "總專注次數",
             longBreakInterval: "長休息間隔次數",
-            sessionProgress: "第 %d 次，共 %d 次",
             pomodoroFinished: "番茄鐘已完成",
             minutes: "分鐘",
             start: "開始",
@@ -402,14 +348,12 @@ extension FeatureStrings {
             soundEnabled: "結束時播放聲音",
             hideTimerCountdown: "隱藏計時器倒數",
             cameraUnavailable: "無法啟動相機，請嘗試重新打開。",
-            cameraHint: "打開此頁面時相機啟動，離開時停止。",
             startCamera: "打開相機",
             accessories: "配件狀態",
             accessoryDescription: "顯示已連接的配件，並在電量降至20%時提醒一次。",
             connected: "已連接",
             lowBattery: "電量不足",
-            keepAwakeActivity: "在收合的島中顯示「保持喚醒」",
-            keepAwakeActivityHint: "進行中的喚醒時段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
+            keepAwakeActivity: "在收合的島中顯示「保持喚醒」")
         case .zhHK: return NotchActivityStrings(
             timer: "計時器",
             timerDescription: "在動態島中使用計時器、秒錶和專注時段。",
@@ -418,10 +362,8 @@ extension FeatureStrings {
             focus: "專注",
             shortBreak: "短休息",
             longBreak: "長休息",
-            pomodoroHint: "準備好後再開始每個階段。最後一次專注結束後，本輪計時完成。",
             totalSessions: "總專注次數",
             longBreakInterval: "長休息間隔次數",
-            sessionProgress: "第 %d 次，共 %d 次",
             pomodoroFinished: "番茄鐘已完成",
             minutes: "分鐘",
             start: "開始",
@@ -430,14 +372,12 @@ extension FeatureStrings {
             soundEnabled: "結束時播放聲音",
             hideTimerCountdown: "隱藏計時器倒數",
             cameraUnavailable: "無法啟動相機，請嘗試重新開啟。",
-            cameraHint: "開啟此頁面時相機啟動，離開時停止。",
             startCamera: "開啟相機",
             accessories: "配件狀態",
             accessoryDescription: "顯示已連接的配件，並在電量降至20%時提示一次。",
             connected: "已連接",
             lowBattery: "電量不足",
-            keepAwakeActivity: "在收合的島中顯示「保持喚醒」",
-            keepAwakeActivityHint: "進行中的喚醒時段會顯示在相機旁並附上剩餘時間；沒有結束時間時顯示 ∞。")
+            keepAwakeActivity: "在收合的島中顯示「保持喚醒」")
         case .uk: return NotchActivityStrings(
             timer: "Таймер",
             timerDescription: "Таймери, секундомір і сеанси зосередженої роботи у Динамічному острові.",
@@ -446,10 +386,8 @@ extension FeatureStrings {
             focus: "Зосередженість",
             shortBreak: "Коротка перерва",
             longBreak: "Довга перерва",
-            pomodoroHint: "Починайте кожен етап, коли будете готові. Цикл завершується після останнього сеансу зосередженості.",
             totalSessions: "Усього сеансів",
             longBreakInterval: "Сеансів між довгими перервами",
-            sessionProgress: "Сеанс %d з %d",
             pomodoroFinished: "Помодоро завершено",
             minutes: "Хвилини",
             start: "Почати",
@@ -458,14 +396,12 @@ extension FeatureStrings {
             soundEnabled: "Відтворювати звук після завершення",
             hideTimerCountdown: "Приховувати відлік таймера",
             cameraUnavailable: "Не вдалося запустити камеру. Спробуйте відкрити її знову.",
-            cameraHint: "Камера вмикається, коли ви відкриваєте цю сторінку, і зупиняється, коли ви її залишаєте.",
             startCamera: "Відкрити камеру",
             accessories: "Стан аксесуарів",
             accessoryDescription: "Показує підключені аксесуари та один раз попереджає, коли їхній заряд падає до 20%.",
             connected: "Підключено",
             lowBattery: "Низький заряд",
-            keepAwakeActivity: "Показувати «Не давати Mac заснути» в закритому острівці",
-            keepAwakeActivityHint: "Поточний сеанс з’являється біля камери із залишком часу або знаком ∞, якщо він не має завершення.")
+            keepAwakeActivity: "Показувати «Не давати Mac заснути» в закритому острівці")
         }
     }
 }

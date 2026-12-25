@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice 설정",
         tabGeneral: "일반",
-        tabEnergy: "에너지",
         tabMouse: "마우스 및 트랙패드",
         tabSwitcher: "앱 전환기",
         tabAbout: "정보",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "로그인 시 실행",
         languageLabel: "언어",
-        hotkeyToggle: "절전 방지 단축키 사용",
 
         batteryNever: "안 함",
         configuring: "설정하는 중…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "화면의 모든 픽셀 색상을 가져와 원하는 형식으로 복사합니다.",
         micMuteName: "마이크 음소거",
         micUnmuteName: "마이크 음소거 해제",
-        micMuteCaption: "사용할 수 있는 음소거 스위치를 켜고 조절할 수 있는 입력 음량을 0으로 설정하려고 시도합니다. 경고가 표시되면 일부 입력이 여전히 소리를 감지할 수 있습니다. Siri와 일부 앱은 여전히 사용자의 소리를 들을 수 있습니다.",
         micMutedHUD: "마이크를 음소거했습니다",
         micUnmutedHUD: "음소거를 해제했습니다",
         micMuteMenuBarToggle: "음소거 상태 표시기 보기",
@@ -152,7 +149,6 @@ extension Strings {
         switcherNoOpenWindow: "열린 윈도우 없음",
         switcherOtherDesktop: "다른 데스크탑",
         dockPreviewName: "Dock 미리보기",
-        dockPreviewEnable: "Dock에서 윈도우 미리보기",
         dockPreviewCurrentSpaceOnly: "현재 데스크탑의 윈도우만 표시",
         dockPreviewCurrentSpaceOnlyCaption: "다른 데스크탑의 윈도우 숨기기.",
         dockPreviewCurrentSpaceOnlyInfo: "다른 데스크탑의 윈도우를 선택하면 해당 데스크탑으로 자동 전환됩니다.",
@@ -185,7 +181,6 @@ extension Strings {
         finderAutomationNote: "처음 사용할 때 macOS가 Finder 제어 권한을 요청합니다.",
 
         autoQuitName: "열린 창이 없을 때 앱 종료",
-        autoQuitEnable: "마지막 윈도우를 닫을 때 앱 종료",
         autoQuitEnableCaption: "앱의 마지막 윈도우를 닫으면 해당 앱도 종료합니다.",
         autoQuitExceptionsTitle: "예외",
 
@@ -225,10 +220,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Finder에서 제거할 수 있는 앱을 선택하거나 목록에서 다른 앱을 선택하세요.",
 
         urlCleanerName: "URL 추적 제거",
-        urlCleanerActiveNow: "현재 활성화됨",
-        urlCleanerManualTitle: "지금 정리",
         urlCleanerInputPlaceholder: "URL 붙여넣기",
-        urlCleanerOutputPlaceholder: "정리된 URL이 여기에 표시됩니다",
         urlCleanerPasteButton: "붙여넣기",
         urlCleanerCopyButton: "복사",
         urlCleanerClearButton: "필드 지우기",
@@ -425,7 +417,6 @@ extension Strings {
         microphoneControlEnable: "오디오 입력 제어",
         mixerInputLevelLabel: "입력 레벨",
         mixerInputSourceLabel: "오디오 입력 소스",
-        muteAudioInputSubtitle: "오디오 입력 음소거",
         manageAudioInputPriorityTitle: "오디오 입력 환경설정 관리",
         manageAudioOutputPriorityTitle: "오디오 출력 환경설정 관리",
         mixerOutputLevelLabel: "출력 볼륨",
@@ -504,7 +495,6 @@ extension Strings {
         networkApps: "네트워크를 사용하는 앱",
         networkAppsIdle: "현재 네트워크를 사용하는 앱이 없습니다",
 
-        diskSection: "디스크",
         diskMenuBarStyleLabel: "디스크 표시",
         diskMenuBarUsedPercentage: "사용률",
         diskMenuBarAvailableSpace: "사용 가능한 공간",

@@ -11,11 +11,7 @@ struct BrightnessFeatureStrings {
     let hubDescription: String
     let enable: String
     let enableCaption: String
-    let externalCaption: String
-    let noDisplays: String
     let displayOff: String
-    let turnOffDisplay: String
-    let turnOnDisplay: String
     let lastDisplayCaption: String
     let switchUnavailable: String
     let switchFailed: String
@@ -35,9 +31,6 @@ struct BrightnessFeatureStrings {
     let keyboardBrightnessIncrease: String
     let softwareDimming: String
     let extendedDimming: String
-    let islandPromptTitle: String
-    let islandPromptMessage: String
-    let islandPromptKeepOff: String
     let toggleSystemAppearanceShortcut: String
 }
 
@@ -91,11 +84,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Brightness and power controls for every display",
         enable: "Display Control",
         enableCaption: "Adjust display brightness and power here or from the menu bar.",
-        externalCaption: "External displays are adjusted through the same protocol as their own buttons. When the connection cannot carry it, as with HDMI adapters, the slider dims the picture instead, so brightness control works either way.",
-        noDisplays: "No display found.",
         displayOff: "Off",
-        turnOffDisplay: "Turn off display",
-        turnOnDisplay: "Turn on display",
         lastDisplayCaption: "At least one display must stay on.",
         switchUnavailable: "Display switching is unavailable on this Mac.",
         switchFailed: "Could not change this display.",
@@ -115,9 +104,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Increase backlight with shortcut",
         softwareDimming: "Dim the picture",
         extendedDimming: "Extra dimming",
-        islandPromptTitle: "Show brightness in the Dynamic Island?",
-        islandPromptMessage: "The Dynamic Island shows brightness changes only while “Display Control” is on in Displays settings.",
-        islandPromptKeepOff: "Keep Off",
         toggleSystemAppearanceShortcut: "Toggle System Appearance with shortcut"
     )
 
@@ -126,11 +112,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Brilho e controles para ligar ou desligar cada tela",
         enable: "Controle de telas",
         enableCaption: "Controles de brilho e de ligar ou desligar para a tela do Mac e monitores externos, aqui e no painel da barra de menus.",
-        externalCaption: "Monitores externos são ajustados pelo mesmo protocolo dos botões do próprio monitor. Quando a conexão não transmite esse protocolo, como em adaptadores HDMI, o controle escurece a imagem, então o ajuste funciona de qualquer forma.",
-        noDisplays: "Nenhuma tela encontrada.",
         displayOff: "Desligada",
-        turnOffDisplay: "Desligar tela",
-        turnOnDisplay: "Ligar tela",
         lastDisplayCaption: "Pelo menos uma tela deve continuar ligada.",
         switchUnavailable: "Não é possível ligar ou desligar telas neste Mac.",
         switchFailed: "Não foi possível alterar esta tela.",
@@ -150,9 +132,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Aumentar luz de fundo com atalho",
         softwareDimming: "Escurecer a imagem",
         extendedDimming: "Escurecimento extra",
-        islandPromptTitle: "Mostrar o brilho na Ilha Dinâmica?",
-        islandPromptMessage: "A Ilha Dinâmica só mostra mudanças de brilho quando “Controle de telas” está ativado nos ajustes de Telas.",
-        islandPromptKeepOff: "Manter desativado",
         toggleSystemAppearanceShortcut: "Alternar aparência do sistema com atalho"
     )
 
@@ -161,11 +140,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Tüm ekranlar için parlaklık ve güç denetimleri",
         enable: "Ekran Denetimi",
         enableCaption: "Yerleşik ekran ve harici monitörler için parlaklık ve açma kapatma denetimleri, burada ve menü çubuğu panelinde.",
-        externalCaption: "Harici monitörler, kendi düğmelerinin kullandığı protokolle ayarlanır. Bağlantı bu protokolü taşıyamadığında, örneğin HDMI adaptörlerinde, kaydırıcı bunun yerine görüntüyü karartır; parlaklık denetimi her durumda çalışır.",
-        noDisplays: "Ekran bulunamadı.",
         displayOff: "Kapalı",
-        turnOffDisplay: "Ekranı kapat",
-        turnOnDisplay: "Ekranı aç",
         lastDisplayCaption: "En az bir ekran açık kalmalıdır.",
         switchUnavailable: "Bu Mac’te ekran açma ve kapatma kullanılamıyor.",
         switchFailed: "Bu ekran değiştirilemedi.",
@@ -185,9 +160,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Kestirmeyle arka ışığı artır",
         softwareDimming: "Görüntüyü karart",
         extendedDimming: "Ek karartma",
-        islandPromptTitle: "Parlaklık Dinamik Ada’da gösterilsin mi?",
-        islandPromptMessage: "Dinamik Ada, parlaklık değişikliklerini yalnızca Ekranlar ayarlarında “Ekran Denetimi” açıkken gösterir.",
-        islandPromptKeepOff: "Kapalı kalsın",
         toggleSystemAppearanceShortcut: "Sistem görünüşünü kestirmeyle değiştir"
     )
 
@@ -196,11 +168,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Яркость и включение всех экранов",
         enable: "Управление экранами",
         enableCaption: "Настройки яркости и включения встроенного экрана и внешних мониторов здесь и в панели строки меню.",
-        externalCaption: "Внешние мониторы настраиваются тем же протоколом, что и их собственные кнопки. Если соединение не передаёт этот протокол, например через адаптеры HDMI, ползунок затемняет изображение, так что регулировка работает в любом случае.",
-        noDisplays: "Экраны не найдены.",
         displayOff: "Выключен",
-        turnOffDisplay: "Выключить экран",
-        turnOnDisplay: "Включить экран",
         lastDisplayCaption: "Хотя бы один экран должен оставаться включённым.",
         switchUnavailable: "Управление включением экранов недоступно на этом Mac.",
         switchFailed: "Не удалось изменить состояние экрана.",
@@ -220,9 +188,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Увеличить подсветку сочетанием клавиш",
         softwareDimming: "Затемнять изображение",
         extendedDimming: "Дополнительное затемнение",
-        islandPromptTitle: "Показывать яркость в Динамическом острове?",
-        islandPromptMessage: "Динамический остров показывает изменения яркости, только когда в настройках «Экраны» включено «Управление экранами».",
-        islandPromptKeepOff: "Оставить выключенным",
         toggleSystemAppearanceShortcut: "Переключить оформление системы сочетанием клавиш"
     )
 
@@ -231,11 +196,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Brillo y encendido para todas las pantallas",
         enable: "Control de pantallas",
         enableCaption: "Controles de brillo y encendido para la pantalla integrada y los monitores externos, aquí y en el panel de la barra de menús.",
-        externalCaption: "Los monitores externos se ajustan con el mismo protocolo que sus propios botones. Cuando la conexión no transmite ese protocolo, como con adaptadores HDMI, el control oscurece la imagen, así que el ajuste funciona igualmente.",
-        noDisplays: "No se encontró ninguna pantalla.",
         displayOff: "Apagada",
-        turnOffDisplay: "Apagar pantalla",
-        turnOnDisplay: "Encender pantalla",
         lastDisplayCaption: "Al menos una pantalla debe permanecer encendida.",
         switchUnavailable: "El encendido de pantallas no está disponible en este Mac.",
         switchFailed: "No se pudo cambiar esta pantalla.",
@@ -255,9 +216,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Aumentar la retroiluminación con atajo",
         softwareDimming: "Oscurecer la imagen",
         extendedDimming: "Atenuación adicional",
-        islandPromptTitle: "¿Mostrar el brillo en la Isla Dinámica?",
-        islandPromptMessage: "La Isla Dinámica solo muestra los cambios de brillo cuando “Control de pantallas” está activado en los ajustes de Pantallas.",
-        islandPromptKeepOff: "Mantener desactivado",
         toggleSystemAppearanceShortcut: "Alternar aspecto del sistema con atajo"
     )
 
@@ -266,11 +224,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Jas a zapínanie pre všetky displeje",
         enable: "Ovládanie displejov",
         enableCaption: "Ovládanie jasu a zapínania pre vstavaný displej a externé monitory, tu aj v paneli v lište.",
-        externalCaption: "Externé monitory sa upravujú rovnakým protokolom ako ich vlastné tlačidlá. Keď ho pripojenie nedokáže preniesť, napríklad pri HDMI adaptéroch, posuvník namiesto toho stmaví obraz, takže ovládanie jasu funguje vždy.",
-        noDisplays: "Nenašiel sa žiadny displej.",
         displayOff: "Vypnutý",
-        turnOffDisplay: "Vypnúť displej",
-        turnOnDisplay: "Zapnúť displej",
         lastDisplayCaption: "Aspoň jeden displej musí zostať zapnutý.",
         switchUnavailable: "Prepínanie displejov nie je na tomto Macu dostupné.",
         switchFailed: "Tento displej sa nepodarilo zmeniť.",
@@ -290,9 +244,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Zvýšiť podsvietenie skratkou",
         softwareDimming: "Stmaviť obraz",
         extendedDimming: "Ďalšie stmievanie",
-        islandPromptTitle: "Zobrazovať jas v Dynamickom ostrove?",
-        islandPromptMessage: "Dynamický ostrov zobrazuje zmeny jasu, len keď je v nastaveniach Displeje zapnuté „Ovládanie displejov“.",
-        islandPromptKeepOff: "Nechať vypnuté",
         toggleSystemAppearanceShortcut: "Prepnúť vzhľad systému skratkou"
     )
 
@@ -301,11 +252,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Helligkeit und Ein oder Aus für alle Displays",
         enable: "Display-Steuerung",
         enableCaption: "Regler für Helligkeit und Ein oder Aus für das eingebaute Display und externe Monitore, hier und im Menüleistenpanel.",
-        externalCaption: "Externe Monitore werden über dasselbe Protokoll wie ihre eigenen Tasten eingestellt. Trägt die Verbindung es nicht, etwa bei HDMI-Adaptern, dunkelt der Regler stattdessen das Bild ab, sodass die Helligkeit in jedem Fall steuerbar bleibt.",
-        noDisplays: "Kein Display gefunden.",
         displayOff: "Aus",
-        turnOffDisplay: "Display ausschalten",
-        turnOnDisplay: "Display einschalten",
         lastDisplayCaption: "Mindestens ein Display muss eingeschaltet bleiben.",
         switchUnavailable: "Die Displaysteuerung ist auf diesem Mac nicht verfügbar.",
         switchFailed: "Dieses Display konnte nicht geändert werden.",
@@ -325,9 +272,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Hintergrundbeleuchtung mit Kurzbefehl erhöhen",
         softwareDimming: "Bild abdunkeln",
         extendedDimming: "Zusätzliches Abdunkeln",
-        islandPromptTitle: "Helligkeit in der Dynamic Island anzeigen?",
-        islandPromptMessage: "Die Dynamic Island zeigt Helligkeitsänderungen nur, wenn „Display-Steuerung“ in den Displays-Einstellungen aktiviert ist.",
-        islandPromptKeepOff: "Aus lassen",
         toggleSystemAppearanceShortcut: "Systemerscheinungsbild mit Kurzbefehl umschalten"
     )
 
@@ -336,11 +280,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Luminosité et alimentation de tous les écrans",
         enable: "Contrôle des écrans",
         enableCaption: "Contrôles de luminosité et d’alimentation pour l’écran intégré et les moniteurs externes, ici et dans le panneau de la barre des menus.",
-        externalCaption: "Les moniteurs externes sont réglés par le même protocole que leurs propres boutons. Quand la connexion ne le transmet pas, comme avec les adaptateurs HDMI, le curseur assombrit l’image, le réglage fonctionne donc dans tous les cas.",
-        noDisplays: "Aucun écran détecté.",
         displayOff: "Éteint",
-        turnOffDisplay: "Éteindre l’écran",
-        turnOnDisplay: "Allumer l’écran",
         lastDisplayCaption: "Au moins un écran doit rester allumé.",
         switchUnavailable: "Le contrôle d’alimentation des écrans n’est pas disponible sur ce Mac.",
         switchFailed: "Impossible de modifier cet écran.",
@@ -360,9 +300,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Augmenter le rétroéclairage avec un raccourci",
         softwareDimming: "Assombrir l’image",
         extendedDimming: "Assombrissement supplémentaire",
-        islandPromptTitle: "Afficher la luminosité dans la Dynamic Island ?",
-        islandPromptMessage: "La Dynamic Island n’affiche les changements de luminosité que lorsque « Contrôle des écrans » est activé dans les réglages Écrans.",
-        islandPromptKeepOff: "Laisser désactivé",
         toggleSystemAppearanceShortcut: "Basculer l’apparence du système avec un raccourci"
     )
 
@@ -371,11 +308,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Luminosità e accensione per tutti gli schermi",
         enable: "Controllo schermi",
         enableCaption: "Controlli di luminosità e accensione per lo schermo integrato e i monitor esterni, qui e nel pannello della barra dei menu.",
-        externalCaption: "I monitor esterni vengono regolati con lo stesso protocollo dei loro pulsanti. Quando il collegamento non lo trasmette, come con gli adattatori HDMI, il cursore scurisce l’immagine, quindi la regolazione funziona comunque.",
-        noDisplays: "Nessuno schermo trovato.",
         displayOff: "Spento",
-        turnOffDisplay: "Spegni schermo",
-        turnOnDisplay: "Accendi schermo",
         lastDisplayCaption: "Almeno uno schermo deve rimanere acceso.",
         switchUnavailable: "Il controllo di accensione degli schermi non è disponibile su questo Mac.",
         switchFailed: "Non è stato possibile modificare questo schermo.",
@@ -395,9 +328,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Aumenta retroilluminazione con abbreviazione",
         softwareDimming: "Scurisci l’immagine",
         extendedDimming: "Oscuramento extra",
-        islandPromptTitle: "Mostrare la luminosità nella Dynamic Island?",
-        islandPromptMessage: "La Dynamic Island mostra le variazioni di luminosità solo quando “Controllo schermi” è attivo nelle impostazioni Schermi.",
-        islandPromptKeepOff: "Lascia disattivato",
         toggleSystemAppearanceShortcut: "Attiva/disattiva aspetto del sistema con abbreviazione"
     )
 
@@ -406,11 +336,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "すべてのディスプレイの明るさと電源を操作",
         enable: "ディスプレイの操作",
         enableCaption: "内蔵ディスプレイと外部モニタの明るさと電源を、こことメニューバーパネルで操作します。",
-        externalCaption: "外部モニタは本体のボタンと同じプロトコルで調整します。HDMI変換アダプタなどでこのプロトコルが通らない場合は、スライダが代わりに画面を暗くするため、どの接続でも輝度を調整できます。",
-        noDisplays: "ディスプレイが見つかりません。",
         displayOff: "オフ",
-        turnOffDisplay: "ディスプレイの電源を切る",
-        turnOnDisplay: "ディスプレイの電源を入れる",
         lastDisplayCaption: "少なくとも1台のディスプレイをオンのままにしてください。",
         switchUnavailable: "このMacではディスプレイの切り替えを利用できません。",
         switchFailed: "このディスプレイを切り替えられませんでした。",
@@ -430,9 +356,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "ショートカットでバックライトを上げる",
         softwareDimming: "画面を暗くする",
         extendedDimming: "さらに暗くする",
-        islandPromptTitle: "Dynamic Islandに明るさを表示しますか？",
-        islandPromptMessage: "Dynamic Islandは、「ディスプレイ」設定で「ディスプレイの操作」がオンのときだけ明るさの変化を表示します。",
-        islandPromptKeepOff: "オフのままにする",
         toggleSystemAppearanceShortcut: "ショートカットでシステムの配色の切り替え"
     )
 
@@ -441,11 +364,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "모든 디스플레이의 밝기와 전원 제어",
         enable: "디스플레이 제어",
         enableCaption: "내장 화면과 외부 모니터의 밝기와 전원을 여기와 메뉴 막대 패널에서 제어합니다.",
-        externalCaption: "외부 모니터는 자체 버튼과 동일한 프로토콜로 조절됩니다. HDMI 어댑터처럼 연결이 이 프로토콜을 지원하지 않으면 슬라이더가 대신 화면을 어둡게 하므로 어느 경우든 밝기를 조절할 수 있습니다.",
-        noDisplays: "디스플레이를 찾을 수 없습니다.",
         displayOff: "꺼짐",
-        turnOffDisplay: "디스플레이 끄기",
-        turnOnDisplay: "디스플레이 켜기",
         lastDisplayCaption: "최소 한 대의 디스플레이는 켜져 있어야 합니다.",
         switchUnavailable: "이 Mac에서는 디스플레이 전원 제어를 사용할 수 없습니다.",
         switchFailed: "이 디스플레이를 변경할 수 없습니다.",
@@ -465,9 +384,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "단축키로 백라이트 높이기",
         softwareDimming: "화면을 어둡게",
         extendedDimming: "추가 어둡게",
-        islandPromptTitle: "Dynamic Island에 밝기를 표시할까요?",
-        islandPromptMessage: "Dynamic Island는 디스플레이 설정에서 “디스플레이 제어”가 켜져 있을 때만 밝기 변화를 표시합니다.",
-        islandPromptKeepOff: "끈 상태로 유지",
         toggleSystemAppearanceShortcut: "단축키로 시스템 화면 모드 전환"
     )
 
@@ -476,11 +392,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "控制所有显示器的亮度和开关",
         enable: "显示器控制",
         enableCaption: "内建显示器和外接显示器的亮度与开关控制，显示在这里和菜单栏面板中。",
-        externalCaption: "外接显示器通过与其自身按键相同的协议调节。当连接无法传输该协议时（例如 HDMI 转接器），滑块会改为调暗画面，因此亮度调节始终可用。",
-        noDisplays: "未找到显示器。",
         displayOff: "已关闭",
-        turnOffDisplay: "关闭显示器",
-        turnOnDisplay: "打开显示器",
         lastDisplayCaption: "至少要保留一台显示器开启。",
         switchUnavailable: "此 Mac 不支持显示器开关。",
         switchFailed: "无法更改这台显示器。",
@@ -500,9 +412,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷键提高背光",
         softwareDimming: "调暗画面",
         extendedDimming: "进一步调暗",
-        islandPromptTitle: "在灵动岛中显示亮度？",
-        islandPromptMessage: "只有在“显示器”设置中打开“显示器控制”时，灵动岛才会显示亮度变化。",
-        islandPromptKeepOff: "保持关闭",
         toggleSystemAppearanceShortcut: "使用快捷键切换系统外观"
     )
 
@@ -511,11 +420,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "控制所有顯示器的亮度和開關",
         enable: "顯示器控制",
         enableCaption: "內建螢幕和外接顯示器的亮度與開關控制，顯示在這裡和選單列面板中。",
-        externalCaption: "外接顯示器透過與其本身按鍵相同的協定調整。當連接無法傳輸該協定時（例如 HDMI 轉接器），滑桿會改為調暗畫面，因此亮度調整始終可用。",
-        noDisplays: "找不到顯示器。",
         displayOff: "已關閉",
-        turnOffDisplay: "關閉顯示器",
-        turnOnDisplay: "開啟顯示器",
         lastDisplayCaption: "至少要保留一台顯示器開啟。",
         switchUnavailable: "此 Mac 不支援顯示器開關。",
         switchFailed: "無法更改這台顯示器。",
@@ -535,9 +440,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷鍵提高背光",
         softwareDimming: "調暗畫面",
         extendedDimming: "進一步調暗",
-        islandPromptTitle: "要在動態島中顯示亮度嗎？",
-        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，動態島才會顯示亮度變化。",
-        islandPromptKeepOff: "保持關閉",
         toggleSystemAppearanceShortcut: "使用快速鍵切換系統外觀"
     )
 
@@ -546,11 +448,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "控制所有顯示器的亮度和開關",
         enable: "顯示器控制",
         enableCaption: "內置螢幕和外接顯示器的亮度與開關控制，顯示在這裏和選單列面板中。",
-        externalCaption: "外接顯示器透過與其本身按鍵相同的協定調整。當連接無法傳輸該協定時（例如 HDMI 轉接器），滑桿會改為調暗畫面，因此亮度調整始終可用。",
-        noDisplays: "找不到顯示器。",
         displayOff: "已關閉",
-        turnOffDisplay: "關閉顯示器",
-        turnOnDisplay: "開啟顯示器",
         lastDisplayCaption: "至少要保留一台顯示器開啟。",
         switchUnavailable: "此 Mac 不支援顯示器開關。",
         switchFailed: "無法更改這部顯示器。",
@@ -570,9 +468,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "使用快捷鍵提高背光",
         softwareDimming: "調暗畫面",
         extendedDimming: "進一步調暗",
-        islandPromptTitle: "要在動態島中顯示亮度嗎？",
-        islandPromptMessage: "只有在「顯示器」設定中開啟「顯示器控制」時，動態島才會顯示亮度變化。",
-        islandPromptKeepOff: "保持關閉",
         toggleSystemAppearanceShortcut: "使用快捷鍵切換系統外觀"
     )
     static let uk = BrightnessFeatureStrings(
@@ -580,11 +475,7 @@ extension BrightnessFeatureStrings {
         hubDescription: "Керування яскравістю та живленням для кожного дисплея",
         enable: "Керування дисплеями",
         enableCaption: "Керування яскравістю та вмиканням/вимиканням вбудованого екрана та зовнішніх моніторів тут та в панелі на смузі меню.",
-        externalCaption: "Зовнішні монітори регулюються тим самим протоколом, що й їхні власні кнопки. Коли з’єднання не може його передати, як з HDMI-адаптерами, повзунок замість цього затемнює зображення, тож керування яскравістю працює в обох випадках.",
-        noDisplays: "Дисплей не знайдено.",
         displayOff: "Вимкнено",
-        turnOffDisplay: "Вимкнути дисплей",
-        turnOnDisplay: "Увімкнути дисплей",
         lastDisplayCaption: "Принаймні один дисплей має залишатися ввімкненим.",
         switchUnavailable: "Перемикання дисплеїв недоступне на цьому Mac.",
         switchFailed: "Не вдалося змінити цей дисплей.",
@@ -604,9 +495,6 @@ extension BrightnessFeatureStrings {
         keyboardBrightnessIncrease: "Збільшити підсвічування комбінацією клавіш",
         softwareDimming: "Затемнити зображення",
         extendedDimming: "Додаткове затемнення",
-        islandPromptTitle: "Показувати яскравість у Динамічному острові?",
-        islandPromptMessage: "Динамічний острів показує зміни яскравості, лише коли в налаштуваннях «Дисплеї» увімкнено «Керування дисплеями».",
-        islandPromptKeepOff: "Залишити вимкненим",
         toggleSystemAppearanceShortcut: "Змінити вигляд системи комбінацією клавіш"
     )
 }

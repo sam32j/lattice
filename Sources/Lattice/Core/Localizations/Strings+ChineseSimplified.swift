@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice 设置",
         tabGeneral: "通用",
-        tabEnergy: "能源",
         tabMouse: "鼠标与触控板",
         tabSwitcher: "应用切换",
         tabAbout: "关于",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "登录时启动",
         languageLabel: "语言",
-        hotkeyToggle: "启用“保持唤醒”快捷键",
 
         batteryNever: "从不",
         configuring: "配置中…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "获取屏幕上任意像素的颜色，并以你喜欢的格式拷贝。",
         micMuteName: "静音麦克风",
         micUnmuteName: "取消静音麦克风",
-        micMuteCaption: "尝试打开可用的静音开关，并将可调的输入音量降至零。如果出现警告，部分输入可能仍在拾音。Siri 和某些应用仍可能听到你的声音。",
         micMutedHUD: "麦克风已静音",
         micUnmutedHUD: "静音已关闭",
         micMuteMenuBarToggle: "显示静音状态指示器",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "无打开的窗口",
         switcherOtherDesktop: "其他桌面",
         dockPreviewName: "程序坞预览",
-        dockPreviewEnable: "在程序坞中预览窗口",
         dockPreviewCurrentSpaceOnly: "仅显示当前桌面的窗口",
         dockPreviewCurrentSpaceOnlyCaption: "隐藏其他桌面的窗口。",
         dockPreviewCurrentSpaceOnlyInfo: "选择其他桌面上的窗口时会自动切换到该桌面。",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "首次使用时，macOS 会请求控制访达的权限。",
 
         autoQuitName: "无窗口打开时退出应用",
-        autoQuitEnable: "应用最后一个窗口关闭时退出该应用",
         autoQuitEnableCaption: "关闭应用的最后一个窗口也会退出该应用。",
         autoQuitExceptionsTitle: "例外",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "请在 Finder 中选择可移除的应用，或从列表中选择其他应用。",
 
         urlCleanerName: "移除链接跟踪项",
-        urlCleanerActiveNow: "当前已启用",
-        urlCleanerManualTitle: "立即清理",
         urlCleanerInputPlaceholder: "粘贴 URL",
-        urlCleanerOutputPlaceholder: "清理后的 URL 会显示在这里",
         urlCleanerPasteButton: "粘贴",
         urlCleanerCopyButton: "拷贝",
         urlCleanerClearButton: "清空输入框",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "音频输入控制",
         mixerInputLevelLabel: "输入音量",
         mixerInputSourceLabel: "音频输入源",
-        muteAudioInputSubtitle: "静音音频输入",
         manageAudioInputPriorityTitle: "管理音频输入偏好",
         manageAudioOutputPriorityTitle: "管理音频输出偏好",
         mixerOutputLevelLabel: "输出音量",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "正在使用网络的应用",
         networkAppsIdle: "当前没有应用使用网络",
 
-        diskSection: "磁盘",
         diskMenuBarStyleLabel: "磁盘显示",
         diskMenuBarUsedPercentage: "已用百分比",
         diskMenuBarAvailableSpace: "可用空间",

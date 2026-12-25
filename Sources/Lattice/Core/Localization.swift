@@ -248,7 +248,6 @@ struct Strings {
     // MARK: Settings — window & tabs
     let settingsTitle: String
     let tabGeneral: String
-    let tabEnergy: String
     let tabMouse: String
     let tabSwitcher: String
     let tabAbout: String
@@ -273,7 +272,6 @@ struct Strings {
     // MARK: Settings — general
     let launchAtLogin: String
     let languageLabel: String
-    let hotkeyToggle: String
 
     // MARK: Settings — energy
     let batteryNever: String
@@ -304,7 +302,6 @@ struct Strings {
     let colorPickerCaption: String
     let micMuteName: String
     let micUnmuteName: String
-    let micMuteCaption: String
     let micMutedHUD: String
     let micUnmutedHUD: String
     let micMuteMenuBarToggle: String
@@ -334,7 +331,6 @@ struct Strings {
     let switcherNoOpenWindow: String
     let switcherOtherDesktop: String
     let dockPreviewName: String
-    let dockPreviewEnable: String
     let dockPreviewCurrentSpaceOnly: String
     let dockPreviewCurrentSpaceOnlyCaption: String
     let dockPreviewCurrentSpaceOnlyInfo: String
@@ -369,7 +365,6 @@ struct Strings {
 
     // MARK: Feature — quit on last window close
     let autoQuitName: String
-    let autoQuitEnable: String
     let autoQuitEnableCaption: String
     let autoQuitExceptionsTitle: String
 
@@ -411,10 +406,7 @@ struct Strings {
 
     // MARK: Feature — URL cleaner
     let urlCleanerName: String
-    let urlCleanerActiveNow: String
-    let urlCleanerManualTitle: String
     let urlCleanerInputPlaceholder: String
-    let urlCleanerOutputPlaceholder: String
     let urlCleanerPasteButton: String
     let urlCleanerCopyButton: String
     let urlCleanerClearButton: String
@@ -621,7 +613,6 @@ struct Strings {
     let microphoneControlEnable: String
     let mixerInputLevelLabel: String
     let mixerInputSourceLabel: String
-    let muteAudioInputSubtitle: String
     let manageAudioInputPriorityTitle: String
     let manageAudioOutputPriorityTitle: String
     let mixerOutputLevelLabel: String
@@ -712,7 +703,6 @@ struct Strings {
     let networkAppsIdle: String
 
     // MARK: Panel — disk
-    let diskSection: String
     let diskMenuBarStyleLabel: String
     let diskMenuBarUsedPercentage: String
     let diskMenuBarAvailableSpace: String
@@ -990,7 +980,6 @@ extension Strings {
 
         settingsTitle: "Ajustes do Lattice",
         tabGeneral: "Geral",
-        tabEnergy: "Energia",
         tabMouse: "Mouse e Trackpad",
         tabSwitcher: "Alternador de apps",
         tabAbout: "Sobre",
@@ -1012,7 +1001,6 @@ extension Strings {
 
         launchAtLogin: "Iniciar junto com o Mac",
         languageLabel: "Idioma",
-        hotkeyToggle: "Ativar atalho para “Manter acordado”",
 
         batteryNever: "Nunca",
         configuring: "Configurando…",
@@ -1041,7 +1029,6 @@ extension Strings {
         colorPickerCaption: "Capture a cor de qualquer pixel da tela e copie no formato que preferir.",
         micMuteName: "Silenciar microfone",
         micUnmuteName: "Reativar microfone",
-        micMuteCaption: "Tenta acionar as chaves de silenciamento disponíveis e zerar o volume das entradas que permitem ajuste. Um aviso indica que algum microfone pode continuar captando. A Siri e alguns apps ainda podem ouvir você.",
         micMutedHUD: "Microfone silenciado",
         micUnmutedHUD: "Silenciamento desativado",
         micMuteMenuBarToggle: "Mostrar indicador de estado de silêncio",
@@ -1070,7 +1057,6 @@ extension Strings {
         switcherNoOpenWindow: "Sem janela aberta",
         switcherOtherDesktop: "Outra Mesa",
         dockPreviewName: "Prévia do Dock",
-        dockPreviewEnable: "Pré-visualizar janelas no Dock",
         dockPreviewCurrentSpaceOnly: "Mostrar apenas janelas da mesa atual",
         dockPreviewCurrentSpaceOnlyCaption: "Ocultar janelas de outras mesas.",
         dockPreviewCurrentSpaceOnlyInfo: "Selecionar uma janela em outra mesa alterna automaticamente para ela.",
@@ -1103,7 +1089,6 @@ extension Strings {
         finderAutomationNote: "Na primeira vez, o macOS pede permissão para controlar o Finder.",
 
         autoQuitName: "Encerrar o app quando nenhuma janela estiver aberta",
-        autoQuitEnable: "Encerrar o app ao fechar a última janela",
         autoQuitEnableCaption: "Fechar a última janela de um app também o encerra.",
         autoQuitExceptionsTitle: "Exceções",
 
@@ -1143,10 +1128,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Selecione um aplicativo que possa ser removido no Finder ou escolha outro na lista.",
 
         urlCleanerName: "Remover rastreamento de URL",
-        urlCleanerActiveNow: "Ativo agora",
-        urlCleanerManualTitle: "Limpar agora",
         urlCleanerInputPlaceholder: "Cole uma URL",
-        urlCleanerOutputPlaceholder: "A URL limpa aparece aqui",
         urlCleanerPasteButton: "Colar",
         urlCleanerCopyButton: "Copiar",
         urlCleanerClearButton: "Limpar campo",
@@ -1343,7 +1325,6 @@ extension Strings {
         microphoneControlEnable: "Controle de entrada de áudio",
         mixerInputLevelLabel: "Nível de entrada",
         mixerInputSourceLabel: "Fonte de entrada de áudio",
-        muteAudioInputSubtitle: "Silenciar entrada de áudio",
         manageAudioInputPriorityTitle: "Gerenciar preferência de entrada de áudio",
         manageAudioOutputPriorityTitle: "Gerenciar preferência de saída de áudio",
         mixerOutputLevelLabel: "Volume de saída",
@@ -1422,7 +1403,6 @@ extension Strings {
         networkApps: "Apps usando rede",
         networkAppsIdle: "Nenhum app usando rede agora",
 
-        diskSection: "Discos",
         diskMenuBarStyleLabel: "Exibição do disco",
         diskMenuBarUsedPercentage: "Porcentagem usada",
         diskMenuBarAvailableSpace: "Espaço disponível",
@@ -1687,7 +1667,6 @@ extension Strings {
 
         settingsTitle: "Lattice Settings",
         tabGeneral: "General",
-        tabEnergy: "Energy",
         tabMouse: "Mouse & Trackpad",
         tabSwitcher: "App Switcher",
         tabAbout: "About",
@@ -1709,7 +1688,6 @@ extension Strings {
 
         launchAtLogin: "Launch at login",
         languageLabel: "Language",
-        hotkeyToggle: "Enable shortcut for “Keep awake”",
 
         batteryNever: "Never",
         configuring: "Configuring…",
@@ -1738,7 +1716,6 @@ extension Strings {
         colorPickerCaption: "Grab the color of any pixel on screen and copy it in your favorite format.",
         micMuteName: "Mute Microphone",
         micUnmuteName: "Unmute Microphone",
-        micMuteCaption: "Tries to engage each available mute switch and set each adjustable input volume to zero. A warning means an input may still be live. Siri and some apps may still hear you.",
         micMutedHUD: "Muted",
         micUnmutedHUD: "Unmuted",
         micMuteMenuBarToggle: "Show mute status indicator",
@@ -1767,7 +1744,6 @@ extension Strings {
         switcherNoOpenWindow: "No open window",
         switcherOtherDesktop: "Other desktop",
         dockPreviewName: "Dock Preview",
-        dockPreviewEnable: "Enable Dock Preview",
         dockPreviewCurrentSpaceOnly: "Only show windows from current desktop",
         dockPreviewCurrentSpaceOnlyCaption: "Hide windows from other desktops.",
         dockPreviewCurrentSpaceOnlyInfo: "Selecting a window on another desktop automatically switches to it.",
@@ -1800,7 +1776,6 @@ extension Strings {
         finderAutomationNote: "The first time, macOS asks for permission to control Finder.",
 
         autoQuitName: "Quit Inactive Apps",
-        autoQuitEnable: "Quit an app when its last window closes",
         autoQuitEnableCaption: "Quit apps when the last window is closed",
         autoQuitExceptionsTitle: "Exceptions",
 
@@ -1840,10 +1815,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Select an app that can be removed in Finder, or choose another from the list.",
 
         urlCleanerName: "Detrack URL",
-        urlCleanerActiveNow: "Active now",
-        urlCleanerManualTitle: "Clean now",
         urlCleanerInputPlaceholder: "Paste a URL",
-        urlCleanerOutputPlaceholder: "The clean URL appears here",
         urlCleanerPasteButton: "Paste",
         urlCleanerCopyButton: "Copy",
         urlCleanerClearButton: "Clear field",
@@ -2040,7 +2012,6 @@ extension Strings {
         microphoneControlEnable: "Audio Input Control",
         mixerInputLevelLabel: "Input Level",
         mixerInputSourceLabel: "Audio input source",
-        muteAudioInputSubtitle: "Mute Audio Input",
         manageAudioInputPriorityTitle: "Manage Audio Input Preference",
         manageAudioOutputPriorityTitle: "Manage Audio Output Preference",
         mixerOutputLevelLabel: "Output volume",
@@ -2119,7 +2090,6 @@ extension Strings {
         networkApps: "Apps using network",
         networkAppsIdle: "No apps using network now",
 
-        diskSection: "Disks",
         diskMenuBarStyleLabel: "Disk display",
         diskMenuBarUsedPercentage: "Used percentage",
         diskMenuBarAvailableSpace: "Available space",

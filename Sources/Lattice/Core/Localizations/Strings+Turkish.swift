@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice Ayarları",
         tabGeneral: "Genel",
-        tabEnergy: "Enerji",
         tabMouse: "Fare ve izleme dörtgeni",
         tabSwitcher: "Uygulama Değiştirici",
         tabAbout: "Hakkında",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Oturum açınca başlat",
         languageLabel: "Dil",
-        hotkeyToggle: "“Uyanık tut” kısayolunu etkinleştir",
 
         batteryNever: "Asla",
         configuring: "Yapılandırılıyor…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Ekrandaki herhangi bir pikselin rengini alın ve istediğiniz biçimde kopyalayın.",
         micMuteName: "Mikrofonu sessize al",
         micUnmuteName: "Mikrofonu aç",
-        micMuteCaption: "Kullanılabilir sessize alma anahtarlarını açmayı ve ayarlanabilen girişlerin ses düzeyini sıfıra indirmeyi dener. Bir uyarı görürseniz girişlerden biri hâlâ ses alıyor olabilir. Siri ve bazı uygulamalar sizi duymaya devam edebilir.",
         micMutedHUD: "Mikrofon sessize alındı",
         micUnmutedHUD: "Sessize alma kapatıldı",
         micMuteMenuBarToggle: "Sessiz durumu göstergesini göster",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "Açık penceresi yok",
         switcherOtherDesktop: "Başka masaüstü",
         dockPreviewName: "Dock Önizleme",
-        dockPreviewEnable: "Dock’tan pencereleri önizle",
         dockPreviewCurrentSpaceOnly: "Yalnızca geçerli masaüstündeki pencereleri göster",
         dockPreviewCurrentSpaceOnlyCaption: "Diğer masaüstlerindeki pencereleri gizle.",
         dockPreviewCurrentSpaceOnlyInfo: "Başka bir masaüstündeki pencereyi seçtiğinizde o masaüstüne otomatik olarak geçilir.",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "İlk seferde macOS, Finder’ı denetlemek için izin ister.",
 
         autoQuitName: "Açık pencere olmadığında uygulamayı kapat",
-        autoQuitEnable: "Son penceresi kapanınca uygulamadan çık",
         autoQuitEnableCaption: "Bir uygulamanın son penceresini kapatmak uygulamadan da çıkar.",
         autoQuitExceptionsTitle: "İstisnalar",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Finder’da kaldırılabilen bir uygulama seçin veya listeden başka bir uygulama seçin.",
 
         urlCleanerName: "URL Takip Temizleyici",
-        urlCleanerActiveNow: "Şu anda etkin",
-        urlCleanerManualTitle: "Şimdi temizle",
         urlCleanerInputPlaceholder: "Bir URL yapıştır",
-        urlCleanerOutputPlaceholder: "Temiz URL burada görünür",
         urlCleanerPasteButton: "Yapıştır",
         urlCleanerCopyButton: "Kopyala",
         urlCleanerClearButton: "Alanı temizle",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "Ses Girişi Denetimi",
         mixerInputLevelLabel: "Giriş düzeyi",
         mixerInputSourceLabel: "Ses giriş kaynağı",
-        muteAudioInputSubtitle: "Ses Girişini Sessize Al",
         manageAudioInputPriorityTitle: "Ses Girişi Tercihini Yönet",
         manageAudioOutputPriorityTitle: "Ses Çıkışı Tercihini Yönet",
         mixerOutputLevelLabel: "Çıkış ses düzeyi",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "Ağı kullanan uygulamalar",
         networkAppsIdle: "Şu anda ağı kullanan uygulama yok",
 
-        diskSection: "Diskler",
         diskMenuBarStyleLabel: "Disk görünümü",
         diskMenuBarUsedPercentage: "Kullanılan yüzde",
         diskMenuBarAvailableSpace: "Kullanılabilir alan",

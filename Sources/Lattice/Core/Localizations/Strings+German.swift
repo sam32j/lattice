@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice-Einstellungen",
         tabGeneral: "Allgemein",
-        tabEnergy: "Energie",
         tabMouse: "Maus & Trackpad",
         tabSwitcher: "App-Umschalter",
         tabAbout: "Über",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Beim Anmelden öffnen",
         languageLabel: "Sprache",
-        hotkeyToggle: "Kurzbefehl für „Wachhalten“ aktivieren",
 
         batteryNever: "Nie",
         configuring: "Wird konfiguriert…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Greife die Farbe jedes Pixels auf dem Bildschirm ab und kopiere sie im gewünschten Format.",
         micMuteName: "Mikrofon stummschalten",
         micUnmuteName: "Mikrofon wieder aktivieren",
-        micMuteCaption: "Versucht, alle verfügbaren Stummschalter zu aktivieren und jede regelbare Eingangslautstärke auf null zu setzen. Eine Warnung bedeutet, dass ein Eingang noch Ton erfassen könnte. Siri und einige Apps können dich weiterhin hören.",
         micMutedHUD: "Mikrofon stumm",
         micUnmutedHUD: "Stummschaltung aus",
         micMuteMenuBarToggle: "Stummschalt-Indikator anzeigen",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "Kein geöffnetes Fenster",
         switcherOtherDesktop: "Anderer Schreibtisch",
         dockPreviewName: "Dock-Vorschau",
-        dockPreviewEnable: "Fenster im Dock vorab anzeigen",
         dockPreviewCurrentSpaceOnly: "Nur Fenster des aktuellen Schreibtischs anzeigen",
         dockPreviewCurrentSpaceOnlyCaption: "Fenster anderer Schreibtische ausblenden.",
         dockPreviewCurrentSpaceOnlyInfo: "Die Auswahl eines Fensters auf einem anderen Schreibtisch wechselt automatisch dorthin.",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "Beim ersten Mal fragt macOS um Erlaubnis, den Finder zu steuern.",
 
         autoQuitName: "App beenden, wenn kein Fenster geöffnet ist",
-        autoQuitEnable: "App beenden, wenn ihr letztes Fenster schließt",
         autoQuitEnableCaption: "Das Schließen des letzten Fensters einer App beendet sie auch.",
         autoQuitExceptionsTitle: "Ausnahmen",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Wähle im Finder eine App, die entfernt werden kann, oder eine andere aus der Liste.",
 
         urlCleanerName: "URL-Tracking entfernen",
-        urlCleanerActiveNow: "Jetzt aktiv",
-        urlCleanerManualTitle: "Jetzt bereinigen",
         urlCleanerInputPlaceholder: "URL einfügen",
-        urlCleanerOutputPlaceholder: "Die bereinigte URL erscheint hier",
         urlCleanerPasteButton: "Einfügen",
         urlCleanerCopyButton: "Kopieren",
         urlCleanerClearButton: "Feld leeren",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "Audioeingangs-Steuerung",
         mixerInputLevelLabel: "Eingangspegel",
         mixerInputSourceLabel: "Audioeingangsquelle",
-        muteAudioInputSubtitle: "Audioeingang stummschalten",
         manageAudioInputPriorityTitle: "Audioeingangs-Präferenz verwalten",
         manageAudioOutputPriorityTitle: "Audioausgangs-Präferenz verwalten",
         mixerOutputLevelLabel: "Ausgabelautstärke",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "Apps mit Netzwerkverkehr",
         networkAppsIdle: "Keine App nutzt gerade das Netzwerk",
 
-        diskSection: "Festplatten",
         diskMenuBarStyleLabel: "Festplattenanzeige",
         diskMenuBarUsedPercentage: "Belegter Anteil",
         diskMenuBarAvailableSpace: "Verfügbarer Speicherplatz",
