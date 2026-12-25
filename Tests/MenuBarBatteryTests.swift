@@ -5,7 +5,7 @@ import AppKit
 
 /// Production battery segments, attributed attachments and image drawing with
 /// isolated preferences and readings. No status item or hardware is opened.
-enum MenuBarBatteryWarningTests {
+enum MenuBarBatteryTests {
     enum ReviewDefaults { static var current: UserDefaults! }
     enum MenuBarMetric { case battery, batteryTemperature }
     struct SystemSnapshot {
@@ -13,16 +13,16 @@ enum MenuBarBatteryWarningTests {
         var batteryTemperature: Double?
     }
     enum Renderer {
-        typealias MenuBarSegment = MenuBarBatteryWarningTests.MenuBarSegment
-        typealias MenuBarBlockStyle = MenuBarBatteryWarningTests.MenuBarBlockStyle
-        typealias SystemSnapshot = MenuBarBatteryWarningTests.SystemSnapshot
-        typealias MenuBarMetric = MenuBarBatteryWarningTests.MenuBarMetric
-        typealias MemoryPressure = MenuBarBatteryWarningTests.MemoryPressure
-        typealias MonitorLevel = MenuBarBatteryWarningTests.MonitorLevel
-        typealias PowerReading = MenuBarBatteryWarningTests.PowerReading
-        typealias ReviewDefaults = MenuBarBatteryWarningTests.ReviewDefaults
-        typealias MenuBarMetricSpacing = MenuBarBatteryWarningTests.MenuBarMetricSpacing
-        typealias MenuBarMetricAppearance = MenuBarBatteryWarningTests.MenuBarMetricAppearance
+        typealias MenuBarSegment = MenuBarBatteryTests.MenuBarSegment
+        typealias MenuBarBlockStyle = MenuBarBatteryTests.MenuBarBlockStyle
+        typealias SystemSnapshot = MenuBarBatteryTests.SystemSnapshot
+        typealias MenuBarMetric = MenuBarBatteryTests.MenuBarMetric
+        typealias MemoryPressure = MenuBarBatteryTests.MemoryPressure
+        typealias MonitorLevel = MenuBarBatteryTests.MonitorLevel
+        typealias PowerReading = MenuBarBatteryTests.PowerReading
+        typealias ReviewDefaults = MenuBarBatteryTests.ReviewDefaults
+        typealias MenuBarMetricSpacing = MenuBarBatteryTests.MenuBarMetricSpacing
+        typealias MenuBarMetricAppearance = MenuBarBatteryTests.MenuBarMetricAppearance
         static let blockImageCache = NSCache<NSString, NSImage>()
         static let legacyBlockAttachmentNudge: CGFloat = 0
         static var style = MenuBarBlockStyle.dense
@@ -45,7 +45,7 @@ enum MenuBarBatteryWarningTests {
     }
 
     static func run(_ suite: TestSuite) {
-        let domain = "io.github.sam32j.lattice.tests.menu-bar-battery-warning"
+        let domain = "io.github.sam32j.lattice.tests.menu-bar-battery"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
         ReviewDefaults.current = defaults
@@ -55,11 +55,6 @@ enum MenuBarBatteryWarningTests {
             Renderer.overrideSegments = nil
             Renderer.blockImageCache.removeAllObjects()
         }
-        defaults.set(true, forKey: DefaultsKey.notchLowBatteryTint)
-        defaults.set(true, forKey: DefaultsKey.notchLowBatteryEarly)
-        defaults.set(true, forKey: DefaultsKey.notchLowBatteryMenuBar)
-        defaults.set(10, forKey: DefaultsKey.notchLowBatteryThreshold)
-        defaults.set(20, forKey: DefaultsKey.notchLowBatteryEarlyThreshold)
         defaults.set(true, forKey: DefaultsKey.menuBarCombineBattery)
         segmentContracts(suite, defaults: defaults)
         imageContracts(suite, defaults: defaults)
@@ -94,51 +89,26 @@ enum MenuBarBatteryWarningTests {
         return SystemSnapshot(power: power, batteryTemperature: temperature)
     }
 
-    private static func warnings(_ segments: [MenuBarSegment]) -> [BatteryWarning] {
-        segments.compactMap {
-            switch $0 {
-            case let .metricBlock(_, _, _, _, _, warning), let .batteryBlock(_, _, _, warning, _): return warning
-            default: return nil
-            }
-        }
-    }
-
     private static func segmentContracts(_ suite: TestSuite, defaults: UserDefaults) {
         for style in [MenuBarBlockStyle.readable, .dense] {
             for metrics: [MenuBarMetric] in [[.battery, .batteryTemperature], [.batteryTemperature, .battery]] {
-                for (percent, warning): (Int, BatteryWarning) in [(10, .low), (15, .early), (25, .none)] {
+                for percent in [10, 15, 25] {
                     let segments = Renderer.blockSegments(for: snapshot(percent), metrics: metrics, style: style)
-                    suite.expect(segments.count == 1 && warnings(segments) == [warning],
-                                 "a combined battery reading carries its warning in either order and block style")
-                    if case let .metricBlock(label, value, minimum, _, pressure, _)? = segments.first {
+                    suite.expect(segments.count == 1, "battery metrics combine in either order and block style")
+                    if case let .metricBlock(label, value, minimum, _, pressure)? = segments.first {
                         suite.expect(label == "BAT" && value == "\(percent)% 35°" && minimum == "100% 999°" && pressure == nil,
-                                     "the combined warning preserves the reading, reserved width and absence of a pressure dot")
+                                     "the combined block preserves the reading, reserved width and absence of a pressure dot")
                     } else { suite.expect(false, "charge and temperature remain one metric block") }
                 }
             }
             for input in [snapshot(10, temperature: nil), snapshot(10)] {
                 let metrics: [MenuBarMetric] = input.batteryTemperature == nil ? [.battery, .batteryTemperature] : [.battery]
                 let segments = Renderer.blockSegments(for: input, metrics: metrics, style: style)
-                if case let .batteryBlock(_, _, _, warning, _)? = segments.first {
-                    suite.expect(warning == .low, "an isolated battery or missing temperature keeps its warning")
+                if case let .batteryBlock(percent, _, _, _)? = segments.first {
+                    suite.expect(percent == 10, "the battery block keeps the charge")
                 } else { suite.expect(false, "charge without a combined temperature keeps the battery block") }
             }
-            suite.expect(warnings(Renderer.blockSegments(for: snapshot(), metrics: [.batteryTemperature], style: style)) == [.none]
-                         && warnings(Renderer.blockSegments(for: snapshot(nil), metrics: [.battery, .batteryTemperature], style: style)) == [.none],
-                         "temperature alone never inherits a low-charge warning")
-            defaults.set(false, forKey: DefaultsKey.menuBarCombineBattery)
-            suite.expect(warnings(Renderer.blockSegments(for: snapshot(), metrics: [.battery, .batteryTemperature], style: style)) == [.low, .none],
-                         "separate charge and temperature readings tint only the charge")
-            defaults.set(true, forKey: DefaultsKey.menuBarCombineBattery)
         }
-        for key in [DefaultsKey.notchLowBatteryTint, DefaultsKey.notchLowBatteryMenuBar] {
-            defaults.set(false, forKey: key)
-            suite.expect(warnings(Renderer.blockSegments(for: snapshot(), metrics: [.battery, .batteryTemperature], style: .dense)) == [.none],
-                         "either disabled warning switch leaves combined readings untinted")
-            defaults.set(true, forKey: key)
-        }
-        suite.expect(warnings(Renderer.blockSegments(for: snapshot(10, plugged: true), metrics: [.battery, .batteryTemperature], style: .dense)) == [.none],
-                     "external power clears a combined battery warning")
     }
 
     private static func imageContracts(_ suite: TestSuite, defaults: UserDefaults) {
@@ -151,36 +121,16 @@ enum MenuBarBatteryWarningTests {
             for style in [MenuBarBlockStyle.readable, .dense] {
                 Renderer.style = style
                 for metrics: [MenuBarMetric] in [[.battery, .batteryTemperature], [.battery]] {
-                    defaults.set(false, forKey: DefaultsKey.notchLowBatteryTint)
-                    let plain = image(metrics: metrics)
-                    defaults.set(true, forKey: DefaultsKey.notchLowBatteryTint)
-                    defaults.set(10, forKey: DefaultsKey.notchLowBatteryThreshold)
-                    let red = image(metrics: metrics)
-                    defaults.set(5, forKey: DefaultsKey.notchLowBatteryThreshold)
-                    let amber = image(metrics: metrics)
-                    defaults.set(false, forKey: DefaultsKey.notchLowBatteryTint)
-                    let recovered = image(metrics: metrics)
-                    defaults.set(true, forKey: DefaultsKey.notchLowBatteryTint)
-                    defaults.set(10, forKey: DefaultsKey.notchLowBatteryThreshold)
-                    guard let plain, let red, let amber, let recovered else {
-                        suite.expect(false, "battery readings produce image attachments")
-                        continue
-                    }
-                    suite.expect(plain !== red && red !== amber && amber !== plain && recovered === plain,
-                                 "warning colors have distinct cache entries and turning the warning off restores the untinted image")
-                    suite.expect(plain.size == red.size && red.size == amber.size,
-                                 "battery warning colors preserve block dimensions in both spacing modes")
-                    suite.expect(matchingPixels(red, color: .systemRed) > 0 && matchingPixels(amber, color: .systemOrange) > 0
-                                 && matchingPixels(plain, color: .systemRed) == 0 && matchingPixels(plain, color: .systemOrange) == 0,
-                                 "the real attributed-image path draws red and amber, then returns to the normal text color")
+                    let reading = image(metrics: metrics)
+                    suite.expect(reading != nil && reading === image(metrics: metrics),
+                                 "the renderer reuses a battery image with identical readings and spacing")
                 }
             }
         }
         Renderer.overrideSegments = [.metricBlock(label: "RAM", value: "42%", minimumValue: "100%", style: .dense, pressure: .warning)]
         let memory = image()
-        suite.expect(warnings(Renderer.overrideSegments!) == [.none]
-                     && memory.map { matchingPixels($0, color: .systemOrange) > 0 && matchingPixels($0, color: .systemRed) == 0 } == true,
-                     "other metric blocks keep the default warning, and memory pressure draws in the shared elevated color")
+        suite.expect(memory.map { matchingPixels($0, color: .systemOrange) > 0 && matchingPixels($0, color: .systemRed) == 0 } == true,
+                     "memory pressure draws in the shared elevated color")
         Renderer.overrideSegments = nil
     }
 

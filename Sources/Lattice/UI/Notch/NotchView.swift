@@ -799,19 +799,12 @@ struct NotchClearCapturesButton: View {
 
 /// The charge the closed island rests with, beside a camera or in the capsule.
 enum NotchRestingBattery {
-    /// Both halves of the charge turn amber, then red, together as it runs low.
-    static func tint(for power: PowerReading,
-                     tint: Bool = true,
-                     threshold: Int = NotchSupport.defaultLowBatteryThreshold,
-                     early: Bool = true,
-                     earlyThreshold: Int = NotchSupport.defaultEarlyBatteryThreshold) -> Color {
-        switch NotchSupport.batteryWarning(percent: power.chargePercent,
-                                           externalConnected: power.externalConnected,
-                                           tint: tint, threshold: threshold,
-                                           early: early, earlyThreshold: earlyThreshold) {
-        case .low: return .red
-        case .early: return .orange
-        case .none: return .white.opacity(0.9)
+    static func tint(for power: PowerReading) -> Color {
+        guard !power.externalConnected, let percent = power.chargePercent else { return .white.opacity(0.9) }
+        switch MonitorLevel.remaining(Double(percent) / 100) {
+        case .normal: return .white.opacity(0.9)
+        case .elevated: return .orange
+        case .critical: return .red
         }
     }
 

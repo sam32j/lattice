@@ -557,15 +557,6 @@ def main():
           + declaration(recorder, "    func captureEngine(_ engine: RecorderCaptureEngine,\n")
           + "}\n}\n")
     watch = "Sources/Lattice/Services/Notch/NotchWatchService.swift"
-    artwork = "Sources/Lattice/Services/Notch/NotchBrowserArtwork.swift"
-    write("NotchBrowserArtworkLifecycle.swift", "import Foundation\n"
-          + "extension NotchBrowserArtworkLifecycleTests {\nfinal class Service: Fixture {\n"
-          + "".join(declaration(artwork, prefix).replace("    private ", "    ", 1)
-                    for prefix in ["    private struct Lookup {", "    func artwork(", "    func request(",
-                                   "    func cancel()", "    private func accepts(", "    private func load(",
-                                   "    private func attempt(", "    private func retry(",
-                                   "    private func store(", "    private func finish(", "    private func download("])
-          + "}\n}\n")
     write("NotchWatchChoice.swift", "import AppKit\nimport Foundation\n"
           + "extension NotchWatchChoiceTests {\nfinal class Service: Fixture {\n"
           + declaration(watch, "    func chooseArea(origin:")
@@ -2030,7 +2021,6 @@ def main():
           .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           .replace("NotchSupport.coversMenus()", "coversMenus")
           .replace("NotchSupport.showsInCaptures()", "showsInCaptures")
-          .replace("UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled)", "outlineEnabled")
           .replace("!UserDefaults.standard.bool(forKey: DefaultsKey.notchShowActivityInFullscreen)", "hidesInFullscreen")
           .replace("FeatureStrings.notch(L10n.shared.language).open", "openTitle")
           + "}\n}\n")
@@ -2133,13 +2123,8 @@ def main():
         prefix = prefix.replace(line, "")
     battery_segments = (prefix + switch + battery_case + battery_body
                         + "            }\n        }\n        return blockJoined(groups, style: style)\n    }\n#sourceLocation()\n")
-    battery_warning = declaration(renderer, "    private static func batteryWarning(")
-    connection = "externalConnected: power?.externalConnected ?? false)"
-    if connection not in battery_warning:
-        raise ValueError("Expected the battery warning's power connection")
-    battery_warning = battery_warning.replace(connection, connection[:-1] + ", in: ReviewDefaults.current)")
     spacing = "Sources/Lattice/App/MenuBarSpacingSupport.swift"
-    write("MenuBarBatteryWarning.swift", "import AppKit\nextension MenuBarBatteryWarningTests {\n"
+    write("MenuBarBattery.swift", "import AppKit\nextension MenuBarBatteryTests {\n"
           + declaration("Sources/Lattice/Services/SystemMonitor/SystemMonitor.swift", "enum MemoryPressure {")
           + declaration("Sources/Lattice/Services/Metrics/MonitorLevel.swift", "enum MonitorLevel:")
           + declaration("Sources/Lattice/Services/Metrics/PowerSampler.swift", "struct PowerReading {")
@@ -2147,15 +2132,15 @@ def main():
           + declaration(renderer, "enum MenuBarBlockStyle {")
           + "".join(declaration(spacing, prefix).replace("UserDefaults.standard", "ReviewDefaults.current!")
                     for prefix in ["enum MenuBarMetricSpacing:", "enum MenuBarMetricAppearance:"])
-          + "}\nextension MenuBarBatteryWarningTests.Renderer {\n"
-          + (battery_segments + battery_warning).replace("private static", "static")
+          + "}\nextension MenuBarBatteryTests.Renderer {\n"
+          + battery_segments.replace("private static", "static")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + "".join(declaration(renderer, prefix).replace("private static", "static")
                     .replace("UserDefaults.standard", "ReviewDefaults.current!") for prefix in [
                         "    static func attributed(", "    private static func metricBlockAttachment(",
                         "    private static func metricBlockImage(", "    private static func batteryBlockAttachment(",
                         "    private static func batteryBlockImage(", "    private static func blockImageCost(",
-                        "    private static func dynamicTextAttributes(", "    static func nsColor(for warning:",
+                        "    private static func dynamicTextAttributes(",
                         "    static func nsColor(for pressure:", "    private static func temperatureCompact(",
                         "    private static func temperatureLabel(", "    private static func combinedComponentValue("])
           + "}\n")
@@ -3070,6 +3055,7 @@ def main():
           + "}\n}\nfinal class MusicStrip: MusicState {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchMusicStrip.swift", "    private func activateStrip()").replace("private func", "func", 1)
           + "}\n"
+          + "typealias MonitorLevel = MenuBarBatteryTests.MonitorLevel\n"
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "enum NotchRestingBattery {")
           + "}\n")
 

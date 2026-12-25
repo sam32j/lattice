@@ -69,7 +69,6 @@ enum NotchKeyMonitorTests {
         init(isFieldEditor: Bool) { self.isFieldEditor = isFieldEditor }
         func hasMarkedText() -> Bool { composing }
     }
-    final class MixerPercentNativeTextField {}
     enum PlainTextEditor { static func findBarHasKeyboard(in window: Panel?) -> Bool { false } }
     final class Host {
         func contains(_ point: CGPoint) -> Bool { false }

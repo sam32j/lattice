@@ -158,7 +158,7 @@ extension NotchStrings {
         compact: "Compact",
         spacious: "Spacious",
         hoverExpand: "Expand fully on hover",
-        shelfWindow: "Open the file File Cache in the Dynamic Island",
+        shelfWindow: "Open File Cache in the Dynamic Island",
         dragReveal: "Show drop zone on Dynamic Island while dragging",
         quickPanel: "Open the Launcher Grid in the Dynamic Island",
         idleContent: "While inactive",

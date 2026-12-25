@@ -3895,8 +3895,6 @@ final class NotchService: ObservableObject {
         // service property. Update SwiftUI's layout along with the native host.
         if let windowHost, windowHost.targetSize != size, announcedSurfaceSize != size { objectWillChange.send() }
         announcedSurfaceSize = nil
-        windowHost?.setOutline(enabled: !fullscreenCompact && UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
-                               color: compactActivityIsVisible && compactActivity == .timer ? .systemOrange : .white)
         // Beside the system's island, naming the song, a new one's name or
         // the name going grows or shrinks the strip at its left end, and its
         // cover and bars stay as they are.
@@ -4448,7 +4446,6 @@ final class NotchService: ObservableObject {
         // An island hidden until the pointer reaches it hides its copies as
         // well, unless it shows the activity they would draw.
         let hidesAtRest = NotchSupport.hidesUntilHover() && (activity == nil || !NotchSupport.hiddenShowsActivity())
-        let outline = UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled)
         for screen in screens {
             let id = screen.notchDisplayID
             var base: NotchGeometry?
@@ -4475,11 +4472,6 @@ final class NotchService: ObservableObject {
             if let shift = placed.besideShift(width: size.width) { placed.surfaceShift = shift; strip.surfaceShift = shift }
             let mirror = mirrors[id] ?? makeMirror(geometry: placed, size: size)
             mirrors[id] = mirror
-            if mirror.model.outline != outline || mirror.model.timerOutline != (activity == .timer) {
-                mirror.model.outline = outline
-                mirror.model.timerOutline = activity == .timer
-                mirror.host.setOutline(enabled: outline, color: activity == .timer ? .systemOrange : .white)
-            }
             let sharing: NSWindow.SharingType = NotchSupport.showsInCaptures() ? .readOnly : .none
             if mirror.host.panel.sharingType != sharing { mirror.host.panel.sharingType = sharing }
             let revealing = !mirror.model.shown
@@ -5330,10 +5322,8 @@ final class NotchService: ObservableObject {
                              cameraWidth: cameraWidth, physicalCameraX: screen.auxiliaryTopLeftArea?.maxX,
                              layout: layout,
                              menuBarHeight: barHeight,
-                             cameraFit: NotchCameraFit.current(), silhouette: NotchSilhouette.current(),
-                             capsuleFit: NotchCapsuleFit.current(),
+                             silhouette: NotchSilhouette.current(),
                              hideMenuBarGap: UserDefaults.standard.bool(forKey: DefaultsKey.notchHideMenuBarGap),
-                             outline: UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
                              barEdge: 1 / max(1, screen.backingScaleFactor),
                              cameraDrop: cameraDrop)
         if cameraDrop > 0 { centred.systemPillGap = systemPillGap(on: screen, middle: screen.frame.midX) }
@@ -5769,8 +5759,6 @@ final class NotchService: ObservableObject {
                         // field/find bar cancel its own editing first.
                         if let editor = self.panel?.firstResponder as? NSTextView {
                             if editor.hasMarkedText() { return event }
-                            if editor.isFieldEditor,
-                               (editor.delegate as AnyObject?) is MixerPercentNativeTextField { return event }
                         }
                         if PlainTextEditor.findBarHasKeyboard(in: self.panel) { return event }
                         // Dismiss a modal page layer before the entire Island.

@@ -329,10 +329,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
     }
 
-    func setOutline(enabled: Bool, color: NSColor) {
-        canvas.setOutline(enabled: enabled, color: color)
-    }
-
     private func recordMissionControlRequest(size: CGSize?, geometry: NotchGeometry? = nil, usesGlass: Bool) {
         guard concealedForMissionControl else { return }
         missionControlRestorationSize = size.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
@@ -813,7 +809,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // with the pill as that is drawn, down to the bare camera as it ends.
         let drawnPill = isAnimating && !revealing ? pillMotion?.body(at: turnTime) : nil
         var opensByPill = false
-        if neckBody == nil, !steady, !revealing, drawnPill != nil || (carried == nil && (leavesCamera || joinsCamera)), canvas.allowsNeck,
+        if neckBody == nil, !steady, !revealing, drawnPill != nil || (carried == nil && (leavesCamera || joinsCamera)),
            // Opening over the system's open island, that one is closing.
            !(joinsCamera && previousOpenHeight != nil && systemIslandEnded == nil),
            let pill = drawnPill ?? previousPill ?? nextPill {
@@ -2752,8 +2748,6 @@ private final class NotchCanvas: NSView {
     }
     /// The size the silhouette's model path was drawn for.
     private var silhouetteSize = CGSize.zero
-    private var outlineEnabled = false
-    private var outlineColor = NSColor.white
     private let contentVisibility = CALayer()
     private var dropActions: NotchFileDropActions?
     private var acceptingDrag = false
@@ -2847,10 +2841,9 @@ private final class NotchCanvas: NSView {
 
     func updateContrast() {
         let increasedContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let color = (increasedContrast ? NSColor.white : outlineColor).withAlphaComponent(
-            outlineEnabled ? (increasedContrast ? 0.85 : 0.65) : (increasedContrast ? 0.45 : 0)).cgColor
-        let lineWidth: CGFloat = outlineEnabled ? NotchLayout.outlineWidth : 0.5
-        let opacity: Float = outlineEnabled || contentSize.height > 64 ? 1 : 0
+        let color = NSColor.white.withAlphaComponent(increasedContrast ? 0.45 : 0).cgColor
+        let lineWidth: CGFloat = 0.5
+        let opacity: Float = contentSize.height > 64 ? 1 : 0
         guard edge.strokeColor != color || edge.lineWidth != lineWidth || edge.opacity != opacity else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -2858,13 +2851,6 @@ private final class NotchCanvas: NSView {
         edge.lineWidth = lineWidth
         edge.opacity = opacity
         CATransaction.commit()
-    }
-
-    func setOutline(enabled: Bool, color: NSColor) {
-        guard outlineEnabled != enabled || outlineColor != color else { return }
-        outlineEnabled = enabled
-        outlineColor = color
-        updateContrast()
     }
 
     /// Switching between the capsule and the hanging outline redraws the
@@ -3263,11 +3249,9 @@ private final class NotchCanvas: NSView {
         neckFill.removeAnimation(forKey: Self.motionKey)
     }
 
-    /// Only a solid island turns liquid: glass, or an outline, would show
+    /// Only a solid island turns liquid: glass would show
     /// the neck as a seam of its own.
-    var allowsLiquid: Bool { !outlineEnabled && !usesGlass }
-    /// Opening into glass, an island is still black while it is small.
-    var allowsNeck: Bool { !outlineEnabled }
+    var allowsLiquid: Bool { !usesGlass }
 
     /// The rect the silhouette fills at `size`, as `silhouettePath` places
     /// it, in the mask layer's own coordinates.

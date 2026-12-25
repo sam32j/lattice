@@ -2038,8 +2038,6 @@ enum CommandBarFeatureTests {
         suite.expect(AppFeature.commandBar.group == .tools && AppFeature.commandBar.enabledKeys.isEmpty
                 && AppFeature.commandBar.permissions == [.accessibility, .automationFinder],
                "Command Bar declares Accessibility actions and its on-demand Finder Trash action")
-        suite.expect(AppFeature.commandBar.energyProfile == .idle,
-               "the command bar costs nothing while closed")
         suite.expect(pageVisible(.commandBar, available: [.commandBar])
                 && pageVisible(.commandBar, available: []),
                "the Command Bar activation page remains reachable while disabled")

@@ -41,7 +41,6 @@ enum NotchMirrorContract {
         let panel = Panel()
         var presented: [(size: CGSize, geometry: NotchGeometry, animated: Bool, transition: NotchContentTransition)] = []
         var hides = 0, closes = 0
-        var outline: (enabled: Bool, color: NSColor)?
         var activationRect = CGRect.zero
         var activate: (() -> Void)?
         var settling = false
@@ -51,7 +50,6 @@ enum NotchMirrorContract {
         }
         func hide(animated: Bool) { hides += 1; panel.isVisible = false }
         func close() { closes += 1; panel.isVisible = false }
-        func setOutline(enabled: Bool, color: NSColor) { outline = (enabled, color) }
         func setActivationArea(_ rect: CGRect, title: String, willPress: @escaping () -> Void, activate: @escaping () -> Void) {
             activationRect = rect
             self.activate = activate
@@ -91,7 +89,7 @@ enum NotchMirrorContract {
         var idleContent = NotchIdleContent.none
         var expanded = false, peeking = false, canFollowPointer = true
         var hidesUntilHover = false, hiddenShowsActivity = false, coversMenus = true, showsInCaptures = true
-        var outlineEnabled = false, hidesInFullscreen = false
+        var hidesInFullscreen = false
         let openTitle = "Open"
         var opened = 0, collapses = 0, countdownOpenings = 0
         var moves: [CGDirectDisplayID] = []
@@ -152,14 +150,12 @@ enum NotchMirrorContract {
         suite.expect(capsule?.host.presented.count == 1 && service.made.count == 1,
                      "an island that changes nothing a copy shows leaves the copy as it is")
 
-        service.outlineEnabled = true
         service.compactActivity = .timer
         service.syncMirrors()
         suite.expect(capsule?.host.presented.count == 2 && capsule?.host.presented.last?.transition == .replace
                      && capsule?.host.presented.last?.animated == true
-                     && capsule?.model.size.width == external2.restingSize(showsContent: false).width + 40
-                     && capsule?.host.outline?.enabled == true && capsule?.host.outline?.color == .systemOrange,
-                     "a timer starting reshapes each copy as the island does, in the timer's outline")
+                     && capsule?.model.size.width == external2.restingSize(showsContent: false).width + 40,
+                     "a timer starting reshapes each copy as the island does")
 
         let trading = Service()
         trading.syncMirrors()

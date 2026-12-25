@@ -34,7 +34,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchEnabled) var enabled = false
     @State var dialogWindow = PermissionDialogWindowReference()
     @AppStorage(DefaultsKey.notchDisplay) var display = NotchDisplay.automatic.rawValue
-    @AppStorage(DefaultsKey.notchSilhouette) var silhouette = NotchSilhouette.capsule.rawValue
     @AppStorage(DefaultsKey.notchOpenOnHover) var hover = false
     @AppStorage(DefaultsKey.notchShortcutEnabled) var shortcutEnabled = false
     @AppStorage(DefaultsKey.notchShowActivityInFullscreen) var showActivityInFullscreen = false

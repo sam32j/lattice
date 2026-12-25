@@ -44,8 +44,6 @@ struct NotchMusicExtrasStrings {
     let preferredPlayerHint: String
     /// "Open Spotify", with the app's name in place of %@.
     let openNamedPlayer: String
-    let browserCovers: String
-    let browserCoversHint: String
 }
 
 extension FeatureStrings {
@@ -89,9 +87,7 @@ extension FeatureStrings {
             shuffle: "Shuffle",
             preferredPlayer: "Default player",
             preferredPlayerHint: "The cover and the playback buttons open this app. Automatic opens the music app that played last, then Spotify or Apple Music.",
-            openNamedPlayer: "Open %@",
-            browserCovers: "Find covers for Firefox and Zen",
-            browserCoversHint: "When Firefox, Zen or another Firefox-based browser plays without a sharp cover, read its saved session on this Mac to find the song’s YouTube tab and load its thumbnail from i.ytimg.com. If no tab shows the song but a YouTube Music tab is open, send the song title, artist and region to itunes.apple.com and load the album art from mzstatic.com.")
+            openNamedPlayer: "Open %@")
         case .ptBR: return NotchMusicExtrasStrings(
             lyrics: "Letra",
             lyricsDescription: "Acompanhe a letra da música atual na Ilha Dinâmica.",
@@ -130,9 +126,7 @@ extension FeatureStrings {
             shuffle: "Aleatório",
             preferredPlayer: "Reprodutor padrão",
             preferredPlayerHint: "A capa e os botões de reprodução abrem este app. Automático abre o último app de música usado, depois o Spotify ou o Apple Music.",
-            openNamedPlayer: "Abrir %@",
-            browserCovers: "Buscar capas para Firefox e Zen",
-            browserCoversHint: "Quando o Firefox, o Zen ou outro navegador baseado no Firefox tocar sem uma capa nítida, leia a sessão salva do navegador neste Mac para achar a aba do YouTube com a música e carregar a miniatura de i.ytimg.com. Se nenhuma aba mostrar a música, mas houver uma aba do YouTube Music aberta, envie título, artista e região para itunes.apple.com e carregue a capa do álbum de mzstatic.com.")
+            openNamedPlayer: "Abrir %@")
         case .es: return NotchMusicExtrasStrings(
             lyrics: "Letra",
             lyricsDescription: "Sigue la letra de la canción actual en la Isla Dinámica.",
@@ -171,9 +165,7 @@ extension FeatureStrings {
             shuffle: "Aleatorio",
             preferredPlayer: "Reproductor predeterminado",
             preferredPlayerHint: "La portada y los controles de reproducción abren esta app. Automático abre la última app de música utilizada y, después, Spotify o Apple Music.",
-            openNamedPlayer: "Abrir %@",
-            browserCovers: "Buscar portadas para Firefox y Zen",
-            browserCoversHint: "Cuando Firefox, Zen u otro navegador basado en Firefox reproduce sin una portada nítida, lee la sesión guardada del navegador en este Mac para encontrar la pestaña de YouTube de la canción y cargar su miniatura desde i.ytimg.com. Si ninguna pestaña muestra la canción pero hay una pestaña de YouTube Music abierta, envía el título, el artista y la región a itunes.apple.com y carga la portada del álbum desde mzstatic.com.")
+            openNamedPlayer: "Abrir %@")
         case .sk: return NotchMusicExtrasStrings(
             lyrics: "Text piesne",
             lyricsDescription: "Sledujte text aktuálnej skladby v Dynamickom ostrove.",
@@ -212,9 +204,7 @@ extension FeatureStrings {
             shuffle: "Náhodné poradie",
             preferredPlayer: "Predvolený prehrávač",
             preferredPlayerHint: "Obal a ovládacie prvky prehrávania otvoria túto aplikáciu. Automaticky sa otvorí naposledy použitá hudobná aplikácia, potom Spotify alebo Apple Music.",
-            openNamedPlayer: "Otvoriť %@",
-            browserCovers: "Hľadať obaly pre Firefox a Zen",
-            browserCoversHint: "Keď Firefox, Zen alebo iný prehliadač založený na Firefoxe prehráva bez ostrého obalu, prečíta sa jeho uložená relácia v tomto Macu, aby sa našla karta YouTube so skladbou a jej miniatúra sa načítala z i.ytimg.com. Ak skladbu neukazuje žiadna karta, ale je otvorená karta YouTube Music, názov skladby, interpret a región sa odošlú na itunes.apple.com a obal albumu sa načíta z mzstatic.com.")
+            openNamedPlayer: "Otvoriť %@")
         case .de: return NotchMusicExtrasStrings(
             lyrics: "Liedtext",
             lyricsDescription: "Verfolge den Text des aktuellen Songs im Dynamic Island.",
@@ -253,9 +243,7 @@ extension FeatureStrings {
             shuffle: "Zufallswiedergabe",
             preferredPlayer: "Standardplayer",
             preferredPlayerHint: "Cover und Wiedergabetasten öffnen diese App. Automatisch öffnet die zuletzt verwendete Musik-App, danach Spotify oder Apple Music.",
-            openNamedPlayer: "%@ öffnen",
-            browserCovers: "Cover für Firefox und Zen suchen",
-            browserCoversHint: "Spielt Firefox, Zen oder ein anderer Firefox-basierter Browser ohne scharfes Cover, wird seine gespeicherte Sitzung auf diesem Mac gelesen, um den YouTube-Tab des Songs zu finden und sein Vorschaubild von i.ytimg.com zu laden. Zeigt kein Tab den Song, ist aber ein YouTube-Music-Tab geöffnet, werden Titel, Interpret und Region an itunes.apple.com gesendet und das Albumcover von mzstatic.com geladen.")
+            openNamedPlayer: "%@ öffnen")
         case .fr: return NotchMusicExtrasStrings(
             lyrics: "Paroles",
             lyricsDescription: "Suivez les paroles du morceau en cours dans le Dynamic Island.",
@@ -294,9 +282,7 @@ extension FeatureStrings {
             shuffle: "Lecture aléatoire",
             preferredPlayer: "Lecteur par défaut",
             preferredPlayerHint: "La pochette et les commandes de lecture ouvrent cette app. Automatique ouvre la dernière app musicale utilisée, puis Spotify ou Apple Music.",
-            openNamedPlayer: "Ouvrir %@",
-            browserCovers: "Chercher les pochettes pour Firefox et Zen",
-            browserCoversHint: "Quand Firefox, Zen ou un autre navigateur basé sur Firefox lit un morceau sans pochette nette, sa session enregistrée est lue sur ce Mac pour trouver l’onglet YouTube du morceau et charger sa miniature depuis i.ytimg.com. Si aucun onglet n’affiche le morceau mais qu’un onglet YouTube Music est ouvert, le titre, l’artiste et la région sont envoyés à itunes.apple.com et la pochette de l’album est chargée depuis mzstatic.com.")
+            openNamedPlayer: "Ouvrir %@")
         case .it: return NotchMusicExtrasStrings(
             lyrics: "Testo",
             lyricsDescription: "Segui il testo del brano attuale nel Dynamic Island.",
@@ -335,9 +321,7 @@ extension FeatureStrings {
             shuffle: "Riproduzione casuale",
             preferredPlayer: "Lettore predefinito",
             preferredPlayerHint: "La copertina e i comandi di riproduzione aprono questa app. Automatico apre l’ultima app musicale utilizzata, poi Spotify o Apple Music.",
-            openNamedPlayer: "Apri %@",
-            browserCovers: "Cerca copertine per Firefox e Zen",
-            browserCoversHint: "Quando Firefox, Zen o un altro browser basato su Firefox riproduce senza una copertina nitida, la sua sessione salvata su questo Mac viene letta per trovare la scheda YouTube del brano e caricarne la miniatura da i.ytimg.com. Se nessuna scheda mostra il brano ma è aperta una scheda di YouTube Music, titolo, artista e regione vengono inviati a itunes.apple.com e la copertina dell’album viene caricata da mzstatic.com.")
+            openNamedPlayer: "Apri %@")
         case .ru: return NotchMusicExtrasStrings(
             lyrics: "Текст песни",
             lyricsDescription: "Следите за текстом текущей песни в вырезе.",
@@ -376,9 +360,7 @@ extension FeatureStrings {
             shuffle: "Перемешать",
             preferredPlayer: "Проигрыватель по умолчанию",
             preferredPlayerHint: "Обложка и кнопки воспроизведения открывают это приложение. Автоматически открывается последнее использованное музыкальное приложение, затем Spotify или Apple Music.",
-            openNamedPlayer: "Открыть %@",
-            browserCovers: "Искать обложки для Firefox и Zen",
-            browserCoversHint: "Когда Firefox, Zen или другой браузер на основе Firefox воспроизводит музыку без чёткой обложки, его сохранённый на этом Mac сеанс читается для поиска вкладки YouTube с песней, а её миниатюра загружается с i.ytimg.com. Если ни одна вкладка не показывает песню, но открыта вкладка YouTube Music, название песни, исполнитель и регион отправляются на itunes.apple.com, а обложка альбома загружается с mzstatic.com.")
+            openNamedPlayer: "Открыть %@")
         case .tr: return NotchMusicExtrasStrings(
             lyrics: "Şarkı sözleri",
             lyricsDescription: "Çalan şarkının sözlerini çentikte takip edin.",
@@ -417,9 +399,7 @@ extension FeatureStrings {
             shuffle: "Karıştır",
             preferredPlayer: "Varsayılan oynatıcı",
             preferredPlayerHint: "Kapak ve oynatma düğmeleri bu uygulamayı açar. Otomatik, son kullanılan müzik uygulamasını; ardından Spotify veya Apple Music’i açar.",
-            openNamedPlayer: "%@ uygulamasını aç",
-            browserCovers: "Firefox ve Zen için kapak bul",
-            browserCoversHint: "Firefox, Zen veya Firefox tabanlı başka bir tarayıcı net bir kapak olmadan çaldığında, şarkının YouTube sekmesini bulmak ve küçük resmini i.ytimg.com adresinden yüklemek için tarayıcının bu Mac’teki kayıtlı oturumu okunur. Hiçbir sekme şarkıyı göstermiyor ancak bir YouTube Music sekmesi açıksa şarkı adı, sanatçı ve bölge itunes.apple.com adresine gönderilir ve albüm kapağı mzstatic.com adresinden yüklenir.")
+            openNamedPlayer: "%@ uygulamasını aç")
         case .ja: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "再生中の曲の歌詞をDynamic Islandに表示します。",
@@ -458,9 +438,7 @@ extension FeatureStrings {
             shuffle: "シャッフル",
             preferredPlayer: "デフォルトのプレーヤー",
             preferredPlayerHint: "アートワークと再生ボタンでこのアプリを開きます。自動では最後に使った音楽アプリを開き、次に Spotify または Apple Music を使用します。",
-            openNamedPlayer: "%@を開く",
-            browserCovers: "FirefoxとZenのジャケットを探す",
-            browserCoversHint: "Firefox、Zen、またはFirefoxベースのほかのブラウザが鮮明なジャケットなしで再生しているとき、このMacに保存されたブラウザのセッションを読み取り、曲のYouTubeタブを見つけて i.ytimg.com からサムネイルを読み込みます。曲を表示しているタブがなく、YouTube Musicのタブが開いている場合は、曲名、アーティスト、地域を itunes.apple.com に送信し、アルバムのジャケットを mzstatic.com から読み込みます。")
+            openNamedPlayer: "%@を開く")
         case .ko: return NotchMusicExtrasStrings(
             lyrics: "가사",
             lyricsDescription: "현재 곡의 가사를 Dynamic Island에서 확인합니다.",
@@ -499,9 +477,7 @@ extension FeatureStrings {
             shuffle: "셔플",
             preferredPlayer: "기본 플레이어",
             preferredPlayerHint: "앨범 아트와 재생 버튼으로 이 앱을 엽니다. 자동은 최근 사용한 음악 앱을 먼저 열고, 이후 Spotify 또는 Apple Music을 엽니다.",
-            openNamedPlayer: "%@ 열기",
-            browserCovers: "Firefox 및 Zen 커버 찾기",
-            browserCoversHint: "Firefox, Zen 또는 다른 Firefox 기반 브라우저가 선명한 커버 없이 재생하면 이 Mac에 저장된 브라우저 세션을 읽어 곡의 YouTube 탭을 찾고 i.ytimg.com에서 썸네일을 불러옵니다. 곡을 보여 주는 탭이 없지만 YouTube Music 탭이 열려 있으면 곡 제목, 아티스트 및 지역을 itunes.apple.com으로 보내고 mzstatic.com에서 앨범 커버를 불러옵니다.")
+            openNamedPlayer: "%@ 열기")
         case .zhHans: return NotchMusicExtrasStrings(
             lyrics: "歌词",
             lyricsDescription: "在灵动岛中跟随当前歌曲的歌词。",
@@ -540,9 +516,7 @@ extension FeatureStrings {
             shuffle: "随机播放",
             preferredPlayer: "默认播放器",
             preferredPlayerHint: "封面和播放按钮会打开此应用。选择自动时，将优先打开最近使用的音乐应用，其次为 Spotify 或 Apple Music。",
-            openNamedPlayer: "打开 %@",
-            browserCovers: "为 Firefox 和 Zen 查找封面",
-            browserCoversHint: "当 Firefox、Zen 或其他基于 Firefox 的浏览器播放时没有清晰的封面，会读取浏览器保存在此 Mac 上的会话，找到这首歌的 YouTube 标签页，并从 i.ytimg.com 载入其缩略图。如果没有标签页显示这首歌，但打开了 YouTube Music 标签页，会将歌曲标题、艺人和地区发送至 itunes.apple.com，并从 mzstatic.com 载入专辑封面。")
+            openNamedPlayer: "打开 %@")
         case .zhTW: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "在動態島中跟隨目前歌曲的歌詞。",
@@ -581,9 +555,7 @@ extension FeatureStrings {
             shuffle: "隨機播放",
             preferredPlayer: "預設播放器",
             preferredPlayerHint: "封面和播放按鈕會開啟此應用程式。選擇自動時，會先開啟最近使用的音樂應用程式，其次是 Spotify 或 Apple Music。",
-            openNamedPlayer: "開啟 %@",
-            browserCovers: "為 Firefox 和 Zen 尋找封面",
-            browserCoversHint: "當 Firefox、Zen 或其他以 Firefox 為基礎的瀏覽器播放時沒有清晰的封面，會讀取瀏覽器儲存在此 Mac 上的工作階段，找到這首歌的 YouTube 分頁，並從 i.ytimg.com 載入其縮圖。如果沒有分頁顯示這首歌，但開啟了 YouTube Music 分頁，會將歌曲名稱、演出者和地區傳送至 itunes.apple.com，並從 mzstatic.com 載入專輯封面。")
+            openNamedPlayer: "開啟 %@")
         case .zhHK: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "在動態島中跟隨目前歌曲的歌詞。",
@@ -622,9 +594,7 @@ extension FeatureStrings {
             shuffle: "隨機播放",
             preferredPlayer: "預設播放器",
             preferredPlayerHint: "封面和播放按鈕會開啟此應用程式。選擇自動時，會先開啟最近使用的音樂應用程式，其次是 Spotify 或 Apple Music。",
-            openNamedPlayer: "開啟 %@",
-            browserCovers: "為 Firefox 和 Zen 尋找封面",
-            browserCoversHint: "當 Firefox、Zen 或其他以 Firefox 為基礎的瀏覽器播放時沒有清晰的封面，會讀取瀏覽器儲存在此 Mac 上的工作階段，找到這首歌的 YouTube 分頁，並從 i.ytimg.com 載入其縮圖。如果沒有分頁顯示這首歌，但開啟了 YouTube Music 分頁，會將歌曲名稱、演出者和地區傳送至 itunes.apple.com，並從 mzstatic.com 載入專輯封面。")
+            openNamedPlayer: "開啟 %@")
         case .uk: return NotchMusicExtrasStrings(
             lyrics: "Текст пісні",
             lyricsDescription: "Слідкуйте за текстом поточної пісні у Динамічному острові.",
@@ -663,9 +633,7 @@ extension FeatureStrings {
             shuffle: "Перемішати",
             preferredPlayer: "Програвач за замовчуванням",
             preferredPlayerHint: "Обкладинка та кнопки відтворення відкривають цю програму. Автоматично відкривається остання музична програма, а потім Spotify або Apple Music.",
-            openNamedPlayer: "Відкрити %@",
-            browserCovers: "Шукати обкладинки для Firefox і Zen",
-            browserCoversHint: "Коли Firefox, Zen або інший браузер на основі Firefox відтворює без чіткої обкладинки, програма читає його збережений сеанс на цьому Mac, щоб знайти вкладку YouTube з піснею й завантажити її мініатюру з i.ytimg.com. Якщо жодна вкладка не показує пісню, але відкрито вкладку YouTube Music, програма надсилає назву пісні, виконавця та регіон на itunes.apple.com і завантажує обкладинку альбому з mzstatic.com.")
+            openNamedPlayer: "Відкрити %@")
         }
     }
 }

@@ -175,9 +175,6 @@ final class NotchMusicService: ObservableObject {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = input
-        // The adapter's `artworkUnchanged` stands for the player's own last
-        // cover, never one found from a tab or Apple, so a later song that
-        // keeps the same small cover still gets a lookup of its own.
         var playerArtwork: Data?
         var cachedArtwork: Data?
         var cachedImage: NSImage?
@@ -227,7 +224,6 @@ final class NotchMusicService: ObservableObject {
             DispatchQueue.main.async {
                 guard let self, self.generation == requested,
                       self.acceptsSourceReply(automatic: automatic, sources: sources) else { return }
-                self.requestBrowserArtwork(for: next)
                 self.receive(Reading(playback: next, artwork: image, tint: tint, palette: palette, sources: sources,
                                      automatic: automatic, selectedPID: selectedPID))
             }
@@ -356,19 +352,6 @@ final class NotchMusicService: ObservableObject {
         }
         restartWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Double(restartCount), execute: work)
-    }
-
-    private func requestBrowserArtwork(for playback: NotchPlayback?) {
-        NotchBrowserArtwork.shared.request(for: playback) { [weak self] in
-            DispatchQueue.main.async { self?.applyBrowserArtwork() }
-        }
-    }
-
-    private func applyBrowserArtwork() {
-        guard let playback, let cover = NotchBrowserArtwork.shared.artwork(for: playback),
-              let image = ImageThumbnailer.thumbnail(data: cover, pointSize: 160, scale: 2) else { return }
-        updateArtwork(image, tint: Self.artworkTint(of: image),
-                      palette: Self.artworkPalette(of: image), playback: playback.withArtwork(cover))
     }
 
     private func updateArtwork(_ image: NSImage?, tint: NotchArtworkTint?,
@@ -557,7 +540,6 @@ final class NotchMusicService: ObservableObject {
 
     private func disconnect() {
         endPlaybackGap()
-        NotchBrowserArtwork.shared.cancel()
         artworkWork?.cancel()
         artworkWork = nil
         artworkCache = .init()

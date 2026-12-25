@@ -21,7 +21,6 @@ enum NotchCapsuleTests {
         measureContracts(suite)
         openContracts(suite)
         targetContracts(suite)
-        fitContracts(suite)
         symbolContracts(suite)
     }
 
@@ -389,118 +388,6 @@ enum NotchCapsuleTests {
                      && !openPath.contains(CGPoint(x: capsule.minX + 2, y: capsule.minY + 2))
                      && !openPath.contains(CGPoint(x: capsule.maxX - 2, y: capsule.maxY - 2)),
                      "the open capsule's rounded corners let clicks through to what lies beneath")
-    }
-
-    /// A fitted capsule grows from its top edge, keeps its margins, lowers
-    /// open and closed alike, and leaves every other island untouched.
-    private static func fitContracts(_ suite: TestSuite) {
-        let domain = "io.github.sam32j.lattice.tests.notch-capsule-fit"
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        defer { defaults.removePersistentDomain(forName: domain) }
-        let keys = [DefaultsKey.notchCapsuleFitWidth, DefaultsKey.notchCapsuleFitHeight, DefaultsKey.notchCapsuleFitDrop]
-        suite.expect(keys.allSatisfy { Defaults.registeredDefaults[$0] as? Double == 0 }
-                     && keys.allSatisfy(SettingsBackupSupport.exportKeys().contains)
-                     && NotchCapsuleFit.current(in: defaults) == .zero,
-                     "an untouched capsule has no fit, and a fit travels with a backup")
-        defaults.set(7.0, forKey: DefaultsKey.notchCapsuleFitWidth)
-        defaults.set(2.6, forKey: DefaultsKey.notchCapsuleFitHeight)
-        defaults.set(12.4, forKey: DefaultsKey.notchCapsuleFitDrop)
-        let stored = NotchCapsuleFit.current(in: defaults)
-        suite.expect(stored.width == 8 && stored.height == 3 && stored.drop == 12,
-                     "a fit written by hand lands on even widths and whole points")
-        let wild = NotchCapsuleFit(width: 1_000, height: -.infinity, drop: .nan)
-        suite.expect(wild.width == 40 && wild.height == 0 && wild.drop == 0
-                     && NotchCapsuleFit(width: -1_000, height: -9, drop: -5) == NotchCapsuleFit(width: -40, height: -4, drop: 0)
-                     && NotchCapsuleFit(width: 80, height: 12, drop: 25) == NotchCapsuleFit(width: 40, height: 4, drop: 20),
-                     "a fit stays inside its ranges")
-        suite.expect(-NotchCapsuleFit.widthRange.lowerBound == NotchCapsuleFit.widthRange.upperBound
-                     && -NotchCapsuleFit.heightRange.lowerBound == NotchCapsuleFit.heightRange.upperBound
-                     && NotchCapsuleFit.dropRange.lowerBound == 0,
-                     "an untouched width and height rest in the middle of their sliders, and the distance at its start")
-
-        // The bar's bottom hairline reads as its edge, so the capsule keeps the
-        // same margin above that line as below the top of the display, on a
-        // plain and a Retina display alike, and stays as wide as before.
-        for bar: CGFloat in [24, 30] {
-            for scale: CGFloat in [1, 2] {
-                let edge = 1 / scale
-                let plain = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .spacious,
-                                          menuBarHeight: bar, silhouette: .capsule)
-                let edged = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .spacious,
-                                          menuBarHeight: bar, silhouette: .capsule, barEdge: edge)
-                let gap = edged.floatingGap ?? -1
-                let below = bar - edge - gap - edged.stripBodyHeight
-                suite.expect(gap > 0 && below == gap && edged.stripHeight == plain.stripHeight - edge
-                             && edged.cameraWidth == plain.cameraWidth && edged.menuBarHeight == plain.menuBarHeight
-                             && (edged.stripBodyHeight * scale).rounded() == edged.stripBodyHeight * scale,
-                             "a capsule on a \(bar)-point bar at \(scale)x shows the same margin above and below, on whole pixels")
-            }
-            let notched = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 185, menuBarHeight: bar)
-            let notchedEdged = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 185, menuBarHeight: bar,
-                                             barEdge: 1)
-            suite.expect(notched == notchedEdged, "a camera cutout ignores the bar's hairline")
-        }
-
-        for safeArea: CGFloat in [0, 32] {
-            let plain = NotchGeometry(screen: screen, safeAreaTop: safeArea, cameraWidth: safeArea > 0 ? 185 : 0,
-                                      menuBarHeight: 24, silhouette: safeArea > 0 ? .capsule : .notch)
-            let fitted = NotchGeometry(screen: screen, safeAreaTop: safeArea, cameraWidth: safeArea > 0 ? 185 : 0,
-                                       menuBarHeight: 24, silhouette: safeArea > 0 ? .capsule : .notch,
-                                       capsuleFit: NotchCapsuleFit(width: 20, height: 6, drop: 8))
-            suite.expect(plain == fitted && fitted.floatingDrop == 0,
-                         "a camera cutout and the simulated notch ignore the capsule's fit")
-        }
-        for bar: CGFloat in [16, 22, 24, 30, 37] {
-            let base = capsule(bar: bar)
-            suite.expect(base == NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .spacious,
-                                               menuBarHeight: bar, compactSideRoom: 300, silhouette: .capsule,
-                                               capsuleFit: .zero),
-                         "no fit is the capsule as it was")
-            for width in stride(from: -40.0, through: 40, by: 20) {
-                for height in stride(from: -4.0, through: 4, by: 2) {
-                    for drop in [0.0, 1, 7, 20] {
-                        let fit = NotchCapsuleFit(width: width, height: height, drop: drop)
-                        let geometry = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .spacious,
-                                                     menuBarHeight: bar, compactSideRoom: 300, silhouette: .capsule,
-                                                     capsuleFit: fit)
-                        let gap = geometry.floatingGap ?? -1
-                        let resting = geometry.restingSize(showsContent: false)
-                        let restingBody = body(resting, geometry)
-                        let baseBody = body(base.restingSize(showsContent: false), base)
-                        suite.expect(gap == base.floatingGap && geometry.stripBodyHeight == max(12, base.stripBodyHeight + fit.height)
-                                     && geometry.stripHeight == geometry.stripBodyHeight + gap * 2
-                                     && restingBody.minY == gap && resting.height == geometry.stripHeight,
-                                     "a taller or shorter capsule grows from its top edge and keeps its margins")
-                        let aspect = NotchLayout.capsuleRestingAspect
-                        let expectedWidth = max(aspect * geometry.stripBodyHeight + fit.width, geometry.stripBodyHeight * 2)
-                        suite.expect(abs(restingBody.width - expectedWidth) <= 1
-                                     && resting.width == resting.width.rounded()
-                                     && resting.width <= geometry.cameraWidth,
-                                     "a fitted width widens or narrows the capsule at rest, on whole points")
-                        if fit.height == 0 {
-                            suite.expect(abs(restingBody.width - baseBody.width - fit.width) <= 1
-                                         || expectedWidth == geometry.stripBodyHeight * 2,
-                                         "a width fit adds exactly its points to the bare capsule")
-                        }
-                        for size in [resting, geometry.peek, geometry.expanded] {
-                            let frame = geometry.frame(for: size)
-                            suite.expect(frame.maxY == screen.maxY - fit.drop && frame.midX == screen.midX
-                                         && geometry.contains(CGPoint(x: frame.midX, y: frame.maxY - 0.5), in: size)
-                                         && !geometry.contains(CGPoint(x: frame.midX, y: frame.maxY + 0.5), in: size),
-                                         "the whole island, closed or open, lowers by the fitted distance")
-                        }
-                        suite.expect(geometry.headerTopInset == 12,
-                                     "the open capsule keeps its header clear of its corners at any fit")
-                        for (name, size) in strips(geometry) {
-                            suite.expect(size.width >= resting.width && size.width <= max(resting.width, Layout.availableWidth(geometry))
-                                         && size.height == geometry.stripHeight,
-                                         "a fitted \(name) strip stays between the capsule at rest and the room the bar leaves")
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /// Symbols are measured from their own drawing, so each one's ink meets

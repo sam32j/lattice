@@ -1440,11 +1440,6 @@ enum NotchTests {
             "only top-centre overlay pills in non-dialog MenuBarAgent windows count as system island elements")
         suite.expect(capsule.stripRadius(height: 35) == 17.5,
                      "strips beside a camera capsule have round ends")
-        let outlined = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 59, physicalCameraX: 726.5,
-                                     menuBarHeight: 40, compactSideRoom: 100, outline: true, cameraDrop: 8)
-        suite.expect(outlined.floatingDrop == 8 - 3 - NotchLayout.outlineWidth
-                     && outlined.cameraHeight == 32 + 3 + NotchLayout.outlineWidth * 2,
-                     "an outline around a camera capsule reaches past it above as well as below")
         let hanging = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 185, menuBarHeight: 33)
         suite.expect(!hanging.cameraCapsule && hanging.silhouetteGap == nil && hanging.floatingDrop == 0,
                      "a notch still hangs from the top edge")
@@ -1575,110 +1570,6 @@ enum NotchTests {
                      && pushedCurve.keyTimes.first == 0 && pushedCurve.keyTimes.last == 1
                      && pushedCurve.fractions.first == 0 && abs((pushedCurve.fractions.last ?? 0) - 1) < 0.001,
                      "a pull let go springs back on one clock: a band overshoots, a push settles without a swing")
-    }
-
-    private static func cameraFitContracts(_ suite: TestSuite) {
-        let handWritten = NotchCameraFit(width: 2.4, height: 0.3)
-        let negative = NotchCameraFit(width: -2.6, height: -1.3)
-        suite.expect(handWritten.width == 2 && handWritten.height == 0.5
-                     && negative.width == -3 && negative.height == -1.5
-                     && NotchCameraFit(width: 40, height: -9).width == 10 && NotchCameraFit(width: 40, height: -9).height == -6,
-                     "a notch fit written by hand is brought back to whole-point widths and half-point heights within range")
-        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
-        let reported = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                     menuBarHeight: 33, compactSideRoom: 100)
-        let fitted = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                   menuBarHeight: 33, compactSideRoom: 100,
-                                   cameraFit: NotchCameraFit(width: 2, height: 0.5))
-        suite.expect(reported.cameraWidth == 179 && reported.cameraHeight == 32,
-               "without a fit the island matches the housing macOS reports")
-        suite.expect(fitted.cameraWidth == 181 && fitted.cameraHeight == 32.5,
-               "a fit widens and lengthens the camera housing the island covers")
-        let strips = [fitted.restingSize(showsContent: false), fitted.restingSize(showsContent: true), fitted.collapsed,
-                      fitted.notice, fitted.noticeSize(wingWidth: 190), fitted.compactMusicGeometry.compactActivitySize,
-                      fitted.compactTimerGeometry(showsDownloads: true).compactActivitySize]
-        suite.expect(strips.allSatisfy { $0.height == 32.5 && $0.height == fitted.stripHeight },
-               "every strip beside the camera, the volume and brightness notice included, follows the fitted height")
-        suite.expect(fitted.restingSize(showsContent: false).width == 181
-               && fitted.noticeCameraGap == 181 && fitted.musicCameraGap == 181,
-               "the closed island and the gap between wings follow the fitted width")
-        suite.expect(fitted.notice.width == reported.notice.width + 2
-               && fitted.noticeWingWidth(preferred: 80) == reported.noticeWingWidth(preferred: 80),
-               "a notice keeps its wings beside a wider camera")
-        suite.expect(fitted.expandedWidth == reported.expandedWidth && fitted.contentBudget == reported.contentBudget,
-               "the open island keeps its chosen size")
-        let shorter = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                    cameraFit: NotchCameraFit(width: -3, height: -1))
-        suite.expect(shorter.cameraWidth == 176 && shorter.notice.height == 31,
-               "a housing reported too large can be narrowed and shortened")
-
-        let plain = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24)
-        let simulated = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24,
-                                      cameraFit: NotchCameraFit(width: 10, height: 6))
-        suite.expect(simulated == plain, "a display without a camera keeps its simulated cutout")
-
-        let extreme = NotchCameraFit(width: 100, height: -100)
-        suite.expect(extreme.width == 10 && extreme.height == -6, "a fit stays within its ranges")
-        suite.expect(NotchCameraFit(width: .nan, height: .infinity) == .zero, "an unreadable fit means none")
-
-        let domain = "io.github.sam32j.lattice.tests.notch-camera-fit"
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        defer { defaults.removePersistentDomain(forName: domain) }
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.notchCameraFitWidth] as? Double == 0
-               && Defaults.registeredDefaults[DefaultsKey.notchCameraFitHeight] as? Double == 0
-               && NotchCameraFit.current(in: defaults) == .zero,
-               "the island follows the reported housing until someone fits it")
-        defaults.set(-3.0, forKey: DefaultsKey.notchCameraFitWidth)
-        defaults.set(1.5, forKey: DefaultsKey.notchCameraFitHeight)
-        suite.expect(NotchCameraFit.current(in: defaults) == NotchCameraFit(width: -3, height: 1.5),
-               "the stored fit is read back as set")
-
-        let keys = [DefaultsKey.notchCameraFitWidth, DefaultsKey.notchCameraFitHeight]
-        suite.expect(SettingsBackupSupport.exportKeys().isDisjoint(with: keys),
-               "a fit for one Mac's camera does not travel in backups")
-        let restored = SettingsBackupSupport.sanitizedSettings(from: [
-            SettingsBackupSupport.formatVersionKey: SettingsBackupSupport.formatVersion,
-            SettingsBackupSupport.settingsKey: [DefaultsKey.notchCameraFitWidth: 4.0,
-                                                DefaultsKey.notchCameraFitHeight: 1.0,
-                                                DefaultsKey.notchSize: "custom"],
-        ])
-        suite.expect(restored?[DefaultsKey.notchSize] as? String == "spacious"
-               && keys.allSatisfy { restored?[$0] == nil },
-               "a backup from another Mac leaves this Mac's fit alone")
-        suite.expect(SettingsBackupSupport.keysToClear(whenImporting: [DefaultsKey.notchSize: "custom"]).isDisjoint(with: keys),
-               "restoring a backup keeps the fit already set here")
-    }
-
-    /// The outline is drawn inside the island's edge, so an island that only
-    /// covers a physical camera hides its line behind the housing.
-    private static func outlineRoomContracts(_ suite: TestSuite) {
-        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
-        let room = NotchLayout.outlineWidth
-        let bare = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                 menuBarHeight: 33, compactSideRoom: 100)
-        let outlined = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                     menuBarHeight: 33, compactSideRoom: 100, outline: true)
-        suite.expect(bare.outlineRoom == 0 && outlined.outlineRoom == room
-               && outlined.restingSize(showsContent: false) == CGSize(width: 179 + room * 2, height: 32 + room),
-               "an outlined island reaches past the camera by the line's width, so the line shows around the notch")
-        suite.expect([outlined.restingSize(showsContent: true), outlined.notice,
-                      outlined.compactMusicGeometry.compactActivitySize].allSatisfy { $0.height == 32 + room },
-               "every strip beside the camera keeps its line clear of the housing")
-        suite.expect(!outlined.hasSameMenuBar(as: bare), "turning the outline on measures the menus again for the wider island")
-        suite.expect(outlined.bareCutout == bare.restingSize(showsContent: false)
-               && bare.bareCutout == bare.restingSize(showsContent: false),
-               "full screen and the Lock Screen draw no outline, so their cutout keeps to the camera")
-        let fitted = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 179,
-                                   cameraFit: NotchCameraFit(width: -3, height: -1), outline: true)
-        suite.expect(fitted.cameraWidth == 176 + room * 2 && fitted.cameraHeight == 31 + room,
-               "the outline's room adds to a notch fit")
-        for silhouette in [NotchSilhouette.notch, .capsule] {
-            let plain = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24, silhouette: silhouette)
-            let simulated = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24,
-                                          silhouette: silhouette, outline: true)
-            suite.expect(simulated == plain, "a cutout without a camera already shows its outline on the menu bar")
-        }
     }
 
     private static func musicLabelContracts(_ suite: TestSuite) {
@@ -2128,8 +2019,6 @@ enum NotchTests {
         statusItemDiscoveryContracts(suite)
         menuBarHeightContracts(suite)
         physicalStripContracts(suite)
-        cameraFitContracts(suite)
-        outlineRoomContracts(suite)
         musicLabelContracts(suite)
         NotchPanelTests.run { suite.expect($0, $1) }
         NotchHoverTests.run(suite)
@@ -2428,7 +2317,6 @@ enum NotchTests {
                && !defaults.bool(forKey: DefaultsKey.notchOpenOnHover),
                "a new island starts spacious and opens by click")
         suite.expect(!defaults.bool(forKey: DefaultsKey.notchHideUntilHover), "hidden hover is opt-in")
-        suite.expect(!defaults.bool(forKey: DefaultsKey.notchOutlineEnabled), "the island outline is opt-in")
         suite.expect(!defaults.bool(forKey: DefaultsKey.notchHideMenuBarGap),
                      "the island matches the physical notch's height unless covering the gap below it is chosen")
         suite.expect(defaults.double(forKey: DefaultsKey.notchHoverDelay) == 0.25,
@@ -2938,7 +2826,7 @@ enum NotchTests {
         suite.expect(NotchEvent.allCases.allSatisfy { !NotchSupport.routes($0, in: defaults) },
                "hub removal gates every notch event")
 
-        let keys: Set<String> = [DefaultsKey.notchShowPlayingMusic, DefaultsKey.notchIncludeOtherPlayers, DefaultsKey.notchShowInCaptures, DefaultsKey.notchIdleContent, DefaultsKey.notchHiddenControls, DefaultsKey.notchControlOrder, DefaultsKey.notchSize, DefaultsKey.notchOutlineEnabled, DefaultsKey.notchHideMenuBarGap, DefaultsKey.notchShelf, DefaultsKey.notchDragReveal,
+        let keys: Set<String> = [DefaultsKey.notchShowPlayingMusic, DefaultsKey.notchIncludeOtherPlayers, DefaultsKey.notchShowInCaptures, DefaultsKey.notchIdleContent, DefaultsKey.notchHiddenControls, DefaultsKey.notchControlOrder, DefaultsKey.notchSize, DefaultsKey.notchHideMenuBarGap, DefaultsKey.notchShelf, DefaultsKey.notchDragReveal,
                                 DefaultsKey.notchHapticFeedback,
                                 DefaultsKey.notchQuickPanel,
                                 DefaultsKey.notchHidesMenuBarIcon, DefaultsKey.notchScratchpad,
@@ -2957,7 +2845,6 @@ enum NotchTests {
                                                 DefaultsKey.notchSize: "custom",
                                                 "notchCustomWidth": 390.0,
                                                 "notchCustomHeight": 580.0,
-                                                DefaultsKey.notchOutlineEnabled: true,
                                                 DefaultsKey.notchHideMenuBarGap: false,
                                                 DefaultsKey.notchHapticFeedback: true,
                                                 DefaultsKey.notchIncludeOtherPlayers: true,
@@ -2974,11 +2861,10 @@ enum NotchTests {
         suite.expect(restored?[DefaultsKey.notchSize] as? String == "spacious"
                && restored?["notchCustomWidth"] == nil
                && restored?["notchCustomHeight"] == nil
-               && restored?[DefaultsKey.notchOutlineEnabled] as? Bool == true
                && restored?[DefaultsKey.notchHideMenuBarGap] as? Bool == false
                && restored?[DefaultsKey.notchHapticFeedback] as? Bool == true
                && restored?[DefaultsKey.notchIncludeOtherPlayers] as? Bool == true,
-               "backup discards custom dimensions and restores outline, gap hiding, haptics and playback scope together")
+               "backup discards custom dimensions and restores gap hiding, haptics and playback scope together")
         suite.expect(restored?[DefaultsKey.notchQuickAccessSide] as? String == "right"
                && restored?[DefaultsKey.notchQuickAccessSecond] as? String == "timer"
                && restored?[DefaultsKey.notchQuickAccessThird] as? String == "settings",

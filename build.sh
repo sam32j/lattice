@@ -498,7 +498,6 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchVolumeKeyGate.swift
         Sources/Lattice/Services/Notch/NotchMusicSupport.swift
         Sources/Lattice/UI/Notch/NotchDecorativeClock.swift
-        Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift
         Sources/Lattice/UI/Notch/NotchEqualizerBars.swift
         Sources/Lattice/UI/Notch/NotchScrollEdgeFade.swift
         Sources/Lattice/UI/Notch/NotchAgentComponents.swift
@@ -521,7 +520,6 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/FeatureInstallationPolicy.swift
         Sources/Lattice/Core/IslandDestinationSupport.swift
         Sources/Lattice/Core/SettingsOwnershipStrings.swift
-        Sources/Lattice/Core/FeatureEnergyProfile.swift
         Sources/Lattice/Core/FeatureHubStrings.swift
         Sources/Lattice/Core/ShortcutSettingsStrings.swift
         Sources/Lattice/Core/SettingsBackupSupport.swift
@@ -668,7 +666,6 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/UI/Feedback/FeedbackWindowPresentation.swift
         Sources/Lattice/Services/Audio/MusicLaunchSupport.swift
         Sources/Lattice/Services/Bluetooth/BluetoothSleepSupport.swift
-        Sources/Lattice/UI/MenuPanel/MixerPercentNativeTextField.swift
         Sources/Lattice/Services/Audio/BoostLimiter.swift
         Sources/Lattice/Services/Audio/MixerRender.swift
         Sources/Lattice/Services/Audio/PreciseVolumeRollerSupport.swift
@@ -1177,10 +1174,6 @@ cp Sources/RecorderGIFCodec/vendor/cgif/LICENSE "$STAGE/Contents/Resources/cgif-
 cp build/MenuBarIcon.png build/MenuBarIcon@2x.png build/BrandMark.png "$STAGE/Contents/Resources/"
 if [[ -f build/Assets.car ]]; then
     cp build/Assets.car "$STAGE/Contents/Resources/Assets.car"
-fi
-if [[ -d Resources/Gifs ]]; then
-    mkdir -p "$STAGE/Contents/Resources/Gifs"
-    cp Resources/Gifs/*.gif "$STAGE/Contents/Resources/Gifs/"
 fi
 if [[ -d Resources/Images ]]; then
     mkdir -p "$STAGE/Contents/Resources/Images"

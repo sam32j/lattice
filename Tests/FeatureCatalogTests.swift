@@ -692,7 +692,6 @@ enum FeatureCatalogTests {
         suite.expect(AppFeature.fanControl.group == .monitor
                 && AppFeature.fanControl.enabledKeys == [DefaultsKey.panelShowFanControl]
                 && AppFeature.fanControl.permissions.isEmpty
-                && AppFeature.fanControl.energyProfile == .idle
                 && AppFeature.fanControl.isBeta
                 && !AppFeature.monitorPower.isBeta,
                "fan control is an on-demand beta with no broad permission")
@@ -736,13 +735,11 @@ enum FeatureCatalogTests {
                "the Monitor pages lay their rows out eagerly")
         suite.expect(AppFeature.diskImageInstaller.group == .clipboardFiles
                 && AppFeature.diskImageInstaller.enabledKeys.isEmpty
-                && AppFeature.diskImageInstaller.permissions == [.appManagement]
-                && AppFeature.diskImageInstaller.energyProfile == .idle,
+                && AppFeature.diskImageInstaller.permissions == [.appManagement],
                "the disk image installer is an event-driven file feature with contextual app access")
         suite.expect(AppFeature.bluetoothSleep.group == .energyDisplay
                 && AppFeature.bluetoothSleep.enabledKeys == [DefaultsKey.bluetoothSleepEnabled]
                 && AppFeature.bluetoothSleep.permissions.isEmpty
-                && AppFeature.bluetoothSleep.energyProfile == .idle
                 && !AppFeature.bluetoothSleep.isBeta,
                "Bluetooth on sleep is an energy feature that costs nothing at rest")
         suite.expect((AppFeature.availabilityDefaults[AppFeature.bluetoothSleep.availabilityKey] as? Bool) == true,
@@ -1961,132 +1958,6 @@ enum FeatureCatalogTests {
             suite.expect(!strings.urlCleanerName.isEmpty
                     && strings.urlCleanerRemovedFormat.contains("%@"),
                    "the URL Sanitizer speaks \(language.rawValue)")
-        }
-
-        // MARK: Hub presets and energy badges
-
-        suite.expect(AppFeature.monitorCPU.energyProfile == .periodic
-                && AppFeature.clipboardHistory.energyProfile == .periodic
-                && AppFeature.mouseAcceleration.energyProfile == .idle
-                && AppFeature.textSnippets.energyProfile == .inputs
-                && AppFeature.dockPreview.energyProfile == .mouse
-                && AppFeature.mouseClickDebounce.energyProfile == .mouse
-                && AppFeature.switcher.energyProfile == .inputs
-                && AppFeature.musicBlock.energyProfile == .keyboard
-                && AppFeature.colorPicker.energyProfile == .idle
-                && AppFeature.keepAwake.energyProfile == .idle
-                && AppFeature.scratchpad.energyProfile == .idle,
-               "energy badges tell the honest mechanism per feature")
-        let brightnessEnergyKeys = [DefaultsKey.brightnessKeysEnabled,
-                                    DefaultsKey.brightnessKeyStep]
-        let previousBrightnessEnergy = brightnessEnergyKeys.map { UserDefaults.standard.object(forKey: $0) }
-        func brightnessEnergy(followsPointer: Bool = false,
-                              step: BrightnessSupport.KeyStep = .standard) -> FeatureEnergyProfile {
-            UserDefaults.standard.set(followsPointer, forKey: DefaultsKey.brightnessKeysEnabled)
-            UserDefaults.standard.set(step.rawValue, forKey: DefaultsKey.brightnessKeyStep)
-            return AppFeature.brightness.energyProfile
-        }
-        suite.expect(brightnessEnergy() == .idle
-                && brightnessEnergy(followsPointer: true) == .keyboard
-                && brightnessEnergy(step: .half) == .keyboard,
-               "brightness listens to the keyboard only while an option answers its keys")
-        for (key, value) in zip(brightnessEnergyKeys, previousBrightnessEnergy) {
-            UserDefaults.standard.set(value, forKey: key)
-        }
-        let previousWindowGestureEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowGestureEnabled
-        )
-        let previousWindowDirectionalEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowDirectionalEnabled
-        )
-        let previousWindowDirectionalShortcut = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowDirectionalShortcut
-        )
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowDirectionalEnabled)
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
-        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
-               "window dragging reports trackpad and mouse pointer input")
-        if let previousWindowGestureEnergy {
-            UserDefaults.standard.set(previousWindowGestureEnergy,
-                                      forKey: DefaultsKey.windowGestureEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowGestureEnabled)
-        }
-        let previousWindowEdgeSnapEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowEdgeSnapEnabled
-        )
-        let previousWindowEdgeSnapZones = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowEdgeSnapDisabledZones
-        )
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowEdgeSnapEnabled)
-        UserDefaults.standard.set("", forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
-               "edge snapping reports its trackpad and mouse listener")
-        UserDefaults.standard.set(
-            WindowEdgeSnapZone.disabledZonesStorageValue(WindowEdgeSnapZone.allEnabled),
-            forKey: DefaultsKey.windowEdgeSnapDisabledZones
-        )
-        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
-               "edge snapping keeps no pointer listener when every visual zone is off")
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowDirectionalEnabled)
-        UserDefaults.standard.set("modifiers:control+command",
-                                  forKey: DefaultsKey.windowDirectionalShortcut)
-        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
-               "a modifier-only pointer layout trigger passively observes keyboard and pointer input")
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
-        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
-               "window layout reports mouse and keyboard when pointer and modifier taps both run")
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
-        UserDefaults.standard.set(GlobalShortcut.windowDirectionalDefault.storageValue,
-                                  forKey: DefaultsKey.windowDirectionalShortcut)
-        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
-               "a key-based pointer layout trigger keeps no event tap at rest")
-        if let previousWindowEdgeSnapZones {
-            UserDefaults.standard.set(previousWindowEdgeSnapZones,
-                                      forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        }
-        if let previousWindowEdgeSnapEnergy {
-            UserDefaults.standard.set(previousWindowEdgeSnapEnergy,
-                                      forKey: DefaultsKey.windowEdgeSnapEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowEdgeSnapEnabled)
-        }
-        if let previousWindowGestureEnergy {
-            UserDefaults.standard.set(previousWindowGestureEnergy,
-                                      forKey: DefaultsKey.windowGestureEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowGestureEnabled)
-        }
-        if let previousWindowDirectionalShortcut {
-            UserDefaults.standard.set(previousWindowDirectionalShortcut,
-                                      forKey: DefaultsKey.windowDirectionalShortcut)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowDirectionalShortcut)
-        }
-        if let previousWindowDirectionalEnergy {
-            UserDefaults.standard.set(previousWindowDirectionalEnergy,
-                                      forKey: DefaultsKey.windowDirectionalEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowDirectionalEnabled)
-        }
-        let radialMenuEnergyKeys = [DefaultsKey.radialMenuMouseButton, DefaultsKey.radialMenuTrackpadGesture]
-        let previousRadialMenuEnergy = radialMenuEnergyKeys.map { UserDefaults.standard.object(forKey: $0) }
-        func radialMenuEnergy(button: RadialMenuMouseTrigger,
-                              gesture: RadialMenuTrackpadGesture) -> FeatureEnergyProfile {
-            UserDefaults.standard.set(button.rawValue, forKey: DefaultsKey.radialMenuMouseButton)
-            UserDefaults.standard.set(gesture.rawValue, forKey: DefaultsKey.radialMenuTrackpadGesture)
-            return AppFeature.radialMenu.energyProfile
-        }
-        suite.expect(radialMenuEnergy(button: .back, gesture: .off) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .tap) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .click) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .off) == .idle,
-               "radial menu energy follows the menu's mouse button and trackpad gesture")
-        for (key, value) in zip(radialMenuEnergyKeys, previousRadialMenuEnergy) {
-            UserDefaults.standard.set(value, forKey: key)
         }
 
         // MARK: Settings page visibility

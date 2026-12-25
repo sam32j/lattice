@@ -30,12 +30,10 @@ enum NotchPresentationRefreshContract {
         static var standard = Preferences()
         struct Preferences {
             var hides = false
-            var outline = false
             var coversMenus = true
             func bool(forKey key: String) -> Bool {
                 switch key {
                 case DefaultsKey.notchHideUntilHover: return hides
-                case DefaultsKey.notchOutlineEnabled: return outline
                 case DefaultsKey.notchOpenOnHover: return hides
                 default: return true
                 }
@@ -148,15 +146,9 @@ enum NotchPresentationRefreshContract {
         var usesGlass = false
         var revealFromHidden = false
         var steady = false
-        var outlineEnabled = false
-        var outlineColor = NSColor.white
         var transitions: [NotchContentTransition] = []
         var contentRestingHeight: CGFloat?
         func setContentRestingHeight(_ height: CGFloat?) { contentRestingHeight = height }
-        func setOutline(enabled: Bool, color: NSColor) {
-            outlineEnabled = enabled
-            outlineColor = color
-        }
         func performNativePresent(size: CGSize, geometry: NotchGeometry, animated: Bool,
                      transitionContent: NotchContentTransition = .none, quickAccess: NotchQuickAccessConfiguration? = nil,
                      revealFromHidden: Bool = false, hideWhenSettled: Bool = false,
@@ -471,25 +463,9 @@ enum NotchPresentationRefreshContract {
         NotchMusicNoticeHoverRefreshTests.run(suite)
         compactMusicDepartureChecks(suite)
         UserDefaults.standard.hides = false
-        UserDefaults.standard.outline = false
         defer {
             UserDefaults.standard.hides = false
-            UserDefaults.standard.outline = false
         }
-        let outlined = Service()
-        outlined.expanded = false
-        UserDefaults.standard.outline = true
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineEnabled == true && outlined.windowHost?.outlineColor == .white,
-                     "the optional outline reaches the resting island")
-        outlined.compactActivityIsVisible = true
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineColor == .systemOrange,
-                     "the compact timer tints the optional outline orange")
-        UserDefaults.standard.outline = false
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineEnabled == false,
-                     "turning the outline off updates the existing island")
         let toolbar = Service()
         toolbar.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                           safeAreaTop: 32, cameraWidth: 210, layout: .spacious)
