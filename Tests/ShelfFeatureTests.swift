@@ -536,8 +536,11 @@ enum ShelfFeatureTests {
                      "the top center placement applies while the Dynamic Island is off")
         placementDefaults.set(true, forKey: DefaultsKey.notchEnabled)
         suite.expect(NotchSupport.isEnabled(in: placementDefaults)
-                     && ShelfDockPlacement.current(in: placementDefaults) == .menuBar,
-                     "the Dynamic Island keeps the top center, so the shelf stays under the icon")
+                     && ShelfDockPlacement.current(in: placementDefaults) == .topCenter,
+                     "the chosen placement holds with the Dynamic Island on")
+        shaking(suite)
+        outgoingDrag(suite)
+        caches(suite)
 
         let dockVisible = CGRect(x: 0, y: 0, width: 1512, height: 950)
         let badgeSize = CGSize(width: 180, height: 40)
@@ -621,18 +624,18 @@ enum ShelfFeatureTests {
         let ordinaryShelfHide = shelfServiceSource
             .components(separatedBy: "func hide()")
             .dropFirst().first?.components(separatedBy: "\n    func close").first ?? ""
-        let shelfViewSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Shelf/ShelfView.swift",
+        let shelfWindowSource = (try? String(
+            contentsOfFile: "Sources/Lattice/UI/Shelf/ShelfWindowView.swift",
             encoding: .utf8)) ?? ""
         let dockedShelfViewSource = (try? String(
             contentsOfFile: "Sources/Lattice/UI/Shelf/ShelfDropZoneView.swift",
             encoding: .utf8)) ?? ""
         suite.expect(explicitShelfClose.contains("DefaultsKey.shelfClearOnClose")
-                && explicitShelfClose.contains("clear()")
+                && explicitShelfClose.contains("clear(cache)")
                 && explicitShelfClose.contains("hide()")
                 && !ordinaryShelfHide.contains("DefaultsKey.shelfClearOnClose"),
                "only an explicit shelf close consults the optional clearing preference")
-        suite.expect(shelfViewSource.contains("onDismiss ?? { shelf.close() }")
+        suite.expect(shelfWindowSource.contains("onDismiss: { shelf.close() }")
                 && dockedShelfViewSource.contains("onDismiss: { shelf.collapseDocked() }"),
                "the floating close clears when requested while docked collapse keeps items")
 
@@ -888,6 +891,42 @@ enum ShelfFeatureTests {
                     "https://example.com/a/b?q=1",
                     "link tooltip shows the full URL, not just the host the tile's own title shows")
 
+        // MARK: File Cache window
+
+        do {
+            typealias Layout = ShelfWindowLayout
+            suite.expect(Layout.gridSize(tileCount: 0) == Layout.gridSize(tileCount: 3)
+                   && Layout.gridSize(tileCount: 4).height - Layout.gridSize(tileCount: 3).height
+                       == ShelfTileLayout.tileSize.height + ShelfTileLayout.spacing
+                   && Layout.gridSize(tileCount: 9) == Layout.gridSize(tileCount: 90),
+                   "the grid grows by whole rows and scrolls past the third")
+            suite.expect(ShelfTileLayout.columnCount(contentWidth: Layout.gridWidth - Layout.gridPadding * 2,
+                                                     tileWidth: ShelfTileLayout.tileSize.width,
+                                                     spacing: ShelfTileLayout.spacing, inset: ShelfTileLayout.inset) == Layout.columns,
+                   "the grid is as wide as the columns the pictures fly to")
+            let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+            let grid = Layout.gridSize(tileCount: 9)
+            let middle = CGRect(origin: CGPoint(x: 600, y: 600), size: Layout.compact)
+            let opened = Layout.frame(size: grid, from: middle, visible: screen)
+            suite.expect(opened.maxY == middle.maxY && opened.midX == middle.midX && opened.size == grid,
+                   "the window opens downward from where it is")
+            suite.expect(Layout.frame(size: Layout.compact, from: opened, visible: screen) == middle,
+                   "closing the grid puts the pile back in its place")
+            for corner in [CGPoint(x: 0, y: 0), CGPoint(x: 1300, y: 0), CGPoint(x: 0, y: 800), CGPoint(x: 1300, y: 800)] {
+                let frame = Layout.frame(size: grid, from: CGRect(origin: corner, size: Layout.compact), visible: screen)
+                suite.expect(screen.contains(frame), "the opened window stays on the screen from \(corner)")
+            }
+            suite.expect(Layout.pilePose(depth: 0).angle == 0, "the newest picture on the pile lies straight")
+
+            let room = CGRect(x: 10, y: 10, width: 80, height: 50)
+            suite.expect(ShelfTileLayout.fitted(CGSize(width: 400, height: 100), in: room)
+                       == CGRect(x: 10, y: 25, width: 80, height: 20)
+                   && ShelfTileLayout.fitted(CGSize(width: 100, height: 200), in: room)
+                       == CGRect(x: 37.5, y: 10, width: 25, height: 50)
+                   && ShelfTileLayout.fitted(.zero, in: room) == room,
+                   "a picture keeps its shape in the middle of its room")
+        }
+
         let emptyBreakdown = ShelfTooltipSupport.breakdown(of: [])
         suite.expect(emptyBreakdown.total == 0,
                "an empty leaf list breaks down to all zero counts")
@@ -913,6 +952,11 @@ enum ShelfFeatureTests {
         expectEqual(ShelfTooltipSupport.text(forPile: singularPluralBoundary, strings: tooltipStrings),
                     "4 items: 1 image, 3 files",
                     "singular and plural forms are chosen per kind, not for the pile as a whole")
+
+        expectEqual(ShelfTooltipSupport.count(of: sameKindBreakdown, strings: tooltipStrings), "3 images",
+                    "items of one kind are counted by its name")
+        expectEqual(ShelfTooltipSupport.count(of: singularPluralBoundary, strings: tooltipStrings), "4 items",
+                    "items of several kinds are counted together")
 
         // Loading the saved shelf keeps "nothing saved", "decoded whole",
         // "decoded with entries dropped" and "will not decode" apart. Only a
@@ -1008,5 +1052,152 @@ enum ShelfFeatureTests {
                 && !shelfServiceSource.contains("NSPanel(contentRect")
                 && tooltipSource.contains("OverlayPanel(contentRect") && !tooltipSource.contains("NSPanel(contentRect"),
                "every Shelf window, the pill, card, edge peek and item tooltip, is a floating overlay")
+    }
+
+    /// Strokes of a pointer, reported every `step` seconds.
+    private static func drag(_ strokes: [CGVector], stroke: TimeInterval, step: TimeInterval,
+                             into shake: inout ShelfShakeDetector, from start: TimeInterval = 0) -> Int {
+        var point = CGPoint(x: 400, y: 400), time = start, shakes = 0
+        for vector in strokes {
+            let moves = max(1, Int((stroke / step).rounded()))
+            for _ in 0..<moves {
+                point.x += vector.dx / CGFloat(moves)
+                point.y += vector.dy / CGFloat(moves)
+                time += stroke / Double(moves)
+                if shake.add(point, at: time) { shakes += 1 }
+            }
+        }
+        return shakes
+    }
+
+    /// What can wait does while a file is dragged out, and runs once after.
+    private static func outgoingDrag(_ suite: TestSuite) {
+        var ran: [String] = []
+        suite.expect(!OutgoingDrag.postpones("a") { ran.append("a") } && ran.isEmpty,
+                     "without a drag the work goes on where it is")
+        OutgoingDrag.begin()
+        for name in ["first", "second"] {
+            suite.expect(OutgoingDrag.postpones("a") { ran.append(name) }, "work waits while a file is dragged out")
+        }
+        suite.expect(OutgoingDrag.postpones("b") { ran.append("b") }, "each kind of work waits by itself")
+        OutgoingDrag.end()
+        suite.expect(ran.isEmpty && !OutgoingDrag.isActive, "the drop goes before what waited for it")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        suite.expect(ran == ["second", "b"], "afterwards the latest of each kind runs, once")
+        OutgoingDrag.begin()
+        _ = OutgoingDrag.postpones("a") { ran.append("late") }
+        OutgoingDrag.end()
+        OutgoingDrag.begin()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        suite.expect(!ran.contains("late"), "another drag right after keeps it waiting")
+        OutgoingDrag.end()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        suite.expect(ran.last == "late", "and it still runs in the end")
+
+        ran = []
+        OutgoingDrag.islandMoves(true)
+        suite.expect(OutgoingDrag.postpones("a") { ran.append("a") } && !OutgoingDrag.isActive,
+                     "the same work waits while the island opens or closes")
+        OutgoingDrag.islandMoves(true)
+        OutgoingDrag.islandMoves(false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        suite.expect(ran.isEmpty, "one of two islands standing still does not end the wait")
+        OutgoingDrag.islandMoves(false)
+        suite.expect(ran.isEmpty, "the motion's last frame goes first")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        suite.expect(ran == ["a"] && !OutgoingDrag.postpones("a") {}, "and it runs as soon as they rest")
+    }
+
+    private static func shaking(_ suite: TestSuite) {
+        let sideways = (0..<6).map { CGVector(dx: $0.isMultiple(of: 2) ? 70 : -70, dy: 3) }
+        for step in [1.0 / 240, 1.0 / 120, 1.0 / 60, 1.0 / 30] {
+            var shake = ShelfShakeDetector()
+            suite.expect(drag(sideways, stroke: 0.12, step: step, into: &shake) == 1,
+                         "a shake is one shake however often the pointer reports, at \(step) s")
+        }
+        for (name, strokes) in [("up and down", sideways.map { CGVector(dx: $0.dy, dy: $0.dx) }),
+                                ("diagonal", sideways.map { CGVector(dx: $0.dx * 0.6, dy: $0.dx * 0.6) })] {
+            var shake = ShelfShakeDetector()
+            suite.expect(drag(strokes, stroke: 0.12, step: 1.0 / 120, into: &shake) == 1, "a shake \(name) counts")
+        }
+        for (name, strokes, stroke) in [
+            ("a straight drag", [CGVector(dx: 900, dy: 200)], 1.0),
+            ("there and back once", Array(sideways.prefix(2)), 0.15),
+            ("overshooting a target twice", Array(sideways.prefix(3)), 0.12),
+            ("a trembling hand", (0..<20).map { CGVector(dx: $0.isMultiple(of: 2) ? 12 : -12, dy: 0) }, 0.05),
+            ("looking around slowly", sideways, 0.6),
+            ("a file carried about in curves", sideways, 0.35),
+        ] {
+            var shake = ShelfShakeDetector()
+            suite.expect(drag(strokes, stroke: stroke, step: 1.0 / 120, into: &shake) == 0, "\(name) is no shake")
+        }
+        for stroke in [0.08, 0.2, 0.3] {
+            var shake = ShelfShakeDetector()
+            suite.expect(drag(sideways, stroke: stroke, step: 1.0 / 120, into: &shake) == 1,
+                         "a shake counts from hurried to leisurely, at \(stroke) s a stroke")
+        }
+        var shake = ShelfShakeDetector()
+        let long = (0..<16).map { CGVector(dx: $0.isMultiple(of: 2) ? 70 : -70, dy: 0) }
+        suite.expect(drag(long, stroke: 0.12, step: 1.0 / 120, into: &shake) == 1, "a long shake is still one")
+        suite.expect(drag(sideways, stroke: 0.12, step: 1.0 / 120, into: &shake, from: 3) == 1,
+                     "after a rest another shake is a new one")
+    }
+
+    private static func caches(_ suite: TestSuite) {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        var caches = ShelfCaches()
+        let first = caches.current
+        caches.start(items: [])
+        suite.expect(caches.ids == [first], "an empty cache is not joined by another")
+        caches.put([a, b], in: first)
+        suite.expect(caches.tag(for: a) == nil, "a single cache leaves the saved items as they always were")
+        caches.start(items: [a, b])
+        let second = caches.current
+        suite.expect(caches.ids == [first, second] && second != first && caches.cache(of: a) == first,
+                     "a new cache is shown and leaves the files where they are")
+        caches.settle(items: [a, b])
+        suite.expect(caches.current == second, "a cache waiting for its first file stays")
+        var backedOut = caches
+        backedOut.leaveEmpty(items: [a, b])
+        suite.expect(backedOut.ids == [first] && backedOut.current == first, "leaving it empty goes back to the files")
+        caches.put([c], in: caches.current)
+        suite.expect(caches.tag(for: a) == first && caches.tag(for: c) == second, "several caches are saved with the items")
+        caches.open(first, items: [a, b, c])
+        suite.expect(caches.current == first && caches.ids == [first, second], "opening a cache keeps the others")
+        caches.put([a, b], in: second)
+        caches.leaveEmpty(items: [a, b, c])
+        suite.expect(caches.ids == [second] && caches.cache(of: a) == second, "a cache whose files moved out goes away")
+        caches.put([d], in: UUID())
+        suite.expect(caches.cache(of: d) == second, "a file for a cache that is gone joins the one on show")
+
+        var restored = ShelfCaches()
+        restored.restore([(a, first), (b, second), (c, first)], live: [])
+        suite.expect(restored.ids == [first, second] && restored.current == second
+                     && restored.cache(of: c) == first, "saved caches come back in their order")
+        var older = ShelfCaches()
+        older.restore([(a, nil), (b, nil)], live: [d])
+        suite.expect(older.ids.count == 1 && older.cache(of: d) == older.cache(of: a),
+                     "files saved without a cache share one, with whatever arrived meanwhile")
+        var busy = ShelfCaches()
+        busy.put([d], in: busy.current)
+        busy.restore([(a, first), (b, second)], live: [d])
+        suite.expect(busy.ids == [first, second] && busy.cache(of: d) == second, "a launch never leaves a stray cache")
+
+        let file = ShelfPersistedItem(id: a, kind: .file, title: "a", path: "/tmp/a", cache: first)
+        let pile = ShelfPersistedItem(id: b, kind: .batch, title: "b", children: [
+            ShelfPersistedItem(id: c, kind: .text, title: "c", text: "c"),
+            ShelfPersistedItem(id: d, kind: .file, title: "d", path: "/gone")], cache: second)
+        let data = (try? JSONEncoder().encode([file, pile])) ?? Data()
+        guard case let .items(read) = ShelfPersistenceSupport.load(data) else {
+            return suite.expect(false, "saved caches can be read")
+        }
+        let kept = ShelfPersistenceSupport.sanitized(read, fileExists: { $0 == "/tmp/a" })
+        suite.expect(read == [file, pile] && kept.map(\.cache) == [first, second] && kept.map(\.id) == [a, c],
+                     "a file and what is left of a pile keep their cache")
+        let odd = Data("[{\"id\":\"\(a.uuidString)\",\"kind\":\"text\",\"title\":\"t\",\"text\":\"t\",\"cache\":7}]".utf8)
+        guard case let .items(survivors) = ShelfPersistenceSupport.load(odd) else {
+            return suite.expect(false, "an unreadable cache is no reason to lose the item")
+        }
+        suite.expect(survivors.map(\.id) == [a] && survivors[0].cache == nil, "the item stays without its cache")
     }
 }

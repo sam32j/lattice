@@ -3,16 +3,20 @@
 
 import Foundation
 
-/// The three lists Kill Process shows, plus Everything, which shows all three
-/// as consecutive sections.
+/// The lists Kill Process shows. Settings and the floating HUD offer all four
+/// sections plus Everything; the Dynamic Island trims this to actionable Apps
+/// (with Needs Attention hoisted when present) and user/dev Ports.
 enum KillProcessScope: String, CaseIterable, Identifiable {
-    case apps, background, ports, system, everything
+    case attention, apps, background, ports, system, everything
 
     var id: String { rawValue }
 
     /// The scopes that own rows, in the order All Processes shows them. Ports
     /// lists processes again by the sockets they listen on.
     static let sectionScopes: [KillProcessScope] = [.apps, .ports, .background, .system]
+
+    /// The scopes the Dynamic Island offers: actionable Apps triage and Ports.
+    static let islandScopes: [KillProcessScope] = [.apps, .ports]
 }
 
 /// What a running process is, which decides its scope, its primary button
@@ -65,6 +69,8 @@ struct KillProcessProbe: Equatable {
     /// Kernel, launchd, WindowServer, loginwindow and other session-critical
     /// processes that must never be signalled.
     let isProtected: Bool
+    /// True when WindowServer reports this GUI app is not responding to events.
+    var isUnresponsive: Bool = false
 }
 
 /// One row of the list: a top-level process with the helpers it owns.
@@ -84,6 +90,8 @@ struct KillProcessItem: Identifiable, Equatable {
     let helpers: [KillProcessItem]
     /// Listening sockets of this process and its helpers, lowest port first.
     var ports: [KillProcessPort] = []
+    /// Proactively detected by WindowServer as not responding to events.
+    var isUnresponsive: Bool = false
 
     var id: pid_t { pid }
     var lowestPort: Int { ports.first?.port ?? Int.max }
@@ -126,6 +134,9 @@ struct KillProcessMenuEntry: Equatable {
 enum KillProcessCatalog {
     /// CPU at or above this share shows in the warning color.
     static let highCPUThreshold: Double = 20
+    /// Sustained single-core-scale CPU load that flags an actionable process
+    /// for Needs Attention in the Dynamic Island's triage view.
+    static let attentionCPUThreshold: Double = 80
 
     /// Paths only macOS installs into. A user-owned process running from one
     /// of them, with no app to answer for it, is a macOS agent.
@@ -271,7 +282,8 @@ enum KillProcessCatalog {
             startedAt: probe.startedAt,
             bundleIdentifier: probe.bundleIdentifier,
             bundlePath: probe.bundlePath,
-            helpers: helpers)
+            helpers: helpers,
+            isUnresponsive: probe.isUnresponsive)
     }
 
     /// CPU, highest first; ties fall back to the lower PID so rows hold still.
@@ -301,9 +313,14 @@ enum KillProcessCatalog {
         return String(item.pid).hasPrefix(needle) || item.ports.contains { String($0.port).hasPrefix(needle) }
     }
 
-    /// Whether a row belongs in a section: its own scope, or Ports when it listens.
+    /// Whether a row belongs in a section: its own scope, Ports when it listens,
+    /// or Needs Attention when it is unresponsive or saturating CPU.
     static func belongs(_ item: KillProcessItem, to scope: KillProcessScope) -> Bool {
-        scope == .ports ? !item.ports.isEmpty : item.scope == scope
+        switch scope {
+        case .ports: return !item.ports.isEmpty
+        case .attention: return needsAttention(item)
+        default: return item.scope == scope
+        }
     }
 
     /// The sections to show. A search looks through every scope, whatever is
@@ -338,14 +355,15 @@ enum KillProcessCatalog {
         }
     }
 
-    /// This app, then Front, then Kept, then everything else, each by name.
+    /// This app, then Not Responding, then Front, then Kept, then everything else, each by name.
     static func orderedApps(_ items: [KillProcessItem], frontPID: pid_t?,
                             isKept: (String?) -> Bool) -> [KillProcessItem] {
         func group(_ item: KillProcessItem) -> Int {
             if item.kind == .lattice { return 0 }
-            if item.kind == .dockApp, item.pid == frontPID { return 1 }
-            if item.kind == .dockApp, isKept(item.bundleIdentifier) { return 2 }
-            return 3
+            if item.isUnresponsive { return 1 }
+            if item.kind == .dockApp, item.pid == frontPID { return 2 }
+            if item.kind == .dockApp, isKept(item.bundleIdentifier) { return 3 }
+            return 4
         }
         return items.sorted { lhs, rhs in
             let left = group(lhs), right = group(rhs)
@@ -358,6 +376,99 @@ enum KillProcessCatalog {
     /// Count of top-level rows in one scope, for the scope menu.
     static func count(_ items: [KillProcessItem], in scope: KillProcessScope) -> Int {
         scope == .everything ? items.count : items.filter { belongs($0, to: scope) }.count
+    }
+
+    // MARK: Dynamic Island actionable triage
+
+    /// True when either WindowServer proactively flagged the app or a recent
+    /// quit timed out with the app unresponsive.
+    static func isNotResponding(_ item: KillProcessItem, extraPIDs: Set<pid_t> = []) -> Bool {
+        item.isUnresponsive || extraPIDs.contains(item.pid)
+    }
+
+    /// Actionable processes that deserve immediate attention in the Island:
+    /// anything unresponsive, or a runaway user process saturating CPU.
+    /// Read-only system rows, Lattice itself, and unverified PIDs are excluded.
+    static func needsAttention(_ item: KillProcessItem, notRespondingPIDs: Set<pid_t> = []) -> Bool {
+        guard item.kind != .system, item.kind != .lattice, item.startedAt != nil else { return false }
+        return isNotResponding(item, extraPIDs: notRespondingPIDs)
+            || item.cpuPercent >= attentionCPUThreshold
+    }
+
+    /// Actionable user/dev listening ports for the Dynamic Island: stops
+    /// macOS's own AirPlay, Continuity and sharing listeners from cluttering
+    /// the triage list while keeping user apps, dev servers and tools.
+    static func islandPorts(for item: KillProcessItem, ownPID: pid_t) -> [KillProcessPort] {
+        guard item.kind != .system, item.kind != .lattice else { return [] }
+        let stoppable = stoppablePorts(item.ports, ownPID: ownPID)
+        return stoppable.filter { port in
+            if port.service?.isMacOSService == true { return false }
+            if item.kind == .macOSAgent {
+                if case .tool = port.service { return true }
+                return false
+            }
+            return true
+        }
+    }
+
+    /// The Dynamic Island's focused triage view:
+    /// - `.apps` (and any legacy scope): Needs Attention pinned on top when
+    ///   non-empty (hung apps first, then runaway CPU), followed by open Dock
+    ///   apps (excluding Lattice and anything already hoisted above).
+    /// - `.ports`: only actionable user/dev listening ports.
+    static func islandSections(_ items: [KillProcessItem],
+                               scope: KillProcessScope,
+                               notRespondingPIDs: Set<pid_t> = [],
+                               frontPID: pid_t? = nil,
+                               isKept: (String?) -> Bool = { _ in false },
+                               ownPID: pid_t) -> [KillProcessSection] {
+        if scope == .ports {
+            let filtered: [KillProcessItem] = items.compactMap { item in
+                let ports = islandPorts(for: item, ownPID: ownPID)
+                guard !ports.isEmpty else { return nil }
+                var copy = item
+                copy.ports = ports
+                return copy
+            }
+            guard !filtered.isEmpty else { return [] }
+            let ordered = filtered.sorted {
+                $0.lowestPort == $1.lowestPort ? $0.pid < $1.pid : $0.lowestPort < $1.lowestPort
+            }
+            return [KillProcessSection(scope: .ports, items: ordered, expandedByQuery: [])]
+        }
+
+        let attention = items
+            .filter { needsAttention($0, notRespondingPIDs: notRespondingPIDs) }
+            .sorted { lhs, rhs in
+                let leftHung = isNotResponding(lhs, extraPIDs: notRespondingPIDs)
+                let rightHung = isNotResponding(rhs, extraPIDs: notRespondingPIDs)
+                if leftHung != rightHung { return leftHung }
+                return comesBefore(lhs, rhs)
+            }
+        let attentionPIDs = Set(attention.map(\.pid))
+        let apps = orderedApps(
+            items.filter { $0.kind == .dockApp && !attentionPIDs.contains($0.pid) },
+            frontPID: frontPID,
+            isKept: isKept
+        )
+        var result: [KillProcessSection] = []
+        if !attention.isEmpty {
+            result.append(KillProcessSection(scope: .attention, items: attention, expandedByQuery: []))
+        }
+        if !apps.isEmpty {
+            result.append(KillProcessSection(scope: .apps, items: apps, expandedByQuery: []))
+        }
+        return result
+    }
+
+    /// Row count shown by the Dynamic Island's scope picker, matching the
+    /// rows `islandSections` actually presents.
+    static func islandCount(_ items: [KillProcessItem],
+                            in scope: KillProcessScope,
+                            notRespondingPIDs: Set<pid_t> = [],
+                            ownPID: pid_t) -> Int {
+        islandSections(items, scope: scope, notRespondingPIDs: notRespondingPIDs, ownPID: ownPID)
+            .reduce(0) { $0 + $1.items.count }
     }
 
     // MARK: Row content

@@ -171,10 +171,11 @@ enum SettingsSearchCatalog {
             ]
         case .shelf:
             return [
-                SettingsSearchEntry(title: SettingsOwnershipStrings.text(.fileCache, language), destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: nil, shownIf: nil, aliases: ["shelf", "file cache"]),
-                SettingsSearchEntry(title: s.shelfDropZoneToggle, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfGestures), feature: .shelf, shownWhen: nil, shownIf: nil, aliases: [s.shelfShakeToggle, s.shelfEdgeToggle, s.shelfShortcutFinderSelection, "drop zone", "shake", "edge drag", "finder selection"]),
-                SettingsSearchEntry(title: s.shelfBehaviorTitle, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfBehavior), feature: .shelf, shownWhen: nil, shownIf: nil, aliases: [s.shelfCloseAfterDrop, s.shelfRemoveAfterDrop, s.shelfClearOnClose, "close after drop", "remove after drop", "clear on close"]),
-                SettingsSearchEntry(title: s.shelfExclusionsTitle, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfExclusions), feature: .shelf, shownWhen: nil, shownIf: nil, aliases: ["exclusions", "excluded apps", "ignore apps"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).islandKeeps, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: .islandEnabled, aliases: ["dynamic island"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).dropTarget, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.mouseExceptions(language).listTitle, "drop zone", "exclusions", "excluded apps", "ignored apps"]),
+                SettingsSearchEntry(title: s.shelfDockPlacement, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: .fileCacheFloats, aliases: ["menu bar"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).shake, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfGestures), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.fileCache(language).edge, FeatureStrings.fileCache(language).shortcut, s.shelfShortcutFinderSelection, s.shelfClearOnClose, "floating window", "shake", "edge drag", "shortcut", "finder selection", "clear on close"]),
+                SettingsSearchEntry(title: s.shelfRemoveAfterDrop, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfBehavior), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [s.shelfCloseAfterDrop, "remove after drop", "close after drop"]),
             ]
         case .textSnippets:
             return [
@@ -187,6 +188,11 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.urlSanitizer(language).cleanTitle, destination: FeatureSettingsDestination(.urlCleaner, sectionAnchor: .urlCleanerTest), feature: .urlCleaner, shownWhen: DefaultsKey.urlCleanerEnabled, shownIf: nil, aliases: ["clean url", "test link", "tracking"]),
                 SettingsSearchEntry(title: FeatureStrings.urlSanitizer(language).sitesTitle, destination: FeatureSettingsDestination(.urlCleaner, sectionAnchor: .urlCleanerSites), feature: .urlCleaner, shownWhen: DefaultsKey.urlCleanerEnabled, shownIf: nil, aliases: ["rules", "trackers", "parameters"]),
                 SettingsSearchEntry(title: FeatureStrings.urlSanitizer(language).recentTitle, destination: FeatureSettingsDestination(.urlCleaner, sectionAnchor: .urlCleanerRecent), feature: .urlCleaner, shownWhen: DefaultsKey.urlCleanerEnabled, shownIf: nil, aliases: []),
+            ]
+        case .videoDownloader:
+            return [
+                SettingsSearchEntry(title: FeatureStrings.videoDownloader(language).cardTitle, destination: FeatureSettingsDestination(.videoDownloader, sectionAnchor: .videoDownloaderLink), feature: .videoDownloader, shownWhen: DefaultsKey.videoDownloaderEnabled, shownIf: nil, aliases: ["get video", "video url", "download link"]),
+                SettingsSearchEntry(title: FeatureStrings.videoDownloader(language).recent, destination: FeatureSettingsDestination(.videoDownloader, sectionAnchor: .videoDownloaderRecent), feature: .videoDownloader, shownWhen: DefaultsKey.videoDownloaderEnabled, shownIf: nil, aliases: ["download history"]),
             ]
         case .windowLayout:
             return [
@@ -217,6 +223,7 @@ enum SettingsSearchCatalog {
         case .notch: return ["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]
         case .scratchpad: return ["notes", "quick notes", "memo", "markdown"]
         case .screenshot: return ["ocr", "color picker", "screen text", "scroll capture"]
+        case .shelf: return ["shelf", "file cache", "file tray"]
         case .shortcuts: return ["hotkey", "hotkeys", "keybinding", "keyboard shortcut", "global shortcut"]
         case .textSnippets: return ["snippet library", "trigger", "expansion", "text expansion", "abbreviation"]
         case .urlCleaner: return [Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers", "utm", "parameters"]

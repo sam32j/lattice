@@ -59,7 +59,9 @@ enum NotchFullscreenTests {
     }
     enum NotchAppFullscreen {
         static var covered: Set<CGDirectDisplayID> = []
-        static func coveredDisplays() -> Set<CGDirectDisplayID> { covered }
+        static var looks = 0, answers: [(Bool) -> Void] = []
+        static func coveredDisplays() -> Set<CGDirectDisplayID> { looks += 1; return covered }
+        static func mayCoverDisplay(_ answer: @escaping (Bool) -> Void) { answers.append(answer) }
     }
     class State {
         var running = true, suspended = false, hiddenInFullscreen = false
@@ -69,6 +71,9 @@ enum NotchFullscreenTests {
         var dismissalRestarts = 0
         func restartNoticeDismissalIfHeld() { dismissalRestarts += 1 }
         var appFullscreenDisplays: Set<CGDirectDisplayID> = []
+        var followsFileDrag = false
+        var appFullscreenRequested = false
+        var appFullscreenTimer: Bool? = true
         var hoverEmphasized = false
         var hoverLean: CGFloat = 0
         var hoverDrop: CGFloat = 0
@@ -259,6 +264,49 @@ enum NotchFullscreenTests {
         suite.expect(covered([window(CGRect(x: 0, y: 33, width: 1512, height: 949), layer: 3)]).isEmpty,
                      "a raised window below the menu bar is not full screen")
         suite.expect(covered([window(built, alpha: 0)]).isEmpty, "an invisible overlay is not full screen")
+        let dragLevel = Int(CGWindowLevelForKey(.draggingWindow))
+        suite.expect(covered([window(built, layer: dragLevel)]).isEmpty, "the picture of a dragged file is not full screen")
+        suite.expect(covered([window(built, layer: dragLevel), window(external)]) == [2],
+                     "a drag does not hide what is full screen besides it")
+        let dragging = Service()
+        NotchAppFullscreen.covered = [1]
+        dragging.followsFileDrag = true
+        suite.expect(dragging.readCoveredDisplays().isEmpty, "nothing new takes the screen while a file is dragged")
+        dragging.appFullscreenDisplays = [2]
+        suite.expect(dragging.readCoveredDisplays() == [2], "what had the screen before the drag keeps it")
+        dragging.followsFileDrag = false
+        suite.expect(dragging.readCoveredDisplays() == [1], "the check goes on after the drag")
+
+        let polling = Service()
+        SpaceWindowBridge.value = nil
+        UserDefaults.standard.enabled = true
+        NotchAppFullscreen.looks = 0
+        polling.readAppFullscreen()
+        polling.readAppFullscreen()
+        suite.expect(NotchAppFullscreen.answers.count == 1 && NotchAppFullscreen.looks == 0,
+                     "the poll asks once at a time and never holds the main thread for its answer")
+        NotchAppFullscreen.answers.removeFirst()(false)
+        suite.expect(NotchAppFullscreen.looks == 0 && polling.screenUpdates == 0,
+                     "no window over a display needs no closer look")
+        polling.readAppFullscreen()
+        NotchAppFullscreen.answers.removeFirst()(true)
+        suite.expect(polling.appFullscreenDisplays == [1] && polling.screenUpdates == 1,
+                     "a window over a display is looked at and reaches the island")
+        NotchAppFullscreen.covered = []
+        polling.readAppFullscreen()
+        NotchAppFullscreen.answers.removeFirst()(false)
+        suite.expect(polling.appFullscreenDisplays.isEmpty && polling.screenUpdates == 2,
+                     "the island comes back once nothing covers its display")
+        polling.readAppFullscreen()
+        polling.appFullscreenTimer = nil
+        NotchAppFullscreen.covered = [1]
+        NotchAppFullscreen.answers.removeFirst()(true)
+        suite.expect(polling.appFullscreenDisplays.isEmpty, "an answer after the poll has ended changes nothing")
+        polling.appFullscreenTimer = true
+        polling.followsFileDrag = true
+        polling.readAppFullscreen()
+        suite.expect(NotchAppFullscreen.answers.isEmpty, "a file drag is not interrupted by the poll")
+        NotchAppFullscreen.covered = []
         suite.expect(!Real.covers(built, .zero), "an empty display frame is never covered")
     }
 

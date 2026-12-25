@@ -52,7 +52,7 @@ struct MetricsTests {
             ("window-layout", { WindowLayoutFeatureTests.run(suite) }),
             ("window-gesture-fronting", { WindowGestureFrontingRuntimeTests.run(suite) }),
             ("media", { MediaFeatureTests.run(suite) }),
-            ("video-downloader", { VideoDownloaderTests.run(suite) }),
+            ("video-downloader", { VideoDownloaderTests.run(suite); VideoBrowserCookiesTests.run(suite); VideoDownloaderSurfaceTests.run(suite) }),
             ("mixer", {
                 MixerRenderContinuityTests.run(suite)
                 MixerOutputAdjustmentContract.run(suite)
@@ -249,7 +249,7 @@ struct MetricsTests {
                 PermissionResetStateTests.run(suite)
             }),
             ("force-quit", { ProcessForceQuitTests.run(suite) }),
-            ("hub-editing", { HubEditingLayoutTests.run(suite) }),
+            ("hub-editing", { HubEditingLayoutTests.run(suite); HubDragScrollingTests.run(suite) }),
             ("hub-page-turn", { HubPageTurnTests.run(suite) }),
             ("launcher", { LatticeHubContract.run(suite); HubControlActionTests.run(suite); HubStayAwakeTests.run(suite); DeviceControlsTests.run(suite) }),
             ("dock-autohide", {

@@ -33,8 +33,6 @@ struct LatticeHubHostedUtility: View {
             // them gives up their row and the window keeps the root's height.
             return max(HubScrollEdge.floatingSubpageMinimum, launcher.floatingRootPageHeight)
                 - Self.appManagerTabsHeight
-        case .videoDownloader:
-            return 172
         case .urlCleaner:
             return URLCleanerIslandLayout.height(for: URLCleanerService.shared)
         case .deviceControls:
@@ -95,6 +93,8 @@ struct LatticeHubHostedUtility: View {
             } else {
                 HubAgentsUtility(budget: max(100, launcher.floatingPanelHeightBudget - 92))
             }
+        } else if item == .videoDownloader {
+            VideoDownloaderHubPage(notchSize: notchSize)
         } else if item == .urlCleaner {
             PanelURLCleanerView(showHeader: false, onClose: onClose)
                 .frame(height: viewportHeight, alignment: .top)
@@ -130,8 +130,6 @@ struct LatticeHubHostedUtility: View {
                         PanelCleanerView(showHeader: false, onClose: onClose)
                     case .wallpaper:
                         WallpaperSection(collapsible: false, showHeader: false, onClose: onClose)
-                    case .videoDownloader:
-                        NotchVideoDownloaderView(size: CGSize(width: notchSize?.width ?? 388, height: notchSize?.height ?? 470))
                     default:
                         EmptyView()
                     }
@@ -144,6 +142,22 @@ struct LatticeHubHostedUtility: View {
             .frame(height: viewportHeight)
             .hubScrollEdgeFade()
         }
+    }
+}
+
+/// The Video Downloader, exactly as tall as what it shows: the field alone
+/// until there is a video. The island is sized to it (NotchService).
+private struct VideoDownloaderHubPage: View {
+    let notchSize: CGSize?
+    @ObservedObject private var downloader = VideoDownloader.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var height: CGFloat { notchSize?.height ?? downloader.panelHeight }
+
+    var body: some View {
+        NotchVideoDownloaderView(size: CGSize(width: notchSize?.width ?? 388, height: height))
+            .frame(height: height, alignment: .top)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: height)
     }
 }
 

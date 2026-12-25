@@ -18,11 +18,18 @@ struct MediaSettings: View {
 struct PanelMediaView: View {
     var showHeader: Bool = true
     var onClose: () -> Void = {}
+    /// What File Cache passes on to be worked with, once.
+    static var handedOver: (tool: MediaTool, inputs: [URL])?
 
     var body: some View {
         // The Hub already scrolls its hosted utility content; one region only.
-        MediaWorkspaceView(compact: true, showHeader: showHeader, onClose: onClose, scrollsContent: false)
-            .onAppear { PanelInteractionState.shared.viewKeepsPopoverOpen = true }
+        MediaWorkspaceView(compact: true, showHeader: showHeader, onClose: onClose,
+                           initialInputs: Self.handedOver?.inputs ?? [], initialTool: Self.handedOver?.tool,
+                           scrollsContent: false)
+            .onAppear {
+                Self.handedOver = nil
+                PanelInteractionState.shared.viewKeepsPopoverOpen = true
+            }
             .onDisappear { PanelInteractionState.shared.viewKeepsPopoverOpen = false }
     }
 }

@@ -70,7 +70,7 @@ final class HubPanelResizer: NSObject {
            abs(frame.width - size.width) <= 0.5,
            abs(restingTop(of: window) - newTop) <= 0.5 { return }
 
-        // The accordion's animatable layout supplies intermediate heights.
+        // Content that animates its own height supplies intermediate heights.
         // Follow it directly instead of adding an animation of its own.
         if !animated {
             stop()
@@ -198,13 +198,8 @@ extension LatticeHubService {
         let maximumHeight = max(100, screen.height - 32)
         let requiredTop = screen.minY + 16 + min(size.height, maximumHeight)
         let top = max(panelResizer.restingTop(of: panel), min(screen.maxY - 16, requiredTop))
-        // During opening/closing of Manage Tools, the accordion produces
-        // intermediate heights already. Later discrete grid/tray edits still
-        // deserve a smooth native resize rather than an abrupt jump.
-        let now = ProcessInfo.processInfo.systemUptime
-        let editingTransitionInFlight = now - editingChangedAt < 0.28
-        let contentDrivesResize = now < contentDrivenResizeUntil
-        let animate = !editingTransitionInFlight && !contentDrivesResize &&
+        let contentDrivesResize = ProcessInfo.processInfo.systemUptime < contentDrivenResizeUntil
+        let animate = !contentDrivesResize &&
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         panelResizer.resize(panel, to: size, top: top, maximumHeight: maximumHeight,
                             animated: animate)

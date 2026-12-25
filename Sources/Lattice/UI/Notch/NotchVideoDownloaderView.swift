@@ -9,6 +9,9 @@ struct NotchVideoDownloaderView: View {
     @ObservedObject var downloader = VideoDownloader.shared
     @ObservedObject var l10n = L10n.shared
     @Environment(\.notchSettingsPreview) var isSettingsPreview
+    @Environment(\.notchPresentation) var notchPresentation
+
+    var surface: VideoDownloaderSearchBar.Surface { notchPresentation ? .island : .hud }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -16,7 +19,8 @@ struct NotchVideoDownloaderView: View {
                 missingToolsView
             } else {
                 // Top row: search bar header
-                VideoDownloaderSearchBar(downloader: downloader, isSettingsPreview: isSettingsPreview)
+                VideoDownloaderSearchBar(downloader: downloader, surface: surface, isSettingsPreview: isSettingsPreview)
+                    .modifier(VideoDownloaderFieldSurface(downloader: downloader, surface: surface))
 
                 if let info = downloader.info {
                     // Search successful: extends downwards with image preview & controls
@@ -26,8 +30,8 @@ struct NotchVideoDownloaderView: View {
                         completedControlsRow
                     } else if downloader.isDownloading || downloader.isPaused || (downloader.busy && downloader.progress != nil) {
                         downloadingControlsRow
-                    } else if let error = downloader.error {
-                        failedControlsRow(info: info, error: error)
+                    } else if downloader.error != nil {
+                        failedControlsRow
                     } else {
                         reviewControlsRow(info: info)
                     }
@@ -45,8 +49,8 @@ struct NotchVideoDownloaderView: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: downloader.output != nil)
         .notchBand(trailing: {
             NotchIconButton(symbol: "clock.arrow.circlepath", title: VideoDownloaderStrings.recent) {
-                SettingsRouter.shared.page = .videoDownloader
-                SettingsRouter.shared.videoDownloaderSection = "recent"
+                SettingsRouter.shared.request(FeatureSettingsDestination(.videoDownloader,
+                                                                         sectionAnchor: .videoDownloaderRecent))
                 (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
                 NotchService.shared.collapse()
             }
@@ -64,9 +68,6 @@ struct NotchVideoDownloaderView: View {
             }
         }
     }
-
-    // MARK: - Preview Row (Extended Downwards)
-
 
 }
 

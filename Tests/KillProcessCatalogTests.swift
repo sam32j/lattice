@@ -12,10 +12,12 @@ enum KillProcessCatalogTests {
 
         func probe(_ pid: pid_t, _ name: String, path: String, uid: uid_t = 501, ppid: pid_t = 1,
                    cpu: Double = 0, memory: Double = 1_000, bundleID: String? = nil, bundle: String? = nil,
-                   policy: Int? = nil, responsible: pid_t? = nil, protected: Bool = false) -> KillProcessProbe {
+                   policy: Int? = nil, responsible: pid_t? = nil, protected: Bool = false,
+                   startedAt: UInt64? = 1, unresponsive: Bool = false) -> KillProcessProbe {
             KillProcessProbe(pid: pid, ppid: ppid, uid: uid, name: name, path: path, cpuPercent: cpu,
-                             memoryBytes: memory, startedAt: 1, bundleIdentifier: bundleID, bundlePath: bundle,
-                             activationPolicy: policy, responsiblePID: responsible ?? pid, isProtected: protected)
+                             memoryBytes: memory, startedAt: startedAt, bundleIdentifier: bundleID, bundlePath: bundle,
+                             activationPolicy: policy, responsiblePID: responsible ?? pid, isProtected: protected,
+                             isUnresponsive: unresponsive)
         }
 
         let probes = [
@@ -262,5 +264,114 @@ enum KillProcessCatalogTests {
                      && !KillProcessCatalog.isSystemPath("/usr/local/bin/node")
                      && !KillProcessCatalog.isSystemPath("/Applications/Notion.app"),
                      "only macOS install paths count as system paths")
+
+        // Dynamic Island actionable triage.
+        suite.expect(Services.service(processName: "AirPlay Receiver", port: 5000, arguments: nil) == .airPlayAudio
+                     && Services.service(processName: "AirPlay Receiver", port: 7000, arguments: nil) == .airPlayReceiver
+                     && KillProcessPortService.airPlayAudio.isMacOSService
+                     && KillProcessPortService.continuity.isMacOSService
+                     && !KillProcessPortService.tool("vite").isMacOSService,
+                     "AirPlay Receiver ports are recognized and macOS services are separated from dev tools")
+
+        // Calm day: no Needs Attention section, Lattice excluded, only Dock apps shown.
+        let calmIsland = KillProcessCatalog.islandSections(items, scope: .apps, frontPID: 110,
+                                                           isKept: { $0 == "notion.id" }, ownPID: own)
+        suite.expect(calmIsland.map(\.scope) == [.apps]
+                     && calmIsland.first?.items.map(\.pid) == [110, 100],
+                     "Island Apps omits Needs Attention when calm, excludes Lattice/daemons/system, and keeps Dock apps ordered")
+        suite.expect(KillProcessCatalog.islandSections(items, scope: .everything, ownPID: own).map(\.scope) == [.apps]
+                     && KillProcessCatalog.islandSections(items, scope: .system, ownPID: own).map(\.scope) == [.apps]
+                     && KillProcessCatalog.islandSections(items, scope: .background, ownPID: own).map(\.scope) == [.apps],
+                     "legacy Island scopes resolve to the Apps triage view")
+
+        // Proactive hung app + runaway CPU daemon + read-only system hog + unverified hog.
+        let triageProbes = [
+            probe(200, "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari", cpu: 8,
+                  bundleID: "com.apple.Safari", bundle: "/Applications/Safari.app", policy: 0, unresponsive: true),
+            probe(201, "Mail", path: "/System/Applications/Mail.app/Contents/MacOS/Mail", cpu: 2,
+                  bundleID: "com.apple.mail", bundle: "/System/Applications/Mail.app", policy: 0),
+            probe(202, "Xcode", path: "/Applications/Xcode.app/Contents/MacOS/Xcode", cpu: 140,
+                  bundleID: "com.apple.dt.Xcode", bundle: "/Applications/Xcode.app", policy: 0),
+            probe(203, "node", path: "/opt/homebrew/bin/node", cpu: 115),
+            probe(204, "WindowServer", path: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+                  uid: 88, cpu: 180, protected: true),
+            probe(205, "unverified", path: "/usr/local/bin/worker", cpu: 120, startedAt: nil),
+            probe(206, "idle-daemon", path: "/usr/local/bin/helper", cpu: 4),
+            probe(own, "Lattice", path: "/Applications/Lattice.app/Contents/MacOS/Lattice", cpu: 95,
+                  bundleID: "io.github.sam32j.lattice", bundle: "/Applications/Lattice.app", policy: 1, unresponsive: true),
+        ]
+        let triageItems = KillProcessCatalog.items(from: triageProbes, ownPID: own, currentUID: me)
+        let triageSections = KillProcessCatalog.islandSections(triageItems, scope: .apps,
+                                                               frontPID: 201, ownPID: own)
+        suite.expect(triageSections.map(\.scope) == [.attention, .apps],
+                     "Island triage hoists Needs Attention above Apps when problems exist")
+        suite.expect(triageSections[0].items.map(\.pid) == [200, 202, 203],
+                     "Needs Attention puts Not Responding first, then high-CPU actionable processes, excluding System/Lattice/unverified")
+        suite.expect(triageSections[1].items.map(\.pid) == [201],
+                     "Dock apps hoisted to Needs Attention are not duplicated in Apps")
+        suite.expect(KillProcessCatalog.islandCount(triageItems, in: .apps, ownPID: own) == 4,
+                     "Island Apps badge matches the total triage rows without double-counting")
+        suite.expect(KillProcessCatalog.isNotResponding(triageSections[0].items[0])
+                     && !KillProcessCatalog.isNotResponding(triageSections[1].items[0])
+                     && KillProcessCatalog.isNotResponding(triageSections[1].items[0], extraPIDs: [201]),
+                     "isNotResponding combines proactive WindowServer state with reactive quit-timeout PIDs")
+        suite.expect(KillProcessCatalog.primaryAction(for: triageSections[0].items[0], isNotResponding: true) == .forceQuit
+                     && KillProcessCatalog.primaryAction(for: triageSections[0].items[1], isNotResponding: false) == .quit
+                     && KillProcessCatalog.primaryAction(for: triageSections[0].items[2], isNotResponding: false) == .stop,
+                     "Needs Attention rows keep their exact primary action: Force Quit, Quit, or Stop")
+
+        // Reactive notRespondingPIDs also hoists a Dock app into Needs Attention.
+        let reactiveSections = KillProcessCatalog.islandSections(triageItems, scope: .apps,
+                                                                 notRespondingPIDs: [201], ownPID: own)
+        suite.expect(reactiveSections.map(\.scope) == [.attention]
+                     && reactiveSections[0].items.map(\.pid) == [200, 201, 202, 203],
+                     "reactive notRespondingPIDs hoists the app into Needs Attention and omits empty Apps")
+
+        // Island Ports filters out macOS built-in listeners and system/Lattice ports, keeping user/dev ports.
+        let portProbes = [
+            probe(300, "T3 Code", path: "/Applications/T3.app/Contents/MacOS/T3",
+                  bundleID: "com.t3.code", bundle: "/Applications/T3.app", policy: 0),
+            probe(301, "node", path: "/opt/homebrew/bin/node"),
+            probe(302, "rapportd", path: "/usr/libexec/rapportd"),
+            probe(303, "AirPlay Receiver", path: "/System/Library/CoreServices/AirPlay Receiver.app/Contents/MacOS/AirPlay Receiver"),
+            probe(304, "python3", path: "/usr/bin/python3"),
+            probe(305, "sshd", path: "/usr/sbin/sshd", uid: 0),
+            probe(own, "Lattice", path: "/Applications/Lattice.app/Contents/MacOS/Lattice",
+                  bundleID: "io.github.sam32j.lattice", bundle: "/Applications/Lattice.app", policy: 1),
+        ]
+        let mixedPorts = [
+            KillProcessPort(port: 3773, protocolName: "TCP", address: "127.0.0.1:3773", pid: 300, processName: "T3 Code", startedAt: 1),
+            KillProcessPort(port: 3689, protocolName: "TCP", address: "*:3689", pid: 300, processName: "T3 Code", startedAt: 1, service: .musicSharing),
+            KillProcessPort(port: 5173, protocolName: "TCP", address: "127.0.0.1:5173", pid: 301, processName: "node", startedAt: 1, service: .tool("vite")),
+            KillProcessPort(port: 50082, protocolName: "TCP", address: "*:50082", pid: 302, processName: "rapportd", startedAt: 1, service: .continuity),
+            KillProcessPort(port: 7000, protocolName: "TCP", address: "*:7000", pid: 303, processName: "AirPlay Receiver", startedAt: 1, service: .airPlayReceiver),
+            KillProcessPort(port: 7100, protocolName: "TCP", address: "*:7100", pid: 303, processName: "AirPlay Receiver", startedAt: 1),
+            KillProcessPort(port: 8000, protocolName: "TCP", address: "127.0.0.1:8000", pid: 304, processName: "python3", startedAt: 1, service: .tool("http.server")),
+            KillProcessPort(port: 22, protocolName: "TCP", address: "*:22", pid: 305, processName: "sshd", startedAt: 1, service: .remoteLogin),
+            KillProcessPort(port: 9999, protocolName: "TCP", address: "127.0.0.1:9999", pid: own, processName: "Lattice", startedAt: 1),
+        ]
+        let portItems = KillProcessCatalog.items(from: portProbes, ownPID: own, currentUID: me, ports: mixedPorts)
+        let islandPortSections = KillProcessCatalog.islandSections(portItems, scope: .ports, ownPID: own)
+        suite.expect(islandPortSections.map(\.scope) == [.ports]
+                     && islandPortSections[0].items.map(\.pid) == [300, 301, 304]
+                     && islandPortSections[0].items[0].ports.map(\.port) == [3773]
+                     && KillProcessCatalog.islandCount(portItems, in: .ports, ownPID: own) == 3,
+                     "Island Ports keeps only actionable app/dev ports and filters out macOS services, agents, system and Lattice")
+
+        // New triage localization strings exist and are translated without em-dashes.
+        for lang in AppLanguage.allCases {
+            let strings = FeatureStrings.killProcessList(lang)
+            suite.expect(!strings.scopeAttention.isEmpty && !strings.openFullList.isEmpty && !strings.emptyIslandPorts.isEmpty
+                         && !strings.scopeAttention.contains("\u{2014}")
+                         && !strings.openFullList.contains("\u{2014}")
+                         && !strings.emptyIslandPorts.contains("\u{2014}"),
+                         "Island triage strings are present without em-dashes in \(lang)")
+            if lang != .enUS {
+                suite.expect(strings.scopeAttention != KillProcessListStrings.enUS.scopeAttention
+                             && strings.openFullList != KillProcessListStrings.enUS.openFullList
+                             && strings.emptyIslandPorts != KillProcessListStrings.enUS.emptyIslandPorts,
+                             "Island triage strings are translated for \(lang)")
+            }
+        }
     }
 }

@@ -169,13 +169,8 @@ struct DataPermissionsSettings: View {
                 }
             }
         } message: {
-            let body = SettingsBackupSupport.omitsDynamicIslandSettings(pendingImport ?? [:])
-                ? backup.importMissingIslandBody : backup.importConfirmBody
-            if FileManager.default.fileExists(atPath: SettingsBackup.configFileURL.path) {
-                Text(body + "\n\n" + backup.importConfigFileNotice)
-            } else {
-                Text(body)
-            }
+            Text(SettingsBackupSupport.omitsDynamicIslandSettings(pendingImport ?? [:])
+                 ? backup.importMissingIslandBody : backup.importConfirmBody)
         }
         .alert(backup.configFileConfirmTitle, isPresented: $showConfigFileConfirm) {
             Button(l10n.s.uninstallerCancel, role: .cancel) {}

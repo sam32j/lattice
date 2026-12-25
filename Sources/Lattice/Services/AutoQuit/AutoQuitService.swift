@@ -434,6 +434,12 @@ final class AutoQuitService: ObservableObject {
     }
 
     private func refreshWindows(pid: pid_t, observer: AXObserver) {
+        // The app a file is dragged over is asked for its windows here, and
+        // is slow to answer while it follows the drag.
+        if OutgoingDrag.postpones("autoquit.\(pid)", { [weak self] in
+            guard let self, self.running, let observer = self.observers[pid] else { return }
+            self.refreshWindows(pid: pid, observer: observer)
+        }) { return }
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         let appElement = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appElement, 0.35)

@@ -15,7 +15,12 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     private var keyMonitor: Any?
     private var ownerClickMonitor: Any?
     private var previewPanel: QLPreviewPanel?
-    private var originalLevel: NSWindow.Level?
+    /// The panel while it fades out, closed for everyone else already. What it
+    /// shows and who controls it stay until it is off the screen.
+    private var leavingPanel: QLPreviewPanel?
+    /// Set while Quick Look fades its panel in.
+    private var openingWatch: NSKeyValueObservation?
+    private var shownURL: URL?
     private var isTemporaryURL = false
     private var onDismiss: (() -> Void)?
     var presentationWindow: NSWindow? {
@@ -24,6 +29,12 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     }
     var isVisible: Bool {
         RecorderLiveQuickLookController.shared.isVisible || previewPanel?.isVisible == true
+    }
+    /// Whether the open preview was asked for from this window.
+    func isShowing(from window: NSWindow?) -> Bool {
+        guard let window, isVisible else { return false }
+        return RecorderLiveQuickLookController.shared.isVisible
+            ? RecorderLiveQuickLookController.shared.isOwned(by: window) : owner === window
     }
     var protectedWindowIDs: Set<CGWindowID> {
         var ids = RecorderLiveQuickLookController.shared.protectedWindowIDs
@@ -61,8 +72,11 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
 
     private func present(url: URL, temporary: Bool, owner: NSWindow?,
                          onDismiss: (() -> Void)?) -> Bool {
+        // Asked for while the last one fades: the panel turns to this one.
+        letGoOfPanel()
         self.onDismiss = onDismiss
         previewURL = url
+        shownURL = url
         isTemporaryURL = temporary
         self.owner = owner
         // A native Quick Look panel needs the application to be active to
@@ -78,12 +92,18 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
         NSApp.nextResponder = self
         guard let panel = QLPreviewPanel.shared() else { close(); return false }
         previewPanel = panel
-        originalLevel = panel.level
-        panel.alphaValue = 1
+        let opens = !panel.isVisible
         panel.updateController()
         panel.reloadData()
+        restoreOpacity()
         panel.makeKeyAndOrderFront(nil)
+        if opens { watchOpening(of: panel) }
         maintainPreviewLevel()
+        // Quick Look's own way out ends in a flash, see fadeOut(_:).
+        if let button = panel.standardWindowButton(.closeButton) {
+            button.target = self
+            button.action = #selector(closeFromPanel)
+        }
 
         // Quick Look may reset its native window level when the key/main
         // window changes (including a click on the Quick Look title bar).
@@ -93,13 +113,21 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
             NotificationCenter.default.addObserver(self,
                 selector: #selector(windowDidGainFocus(_:)), name: notification, object: nil)
         }
+        // Quick Look can still close the panel by itself, and never asks
+        // windowShouldClose. Without this the window that opened the preview
+        // got no focus back and never heard that the preview was gone.
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
+        NotificationCenter.default.addObserver(self,
+            selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: panel)
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak panel] event in
             guard let self, self.isVisible,
                   event.window === panel || (self.owner != nil && event.window === self.owner) else { return event }
             let imageSpace = url.pathExtension.lowercased() == "png" && event.keyCode == 49
                 && event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
-            if event.keyCode == 53 || imageSpace || ScreenshotWindowLayering.isQuickLookShortcut(event) {
+            let closeShortcut = event.window === panel && event.charactersIgnoringModifiers?.lowercased() == "w"
+                && event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command
+            if event.keyCode == 53 || imageSpace || closeShortcut || ScreenshotWindowLayering.isQuickLookShortcut(event) {
                 self.close()
                 return nil
             }
@@ -129,13 +157,87 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
         DispatchQueue.main.async { [weak self] in self?.maintainPreviewLevel() }
     }
 
+    @objc func windowWillClose(_ notification: Notification) {
+        guard let panel = previewPanel, notification.object as? NSWindow === panel else { return }
+        perform(#selector(settleHiddenPanel), with: nil, afterDelay: 0, inModes: [.common])
+    }
+
+    /// The panel went away by itself while it still had something to show.
+    @objc private func settleHiddenPanel() {
+        guard let panel = previewPanel, !panel.isVisible else { return }
+        close()
+    }
+
+    @objc private func closeFromPanel() { close() }
+
+    /// Fading out while Quick Look still fades in makes the two flicker against
+    /// each other, and can leave the panel open with nobody in charge of it. The
+    /// opacity is set once more as the fade-in ends, up to a second later for a
+    /// file Quick Look has yet to load; the delay is for the case that it never is.
+    private func watchOpening(of panel: QLPreviewPanel) {
+        openingWatch = panel.observe(\.alphaValue) { [weak self] panel, _ in
+            guard let self, panel.isVisible, panel.alphaValue == 1 else { return }
+            self.perform(#selector(self.openingEnded), with: nil, afterDelay: 0, inModes: [.common])
+        }
+        perform(#selector(openingEnded), with: nil, afterDelay: 1.5, inModes: [.common])
+    }
+
+    @objc private func openingEnded() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(openingEnded), object: nil)
+        openingWatch = nil
+        if let leavingPanel { fadeOut(leavingPanel) }
+    }
+
+    /// Quick Look fades its panel out too, but then sets the opacity back while
+    /// the screen still holds the window, so the whole preview flashed up once
+    /// more. Here the panel is off the screen, still clear, before Quick Look
+    /// hears that it is closed.
+    private func fadeOut(_ panel: QLPreviewPanel) {
+        guard !panel.isInFullScreenMode, !panel.styleMask.contains(.fullScreen) else {
+            panel.orderOut(nil)
+            letGoOfPanel()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            // Taken up again for another preview meanwhile.
+            guard let self, self.leavingPanel === panel, self.previewPanel == nil else { return }
+            panel.order(.out, relativeTo: 0)
+            panel.orderOut(nil)
+            self.letGoOfPanel()
+            panel.reloadData()
+            self.perform(#selector(self.restoreOpacity), with: nil, afterDelay: 0.25, inModes: [.common])
+        })
+    }
+
+    @objc private func restoreOpacity() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(restoreOpacity), object: nil)
+        // Without a duration this also ends a fade that is still running.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            QLPreviewPanel.shared()?.animator().alphaValue = 1
+        }
+    }
+
+    /// Leaves the responder chain Quick Look finds its controller through.
+    private func letGoOfPanel() {
+        leavingPanel = nil
+        shownURL = nil
+        if NSApp.nextResponder === self { NSApp.nextResponder = previousResponder }
+        previousResponder = nil
+        nextResponder = nil
+    }
+
     private func maintainPreviewLevel() {
         guard let panel = previewPanel, panel.isVisible else { return }
         let level = ScreenshotWindowLayering.previewLevel(above: owner)
         if panel.level != level { panel.level = level }
     }
 
-    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { previewURL != nil }
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { shownURL != nil }
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
         panel.dataSource = self
         panel.delegate = self
@@ -143,10 +245,13 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
         panel.dataSource = nil
         panel.delegate = nil
+        if panel === previewPanel {
+            perform(#selector(settleHiddenPanel), with: nil, afterDelay: 0, inModes: [.common])
+        }
     }
-    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURL == nil ? 0 : 1 }
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { shownURL == nil ? 0 : 1 }
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
-        previewURL.map { $0 as NSURL }
+        shownURL.map { $0 as NSURL }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { close(); return false }
     override func cancelOperation(_ sender: Any?) { close() }
@@ -159,6 +264,7 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
         let completion = onDismiss
         onDismiss = nil
         let returnFocus = previewPanel?.isKeyWindow == true
+        let level = previewPanel?.level ?? .normal
         for notification in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
             NotificationCenter.default.removeObserver(self, name: notification, object: nil)
         }
@@ -167,30 +273,25 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
         if let ownerClickMonitor { NSEvent.removeMonitor(ownerClickMonitor) }
         ownerClickMonitor = nil
 
-        if let panel = previewPanel {
-            // Keep the native panel above the Island until it is fully out of
-            // the compositor. Restoring its old level synchronously caused the
-            // brief under-Island flash on Cmd+Y dismissal.
-            panel.alphaValue = 0
-            panel.orderOut(nil)
-            let level = originalLevel
-            DispatchQueue.main.async { [weak self, weak panel] in
-                guard let panel, !panel.isVisible,
-                      self?.previewPanel !== panel else { return }
-                if let level { panel.level = level }
-                panel.alphaValue = 1
-            }
-        }
+        let panel = previewPanel
         previewPanel = nil
-        originalLevel = nil
-        if NSApp.nextResponder === self { NSApp.nextResponder = previousResponder }
-        previousResponder = nil
-        nextResponder = nil
         if let url = previewURL, isTemporaryURL { try? FileManager.default.removeItem(at: url) }
         previewURL = nil
         isTemporaryURL = false
         if returnFocus, owner?.isVisible == true { owner?.makeKey() }
         owner = nil
+        if let panel, panel.isVisible {
+            leavingPanel = panel
+            // Losing the focus resets the panel's level, which would drop it
+            // under the Island for the rest of its fade.
+            panel.level = level
+            DispatchQueue.main.async { [weak self] in
+                if self?.leavingPanel === panel { panel.level = level }
+            }
+            if openingWatch == nil { fadeOut(panel) }
+        } else if leavingPanel == nil {
+            letGoOfPanel()
+        }
         completion?()
     }
 }

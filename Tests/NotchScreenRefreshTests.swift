@@ -98,6 +98,8 @@ enum NotchScreenRefreshContract {
         init(_ id: CGDirectDisplayID, _ frame: CGRect) { notchDisplayID = id; self.frame = frame }
     }
     final class Host {
+        var isAnimating = false
+        var settled: [() -> Void] = []
         var rect = CGRect.zero
         var isConcealedForMissionControl = false
         var settledCalls = 0
@@ -108,7 +110,10 @@ enum NotchScreenRefreshContract {
         var didOrderOut: (() -> Void)?
         var didOrderFront: (() -> Void)?
         func containsHover(_ point: CGPoint) -> Bool { rect.contains(point) }
-        func whenSettled(_ body: @escaping () -> Void) { settledCalls += 1; body() }
+        func whenSettled(_ body: @escaping () -> Void) {
+            settledCalls += 1
+            if isAnimating { settled.append(body) } else { body() }
+        }
         func canRelocateOnScreen() -> Bool { isVisible || relocationPending }
         func orderOutForRelocation() -> Bool {
             guard canRelocateOnScreen() else { return false }
@@ -145,6 +150,7 @@ enum NotchScreenRefreshContract {
         var idleContent = NotchIdleContent.music
         var compactActivity: Bool?
         var mascotWantsRoom = false
+        var wantsPersistentMicMuteIndicator = false
         var accessibilityGranted = true
         var coversMenus = false
         var menuSpaceTimer: Timer?
@@ -272,6 +278,15 @@ enum NotchScreenRefreshContract {
         InterfaceMotionHold.remaining = 0
         DispatchQueue.main.advance(0.5)
         suite.expect(preferences.preferenceSyncs == 5, "the rescheduled sync still runs once")
+        preferences.schedulePreferenceSync()
+        preferences.windowHost?.isAnimating = true
+        DispatchQueue.main.advance(0.5)
+        suite.expect(preferences.preferenceSyncs == 5 && preferences.windowHost?.settled.count == 1,
+                     "a preference write never lands while the island opens or closes")
+        preferences.windowHost?.isAnimating = false
+        preferences.windowHost?.settled.forEach { $0() }
+        DispatchQueue.main.advance(0.3)
+        suite.expect(preferences.preferenceSyncs == 6, "the sync the island held up runs once it has settled")
         let initialSize = service.geometry.compactMusicGeometry.compactActivitySize
         var pendingPeak = 0
         var geometryChanged = false
@@ -327,6 +342,11 @@ enum NotchScreenRefreshContract {
         companion.syncMenuSpaceMonitoring()
         suite.expect(companion.menuSpaceTimer != nil,
                      "the companion measures the menus, so it rests beside the camera only where its wings fit")
+        companion.mascotWantsRoom = false
+        companion.syncMenuSpaceMonitoring()
+        companion.wantsPersistentMicMuteIndicator = true
+        companion.syncMenuSpaceMonitoring()
+        suite.expect(companion.menuSpaceTimer != nil, "so does the mute indicator, with nothing else on the island")
         companion.hiddenInFullscreen = true
         companion.syncMenuSpaceMonitoring()
 

@@ -31,9 +31,19 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private var currentGeometry: NotchGeometry
     private var appliedFrame = CGRect.zero
     private var animationGeneration = 0
-    private var isAnimating = false
+    private(set) var isAnimating = false {
+        didSet {
+            guard isAnimating != oldValue else { return }
+            OutgoingDrag.islandMoves(isAnimating)
+#if LATTICE_DEVELOPMENT
+            if isAnimating { NotchTrace.watchMainThread("motion") } else { NotchTrace.endWatch("motion") }
+#endif
+        }
+    }
     private var hidesWhenSettled = false
     private var targetUsesGlass = false
+    private enum GlassPreparation { case needed, waiting, done }
+    private var glassPreparation = GlassPreparation.needed
     private var mouseEventsBeforeHide: Bool?
     private var frameProbe: NotchFrameProbe?
     private var missionControlTimer: Timer?
@@ -49,6 +59,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     private var lastMissionControlCheck: TimeInterval = -.infinity
     private var lastMissionControlProbe: TimeInterval = -.infinity
     private var overviewWasVisible = false
+    private static let overviewQueue = DispatchQueue(label: "io.github.sam32j.lattice.notch.overview", qos: .userInteractive)
+    private var overviewRequested = false
     private var restoringFromMissionControl = false
     private var missionControlRestorationSize: CGSize?
     private var missionControlRestorationGeometry: NotchGeometry?
@@ -145,7 +157,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.layoutSubtreeIfNeeded()
         appliedFrame = panel.frame
         overlaySpace?.add(panel)
-        panel.visibilityDidChange = { [weak self] in self?.syncMissionControlMonitoring() }
+        panel.visibilityDidChange = { [weak self] in
+            self?.syncMissionControlMonitoring()
+            self?.prepareGlass()
+        }
     }
 
     /// Whether leaving content is fading out with the shape rather than hidden at once.
@@ -181,6 +196,42 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let effective = ignored || concealedForMissionControl || hidesWhenSettled
         if panel.ignoresMouseEvents != effective { panel.ignoresMouseEvents = effective }
     }
+
+    /// Fades the island out for the rest of a drag, with what is beneath it in
+    /// reach, and back in. Core Animation runs both without the main thread,
+    /// which the dragged picture needs to itself.
+    func setSteppedAside(_ aside: Bool) {
+        guard steppedAside != aside, let layer = panel.contentView?.layer else { return }
+        steppedAside = aside
+#if LATTICE_DEVELOPMENT
+        NotchTrace.log("stepped aside=\(aside)")
+#endif
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
+        fade.toValue = aside ? 0 : 1
+        fade.duration = aside ? 0.16 : 0.22
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        // Gone, it is left out of the picture altogether: the window server
+        // goes on drawing the glass of a window that only looks clear.
+        if !aside, asideHidesWindow {
+            asideHidesWindow = false
+            // Mission Control brings back what it hides itself.
+            if !concealedForMissionControl { panel.alphaValue = 1 }
+        }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, self.steppedAside, self.panel.alphaValue == 1, !self.concealedForMissionControl else { return }
+            self.asideHidesWindow = true
+            self.panel.alphaValue = 0
+        }
+        CATransaction.setDisableActions(true)
+        layer.opacity = aside ? 0 : 1
+        layer.add(fade, forKey: "notch.aside")
+        CATransaction.commit()
+        setMouseEventsIgnored(aside)
+    }
+    private var steppedAside = false
+    private var asideHidesWindow = false
 
     /// Whether the window holds extra room below the island for a pull.
     private var pullReserved = false
@@ -374,7 +425,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     func holdCollapsingContent() {
         canvas.clearPageTransitionSnapshot()
         guard panel.isVisible, panel.alphaValue > 0, !concealedForMissionControl, !relocationHidden,
-              !hidesWhenSettled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+              !hidesWhenSettled, !steppedAside, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
 #if LATTICE_DEVELOPMENT
         let began = CACurrentMediaTime()
 #endif
@@ -499,7 +550,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             frameProbe = probe
             probe.attach(level: panel.level, screen: geometry.screen)
         }
-        let canAnimate = animated && !relocationHidden && panel.alphaValue > 0 && (isPresented || revealing)
+        // Out of sight it takes its new shape at once.
+        let canAnimate = animated && !relocationHidden && !steppedAside && panel.alphaValue > 0 && (isPresented || revealing)
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 #if LATTICE_DEVELOPMENT
         NotchTrace.log("present \(size) from \(canvas.visibleSize ?? targetSize) animated=\(animated) can=\(canAnimate) reveal=\(revealing) steady=\(steady) holds=\(contentHoldsPlace) shift=\(currentGeometry.surfaceShift)->\(geometry.surfaceShift) room=\(keepHoverRoom) hide=\(hideWhenSettled) mc=\(concealedForMissionControl) restoring=\(restoringFromMissionControl) alpha=\(panel.alphaValue) visible=\(panel.isVisible) relocating=\(relocationHidden) anim=\(isAnimating)")
@@ -525,7 +577,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         if canAnimate && changesFrame && (usesGlass || canvas.usesGlass) {
             // Glass closing into a black strip shuts as its page leaves, so the
             // empty shell never shows the windows beneath it; opening out of one
-            // lets the glass in over the last stretch, as the page fades in.
+            // lets the glass in from the start, so no large black shape shows.
             let start = revealing
                 ? (geometry.isNotched ? geometry.cameraHeight : 0)
                 : canvas.visibleSize?.height ?? targetSize.height
@@ -1196,7 +1248,31 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         CATransaction.flush()
         quickAccessContainer?.motion.setVisible(quickAccessConfiguration != nil, animated: quickAccessAnimate)
         pendingHoverFollow = nil
+        prepareGlass()
         runSettledActions()
+    }
+
+    /// Draws the glass once out of sight, beneath full black, while the island
+    /// rests. An opening that has to wait for the first glass reaches its full
+    /// size in solid black and only then clears.
+    private func prepareGlass() {
+        guard glassPreparation == .needed else { return }
+        guard !targetUsesGlass else { glassPreparation = .done; return }
+        glassPreparation = .waiting
+        // Launch has work of its own; an opening before then draws the glass itself.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self else { return }
+            // Not drawn while hidden or on the move: the next settle asks again.
+            guard self.panel.isVisible, self.panel.alphaValue > 0, !self.isAnimating, !self.canvas.usesGlass else {
+                self.glassPreparation = .needed
+                return
+            }
+            self.glassPreparation = .done
+            self.canvas.backdropPresentation.preparesGlass = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.canvas.backdropPresentation.preparesGlass = false
+            }
+        }
     }
 
     /// Room either side of a closed island beside the system's, for its
@@ -1488,6 +1564,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     /// The island is on its way to a new size.
     var isResizing: Bool { isAnimating }
 
+    /// The page of an island that opens is still to be built.
+    var awaitsPage: Bool {
+        get { canvas.awaitsPage }
+        set { canvas.awaitsPage = newValue }
+    }
+
     func whenSettled(_ action: @escaping () -> Void) {
         settledActions.append(action)
         if !isAnimating { runSettledActions() }
@@ -1526,7 +1608,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         if missionControlTimer?.timeInterval != interval {
             missionControlTimer?.invalidate()
             let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-                self?.refreshMissionControlState()
+                if !OutgoingDrag.isActive { self?.pollMissionControlState() }
             }
             timer.tolerance = interval / 8
             missionControlTimer = timer
@@ -1534,14 +1616,39 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         }
     }
 
+    /// The timer's own look at the window list, away from the main thread: a
+    /// window server busy with an opening island or Mission Control's zoom can
+    /// take several frames to hand it over, and the island stood still for it.
+    private func pollMissionControlState() {
+        guard !overviewRequested,
+              ProcessInfo.processInfo.systemUptime - lastMissionControlCheck >= missionControlCheckInterval else { return }
+        overviewRequested = true
+        let screen = currentGeometry.screen, check = lastMissionControlCheck
+        Self.overviewQueue.async { [weak self] in
+            let overview = NotchFrameProbe.overviewIsVisible(on: screen)
+            DispatchQueue.main.async { self?.overviewWasRead(overview, since: check) }
+        }
+    }
+
+    private func overviewWasRead(_ overview: Bool, since check: TimeInterval) {
+        overviewRequested = false
+        // An answer needed at once meanwhile is newer than this one.
+        guard check == lastMissionControlCheck, missionControlTimer != nil else { return }
+        noteOverview(overview)
+    }
+
     private func refreshMissionControlState(now immediate: Bool = false) {
+        guard immediate || ProcessInfo.processInfo.systemUptime - lastMissionControlCheck >= missionControlCheckInterval
+        else { return }
+        noteOverview(NotchFrameProbe.overviewIsVisible(on: currentGeometry.screen), now: immediate)
+    }
+
+    private func noteOverview(_ overview: Bool, now immediate: Bool = false) {
         let now = ProcessInfo.processInfo.systemUptime
-        guard immediate || now - lastMissionControlCheck >= missionControlCheckInterval else { return }
         lastMissionControlCheck = now
         // Most of the time no overview is up. Poll less often then, but keep
         // the original restore cadence and immediate checks before revealing.
         defer { updateMissionControlTimer() }
-        let overview = NotchFrameProbe.overviewIsVisible(on: currentGeometry.screen)
         let appeared = overview && !overviewWasVisible
         overviewWasVisible = overview
         // The window list costs a fraction of a millisecond; a probe reading
@@ -2873,6 +2980,9 @@ private final class NotchCanvas: NSView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
+        // One of the island's own files passing over was never taken in, and
+        // ending it anyway laid the whole island out as the file left.
+        guard acceptingDrag else { return }
         acceptingDrag = false
         dropActions?.exit()
     }
@@ -3144,6 +3254,7 @@ private final class NotchCanvas: NSView {
             if !glassTrails {
                 glassMoment = motion.begin
                 glassDrawn = motion.begin
+                glassTookOver = false
             }
             setBackdrop(of: motion, at: motion.begin)
             backdrop.needsLayout = true
@@ -3164,6 +3275,8 @@ private final class NotchCanvas: NSView {
     }
     func stopMotion() {
         motionTimeline = nil
+        clearsLate = false
+        glassLead = 0
         releaseGlassClip()
         silhouette.removeAnimation(forKey: Self.motionKey)
         clearNeck()
@@ -3472,6 +3585,19 @@ private final class NotchCanvas: NSView {
     /// The moment of the resize the glass was last drawn for, and when.
     private var glassMoment: CFTimeInterval = 0
     private var glassDrawn: CFTimeInterval = 0
+    /// Whether the glass, rather than the mask, draws the island's edge.
+    private var glassTookOver = false
+    /// An island that opens stays black until its page is built. The mask
+    /// alone shapes it meanwhile, on the render server, whatever keeps the
+    /// main thread busy; glass is drawn here, and stood still for all of it.
+    var awaitsPage = false {
+        didSet { if awaitsPage != oldValue { clearsLate = oldValue } }
+    }
+    private var clearsLate = false
+    /// How far ahead of its moment glass that took over late is drawn. It
+    /// keeps a frame inside the moving island, and taking over from the mask
+    /// at speed, the island jumped back by that frame; it falls back instead.
+    private var glassLead: CFTimeInterval = 0
     /// How long the resize under way lasts from its beginning.
     private var motionLength: CFTimeInterval = 0
 
@@ -3490,12 +3616,30 @@ private final class NotchCanvas: NSView {
             let box = timeline.reach(at: time, lead: Self.backdropLead, trail: Self.backdropTrail)
             return setBackdropContour(inCanvas(silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)))
         }
-        glassMoment = NotchMotionTimeline.glassMoment(after: glassMoment, drawnAt: glassDrawn, at: time,
-                                                     end: timeline.begin + motionLength)
+        if awaitsPage, !glassTookOver, backdropPresentation.clearsFromBlack, backdropPresentation.openness == 0 {
+            releaseGlassClip()
+            return
+        }
+        // Glass clearing out of black takes over where the black was drawn by
+        // the mask: still behind then, the island shrank back as it cleared.
+        glassMoment = backdropPresentation.clearsFromBlack && !glassTookOver ? time
+            : NotchMotionTimeline.glassMoment(after: glassMoment, drawnAt: glassDrawn, at: time,
+                                              end: timeline.begin + motionLength)
+        if clearsLate { glassLead = NotchMotionTimeline.glassSlack }
+        else if glassLead > 0 { glassLead = max(0, glassLead - max(0, time - glassDrawn) / 8) }
         glassDrawn = time
-        let box = timeline.within(at: glassMoment)
+        let box = timeline.within(at: glassMoment + glassLead)
         let path = silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)
-        guard backdropPresentation.fade == .open else { return setBackdropContour(inCanvas(path)) }
+        if clearsLate {
+            clearsLate = false
+            if !glassTookOver { backdropPresentation.clearLate(from: inCanvas(path)) }
+        }
+        guard backdropPresentation.showsOpeningGlass(at: inCanvas(path)) else {
+            glassTookOver = false
+            releaseGlassClip()
+            return setBackdropContour(inCanvas(path))
+        }
+        glassTookOver = true
         // The mask moves by itself and the glass is drawn here, so the two
         // were never on the same frame for long. Cut to the glass and drawn
         // in one commit with it, the island moves as one piece.

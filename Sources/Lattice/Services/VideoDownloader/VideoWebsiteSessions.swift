@@ -87,9 +87,11 @@ final class VideoWebsiteSessions: ObservableObject {
     @Published private(set) var activeSession: VideoWebsiteSession?
     @Published private(set) var entries: [VideoWebsiteSession] = []
     private let defaults: UserDefaults
+    let cookies: VideoBrowserCookies
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, cookies: VideoBrowserCookies = VideoBrowserCookies()) {
         self.defaults = defaults
+        self.cookies = cookies
 
         // 1. Try loading new global browser session
         if let data = defaults.data(forKey: Self.preferencesKey),
@@ -123,6 +125,9 @@ final class VideoWebsiteSessions: ObservableObject {
 
     var summaryText: String {
         guard let session = activeSession else { return VideoDownloaderStrings.noneAnonymous }
+        if let named = customBrowser(for: session.browser, profile: session.profile) {
+            return [named.browser, named.profile].compactMap { $0 }.joined(separator: " · ")
+        }
         let browserName = session.browser == .chromium ? "Chromium" : session.browser.title
         if session.browser == .safari || session.browser == .opera {
             return browserName
@@ -135,6 +140,19 @@ final class VideoWebsiteSessions: ObservableObject {
         let folderName = (session.profile as NSString).lastPathComponent
         return "\(browserName) · \(folderName)"
     }
+
+    /// The browser behind a chosen profile folder, and the profile as that
+    /// browser names it, where Lattice reads the sign-in itself.
+    func customBrowser(for browser: VideoSessionBrowser, profile: String) -> (browser: String, profile: String?)? {
+        guard browser == .chromium, !profile.isEmpty else { return nil }
+        if let known = customBrowsers[profile] { return known }
+        let session = VideoWebsiteSession(browser: browser, profile: profile)
+        guard let name = cookies.ownKeyNames(for: session).first else { return nil }
+        let named = (browser: name, profile: VideoBrowserCookies.profileName(of: session.profile))
+        customBrowsers[profile] = named
+        return named
+    }
+    private var customBrowsers: [String: (browser: String, profile: String?)] = [:]
 
     func session(for url: URL? = nil) -> VideoWebsiteSession? {
         activeSession
@@ -393,8 +411,13 @@ enum VideoWebsiteFailure {
     case authentication, browserAccess
 
     static func classify(_ error: Error) -> Self? {
+        if error is VideoBrowserCookies.Failure { return .browserAccess }
         let message = error.localizedDescription.lowercased()
+        // Bilibili turns away visitors it does not know with codes of its own.
+        if message.contains("[bilibili"),
+           ["http error 412", "(412)", "(352)"].contains(where: message.contains) { return .authentication }
         if ["cookie database", "cookies database", "failed to decrypt", "could not decrypt",
+            "cannot decrypt", "could not be decrypted",
             "keychain", "failed to load cookies", "could not find chrome cookies",
             "could not find safari cookies"].contains(where: message.contains) {
             return .browserAccess

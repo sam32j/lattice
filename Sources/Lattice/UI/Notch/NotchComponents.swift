@@ -298,6 +298,15 @@ struct NotchArtwork: View {
     }
 }
 
+private struct HubGlassLiftedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+/// nil outside a `HubGlassGroup`.
+private struct HubGlassScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
 private struct NotchGlassSurfaceKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -378,6 +387,19 @@ extension EnvironmentValues {
     var notchBand: NotchBand {
         get { self[NotchBandEnvironmentKey.self] }
         set { self[NotchBandEnvironmentKey.self] = newValue }
+    }
+
+    /// The scale a control in a `HubGlassGroup` draws its glass at.
+    var hubGlassScale: CGFloat? {
+        get { self[HubGlassScaleKey.self] }
+        set { self[HubGlassScaleKey.self] = newValue }
+    }
+
+    /// Set on a control that fades while it is dragged. Grouped glass ignores
+    /// the opacity of the views it is on, so such a control leaves the group.
+    var hubGlassLifted: Bool {
+        get { self[HubGlassLiftedKey.self] }
+        set { self[HubGlassLiftedKey.self] = newValue }
     }
 }
 
@@ -466,6 +488,10 @@ struct NotchBandRow<Leading: View, Trailing: View>: View {
 final class NotchBackdropPresentation: ObservableObject {
     @Published var contour = Path(CGRect.zero)
     @Published var usesGlass = false
+    /// The first glass an app draws takes far longer than any after it. Drawn
+    /// once under full black while the island rests, it is ready for the first
+    /// opening, which otherwise stood solid black until the glass caught up.
+    @Published var preparesGlass = false
     /// The camera strip's height in points, which the translucent background
     /// keeps black at every island height.
     @Published var stripHeight: CGFloat = 0
@@ -477,6 +503,15 @@ final class NotchBackdropPresentation: ObservableObject {
     /// Measured from the top edge, as the fade is planned: a floating
     /// capsule's contour starts below it and ends above the surface's bottom.
     var openness: Double { Double(fade.openness(atHeight: contourBottom + floatingGap)) }
+    /// Whether the glass of an island on its way into glass already shows at
+    /// `contour`: from there on, its edge has to be the island's own.
+    func showsOpeningGlass(at contour: CGPath) -> Bool {
+        endsInGlass && fade.openness(atHeight: contour.boundingBoxOfPath.maxY + floatingGap) > 0
+    }
+    /// An opening whose glass was not on screen as it began.
+    var clearsFromBlack: Bool { endsInGlass && fade != .open }
+    private var endsInGlass = true
+    private var plannedEnd: CGFloat = 0
     fileprivate var contourBottom: CGFloat { contour.boundingRect.isNull ? 0 : contour.boundingRect.maxY }
 
     /// How much of the resting black still lies beneath the glass. It lets go
@@ -486,11 +521,23 @@ final class NotchBackdropPresentation: ObservableObject {
 
     /// Plans a resize from `start` to `end` from what is on screen now.
     func planFade(from start: CGFloat, to end: CGFloat, endsInGlass: Bool) {
+        self.endsInGlass = endsInGlass
+        plannedEnd = end
         setFade(.plan(from: start, to: end, endsInGlass: endsInGlass,
                       current: usesGlass ? fade.openness(atHeight: start) : 0))
     }
 
-    func openFully() { setFade(.open) }
+    /// The island is already as tall as `contour`, still black: its glass
+    /// clears from there on, never partly clear at once.
+    func clearLate(from contour: CGPath) {
+        guard endsInGlass, fade != .open else { return }
+        setFade(fade.late(from: contour.boundingBoxOfPath.maxY + floatingGap, to: plannedEnd))
+    }
+
+    func openFully() {
+        endsInGlass = true
+        setFade(.open)
+    }
 
     /// The fade follows the moving contour frame by frame; SwiftUI must not
     /// add an animation of its own on top.
@@ -843,6 +890,12 @@ struct NotchSurfaceBackground: View {
     }
 
     private var showsGlass: Bool { offersGlass && presentation.usesGlass }
+    private var drawsGlass: Bool {
+        // An opening makes its glass before it moves, beneath the black: made
+        // as the black cleared, it held the island up on its way.
+        showsGlass ? presentation.restingBlack < 1 || presentation.clearsFromBlack
+            : offersGlass && presentation.preparesGlass
+    }
     private var showsTranslucent: Bool {
         translucent && !offersGlass && presentation.usesGlass && !reduceTransparency
     }
@@ -855,7 +908,7 @@ struct NotchSurfaceBackground: View {
             // transition happen in plain black.
             Color.black.opacity(showsGlass || showsTranslucent ? presentation.restingBlack : 1)
 #if compiler(>=6.2)
-            if #available(macOS 26, *), showsGlass, presentation.restingBlack < 1 {
+            if #available(macOS 26, *), drawsGlass {
                 let shape = NotchBackdropShape(contour: presentation.contour)
                 Color.clear
                     .glassEffect(.clear, in: shape)
@@ -867,7 +920,7 @@ struct NotchSurfaceBackground: View {
                         // and an inner `.mask(shape)` anti-aliases separately
                         // from `.glassEffect`, letting bright glass-rim pixels
                         // bleed along the dark top edge and rounded corners.
-                        LinearGradient(stops: Self.shade(openness: presentation.openness, contrast: contrast),
+                        LinearGradient(stops: Self.shade(openness: showsGlass ? presentation.openness : 0, contrast: contrast),
                                        startPoint: .top, endPoint: .bottom)
                             .frame(height: presentation.contourBottom)
                             .frame(maxHeight: .infinity, alignment: .top)
@@ -1009,6 +1062,7 @@ struct NotchControlSurface: ViewModifier {
         .overlay {
             if contrast == .increased {
                 shape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.5)
+                    .modifier(HubGlassOverlayScale())
                     .allowsHitTesting(false)
             }
         }
@@ -1024,6 +1078,8 @@ struct NotchTintedGlass<S: Shape>: ViewModifier {
     var tintOpacity: Double = 0
     var interactive = true
     @Environment(\.notchPresentation) private var notchPresentation
+    @Environment(\.hubGlassLifted) private var lifted
+    @Environment(\.hubGlassScale) private var scale
 
     private var glassTint: Color {
         if let tint, tintOpacity > 0 { return tint.opacity(tintOpacity) }
@@ -1032,14 +1088,19 @@ struct NotchTintedGlass<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
 #if compiler(>=6.2)
-        if #available(macOS 26, *), LiquidGlassSupport.isSupported {
+        if #available(macOS 26, *), LiquidGlassSupport.isSupported, !lifted {
             // Inside the Dynamic Island, Liquid Glass's built-in interactive
             // press bounce scales controls larger than their frame, trimming
             // their edges against tight containers. Buttons use inward press
             // scaling instead.
-            content.glassEffect(.regular.tint(glassTint).interactive(interactive && !notchPresentation), in: shape)
+            let glass = Glass.regular.tint(glassTint).interactive(interactive && !notchPresentation)
+            if let scale {
+                content.scaleEffect(scale).glassEffect(glass, in: shape.scale(scale))
+            } else {
+                content.glassEffect(glass, in: shape)
+            }
         } else {
-            fallback(content)
+            fallback(content).modifier(HubGlassOverlayScale())
         }
 #else
         fallback(content)
@@ -1054,6 +1115,47 @@ struct NotchTintedGlass<S: Shape>: ViewModifier {
             }
         }
     }
+}
+
+/// Draws the glass inside it in one pass. Each piece of Liquid Glass on its
+/// own reads what lies behind it again, and a page full of tiles then took the
+/// window server longer than a frame at 120 Hz. With no spacing the pieces
+/// never run into each other. Fades and masks belong outside the group.
+struct HubGlassGroup: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+#if compiler(>=6.2)
+        if #available(macOS 26, *), LiquidGlassSupport.isSupported, !reduceTransparency {
+            GlassEffectContainer(spacing: 0) { content.environment(\.hubGlassScale, 1) }
+        } else {
+            content
+        }
+#else
+        content
+#endif
+    }
+}
+
+/// Scales a control that may hold grouped glass. A group draws what its glass
+/// holds without the scale set around it, so a pressed glyph kept its size and
+/// left the middle of its tile. The glass there takes the scale itself.
+struct HubGlassScale: ViewModifier {
+    let scale: CGFloat
+    @Environment(\.hubGlassScale) private var outer
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.hubGlassScale, outer.map { $0 * scale })
+            .scaleEffect(outer == nil ? scale : 1)
+    }
+}
+
+/// What a control draws over its grouped glass follows the glass's scale.
+struct HubGlassOverlayScale: ViewModifier {
+    @Environment(\.hubGlassScale) private var scale
+
+    func body(content: Content) -> some View { content.scaleEffect(scale ?? 1) }
 }
 
 /// A hub tile's glass: the island's dark tinted glass inside the Dynamic

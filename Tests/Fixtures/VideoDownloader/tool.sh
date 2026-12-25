@@ -1,5 +1,6 @@
 #!/bin/sh
 # Local protocol fixture. Never contacts a website, installs tools, or reads credentials.
+if [ -n "$LATTICE_TEST_ARGUMENTS" ]; then printf '%s\n' "$*" >> "$LATTICE_TEST_ARGUMENTS"; fi
 case "$1" in
   -v)
     for argument in "$@"; do

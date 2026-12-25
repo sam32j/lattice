@@ -48,7 +48,7 @@ struct RecorderQuickPreviewView: View {
             Button {
                 onDownload()
             } label: {
-                Image(systemName: "square.and.arrow.down")
+                handoverIcon("square.and.arrow.down", .save)
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(NotchButtonStyle(cornerRadius: 8))
@@ -60,7 +60,7 @@ struct RecorderQuickPreviewView: View {
             Button {
                 onCopy()
             } label: {
-                Image(systemName: "doc.on.doc")
+                handoverIcon("doc.on.doc", .copy)
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(NotchButtonStyle(cornerRadius: 8))
@@ -72,7 +72,7 @@ struct RecorderQuickPreviewView: View {
             Button {
                 onShare()
             } label: {
-                Image(systemName: "square.and.arrow.up")
+                handoverIcon("square.and.arrow.up", .share)
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(NotchButtonStyle(cornerRadius: 8))
@@ -93,6 +93,16 @@ struct RecorderQuickPreviewView: View {
             .focusable(false)
             .screenshotSafeHelp("\(screenshot.editButton)  (⏎ / E)")
             .accessibilityLabel(screenshot.editButton)
+        }
+    }
+
+    /// The control's symbol, or progress while it waits for the finished movie.
+    @ViewBuilder
+    private func handoverIcon(_ symbol: String, _ handover: RecorderQuickPreviewModel.Handover) -> some View {
+        if model.waiting == handover {
+            ProgressView().controlSize(.small)
+        } else {
+            Image(systemName: symbol)
         }
     }
 
@@ -164,8 +174,15 @@ struct RecorderQuickPreviewView: View {
     }
 
     private func islandTool(_ symbol: String, title: String,
+                            handover: RecorderQuickPreviewModel.Handover? = nil,
                             action: @escaping () -> Void) -> some View {
-        Button(action: action) { islandToolImage(symbol) }
+        Button(action: action) {
+            if let handover, model.waiting == handover {
+                ProgressView().controlSize(.small).frame(width: 28, height: 28)
+            } else {
+                islandToolImage(symbol)
+            }
+        }
             .buttonStyle(NotchButtonStyle(cornerRadius: 8))
             .controlSize(.small)
             .focusable(false)
@@ -193,10 +210,10 @@ struct RecorderQuickPreviewView: View {
     /// Copy, Save | Share, Quick Link | Trim, Delete.
     private var islandVideoToolbar: some View {
         HStack(spacing: 3) {
-            islandTool("doc.on.doc", title: recorder.copyButton, action: onCopy)
-            islandTool("square.and.arrow.down", title: recorder.saveButton, action: onDownload)
+            islandTool("doc.on.doc", title: recorder.copyButton, handover: .copy, action: onCopy)
+            islandTool("square.and.arrow.down", title: recorder.saveButton, handover: .save, action: onDownload)
             islandSeparator
-            islandTool("square.and.arrow.up", title: screenshot.shareButton, action: onShare)
+            islandTool("square.and.arrow.up", title: screenshot.shareButton, handover: .share, action: onShare)
             if UserDefaults.standard.bool(forKey: DefaultsKey.recorderSharingEnabled) {
                 quickLinkIslandControl
             }
@@ -407,7 +424,7 @@ struct RecorderQuickPreviewView: View {
         VStack(spacing: 6) {
             Button(action: onCopy) {
                 HStack(spacing: 5) {
-                    Image(systemName: "doc.on.doc")
+                    handoverIcon("doc.on.doc", .copy)
                         .font(.system(size: 11, weight: .semibold))
                     Text(recorder.copyButton)
                         .font(.system(size: 11, weight: .medium))
@@ -434,7 +451,7 @@ struct RecorderQuickPreviewView: View {
 
             Button(action: onDownload) {
                 HStack(spacing: 5) {
-                    Image(systemName: "square.and.arrow.down")
+                    handoverIcon("square.and.arrow.down", .save)
                         .font(.system(size: 11, weight: .semibold))
                     Text(recorder.saveButton)
                         .font(.system(size: 11, weight: .medium))

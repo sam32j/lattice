@@ -49,10 +49,18 @@ enum NotchKeyMonitorTests {
         }
     }
     final class Panel {
+        var frame = CGRect.zero
         var firstResponder: AnyObject?
         var acceptsKeyFocus = false
         var isKeyWindow = false
         func makeKey() { isKeyWindow = true }
+    }
+    /// Quick Look as the island sees it: which window asked for it and where it is.
+    final class ScreenshotQuickLookController {
+        static let shared = ScreenshotQuickLookController()
+        var owner: Panel?
+        var presentationWindow: Panel?
+        func isShowing(from window: Panel?) -> Bool { presentationWindow != nil && owner === window }
     }
     final class NSTextView {
         let isFieldEditor: Bool
@@ -97,6 +105,10 @@ enum NotchKeyMonitorTests {
         var defersHoverRevealForOutsideDismiss = false
         var eventMonitors: [Any] = []
         var clickedSinceOpening = false
+        var openedByHover = false
+        var hoverWork: DispatchWorkItem?
+        var hoverExitMonitors = 1
+        func removeHoverExitMonitors() { hoverExitMonitors = 0 }
         var showsKeyboardFocus = false
         var keepsWorkingSurface = false
         var keepsWorkingSurfaceOnOutsideClick = false
@@ -174,6 +186,36 @@ enum NotchKeyMonitorTests {
         suite.expect(actions.isEmpty, "a dialog or menu still protects the Island from click-away dismissal")
         service.keepsWorkingSurface = false
         service.keepsWorkingSurfaceOnOutsideClick = false
+        // Quick Look opened from the island: its own close button is a click in
+        // a window that is not the island's.
+        let quickLook = ScreenshotQuickLookController.shared
+        service.openedByHover = true
+        service.hoverWork = DispatchWorkItem {}
+        quickLook.owner = service.windowForQuickLook()
+        suite.expect(quickLook.owner === service.panel && !service.openedByHover && service.hoverWork == nil
+                     && service.hoverExitMonitors == 0 && service.panel?.acceptsKeyFocus == true,
+                     "an island opened by hover stays for Quick Look and can take the focus back from it")
+        quickLook.presentationWindow = Panel()
+        quickLook.presentationWindow?.frame = CGRect(x: -10, y: -10, width: 20, height: 20)
+        _ = NSEvent.handler?(outside)
+        NSEvent.globalHandler?(outside)
+        suite.expect(actions.isEmpty && service.quickLookStandsBeside,
+                     "clicking in Quick Look, its close button included, keeps the island it came from open")
+        quickLook.presentationWindow?.frame = CGRect(x: 50, y: 50, width: 20, height: 20)
+        NSEvent.globalHandler?(outside)
+        suite.expect(actions == ["collapse"], "a click past both Quick Look and the island still closes the island")
+        actions = []
+        quickLook.presentationWindow?.frame = CGRect(x: -10, y: -10, width: 20, height: 20)
+        quickLook.owner = Panel()
+        _ = NSEvent.handler?(outside)
+        suite.expect(actions == ["collapse"] && !service.quickLookStandsBeside,
+                     "Quick Look opened from somewhere else is a click away like any other window")
+        actions = []
+        quickLook.owner = nil
+        quickLook.presentationWindow = nil
+        service.expanded = false
+        suite.expect(service.windowForQuickLook() == nil, "a closed island does not own a preview opened elsewhere")
+        service.expanded = true
         service.selected = .captures
         service.captureContent = true
         service.clickedSinceOpening = false

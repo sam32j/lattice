@@ -15,7 +15,7 @@ extension VideoDownloader {
                 throw VideoDownloadError.missingTools
             }
             let tools = dependencies
-            let session = websiteSessions.session(for: url)
+            let session = websiteSessions.session(for: url), cookies = websiteSessions.cookies
             info = nil
             inspectedURL = nil
             inspectedSession = nil
@@ -25,12 +25,14 @@ extension VideoDownloader {
             isFetching = true
             isDownloading = false
             perform(VideoDownloaderStrings.fetchingDetails) { [weak self] process, id in
-                let result = try process.run(
-                    executable: ytdlp,
-                    arguments: tools.runtimeArguments + (session?.arguments ?? []) + VideoDownloadRequest.metadataArguments(url: url),
-                    environment: tools.environment,
-                    timeout: 90
-                )
+                let result = try cookies.withArguments(for: session, url: url) { sessionArguments in
+                    try process.run(
+                        executable: ytdlp,
+                        arguments: tools.runtimeArguments + sessionArguments + VideoDownloadRequest.metadataArguments(url: url),
+                        environment: tools.environment,
+                        timeout: 90
+                    )
+                }
                 let details = try VideoDownloadInfo.decode(result.stdout)
                 return { [weak self] in
                     guard let self else { return }

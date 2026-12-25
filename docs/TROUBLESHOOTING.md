@@ -74,7 +74,8 @@ starting a multiplexer or a slow prompt:
 
 ## Keeping settings in your dotfiles
 
-At each normal launch, Lattice reads `~/.config/lattice/settings.plist`.
+At launch, Lattice loads `~/.config/lattice/settings.plist` if the file is new
+or its contents changed since it was last loaded.
 An absolute `XDG_CONFIG_HOME` selects the parent of `lattice/`. The Developer
 build uses `lattice-dev/`. Git, Stow or Home Manager can own the file,
 including a symlink to a read-only target. Edits made during a session take
@@ -93,13 +94,13 @@ Keep the backup version and the `settings` dictionary. You can trim the
 dictionary to just the settings you want to manage. Omitted preferences and
 snippets stay local, and the app only reads this file during normal use.
 An explicit export or save replaces its destination with a complete snapshot,
-and the app never writes the file on its own. The file applies at every launch,
-so save again after changing settings in the app, or the next launch brings
-the saved values back. A read-only target, such as a
+and the app never writes the file on its own. Settings you change in the app
+stay as they are until the file changes; save again to carry them into the
+file. A read-only target, such as a
 Nix store link, is left unchanged and the save reports that it failed.
 Export to a separate path to review changes to a hand-maintained file.
-The Import button and `--import-settings FILE` restore the backup. On the next
-launch, values declared in the XDG file take precedence over the imported ones.
+The Import button and `--import-settings FILE` restore the backup. The restored
+values stay until the XDG file changes again.
 Quit the app before importing from a script.
 
 Apps opened from Finder inherit the login environment. To choose a custom

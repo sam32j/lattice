@@ -37,6 +37,12 @@ enum RecorderPreviewModelTests {
         loader.pending.removeValue(forKey: a)?.resume(returning: image(3))
         RunLoop.main.run(until: Date().addingTimeInterval(0.03))
         suite.expect(model.thumbnail == nil, "closed previews cannot publish late thumbnails")
+        model.handover = .save
+        suite.expect(model.waiting == nil, "a handover that is over at once shows no progress")
+        settle { model.waiting != nil }
+        suite.expect(model.waiting == .save, "the control that waits for the finished movie shows progress")
+        model.close()
+        suite.expect(model.handover == nil && model.waiting == nil, "closing a preview ends its progress")
         model.sharing = true
         model.close()
         suite.expect(!model.sharing && model.sharedRecord == nil,
@@ -64,10 +70,10 @@ enum RecorderPreviewModelTests {
             && islandPart.contains(".overlay(alignment: .topLeading)"),
             "recording Quick Look uses a top-left button instead of a centered play overlay")
         suite.expect(view.contains(".contentShape(Rectangle())")
-            && controller.contains("sharePresenter.present(for: [url], from: content")
+            && controller.contains("sharePresenter.present(for: [file], from: content")
             && controller.contains("NotchIslandAlert.run(failure, above: owner)")
             && controller.contains("NotchService.shared.showCaptureHistory()")
-            && controller.contains("owner: panel ?? NotchService.shared.presentationWindow"),
+            && controller.contains("owner: panel ?? NotchService.shared.windowForQuickLook()"),
             "recording actions have full hit areas, real share anchor, elevated deletion, and Island Quick Look ownership")
         suite.expect(controller.contains("exportForSharing(")
             && controller.contains("RecordingShareService.shared.createLink(")
