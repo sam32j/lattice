@@ -109,7 +109,6 @@ enum SettingsBackupSupport {
         DefaultsKey.notchQuickAccessThird,
         DefaultsKey.systemShortcutTakeOverKeys,
         DefaultsKey.lastLaunchedVersion,
-        DefaultsKey.featureHubKeptFeatures,
         DefaultsKey.panelCollapsedResetVersion,
         // What a page's switch brings back when it is turned on again.
         DefaultsKey.monitorModulesBeforeOff,

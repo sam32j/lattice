@@ -264,9 +264,7 @@ def main():
           + declaration("Sources/Lattice/Services/Notch/NotchService.swift", "    func prepareForSettings()") + "}\n")
     runtime_methods = "".join(declaration(runtime, prefix).replace("private func", "func", 1)
         for prefix in ["    private func mayFlip(", "    func setAvailable(",
-                       "    func setAllAvailable(",
-                       "    func sync(", "    func syncAtLaunch()", "    func hardwareDidChange()",
-                       "    var needsRestartToUnload:"])
+                       "    func sync(", "    func syncAtLaunch()", "    func hardwareDidChange()"])
     runtime_methods += declaration("Sources/Lattice/App/FeatureRuntime+PageActivation.swift", "    func setPageEnabled(")
     runtime_methods += declaration("Sources/Lattice/App/FeatureRuntime+Island.swift", "    func setIslandFeature(")
     runtime_methods = runtime_methods.replace("feature.isHardwareSupported", "true").replace("UserDefaults.standard", "defaults").replace("in: .standard", "in: defaults")
@@ -2284,17 +2282,8 @@ def main():
           + "}\n")
     text_inset = next(line for line in (ROOT / settings_card).read_text().splitlines()
                       if line.startswith("let settingsRowTextInset:"))
-    # The Features page's wording and route live outside the tests, so the
-    # row's copy speaks the feature's name and goes nowhere.
-    feature_row = declaration(settings_card, "struct SettingsFeatureSwitchRow")
-    for call, stand_in in [("feature.enableReason(l10n)", "feature.rawValue"), ("feature.showInFeatures()", "_ = feature")]:
-        if call not in feature_row:
-            raise ValueError(f"Expected {call!r} in SettingsFeatureSwitchRow")
-        feature_row = feature_row.replace(call, stand_in)
     write("NotchSettingsChoice.swift", "import SwiftUI\n" + text_inset + "\n\nextension NotchSettingsChoiceTests {\n"
           + "struct MenuBarGlyph: View { var body: some View { EmptyView() } }\n"
-          + "final class FeatureRuntime: ObservableObject {\nstatic let shared = FeatureRuntime()\nvar installed = true\n"
-          + "func isAvailable(_ feature: AppFeature) -> Bool { installed }\n}\n"
           + declaration(settings_card, "struct SettingsCard<")
           + declaration("Sources/Lattice/UI/Settings/ExperimentalBadge.swift", "struct ExperimentalBadge:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsFeatureStatus")
@@ -2302,9 +2291,7 @@ def main():
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct StatusTooltip:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsStatusDot")
           + declaration(settings_card, "struct SettingsRow<")
-          + feature_row
           + declaration(settings_card, "struct SettingsChoiceRow<")
-          + declaration(settings_card, "struct SettingsMenuRow<")
           + "struct Destination: View {\nlet language: AppLanguage\nlet title: String\n"
           + "var text: NotchStrings { FeatureStrings.notch(language) }\n"
           + "var editor: NotchEditorStrings { FeatureStrings.notchEditor(language) }\n"

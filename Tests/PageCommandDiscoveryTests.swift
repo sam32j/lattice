@@ -19,7 +19,7 @@ enum PageCommandDiscoveryTests {
         static var defaults: UserDefaults!
         static var visited: FeatureSettingsDestination?
         static func openSettings(at destination: FeatureSettingsDestination,
-                                 targetFeature: AppFeature?, sidebarFeature: AppFeature?) { visited = destination }
+                                 sidebarFeature: AppFeature?) { visited = destination }
     }
     static func run(_ suite: TestSuite) {
         let domain = "io.github.sam32j.lattice.tests.page-command-discovery.\(UUID())"
@@ -38,8 +38,6 @@ enum PageCommandDiscoveryTests {
                 keywordAliases: feature == .keepAwake ? [["clamshell"]] : [],
                 feature: feature)
         }
-        Directory.items.append(SettingsSearchItem(id: .page(.features), destination: .init(.features),
-                                                  title: "Features", icon: "square.grid.2x2"))
         let entries = Catalog.settingsEntries(.enUS, language: .enUS, bar: FeatureStrings.commandBar(.enUS))
         suite.expect(entries.count == 9 && !entries.contains { $0.id == "settings.features" },
                      "Command Bar discovers all nine disabled owning pages and excludes Features")

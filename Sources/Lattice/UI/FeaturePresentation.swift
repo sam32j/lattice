@@ -4,15 +4,8 @@
 import Foundation
 
 extension AppFeature {
-    /// What an option that needs this feature says while it is uninstalled.
-    func enableReason(_ l10n: L10n) -> String {
-        let editor = FeatureStrings.notchEditor(l10n.language)
-        let title = hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language))
-        return editor.enableSetting(title)
-    }
-
     /// Opens the installation owner for an option that needs this feature.
-    func showInFeatures() {
+    func openSettingsPage() {
         let router = SettingsRouter.shared
         router.request(settingsDestination)
         switch self {

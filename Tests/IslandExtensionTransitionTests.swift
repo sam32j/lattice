@@ -7,8 +7,6 @@ extension FeatureAvailabilityTransitionTests {
         let owned: [AppFeature] = [.notchTimer, .notchCalendar, .notchNotifications, .notchDownloads, .notchAgents,
             .notchWatch, .notchGestures, .notchLyrics, .notchQueue,
             .notchLiveEqualizer, .notchAccessories, .notchFloatingPlayer]
-        suite.expect(AppFeature.hubFeatures(in: .dynamicIsland).isEmpty,
-                     "Dynamic Island and all its extensions are absent from Features")
         defaults.set(true, forKey: AppFeature.notch.availabilityKey)
         for feature in owned {
             defaults.set(false, forKey: feature.availabilityKey)
@@ -59,9 +57,5 @@ extension FeatureAvailabilityTransitionTests {
         suite.expect(running && AppFeature.notchTimer.isAvailable(in: defaults)
                      && !AppFeature.notchAgents.isAvailable(in: defaults),
                      "re-enabling Island restores selected extensions without installing unselected ones")
-        // Bulk Features actions no longer control this page-owned installation.
-        service.setAllAvailable(false)
-        suite.expect(running && AppFeature.notch.isAvailable(in: defaults),
-                     "Features uninstall-all leaves the page-owned Island alone")
     }
 }

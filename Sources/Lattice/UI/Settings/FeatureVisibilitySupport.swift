@@ -7,7 +7,7 @@ import Foundation
 /// The Settings pages. Lives here (without SwiftUI) so the visibility rules
 /// below and the unit tests can reason about pages without pulling UI in.
 enum SettingsPage: Hashable {
-    case general, features, energy, monitor, cameraPreview, appManager, launcherGrid
+    case general, energy, monitor, appManager
     case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, music, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchWidget(NotchModule)
     case shortcuts, dataPermissions, about, videoDownloader
     case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
@@ -232,22 +232,7 @@ struct SettingsDestinationRequest: Equatable {
     var highlight: Bool = true
 }
 
-/// A one-shot request to reveal a specific feature's row inside the Features
-/// hub, correlated with the destination request that carries it by sharing
-/// the same request id.
-struct SettingsFeatureTargetRequest: Equatable {
-    let id: UUID
-    let feature: AppFeature
-}
-
 extension AppFeature {
-    /// The hub itself is the honest fallback for features without a separate
-    /// configuration surface, but linking a row back to its current page would
-    /// present a chevron that appears to do nothing.
-    var hasNavigableSettingsDestination: Bool {
-        settingsDestination.page != .features
-    }
-
     /// Exhaustive by design: adding an AppFeature requires choosing its
     /// Settings destination before the project compiles.
     var settingsDestination: FeatureSettingsDestination {
@@ -395,18 +380,10 @@ enum FeatureVisibilitySupport {
         case .screenshot: return [.screenshot, .notchWatch, .screenRecorder, .screenOCR, .colorPicker]
         case .captureScreenshotOptions: return [.screenshot]
         case .screenRecorder: return [.screenRecorder]
-        case .cameraPreview: return [.cameraPreview]
         case .videoDownloader: return [.videoDownloader]
-        case .general, .quickStatus, .features, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio, .launcherGrid:
+        case .general, .quickStatus, .shortcuts, .dataPermissions, .about, .mouse, .keyboard, .audio:
             return []
         }
-    }
-
-    static func isPageVisible(_ page: SettingsPage,
-                              isAvailable: (AppFeature) -> Bool) -> Bool {
-        // Every feature owns activation on a reachable page. The retired hub
-        // is retained only as a legacy routing identity.
-        page != .features
     }
 
     /// Whether one of `page`'s features is among `activeFeatures`, the live

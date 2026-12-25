@@ -14,7 +14,6 @@ enum DefaultsKey {
     /// Fingerprint of the settings file's contents this Mac has loaded; empty
     /// when it last started without one. Unregistered, so it stays out of backups.
     static let settingsFileLoaded = "settingsFileLoaded"
-    static let featureHubKeptFeatures = "featureHubKeptFeatures" // comma-joined AppFeature raw values
     static let pendingPermissionActivation = "pendingPermissionActivation"
     static let defaultDuration = "defaultDurationMinutes" // 0 = indefinite
     static let batteryLimit = "batteryLimitPercent"       // 0 = never

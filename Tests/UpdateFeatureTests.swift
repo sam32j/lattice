@@ -353,14 +353,14 @@ enum UpdateFeatureTests {
             isAvailable: { _ in true })
         suite.expect(keyboardShortcutGroups.first?.id == .keyboard
                 && keyboardShortcutGroups.first?.suggestions.first.map {
-                    SettingsSearchSupport.route(for: $0, isAvailable: { _ in true }).destination
+                    $0.item.destination
                 } == keyboardDestination,
                "keyboard brightness shortcut search reveals Keyboard Light in Keyboard")
         let keyboardLightGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "keyboard light", items: [keyboardPageItem, keyboardShortcutItem],
             isAvailable: { _ in true })
         suite.expect(keyboardLightGroups.first?.suggestions.first.map {
-            SettingsSearchSupport.route(for: $0, isAvailable: { _ in true }).destination
+            $0.item.destination
         } == keyboardDestination,
                "searching the sidebar label also opens keyboard brightness shortcuts")
         suite.expect(AppLanguage.allCases.allSatisfy { language in
@@ -470,9 +470,9 @@ enum UpdateFeatureTests {
         }
 
         let dedicatedSettingsItems = [
-            SettingsSearchItem(id: .page(.features),
-                                destination: FeatureSettingsDestination(.features),
-                                title: "Features", icon: "square.grid.2x2",
+            SettingsSearchItem(id: .page(.general),
+                                destination: FeatureSettingsDestination(.general),
+                                title: "General", icon: "gearshape",
                                 keywords: ["Homebrew"],
                                 keywordFeatures: [.homebrew]),
             SettingsSearchItem(id: .page(.appManager),
@@ -501,10 +501,10 @@ enum UpdateFeatureTests {
         }.map(\.id) == [.feature(.appUpdates)],
                "App Updates stays a result of its own that opens its App Manager tab")
         suite.expect(combinedSettingsItems.contains { $0.id == .feature(.diskImageInstaller) },
-               "a differently named feature remains discoverable through its Features fallback")
+               "a differently named feature remains discoverable through its owning page")
         suite.expect(combinedSettingsItems.first { $0.id == .page(.appManager) }?.feature == nil,
                "the App Manager page result, owning several features, carries no single feature identity")
-        suite.expect(combinedSettingsItems.first { $0.id == .page(.features) }?.feature == nil,
+        suite.expect(combinedSettingsItems.first { $0.id == .page(.general) }?.feature == nil,
                "a generic page result that does not merge with a feature carries no feature identity")
         suite.expect(combinedSettingsItems.first { $0.id == .feature(.diskImageInstaller) }?.feature
                 == .diskImageInstaller,
@@ -513,46 +513,32 @@ enum UpdateFeatureTests {
         // MARK: Settings search routing
 
         let homebrewPageItem = combinedSettingsItems.first { $0.id == .feature(.homebrew) }!
-        let unavailableHomebrewRoute = SettingsSearchSupport.route(for: homebrewPageItem) { _ in false }
-        suite.expect(unavailableHomebrewRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
-                && unavailableHomebrewRoute.targetFeature == nil,
+        let unavailableHomebrewRoute = homebrewPageItem
+        suite.expect(unavailableHomebrewRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew),
                "disabled Homebrew opens its page activation control")
-        let availableHomebrewRoute = SettingsSearchSupport.route(for: homebrewPageItem) { _ in true }
-        suite.expect(availableHomebrewRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
-                && availableHomebrewRoute.targetFeature == nil,
+        let availableHomebrewRoute = homebrewPageItem
+        suite.expect(availableHomebrewRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew),
                "an available Homebrew result still opens its own dedicated page with no row to reveal")
 
         let cameraPreviewItem = featureSearchItems.first { $0.id == .feature(.cameraPreview) }!
-        let unavailableCameraRoute = SettingsSearchSupport.route(for: cameraPreviewItem) { $0 != .cameraPreview }
-        suite.expect(unavailableCameraRoute.destination == FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview)
-                && unavailableCameraRoute.targetFeature == nil,
+        let unavailableCameraRoute = cameraPreviewItem
+        suite.expect(unavailableCameraRoute.destination == FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview),
                "an unavailable page-owned feature opens its settings section")
-        let availableCameraRoute = SettingsSearchSupport.route(for: cameraPreviewItem) { _ in true }
+        let availableCameraRoute = cameraPreviewItem
         suite.expect(availableCameraRoute.destination
-                == FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview)
-                && availableCameraRoute.targetFeature == nil,
+                == FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview),
                "an available page-owned feature opens the same settings section")
 
         let diskImageItem = featureSearchItems.first { $0.id == .feature(.diskImageInstaller) }!
-        let diskImageRoute = SettingsSearchSupport.route(for: diskImageItem) { _ in true }
-        suite.expect(diskImageRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller)
-                && diskImageRoute.targetFeature == nil,
+        let diskImageRoute = diskImageItem
+        suite.expect(diskImageRoute.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller),
                "DMG Installer opens its dedicated installation page")
-
-        let genericFeaturesItem = SettingsSearchItem(id: .page(.features),
-                                                     destination: FeatureSettingsDestination(.features),
-                                                     title: "Features", icon: "square.grid.2x2")
-        let genericFeaturesRoute = SettingsSearchSupport.route(for: genericFeaturesItem) { _ in true }
-        suite.expect(genericFeaturesRoute.destination == FeatureSettingsDestination(.general)
-                && genericFeaturesRoute.targetFeature == nil,
-               "a legacy Features selection opens General without a feature target")
 
         let hiddenPageItem = SettingsSearchItem(id: .page(.shelf),
                                                 destination: FeatureSettingsDestination(.shelf),
                                                 title: "Shelf", icon: "tray.full")
-        let hiddenPageRoute = SettingsSearchSupport.route(for: hiddenPageItem) { _ in false }
-        suite.expect(hiddenPageRoute.destination == FeatureSettingsDestination(.shelf)
-                && hiddenPageRoute.targetFeature == nil,
+        let hiddenPageRoute = hiddenPageItem
+        suite.expect(hiddenPageRoute.destination == FeatureSettingsDestination(.shelf),
                "a disabled File Cache page result remains directly navigable")
 
         // The dedicated page keeps Window Layout's identity and install control
@@ -573,13 +559,11 @@ enum UpdateFeatureTests {
             isAvailable: maximizerOnly)
         suite.expect(stageManagerMatches.map(\.id) == [.windowLayout],
                      "Stage Manager reservation is searchable with only the green-button feature installed")
-        let maximizerOnlyRoute = SettingsSearchSupport.route(for: mergedWindowLayout, isAvailable: maximizerOnly)
-        let noneRoute = SettingsSearchSupport.route(for: mergedWindowLayout) { _ in false }
+        let maximizerOnlyRoute = mergedWindowLayout
+        let noneRoute = mergedWindowLayout
         suite.expect(mergedWindowLayout.feature == .windowLayout
                 && maximizerOnlyRoute.destination == FeatureSettingsDestination(.windowLayout)
-                && maximizerOnlyRoute.targetFeature == nil
-                && noneRoute.destination == FeatureSettingsDestination(.windowLayout)
-                && noneRoute.targetFeature == nil,
+                && noneRoute.destination == FeatureSettingsDestination(.windowLayout),
                "Window Management remains reachable for its page-owned controls even with optional layout tools off")
         let exceptionGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "keep full screen", items: windowLayoutItems, isAvailable: maximizerOnly)
@@ -591,7 +575,7 @@ enum UpdateFeatureTests {
                 && exceptionGroups.first?.suggestions.map(\.title) == ["Keep full screen in these apps"]
                 && snapGroups.first?.suggestions.map(\.title) == ["Snap to edges"]
                 && pageGroups.first?.id == .windowLayout && pageGroups.first?.parentMatches == true
-                && pageGroups.first.map { SettingsSearchSupport.route(for: $0.pageItem, isAvailable: maximizerOnly) }?
+                && pageGroups.first.map { $0.pageItem }?
                     .destination == FeatureSettingsDestination(.windowLayout),
                "the maximizer and disabled Window Layout settings remain findable on their owning page")
 
@@ -599,7 +583,7 @@ enum UpdateFeatureTests {
             query: "  HOMEBREW ", items: combinedSettingsItems)
         suite.expect(homebrewMatches.first?.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
                 && homebrewMatches.map(\.id)
-                    == [.feature(.homebrew), .page(.features), .page(.appManager)],
+                    == [.feature(.homebrew), .page(.general), .page(.appManager)],
                "an exact Homebrew title ranks before earlier generic keyword matches")
         let cameraPreviewMatches = SettingsSearchSupport.matchingItems(
             query: "Camera Preview", items: combinedSettingsItems)
@@ -610,14 +594,14 @@ enum UpdateFeatureTests {
                "an exact Camera Preview title ranks before keyword-only containers")
 
         let keywordBeforePartialTitle = SettingsSearchItem(
-            id: .page(.features), destination: FeatureSettingsDestination(.features),
-            title: "Features", icon: "square.grid.2x2", keywords: ["Homebrew Packages"])
+            id: .page(.general), destination: FeatureSettingsDestination(.general),
+            title: "General", icon: "gearshape", keywords: ["Homebrew Packages"])
         let partialTitleAfterKeyword = SettingsSearchItem(
             id: .page(.appManager), destination: FeatureSettingsDestination(.appManager, sectionAnchor: .appUpdates),
             title: "Homebrew Packages", icon: "app.badge.checkmark")
         let partialMatches = SettingsSearchSupport.matchingItems(
             query: "brew", items: [keywordBeforePartialTitle, partialTitleAfterKeyword])
-        suite.expect(partialMatches.map(\.id) == [.page(.appManager), .page(.features)],
+        suite.expect(partialMatches.map(\.id) == [.page(.appManager), .page(.general)],
                "partial title containment ranks before an earlier keyword-only match")
 
         let tiedTitleMatches = [
@@ -644,10 +628,9 @@ enum UpdateFeatureTests {
                      && cameraGroups.first?.pageItem.title == "General",
                      "Camera Preview search leads with its General page")
         let installedCameraRoute = cameraGroups.first.map {
-            SettingsSearchSupport.route(for: $0.pageItem, isAvailable: { _ in true })
+            $0.pageItem
         }
-        suite.expect(installedCameraRoute?.destination == FeatureSettingsDestination(.general)
-                     && installedCameraRoute?.targetFeature == nil,
+        suite.expect(installedCameraRoute?.destination == FeatureSettingsDestination(.general),
                      "Camera Preview installation is edited in General settings")
 
         let homebrewGroups = SettingsSearchSupport.groupedMatchingItems(
@@ -681,8 +664,8 @@ enum UpdateFeatureTests {
             keywords: ["Port Manager", "Open port automatically", "Mixer Volume"],
             keywordFeatures: [.homebrew, .homebrew, .mixer])
         let availabilityHub = SettingsSearchItem(
-            id: .page(.features), destination: FeatureSettingsDestination(.features),
-            title: "Features", icon: "square.grid.2x2",
+            id: .page(.general), destination: FeatureSettingsDestination(.general),
+            title: "General", icon: "gearshape",
             keywords: ["Port Manager", "mixer"],
             keywordFeatures: [.homebrew, .mixer])
         let availabilityFeatures = featureSearchItems.filter {
@@ -695,13 +678,12 @@ enum UpdateFeatureTests {
             isAvailable: onlyMixerAvailable)
         let unavailableCameraSuggestion = unavailableCameraGroups.first?.suggestions.first
         let groupedUnavailableCameraRoute = unavailableCameraSuggestion.map {
-            SettingsSearchSupport.route(for: $0.item, isAvailable: onlyMixerAvailable)
+            $0.item
         }
         suite.expect(unavailableCameraGroups.count == 1
                 && unavailableCameraGroups[0].id == .audio
                 && unavailableCameraGroups[0].suggestions.map(\.title) == ["Port Manager", "Open port automatically"]
-                && groupedUnavailableCameraRoute?.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
-                && groupedUnavailableCameraRoute?.targetFeature == nil,
+                && groupedUnavailableCameraRoute?.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew),
                "an off utility keyword opens its owning activation page")
         suite.expect(SettingsSearchSupport.groupedMatchingItems(
                     query: "automatically", items: availabilityItems,
@@ -710,13 +692,9 @@ enum UpdateFeatureTests {
         let availableCameraSetting = SettingsSearchSupport.groupedMatchingItems(
             query: "automatically", items: availabilityItems,
             isAvailable: { _ in true }).first?.suggestions.first
-        let availableCameraSettingRoute = availableCameraSetting.map {
-            SettingsSearchSupport.route(for: $0, isAvailable: { _ in true })
-        }
         suite.expect(availableCameraSetting?.title == "Open port automatically"
-                && availableCameraSettingRoute?.destination
-                    == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
-                && availableCameraSettingRoute?.targetFeature == nil,
+                && availableCameraSetting?.item.destination
+                    == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew),
                "a feature-owned setting keyword opens its exact anchored section")
         let availableMixerGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "mixer", items: availabilityItems,

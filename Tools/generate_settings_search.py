@@ -375,9 +375,9 @@ def parse_detail_roots() -> dict[str, str]:
             rest = line
         if not current_page:
             continue
-        # Skip legacy aliases and subpage variants so primary views keep their
+        # Skip widget subpages so primary views keep their
         # canonical root page ownership.
-        if current_page in {".features", ".launcherGrid", ".notchWidget"}:
+        if current_page == ".notchWidget":
             continue
         # Match instantiated Settings view structs like `GeneralSettings(` or `StayAwakeSettings(`
         for view_match in re.finditer(r"\b([A-Z][A-Za-z0-9_]+)\s*\(", rest):
@@ -385,7 +385,6 @@ def parse_detail_roots() -> dict[str, str]:
             if name in {
                 "FeatureConfigurationPage",
                 "FeatureActivationPage",
-                "DedicatedUtilitySettings",
                 "AnyView",
                 "KillProcessRefreshButton",
                 "StayAwakeSettingsMenu",
@@ -648,7 +647,6 @@ def validate_cards(
     card_guard_skip_files = {
         "SettingsCard.swift",
         "DataPermissionsStyle.swift",
-        "DedicatedUtilitySettings.swift",
         "RadialItemEditor.swift",
         "AppInstallerTab.swift",
         "AppUninstallerTab.swift",

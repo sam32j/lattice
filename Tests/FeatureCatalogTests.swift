@@ -561,9 +561,6 @@ enum FeatureCatalogTests {
         }
         let runtimeSource = (try? String(contentsOfFile: "Sources/Lattice/App/FeatureRuntime.swift",
                                          encoding: .utf8)) ?? ""
-        suite.expect(runtimeSource.contains(
-            "setAvailable(AppFeature.hubInstallableFeatures, available, enablingFirstInstalls: false)"),
-               "install all makes features available without switching on their behavior")
 
         // Most updating installs never saved an availability, so this list is
         // what they have: a feature leaving it would vanish for all of them.
@@ -644,21 +641,6 @@ enum FeatureCatalogTests {
             suite.expect(false, "Watch availability suite can be created")
         }
 
-        // The Features page offers installed switches that were never turned
-        // on. Only switches nothing else leans on qualify, and only while
-        // they are off and were never saved.
-        let offeredWhenUnused = AppFeature.offeredWhenNeverSwitchedOn
-        suite.expect(!offeredWhenUnused.contains(.notch) && !offeredWhenUnused.contains(.shelf)
-                && !offeredWhenUnused.contains(.textSnippets) && !offeredWhenUnused.contains(.switcher)
-                && !offeredWhenUnused.contains(.radialMenu)
-                && offeredWhenUnused.allSatisfy { !$0.enabledKeys.isEmpty && $0.group != .dynamicIsland },
-               "features other features lean on are never offered for uninstalling as unused")
-        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.featureHubKeptFeatures),
-               "features someone chose to keep travel in backups, so a restored Mac never offers them again")
-        let hubUndoSource = (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/FeatureHubSettings.swift",
-                                         encoding: .utf8)) ?? ""
-        suite.expect(hubUndoSource.isEmpty,
-               "the retired unused-feature offer has no remaining UI")
         suite.expect(FeatureGroup.allCases.map { AppFeature.features(in: $0).count }.reduce(0, +)
                 == AppFeature.allCases.count,
                "every feature belongs to exactly one group")
@@ -698,36 +680,8 @@ enum FeatureCatalogTests {
 
         // MARK: Hardware-gated installs
 
-        let featureHubSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Settings/FeatureHubSettings.swift",
-            encoding: .utf8)) ?? ""
         suite.expect(runtimeSource.contains("return !available || feature.isHardwareSupported"),
                "page activation still passes the runtime hardware gate")
-        suite.expect(AppFeature.hubInstallableFeatures.isEmpty,
-               "retiring Features leaves no hub installation choices")
-        // The first top-level member opened by `declaration`, with comment lines
-        // and whitespace dropped, so a layout check reads structure only.
-        func compactMember(_ declaration: String, in source: String) -> String {
-            let code = source
-                .components(separatedBy: declaration).dropFirst().first?
-                .components(separatedBy: "\n    }\n").first ?? ""
-            return code.split(separator: "\n")
-                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-                .joined()
-                .filter { !$0.isWhitespace }
-        }
-        // Issue #2270: nested in the page's plain stack, the lazy stack resized
-        // it as group cards came into view and could keep redoing its layout
-        // until Settings froze. A source check on the page's `content` with
-        // comment lines dropped: it keeps that structure from coming back, not
-        // the scrolling itself, which only a scroll run shows.
-        let compactHubContent = compactMember("private var content: some View {", in: featureHubSource)
-        suite.expect(compactHubContent.isEmpty && !FeatureVisibilitySupport.isPageVisible(.features, isAvailable: { _ in true }),
-               "the retired hub has no rendered content or visible destination")
-        // A lazy stack on the Monitor pages re-measures and re-anchors its rows
-        // without settling once the Bars options make the menu bar card taller,
-        // which hangs Settings on the first scroll. The same kind of source
-        // check: it keeps the eager stacks, not the scrolling itself.
         let monitorSources = ["MonitorSettings.swift", "MonitorMenuBarSettings.swift"].map {
             (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/" + $0, encoding: .utf8)) ?? ""
         }
@@ -2078,8 +2032,6 @@ enum FeatureCatalogTests {
                 && AppFeature.diskImageInstaller.settingsDestination
                 == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller),
                "Music Blocking and DMG Installer use their owning settings pages")
-        suite.expect(AppFeature.allCases.allSatisfy(\.hasNavigableSettingsDestination),
-               "all features have a reachable settings destination")
         suite.expect(FeatureVisibilitySupport.monitorFeatures.allSatisfy {
                     $0.settingsDestination == FeatureSettingsDestination(.monitor)
                 },
@@ -2113,31 +2065,6 @@ enum FeatureCatalogTests {
         settingsRouter.consumeDestinationRequest(id: repeatedSettingsRequestID)
         suite.expect(settingsRouter.pendingDestinationRequest == nil,
                "a handled Settings destination request is cleared")
-
-        let featuresDestination = FeatureSettingsDestination(.features)
-        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
-        let firstFeatureTargetRequestID = settingsRouter.requestID
-        suite.expect(settingsRouter.page == .appManager
-                && settingsRouter.pendingDestinationRequest?.id == firstFeatureTargetRequestID
-                && settingsRouter.pendingFeatureTarget == nil,
-               "legacy Features requests open the target owning page")
-        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
-        let secondFeatureTargetRequestID = settingsRouter.requestID
-        suite.expect(secondFeatureTargetRequestID != firstFeatureTargetRequestID
-                && settingsRouter.pendingDestinationRequest?.id == secondFeatureTargetRequestID,
-               "repeated requests for the same target feature remain observable")
-        settingsRouter.consumeFeatureTarget(id: firstFeatureTargetRequestID)
-        suite.expect(settingsRouter.pendingDestinationRequest?.id == secondFeatureTargetRequestID,
-               "consuming an older feature-target request cannot clear a newer target")
-        settingsRouter.consumeFeatureTarget(id: secondFeatureTargetRequestID)
-        suite.expect(settingsRouter.pendingFeatureTarget == nil,
-               "a handled feature-target request is cleared")
-        settingsRouter.request(featuresDestination, targetFeature: .diskImageInstaller)
-        suite.expect(settingsRouter.page == .appManager && settingsRouter.pendingFeatureTarget == nil,
-               "requesting a different target feature is observable")
-        settingsRouter.request(repeatedDestination)
-        suite.expect(settingsRouter.pendingFeatureTarget == nil,
-               "a later generic request clears any unconsumed feature target so it cannot leak into unrelated navigation")
 
         settingsRouter.request(FeatureSettingsDestination(.cleaner))
         suite.expect(settingsRouter.page == .cleaner,
@@ -2222,14 +2149,13 @@ enum FeatureCatalogTests {
                 && historyRouter.requestID == branchedHistoryRequestID,
                "a new sidebar visit after Back discards forward history")
         historyRouter.goBack()
-        historyRouter.request(FeatureSettingsDestination(.features), targetFeature: .homebrew)
+        historyRouter.request(AppFeature.homebrew.settingsDestination)
         historyRouter.goForward()
         suite.expect(historyRouter.page == .appManager,
                "a destination request after Back also discards forward history")
         historyRouter.page = .dataPermissions
         suite.expect(historyRouter.destination == FeatureSettingsDestination(.dataPermissions)
-                && historyRouter.pendingDestinationRequest == nil
-                && historyRouter.pendingFeatureTarget == nil,
+                && historyRouter.pendingDestinationRequest == nil,
                "direct page navigation synchronizes the destination and clears stale reveal requests")
 
         let generalToolRouter = SettingsRouter()

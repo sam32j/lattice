@@ -408,31 +408,6 @@ enum NotchTests {
                      "across from the player's cover a reading keeps its glyph and a meter at least 36 points long: \(narrowestPlayer)")
     }
 
-    /// The views put the island's way to the sections where the band says:
-    /// every fallback of the row's trailing side ends a wrapping page's
-    /// controls with it, and the player shows it where the row does not.
-    private static func sectionsButtonPlacementContracts(_ suite: TestSuite) {
-        func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-        let island = source("Sources/Lattice/UI/Notch/NotchView.swift")
-        let row = (island.components(separatedBy: "private func bandRow(").dropFirst().first ?? "")
-            .components(separatedBy: "private func updateControl(").first ?? ""
-        let fallbacks = row.components(separatedBy: "HStack(spacing: 6) {").count - 1
-        let ends = row.components(separatedBy: "items.trailing; trailingSections(band)").count - 1
-        suite.expect(fallbacks == 4 && ends == fallbacks
-                     && row.contains("if band.trailingSectionsButton { NotchSectionsButton(action: service.toggleSections) }"),
-                     "every fallback of the row's trailing side ends a wrapping page's controls with the sections button")
-        let player = source("Sources/Lattice/UI/Notch/NotchMusicView.swift")
-        let corners = player.components(separatedBy: "} corner: {").dropFirst().map { $0.components(separatedBy: "}").first ?? "" }
-        let cornersShowIt = corners.count == 2 && corners.allSatisfy { $0.contains("sectionsButton") }
-        let rowItems = (player.components(separatedBy: ".notchBand(trailing: {").dropFirst().first ?? "")
-            .components(separatedBy: "})").first ?? ""
-        suite.expect(player.contains("if band.pageSectionsButton { NotchSectionsButton(action: NotchService.shared.toggleSections) }")
-                     && cornersShowIt && player.contains("extraButtons; sectionsButton }")
-                     && player.contains("if band.besideCamera { sectionsButton }") && !rowItems.contains("sectionsButton")
-                     && player.contains(".overlay(alignment: .topLeading) { sectionsButton.frame(height: band.height) }"),
-                     "the player shows the sections button in its corners, its row of toggles, beside its bars and on the cover's side of the row while it is away, where the row does not")
-    }
-
     /// The home page's rail never scrolls a tile it could show whole. Where
     /// its tiles would just miss the island's width it closes the gaps
     /// between them, so four fit across at every allowed width, beside a

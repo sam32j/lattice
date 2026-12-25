@@ -114,7 +114,7 @@ extension NotchSettings {
          String(cameraEnabled), String(accessoriesEnabled), String(hapticFeedback),
          String(shelfWindow), String(dragReveal),
          String(hoverExpand), String(hideUntilHover), String(hiddenShowsActivity), String(showActivityInFullscreen), String(coversMenus),
-         display, silhouette, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
+         display, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
          String(brightness), String(keyboardLight),
          String(microphone), String(battery), String(clipboard), String(clipboardWindow), String(snippetsWindow), clipboardCardSize,
          String(trackChange), String(captureOpenEditor), String(showInCaptures),

@@ -29,7 +29,6 @@ final class SettingsRouter: ObservableObject {
 
     @Published var page: SettingsPage = .general {
         didSet {
-            if page == .features { page = .general }
             guard page != oldValue else { return }
             // Leaving the page ends a view inside it: back on the page, its
             // root shows, and history never returns into the stale view.
@@ -38,7 +37,6 @@ final class SettingsRouter: ObservableObject {
             sidebarFeature = nil
             pendingDestinationRequest = nil
             pendingHighlightTitle = nil
-            pendingFeatureTarget = nil
             if !isTraversingHistory {
                 history.removeSubrange((historyIndex + 1)..<history.count)
                 history.append(HistoryEntry(destination: destination, sidebarFeature: nil))
@@ -53,11 +51,6 @@ final class SettingsRouter: ObservableObject {
     /// One-shot highlight title for `.settingsSearchable(...)` rows/cards that
     /// have no dedicated `SettingsSectionAnchor`.
     @Published private(set) var pendingHighlightTitle: String?
-    /// One-shot hint for the Features hub: which feature row to reveal once
-    /// the requested page lands. Always set (to nil when no target is given)
-    /// on every `request`, so a stale target from an earlier search can never
-    /// leak into a later, unrelated navigation.
-    @Published private(set) var pendingFeatureTarget: SettingsFeatureTargetRequest?
     /// One-shot hint for the Cleaner page's tool switcher, so a panel surface
     /// can land directly on a specific tool. Consumed and cleared on arrival.
     /// One-shot hint for the Dynamic Island page, so a section of the island
@@ -78,14 +71,9 @@ final class SettingsRouter: ObservableObject {
 
     /// `replacingVisit` swaps what the current visit shows without adding a
     /// history entry, for a fallback when the visited tool went away.
-    func request(_ destination: FeatureSettingsDestination, targetFeature: AppFeature? = nil,
+    func request(_ destination: FeatureSettingsDestination,
                  sidebarFeature: AppFeature? = nil, replacingVisit: Bool = false,
                  highlightTitle: String? = nil, highlight: Bool = true) {
-        if destination.page == .features {
-            request(targetFeature?.settingsDestination ?? FeatureSettingsDestination(.general),
-                    sidebarFeature: targetFeature, replacingVisit: replacingVisit)
-            return
-        }
         notchSettingsTab = nil
         let requestID = UUID()
         let samePage = page == destination.page
@@ -110,9 +98,6 @@ final class SettingsRouter: ObservableObject {
         }
         pendingDestinationRequest = SettingsDestinationRequest(id: requestID, destination: destination, highlight: highlight)
         pendingHighlightTitle = highlightTitle
-        pendingFeatureTarget = targetFeature.map {
-            SettingsFeatureTargetRequest(id: requestID, feature: $0)
-        }
         self.requestID = requestID
     }
 
@@ -206,11 +191,4 @@ final class SettingsRouter: ObservableObject {
         pendingHighlightTitle = nil
     }
 
-    /// Clears only the feature target a view actually revealed. Mirrors
-    /// `consumeDestinationRequest`: a newer request that arrived while the
-    /// Features hub was still laying out must survive.
-    func consumeFeatureTarget(id: UUID) {
-        guard pendingFeatureTarget?.id == id else { return }
-        pendingFeatureTarget = nil
-    }
 }

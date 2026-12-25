@@ -105,7 +105,7 @@ struct NotchSettings: View {
             .settingsExpansionAnimation(value: [hover, hideUntilHover, hoverExpand, shortcutEnabled,
                 shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
                 permissions.accessibility])
-            .settingsExpansionAnimation(value: [idle, size, silhouette, display])
+            .settingsExpansionAnimation(value: [idle, size, display])
             .settingsExpansionAnimation(value: [enabled, hiddenShowsActivity, gesturesEnabled, notificationsEnabled,
                                                 volume, brightness, keyboardLight, watchEnabled])
             .settingsExpansionAnimation(value: permissions.calendarAccess == .fullAccess)
@@ -310,7 +310,7 @@ struct NotchSettings: View {
                                 .settingsSearchable(FeatureStrings.notchOpening(l10n.language).opening,
                                                     anchor: .notchBehavior, feature: .notch,
                                                     shownWhen: DefaultsKey.notchEnabled,
-                                                    aliases: ["hover", "click to open", "silhouette", "capsule", "camera fit"])
+                                                    aliases: ["hover", "click to open", "capsule"])
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 

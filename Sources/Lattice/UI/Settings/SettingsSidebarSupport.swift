@@ -30,7 +30,6 @@ enum SettingsSidebarSupport {
                       preferredFeatures: [AppFeature], includePage: Bool,
                       isAvailable: (AppFeature) -> Bool,
                       featureTitle: (AppFeature) -> String) -> [SettingsSidebarItem] {
-        guard FeatureVisibilitySupport.isPageVisible(page, isAvailable: isAvailable) else { return [] }
         let pageItem = SettingsSidebarItem(id: .page(page),
                                            destination: FeatureSettingsDestination(page),
                                            title: title, icon: icon)

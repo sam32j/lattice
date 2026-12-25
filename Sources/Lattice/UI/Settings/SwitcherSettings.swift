@@ -52,7 +52,6 @@ struct SwitcherSettingsSection: View {
         switcherReplacesSystemShortcuts && secureInput.holder != .off && !switcherCoversSecureInput
     }
 
-
     var body: some View {
         switcherCard
             .settingsSectionAnchor(.switcher, cornerRadius: 16)
@@ -446,17 +445,3 @@ private struct SwitcherLayoutChoice: View {
 private enum SwitcherLayout: Hashable {
     case windows, icons, simple
 }
-
-#if LATTICE_DEVELOPMENT
-/// Rendering probe only: the three layout tiles as the Settings page draws them.
-struct SwitcherLayoutTilesPreview: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            SwitcherLayoutChoice(layout: .windows, title: "Window previews", caption: "Live thumbnails.", selected: false) {}
-            SwitcherLayoutChoice(layout: .icons, title: "Large icons", caption: "Icons, previews below.", selected: true) {}
-            SwitcherLayoutChoice(layout: .simple, title: "Simple list", caption: "Icons only.", selected: false) {}
-        }
-        .padding(12)
-    }
-}
-#endif
