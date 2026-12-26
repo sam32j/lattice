@@ -999,7 +999,7 @@ enum ScreenshotFeatureTests {
                     "NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)"),
                "a recent captures palette appears promptly and leaves when another app activates")
         let panelRecentCapturesSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/MenuPanel/PanelRecentCapturesView.swift",
+            contentsOfFile: "Sources/Lattice/UI/Screenshot/RecentCapturesView.swift",
             encoding: .utf8)) ?? ""
         suite.expect(!panelRecentCapturesSource.contains("style: .relative")
                 && panelRecentCapturesSource.contains("formattedCaptureTime")

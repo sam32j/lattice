@@ -24,7 +24,7 @@ extension AppFeature {
 
     /// Titles reuse the strings users already see across the app; only names
     /// with no clean existing form live in the hub strings.
-    func hubTitle(_ s: Strings, hub: FeatureHubStrings,
+    func hubTitle(_ s: Strings, hub: FeatureCatalogStrings,
                   language: AppLanguage = L10n.shared.language) -> String {
         switch self {
         case .switcher: return s.tabSwitcher
@@ -110,14 +110,14 @@ extension AppFeature {
     /// The line under the title on a feature's off page. Most pages reuse
     /// the hub's description; a page whose description lists its actions
     /// says what it is for instead.
-    func emptyStateDescription(_ hub: FeatureHubStrings) -> String {
+    func emptyStateDescription(_ hub: FeatureCatalogStrings) -> String {
         switch self {
         case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).emptyStateDescription
         default: return hubDescription(hub)
         }
     }
 
-    func hubDescription(_ hub: FeatureHubStrings) -> String {
+    func hubDescription(_ hub: FeatureCatalogStrings) -> String {
         switch self {
         case .switcher: return hub.descSwitcher
         case .dockPreview: return hub.descDockPreview

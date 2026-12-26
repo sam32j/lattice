@@ -188,7 +188,7 @@ enum CommandBarFeatureTests {
         // an action or turn its English name into another runnable entry.
         for language in AppLanguage.allCases {
             let strings = Strings.localized(language)
-            let hub = FeatureStrings.hub(language)
+            let hub = FeatureStrings.catalog(language)
             for (feature, expected) in [
                 (AppFeature.mouseButtonShortcuts, FeatureStrings.mouseButtons(language).pageTitle),
                 (.textSnippets, FeatureStrings.snippets(language).pageTitle),
@@ -2177,17 +2177,17 @@ enum CommandBarFeatureTests {
         suite.expect(CommandBarSearch.rankedIndexes(candidates: boosted, matching: "capturar") == [0],
                "a boost never resurrects a non-match")
         let awakeRows = [
-            ("settings.feature.keepAwake", "Keep Awake"),
-            ("action.keepAwake.15", "Keep awake for 15 minutes"),
-            ("action.keepAwake.30", "Keep awake for 30 minutes"),
-            ("action.keepAwake", "Enable keep awake"),
+            ("settings.feature.keepAwake", "Stay Awake"),
+            ("action.keepAwake.15", "Stay awake for 15 minutes"),
+            ("action.keepAwake.30", "Stay awake for 30 minutes"),
+            ("action.keepAwake", "Enable Stay Awake"),
         ]
         let awakeCandidates = awakeRows.enumerated().map { CommandBarCandidate(index: $0.offset, title: $0.element.1) }
         let awakeIDs = awakeRows.map(\.0)
-        suite.expect(CommandBarSearch.rankedIndexes(candidates: awakeCandidates, matching: "keep awake") == [0, 1, 2, 3],
+        suite.expect(CommandBarSearch.rankedIndexes(candidates: awakeCandidates, matching: "stay awake") == [0, 1, 2, 3],
                "by title alone the Settings page named like the feature leads and the switch comes last")
         suite.expect(CommandBarSearch.featureOrdered(
-                CommandBarSearch.rankedIndexes(candidates: awakeCandidates, matching: "keep awake"),
+                CommandBarSearch.rankedIndexes(candidates: awakeCandidates, matching: "stay awake"),
                 id: { awakeIDs[$0] }, priority: { _ in 0 }) == [3, 1, 2, 0],
                "a feature's switch leads its presets, and its Settings page follows them")
         let mixedIDs = ["settings.feature.micMute", "app.safari", "action.micMute", "action.keepAwake"]

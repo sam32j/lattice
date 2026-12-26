@@ -5,9 +5,9 @@ import AppKit
 import SwiftUI
 
 struct HubStayAwakePopover: View {
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: KeepAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var text: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
     @Environment(\.dismiss) private var dismiss
     @State private var pickingTime = false
@@ -35,7 +35,7 @@ struct HubStayAwakePopover: View {
                 }
                 HStack(spacing: 6) {
                     ForEach([15, 30, 60, 240], id: \.self) { minutes in
-                        sessionButton(KeepAwakeTimeFormat.increment(minutes: minutes, locale: locale)) {
+                        sessionButton(StayAwakeTimeFormat.increment(minutes: minutes, locale: locale)) {
                             pickingTime = false
                             awake.addHubDuration(minutes: minutes)
                         }
@@ -102,9 +102,9 @@ struct HubStayAwakePopover: View {
                         Text(awake.endDate == nil ? text.on : HubStayAwakeSupport.compact(end: awake.endDate, now: now, locale: locale)).monospacedDigit()
                         Image(systemName: "stop.fill").font(.system(size: 8))
                     }
-                    .foregroundStyle(KeepAwakeAppearance.indicatorColor)
+                    .foregroundStyle(StayAwakeAppearance.indicatorColor)
                     .padding(.horizontal, 9).padding(.vertical, 5)
-                    .background(KeepAwakeAppearance.indicatorColor.opacity(0.13), in: Capsule())
+                    .background(StayAwakeAppearance.indicatorColor.opacity(0.13), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .help(String(format: text.stopStatus, Self.status(awake, now: now, l10n: l10n)))
@@ -155,14 +155,14 @@ struct HubStayAwakePopover: View {
         })
     }
 
-    static func announce(_ awake: KeepAwakeManager, l10n: L10n) {
+    static func announce(_ awake: StayAwakeManager, l10n: L10n) {
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: status(awake, now: Date(), l10n: l10n),
                                         .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
-    static func status(_ awake: KeepAwakeManager, now: Date, l10n: L10n) -> String {
-        KeepAwakeHubStatus.text(active: awake.isActive, failed: awake.assertionFailed,
+    static func status(_ awake: StayAwakeManager, now: Date, l10n: L10n) -> String {
+        StayAwakeHubStatus.text(active: awake.isActive, failed: awake.assertionFailed,
                                 paused: awake.sessionPausedForScreenLock, end: awake.endDate,
                                 sessionMinutes: awake.sessionMinutes, now: now, language: l10n.language)
     }

@@ -25,7 +25,7 @@ enum NotchActivityTests {
         gateContracts(suite)
     }
 
-    /// Keep Awake as an activity: off until turned on, gated like the others,
+    /// Stay Awake as an activity: off until turned on, gated like the others,
     /// last in the automatic order, and read in whole minutes like a timer.
     private static func keepAwakeContracts(_ suite: TestSuite) {
         let domain = "io.github.sam32j.lattice.tests.notch-keep-awake"
@@ -36,16 +36,16 @@ enum NotchActivityTests {
         for (key, value) in AppFeature.availabilityDefaults { defaults.set(value, forKey: key) }
         defaults.set(true, forKey: DefaultsKey.notchEnabled)
         defaults.set(true, forKey: AppFeature.keepAwake.availabilityKey)
-        suite.expect(!NotchKeepAwakeSupport.showsActivity(in: defaults),
-                     "Keep Awake stays out of the closed island until it is turned on")
+        suite.expect(!NotchStayAwakeSupport.showsActivity(in: defaults),
+                     "Stay Awake stays out of the closed island until it is turned on")
         defaults.set(true, forKey: DefaultsKey.notchKeepAwakeActivity)
-        suite.expect(NotchKeepAwakeSupport.showsActivity(in: defaults), "the activity follows its own switch")
+        suite.expect(NotchStayAwakeSupport.showsActivity(in: defaults), "the activity follows its own switch")
         defaults.set(false, forKey: AppFeature.keepAwake.availabilityKey)
-        suite.expect(!NotchKeepAwakeSupport.showsActivity(in: defaults),
-                     "removing Keep Awake from the hub removes its activity")
+        suite.expect(!NotchStayAwakeSupport.showsActivity(in: defaults),
+                     "removing Stay Awake from the hub removes its activity")
         defaults.set(true, forKey: AppFeature.keepAwake.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.notchEnabled)
-        suite.expect(!NotchKeepAwakeSupport.showsActivity(in: defaults), "the island's master switch gates it too")
+        suite.expect(!NotchStayAwakeSupport.showsActivity(in: defaults), "the island's master switch gates it too")
         suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.notchKeepAwakeActivity),
                      "the switch travels in settings backup")
 
@@ -56,12 +56,12 @@ enum NotchActivityTests {
                      "a session that can run all day yields to every other activity")
         suite.expect(NotchCompactActivity.keepAwake.module == .controls
                      && NotchCompactActivity.keepAwake.symbol == NotchControlItem.keepAwake.symbol,
-                     "the activity opens Controls, where the Keep Awake tile is, and shows the tile's mark")
+                     "the activity opens Controls, where the Stay Awake tile is, and shows the tile's mark")
 
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let locale = Locale(identifier: "en_US")
         func text(_ seconds: TimeInterval) -> String {
-            NotchKeepAwakeSupport.compactText(until: now.addingTimeInterval(seconds), now: now, locale: locale)
+            NotchStayAwakeSupport.compactText(until: now.addingTimeInterval(seconds), now: now, locale: locale)
         }
         suite.expect(text(30 * 60) == "30′" && text(30 * 60 - 0.5) == "30′" && text(29 * 60 + 1) == "30′"
                      && text(29 * 60) == "29′",
@@ -74,12 +74,12 @@ enum NotchActivityTests {
                      "the last minute, and an end the session has not reached yet, still read one minute")
         for seconds: TimeInterval in [1, 59.5, 60, 61, 1799.5, 3600, 3601, 28_800] {
             let end = now.addingTimeInterval(seconds)
-            let start = NotchKeepAwakeSupport.tickStart(until: end, now: now)
+            let start = NotchStayAwakeSupport.tickStart(until: end, now: now)
             let next = start.addingTimeInterval(60)
-            let minutes = NotchKeepAwakeSupport.minutesLeft(until: end, now: now)
+            let minutes = NotchStayAwakeSupport.minutesLeft(until: end, now: now)
             suite.expect(start <= now && next > now
-                         && NotchKeepAwakeSupport.minutesLeft(until: end, now: next.addingTimeInterval(-0.001)) == minutes
-                         && NotchKeepAwakeSupport.minutesLeft(until: end, now: next) == max(1, minutes - 1),
+                         && NotchStayAwakeSupport.minutesLeft(until: end, now: next.addingTimeInterval(-0.001)) == minutes
+                         && NotchStayAwakeSupport.minutesLeft(until: end, now: next) == max(1, minutes - 1),
                          "the minute clock wakes when the reading changes, \(seconds) seconds before the end")
         }
 
@@ -90,7 +90,7 @@ enum NotchActivityTests {
                                              cameraWidth: notched ? 180 : 0, menuBarHeight: barHeight,
                                              compactSideRoom: 200)
                 for end in [nil, now.addingTimeInterval(45 * 60), now.addingTimeInterval(26 * 3600)] {
-                    let wing = NotchKeepAwakeSupport.stripWing(until: end, now: now, locale: locale, in: original)
+                    let wing = NotchStayAwakeSupport.stripWing(until: end, now: now, locale: locale, in: original)
                     let compact = original.compactTimerGeometry(showsDownloads: false, wing: wing)
                     suite.expect(!compact.compactActivityUsesFooter
                                  && compact.compactActivityWingWidth >= min(wing, NotchTimerSupport.stripWingRange.upperBound)

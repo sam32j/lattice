@@ -175,7 +175,7 @@ struct DockSettings: View {
                 Divider()
                 DockClickSettings()
                     .settingsSectionAnchor(.dockClick, cornerRadius: 12)
-                    .settingsSearchable(FeatureStrings.hub(l10n.language).titleDockClick,
+                    .settingsSearchable(FeatureStrings.catalog(l10n.language).titleDockClick,
                                         anchor: .dockClick, feature: .dockClick)
             }
         }

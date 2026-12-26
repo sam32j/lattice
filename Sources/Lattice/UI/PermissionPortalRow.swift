@@ -12,7 +12,7 @@ struct PermissionPortalRow: View {
     @State private var audioRequest: FeatureWorkCancellation?
     @State private var attemptedManualRequest = false
     let permission: AppPermission
-    let hub: FeatureHubStrings
+    let hub: FeatureCatalogStrings
     let status: Status
     var requestAvailable = false
     var requestInFlight = false

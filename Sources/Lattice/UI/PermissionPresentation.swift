@@ -4,7 +4,7 @@
 import Foundation
 
 extension AppPermission {
-    func name(_ hub: FeatureHubStrings) -> String {
+    func name(_ hub: FeatureCatalogStrings) -> String {
         switch self {
         case .accessibility: return hub.permAccessibility
         case .screenRecording: return hub.permScreenRecording
@@ -26,7 +26,7 @@ extension AppPermission {
         }
     }
 
-    func explainer(_ hub: FeatureHubStrings) -> String {
+    func explainer(_ hub: FeatureCatalogStrings) -> String {
         switch self {
         case .accessibility: return hub.explainAccessibility
         case .screenRecording: return hub.explainScreenRecording

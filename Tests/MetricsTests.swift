@@ -269,12 +269,12 @@ struct MetricsTests {
                 WindowServerCaptureContract.run(suite)
             }),
             ("keep-awake", {
-                KeepAwakeAppearanceTests.run(suite)
-                KeepAwakePreferenceObserverTests.run(suite)
-                KeepAwakeAssertionTests.run(suite)
-                KeepAwakeCatalogContract.run(suite)
-                KeepAwakeLidSleepTests.run { suite.expect($0, $1) }
-                KeepAwakeTimerHandoffTests.run { suite.expect($0, $1) }
+                StayAwakeAppearanceTests.run(suite)
+                StayAwakePreferenceObserverTests.run(suite)
+                StayAwakeAssertionTests.run(suite)
+                StayAwakeCatalogContract.run(suite)
+                StayAwakeLidSleepTests.run { suite.expect($0, $1) }
+                StayAwakeTimerHandoffTests.run { suite.expect($0, $1) }
                 StayAwakeSettingsTests.run(suite)
             }),
             ("wallpaper", {

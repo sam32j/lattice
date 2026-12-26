@@ -13,7 +13,7 @@ struct StayAwakeStatus: Equatable {
         case normalRules
         case endsAt(Date)
         case untilDisabled
-        case automatic(Set<KeepAwakeAutomationCondition>)
+        case automatic(Set<StayAwakeAutomationCondition>)
         case paused
         case restoreFailed
         case activationFailed
@@ -30,7 +30,7 @@ struct StayAwakeStatus: Equatable {
     var caption: Caption
 
     static func make(isActive: Bool, automatic: Bool, end: Date?, failed: Bool, paused: Bool,
-                     conditions: Set<KeepAwakeAutomationCondition>) -> StayAwakeStatus {
+                     conditions: Set<StayAwakeAutomationCondition>) -> StayAwakeStatus {
         var status: StayAwakeStatus
         if !isActive {
             status = StayAwakeStatus(isAwake: false, countdownEnd: nil, pill: nil, caption: .normalRules)

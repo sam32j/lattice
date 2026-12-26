@@ -150,7 +150,7 @@ final class StatusItemController {
     }
 
     private func bind() {
-        KeepAwakeManager.shared.$isActive
+        StayAwakeManager.shared.$isActive
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateIconAppearance()
@@ -190,7 +190,7 @@ final class StatusItemController {
             }
             .store(in: &cancellables)
 
-        let awake = KeepAwakeManager.shared
+        let awake = StayAwakeManager.shared
         awake.$endDate.combineLatest(awake.$activeAutomationConditions, awake.$waitingForPower)
             .removeDuplicates { $0 == $1 }
             .receive(on: DispatchQueue.main)
@@ -349,7 +349,7 @@ final class StatusItemController {
         // text of its own.
         let mainItemHidden = islandHides && button.attributedTitle.length == 0
         mainItemHiddenByChoice = mainItemHidden
-        let keepAwakeActive = KeepAwakeManager.shared.isActive
+        let keepAwakeActive = StayAwakeManager.shared.isActive
 
         // refresh() runs on every monitor tick and lands here; re-rendering
         // the same image every 2 seconds would be wasted composition, so the
@@ -448,7 +448,7 @@ final class StatusItemController {
 
     private func performRefresh() {
         guard let button = statusItem?.button else { return }
-        let manager = KeepAwakeManager.shared
+        let manager = StayAwakeManager.shared
         let strings = L10n.shared.s
         let defaults = UserDefaults.standard
         let snapshot = SystemMonitor.shared.snapshot
@@ -997,8 +997,8 @@ enum BlackHoleGlyph {
     }
 
     static func activeImage() -> NSImage? {
-        guard let source = fixedSizeSymbol(named: KeepAwakeAppearance.symbol) ?? fallback(active: true) else { return nil }
-        return tintedImage(source, color: KeepAwakeAppearance.color)
+        guard let source = fixedSizeSymbol(named: StayAwakeAppearance.symbol) ?? fallback(active: true) else { return nil }
+        return tintedImage(source, color: StayAwakeAppearance.color)
     }
 
     /// System symbols have different natural widths. Center them inside the

@@ -67,8 +67,8 @@ enum SelfUninstallContract {
         static let shared = FeatureRuntime()
         func sync(_ features: [AppFeature]) { events.append("resume features") }
     }
-    struct KeepAwakeManager {
-        static let shared = KeepAwakeManager()
+    struct StayAwakeManager {
+        static let shared = StayAwakeManager()
         func resumeAfterSystemTeardown() { events.append("restore keep awake") }
     }
     struct L10n {

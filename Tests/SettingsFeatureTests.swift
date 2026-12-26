@@ -26,7 +26,7 @@ enum SettingsFeatureTests {
         FinderRemovalTests.run(suite)
         SettingsPageOrderTests.run(suite)
         suite.expect(Strings.enUS.permissionAccessibility == "Device Control and Data Access"
-                     && FeatureStrings.hub(.enUS).permAccessibility == Strings.enUS.permissionAccessibility,
+                     && FeatureStrings.catalog(.enUS).permAccessibility == Strings.enUS.permissionAccessibility,
                      "permission labels consistently use Device Control and Data Access")
         let isCodeLine: (String) -> Bool = {
             !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")

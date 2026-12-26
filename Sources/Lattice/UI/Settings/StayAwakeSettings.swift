@@ -9,7 +9,7 @@ import SwiftUI
 /// more room opens in a sheet, so the page never grows a block in place.
 struct StayAwakeSettings: View {
     @ObservedObject private var l10n = L10n.shared
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var hotkeys = HotkeyManager.shared
     @AppStorage(DefaultsKey.batteryLimit) private var batteryLimit = 10
@@ -32,7 +32,7 @@ struct StayAwakeSettings: View {
     private static let setupProgressDelay: TimeInterval = 0.4
 
     private var strings: StayAwakeSettingsStrings { FeatureStrings.stayAwakeSettings(l10n.language) }
-    private var automation: KeepAwakeAutomationStrings { FeatureStrings.keepAwakeAutomation(l10n.language) }
+    private var automation: StayAwakeAutomationStrings { FeatureStrings.keepAwakeAutomation(l10n.language) }
     private var selectedConditionCount: Int {
         [externalDisplay, connectedToPower, runningApps].filter { $0 }.count
     }
@@ -105,7 +105,7 @@ struct StayAwakeSettings: View {
                 .onChange(of: requireAll) { _, _ in awake.automationPreferencesDidChange() }
             }
         }) {
-            KeepAwakeConditionTiles()
+            StayAwakeConditionTiles()
             if connectedToPower {
                 SettingsControlRow(title: automation.powerDisconnectDelay) {
                     Picker(automation.powerDisconnectDelay, selection: powerDisconnectDelaySelection) {

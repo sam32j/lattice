@@ -828,7 +828,7 @@ enum SwitcherSupport {
     /// stall described on the capture queue (issue #1863).
     static func screenIsInView(session: [String: Any]?, displaysAsleep: Bool) -> Bool {
         SessionActivitySupport.isOnConsole(session)
-            && !KeepAwakeAutomationSupport.isScreenLocked(sessionDictionary: session)
+            && !StayAwakeAutomationSupport.isScreenLocked(sessionDictionary: session)
             && !displaysAsleep
     }
 
