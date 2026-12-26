@@ -218,6 +218,14 @@ enum ShelfDropRoutingTests {
         canvas.draggingExited(nil)
         canvas.draggingExited(nil)
         suite.expect(exits == 1, "a file from elsewhere leaving ends its drop once")
+        var prepared = false, targeted = false
+        let finalPoint = CGPoint(x: 100, y: 50)
+        canvas.dropActions = Context.NotchFileDropActions(
+            canAccept: { _ in true }, enter: { _ in }, accept: { _ in targeted }, exit: {},
+            update: { point in targeted = prepared && point == finalPoint; return targeted },
+            prepareAcceptance: { prepared = true })
+        _ = canvas.beginDrop(board, localSource: false)
+        suite.expect(canvas.finishDrop(board, at: finalPoint), "a fast drop targets the final point after opening")
 
         let notch = Context.Notch()
         notch.endFileDrop()

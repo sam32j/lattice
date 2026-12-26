@@ -116,6 +116,10 @@ enum KillProcessChip: Equatable {
 
 enum KillProcessPrimaryAction: Equatable {
     case quit, stop, forceQuit
+
+    func confirmationKey(for item: KillProcessItem) -> [String] {
+        ["\(self)", "\(item.pid)", "\(item.startedAt ?? 0)"]
+    }
 }
 
 enum KillProcessMenuAction: Equatable {
@@ -421,7 +425,8 @@ enum KillProcessCatalog {
                                notRespondingPIDs: Set<pid_t> = [],
                                frontPID: pid_t? = nil,
                                isKept: (String?) -> Bool = { _ in false },
-                               ownPID: pid_t) -> [KillProcessSection] {
+                               ownPID: pid_t,
+                               heldOrder: [KillProcessScope: [pid_t]] = [:]) -> [KillProcessSection] {
         if scope == .ports {
             let filtered: [KillProcessItem] = items.compactMap { item in
                 let ports = islandPorts(for: item, ownPID: ownPID)
@@ -437,6 +442,15 @@ enum KillProcessCatalog {
             return [KillProcessSection(scope: .ports, items: ordered, expandedByQuery: [])]
         }
 
+        // During hover, keep the same sections and refresh their live rows.
+        // Newly eligible rows join when the pointer leaves.
+        if heldOrder[.attention] != nil || heldOrder[.apps] != nil {
+            let live = Dictionary(items.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+            return [KillProcessScope.attention, .apps].compactMap { section in
+                let rows = (heldOrder[section] ?? []).compactMap { live[$0] }
+                return rows.isEmpty ? nil : KillProcessSection(scope: section, items: rows, expandedByQuery: [])
+            }
+        }
         let attention = items
             .filter { needsAttention($0, notRespondingPIDs: notRespondingPIDs) }
             .sorted { lhs, rhs in

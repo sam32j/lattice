@@ -50,7 +50,7 @@ enum NotchTrace {
 /// long, as offsets into the app for `atos -o <app> -offset`.
 private final class StallWitness: @unchecked Sendable {
     static let shared = StallWitness()
-    private struct State { var watching = false, busySince: CFTimeInterval?, seen: [String] = [] }
+    private struct State { var watching = false, workerRunning = false, busySince: CFTimeInterval?, seen: [String] = [] }
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let mainThread = pthread_mach_thread_np(pthread_self())
     private let image = UInt(bitPattern: _dyld_get_image_header(0))
@@ -66,12 +66,18 @@ private final class StallWitness: @unchecked Sendable {
 
     func watch(_ on: Bool) {
         let starts = state.withLock { state in
-            defer { state.watching = on }
-            return on && !state.watching
+            state.watching = on
+            if !on { state.busySince = nil; state.seen = [] }
+            guard on, !state.workerRunning else { return false }
+            state.workerRunning = true
+            return true
         }
         guard starts else { return }
         Thread.detachNewThread { [self] in
-            while let since = state.withLock({ $0.watching ? .some($0.busySince) : nil }) {
+            while let since = state.withLock({ state -> CFTimeInterval?? in
+                guard state.watching else { state.workerRunning = false; return nil }
+                return .some(state.busySince)
+            }) {
                 if let since, CACurrentMediaTime() - since > 0.02 {
                     let place = mainThreadPlace()
                     state.withLock { if $0.busySince == since, $0.seen.count < 5, $0.seen.last != place { $0.seen.append(place) } }

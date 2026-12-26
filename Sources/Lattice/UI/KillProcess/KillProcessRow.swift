@@ -265,7 +265,7 @@ struct KillProcessRow: View, Equatable {
                                      destructive: primary == .forceQuit,
                                      isDisabled: progress != nil
                                         || (portTargets.map(\.isEmpty) ?? (item.startedAt == nil)),
-                                     armingKey: portTargets ?? []) {
+                                     armingKey: portTargets ?? primary.confirmationKey(for: item)) {
                 // In Ports, Stop ends the processes holding the ports, not the app.
                 if let ports { activity.stopPorts(ports, of: item) } else { activity.perform(primary, on: item) }
             }

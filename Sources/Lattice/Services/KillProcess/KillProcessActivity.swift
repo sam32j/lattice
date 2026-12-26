@@ -120,8 +120,9 @@ final class KillProcessActivity: ObservableObject {
         }
         let departedNow = departed.intersection(alive)
         if departedNow != departed { departed = departedNow }
-        let hungNow = notResponding.intersection(alive)
-        if hungNow != notResponding { notResponding = hungNow }
+        // Timeout evidence bridges the gap until the next WindowServer sample.
+        // Live rows now carry their own current responsiveness.
+        if !notResponding.isEmpty { notResponding.removeAll() }
     }
 
     // MARK: Row actions
