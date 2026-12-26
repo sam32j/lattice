@@ -114,7 +114,6 @@ enum SettingsBackupSupport {
         // What a page's switch brings back when it is turned on again.
         DefaultsKey.monitorModulesBeforeOff,
         DefaultsKey.appManagerModulesBeforeOff,
-        DefaultsKey.diskImageInstallerOpensDiskImages,
     ]
 
     /// Never exported: live state, per-machine placement, private content and
@@ -122,6 +121,7 @@ enum SettingsBackupSupport {
     /// out by construction (they are not preference keys), listed here only
     /// when they would otherwise slip in through the registered set.
     static let machineStateKeys: Set<String> = [
+        DefaultsKey.diskImageInstallerOpensDiskImages,
         DefaultsKey.displaysSwitchedOff,
         DefaultsKey.displaysSwitchedOffFingerprints,
         // Agent profiles are folders on this Mac whose sign-in the cards use,
@@ -510,6 +510,8 @@ enum SettingsBackupSupport {
     /// code that trusts its own settings.
     static func valueLooksRight(_ key: String, _ value: Any) -> Bool {
         switch key {
+        case DefaultsKey.monitorModulesBeforeOff, DefaultsKey.appManagerModulesBeforeOff:
+            return value is [String]
         case DefaultsKey.mouseShortcutAppExceptions:
             guard let lists = value as? [String: [String]] else { return false }
             return lists.allSatisfy { key, apps in

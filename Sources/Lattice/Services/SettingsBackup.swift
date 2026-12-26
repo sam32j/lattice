@@ -300,12 +300,8 @@ enum SettingsBackup {
         guard let data = readFile(at: url) else { return [] }
         let current = fingerprint(data)
         guard loaded != current else { return [] }
-        // Earlier versions loaded it on every launch without keeping count, so
-        // on a Mac that has run one, what differs was changed since.
-        if loaded == nil, defaults.object(forKey: DefaultsKey.lastLaunchedVersion) != nil {
-            defaults.set(current, forKey: DefaultsKey.settingsFileLoaded)
-            return []
-        }
+        // A version can travel in a backup. Only a local fingerprint proves
+        // that this Mac has already applied the current file.
         guard let imported = settings(in: data) else { return [] }
         defaults.set(current, forKey: DefaultsKey.settingsFileLoaded)
         let settings = SettingsBackupSupport.configOverrides(from: imported)
