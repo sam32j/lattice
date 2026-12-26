@@ -76,7 +76,7 @@ struct MetricsTests {
             }),
             ("audio-priority", { AudioPriorityTests.run(suite); AudioPriorityToggleTests.run(suite) }),
             ("audio-settings", { AudioSettingsOwnershipTests.run(suite) }),
-            ("shelf", { ShelfFeatureTests.run(suite) }),
+            ("shelf", { FileCacheFeatureTests.run(suite) }),
             ("overlays", { OverlayPanelTests.run(suite) }),
             ("updates", {
                 UpdateSettingsPresentationTests.run { suite.expect($0, $1) }
@@ -110,7 +110,7 @@ struct MetricsTests {
                 ScreenshotWatermarkTests.run(suite)
                 ScreenshotFeatureTests.run(suite)
                 ScreenshotShareCompletionTests.run(suite)
-                ScreenshotAutoShelfTests.run(suite)
+                ScreenshotAutoFileCacheTests.run(suite)
                 ScreenshotScrollingCaptureTests.run(suite)
                 ScreenshotAttachedCaptureTests.run(suite)
             }),
@@ -128,7 +128,7 @@ struct MetricsTests {
             ("command-bar", {
                 CommandBarFeatureTests.run(suite)
                 QuitAppsSupportTests.run(suite)
-                KillProcessCatalogTests.run(suite)
+                ProcessManagerCatalogTests.run(suite)
                 CommandBarSelectionTests.run(suite)
             }),
             ("transient-paste", { TransientPasteTests.run(suite) }),

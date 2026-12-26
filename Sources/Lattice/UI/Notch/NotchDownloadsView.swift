@@ -341,7 +341,7 @@ private struct NotchDownloadRow: View {
         }
         Button(revealTitle, action: reveal)
         if state == .saved, let shelfTitle {
-            Button(shelfTitle) { _ = ShelfService.shared.addFiles([item.url]) }
+            Button(shelfTitle) { _ = FileCacheService.shared.addFiles([item.url]) }
         }
         if state == .saved {
             Divider()

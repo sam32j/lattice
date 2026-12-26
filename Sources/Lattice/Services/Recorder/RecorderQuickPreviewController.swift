@@ -27,8 +27,8 @@ final class RecorderQuickPreviewController {
     private var quickLookOpen = false
     private var shownInNotch = false
     private let presentationID = UUID()
-    private let shareAnchor = ShelfSharePickerAnchor.Anchor()
-    private let sharePresenter = ShelfSharePresenter()
+    private let shareAnchor = FileCacheSharePickerAnchor.Anchor()
+    private let sharePresenter = FileCacheSharePresenter()
     private let model = RecorderQuickPreviewModel(loadThumbnail: RecentCaptureService.recordingThumbnail)
 
     private init() {}

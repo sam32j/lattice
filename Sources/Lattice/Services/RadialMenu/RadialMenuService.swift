@@ -929,7 +929,7 @@ final class RadialMenuService: ObservableObject {
             case .quickLauncher: LatticeHubService.shared.show()
             case .cameraPreview: CameraPreviewService.shared.show()
             case .scratchpad: ScratchpadService.shared.show()
-            case .shelf: ShelfService.shared.summon()
+            case .shelf: FileCacheService.shared.summon()
             case .cleaner: Self.openSettings(at: .cleaner)
             case .uninstaller: Self.openSettings(at: AppFeature.uninstaller.settingsDestination)
             case .appUpdates:

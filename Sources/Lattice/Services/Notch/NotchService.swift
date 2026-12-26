@@ -615,8 +615,8 @@ final class NotchService: ObservableObject {
     }
 
     var hasWatchActivity: Bool {
-        NotchWatchSupport.isEnabled() && NotchWatchService.shared.isActive
-            && NotchWatchService.shared.activeDestination == .dynamicIsland
+        ScreenWatcherSupport.isEnabled() && ScreenWatcherService.shared.isActive
+            && ScreenWatcherService.shared.activeDestination == .dynamicIsland
     }
 
     var hasDownloadActivity: Bool {
@@ -1063,10 +1063,10 @@ final class NotchService: ObservableObject {
     /// The wider side: the eye at the left end, or the reading, or the
     /// area's own picture when it has no text, with air beside the camera.
     private func watchStripWing(in geometry: NotchGeometry) -> CGFloat {
-        let provisional = geometry.compactWatchGeometry(wing: NotchWatchSupport.stripWingRange.lowerBound)
-        let watch = NotchWatchService.shared
+        let provisional = geometry.compactWatchGeometry(wing: ScreenWatcherSupport.stripWingRange.lowerBound)
+        let watch = ScreenWatcherService.shared
         let size = NotchTimerSupport.stripTextSize(height: provisional.compactActivityContentHeight)
-        let reading = watch.showsThumbnail ? NotchWatchSupport.thumbnailWidth
+        let reading = watch.showsThumbnail ? ScreenWatcherSupport.thumbnailWidth
             : (watch.headline as NSString).size(withAttributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium)
             ]).width.rounded(.up)
@@ -1343,7 +1343,7 @@ final class NotchService: ObservableObject {
         case .videoDownloader:
             return VideoDownloader.shared.panelHeight
         case .urlCleaner:
-            return URLCleanerIslandLayout.height(for: URLCleanerService.shared)
+            return DetrackURLIslandLayout.height(for: DetrackURLService.shared)
         case .deviceControls:
             return DeviceControlsNavigationState.shared.contentHeight
         case .system:
@@ -1631,7 +1631,7 @@ final class NotchService: ObservableObject {
         let strip = compactActivityGeometry
         let trailing = strip.compactActivityWingWidth
         guard trailing > 0 else { return nil }
-        let leading = min(trailing, NotchWatchSupport.watchLeadingWing(in: strip))
+        let leading = min(trailing, ScreenWatcherSupport.watchLeadingWing(in: strip))
         guard leading < trailing else { return nil }
         return NotchNoticeWings(leading: leading, trailing: trailing)
     }
@@ -1832,7 +1832,7 @@ final class NotchService: ObservableObject {
                                           time: NotchCalendarSupport.timeText(countdown, locale: language.formattingLocale()),
                                           geometry: geometry, calendarLeadTime: NotchCalendarService.shared.countdownLeadTime)
         case .watch:
-            let watch = NotchWatchService.shared
+            let watch = ScreenWatcherService.shared
             return layout.watchSurface(reading: watch.headline, thumbnail: watch.showsThumbnail, geometry: geometry)
         case .keepAwake:
             let reading = KeepAwakeManager.shared.endDate.map {
@@ -1934,7 +1934,7 @@ final class NotchService: ObservableObject {
         syncRightClickTap()
         // A watch keeps reading while the island is away, as on the lock
         // screen, and says so with a notification if it cannot show itself.
-        NotchWatchService.shared.syncWithPreferences()
+        ScreenWatcherService.shared.syncWithPreferences()
         // Requested file work can continue while locked, but disabling its
         // feature must still cancel it before presentation resumes.
         NotchFileToolsService.shared.syncWithPreferences()
@@ -1976,7 +1976,7 @@ final class NotchService: ObservableObject {
         if signature != settingsSignature {
             settingsSignature = signature
             bindEvents()
-            if AppFeature.shelf.isAvailable { ShelfService.shared.syncWithPreferences() }
+            if AppFeature.shelf.isAvailable { FileCacheService.shared.syncWithPreferences() }
         }
         if !NotchSupport.routesCapturePreviews(), captureContent != nil {
             let fallback = captureFallback
@@ -2060,7 +2060,7 @@ final class NotchService: ObservableObject {
         running = false
         NotchTimerService.shared.stop()
         NotchAccessoryService.shared.stop()
-        NotchWatchService.shared.syncWithPreferences()
+        ScreenWatcherService.shared.syncWithPreferences()
 
         let fallback = restoreCapture ? captureFallback : captureClose
         clearCapture()
@@ -2071,7 +2071,7 @@ final class NotchService: ObservableObject {
         session = NotchSessionState()
         if AppFeature.mixer.isAvailable { PreciseVolumeRollerService.shared.syncWithPreferences() }
         if AppFeature.brightness.isAvailable || NotchControlItem.keyboardLightIsSupported() { BrightnessService.shared.syncWithPreferences() }
-        if AppFeature.shelf.isAvailable { ShelfService.shared.syncWithPreferences() }
+        if AppFeature.shelf.isAvailable { FileCacheService.shared.syncWithPreferences() }
         fallback?()
     }
 
@@ -2840,7 +2840,7 @@ final class NotchService: ObservableObject {
         case .settings: openSettings()
         case .pin: pinned.toggle()
         case .module(let module):
-            if module == .watch, NotchWatchSupport.destination(origin: .dynamicIsland) != .dynamicIsland {
+            if module == .watch, ScreenWatcherSupport.destination(origin: .dynamicIsland) != .dynamicIsland {
                 perform { ScreenCaptureService.shared.captureForWatcher(fromShortcut: false, origin: .floatingWindow) }
             } else {
                 select(module)
@@ -2866,7 +2866,7 @@ final class NotchService: ObservableObject {
                 RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
             case .shelf:
                 if let module = tool.islandModule(availableModules: modules) { select(module) }
-                else { perform { ShelfService.shared.summon() } }
+                else { perform { FileCacheService.shared.summon() } }
             case .textSnippets:
                 if SnippetPresentationRouting.opensInIsland(origin: .dynamicIsland),
                    let module = tool.islandModule(availableModules: modules) { select(module) }
@@ -3250,7 +3250,7 @@ final class NotchService: ObservableObject {
 
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
         // Leave file drags to the open media card as they cross the island's
-        // edge. The Files page keeps its own Shelf / Optimize destination.
+        // edge. The Files page keeps its own FileCache / Optimize destination.
         acceptsUserInteraction
             && !(directMediaDropWorkspace != nil && pasteboard.types?.contains(.fileURL) == true)
             && (canDropOnShelf || AppFeature.screenshot.isAvailable || AppFeature.screenRecorder.isAvailable
@@ -3264,11 +3264,11 @@ final class NotchService: ObservableObject {
 
     private func canAcceptFilePayload(_ pasteboard: NSPasteboard) -> Bool {
         guard canAcceptFileDrop(pasteboard),
-              !ShelfPasteboardSupport.isReorderDrag((pasteboard.types ?? []).map(\.rawValue)) else { return false }
+              !FileCachePasteboardSupport.isReorderDrag((pasteboard.types ?? []).map(\.rawValue)) else { return false }
         let urls = MediaEditorFileSupport.urls(from: pasteboard)
         if MediaEditorFileOpener.shared.canOpen(urls) || NotchAppDrop(urls: urls) != nil { return true }
-        return canDropOnShelf && !ShelfService.shared.isInternalDragActive
-            && ShelfService.shared.canAcceptPasteboard(pasteboard)
+        return canDropOnShelf && !FileCacheService.shared.isInternalDragActive
+            && FileCacheService.shared.canAcceptPasteboard(pasteboard)
     }
 
     /// Opening lays out a whole page, and the app dragging the file waits for
@@ -3311,7 +3311,7 @@ final class NotchService: ObservableObject {
         choosingFileDropDestination = editorDropAvailable || optimizationDropAvailable || appDrop != nil
         targetsMediaDrop = false
         targetsEditorDrop = false
-        // Without the Shelf the whole island is the install or uninstall zone.
+        // Without the FileCache the whole island is the install or uninstall zone.
         targetsAppDrop = appDrop != nil && !canDropOnShelf
         // The destinations take the place of an open page softly.
         open(canDropOnShelf ? .files : .captures, takeFocus: false,
@@ -3397,7 +3397,7 @@ final class NotchService: ObservableObject {
         let optimize = choosingFileDropDestination && targetsMediaDrop
         let accepted = editor ? MediaEditorFileOpener.shared.open(MediaEditorFileSupport.urls(from: pasteboard)) : optimize
             ? NotchFileToolsService.shared.openMediaDrop(pasteboard)
-            : canDropOnShelf && ShelfService.shared.acceptDrop(pasteboard: pasteboard)
+            : canDropOnShelf && FileCacheService.shared.acceptDrop(pasteboard: pasteboard)
         if accepted {
             heldDrag = false
             if dragPlaceholder { dragPlaceholder = false }
@@ -5461,7 +5461,7 @@ final class NotchService: ObservableObject {
         // one, and a sync for them landed in the middle of the page opening.
         let settings = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] _ in
-            guard !ShelfService.isPersisting else { return }
+            guard !FileCacheService.isPersisting else { return }
             if Thread.isMainThread { self?.schedulePreferenceSync() } else {
                 DispatchQueue.main.async { self?.schedulePreferenceSync() }
             }
@@ -6334,7 +6334,7 @@ final class NotchService: ObservableObject {
         if modules.contains(.watch) {
             // The strip resizes with its reading, and when the area turns
             // out to hold only a picture.
-            let watch = NotchWatchService.shared
+            let watch = ScreenWatcherService.shared
             Publishers.CombineLatest3(watch.$state.removeDuplicates(), watch.$headline.removeDuplicates(),
                                       watch.$preview.map { $0 != nil }.removeDuplicates())
                 .receive(on: DispatchQueue.main)
@@ -6491,13 +6491,13 @@ final class NotchService: ObservableObject {
             }
             .store(in: &subscriptions)
 
-        let urlCleaner = URLCleanerService.shared
+        let urlCleaner = DetrackURLService.shared
         Publishers.Merge(
             urlCleaner.$recent.map { _ in () },
             urlCleaner.$isRunning.map { _ in () }
         )
         .receive(on: DispatchQueue.main)
-        .map { URLCleanerIslandLayout.height(for: urlCleaner) }
+        .map { DetrackURLIslandLayout.height(for: urlCleaner) }
         .removeDuplicates()
         .sink { [weak self] _ in
             guard let self,

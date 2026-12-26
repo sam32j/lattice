@@ -4,7 +4,7 @@
 import AppKit
 
 enum NotchEditorDropTests {
-    private typealias Context = ShelfDropRoutingContract
+    private typealias Context = FileCacheDropRoutingContract
     static func run(_ suite: TestSuite) {
         let board = NSPasteboard.withUniqueName()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -29,7 +29,7 @@ enum NotchEditorDropTests {
             service.beginFileDrop(board)
             suite.expect(service.editorDropAvailable && service.choosingFileDropDestination
                          && service.opened == [.captures],
-                         "an installed image editor offers Island drops without requiring Shelf")
+                         "an installed image editor offers Island drops without requiring FileCache")
             let area = NotchFileToolsSupport.mediaDropArea(in: service.expandedGeometry, size: service.surfaceSize)
             suite.expect(service.updateFileDrop(at: CGPoint(x: area.midX, y: area.midY)) && service.targetsEditorDrop,
                          "the editor-only right destination accepts the supported file")

@@ -2897,7 +2897,7 @@ private final class NotchCanvas: NSView {
         dropActions = actions
         guard wasEnabled != (actions != nil) else { return }
         unregisterDraggedTypes()
-        if actions != nil { registerForDraggedTypes(ShelfService.tileDropTypes) }
+        if actions != nil { registerForDraggedTypes(FileCacheService.tileDropTypes) }
         else { acceptingDrag = false }
     }
 

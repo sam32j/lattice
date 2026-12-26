@@ -145,7 +145,7 @@ enum SettingsReviewRegressionTests {
             $0.item.destination.sectionAnchor == .keyboardBrightnessShortcuts
         } ?? false), "Keyboard light appears in search only on supported Macs")
 
-        // Problem #8 + Task 74-7: URL Cleaner, Video Downloader, Media aliases preserved via view tags
+        // Problem #8 + Task 74-7: Detrack URL, Video Downloader, Media aliases preserved via view tags
         for (query, expectedPage) in [
             ("trackers", SettingsPage.urlCleaner),
             ("Clean URL", SettingsPage.urlCleaner),
@@ -277,17 +277,17 @@ enum SettingsReviewRegressionTests {
         suite.expect(splitSuggestionIDs.count == 2 && Set(splitSuggestionIDs).count == 2,
                      "index-0 keyword suggestions on .energy and .feature(.keepAwake) have distinct IDs")
 
-        // Round 2 A6: Shelf and Text Snippets aliases route to their owning section anchors
+        // Round 2 A6: FileCache and Text Snippets aliases route to their owning section anchors
         let clearOnCloseGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "clear on close", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(clearOnCloseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
-                     "searching 'clear on close' routes to Shelf's .shelfGestures section")
+                     "searching 'clear on close' routes to FileCache's .shelfGestures section")
         let dropZoneGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "edge drag", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(dropZoneGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
-                     "searching 'edge drag' routes to Shelf's .shelfGestures section")
+                     "searching 'edge drag' routes to FileCache's .shelfGestures section")
         let snippetSoundGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "expansion sound", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })

@@ -466,7 +466,7 @@ enum RadialMenuTool: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Hub availability and a feature's own master switch are separate. A
-    /// saved Shelf slice stays dormant while Shelf is explicitly disabled and
+    /// saved FileCache slice stays dormant while FileCache is explicitly disabled and
     /// returns automatically when the user enables it again.
     func isRunnable(isFeatureAvailable: (AppFeature) -> Bool = { $0.isAvailable },
                     boolFor: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) }) -> Bool {

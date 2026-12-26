@@ -8,7 +8,7 @@ enum FeatureMutationGuard {
         case .cleaner: return JunkCleaner.shared.phase == .cleaning
         case .uninstaller: return AppUninstaller.shared.isRemoving
         case .killProcess:
-            return KillProcessService.shared.hasProtectedAction(for: feature)
+            return ProcessManagerService.shared.hasProtectedAction(for: feature)
         case .homebrew, .appUpdates:
             let brew = HomebrewManager.shared
             return (brew.operation != nil && brew.operationOwner == feature)

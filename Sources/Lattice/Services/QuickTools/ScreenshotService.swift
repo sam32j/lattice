@@ -17,10 +17,10 @@ final class ScreenshotService: ObservableObject {
     @Published private(set) var lastCaptureShortcutRegistrationFailed = false
     @Published private(set) var clipboardShortcutRegistrationFailed = false
 
-    /// Used for associating the latest preview and Shelf task with its capture.
+    /// Used for associating the latest preview and FileCache task with its capture.
     private var latestCaptureToken = UUID()
     /// Real history identity survives changes to shortcut/retention settings.
-    /// The token above identifies a preview/Shelf task, not the history UUID.
+    /// The token above identifies a preview/FileCache task, not the history UUID.
     private var latestCaptureHistoryID: UUID?
 
     private let lastCaptureHotkey = QuickToolHotkey(id: 22)
@@ -259,7 +259,7 @@ final class ScreenshotService: ObservableObject {
             case .scrollingRegion(let region):
                 self.captureScrolling(region)
             case .watchRegion(let region):
-                NotchWatchService.shared.watchFromUnifiedSelection(region, origin: .external)
+                ScreenWatcherService.shared.watchFromUnifiedSelection(region, origin: .external)
             case .color:
                 break
             case .cancelled:
@@ -443,7 +443,7 @@ final class ScreenshotService: ObservableObject {
         guard let capture else { return }
         autoShelfTasks.removeValue(forKey: capture)?.cancel()
         if let shelved = autoShelvedItem, shelved.capture == capture {
-            ShelfService.shared.removeItem(shelved.item)
+            FileCacheService.shared.removeItem(shelved.item)
             autoShelvedItem = nil
         }
     }
@@ -488,7 +488,7 @@ final class ScreenshotService: ObservableObject {
         ScreenshotLastCaptureStore.withhold()
     }
 
-    /// Track the latest preview for discard/Shelf ownership and retain the raw
+    /// Track the latest preview for discard/FileCache ownership and retain the raw
     /// screenshot only when Edit latest screenshot is enabled.
     private func beginLatestCapture(_ capture: ScreenshotSelectionController.Capture) {
         latestCaptureToken = UUID()
@@ -559,7 +559,7 @@ final class ScreenshotService: ObservableObject {
             },
             deleteCapture: { [weak self] completion in
                 guard let self else { completion(false); return }
-                // Resolve the same screenshot's live Shelf token before an
+                // Resolve the same screenshot's live FileCache token before an
                 // asynchronous history deletion can race with another capture.
                 // This also works when shortcut retention is switched off.
                 let matchingToken = ScreenshotCaptureOwnership.shelfToken(
@@ -661,7 +661,7 @@ final class ScreenshotService: ObservableObject {
         }
         preview?.close()
         preview = nil
-        // Editing the latest capture takes its raw copy off the Shelf, as
+        // Editing the latest capture takes its raw copy off the FileCache, as
         // Edit in its preview does.
         unshelve(latestCaptureToken)
         openEditor(with: capture)
@@ -913,7 +913,7 @@ final class ScreenshotService: ObservableObject {
             self.autoShelfTasks[token] = nil
             guard !Task.isCancelled, AppFeature.screenshot.isAvailable,
                   ScreenshotSupport.addsCapturesToShelf() else { return }
-            guard let png, let item = ShelfService.shared.shelveGeneratedFile(png, named: name) else {
+            guard let png, let item = FileCacheService.shared.shelveGeneratedFile(png, named: name) else {
                 NSSound.beep()
                 return
             }

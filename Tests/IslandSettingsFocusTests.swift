@@ -40,7 +40,7 @@ enum IslandSettingsFocusTests {
         for (feature, owner) in [
             ("notchCalendar", "NotchCalendarService"), ("notchNotifications", "NotchNotificationService"),
             ("notchDownloads", "NotchDownloadService"), ("notchAgents", "AgentUsageService"),
-            ("notchWatch", "NotchWatchService"), ("notchAccessories", "NotchAccessoryService")
+            ("notchWatch", "ScreenWatcherService"), ("notchAccessories", "NotchAccessoryService")
         ] {
             suite.expect(runtime.contains(".\(feature): {\n            if !AppFeature.\(feature).isAvailable { \(owner).shared.stop() }"),
                          "removing \(feature) stops its service before suspended presentation can return")

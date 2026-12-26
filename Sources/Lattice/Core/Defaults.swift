@@ -182,7 +182,7 @@ enum DefaultsKey {
     static let shelfShortcut = "shelfShortcut"            // GlobalShortcut storage value
     static let shelfShakeToOpen = "shelfShakeToOpen"
     static let shelfDropZoneEnabled = "shelfDropZoneEnabled"
-    static let shelfDockPlacement = "shelfDockPlacement"   // ShelfDockPlacement raw value
+    static let shelfDockPlacement = "shelfDockPlacement"   // FileCacheDockPlacement raw value
     static let shelfEdgeDragEnabled = "shelfEdgeDragEnabled"
     static let shelfCloseAfterDrop = "shelfCloseAfterDrop"
     static let shelfRemoveAfterDrop = "shelfRemoveAfterDrop"
@@ -247,10 +247,10 @@ enum DefaultsKey {
     static let cleanerLastAutoFailed = "cleanerLastAutoFailed"          // Int items left in place
     static let cleanerScreenshotAgeDays = "cleanerScreenshotAgeDays"    // Int, 0 = off
     static let settingsWindowHeight = "settingsWindowHeight"
-    static let shelfItems = "shelfItems"                  // Data: [ShelfPersistedItem] JSON
-    static let urlCleanerEnabled = "urlCleanerEnabled"                     // URL Sanitizer main switch
+    static let shelfItems = "shelfItems"                  // Data: [FileCachePersistedItem] JSON
+    static let urlCleanerEnabled = "urlCleanerEnabled"                     // Detrack URL main switch
     static let urlSanitizerAutoRemove = "urlSanitizerAutoRemove"           // rewrite copied links automatically
-    static let urlSanitizerSites = "urlSanitizerSites"                     // JSON [URLCleaning.Site]; "" = built-ins
+    static let urlSanitizerSites = "urlSanitizerSites"                     // JSON [DetrackURL.Site]; "" = built-ins
     // Clean URL's lists, read once by migrateURLCleanerRules and then removed.
     static let urlCleanerCustomParameters = "urlCleanerCustomParameters"
     static let urlCleanerSiteParameters = "urlCleanerSiteParameters"       // host|name pairs added to one site
@@ -268,7 +268,7 @@ enum DefaultsKey {
     static let desktopCurtainActive = "desktopCurtainActive"
     static let killProcessSortBy = "killProcessSortBy" // cpu | memory | name | pid
     static let killProcessSortAscending = "killProcessSortAscending"
-    // Kill Process's scope (apps | background | ports | system | everything; Island uses apps | ports), one per surface.
+    // Process Manager's scope (apps | background | ports | system | everything; Island uses apps | ports), one per surface.
     static let killProcessScopeSettings = "killProcessScopeSettings"
     static let killProcessScopeHUD = "killProcessScopeHUD"
     static let killProcessScopeIsland = "killProcessScopeIsland"
@@ -1058,8 +1058,8 @@ enum Defaults {
         // On by default (owner's call): it costs nothing until the shelf itself
         // is on, and then the shelf lives handily under the menu bar icon.
         DefaultsKey.shelfDropZoneEnabled: true,
-        DefaultsKey.shelfDockPlacement: ShelfDockPlacement.menuBar.rawValue,
-        // New Shelf behavior stays opt-in for existing users.
+        DefaultsKey.shelfDockPlacement: FileCacheDockPlacement.menuBar.rawValue,
+        // New FileCache behavior stays opt-in for existing users.
         DefaultsKey.shelfEdgeDragEnabled: false,
         // Closing after a drop is new behavior, so it arrives OFF for people
         // who already rely on the panel staying put; removing after a drop
@@ -1189,7 +1189,7 @@ enum Defaults {
         DefaultsKey.notchDownloadsEnabled: true,
         DefaultsKey.notchWatchEnabled: true,
         DefaultsKey.notchWatchSound: true,
-        DefaultsKey.notchWatchCondition: NotchWatchCondition.changes.rawValue,
+        DefaultsKey.notchWatchCondition: ScreenWatcherCondition.changes.rawValue,
         DefaultsKey.notchWatchAlertsEnabled: true,
         DefaultsKey.notchWatchPresentationDestination: CapturePresentationRouting.Preference.automatic.rawValue,
         DefaultsKey.notchWatchShortcutEnabled: false,
@@ -1243,9 +1243,9 @@ enum Defaults {
         DefaultsKey.darkModeShortcut: GlobalShortcut.darkModeDefault.storageValue,
         DefaultsKey.killProcessSortBy: "cpu",
         DefaultsKey.killProcessSortAscending: false,
-        DefaultsKey.killProcessScopeSettings: KillProcessScope.everything.rawValue,
-        DefaultsKey.killProcessScopeHUD: KillProcessScope.everything.rawValue,
-        DefaultsKey.killProcessScopeIsland: KillProcessScope.apps.rawValue,
+        DefaultsKey.killProcessScopeSettings: ProcessManagerScope.everything.rawValue,
+        DefaultsKey.killProcessScopeHUD: ProcessManagerScope.everything.rawValue,
+        DefaultsKey.killProcessScopeIsland: ProcessManagerScope.apps.rawValue,
         DefaultsKey.quitAppsKeepRunning: [String](),
         DefaultsKey.homebrewGroupDependencies: true,
         // The list itself costs nothing until it is opened; only the
@@ -1635,7 +1635,7 @@ enum Defaults {
     }
 
     /// Clean URL kept three lists: names added everywhere, names added to one
-    /// host, and built-in names switched off. URL Sanitizer keeps one list of
+    /// host, and built-in names switched off. Detrack URL keeps one list of
     /// sites. Moves an edited setup over once, then drops the old keys; an
     /// untouched one stays unset and reads as the built-in sites.
     static func migrateURLCleanerRules(in defaults: UserDefaults) {
@@ -1645,8 +1645,8 @@ enum Defaults {
         defer { legacyKeys.forEach(defaults.removeObject(forKey:)) }
         guard defaults.object(forKey: DefaultsKey.urlSanitizerSites) == nil,
               legacy.contains(where: { !$0.isEmpty }) else { return }
-        let sites = URLCleaning.migratedSites(globalNames: legacy[0], siteNames: legacy[1], disabledNames: legacy[2])
-        defaults.set(URLCleaning.Rules(sites: sites).storageValue, forKey: DefaultsKey.urlSanitizerSites)
+        let sites = DetrackURL.migratedSites(globalNames: legacy[0], siteNames: legacy[1], disabledNames: legacy[2])
+        defaults.set(DetrackURL.Rules(sites: sites).storageValue, forKey: DefaultsKey.urlSanitizerSites)
     }
 
     /// Start text filtering off for existing installations as well. A distinct

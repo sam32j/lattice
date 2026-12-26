@@ -403,7 +403,7 @@ private struct RecentCaptureIslandRow: View {
     @State private var imageHovered = false
     @State private var lastOpened: TimeInterval = 0
     @State private var rowWidth: CGFloat = 388
-    private let shareAnchor = ShelfSharePickerAnchor.Anchor()
+    private let shareAnchor = FileCacheSharePickerAnchor.Anchor()
 
     static let imageHeight: CGFloat = 150
     /// Three previews and the gaps between them.
@@ -502,7 +502,7 @@ private struct RecentCaptureIslandRow: View {
             }
             separator
             tool("square.and.arrow.up", screenshot.shareButton, action: share)
-                .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+                .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
             separator
             tool(isScreenshot ? "pencil" : "scissors", screenshot.editButton) { history.perform(.edit, on: entry) }
             CaptureDeleteConfirmationButton(presentation: .island, title: text.remove) {

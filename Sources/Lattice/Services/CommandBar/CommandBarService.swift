@@ -196,7 +196,7 @@ final class CommandBarService: ObservableObject {
     private var selectionEntries: [CommandBarEntry] = [] { didSet { foldedSections[.selection] = nil } }
     private var selectionLoading = false
     /// One row per running process. Read once per opening through
-    /// `KillProcessService`'s own cache, same lifetime as `selectionEntries`.
+    /// `ProcessManagerService`'s own cache, same lifetime as `selectionEntries`.
     private var killProcessEntries: [CommandBarEntry] = [] { didSet { foldedSections[.killProcess] = nil } }
     private var killProcessEntriesLoading = false
     /// One row for whatever single app is selected in Finder's Applications
@@ -1946,7 +1946,7 @@ final class CommandBarService: ObservableObject {
         // Menu commands are a deep list; below two letters it would bury
         // everything the bar itself can do. Running processes are excluded
         // from ordinary typed search entirely - they only surface once you've
-        // explicitly entered the Kill Process category (see categoryContent).
+        // explicitly entered the Process Manager category (see categoryContent).
         if effectiveQuery.count >= 2 {
             pool.append(contentsOf: menuEntries)
         }
@@ -2197,12 +2197,12 @@ final class CommandBarService: ObservableObject {
                                      isDestructive: true) { [weak self] in
                 self?.confirmKillProcessTree(process)
             })
-            if KillProcessService.shared.canRestart(process) {
+            if ProcessManagerService.shared.canRestart(process) {
                 actions.append(RowAction(id: "restartProcess",
                                          title: killStrings.restartButton,
                                          symbolName: "arrow.clockwise") { [weak self] in
                     self?.hide()
-                    KillProcessService.shared.restart(process)
+                    ProcessManagerService.shared.restart(process)
                 })
             }
         }
@@ -2298,9 +2298,9 @@ final class CommandBarService: ObservableObject {
         return cachedApps.first { "app.\($0.id)" == entry.id }
     }
 
-    private func killProcessEntry(for entry: CommandBarEntry) -> KillProcessEntry? {
+    private func killProcessEntry(for entry: CommandBarEntry) -> ProcessManagerEntry? {
         guard entry.id.hasPrefix("kill."), let pid = pid_t(entry.id.dropFirst("kill.".count)) else { return nil }
-        return KillProcessService.shared.entries.first { $0.pid == pid }
+        return ProcessManagerService.shared.entries.first { $0.pid == pid }
     }
 
     private func runningApplication(for app: InstalledApps.InstalledApp) -> NSRunningApplication? {
@@ -2407,7 +2407,7 @@ final class CommandBarService: ObservableObject {
         }
     }
 
-    private func confirmForceKillProcess(_ process: KillProcessEntry) {
+    private func confirmForceKillProcess(_ process: ProcessManagerEntry) {
         hide()
         let killStrings = FeatureStrings.killProcess(L10n.shared.language)
         let alert = NSAlert()
@@ -2418,10 +2418,10 @@ final class CommandBarService: ObservableObject {
         alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        KillProcessService.shared.kill(process, force: true)
+        ProcessManagerService.shared.kill(process, force: true)
     }
 
-    private func confirmKillAllProcesses(_ process: KillProcessEntry) {
+    private func confirmKillAllProcesses(_ process: ProcessManagerEntry) {
         hide()
         let killStrings = FeatureStrings.killProcess(L10n.shared.language)
         let alert = NSAlert()
@@ -2431,10 +2431,10 @@ final class CommandBarService: ObservableObject {
         alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        KillProcessService.shared.killAll(named: process.name, force: false)
+        ProcessManagerService.shared.killAll(named: process.name, force: false)
     }
 
-    private func confirmKillProcessTree(_ process: KillProcessEntry) {
+    private func confirmKillProcessTree(_ process: ProcessManagerEntry) {
         hide()
         let killStrings = FeatureStrings.killProcess(L10n.shared.language)
         let alert = NSAlert()
@@ -2445,7 +2445,7 @@ final class CommandBarService: ObservableObject {
         alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        KillProcessService.shared.killTree(process, force: false)
+        ProcessManagerService.shared.killTree(process, force: false)
     }
 
     /// The row is offered only for an app the shared checks accept, so the
@@ -3180,7 +3180,7 @@ final class CommandBarService: ObservableObject {
     }
 
     /// Every running process, so a name typed directly finds and can kill it.
-    /// Reads through `KillProcessService`'s own cache - shared with the
+    /// Reads through `ProcessManagerService`'s own cache - shared with the
     /// Settings page, so this never shells out to `ps` twice - and only
     /// while the bar is open, same lifetime and guard shape as
     /// `loadSelection(for:)`.
@@ -3188,7 +3188,7 @@ final class CommandBarService: ObservableObject {
         guard AppFeature.killProcess.isAvailable else { return }
         guard !killProcessEntriesLoading else { return }
         killProcessEntriesLoading = true
-        KillProcessService.shared.refresh { [weak self] in
+        ProcessManagerService.shared.refresh { [weak self] in
             guard let self else { return }
             self.killProcessEntriesLoading = false
             guard self.presentationLifecycle.acceptsHomeUpdates(id, isVisible: self.isVisible) else {
@@ -3200,7 +3200,7 @@ final class CommandBarService: ObservableObject {
             }
             let killStrings = FeatureStrings.killProcess(L10n.shared.language)
             self.killProcessEntries = CommandBarCatalog.killProcessEntries(
-                KillProcessService.shared.sortedEntries, killStrings: killStrings)
+                ProcessManagerService.shared.sortedEntries, killStrings: killStrings)
             self.indexEntries()
             self.refreshResults()
         }

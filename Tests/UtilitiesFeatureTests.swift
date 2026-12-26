@@ -28,7 +28,7 @@ enum UtilitiesFeatureTests {
         PTCP
         n*:3000
         """
-        let parsedPorts = KillProcessPortSupport.parseLsof(lsofFixture)
+        let parsedPorts = ProcessManagerPortSupport.parseLsof(lsofFixture)
         suite.expect(parsedPorts.map(\.port) == [3000, 3000, 3000, 3001],
                "port parser keeps every distinct listening endpoint and removes exact duplicates")
         suite.expect(parsedPorts.filter { $0.pid == 123 }.count == 3,
@@ -41,7 +41,7 @@ enum UtilitiesFeatureTests {
         n*:4000
         n127.0.0.1
         """
-        let parsedInvalid = KillProcessPortSupport.parseLsof(invalidEndpointFixture)
+        let parsedInvalid = ProcessManagerPortSupport.parseLsof(invalidEndpointFixture)
         suite.expect(parsedInvalid.count == 1 && parsedInvalid.first?.port == 4000,
                "port parser ignores address lines that lack a port instead of pairing with previous port")
 
@@ -59,17 +59,17 @@ enum UtilitiesFeatureTests {
         n192.168.1.20:8004
         n[fe80::1]:8005
         """
-        let exposed = Dictionary(uniqueKeysWithValues: KillProcessPortSupport.parseLsof(exposedFixture)
-            .map { ($0.port, KillProcessPortSupport.listensOnAllInterfaces($0.address)) })
+        let exposed = Dictionary(uniqueKeysWithValues: ProcessManagerPortSupport.parseLsof(exposedFixture)
+            .map { ($0.port, ProcessManagerPortSupport.listensOnAllInterfaces($0.address)) })
         suite.expect(exposed[5173] == true && exposed[8000] == true && exposed[8001] == true,
                "wildcard IPv4 and IPv6 binds from lsof are marked as listening on all interfaces")
         suite.expect(exposed[8002] == false && exposed[8003] == false,
                "loopback binds stay unmarked because only this Mac can reach them")
         suite.expect(exposed[8004] == false && exposed[8005] == false,
                "a bind to one specific address is not reported as all interfaces")
-        suite.expect(!KillProcessPortSupport.listensOnAllInterfaces("*")
-                && !KillProcessPortSupport.listensOnAllInterfaces(":80")
-                && !KillProcessPortSupport.listensOnAllInterfaces(""),
+        suite.expect(!ProcessManagerPortSupport.listensOnAllInterfaces("*")
+                && !ProcessManagerPortSupport.listensOnAllInterfaces(":80")
+                && !ProcessManagerPortSupport.listensOnAllInterfaces(""),
                "an endpoint without a host part is not marked")
 
         for lang in AppLanguage.allCases {
@@ -79,7 +79,7 @@ enum UtilitiesFeatureTests {
                    && !strings.allInterfacesHelp.contains("\u{2014}"),
                    "the all-interfaces marker is labelled and explained in \(lang)")
             if lang != .enUS {
-                suite.expect(strings.allInterfaces != KillProcessListStrings.enUS.allInterfaces,
+                suite.expect(strings.allInterfaces != ProcessManagerListStrings.enUS.allInterfaces,
                        "the all-interfaces marker is translated for \(lang)")
             }
         }
@@ -88,7 +88,7 @@ enum UtilitiesFeatureTests {
 
         // An integer interpolated into Text("…") is formatted for the locale, so
         // port 5173 read "5,173" in English and "5.173" in Portuguese.
-        let rowSource = (try? String(contentsOfFile: "Sources/Lattice/UI/KillProcess/KillProcessRow.swift",
+        let rowSource = (try? String(contentsOfFile: "Sources/Lattice/UI/ProcessManager/ProcessManagerRow.swift",
                                      encoding: .utf8)) ?? ""
         suite.expect(rowSource.contains("String(port.port)") && !rowSource.contains("\\(port.port)"),
                "Process Manager shows ports without a thousands separator")
@@ -949,7 +949,7 @@ enum UtilitiesFeatureTests {
                                                     boolFor: { _ in true })
                 && RadialMenuTool.cleaningMode.isRunnable(isFeatureAvailable: { _ in true },
                                                           boolFor: { _ in false }),
-               "Shelf wheel slices follow the Shelf master switch without affecting on-demand tools")
+               "FileCache wheel slices follow the FileCache master switch without affecting on-demand tools")
 
         // MARK: Radial menu profiles
 
