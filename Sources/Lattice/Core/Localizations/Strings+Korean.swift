@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "종료",
 
-        keepAwakeTitle: "깨어 있기",
+        stayAwakeTitle: "깨어 있기",
         keepAwakeEndsIn: "남은 시간",
         keepAwakeUntilDisabled: "끌 때까지 유지",
 
@@ -216,7 +216,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Finder에서 선택한 앱 제거",
         uninstallerSelectionUnavailable: "Finder에서 제거할 수 있는 앱을 선택하거나 목록에서 다른 앱을 선택하세요.",
 
-        urlCleanerName: "URL 추적 제거",
+        detrackURLName: "URL 추적 제거",
         urlCleanerInputPlaceholder: "URL 붙여넣기",
         urlCleanerPasteButton: "붙여넣기",
         urlCleanerCopyButton: "복사",
@@ -348,7 +348,7 @@ extension Strings {
         mediaErrorSameOutput: "원본 파일과 다른 저장 위치를 선택하세요.",
         mediaErrorUnsupported: "macOS에서 지원하지 않는 형식입니다.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .ko),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .ko),
         shelfDockPlacement: "위치",
         shelfDockMenuBar: "메뉴 막대 아이콘 아래",
         shelfDockTopCenter: "화면 상단 가운데",

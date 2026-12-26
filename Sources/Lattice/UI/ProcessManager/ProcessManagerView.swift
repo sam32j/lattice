@@ -66,7 +66,7 @@ struct ProcessManagerView: View {
             + expandedPortPIDs.map { Self.expansionKey(.ports, $0) }))
     }
 
-    private var strings: ProcessManagerListStrings { FeatureStrings.killProcessList(l10n.language) }
+    private var strings: ProcessManagerListStrings { FeatureStrings.processManagerList(l10n.language) }
     private var scope: ProcessManagerScope { surface.resolvedScope(rawValue: scopeRaw) }
     private var compact: Bool { surface.isCompact }
 
@@ -441,7 +441,7 @@ struct ProcessManagerScopeMenu: View {
         _scopeRaw = AppStorage(wrappedValue: surface.defaultScope.rawValue, surface.scopeKey)
     }
 
-    private var strings: ProcessManagerListStrings { FeatureStrings.killProcessList(l10n.language) }
+    private var strings: ProcessManagerListStrings { FeatureStrings.processManagerList(l10n.language) }
     private var scope: ProcessManagerScope { surface.resolvedScope(rawValue: scopeRaw) }
 
     private var islandSelection: Binding<String> {

@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "Salir",
 
-        keepAwakeTitle: "Permanecer activo",
+        stayAwakeTitle: "Permanecer activo",
         keepAwakeEndsIn: "Termina en",
         keepAwakeUntilDisabled: "Activo hasta que lo desactives",
 
@@ -215,7 +215,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Desinstalar la app seleccionada en Finder",
         uninstallerSelectionUnavailable: "Selecciona en Finder una app que se pueda desinstalar o elige otra de la lista.",
 
-        urlCleanerName: "Eliminar rastreo de URL",
+        detrackURLName: "Eliminar rastreo de URL",
         urlCleanerInputPlaceholder: "Pega una URL",
         urlCleanerPasteButton: "Pegar",
         urlCleanerCopyButton: "Copiar",
@@ -347,7 +347,7 @@ extension Strings {
         mediaErrorSameOutput: "Elige un destino distinto del archivo original.",
         mediaErrorUnsupported: "Formato no compatible con macOS.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .es),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .es),
         shelfDockPlacement: "Posición",
         shelfDockMenuBar: "Debajo del icono de la barra de menús",
         shelfDockTopCenter: "Arriba, en el centro de la pantalla",

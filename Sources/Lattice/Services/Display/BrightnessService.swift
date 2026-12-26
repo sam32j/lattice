@@ -492,7 +492,7 @@ final class BrightnessService: ObservableObject {
         guard NotchSupport.routes(.keyboardLight), SessionActivity.shared.isActive,
               level.isFinite, (0...1).contains(level) else { return }
         let displayLevel = BrightnessSupport.keyboardLightDisplayLevel(level: level, isSaturated: keyboardLightSaturated)
-        let hubStrings = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let hubStrings = FeatureStrings.stayAwakeHub(L10n.shared.language)
         let readout = BrightnessSupport.keyboardLightDisplayReadout(
             level: level,
             isSaturated: keyboardLightSaturated,

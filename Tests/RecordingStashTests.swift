@@ -69,7 +69,7 @@ enum RecordingStashTests {
             suite.expect((try? Data(contentsOf: source)) == bytes,
                          "history preservation leaves the original take untouched")
 
-            // History is committed regardless of the user's FileCache preference.
+            // History is committed regardless of the user's File Cache preference.
             let history = Service(root: root.appendingPathComponent("second-history"))
             var historyURL: URL?
             history.stashRecording(from: source) { historyURL = $0 }

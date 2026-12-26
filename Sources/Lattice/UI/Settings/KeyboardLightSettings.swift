@@ -40,7 +40,7 @@ struct KeyboardLightSettings: View {
 
     var keyboardLightSlider: some View {
         let strings = FeatureStrings.brightness(l10n.language)
-        let hubStrings = FeatureStrings.keepAwakeHub(l10n.language)
+        let hubStrings = FeatureStrings.stayAwakeHub(l10n.language)
         let isLightOn = brightness.keyboardLightEnabled ?? false
         let readout = BrightnessSupport.keyboardLightDisplayReadout(
             level: brightness.keyboardLightLevel,

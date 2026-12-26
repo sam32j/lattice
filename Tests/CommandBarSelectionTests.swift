@@ -36,10 +36,10 @@ enum CommandBarSelectionTests {
         let s = Strings()
         struct Strings {
             static let enUS = Self()
-            let urlCleanerName = "cleaner"
+            let detrackURLName = "cleaner"
             let urlCleanerCleaned = "cleaned"
             let urlCleanerRemovedFormat = "%@"
-            let shelfName = "shelf"
+            let fileCacheName = "shelf"
         }
     }
     struct Permissions {

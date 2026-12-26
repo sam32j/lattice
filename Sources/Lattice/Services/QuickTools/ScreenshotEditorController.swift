@@ -1944,7 +1944,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
             return
         }
         model.markExported()
-        QuickToolHUD.show(icon: "tray.full", message: L10n.shared.s.shelfName)
+        QuickToolHUD.show(icon: "tray.full", message: L10n.shared.s.fileCacheName)
         window?.close()
     }
 

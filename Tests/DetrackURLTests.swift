@@ -392,8 +392,8 @@ enum DetrackURLTests {
         // MARK: Copy
 
         for language in AppLanguage.allCases {
-            let strings = FeatureStrings.urlSanitizer(language)
-            let reference = FeatureStrings.urlSanitizer(.enUS)
+            let strings = FeatureStrings.detrackURL(language)
+            let reference = FeatureStrings.detrackURL(.enUS)
             let values = Mirror(reflecting: strings).children.compactMap { $0.value as? String }
             let referenceValues = Mirror(reflecting: reference).children.compactMap { $0.value as? String }
             suite.expect(values.count == referenceValues.count && values.allSatisfy { !$0.isEmpty },
@@ -405,19 +405,19 @@ enum DetrackURLTests {
             }
             let mismatched = zip(values, referenceValues).filter { specifiers($0) != specifiers($1) }.map(\.0)
             suite.expect(mismatched.isEmpty, "\(language.rawValue) Detrack URL strings keep their placeholders: \(mismatched)")
-            suite.expect(!Strings.localized(language).urlCleanerName.isEmpty,
+            suite.expect(!Strings.localized(language).detrackURLName.isEmpty,
                          "the page has a name in \(language.rawValue)")
         }
-        let english = FeatureStrings.urlSanitizer(.enUS)
+        let english = FeatureStrings.detrackURL(.enUS)
         expectEqual(english.trackerCount(1, .enUS), "1 tracker", "one tracker")
         expectEqual(english.trackerCount(2, .enUS), "2 trackers", "two trackers")
-        let russian = FeatureStrings.urlSanitizer(.ru)
+        let russian = FeatureStrings.detrackURL(.ru)
         expectEqual([1, 3, 5, 11, 21, 22].map { russian.trackerCount($0, .ru) },
                     ["1 трекер", "3 трекера", "5 трекеров", "11 трекеров", "21 трекер", "22 трекера"],
                     "Russian picks the form by the last digits")
-        let slovak = FeatureStrings.urlSanitizer(.sk)
+        let slovak = FeatureStrings.detrackURL(.sk)
         expectEqual([1, 3, 21].map { slovak.trackerCount($0, .sk) },
                     ["1 sledovač", "3 sledovače", "21 sledovačov"], "Slovak picks the form by the whole number")
-        expectEqual(Strings.enUS.urlCleanerName, "Detrack URL", "the page is called Detrack URL")
+        expectEqual(Strings.enUS.detrackURLName, "Detrack URL", "the page is called Detrack URL")
     }
 }

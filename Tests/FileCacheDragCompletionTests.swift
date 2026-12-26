@@ -265,7 +265,7 @@ enum FileCacheDragCompletionTests {
             }
             rebuild()
             guard let tile = document.subviews.first as? Context.Tile, tile.item.id == service.items[0].id else {
-                suite.expect(false, "the FileCache rebuild mounts the source file tile")
+                suite.expect(false, "the File Cache rebuild mounts the source file tile")
                 return
             }
             let held = DispatchSemaphore(value: 0)
@@ -282,7 +282,7 @@ enum FileCacheDragCompletionTests {
                 ($0 as? NSImageView)?.image?.size == thumbnail.icon.size
             } ?? false
             suite.expect(showsThumbnail && updated?.item.hasContentThumbnail == true,
-                         "the FileCache refreshes the thumbnail during file preparation for \(gesture)")
+                         "the File Cache refreshes the thumbnail during file preparation for \(gesture)")
             switch gesture {
             case .held, .heldBatch: break
             case .mouseUp:
@@ -450,7 +450,7 @@ enum FileCacheDragCompletionTests {
                     try fm.removeItem(at: destination)
                 }
                 suite.expect(service.sourceOperationMask(for: .withinApplication) == .move,
-                       "internal FileCache stacking remains a move for \(label)")
+                       "internal File Cache stacking remains a move for \(label)")
                 service.completeInternalDrag(dropAccepted: false)
                 suite.expect(!service.internalDragHoldsPackageContent && service.removed.isEmpty,
                        "cancelling \(label) clears the protection without removing its tile")

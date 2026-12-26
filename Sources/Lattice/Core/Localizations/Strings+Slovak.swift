@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "Ukončiť",
 
-        keepAwakeTitle: "Zostať bdelý",
+        stayAwakeTitle: "Zostať bdelý",
         keepAwakeEndsIn: "Skončí o",
         keepAwakeUntilDisabled: "Aktívny, kým ho nevypnete",
 
@@ -215,7 +215,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Odinštalovať aplikáciu vybranú vo Finderi",
         uninstallerSelectionUnavailable: "Vyberte vo Finderi aplikáciu, ktorú možno odstrániť, alebo vyberte inú zo zoznamu.",
 
-        urlCleanerName: "Odstrániť sledovanie URL",
+        detrackURLName: "Odstrániť sledovanie URL",
         urlCleanerInputPlaceholder: "Vložte URL",
         urlCleanerPasteButton: "Vložiť",
         urlCleanerCopyButton: "Kopírovať",
@@ -347,7 +347,7 @@ extension Strings {
         mediaErrorSameOutput: "Vyberte cieľ odlišný od pôvodného súboru.",
         mediaErrorUnsupported: "Formát, ktorý macOS nepodporuje.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .sk),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .sk),
         shelfDockPlacement: "Poloha",
         shelfDockMenuBar: "Pod ikonou v lište",
         shelfDockTopCenter: "Hore v strede obrazovky",

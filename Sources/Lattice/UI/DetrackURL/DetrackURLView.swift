@@ -70,7 +70,7 @@ struct DetrackURLView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(l10n.s.urlCleanerName, systemImage: "link")
+            Label(l10n.s.detrackURLName, systemImage: "link")
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
@@ -107,7 +107,7 @@ struct DetrackURLView: View {
     }
 
     private var autoReadyEmptyState: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         return VStack(spacing: 10) {
             Image(systemName: "link")
                 .font(.system(size: 16, weight: .semibold))
@@ -139,7 +139,7 @@ struct DetrackURLView: View {
     }
 
     private var autoCleanHistoryView: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(strings.recentTitle)
@@ -397,7 +397,7 @@ private struct DetrackURLHistoryRow: View {
     }
 
     var body: some View {
-        let strings = FeatureStrings.urlSanitizer(language)
+        let strings = FeatureStrings.detrackURL(language)
         let cornerRadius: CGFloat = inNotch ? 14 : 11
         HStack(spacing: 10) {
             Button(action: onCopyCleaned) {

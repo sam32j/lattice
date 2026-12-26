@@ -844,7 +844,7 @@ enum DefaultsKey {
     static let videoDownloaderUseSystemTools = "videoDownloaderUseSystemTools"
     static let notchVideoDownloader = "notchVideoDownloader"
 
-    /// Features hub availability layer, one key per AppFeature raw value.
+    /// Feature availability layer, one key per AppFeature raw value.
     /// Registered true: unavailable features vanish from every surface and
     /// hold no resources, without ever touching their own enable keys.
     static func featureAvailable(_ id: String) -> String { "featureAvailable.\(id)" }
@@ -1059,7 +1059,7 @@ enum Defaults {
         // is on, and then the shelf lives handily under the menu bar icon.
         DefaultsKey.shelfDropZoneEnabled: true,
         DefaultsKey.shelfDockPlacement: FileCacheDockPlacement.menuBar.rawValue,
-        // New FileCache behavior stays opt-in for existing users.
+        // New File Cache behavior stays opt-in for existing users.
         DefaultsKey.shelfEdgeDragEnabled: false,
         // Closing after a drop is new behavior, so it arrives OFF for people
         // who already rely on the panel staying put; removing after a drop

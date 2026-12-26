@@ -250,7 +250,7 @@ enum PreferencesFeatureTests {
                "the match mode picker sits in the Start automatically header only while two conditions can combine")
         let matchModeWidth = 308.0 - 20 - 19 - 22
         for language in AppLanguage.allCases {
-            let strings = FeatureStrings.keepAwakeAutomation(language)
+            let strings = FeatureStrings.stayAwakeAutomation(language)
             suite.expect(strings.activeStatus(for: [], waitingForPower: true) == strings.waitingForPower
                    && strings.activeStatus(for: [.externalDisplay], waitingForPower: true) == strings.waitingForPower
                    && strings.activeStatus(for: [.externalDisplay], waitingForPower: false) == strings.externalDisplayActive

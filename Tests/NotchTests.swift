@@ -4393,11 +4393,11 @@ enum NotchTests {
                      && NotchQuickUtility.shelf.islandModule(routesShelf: false, availableModules: [.hub, .files]) == nil
                      && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub, .snippets]) == .snippets
                      && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub]) == nil,
-                     "FileCache and Text Snippets report their island module only when hosted in the island")
+                     "File Cache and Text Snippets report their island module only when hosted in the island")
         suite.expect(NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: true, availableModules: [.hub, .files])
                      && !NotchQuickUtility.shelf.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: true, availableModules: [.hub, .files])
                      && !NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .files]),
-                     "FileCache Quick Access button highlights only when hosted in the island and .files is selected")
+                     "File Cache Quick Access button highlights only when hosted in the island and .files is selected")
         suite.expect(NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .snippets])
                      && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: false, availableModules: [.hub, .snippets])
                      && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub]),

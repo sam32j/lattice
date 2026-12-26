@@ -19,7 +19,7 @@ struct StayAwakeSessionCard: View {
     static let chipMinutes = [15, 30, 60, 240]
 
     private var strings: StayAwakeSettingsStrings { FeatureStrings.stayAwakeSettings(l10n.language) }
-    private var hub: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var hub: StayAwakeHubStrings { FeatureStrings.stayAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
 
     private var status: StayAwakeStatus {
@@ -151,7 +151,7 @@ struct StayAwakeSessionCard: View {
                           end.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale)))
         case .untilDisabled: return l10n.s.keepAwakeUntilDisabled
         case .automatic(let conditions):
-            return FeatureStrings.keepAwakeAutomation(l10n.language)
+            return FeatureStrings.stayAwakeAutomation(l10n.language)
                 .activeStatus(for: conditions, waitingForPower: awake.waitingForPower)
         case .paused: return hub.paused
         case .restoreFailed: return hub.restoreFailed

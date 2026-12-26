@@ -15,7 +15,7 @@ struct HubStayAwakeControl: View {
     @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var hub = LatticeHubService.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var text: StayAwakeHubStrings { FeatureStrings.stayAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
     @State private var showingOptions = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -223,8 +223,8 @@ struct HubStayAwakeControl: View {
             if !visible { showingOptions = false }
         })
         .help(awake.waitingForPower
-              ? FeatureStrings.keepAwakeAutomation(l10n.language).waitingForPower
-              : l10n.s.keepAwakeTitle)
+              ? FeatureStrings.stayAwakeAutomation(l10n.language).waitingForPower
+              : l10n.s.stayAwakeTitle)
         .onChange(of: awake.endDate) { _, end in
             // Only a running session moves the end; the stop keeps the last one.
             if awake.isActive { shownEnd = end }

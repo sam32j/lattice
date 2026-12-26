@@ -73,7 +73,7 @@ enum UtilitiesFeatureTests {
                "an endpoint without a host part is not marked")
 
         for lang in AppLanguage.allCases {
-            let strings = FeatureStrings.killProcessList(lang)
+            let strings = FeatureStrings.processManagerList(lang)
             suite.expect(!strings.allInterfaces.isEmpty && !strings.allInterfacesHelp.isEmpty
                    && !strings.allInterfaces.contains("\u{2014}")
                    && !strings.allInterfacesHelp.contains("\u{2014}"),
@@ -949,7 +949,7 @@ enum UtilitiesFeatureTests {
                                                     boolFor: { _ in true })
                 && RadialMenuTool.cleaningMode.isRunnable(isFeatureAvailable: { _ in true },
                                                           boolFor: { _ in false }),
-               "FileCache wheel slices follow the FileCache master switch without affecting on-demand tools")
+               "File Cache wheel slices follow the File Cache master switch without affecting on-demand tools")
 
         // MARK: Radial menu profiles
 

@@ -91,7 +91,7 @@ struct NotchNotice: Equatable {
         if event == .capsLock {
             // The dot alone on the left; "On" and "Off" share one width on
             // the right, so toggling never resizes the island.
-            let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+            let hub = FeatureStrings.stayAwakeHub(L10n.shared.language)
             let widest = max(measured(hub.on), measured(hub.off), measured(detail))
             return NotchNoticeWings(leading: fitted(Self.capsLockDot), trailing: fitted(widest))
         }
@@ -128,7 +128,7 @@ struct NotchNotice: Equatable {
         guard !detail.hasSuffix("%") else {
             return (detail as NSString).size(withAttributes: [.font: font]).width
         }
-        let hubStrings = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let hubStrings = FeatureStrings.stayAwakeHub(L10n.shared.language)
         let onWidth = (hubStrings.on as NSString).size(withAttributes: [.font: font]).width
         let offWidth = (hubStrings.off as NSString).size(withAttributes: [.font: font]).width
         return max(percentBaseline, onWidth, offWidth)
@@ -3250,7 +3250,7 @@ final class NotchService: ObservableObject {
 
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
         // Leave file drags to the open media card as they cross the island's
-        // edge. The Files page keeps its own FileCache / Optimize destination.
+        // edge. The Files page keeps its own File Cache / Optimize destination.
         acceptsUserInteraction
             && !(directMediaDropWorkspace != nil && pasteboard.types?.contains(.fileURL) == true)
             && (canDropOnShelf || AppFeature.screenshot.isAvailable || AppFeature.screenRecorder.isAvailable
@@ -3311,7 +3311,7 @@ final class NotchService: ObservableObject {
         choosingFileDropDestination = editorDropAvailable || optimizationDropAvailable || appDrop != nil
         targetsMediaDrop = false
         targetsEditorDrop = false
-        // Without the FileCache the whole island is the install or uninstall zone.
+        // Without the File Cache the whole island is the install or uninstall zone.
         targetsAppDrop = appDrop != nil && !canDropOnShelf
         // The destinations take the place of an open page softly.
         open(canDropOnShelf ? .files : .captures, takeFocus: false,
@@ -6883,7 +6883,7 @@ final class NotchService: ObservableObject {
         let on = Self.readCapsLock()
         guard on != capsLockOn else { return }
         capsLockOn = on
-        let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let hub = FeatureStrings.stayAwakeHub(L10n.shared.language)
         let name = FeatureStrings.superKey(L10n.shared.language).capsLockKey
         show(NotchNotice(event: .capsLock, title: "", detail: on ? hub.on : hub.off,
                          symbol: on ? "capslock.fill" : "capslock",

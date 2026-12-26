@@ -304,7 +304,7 @@ enum ProcessManagerCatalog {
             return !port.isEmpty && item.ports.contains { String($0.port).hasPrefix(port) }
         }
         if item.name.lowercased().contains(needle) { return true }
-        let strings = [ProcessManagerListStrings.enUS, FeatureStrings.killProcessList(language)]
+        let strings = [ProcessManagerListStrings.enUS, FeatureStrings.processManagerList(language)]
         if item.ports.contains(where: { port in
             guard let service = port.service else { return false }
             return strings.contains { $0.serviceName(service).lowercased().contains(needle) }

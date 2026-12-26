@@ -1110,7 +1110,7 @@ final class CommandBarService: ObservableObject {
         case .selection: return bar.sourceSelection
         case .files: return bar.sourceFiles
         case .links: return bar.linksTitle
-        case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).pageTitle
+        case .killProcess: return FeatureStrings.processManager(L10n.shared.language).pageTitle
         }
     }
 
@@ -2178,7 +2178,7 @@ final class CommandBarService: ObservableObject {
             })
         }
         if let process = killProcessEntry(for: entry), !process.isProtected {
-            let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+            let killStrings = FeatureStrings.processManager(L10n.shared.language)
             actions.append(RowAction(id: "forceKillProcess",
                                      title: killStrings.forceKillButton,
                                      symbolName: "exclamationmark.octagon",
@@ -2409,7 +2409,7 @@ final class CommandBarService: ObservableObject {
 
     private func confirmForceKillProcess(_ process: ProcessManagerEntry) {
         hide()
-        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let killStrings = FeatureStrings.processManager(L10n.shared.language)
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmForceKillFormat, process.name)
@@ -2423,7 +2423,7 @@ final class CommandBarService: ObservableObject {
 
     private func confirmKillAllProcesses(_ process: ProcessManagerEntry) {
         hide()
-        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let killStrings = FeatureStrings.processManager(L10n.shared.language)
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmKillAllFormat, process.name)
@@ -2436,7 +2436,7 @@ final class CommandBarService: ObservableObject {
 
     private func confirmKillProcessTree(_ process: ProcessManagerEntry) {
         hide()
-        let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+        let killStrings = FeatureStrings.processManager(L10n.shared.language)
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmKillTreeFormat, process.name)
@@ -3198,7 +3198,7 @@ final class CommandBarService: ObservableObject {
                 }
                 return
             }
-            let killStrings = FeatureStrings.killProcess(L10n.shared.language)
+            let killStrings = FeatureStrings.processManager(L10n.shared.language)
             self.killProcessEntries = CommandBarCatalog.killProcessEntries(
                 ProcessManagerService.shared.sortedEntries, killStrings: killStrings)
             self.indexEntries()

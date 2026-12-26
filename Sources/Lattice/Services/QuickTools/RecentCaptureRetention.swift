@@ -4,7 +4,7 @@
 import Foundation
 
 enum RecentCaptureRetention {
-    /// Recent Captures is independent of the File Cache (FileCache). Keep only
+    /// Recent Captures is independent of the File Cache (File Cache). Keep only
     /// the newest N recordings when the user selects a finite history limit.
     static func entries(_ entries: [RecentCaptureEntry], screenshotCutoff: Date?,
                         recordingLimit: Int) -> [RecentCaptureEntry] {

@@ -52,13 +52,6 @@ enum NotchDestinationContract {
         struct Reader { func rememberPasteTarget() {} }
     }
     enum LatticeHubService { static var shared = LatticeHubContract.Launcher() }
-    enum MenuPanelFocus {
-        static let shared = Focus()
-        final class Focus {
-            var normalRequests = 0
-            func showNormalPanel() { normalRequests += 1 }
-        }
-    }
     final class Timer {
         var running = true
         var syncs = 0

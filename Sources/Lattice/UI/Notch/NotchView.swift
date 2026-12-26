@@ -1003,7 +1003,7 @@ extension NotchModule: PanelOrderItem {
         case .hub: return SettingsFollowupStrings.text(.allTools, language)
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .agents: return FeatureStrings.notchAgents(language).title
-        case .watch: return FeatureStrings.notchWatch(language).title
+        case .watch: return FeatureStrings.screenWatcher(language).title
         case .videoDownloader: return VideoDownloaderStrings.pageTitle
         case .snippets: return FeatureStrings.snippets(language).pageTitle
         }

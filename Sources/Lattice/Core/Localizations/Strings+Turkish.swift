@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "Çık",
 
-        keepAwakeTitle: "Uyanık kal",
+        stayAwakeTitle: "Uyanık kal",
         keepAwakeEndsIn: "Kalan süre",
         keepAwakeUntilDisabled: "Sen kapatana kadar etkin",
 
@@ -215,7 +215,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Finder’da seçili uygulamayı kaldır",
         uninstallerSelectionUnavailable: "Finder’da kaldırılabilen bir uygulama seçin veya listeden başka bir uygulama seçin.",
 
-        urlCleanerName: "URL Takip Temizleyici",
+        detrackURLName: "URL Takip Temizleyici",
         urlCleanerInputPlaceholder: "Bir URL yapıştır",
         urlCleanerPasteButton: "Yapıştır",
         urlCleanerCopyButton: "Kopyala",
@@ -347,7 +347,7 @@ extension Strings {
         mediaErrorSameOutput: "Özgün dosyadan farklı bir hedef seç.",
         mediaErrorUnsupported: "Biçim macOS tarafından desteklenmiyor.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .tr),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .tr),
         shelfDockPlacement: "Konum",
         shelfDockMenuBar: "Menü çubuğu simgesinin altında",
         shelfDockTopCenter: "Ekranın üst ortasında",

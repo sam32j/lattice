@@ -138,11 +138,11 @@ enum MediaWorkspaceLayoutTests {
                     board.writeObjects([url as NSURL])
                     notch.beginFileDrop(board)
                     suite.expect(notch.opened.isEmpty && !notch.choosingFileDropDestination,
-                                 "entering from the edge leaves the active media card visible with FileCache on or off")
+                                 "entering from the edge leaves the active media card visible with File Cache on or off")
                     selection.tool = tool
                     selection.inputs = []
                     suite.expect(receiver.acceptDrop([provider(url)]) && settle { selection.inputs == [url] },
-                                 "Finder file reaches the selected \(tool.rawValue) tool with FileCache enabled=\(shelfEnabled)")
+                                 "Finder file reaches the selected \(tool.rawValue) tool with File Cache enabled=\(shelfEnabled)")
                 }
             }
             selection.tool = .imageCompressor

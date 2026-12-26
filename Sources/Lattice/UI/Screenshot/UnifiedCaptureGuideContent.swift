@@ -94,7 +94,7 @@ struct UnifiedCaptureGuideContent: View {
             if model.offersScreenWatcher {
                 stripOptionButton(
                     symbol: "eye",
-                    title: FeatureStrings.notchWatch(l10n.language).stripLabel,
+                    title: FeatureStrings.screenWatcher(l10n.language).stripLabel,
                     isActive: model.screenWatcherEnabled,
                     isEnabled: isEnabled,
                     action: onToggleScreenWatcher

@@ -465,11 +465,11 @@ enum CommandBarCatalog {
             let enabled = UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled)
             entries.append(CommandBarEntry(
                 id: "action.shelf",
-                title: s.shelfName,
-                subtitle: area(.shelf, under: s.shelfName),
+                title: s.fileCacheName,
+                subtitle: area(.shelf, under: s.fileCacheName),
                 icon: .symbol("tray.full"),
                 shortcut: enabled ? roleShortcut(.shelf) : nil,
-                trouble: enabled ? nil : .needsSetup(featureTitle: s.shelfName, page: .shelf),
+                trouble: enabled ? nil : .needsSetup(featureTitle: s.fileCacheName, page: .shelf),
                 run: { _ in afterBeat { FileCacheService.shared.summon() } }))
         }
         if AppFeature.pastePlain.isAvailable {
@@ -496,7 +496,7 @@ enum CommandBarCatalog {
                 id: "action.keepAwake",
                 title: awake.isActive ? s.menuDisableAwake : s.menuEnableAwake,
                 subtitle: area(.keepAwake),
-                keywords: s.keepAwakeTitle,
+                keywords: s.stayAwakeTitle,
                 icon: .symbol(awake.isActive ? "bolt.fill" : "bolt"),
                 shortcut: roleShortcut(.keepAwake),
                 isActive: awake.isActive,
@@ -517,7 +517,7 @@ enum CommandBarCatalog {
                     id: id,
                     title: String(format: bar.keepAwakeForFormat, label),
                     subtitle: area(.keepAwake),
-                    keywords: s.keepAwakeTitle,
+                    keywords: s.stayAwakeTitle,
                     icon: .symbol("bolt.badge.clock"),
                     run: { _ in StayAwakeManager.shared.activate(minutes: minutes) }))
             }
@@ -673,7 +673,7 @@ enum CommandBarCatalog {
                 id: "action.cleanURL",
                 title: bar.actionCleanURL,
                 subtitle: area(.urlCleaner),
-                keywords: s.urlCleanerName,
+                keywords: s.detrackURLName,
                 icon: .symbol("link"),
                 run: { _ in cleanClipboardURL() }))
         }
@@ -776,7 +776,7 @@ enum CommandBarCatalog {
             keepsBarOpen: true,
             run: { _ in CommandBarService.shared.setCategory(.emoji) }))
         if AppFeature.killProcess.isAvailable {
-            let killStrings = FeatureStrings.killProcess(language)
+            let killStrings = FeatureStrings.processManager(language)
             entries.append(CommandBarEntry(
                 id: CommandBarPreferences.killProcessBrowserRowID,
                 title: killStrings.pageTitle,
@@ -1057,7 +1057,7 @@ enum CommandBarCatalog {
     /// directly. Force Kill, Kill All and Process Manager Tree live in the row's
     /// Actions panel, the same place Force Quit and Restart live for apps.
     static func killProcessEntries(_ processes: [ProcessManagerEntry],
-                                   killStrings: ProcessManagerFeatureStrings) -> [CommandBarEntry] {
+                                   killStrings: ProcessManagerStrings) -> [CommandBarEntry] {
         processes.filter { !$0.isProtected }.map { process in
             CommandBarEntry(
                 id: "kill.\(process.pid)",
@@ -1548,7 +1548,7 @@ enum CommandBarCatalog {
                 id: "selection.cleanLink",
                 title: bar.actionCleanURL,
                 subtitle: kind,
-                keywords: [L10n.shared.s.urlCleanerName, Strings.enUS.urlCleanerName,
+                keywords: [L10n.shared.s.detrackURLName, Strings.enUS.detrackURLName,
                            english.actionCleanURL].joined(separator: " "),
                 icon: .symbol("link"),
                 run: { _ in
@@ -1591,7 +1591,7 @@ enum CommandBarCatalog {
                 id: "selection.shelf",
                 title: bar.selectionShelf,
                 subtitle: kind,
-                keywords: [L10n.shared.s.shelfName, Strings.enUS.shelfName,
+                keywords: [L10n.shared.s.fileCacheName, Strings.enUS.fileCacheName,
                            english.selectionShelf].joined(separator: " "),
                 icon: .symbol("tray.full"),
                 run: { _ in keepOnShelf(text) }))
@@ -1622,7 +1622,7 @@ enum CommandBarCatalog {
             NSSound.beep()
             return
         }
-        QuickToolHUD.show(icon: "tray.full", message: L10n.shared.s.shelfName)
+        QuickToolHUD.show(icon: "tray.full", message: L10n.shared.s.fileCacheName)
     }
 
     // MARK: - The calculator answer

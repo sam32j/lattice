@@ -165,7 +165,7 @@ struct VideoDownloaderSearchBar: View {
     }
 
     private var placeholder: String {
-        surface == .settings ? FeatureStrings.urlSanitizer(l10n.language).originalPlaceholder
+        surface == .settings ? FeatureStrings.detrackURL(l10n.language).originalPlaceholder
             : VideoDownloaderStrings.urlPlaceholder
     }
 

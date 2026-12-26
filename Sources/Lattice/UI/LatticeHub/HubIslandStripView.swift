@@ -436,7 +436,7 @@ final class TrackerNSView: NSView {
                 queue: .main
             ) { [weak self] _ in
                 guard let self, let clip = self.enclosingScrollView?.contentView else { return }
-                HubStripMotion.shared.moved()
+                MainActor.assumeIsolated { HubStripMotion.shared.moved() }
                 self.onOffsetChange?(clip.bounds.origin.x)
             }
         }

@@ -6,7 +6,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 enum FileCacheSelectionSupport {
-    /// Escape clears the FileCache selection only when pressed on its own. Keeping
+    /// Escape clears the File Cache selection only when pressed on its own. Keeping
     /// modifier-bearing variants available avoids swallowing future shortcuts.
     static func isClearSelectionShortcut(keyCode: UInt16,
                                          hasSelectionModifiers: Bool) -> Bool {
@@ -26,9 +26,9 @@ enum FileCacheSelectionSupport {
 }
 
 /// Tracks the shelf shortcut's asynchronous Finder selection read. Every press
-/// takes a new ticket, and a later press, clearing the FileCache or turning it off
+/// takes a new ticket, and a later press, clearing the File Cache or turning it off
 /// retires the older one, so a slow Finder or a permission prompt answering late
-/// can neither add a stale selection nor toggle the FileCache after the fact.
+/// can neither add a stale selection nor toggle the File Cache after the fact.
 struct FileCacheShortcutSelectionRequests {
     enum Outcome: Equatable {
         case discard
@@ -67,7 +67,7 @@ struct FileCacheShortcutSelectionRequests {
     }
 }
 
-/// A FileCache item reduced to what revealing needs: identity and nesting. A pure
+/// A File Cache item reduced to what revealing needs: identity and nesting. A pure
 /// stand-in for the service's item tree, like FileCacheEdgeScreen is for NSScreen,
 /// so the rules below stay in the unit harness.
 struct FileCacheRevealNode: Equatable {
@@ -81,7 +81,7 @@ struct FileCacheRevealNode: Equatable {
 }
 
 enum FileCacheRevealSupport {
-    /// The item the FileCache should scroll to when `target` is added. A merged
+    /// The item the File Cache should scroll to when `target` is added. A merged
     /// file becomes a child of a pile, and a collapsed pile draws no tile for
     /// its children, so the answer is the deepest ancestor that is drawn:
     /// the item itself when every ancestor is expanded, the outermost
@@ -100,7 +100,7 @@ enum FileCacheRevealSupport {
         return nil
     }
 
-    /// Whether this add is one the FileCache hasn't already scrolled to. Keyed
+    /// Whether this add is one the File Cache hasn't already scrolled to. Keyed
     /// on the add serial rather than the resolved target: the target alone
     /// changes when a pile is expanded or collapsed with nothing added,
     /// and repeats when two files land in the same collapsed pile back to
@@ -307,7 +307,7 @@ struct FileCaches: Equatable {
 }
 
 enum FileCacheInteractionSupport {
-    /// App exclusions only suppress automatic FileCache appearances. A deliberate
+    /// App exclusions only suppress automatic File Cache appearances. A deliberate
     /// shortcut or "Open now" action remains an escape hatch everywhere.
     static func allowsAutomaticOpen(sourceBundleIdentifier: String?,
                                     excludedBundleIdentifiers: Set<String>) -> Bool {
@@ -323,7 +323,7 @@ enum FileCacheInteractionSupport {
     /// gesture in the Dock counts from the end of the previous gesture
     /// instead. It still needs a bump, so holding or dragging a Dock icon over
     /// content an earlier drag left behind is not a content drag (#2212).
-    /// Either way the pasteboard must hold something the FileCache can keep; the
+    /// Either way the pasteboard must hold something the File Cache can keep; the
     /// check stays lazy because most dragged events resolve on the cheap
     /// change count alone.
     static func isContentDrag(gestureChangeCount: Int,
@@ -336,7 +336,7 @@ enum FileCacheInteractionSupport {
         return hasDroppableContent()
     }
 
-    /// A successful drag that really left the FileCache can dismiss it. Cancelled
+    /// A successful drag that really left the File Cache can dismiss it. Cancelled
     /// drags and internal merges never do, and pinning always wins.
     static func shouldCloseAfterDrag(dropAccepted: Bool,
                                      draggedItemCount: Int,
@@ -354,14 +354,14 @@ enum FileCacheInteractionSupport {
         dropAccepted && draggedItemCount > 0 && removeAfterDrop
     }
 
-    /// The dragged tiles that may leave the FileCache after a drop. A pinned item,
+    /// The dragged tiles that may leave the File Cache after a drop. A pinned item,
     /// or anything inside a pinned pile, is reused across sessions and stays.
     static func removableAfterDrag(_ draggedIDs: [UUID], protectedIDs: Set<UUID>) -> [UUID] {
         draggedIDs.filter { !protectedIDs.contains($0) }
     }
 
     /// A pinned item is dragged out again and again, so a destination must
-    /// never be offered a move: it would take the file away from the FileCache.
+    /// never be offered a move: it would take the file away from the File Cache.
     /// Package contents belong to their owning app and must stay in place too.
     static func offersMoveOutside(removeAfterDrop: Bool, dragIncludesPinned: Bool,
                                   dragIncludesPackageContent: Bool) -> Bool {
@@ -392,7 +392,7 @@ enum FileCacheInteractionSupport {
 /// Types accepted by the native shelf drop targets.
 enum FileCachePasteboardSupport {
     /// Carried by this app's own reorder drags (menu panel sections), whose
-    /// plain text would otherwise read as a note to drop on the FileCache.
+    /// plain text would otherwise read as a note to drop on the File Cache.
     static let reorderDragType = "io.github.sam32j.lattice.reorder-drag"
 
     /// A drag that only moves something within this app, not content.
@@ -1039,7 +1039,7 @@ enum FileCachePersistenceSupport {
 
     /// A large generated recording must be copied without ever holding its
     /// bytes in memory. Each copy lives in its own item directory, so an
-    /// independently deleted history recording cannot invalidate the FileCache.
+    /// independently deleted history recording cannot invalidate the File Cache.
     static func copyGeneratedFile(from source: URL, named name: String, in store: URL,
                                   container: URL? = PrivateFileStore.containerURL) -> URL? {
         guard source.isFileURL, !name.isEmpty, name != ".", name != "..",

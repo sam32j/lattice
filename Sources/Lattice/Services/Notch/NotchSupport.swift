@@ -1282,12 +1282,12 @@ enum NotchCompactActivity: String, Identifiable {
     func title(_ language: AppLanguage) -> String {
         switch self {
         case .timer: return FeatureStrings.notchActivities(language).timer
-        case .watch: return FeatureStrings.notchWatch(language).title
+        case .watch: return FeatureStrings.screenWatcher(language).title
         case .downloads: return FeatureStrings.notchFiles(language).downloadsTitle
         case .agents: return FeatureStrings.notchAgents(language).title
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
-        case .keepAwake: return Strings.localized(language).keepAwakeTitle
+        case .keepAwake: return Strings.localized(language).stayAwakeTitle
         case .videoDownloader: return VideoDownloaderStrings.pageTitle
         }
     }

@@ -552,7 +552,7 @@ final class StatusItemController {
         }
 
         let toolTip: String? = (manager.isActive && manager.sessionTrigger == .automation && manager.waitingForPower)
-            ? FeatureStrings.keepAwakeAutomation(L10n.shared.language).waitingForPower
+            ? FeatureStrings.stayAwakeAutomation(L10n.shared.language).waitingForPower
             : nil
         if button.toolTip != toolTip {
             button.toolTip = toolTip

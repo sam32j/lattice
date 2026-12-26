@@ -64,7 +64,7 @@ enum SettingsDirectory {
                 if pageItem.page == .monitor, AppFeature.keepAwake.isVisibleInSettings(isAvailable: isAvailable) {
                     rows.insert(SettingsSidebarItem(
                         id: .feature(.keepAwake), destination: AppFeature.keepAwake.settingsDestination,
-                        title: s.keepAwakeTitle, icon: AppFeature.keepAwake.symbolName), at: 0)
+                        title: s.stayAwakeTitle, icon: AppFeature.keepAwake.symbolName), at: 0)
                 }
                 return rows
             }
@@ -118,7 +118,7 @@ enum SettingsDirectory {
         result.append(SettingsSearchItem(
             id: .feature(.keepAwake),
             destination: AppFeature.keepAwake.settingsDestination,
-            title: s.keepAwakeTitle,
+            title: s.stayAwakeTitle,
             icon: AppFeature.keepAwake.symbolName,
             keywords: keepAwakeEntries.map(\.title),
             keywordFeatures: keepAwakeEntries.map(\.feature),
