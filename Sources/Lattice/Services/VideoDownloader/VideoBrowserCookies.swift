@@ -6,6 +6,7 @@ import CryptoKit
 import Foundation
 import Security
 import SQLite3
+import os
 
 /// Sign-ins of a Chromium-based browser that yt-dlp has no name for.
 ///
@@ -66,6 +67,22 @@ struct VideoBrowserCookies {
         return name
     }
 
+    // A directory lock distinguishes a live job in either edition of Lattice
+    // from a crash. Closing the registry prevents late workers starting at quit.
+    private static let sessions = OSAllocatedUnfairLock<Set<URL>?>(initialState: [])
+
+    static func endSessions() {
+        let active = sessions.withLock { folders in
+            defer { folders = nil }
+            return folders ?? []
+        }
+        for folder in active { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private static func lockFolder(_ folder: URL) -> Int32 {
+        open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK | O_CLOEXEC)
+    }
+
     // MARK: - For yt-dlp
 
     /// Runs `work` with the arguments that sign yt-dlp in for `url`.
@@ -78,7 +95,14 @@ struct VideoBrowserCookies {
             .appendingPathComponent(Self.folderPrefix + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let lease = Self.lockFolder(folder)
+        guard lease >= 0 else { throw Failure.unreadable }
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            close(lease)
+            _ = Self.sessions.withLock { $0?.remove(folder) }
+        }
+        guard Self.sessions.withLock({ $0?.insert(folder).inserted == true }) else { throw Failure.unreadable }
         let cookies = try cookies(in: session.profile, keyNames: names, sites: Self.sites(for: url), folder: folder)
         guard !cookies.isEmpty else { return try work([]) }
         let file = folder.appendingPathComponent("cookies.txt")
@@ -87,14 +111,13 @@ struct VideoBrowserCookies {
         return try work(["--cookies", file.path])
     }
 
-    /// What a job that never came to its end left behind. A running one may
-    /// belong to another copy of Lattice, so only old folders go.
-    static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory, now: Date = Date()) {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+    static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.lastPathComponent.hasPrefix(folderPrefix) {
-            guard let made = try? file.resourceValues(forKeys: [.creationDateKey]).creationDate,
-                  now.timeIntervalSince(made) > 24 * 3600 else { continue }
+            guard UUID(uuidString: String(file.lastPathComponent.dropFirst(folderPrefix.count))) != nil else { continue }
+            let lease = lockFolder(file)
+            guard lease >= 0 else { continue }
+            defer { close(lease) }
             try? FileManager.default.removeItem(at: file)
         }
     }
@@ -142,13 +165,7 @@ struct VideoBrowserCookies {
 
     func cookies(in profile: String, keyNames: [String], sites: [String], folder: URL) throws -> [Cookie] {
         guard let database = Self.database(in: profile) else { throw Failure.unreadable }
-        // The browser keeps its database locked, so a copy is read.
-        let copy = folder.appendingPathComponent("Cookies")
-        try FileManager.default.copyItem(at: database, to: copy)
-        for suffix in ["-journal", "-wal"] {
-            try? FileManager.default.copyItem(atPath: database.path + suffix, toPath: copy.path + suffix)
-        }
-        let (version, rows) = try Self.rows(in: copy, sites: sites)
+        let (version, rows) = try Self.snapshot(database, in: folder, sites: sites)
         let encrypted = rows.filter { !$0.encrypted.isEmpty }
         guard !encrypted.isEmpty else { return rows.map(\.cookie) }
         var refused = false
@@ -168,6 +185,42 @@ struct VideoBrowserCookies {
             return rows.compactMap(read)
         }
         throw refused ? Failure.keyRefused : Failure.unreadable
+    }
+
+    /// Some browsers hold an exclusive database lock. Accept a private copy
+    /// only if the database and both sidecars stayed unchanged throughout.
+    private static func snapshot(_ source: URL, in folder: URL, sites: [String]) throws -> (Int, [Row]) {
+        let manager = FileManager.default
+        let suffixes = ["", "-journal", "-wal"]
+        func stamps() throws -> [[Int64]?] {
+            try suffixes.map { suffix in
+                var info = stat()
+                guard lstat(source.path + suffix, &info) == 0 else {
+                    if errno == ENOENT && !suffix.isEmpty { return nil }
+                    throw Failure.unreadable
+                }
+                guard info.st_mode & S_IFMT == S_IFREG else { throw Failure.unreadable }
+                return [Int64(bitPattern: info.st_ino), info.st_size, Int64(info.st_ctimespec.tv_sec),
+                        Int64(info.st_ctimespec.tv_nsec), Int64(info.st_mtimespec.tv_sec), Int64(info.st_mtimespec.tv_nsec)]
+            }
+        }
+        for _ in 0..<3 {
+            let attempt = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try manager.createDirectory(at: attempt, withIntermediateDirectories: false)
+            defer { try? manager.removeItem(at: attempt) }
+            let copy = attempt.appendingPathComponent("Cookies")
+            let before = try stamps()
+            do {
+                for (suffix, stamp) in zip(suffixes, before) where stamp != nil {
+                    try manager.copyItem(atPath: source.path + suffix, toPath: copy.path + suffix)
+                }
+            } catch {
+                if try stamps() != before { continue }
+                throw Failure.unreadable
+            }
+            if try stamps() == before { return try rows(in: copy, sites: sites) }
+        }
+        throw Failure.unreadable
     }
 
     /// The profile's own cookies, or for a folder of profiles those used last.
@@ -199,7 +252,12 @@ struct VideoBrowserCookies {
                 throw Failure.unreadable
             }
             defer { sqlite3_finalize(statement) }
-            while sqlite3_step(statement) == SQLITE_ROW { row(statement) }
+            var status = sqlite3_step(statement)
+            while status == SQLITE_ROW {
+                row(statement)
+                status = sqlite3_step(statement)
+            }
+            guard status == SQLITE_DONE else { throw Failure.unreadable }
         }
         func text(_ statement: OpaquePointer, _ column: Int32) -> String {
             sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
@@ -208,9 +266,8 @@ struct VideoBrowserCookies {
         try each("SELECT value FROM meta WHERE key = 'version'") { version = Int(text($0, 0)) ?? 0 }
         var columns = Set<String>()
         try each("PRAGMA table_info(cookies)") { columns.insert(text($0, 1)) }
-        // A cookie kept apart for one embedding site must not stand in for the
-        // site's own, which is read last and so is the one that counts.
-        let order = columns.contains("top_frame_site_key") ? "ORDER BY top_frame_site_key = '', creation_utc" : ""
+        // Netscape jars cannot represent an embedding-site partition.
+        let order = columns.contains("top_frame_site_key") ? "WHERE top_frame_site_key = '' ORDER BY creation_utc" : ""
         var rows: [String: Row] = [:], places: [String] = []
         try each("""
             SELECT host_key, path, name, value, encrypted_value, expires_utc, is_secure, is_httponly FROM cookies \(order)

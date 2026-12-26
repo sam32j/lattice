@@ -1176,13 +1176,15 @@ final class FileCacheService: ObservableObject {
 
     func startCache() { showCache { $0.start(items: $1) } }
 
-    func openCache(_ cache: UUID) { showCache { $0.open(cache, items: $1) } }
+    private var receivingCaches: Set<UUID> { Set(promiseTransfers.values.map(\.cache)) }
+
+    func openCache(_ cache: UUID) { showCache { $0.open(cache, items: $1, receiving: receivingCaches) } }
 
     /// Goes back to a cache with files in it from an empty one, unless
     /// something is still on its way there.
     func leaveEmptyCache() {
         guard currentItems.isEmpty, !promiseTransfers.values.contains(where: { $0.cache == caches.current }) else { return }
-        showCache { $0.leaveEmpty(items: $1) }
+        showCache { $0.leaveEmpty(items: $1, receiving: receivingCaches) }
     }
 
     private func showCache(_ change: (inout FileCaches, [UUID]) -> Void) {
@@ -1313,7 +1315,7 @@ final class FileCacheService: ObservableObject {
     }
 
     func selectedItems() -> [Item] {
-        selectedItems(in: items)
+        selectedItems(in: currentItems)
     }
 
     func dragItemsForTile(_ id: UUID) -> [Item] {
@@ -1774,6 +1776,7 @@ final class FileCacheService: ObservableObject {
                 FileCacheFilePromiseTransfer.discard(result.urls, in: store)
                 return
             }
+            defer { self.caches.settle(items: self.items.map(\.id), receiving: self.receivingCaches) }
             guard AppFeature.shelf.isAvailable,
                   UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled) else {
                 FileCacheFilePromiseTransfer.discard(result.urls, in: store)
@@ -1829,6 +1832,7 @@ final class FileCacheService: ObservableObject {
     }
 
     private func cancelPendingPromiseDeliveries(in cache: UUID? = nil) {
+        defer { caches.settle(items: items.map(\.id), receiving: receivingCaches) }
         for (id, entry) in promiseTransfers where cache == nil || entry.cache == cache {
             promiseTransfers.removeValue(forKey: id)
             entry.transfer.cancel()
@@ -2443,10 +2447,11 @@ final class FileCacheService: ObservableObject {
 
     private func cleanSelectionState() {
         cancelRemovedPromiseTargets()
-        caches.settle(items: items.map(\.id))
+        caches.settle(items: items.map(\.id), receiving: receivingCaches)
         let survivingIDs = allIDs(in: items)
-        selection.formIntersection(survivingIDs)
-        if let selectionAnchor, !survivingIDs.contains(selectionAnchor) {
+        let visibleCacheIDs = allIDs(in: currentItems)
+        selection.formIntersection(visibleCacheIDs)
+        if let selectionAnchor, !visibleCacheIDs.contains(selectionAnchor) {
             self.selectionAnchor = nil
         }
         expandedBatches.formIntersection(batchIDs(in: items))
@@ -2579,7 +2584,7 @@ final class FileCacheService: ObservableObject {
                         return true
                     }
                     let tags = Dictionary(sanitized.map { ($0.id, $0.cache) }, uniquingKeysWith: { first, _ in first })
-                    self.caches.restore(keptRestored.map { ($0.id, tags[$0.id] ?? nil) }, live: self.items.map(\.id))
+                    self.caches.restore(keptRestored.map { ($0.id, tags[$0.id] ?? nil) }, live: self.items.map(\.id), receiving: self.receivingCaches)
                     self.items = keptRestored + self.items
                     let restoredPins = Self.pinnedIDs(in: sanitized)
                         .intersection(self.allIDs(in: keptRestored))
@@ -2799,7 +2804,11 @@ final class FileCacheService: ObservableObject {
     private func dismissPanel() {
         FileCacheTooltipPopover.shared.hide()
         guard let panel, isVisible else { return }
-        guard !FileCacheWindowStage.reduceMotion else { panel.orderOut(nil); return }
+        guard !FileCacheWindowStage.reduceMotion else {
+            panel.orderOut(nil)
+            leaveEmptyCache()
+            return
+        }
         panelLeaving = true
         panel.ignoresMouseEvents = true
         stage.leave()

@@ -70,7 +70,7 @@ enum NotchFullscreenTests {
         var coverageSnapshot: Set<CGDirectDisplayID>?
         var appFullscreenDisplays: Set<CGDirectDisplayID> = []
         var followsFileDrag = false
-        var appFullscreenRequested = false
+        var appFullscreenRequest: UUID?
         var appFullscreenTimer: Bool? = true
         var hoverEmphasized = false
         var hoverLean: CGFloat = 0
@@ -301,6 +301,10 @@ enum NotchFullscreenTests {
         NotchAppFullscreen.answers.removeFirst()(true)
         suite.expect(polling.appFullscreenDisplays.isEmpty, "an answer after the poll has ended changes nothing")
         polling.appFullscreenTimer = true
+        polling.readAppFullscreen()
+        polling.fullscreenEnvironmentDidChange()
+        NotchAppFullscreen.answers.removeFirst()(false)
+        suite.expect(polling.appFullscreenDisplays == [1], "a delayed negative poll cannot undo a newer activation")
         polling.followsFileDrag = true
         polling.readAppFullscreen()
         suite.expect(NotchAppFullscreen.answers.isEmpty, "a file drag is not interrupted by the poll")

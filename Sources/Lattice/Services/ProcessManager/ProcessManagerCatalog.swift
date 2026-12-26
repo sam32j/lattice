@@ -116,6 +116,10 @@ enum ProcessManagerChip: Equatable {
 
 enum ProcessManagerPrimaryAction: Equatable {
     case quit, stop, forceQuit
+
+    func confirmationKey(for item: ProcessManagerItem) -> [String] {
+        ["\(self)", "\(item.pid)", "\(item.startedAt ?? 0)"]
+    }
 }
 
 enum ProcessManagerMenuAction: Equatable {
@@ -421,7 +425,8 @@ enum ProcessManagerCatalog {
                                notRespondingPIDs: Set<pid_t> = [],
                                frontPID: pid_t? = nil,
                                isKept: (String?) -> Bool = { _ in false },
-                               ownPID: pid_t) -> [ProcessManagerSection] {
+                               ownPID: pid_t,
+                               heldOrder: [ProcessManagerScope: [pid_t]] = [:]) -> [ProcessManagerSection] {
         if scope == .ports {
             let filtered: [ProcessManagerItem] = items.compactMap { item in
                 let ports = islandPorts(for: item, ownPID: ownPID)
@@ -437,6 +442,15 @@ enum ProcessManagerCatalog {
             return [ProcessManagerSection(scope: .ports, items: ordered, expandedByQuery: [])]
         }
 
+        // During hover, keep the same sections and refresh their live rows.
+        // Newly eligible rows join when the pointer leaves.
+        if heldOrder[.attention] != nil || heldOrder[.apps] != nil {
+            let live = Dictionary(items.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+            return [ProcessManagerScope.attention, .apps].compactMap { section in
+                let rows = (heldOrder[section] ?? []).compactMap { live[$0] }
+                return rows.isEmpty ? nil : ProcessManagerSection(scope: section, items: rows, expandedByQuery: [])
+            }
+        }
         let attention = items
             .filter { needsAttention($0, notRespondingPIDs: notRespondingPIDs) }
             .sorted { lhs, rhs in
