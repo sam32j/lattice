@@ -1706,6 +1706,9 @@ def main():
           + "final class Service {\nstatic var shared = Service()\n"
           + declaration(shelf, "    struct Item:")
           + "var items: [Item] = []\nvar selection: Set<UUID> = []\n"
+          + "var caches = ShelfCaches()\nvar selectionAnchor: UUID?\nvar expandedBatches = Set<UUID>(), pinnedIDs = Set<UUID>()\n"
+          + "var promiseTransfers: [UUID: (cache: UUID, target: UUID?)] = [:]\nfunc noteInteraction() {}\n"
+          + "func cancelRemovedPromiseTargets() {}\nfunc batchItem(id: UUID, children: [Item]) -> Item { fatalError() }\n"
           + "var activeInternalDragIDs: [UUID] = []\nvar internalDragHoldsPackageContent = false\n"
           + "static let dragFileQueue = DispatchQueue(label: \"shelf-drag-test\")\n"
           + "weak var internalDragWindow: NSWindow?\nvar internalDragWasMerged = false\n"
@@ -1721,7 +1724,13 @@ def main():
           + "var replacements: [Item] = []\nfunc replaceItem(_ item: Item) { replacements.append(item) }\n"
           + "func hide() { floatingClosures += 1; isVisible = false }\n"
           + "func collapseDocked() { dockedClosures += 1; dockedVisible = false }\n"
+          + "".join(line + "\n" for line in (ROOT / shelf).read_text().splitlines()
+                    if line.startswith(("    var currentItems:", "    private var receivingCaches:", "    func items(in cache:", "    func openCache(")))
           + "".join(declaration(shelf, prefix) for prefix in [
+              "    func leaveEmptyCache(",
+              "    func clearSelection()", "    private func showCache(", "    private func allIDs(",
+              "    private func batchIDs(", "    private func leafIDs(", "    private func canMoveInternalDrag(",
+              "    private func removeItems(_ ids: Set<UUID>, from", "    private func cleanSelectionState(",
               "    func selectedItems()", "    private func selectedItems(in",
               "    func dragItems(for items:", "    private func appendDragLeaves(",
               "    private func item(withID id: UUID)", "    private func item(withID id: UUID,",
@@ -1730,6 +1739,7 @@ def main():
               "    private static func resolvedBookmarkPath(",
               "    private static func rebookedItem(", "    func pasteboardWriter(",
               "    func sourceOperationMask("])
+          + declaration(shelf, "    private func moveInternalDrag(").replace("private func", "func", 1)
           + declaration(shelf, "    func beginInternalDrag(")
           + declaration(shelf, "    func internalDragMoved(")
           + declaration(shelf, "    func finishInternalDrag(")
