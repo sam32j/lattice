@@ -82,6 +82,7 @@ enum VideoBrowserCookiesTests {
                       Made(host: "www.bilibili.com", name: "theme", value: "dark", path: "/video", expires: 0, secure: false),
                       Made(host: ".bilibili.com", name: "plain", value: "as is", encrypted: false),
                       Made(host: ".bilibili.com", name: "SESSDATA", value: "embedded", partition: "https://other.example"),
+                      Made(host: ".bilibili.com", name: "embeddedOnly", value: "private", partition: "https://other.example"),
                       Made(host: ".notbilibili.com", name: "stranger", value: "no"),
                       Made(host: ".bank.example", name: "account", value: "never")],
                      at: profile, version: version, password: "yab")
@@ -150,14 +151,20 @@ enum VideoBrowserCookiesTests {
 
     private static func leftovers(_ suite: TestSuite, root: URL) throws {
         let folder = root.appendingPathComponent("tmp"), manager = FileManager.default
-        for name in [VideoBrowserCookies.folderPrefix + "1", "someone-elses"] {
-            try manager.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+        let active = folder.appendingPathComponent(VideoBrowserCookies.folderPrefix + UUID().uuidString)
+        let stale = folder.appendingPathComponent(VideoBrowserCookies.folderPrefix + UUID().uuidString)
+        for path in [active, stale, folder.appendingPathComponent("someone-elses")] {
+            try manager.createDirectory(at: path, withIntermediateDirectories: true)
         }
+        let lease = open(active.path, O_RDONLY | O_DIRECTORY | O_EXLOCK | O_NONBLOCK)
+        guard lease >= 0 else { suite.expect(false, "the live cookie job owns a lock"); return }
         VideoBrowserCookies.removeLeftovers(in: folder)
-        suite.expect(try manager.contentsOfDirectory(atPath: folder.path).count == 2, "a job under way keeps its cookies")
-        VideoBrowserCookies.removeLeftovers(in: folder, now: Date().addingTimeInterval(25 * 3600))
+        suite.expect(manager.fileExists(atPath: active.path) && !manager.fileExists(atPath: stale.path),
+                     "startup removes interrupted jobs immediately and preserves active jobs")
+        close(lease)
+        VideoBrowserCookies.removeLeftovers(in: folder)
         suite.expect(try manager.contentsOfDirectory(atPath: folder.path) == ["someone-elses"],
-                     "cookies left by a crash are cleared up, and nothing else is")
+                     "releasing the job lock permits cleanup without waiting a day")
     }
 
     /// Looking a video up and downloading it, each signed in.

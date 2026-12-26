@@ -64,7 +64,6 @@ final class VideoDownloader: ObservableObject {
         self.clipboardChangeCount = clipboardChangeCount
         self.websiteSessions = websiteSessions
 
-        DispatchQueue.global(qos: .utility).async { VideoBrowserCookies.removeLeftovers() }
 
         // Load saved destination or default to ~/Downloads
         if let savedPath = UserDefaults.standard.string(forKey: DefaultsKey.videoDownloaderDestination) {

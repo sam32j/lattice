@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        DispatchQueue.global(qos: .utility).async { VideoBrowserCookies.removeLeftovers() }
         NSApp.setActivationPolicy(.accessory)
         updateDockIcon()
         appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
@@ -268,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
+        VideoBrowserCookies.endSessions()
         CommandBarService.shared.restoreBorrowedInputSource()
         QuickStatusStore.shared.stop()
         if AppFeature.notch.isAvailable { NotchService.shared.stop(restoreCapture: false) }
