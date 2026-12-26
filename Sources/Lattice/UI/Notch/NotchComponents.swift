@@ -128,28 +128,6 @@ struct NotchStripHold<Value: Equatable, Content: View>: View {
     }
 }
 
-/// Swaps a strip and the companion at rest through black: the one leaving is
-/// gone halfway through the island's crossfade and the one arriving comes in
-/// over the rest of it, so the companion never shows half faded over the
-/// strip's text in the same place.
-struct NotchFadeThrough: ViewModifier, Animatable {
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.opacity(max(0, progress * 2 - 1))
-    }
-}
-
-extension AnyTransition {
-    static var notchFadeThrough: AnyTransition {
-        .modifier(active: NotchFadeThrough(progress: 0), identity: NotchFadeThrough(progress: 1))
-    }
-}
-
 struct NotchIconButton: View {
     let symbol: String
     let title: String
@@ -180,17 +158,6 @@ struct NotchIconButton: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// The island's way to its sections, in its top row or on a page that
-/// lays out its own top, while nothing floating beside the island offers it.
-struct NotchSectionsButton: View {
-    let action: () -> Void
-    @ObservedObject private var l10n = L10n.shared
-
-    var body: some View {
-        NotchIconButton(symbol: "house", title: SettingsFollowupStrings.text(.allTools, l10n.language), action: action)
     }
 }
 

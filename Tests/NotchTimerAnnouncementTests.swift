@@ -7,14 +7,11 @@ enum NotchTimerAnnouncementContract {
     }
     enum UI {
         static let shared = Host()
-        enum Reaction { case ready }
 
         final class Host {
             var isTimerPageExpanded = false
 
             func refreshPresentation() {}
-            func endMascotCountdown(retreating: Bool) {}
-            func reactMascot(_ reaction: Reaction) {}
         }
     }
     final class Alert {

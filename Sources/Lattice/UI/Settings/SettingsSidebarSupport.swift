@@ -30,7 +30,6 @@ enum SettingsSidebarSupport {
                       preferredFeatures: [AppFeature], includePage: Bool,
                       isAvailable: (AppFeature) -> Bool,
                       featureTitle: (AppFeature) -> String) -> [SettingsSidebarItem] {
-        guard FeatureVisibilitySupport.isPageVisible(page, isAvailable: isAvailable) else { return [] }
         let pageItem = SettingsSidebarItem(id: .page(page),
                                            destination: FeatureSettingsDestination(page),
                                            title: title, icon: icon)
@@ -124,7 +123,6 @@ enum SettingsSidebarSupport {
             return tool.id
         }
         if case .notchWidget = destination.page { return .page(.notch) }
-        if destination.page == .notchCompanion || destination.page == .notchMascot { return .page(.notch) }
         if items.contains(where: { $0.id == .page(destination.page) }) {
             return .page(destination.page)
         }

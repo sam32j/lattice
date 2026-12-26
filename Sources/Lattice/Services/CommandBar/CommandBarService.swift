@@ -135,14 +135,6 @@ final class CommandBarService: ObservableObject {
     /// drops below itself, or inside the open island.
     @Published private(set) var presentation = CommandBarPresentation.window
 
-    /// True while a file search or a saved script is still answering what
-    /// was typed. The companion thinks meanwhile.
-    @Published private(set) var awaitsAnswers = false
-
-    /// The companion's face as the bar goes back into the island: a wink
-    /// goodbye, or determined once something ran.
-    var farewell = NotchMascotMood.wink
-
     private let hotkey = QuickToolHotkey(id: 20)
     private var rowHotkeys: [String: QuickToolHotkey] = [:]
     private var panel: NSPanel?
@@ -383,7 +375,6 @@ final class CommandBarService: ObservableObject {
         lastRankedQuery = nil
         activeCategory = nil
         isPeekingHome = false
-        farewell = .wink
         pendingKeys = []
         return id
     }
@@ -428,11 +419,10 @@ final class CommandBarService: ObservableObject {
     private func claimKeyboard(with panel: NSPanel) {
         CommandBarDroplet.shared.cancel()
         dropSource = nil
-        let style = NotchMascotSupport.commandBarStyle()
+        let style = CommandBarPresentation.style()
         if style == .island, let host = NotchService.shared.presentCommandBar() {
             islandHost = host
             presentation = .island
-            NotchService.shared.setMascotInBar(false)
             return
         }
         dropSource = style == .droplet ? NotchService.shared.commandBarDropSource() : nil
@@ -443,8 +433,6 @@ final class CommandBarService: ObservableObject {
         // over or to vanish as it folds back.
         panel.animationBehavior = dropSource == nil ? .default : .none
         panel.hasShadow = dropSource == nil
-        // Only a drop takes the companion out of the island.
-        if dropSource == nil { NotchService.shared.setMascotInBar(false) }
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -464,7 +452,7 @@ final class CommandBarService: ObservableObject {
             hang(panel, below: island)
             focusField(in: panel)
             // Still unseen: what is typed while the drop falls lands in the field.
-            CommandBarDroplet.shared.drop(from: island, into: panel.frame, look: NotchMascotSupport.look()) {
+            CommandBarDroplet.shared.drop(from: island, into: panel.frame) {
                 [weak self, weak panel] fade in
                 guard let self, let panel, self.presentation == .droplet, panel.isVisible else { return }
                 // Landed, the bar takes the drop's place as is. Typed into
@@ -577,10 +565,9 @@ final class CommandBarService: ObservableObject {
         restoreSuspendedInputSource()
         removeMonitors()
         panel?.orderOut(nil)
-        awaitsAnswers = false
         pendingKeys = []
         if let dropped {
-            CommandBarDroplet.shared.retract(from: dropped, look: NotchMascotSupport.look(), mood: farewell)
+            CommandBarDroplet.shared.retract(from: dropped)
         }
         if presented == .island { NotchService.shared.dismissCommandBar() }
         // Leaving mid-review through this path (global shortcut, outside
@@ -1597,8 +1584,6 @@ final class CommandBarService: ObservableObject {
              .capturingShortcut:
             setCompactHome(false)
         }
-        let awaiting = fileSearch.isAwaiting || scriptRunner.isAwaiting
-        if awaitsAnswers != awaiting { awaitsAnswers = awaiting }
         refreshPanelLayout()
     }
 
@@ -1786,7 +1771,6 @@ final class CommandBarService: ObservableObject {
         searchedClipboardHistory?.cancelSearch(on: .commandBar)
         searchedClipboardHistory = nil
     }
-
 
     private func clipboardRows(matching query: String, bar: CommandBarFeatureStrings,
                                limit: Int = 4) -> [CommandBarEntry] {
@@ -2917,12 +2901,7 @@ final class CommandBarService: ObservableObject {
             entry.run(value)
             return
         }
-        farewell = .happy
         hide()
-        // Back in the island it hops for what was run, unless the command
-        // gives it a reaction of its own, which takes this one's place: it
-        // waits a moment for one, as Keep Awake's arrives just after.
-        NotchService.shared.reactMascot(.celebrate, after: 0.3)
         entry.run(value)
     }
 

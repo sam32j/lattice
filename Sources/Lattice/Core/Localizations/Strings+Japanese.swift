@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Lattice 設定",
         tabGeneral: "一般",
-        tabEnergy: "省エネルギー",
         tabMouse: "マウスとトラックパッド",
         tabSwitcher: "アプリスイッチャー",
         tabAbout: "情報",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "ログイン時に起動",
         languageLabel: "言語",
-        hotkeyToggle: "「スリープ防止」のショートカットを有効にする",
 
         batteryNever: "しない",
         configuring: "設定中…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "画面上の任意のピクセルの色を取得し、好みの形式でコピーします。",
         micMuteName: "マイクを消音",
         micUnmuteName: "マイクを再開",
-        micMuteCaption: "使用できる消音スイッチをオンにし、調整できる入力音量をゼロにします。警告が表示された場合は、音を拾っている入力がある可能性があります。Siriや一部のアプリには声が届く場合があります。",
         micMutedHUD: "マイクを消音しました",
         micUnmutedHUD: "消音を解除しました",
         micMuteMenuBarToggle: "ミュート状態インジケータを表示",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "ウインドウなし",
         switcherOtherDesktop: "別のデスクトップ",
         dockPreviewName: "Dock プレビュー",
-        dockPreviewEnable: "Dock でウインドウをプレビュー",
         dockPreviewCurrentSpaceOnly: "現在のデスクトップのウインドウのみを表示",
         dockPreviewCurrentSpaceOnlyCaption: "ほかのデスクトップのウインドウを隠す。",
         dockPreviewCurrentSpaceOnlyInfo: "別のデスクトップ上のウインドウを選択すると、自動的にそのデスクトップに切り替わります。",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "初回は、macOS が Finder を制御する許可を求めます。",
 
         autoQuitName: "ウィンドウがないときにアプリを終了",
-        autoQuitEnable: "最後のウインドウを閉じたらアプリを終了",
         autoQuitEnableCaption: "アプリの最後のウインドウを閉じると、そのアプリも終了します。",
         autoQuitExceptionsTitle: "例外",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Finderで削除できるアプリを選択するか、リストから別のアプリを選んでください。",
 
         urlCleanerName: "URLトラッキング除去",
-        urlCleanerActiveNow: "現在有効",
-        urlCleanerManualTitle: "今すぐクリーン",
         urlCleanerInputPlaceholder: "URL をペースト",
-        urlCleanerOutputPlaceholder: "クリーンな URL がここに表示されます",
         urlCleanerPasteButton: "ペースト",
         urlCleanerCopyButton: "コピー",
         urlCleanerClearButton: "欄をクリア",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "オーディオ入力コントロール",
         mixerInputLevelLabel: "入力音量",
         mixerInputSourceLabel: "オーディオ入力ソース",
-        muteAudioInputSubtitle: "オーディオ入力を消音",
         manageAudioInputPriorityTitle: "オーディオ入力の優先設定を管理",
         manageAudioOutputPriorityTitle: "オーディオ出力の優先設定を管理",
         mixerOutputLevelLabel: "出力音量",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "通信中のアプリ",
         networkAppsIdle: "現在ネットワークを使用中のアプリはありません",
 
-        diskSection: "ディスク",
         diskMenuBarStyleLabel: "ディスク表示",
         diskMenuBarUsedPercentage: "使用率",
         diskMenuBarAvailableSpace: "利用可能な容量",
@@ -586,7 +576,6 @@ extension Strings {
         musicBlockTitle: "メディアキー",
         musicBlockCaption: "再生キーを押しても「ミュージック」アプリは開きません。再生中の曲の操作は引き続きできます。",
         musicBlockUnavailable: "この保護は現在利用できません。オフにしてから再びオンにしてお試しください。",
-        musicBlockPlayReplacement: "代わりのアプリを開いた後に再生",
         cleanerName: "クリーンアップ",
         cleanerIntroTitle: "Mac の不要ファイルを掃除",
         cleanerIntroCaption: "アンインストール済みアプリの残骸、キャッシュ、ログ、ゴミ箱を調べます。実行前にすべて確認でき、削除した項目はゴミ箱に移動します。",

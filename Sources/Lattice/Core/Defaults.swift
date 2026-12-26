@@ -14,7 +14,6 @@ enum DefaultsKey {
     /// Fingerprint of the settings file's contents this Mac has loaded; empty
     /// when it last started without one. Unregistered, so it stays out of backups.
     static let settingsFileLoaded = "settingsFileLoaded"
-    static let featureHubKeptFeatures = "featureHubKeptFeatures" // comma-joined AppFeature raw values
     static let pendingPermissionActivation = "pendingPermissionActivation"
     static let defaultDuration = "defaultDurationMinutes" // 0 = indefinite
     static let batteryLimit = "batteryLimitPercent"       // 0 = never
@@ -103,13 +102,11 @@ enum DefaultsKey {
     static let switcherShowFullscreenWindows = "switcherShowFullscreenWindows"
     static let switcherAppRules = "switcherAppRules" // [bundle id: SwitcherAppRule raw value]
     static let switcherCurrentSpaceOnly = "switcherCurrentSpaceOnly" // list only windows on the desktop the user is in (issue #337)
-    static let switcherShowShortcutHints = "switcherShowShortcutHints" // show the shortcut bar under the large-icon switcher
     static let switcherAppearanceDelay = "switcherAppearanceDelay" // milliseconds the shortcut must be held before the panel appears (SwitcherSupport.appearanceDelayMillisecondsRange)
     static let switcherInstantSelection = "switcherInstantSelection" // skip selection and reveal animations while browsing
     static let switcherIgnoreHoverSelection = "switcherIgnoreHoverSelection" // pointer movement does not change the highlight; click still commits
     static let switcherScreenPlacement = "switcherScreenPlacement" // SwitcherScreenPlacement raw value: which display the panel opens on
     static let switcherCurrentDisplayOnly = "switcherCurrentDisplayOnly" // list only windows on the display under the pointer (issue #1391)
-    static let switcherMaxColumns = "switcherMaxColumns" // 0 = Auto, else the most items per row (SwitcherSupport.maxColumnsRange)
     static let minimalWindowPreviews = "minimalWindowPreviews"
     static let dockPreviewEnabled = "dockPreviewEnabled"
     static let dockPreviewKeepDockVisible = "dockPreviewKeepDockVisible"
@@ -137,7 +134,6 @@ enum DefaultsKey {
     static let appOutputDevices = "appOutputDevices"      // [bundle id: audio device UID]
     static let mixerUniversalOutputDevice = "mixerUniversalOutputDevice" // retired: all-apps output saved by 3.4.1 betas
     static let mixerAppArrangement = "mixerAppArrangement"
-    static let mixerHideInactiveApps = "mixerHideInactiveApps"
     static let volumeMixerEnabled = "volumeMixerEnabled"
     static let microphoneLevelControlEnabled = "microphoneLevelControlEnabled"
     static let mixerLowerVolumeOnHeadphonesDisconnect = "mixerLowerVolumeOnHeadphonesDisconnect"
@@ -217,8 +213,6 @@ enum DefaultsKey {
     // Monitors behind an MCDP29XX HDMI converter were probed at an address
     // it swallows; recheck them once now that it is addressed.
     static let brightnessDDCHDMIConverterRechecked = "brightnessDDCHDMIConverterRechecked"
-    /// A beta already installed the companion for this Command Bar user, once.
-    static let notchMascotBetaInstalled = "notchMascotBetaInstalled"
     // Per-monitor connection paths a person has told this app to dim in
     // software: the only way to know a write-only channel swallows its writes
     // is to watch the panel, which no probe can do. Issue #1589.
@@ -243,7 +237,6 @@ enum DefaultsKey {
     static let bluetoothSleepRestorePending = "bluetoothSleepRestorePending"
     static let musicBlockEnabled = "musicBlockEnabled"
     static let musicBlockReplacementPath = "musicBlockReplacementPath"  // app bundle path ("" = none)
-    static let musicBlockPlayReplacement = "musicBlockPlayReplacement" // play after Play/Pause opens the replacement
     static let cleanerScheduleFrequency = "cleanerScheduleFrequency"    // off | daily | weekly
     static let cleanerScheduleHour = "cleanerScheduleHour"
     static let cleanerScheduleMinute = "cleanerScheduleMinute"
@@ -339,8 +332,6 @@ enum DefaultsKey {
     static let appManagerModulesBeforeOff = "appManagerModulesBeforeOff"
     static let panelShowFanControl = "panelShowFanControl"
     static let fanControlMode = "fanControlMode"
-    static let fanControlCoolingLevel = "fanControlCoolingLevel"
-    static let fanControlCurves = "fanControlCurves"
     // Re-apply the last manual speed or curve when the app opens and after wake.
     static let fanControlResume = "fanControlResume"
     // Machine-only: arm resume only after the helper releases this connection's control.
@@ -692,12 +683,8 @@ enum DefaultsKey {
     static let notchKeyboardLightControlHidden = "notchKeyboardLightControlHidden"
     static let notchControlOrder = "notchControlOrder"
     static let notchSize = "notchSize"
-    static let notchOutlineEnabled = "notchOutlineEnabled"
     static let notchTranslucentBackground = "notchTranslucentBackground"
     static let notchHideMenuBarGap = "notchHideMenuBarGap"
-    // Fits the island to one Mac's camera housing; never backed up.
-    static let notchCameraFitWidth = "notchCameraFitWidth"
-    static let notchCameraFitHeight = "notchCameraFitHeight"
     static let notchHapticFeedback = "notchHapticFeedback"
     static let notchShelf = "notchShelf"
     static let notchDragReveal = "notchDragReveal"
@@ -724,7 +711,6 @@ enum DefaultsKey {
     static let notchAccessoriesEnabled = "notchAccessoriesEnabled"
     static let notchLyricsEnabled = "notchLyricsEnabled"
     static let notchLyricsOnline = "notchLyricsOnline"
-    static let notchBrowserCovers = "notchBrowserCovers"
     static let notchLiveEqualizer = "notchLiveEqualizer"
     static let notchQueueEnabled = "notchQueueEnabled"
     static let floatingPlayerEnabled = "floatingPlayerEnabled"
@@ -793,15 +779,10 @@ enum DefaultsKey {
     static let notchAgentsLimitAlert = "notchAgentsLimitAlert"
     static let notchAgentsLimitThreshold = "notchAgentsLimitThreshold"
     static let notchAgentsDailyBudget = "notchAgentsDailyBudget"
-    static let notchAgentsPriceUpdates = "notchAgentsPriceUpdates"
     static let notchEnabled = "notchEnabled"
     static let notchDisplay = "notchDisplay"
     // How the island looks on a display without a camera housing.
     static let notchSilhouette = "notchSilhouette"
-    // The capsule's size and place, fitted by hand on such a display.
-    static let notchCapsuleFitWidth = "notchCapsuleFitWidth"
-    static let notchCapsuleFitHeight = "notchCapsuleFitHeight"
-    static let notchCapsuleFitDrop = "notchCapsuleFitDrop"
     static let notchOpenOnHover = "notchOpenOnHover"
     static let notchShortcutEnabled = "notchShortcutEnabled"
     static let notchShortcut = "notchShortcut"
@@ -810,11 +791,6 @@ enum DefaultsKey {
     static let notchHideUntilHover = "notchHideUntilHover"
     static let notchHiddenShowsActivity = "notchHiddenShowsActivity"
     static let notchCoversMenus = "notchCoversMenus"
-    static let notchLowBatteryTint = "notchLowBatteryTint"
-    static let notchLowBatteryThreshold = "notchLowBatteryThreshold"
-    static let notchLowBatteryEarly = "notchLowBatteryEarly"
-    static let notchLowBatteryEarlyThreshold = "notchLowBatteryEarlyThreshold"
-    static let notchLowBatteryMenuBar = "notchLowBatteryMenuBar"
     static let notchHoverDelay = "notchHoverDelay"
     static let notchCloseDelay = "notchCloseDelay"
     static let notchReturnHome = "notchReturnHome"
@@ -841,16 +817,6 @@ enum DefaultsKey {
     static let notchShowInCaptures = "notchShowInCaptures"
     static let notchLockScreen = "notchLockScreen" // music and live activities over the lock screen
     static let notchLockSounds = "notchLockSounds" // padlock sounds as the Mac locks and unlocks
-    // Companion: a small friend who rests in the closed island and is the Command Bar's face.
-    static let notchMascotEnabled = "notchMascotEnabled"
-    static let notchMascotVisits = "notchMascotVisits" // passes through the island now and then
-    static let notchMascotReactions = "notchMascotReactions" // comes out to react to what the island sees
-    static let notchMascotStyle = "notchMascotStyle" // NotchMascotStyle.rawValue
-    static let notchMascotShape = "notchMascotShape" // NotchMascotShape.rawValue
-    static let notchMascotPalette = "notchMascotPalette" // NotchMascotPalette.rawValue
-    static let notchMascotSide = "notchMascotSide" // NotchMascotSide.rawValue, beside the camera
-    static let notchMascotVisitFrequency = "notchMascotVisitFrequency" // NotchMascotVisitFrequency.rawValue
-    static let notchMascotHidesWhenIdle = "notchMascotHidesWhenIdle" // hops into the island after a quiet while
     static let notchCommandBar = "notchCommandBar" // the Command Bar comes out of the island
     static let notchCommandBarStyle = "notchCommandBarStyle" // NotchCommandBarStyle.rawValue
     // Legacy inverse preference; the explicit visibility switch supersedes it.
@@ -1025,13 +991,11 @@ enum Defaults {
         DefaultsKey.switcherShowFullscreenWindows: true,
         DefaultsKey.switcherAppRules: [String: String](),
         DefaultsKey.switcherCurrentSpaceOnly: false,
-        DefaultsKey.switcherShowShortcutHints: true,
         DefaultsKey.switcherAppearanceDelay: SwitcherSupport.defaultAppearanceDelayMilliseconds,
         DefaultsKey.switcherInstantSelection: false,
         DefaultsKey.switcherIgnoreHoverSelection: false,
         DefaultsKey.switcherScreenPlacement: SwitcherScreenPlacement.fallback.rawValue,
         DefaultsKey.switcherCurrentDisplayOnly: false,
-        DefaultsKey.switcherMaxColumns: 0,
         DefaultsKey.minimalWindowPreviews: false,
         DefaultsKey.dockPreviewEnabled: false,
         DefaultsKey.dockPreviewCurrentSpaceOnly: false,
@@ -1053,7 +1017,6 @@ enum Defaults {
         DefaultsKey.lastUpdateCheckTime: 0.0,
         DefaultsKey.volumeMixerEnabled: true,
         DefaultsKey.microphoneLevelControlEnabled: true,
-        DefaultsKey.mixerHideInactiveApps: false,
         DefaultsKey.mixerAppArrangement: "",
         DefaultsKey.mixerLowerVolumeOnHeadphonesDisconnect: false,
         DefaultsKey.mixerHeadphonesDisconnectVolumePercent: defaultMixerHeadphonesDisconnectVolumePercent,
@@ -1123,7 +1086,6 @@ enum Defaults {
         DefaultsKey.bluetoothSleepRestorePending: false,
         DefaultsKey.musicBlockEnabled: false,
         DefaultsKey.musicBlockReplacementPath: "",
-        DefaultsKey.musicBlockPlayReplacement: true,
         DefaultsKey.cleanerScheduleFrequency: "off",
         DefaultsKey.cleanerScheduleHour: 9,
         DefaultsKey.cleanerScheduleMinute: 0,
@@ -1152,10 +1114,7 @@ enum Defaults {
         DefaultsKey.notchKeyboardLightControlHidden: false,
         DefaultsKey.notchControlOrder: "",
         DefaultsKey.notchSize: NotchSize.spacious.rawValue,
-        DefaultsKey.notchOutlineEnabled: false,
         DefaultsKey.notchHideMenuBarGap: false,
-        DefaultsKey.notchCameraFitWidth: 0.0,
-        DefaultsKey.notchCameraFitHeight: 0.0,
         DefaultsKey.notchHapticFeedback: true,
         DefaultsKey.notchShelf: true,
         DefaultsKey.notchDragReveal: true,
@@ -1210,10 +1169,8 @@ enum Defaults {
         DefaultsKey.notchAgentsLimitAlert: true,
         DefaultsKey.notchAgentsLimitThreshold: NotchAgentSupport.defaultLimitThreshold,
         DefaultsKey.notchAgentsDailyBudget: 0.0,
-        DefaultsKey.notchAgentsPriceUpdates: true,
         DefaultsKey.notchLyricsEnabled: true,
         DefaultsKey.notchLyricsOnline: false,
-        DefaultsKey.notchBrowserCovers: false,
         DefaultsKey.notchLiveEqualizer: false,
         DefaultsKey.notchQueueEnabled: true,
         DefaultsKey.floatingPlayerEnabled: true,
@@ -1240,9 +1197,6 @@ enum Defaults {
         DefaultsKey.notchEnabled: false,
         DefaultsKey.notchDisplay: NotchDisplay.automatic.rawValue,
         DefaultsKey.notchSilhouette: NotchSilhouette.capsule.rawValue,
-        DefaultsKey.notchCapsuleFitWidth: 0.0,
-        DefaultsKey.notchCapsuleFitHeight: 0.0,
-        DefaultsKey.notchCapsuleFitDrop: 0.0,
         DefaultsKey.notchOpenOnHover: false,
         DefaultsKey.notchShortcutEnabled: false,
         DefaultsKey.notchShortcut: GlobalShortcut.notchDefault.storageValue,
@@ -1250,11 +1204,6 @@ enum Defaults {
         DefaultsKey.notchHideUntilHover: false,
         DefaultsKey.notchHiddenShowsActivity: false,
         DefaultsKey.notchCoversMenus: true,
-        DefaultsKey.notchLowBatteryTint: false,
-        DefaultsKey.notchLowBatteryThreshold: NotchSupport.defaultLowBatteryThreshold,
-        DefaultsKey.notchLowBatteryEarly: false,
-        DefaultsKey.notchLowBatteryEarlyThreshold: NotchSupport.defaultEarlyBatteryThreshold,
-        DefaultsKey.notchLowBatteryMenuBar: true,
         DefaultsKey.notchHoverDelay: NotchSupport.defaultHoverDelay,
         DefaultsKey.notchCloseDelay: NotchSupport.defaultCloseDelay,
         DefaultsKey.notchReturnHome: false,
@@ -1277,15 +1226,6 @@ enum Defaults {
         DefaultsKey.notchShowInCaptures: true,
         DefaultsKey.notchLockScreen: false,
         DefaultsKey.notchLockSounds: false,
-        DefaultsKey.notchMascotEnabled: false,
-        DefaultsKey.notchMascotVisits: true,
-        DefaultsKey.notchMascotReactions: true,
-        DefaultsKey.notchMascotStyle: NotchMascotStyle.minimal.rawValue,
-        DefaultsKey.notchMascotShape: NotchMascotShape.ball.rawValue,
-        DefaultsKey.notchMascotPalette: NotchMascotPalette.pearl.rawValue,
-        DefaultsKey.notchMascotSide: NotchMascotSide.left.rawValue,
-        DefaultsKey.notchMascotVisitFrequency: NotchMascotVisitFrequency.normal.rawValue,
-        DefaultsKey.notchMascotHidesWhenIdle: true,
         DefaultsKey.notchCommandBar: true,
         DefaultsKey.notchCommandBarStyle: NotchCommandBarStyle.droplet.rawValue,
         DefaultsKey.radialMenuEnabled: false,
@@ -1357,8 +1297,6 @@ enum Defaults {
         DefaultsKey.menuBarDiskStyle: "percent",
         DefaultsKey.panelShowFanControl: true,
         DefaultsKey.fanControlMode: FanControlMode.system.rawValue,
-        DefaultsKey.fanControlCoolingLevel: FanControlPolicy.defaultCoolingLevel,
-        DefaultsKey.fanControlCurves: FanControlConfiguration.defaultCurvesStorage,
         DefaultsKey.fanControlResume: false,
         DefaultsKey.fanControlResumeConfiguration: "",
         DefaultsKey.fanControlRecoveryNeeded: false,
@@ -1650,7 +1588,6 @@ enum Defaults {
         defaults.register(defaults: ["NSInitialToolTipDelay": 300])
         migrateRadialMenuTriggers(defaults: defaults)
         activateBetaChannelIfRunningBeta(in: defaults)
-        installCompanionForBetaCommandBar(in: defaults)
         migrateLegacyMenuBarTemperatureMetric(in: defaults)
         migrateLegacySwitcherWindowShortcut(in: defaults)
         migrateLegacyKeyboardDebounceWindow(in: defaults)
@@ -1871,22 +1808,6 @@ enum Defaults {
         defaults.set(true, forKey: markerKey)
         defaults.set(true, forKey: DefaultsKey.includeBetaUpdates)
     }
-
-    /// A beta may install the companion once for existing Command Bar users.
-    static func installsCompanionForBeta(in defaults: UserDefaults, isBeta: Bool = AppInfo.isBeta) -> Bool {
-        isBeta
-            && !defaults.bool(forKey: DefaultsKey.notchMascotBetaInstalled)
-            && AppFeature.commandBar.isAvailable(in: defaults)
-            && AppFeature.notch.isAvailable(in: defaults)
-    }
-
-    static func installCompanionForBetaCommandBar(in defaults: UserDefaults, isBeta: Bool = AppInfo.isBeta) {
-        guard installsCompanionForBeta(in: defaults, isBeta: isBeta) else { return }
-        defaults.set(true, forKey: DefaultsKey.notchMascotBetaInstalled)
-        defaults.set(true, forKey: AppFeature.notchMascot.availabilityKey)
-        defaults.set(true, forKey: DefaultsKey.notchMascotEnabled)
-    }
-
 
     /// The former single switch also reversed vertical wheel events redirected
     /// sideways with Shift. Mirror that choice once so updates and older
@@ -2275,7 +2196,6 @@ enum Defaults {
     static func sanitizedMenuBarMemoryStyle(_ style: String) -> String {
         allowedMenuBarMemoryStyles.contains(style) ? style : "percent"
     }
-
 
     static func sanitizedClipboardHistoryLimit(_ value: Int) -> Int {
         allowedClipboardHistoryLimits.contains(value) ? value : 50

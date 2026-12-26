@@ -28,8 +28,6 @@ enum FeaturePageOwnershipTests {
             suite.expect(!feature.isAvailable(in: defaults, hardwareSupported: true),
                          "\(feature) retains its previous disabled choice")
         }
-        suite.expect(AppFeature.hubInstallableFeatures.isEmpty,
-                     "every feature now has an owner outside the retired Features page")
         for installed in [false, true] {
             for active in [false, true] {
                 defaults.set(installed, forKey: AppFeature.radialMenu.availabilityKey)
@@ -59,9 +57,8 @@ enum FeaturePageOwnershipTests {
                          && feature.isAvailable(in: defaults, hardwareSupported: true),
                          "\(feature) installs through its always-reachable page toggle")
             defaults.set(false, forKey: key)
-            suite.expect(!feature.isAvailable(in: defaults, hardwareSupported: true)
-                         && !AppFeature.hubInstallableFeatures.contains(feature),
-                         "\(feature) uninstalls through its page and is absent from Features")
+            suite.expect(!feature.isAvailable(in: defaults, hardwareSupported: true),
+                         "\(feature) uninstalls through its page")
         }
         defaults.set(true, forKey: DefaultsKey.snippetLibraryEnabled)
         suite.expect(!AppFeature.textSnippets.isAvailable(in: defaults, hardwareSupported: true),

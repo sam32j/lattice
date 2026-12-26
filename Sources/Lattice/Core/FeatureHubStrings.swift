@@ -12,7 +12,6 @@ struct FeatureHubStrings {
     let intro: String
     let tabPermissions: String
     let activeCountFormat: String      // "%1$d of %2$d features on"
-    let monitorAllOffNote: String
     let titleDockClick: String
     let titleMouseNavigation: String
     let titleMusicBlock: String
@@ -89,27 +88,12 @@ struct FeatureHubStrings {
     let descMonitorDisk: String
     let descMonitorPower: String
     // Install metaphor and the restart-to-unload card
-    let footerNote: String
-    let restartNote: String
     let restartButton: String
     let installButton: String
     let uninstallButton: String
-    let installAllButton: String
-    let uninstallAllButton: String
-    let energyIdle: String
-    let energyMouse: String
-    let energyPointer: String
-    let energyKeyboard: String
-    let energyInputs: String
-    let energyPeriodic: String
-    let energyHelp: String
     let explainAppManagement: String
     // Uninstalling the Dynamic Island while extensions of it are installed
     // Installed features never turned on, offered for uninstalling together
-    let neverUsedTitle: String
-    let neverUsedMessageFormat: String   // "…: %@. …" with the feature names
-    let neverUsedUninstall: String
-    let neverUsedKeep: String
 }
 
 extension FeatureStrings {
@@ -140,7 +124,6 @@ extension FeatureHubStrings {
         intro: "사용하는 기능만 설치하세요. 제거한 기능은 앱 전체에서 사라지고 더 이상 불러오지 않습니다.",
         tabPermissions: "권한",
         activeCountFormat: "기능 %1$d개 / %2$d개 설치됨",
-        monitorAllOffNote: "모두 끄면 모니터가 패널과 메뉴 막대에서 사라집니다.",
         titleDockClick: "Dock 아이콘",
         titleMouseNavigation: "사이드 버튼",
         titleMusicBlock: "음악 앱 차단기",
@@ -213,25 +196,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "네트워크 속도 및 사용량",
         descMonitorDisk: "디스크 공간 및 활동",
         descMonitorPower: "배터리, 전원 및 충전",
-        footerNote: "제거해도 아무것도 삭제되지 않습니다. 기능이 앱에서 빠지고 더 이상 불러와지지 않을 뿐입니다. 언제든 다시 설치하면 이전처럼 모두 돌아옵니다.",
-        restartNote: "이 세션에서 제거한 기능은 앱을 다시 시작할 때까지 불러온 상태로 남습니다. 지금 메모리에서 해제하려면 다시 시작하세요.",
         restartButton: "지금 다시 시작",
         installButton: "설치",
         uninstallButton: "제거",
-        installAllButton: "모두 설치",
-        uninstallAllButton: "모두 제거",
-        energyIdle: "대기 중에도 작업 없음",
-        energyMouse: "마우스 감시",
-        energyPointer: "포인터 입력 감지",
-        energyKeyboard: "키보드 감시",
-        energyInputs: "마우스와 키보드 감시",
-        energyPeriodic: "일정 간격으로 확인",
-        energyHelp: "기능이 켜져 있을 때 계속 유지하는 작업입니다. 제거한 기능은 전혀 불러오지 않습니다.",
-        explainAppManagement: "업데이트가 패키지 관리자로 설치한 앱을 교체하거나 제거할 수 있게 합니다.",
-        neverUsedTitle: "한 번도 켜지 않은 기능",
-        neverUsedMessageFormat: "다음 기능은 설치되어 있지만 한 번도 켜진 적이 없습니다: %@. 제거하면 패널과 설정이 짧아집니다. 아무것도 삭제되지 않으며 클릭 한 번으로 다시 돌아옵니다.",
-        neverUsedUninstall: "이 기능 제거",
-        neverUsedKeep: "유지"
+        explainAppManagement: "업데이트가 패키지 관리자로 설치한 앱을 교체하거나 제거할 수 있게 합니다."
     )
 }
 
@@ -241,7 +209,6 @@ extension FeatureHubStrings {
         intro: "Install only what you use. Whatever you uninstall disappears from the whole app and stops loading.",
         tabPermissions: "Permissions",
         activeCountFormat: "%1$d of %2$d features installed",
-        monitorAllOffNote: "With everything off, the Monitor leaves the panel and the menu bar.",
         titleDockClick: "Dock Tiles",
         titleMouseNavigation: "Side buttons",
         titleMusicBlock: "Music app blocker",
@@ -314,25 +281,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Network speed and usage",
         descMonitorDisk: "Disk space and activity",
         descMonitorPower: "Battery, power and charging",
-        footerNote: "Uninstalling deletes nothing: the feature just leaves the app and stops loading. Install it again anytime and everything returns as it was.",
-        restartNote: "Features uninstalled in this session stay loaded until the app restarts. Restart to unload them from memory now.",
         restartButton: "Restart now",
         installButton: "Install",
         uninstallButton: "Uninstall",
-        installAllButton: "Install all",
-        uninstallAllButton: "Uninstall all",
-        energyIdle: "Nothing at rest",
-        energyMouse: "Listens to the mouse",
-        energyPointer: "Listens to pointer input",
-        energyKeyboard: "Listens to the keyboard",
-        energyInputs: "Listens to mouse and keyboard",
-        energyPeriodic: "Checks on an interval",
-        energyHelp: "What the feature keeps alive while it is on. Uninstalled features load nothing at all.",
-        explainAppManagement: "Lets updates replace or remove apps installed by the package manager.",
-        neverUsedTitle: "Never turned on",
-        neverUsedMessageFormat: "These features are installed but have never been on: %@. Uninstalling them makes the panel and Settings shorter. Nothing is deleted, and each one comes back with one click.",
-        neverUsedUninstall: "Uninstall these",
-        neverUsedKeep: "Keep them"
+        explainAppManagement: "Lets updates replace or remove apps installed by the package manager."
     )
 
     static let ptBR = FeatureHubStrings(
@@ -340,7 +292,6 @@ extension FeatureHubStrings {
         intro: "Instale só o que você usa. O que você desinstalar some do app inteiro e deixa de carregar.",
         tabPermissions: "Permissões",
         activeCountFormat: "%1$d de %2$d recursos instalados",
-        monitorAllOffNote: "Com tudo desligado, o Monitor some do painel e da barra de menus.",
         titleDockClick: "Ícones do Dock",
         titleMouseNavigation: "Botões laterais",
         titleMusicBlock: "Bloqueio do app Música",
@@ -413,25 +364,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Velocidade e uso da rede",
         descMonitorDisk: "Espaço e atividade do disco",
         descMonitorPower: "Bateria, energia e carregamento",
-        footerNote: "Desinstalar não apaga nada: a feature só some do app e deixa de carregar. Instale de novo quando quiser e tudo volta como estava.",
-        restartNote: "Features desinstaladas nesta sessão continuam carregadas até o app reiniciar. Reinicie para tirar tudo da memória agora.",
         restartButton: "Reiniciar agora",
         installButton: "Instalar",
         uninstallButton: "Desinstalar",
-        installAllButton: "Instalar tudo",
-        uninstallAllButton: "Desinstalar tudo",
-        energyIdle: "Nada em repouso",
-        energyMouse: "Escuta o mouse",
-        energyPointer: "Escuta o ponteiro",
-        energyKeyboard: "Escuta o teclado",
-        energyInputs: "Escuta mouse e teclado",
-        energyPeriodic: "Verifica em intervalos",
-        energyHelp: "O custo enquanto a função está ligada. Desinstalada, ela não carrega nada.",
-        explainAppManagement: "Permite que as atualizações substituam ou removam apps instalados pelo gerenciador de pacotes.",
-        neverUsedTitle: "Nunca ativados",
-        neverUsedMessageFormat: "Estes recursos estão instalados, mas nunca foram ativados: %@. Desinstalar deixa o painel e os Ajustes mais curtos. Nada é apagado, e cada um volta com um clique.",
-        neverUsedUninstall: "Desinstalar estes",
-        neverUsedKeep: "Manter"
+        explainAppManagement: "Permite que as atualizações substituam ou removam apps instalados pelo gerenciador de pacotes."
     )
 
     static let tr = FeatureHubStrings(
@@ -439,7 +375,6 @@ extension FeatureHubStrings {
         intro: "Yalnızca kullandıklarınızı yükleyin. Kaldırdıklarınız uygulamanın tamamından kaybolur ve yüklenmeyi bırakır.",
         tabPermissions: "İzinler",
         activeCountFormat: "%2$d özellikten %1$d tanesi yüklü",
-        monitorAllOffNote: "Hepsi kapalıyken Monitör panelden ve menü çubuğundan kaybolur.",
         titleDockClick: "Dock Simgeleri",
         titleMouseNavigation: "Yan düğmeler",
         titleMusicBlock: "Müzik engelleyici",
@@ -512,25 +447,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Ağ hızı ve kullanımı",
         descMonitorDisk: "Disk alanı ve etkinliği",
         descMonitorPower: "Pil, güç ve şarj",
-        footerNote: "Kaldırmak hiçbir şeyi silmez: özellik yalnızca uygulamadan kaybolur ve yüklenmeyi bırakır. İstediğinizde yeniden yükleyin, her şey olduğu gibi geri gelir.",
-        restartNote: "Bu oturumda kaldırılan özellikler uygulama yeniden başlayana kadar yüklü kalır. Şimdi bellekten atmak için yeniden başlatın.",
         restartButton: "Şimdi yeniden başlat",
         installButton: "Yükle",
         uninstallButton: "Kaldır",
-        installAllButton: "Tümünü yükle",
-        uninstallAllButton: "Tümünü kaldır",
-        energyIdle: "Boşta hiçbir şey",
-        energyMouse: "Fareyi dinler",
-        energyPointer: "İşaretçi girişini dinler",
-        energyKeyboard: "Klavyeyi dinler",
-        energyInputs: "Fare ve klavyeyi dinler",
-        energyPeriodic: "Aralıklarla denetler",
-        energyHelp: "Özellik açıkken tuttuğu maliyet. Kaldırılan özellik hiçbir şey yüklemez.",
-        explainAppManagement: "Güncellemelerin paket yöneticisiyle yüklenen uygulamaları değiştirmesini veya kaldırmasını sağlar.",
-        neverUsedTitle: "Hiç açılmadı",
-        neverUsedMessageFormat: "Bu özellikler yüklü ama hiç açılmadı: %@. Kaldırırsanız panel ve Ayarlar kısalır. Hiçbir şey silinmez ve her biri tek tıkla geri gelir.",
-        neverUsedUninstall: "Bunları kaldır",
-        neverUsedKeep: "Kalsın"
+        explainAppManagement: "Güncellemelerin paket yöneticisiyle yüklenen uygulamaları değiştirmesini veya kaldırmasını sağlar."
     )
 
     static let ru = FeatureHubStrings(
@@ -538,7 +458,6 @@ extension FeatureHubStrings {
         intro: "Устанавливайте только то, чем пользуетесь. Всё удалённое исчезает из всего приложения и перестаёт загружаться.",
         tabPermissions: "Разрешения",
         activeCountFormat: "Установлено %1$d из %2$d функций",
-        monitorAllOffNote: "Когда всё выключено, Монитор исчезает из панели и строки меню.",
         titleDockClick: "Значки Dock",
         titleMouseNavigation: "Боковые кнопки",
         titleMusicBlock: "Блокировка приложения Музыка",
@@ -611,25 +530,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Скорость и трафик сети",
         descMonitorDisk: "Место и активность диска",
         descMonitorPower: "Батарея, питание и зарядка",
-        footerNote: "Удаление ничего не стирает: функция просто исчезает из приложения и перестаёт загружаться. Установите её снова, и всё вернётся как было.",
-        restartNote: "Функции, удалённые в этой сессии, остаются в памяти до перезапуска приложения. Перезапустите, чтобы выгрузить их прямо сейчас.",
         restartButton: "Перезапустить сейчас",
         installButton: "Установить",
         uninstallButton: "Удалить",
-        installAllButton: "Установить все",
-        uninstallAllButton: "Удалить все",
-        energyIdle: "Ничего в покое",
-        energyMouse: "Слушает мышь",
-        energyPointer: "Отслеживает указатель",
-        energyKeyboard: "Слушает клавиатуру",
-        energyInputs: "Слушает мышь и клавиатуру",
-        energyPeriodic: "Проверяет с интервалом",
-        energyHelp: "Стоимость, пока функция включена. Удалённая функция ничего не загружает.",
-        explainAppManagement: "Позволяет обновлениям заменять или удалять приложения, установленные через менеджер пакетов.",
-        neverUsedTitle: "Ни разу не включались",
-        neverUsedMessageFormat: "Эти функции установлены, но ни разу не включались: %@. Если их удалить, панель и настройки станут короче. Ничего не стирается, и любую можно вернуть одним щелчком.",
-        neverUsedUninstall: "Удалить их",
-        neverUsedKeep: "Оставить"
+        explainAppManagement: "Позволяет обновлениям заменять или удалять приложения, установленные через менеджер пакетов."
     )
 
     static let es = FeatureHubStrings(
@@ -637,7 +541,6 @@ extension FeatureHubStrings {
         intro: "Instala solo lo que usas. Lo que desinstales desaparece de toda la app y deja de cargarse.",
         tabPermissions: "Permisos",
         activeCountFormat: "%1$d de %2$d funciones instaladas",
-        monitorAllOffNote: "Con todo apagado, el Monitor desaparece del panel y de la barra de menús.",
         titleDockClick: "Iconos del Dock",
         titleMouseNavigation: "Botones laterales",
         titleMusicBlock: "Bloqueo de la app Música",
@@ -710,25 +613,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Velocidad y uso de la red",
         descMonitorDisk: "Espacio y actividad del disco",
         descMonitorPower: "Batería, energía y carga",
-        footerNote: "Desinstalar no borra nada: la función solo desaparece de la app y deja de cargarse. Instálala de nuevo cuando quieras y todo vuelve como estaba.",
-        restartNote: "Las funciones desinstaladas en esta sesión siguen cargadas hasta reiniciar la app. Reinicia para sacarlas de la memoria ahora.",
         restartButton: "Reiniciar ahora",
         installButton: "Instalar",
         uninstallButton: "Desinstalar",
-        installAllButton: "Instalar todo",
-        uninstallAllButton: "Desinstalar todo",
-        energyIdle: "Nada en reposo",
-        energyMouse: "Escucha el ratón",
-        energyPointer: "Escucha el puntero",
-        energyKeyboard: "Escucha el teclado",
-        energyInputs: "Escucha ratón y teclado",
-        energyPeriodic: "Comprueba a intervalos",
-        energyHelp: "El coste mientras la función está activada. Desinstalada, no carga nada.",
-        explainAppManagement: "Permite que las actualizaciones sustituyan o eliminen apps instaladas con el gestor de paquetes.",
-        neverUsedTitle: "Nunca activadas",
-        neverUsedMessageFormat: "Estas funciones están instaladas, pero nunca se activaron: %@. Desinstalarlas acorta el panel y los Ajustes. No se borra nada y cada una vuelve con un clic.",
-        neverUsedUninstall: "Desinstalar estas",
-        neverUsedKeep: "Conservarlas"
+        explainAppManagement: "Permite que las actualizaciones sustituyan o eliminen apps instaladas con el gestor de paquetes."
     )
 
     static let sk = FeatureHubStrings(
@@ -736,7 +624,6 @@ extension FeatureHubStrings {
         intro: "Nainštalujte len to, čo používate. Čokoľvek odinštalujete, zmizne z celej aplikácie a prestane sa načítavať.",
         tabPermissions: "Povolenia",
         activeCountFormat: "Nainštalované: %1$d z %2$d funkcií",
-        monitorAllOffNote: "Keď je všetko vypnuté, Monitor zmizne z panela aj z lišty.",
         titleDockClick: "Ikony Docku",
         titleMouseNavigation: "Bočné tlačidlá",
         titleMusicBlock: "Blokovač hudobnej aplikácie",
@@ -809,25 +696,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Rýchlosť a využitie siete",
         descMonitorDisk: "Priestor a aktivita disku",
         descMonitorPower: "Batéria, napájanie a nabíjanie",
-        footerNote: "Odinštalovanie nič nevymaže: funkcia len opustí aplikáciu a prestane sa načítavať. Kedykoľvek ju nainštalujte znova a všetko sa vráti tak, ako bolo.",
-        restartNote: "Funkcie odinštalované v tejto relácii zostávajú načítané, kým aplikáciu reštartujete. Reštartujte ju, ak ich chcete hneď uvoľniť z pamäte.",
         restartButton: "Reštartovať teraz",
         installButton: "Nainštalovať",
         uninstallButton: "Odinštalovať",
-        installAllButton: "Nainštalovať všetko",
-        uninstallAllButton: "Odinštalovať všetko",
-        energyIdle: "Nič v pokoji",
-        energyMouse: "Sleduje myš",
-        energyPointer: "Sleduje kurzor",
-        energyKeyboard: "Sleduje klávesnicu",
-        energyInputs: "Sleduje myš a klávesnicu",
-        energyPeriodic: "Kontroluje v pravidelných intervaloch",
-        energyHelp: "Čo funkcia udržiava v chode, kým je zapnutá. Odinštalované funkcie nenačítavajú vôbec nič.",
-        explainAppManagement: "Umožňuje aktualizáciám nahradiť alebo odstrániť aplikácie nainštalované správcom balíkov.",
-        neverUsedTitle: "Nikdy nezapnuté",
-        neverUsedMessageFormat: "Tieto funkcie sú nainštalované, ale ešte nikdy neboli zapnuté: %@. Ich odinštalovaním sa panel a nastavenia skrátia. Nič sa nevymaže a každá sa vráti jedným kliknutím.",
-        neverUsedUninstall: "Odinštalovať tieto",
-        neverUsedKeep: "Ponechať"
+        explainAppManagement: "Umožňuje aktualizáciám nahradiť alebo odstrániť aplikácie nainštalované správcom balíkov."
     )
 
     static let de = FeatureHubStrings(
@@ -835,7 +707,6 @@ extension FeatureHubStrings {
         intro: "Installiere nur, was du nutzt. Alles Deinstallierte verschwindet aus der ganzen App und lädt nicht mehr.",
         tabPermissions: "Berechtigungen",
         activeCountFormat: "%1$d von %2$d Funktionen installiert",
-        monitorAllOffNote: "Ist alles aus, verschwindet der Monitor aus dem Panel und der Menüleiste.",
         titleDockClick: "Dock-Symbole",
         titleMouseNavigation: "Seitentasten",
         titleMusicBlock: "Musik-App-Blocker",
@@ -908,25 +779,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Netzwerkgeschwindigkeit und Verbrauch",
         descMonitorDisk: "Speicherplatz und Festplattenaktivität",
         descMonitorPower: "Batterie, Strom und Laden",
-        footerNote: "Deinstallieren löscht nichts: Die Funktion verschwindet nur aus der App und lädt nicht mehr. Installiere sie jederzeit wieder, alles kommt zurück wie es war.",
-        restartNote: "In dieser Sitzung deinstallierte Funktionen bleiben bis zum Neustart der App geladen. Starte neu, um sie jetzt aus dem Speicher zu nehmen.",
         restartButton: "Jetzt neu starten",
         installButton: "Installieren",
         uninstallButton: "Deinstallieren",
-        installAllButton: "Alle installieren",
-        uninstallAllButton: "Alle deinstallieren",
-        energyIdle: "Nichts im Ruhezustand",
-        energyMouse: "Hört auf die Maus",
-        energyPointer: "Hört auf Zeigereingaben",
-        energyKeyboard: "Hört auf die Tastatur",
-        energyInputs: "Hört auf Maus und Tastatur",
-        energyPeriodic: "Prüft in Intervallen",
-        energyHelp: "Die Kosten, solange die Funktion an ist. Deinstalliert lädt sie gar nichts.",
-        explainAppManagement: "Erlaubt App-Updates, vom Paketmanager installierte Apps zu ersetzen oder zu entfernen.",
-        neverUsedTitle: "Nie eingeschaltet",
-        neverUsedMessageFormat: "Diese Funktionen sind installiert, waren aber nie eingeschaltet: %@. Deinstallierst du sie, werden Panel und Einstellungen kürzer. Nichts wird gelöscht, und jede kommt mit einem Klick zurück.",
-        neverUsedUninstall: "Diese deinstallieren",
-        neverUsedKeep: "Behalten"
+        explainAppManagement: "Erlaubt App-Updates, vom Paketmanager installierte Apps zu ersetzen oder zu entfernen."
     )
 
     static let fr = FeatureHubStrings(
@@ -934,7 +790,6 @@ extension FeatureHubStrings {
         intro: "N’installez que ce que vous utilisez. Tout ce qui est désinstallé disparaît de toute l’app et ne se charge plus.",
         tabPermissions: "Autorisations",
         activeCountFormat: "%1$d fonctions sur %2$d installées",
-        monitorAllOffNote: "Tout éteint, le Moniteur disparaît du panneau et de la barre des menus.",
         titleDockClick: "Icônes du Dock",
         titleMouseNavigation: "Boutons latéraux",
         titleMusicBlock: "Blocage de l’app Musique",
@@ -1007,25 +862,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Vitesse et usage du réseau",
         descMonitorDisk: "Espace et activité du disque",
         descMonitorPower: "Batterie, alimentation et charge",
-        footerNote: "Désinstaller n’efface rien\u{00A0}: la fonction disparaît simplement de l’app et ne se charge plus. Réinstallez-la quand vous voulez, tout revient comme avant.",
-        restartNote: "Les fonctions désinstallées pendant cette session restent chargées jusqu’au redémarrage de l’app. Redémarrez pour les décharger maintenant.",
         restartButton: "Redémarrer maintenant",
         installButton: "Installer",
         uninstallButton: "Désinstaller",
-        installAllButton: "Tout installer",
-        uninstallAllButton: "Tout désinstaller",
-        energyIdle: "Rien au repos",
-        energyMouse: "Écoute la souris",
-        energyPointer: "Écoute le pointeur",
-        energyKeyboard: "Écoute le clavier",
-        energyInputs: "Écoute souris et clavier",
-        energyPeriodic: "Vérifie par intervalles",
-        energyHelp: "Le coût quand la fonction est active. Désinstallée, elle ne charge rien.",
-        explainAppManagement: "Permet aux mises à jour de remplacer ou supprimer les apps installées par le gestionnaire de paquets.",
-        neverUsedTitle: "Jamais activées",
-        neverUsedMessageFormat: "Ces fonctions sont installées mais n’ont jamais été activées\u{00A0}: %@. Les désinstaller raccourcit le panneau et les Réglages. Rien n’est effacé, et chacune revient en un clic.",
-        neverUsedUninstall: "Les désinstaller",
-        neverUsedKeep: "Les garder"
+        explainAppManagement: "Permet aux mises à jour de remplacer ou supprimer les apps installées par le gestionnaire de paquets."
     )
 
     static let it = FeatureHubStrings(
@@ -1033,7 +873,6 @@ extension FeatureHubStrings {
         intro: "Installa solo ciò che usi. Ciò che disinstalli sparisce dall’intera app e smette di caricarsi.",
         tabPermissions: "Permessi",
         activeCountFormat: "%1$d funzioni installate su %2$d",
-        monitorAllOffNote: "Con tutto spento, il Monitor sparisce dal pannello e dalla barra dei menu.",
         titleDockClick: "Icone del Dock",
         titleMouseNavigation: "Tasti laterali",
         titleMusicBlock: "Blocco dell’app Musica",
@@ -1106,25 +945,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Velocità e uso della rete",
         descMonitorDisk: "Spazio e attività del disco",
         descMonitorPower: "Batteria, alimentazione e ricarica",
-        footerNote: "Disinstallare non cancella nulla: la funzione sparisce dall’app e smette di caricarsi. Reinstallala quando vuoi e tutto torna com’era.",
-        restartNote: "Le funzioni disinstallate in questa sessione restano caricate finché l’app non si riavvia. Riavvia per scaricarle dalla memoria ora.",
         restartButton: "Riavvia ora",
         installButton: "Installa",
         uninstallButton: "Disinstalla",
-        installAllButton: "Installa tutto",
-        uninstallAllButton: "Disinstalla tutto",
-        energyIdle: "Niente a riposo",
-        energyMouse: "Ascolta il mouse",
-        energyPointer: "Ascolta il puntatore",
-        energyKeyboard: "Ascolta la tastiera",
-        energyInputs: "Ascolta mouse e tastiera",
-        energyPeriodic: "Controlla a intervalli",
-        energyHelp: "Il costo mentre la funzione è attiva. Disinstallata non carica nulla.",
-        explainAppManagement: "Consente agli aggiornamenti di sostituire o rimuovere le app installate dal gestore di pacchetti.",
-        neverUsedTitle: "Mai attivate",
-        neverUsedMessageFormat: "Queste funzioni sono installate ma non sono mai state attivate: %@. Disinstallarle accorcia il pannello e le Impostazioni. Non si cancella nulla e ognuna torna con un clic.",
-        neverUsedUninstall: "Disinstalla queste",
-        neverUsedKeep: "Mantienile"
+        explainAppManagement: "Consente agli aggiornamenti di sostituire o rimuovere le app installate dal gestore di pacchetti."
     )
 
     static let ja = FeatureHubStrings(
@@ -1132,7 +956,6 @@ extension FeatureHubStrings {
         intro: "使う機能だけをインストール。アンインストールしたものはアプリ全体から消え、読み込まれなくなります。",
         tabPermissions: "権限",
         activeCountFormat: "%2$d 個中 %1$d 個の機能をインストール済み",
-        monitorAllOffNote: "すべてオフにすると、モニタはパネルとメニューバーから消えます。",
         titleDockClick: "Dockアイコン",
         titleMouseNavigation: "サイドボタン",
         titleMusicBlock: "ミュージック起動ブロック",
@@ -1205,25 +1028,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "ネットワークの速度と使用量",
         descMonitorDisk: "ディスクの空きとアクティビティ",
         descMonitorPower: "バッテリー、電力、充電",
-        footerNote: "アンインストールしても何も消えません。機能がアプリから消えて読み込まれなくなるだけです。いつでもインストールし直せば、すべて元どおりに戻ります。",
-        restartNote: "このセッションでアンインストールした機能は、アプリを再起動するまで読み込まれたままです。今すぐメモリから外すには再起動してください。",
         restartButton: "今すぐ再起動",
         installButton: "インストール",
         uninstallButton: "アンインストール",
-        installAllButton: "すべてインストール",
-        uninstallAllButton: "すべてアンインストール",
-        energyIdle: "待機中は何もなし",
-        energyMouse: "マウスを監視",
-        energyPointer: "ポインタ入力を監視",
-        energyKeyboard: "キーボードを監視",
-        energyInputs: "マウスとキーボードを監視",
-        energyPeriodic: "一定間隔で確認",
-        energyHelp: "オンの間のコストです。アンインストールすれば何も読み込みません。",
-        explainAppManagement: "パッケージマネージャでインストールしたアプリをアップデートで置き換えたり削除したりできるようにします。",
-        neverUsedTitle: "一度もオンにしていない機能",
-        neverUsedMessageFormat: "次の機能はインストール済みですが、一度もオンになっていません: %@。アンインストールするとパネルと設定が短くなります。何も消えず、どれもワンクリックで戻せます。",
-        neverUsedUninstall: "これらをアンインストール",
-        neverUsedKeep: "残す"
+        explainAppManagement: "パッケージマネージャでインストールしたアプリをアップデートで置き換えたり削除したりできるようにします。"
     )
 
     static let zhHans = FeatureHubStrings(
@@ -1231,7 +1039,6 @@ extension FeatureHubStrings {
         intro: "只安装你会用到的功能。卸载的功能会从整个应用中消失，不再加载。",
         tabPermissions: "权限",
         activeCountFormat: "已安装 %1$d 项，共 %2$d 项",
-        monitorAllOffNote: "全部关闭后，系统监视会从面板和菜单栏中消失。",
         titleDockClick: "程序坞图标",
         titleMouseNavigation: "侧键",
         titleMusicBlock: "「音乐」应用拦截",
@@ -1304,25 +1111,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "网络速度与用量",
         descMonitorDisk: "磁盘空间与活动",
         descMonitorPower: "电池、功耗与充电",
-        footerNote: "卸载不会删除任何数据：功能只是从应用中消失并不再加载。随时重新安装，一切都会原样恢复。",
-        restartNote: "本次会话中卸载的功能在应用重启前仍会驻留。立即重启即可把它们从内存中卸下。",
         restartButton: "立即重启",
         installButton: "安装",
         uninstallButton: "卸载",
-        installAllButton: "全部安装",
-        uninstallAllButton: "全部卸载",
-        energyIdle: "空闲时无任何开销",
-        energyMouse: "监听鼠标",
-        energyPointer: "监听指针输入",
-        energyKeyboard: "监听键盘",
-        energyInputs: "监听鼠标和键盘",
-        energyPeriodic: "按间隔检查",
-        energyHelp: "功能开启期间的开销。卸载后完全不加载。",
-        explainAppManagement: "允许更新替换或移除通过软件包管理器安装的应用。",
-        neverUsedTitle: "从未开启",
-        neverUsedMessageFormat: "这些功能已安装，但从未开启：%@。卸载后，面板和设置会更简短。不会删除任何数据，每项都能一键恢复。",
-        neverUsedUninstall: "卸载这些",
-        neverUsedKeep: "保留"
+        explainAppManagement: "允许更新替换或移除通过软件包管理器安装的应用。"
     )
 
     static let zhTW = FeatureHubStrings(
@@ -1330,7 +1122,6 @@ extension FeatureHubStrings {
         intro: "只安裝你會用到的功能。解除安裝的功能會從整個應用程式中消失，不再載入。",
         tabPermissions: "權限",
         activeCountFormat: "已安裝 %1$d 項，共 %2$d 項",
-        monitorAllOffNote: "全部關閉後，系統監視會從面板和選單列中消失。",
         titleDockClick: "Dock 圖示",
         titleMouseNavigation: "側鍵",
         titleMusicBlock: "音樂應用程式攔截",
@@ -1403,25 +1194,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "網路速度與用量",
         descMonitorDisk: "磁碟空間與活動",
         descMonitorPower: "電池、功耗與充電",
-        footerNote: "解除安裝不會刪除任何資料：功能只是從應用程式中消失並不再載入。隨時重新安裝，一切都會原樣恢復。",
-        restartNote: "本次工作階段解除安裝的功能在應用程式重新啟動前仍會駐留。立即重新啟動即可將它們從記憶體卸下。",
         restartButton: "立即重新啟動",
         installButton: "安裝",
         uninstallButton: "解除安裝",
-        installAllButton: "全部安裝",
-        uninstallAllButton: "全部解除安裝",
-        energyIdle: "閒置時零負擔",
-        energyMouse: "監聽滑鼠",
-        energyPointer: "監聽游標輸入",
-        energyKeyboard: "監聽鍵盤",
-        energyInputs: "監聽滑鼠與鍵盤",
-        energyPeriodic: "按間隔檢查",
-        energyHelp: "功能開啟期間的負擔。解除安裝後完全不載入。",
-        explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。",
-        neverUsedTitle: "從未開啟",
-        neverUsedMessageFormat: "這些功能已安裝，但從未開啟：%@。解除安裝後，面板和設定會更簡短。不會刪除任何資料，每項都能一鍵恢復。",
-        neverUsedUninstall: "解除安裝這些",
-        neverUsedKeep: "保留"
+        explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。"
     )
 
     static let zhHK = FeatureHubStrings(
@@ -1429,7 +1205,6 @@ extension FeatureHubStrings {
         intro: "只安裝你會用到的功能。解除安裝的功能會從整個應用程式消失，不再載入。",
         tabPermissions: "權限",
         activeCountFormat: "已安裝 %1$d 項，共 %2$d 項",
-        monitorAllOffNote: "全部關閉後，系統監視會從面板和選單列消失。",
         titleDockClick: "Dock 圖示",
         titleMouseNavigation: "側鍵",
         titleMusicBlock: "音樂應用程式攔截",
@@ -1502,25 +1277,10 @@ extension FeatureHubStrings {
         descMonitorNetwork: "網絡速度與用量",
         descMonitorDisk: "磁碟空間與活動",
         descMonitorPower: "電池、功耗與充電",
-        footerNote: "解除安裝不會刪除任何資料：功能只是從應用程式消失並不再載入。隨時重新安裝，一切都會原樣恢復。",
-        restartNote: "本次工作階段解除安裝的功能在應用程式重新啟動前仍會駐留。立即重新啟動即可將它們從記憶體卸下。",
         restartButton: "立即重新啟動",
         installButton: "安裝",
         uninstallButton: "解除安裝",
-        installAllButton: "全部安裝",
-        uninstallAllButton: "全部解除安裝",
-        energyIdle: "閒置時零負擔",
-        energyMouse: "監聽滑鼠",
-        energyPointer: "監聽游標輸入",
-        energyKeyboard: "監聽鍵盤",
-        energyInputs: "監聽滑鼠與鍵盤",
-        energyPeriodic: "按間隔檢查",
-        energyHelp: "功能開啟期間的負擔。解除安裝後完全不載入。",
-        explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。",
-        neverUsedTitle: "從未開啟",
-        neverUsedMessageFormat: "這些功能已安裝，但從未開啟：%@。解除安裝後，面板和設定會更簡短。不會刪除任何資料，每項都可以一鍵恢復。",
-        neverUsedUninstall: "解除安裝這些",
-        neverUsedKeep: "保留"
+        explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。"
     )
 }
 
@@ -1531,7 +1291,6 @@ extension FeatureHubStrings {
         intro: "Встановлюйте лише те, чим користуєтесь. Усе видалене зникає з усієї програми та перестає завантажуватися.",
         tabPermissions: "Дозволи",
         activeCountFormat: "Встановлено функцій: %1$d з %2$d",
-        monitorAllOffNote: "Коли все вимкнено, Монітор зникає з панелі та зі смуги меню.",
         titleDockClick: "Значки Dock",
         titleMouseNavigation: "Бокові кнопки",
         titleMusicBlock: "Блокувальник програми Музика",
@@ -1604,24 +1363,9 @@ extension FeatureHubStrings {
         descMonitorNetwork: "Швидкість та використання мережі",
         descMonitorDisk: "Місце та активність диска",
         descMonitorPower: "Акумулятор, живлення та заряджання",
-        footerNote: "Видалення нічого не стирає: функція просто зникає з програми та перестає завантажуватися. Встановіть її знову, і все повернеться як було.",
-        restartNote: "Функції, видалені в цій сесії, залишаються в пам’яті до перезапуску програми. Перезапустіть, щоб вивантажити їх зараз.",
         restartButton: "Перезапустити зараз",
         installButton: "Встановити",
         uninstallButton: "Видалити",
-        installAllButton: "Встановити все",
-        uninstallAllButton: "Видалити все",
-        energyIdle: "Нічого в стані спокою",
-        energyMouse: "Слухає мишу",
-        energyPointer: "Слухає введення вказівника",
-        energyKeyboard: "Слухає клавіатуру",
-        energyInputs: "Слухає мишу та клавіатуру",
-        energyPeriodic: "Перевіряє з інтервалом",
-        energyHelp: "Що функція тримає активним, поки вона ввімкнена. Видалені функції не завантажують нічого.",
-        explainAppManagement: "Дозволяє оновленням замінювати або видаляти програми, встановлені через менеджер пакетів.",
-        neverUsedTitle: "Жодного разу не вмикалися",
-        neverUsedMessageFormat: "Ці функції встановлені, але жодного разу не вмикалися: %@. Якщо їх видалити, панель і налаштування стануть коротшими. Нічого не стирається, і будь-яку можна повернути одним клацанням.",
-        neverUsedUninstall: "Видалити їх",
-        neverUsedKeep: "Залишити"
+        explainAppManagement: "Дозволяє оновленням замінювати або видаляти програми, встановлені через менеджер пакетів."
     )
 }

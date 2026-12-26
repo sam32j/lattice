@@ -120,9 +120,6 @@ struct SettingsSearchSuggestion: Identifiable {
     let title: String
     let icon: String
     let item: SettingsSearchItem
-    /// Features-page keyword rows use this to reveal the exact utility rather
-    /// than opening the hub at an unrelated scroll position.
-    var featureHubTarget: AppFeature? = nil
 }
 
 /// macOS Settings-style search group: the main page is shown once, followed

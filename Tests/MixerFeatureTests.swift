@@ -81,23 +81,6 @@ enum MixerFeatureTests {
                         "importing that backup here puts the sliders back where they were")
             curveDefaults.removePersistentDomain(forName: curveSuite)
         }
-        let percentWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 24),
-                                     styleMask: .borderless,
-                                     backing: .buffered,
-                                     defer: false)
-        let percentField = MixerPercentNativeTextField(frame: percentWindow.contentView!.bounds)
-        percentField.stringValue = "37"
-        var percentFieldAttached = false
-        percentField.didAttachToWindow = { percentFieldAttached = true }
-        percentWindow.contentView?.addSubview(percentField)
-        suite.expect(percentFieldAttached,
-               "mixer percentage field notices when it joins its popover window")
-        suite.expect(percentField.focusAndSelectAll(),
-               "mixer percentage field becomes the native first responder")
-        suite.expect((percentField.currentEditor() as? NSTextView)?.selectedRange()
-                == NSRange(location: 0, length: 2),
-               "mixer percentage field selects its existing value for direct replacement")
-        percentWindow.orderOut(nil)
         suite.expect(Defaults.sanitizedMixerHeadphonesDisconnectVolumePercent(35) == 35,
                "headphone disconnect volume preserves valid percentages")
         suite.expect(Defaults.sanitizedMixerHeadphonesDisconnectVolumePercent(-5) == 0,

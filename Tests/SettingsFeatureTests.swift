@@ -111,7 +111,6 @@ enum SettingsFeatureTests {
                 && backupKeys.contains(DefaultsKey.language)
                 && backupKeys.contains(DefaultsKey.appVolumes)
                 && !backupKeys.contains(DefaultsKey.mixerUniversalOutputDevice)
-                && backupKeys.contains(DefaultsKey.mixerHideInactiveApps)
                 && !backupKeys.contains("keepAwakeActiveIcon")
                 && !backupKeys.contains("keepAwakeIconTint")
                 && backupKeys.contains(AppFeature.dockPreview.availabilityKey),
@@ -165,15 +164,6 @@ enum SettingsFeatureTests {
                 && islandKeys.isDisjoint(with: oldKeysToClear)
                 && oldKeysToClear.contains(DefaultsKey.switcherEnabled),
                "a pre-island backup leaves local island settings intact while importing other preferences")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.musicBlockPlayReplacement] as? Bool == true
-                && backupKeys.contains(DefaultsKey.musicBlockPlayReplacement),
-               "replacement playback keeps the current default and its opt-out travels with settings backup")
-        let replacementOptOut = SettingsBackupSupport.payload(appVersion: "test") { key in
-            key == DefaultsKey.musicBlockPlayReplacement ? false : nil
-        }
-        suite.expect(SettingsBackupSupport.sanitizedSettings(from: replacementOptOut)?[
-                    DefaultsKey.musicBlockPlayReplacement] as? Bool == false,
-               "restoring a backup preserves the choice to open the replacement without playing")
         let retiredDisplayBackup: [String: Any] = [
             SettingsBackupSupport.formatVersionKey: SettingsBackupSupport.formatVersion,
             SettingsBackupSupport.settingsKey: [DefaultsKey.notchDisplay: "chosen"],
@@ -346,8 +336,6 @@ enum SettingsFeatureTests {
                "the green button exception list starts empty and travels with the settings backup")
         suite.expect(backupKeys.contains(DefaultsKey.panelShowFanControl)
                 && backupKeys.contains(DefaultsKey.fanControlMode)
-                && backupKeys.contains(DefaultsKey.fanControlCoolingLevel)
-                && backupKeys.contains(DefaultsKey.fanControlCurves)
                 && backupKeys.contains(DefaultsKey.menuBarFanSpeed)
                 && backupKeys.contains(DefaultsKey.fanControlResume)
                 && !backupKeys.contains(DefaultsKey.fanControlRecoveryNeeded)

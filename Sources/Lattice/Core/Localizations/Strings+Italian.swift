@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Impostazioni di Lattice",
         tabGeneral: "Generali",
-        tabEnergy: "Energia",
         tabMouse: "Mouse e trackpad",
         tabSwitcher: "Selettore app",
         tabAbout: "Informazioni",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Apri al login",
         languageLabel: "Lingua",
-        hotkeyToggle: "Abilita scorciatoia per “Mantieni attivo”",
 
         batteryNever: "Mai",
         configuring: "Configurazione…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Cattura il colore di qualsiasi pixel sullo schermo e copialo nel formato che preferisci.",
         micMuteName: "Silenzia microfono",
         micUnmuteName: "Riattiva microfono",
-        micMuteCaption: "Prova ad attivare i comandi di silenziamento disponibili e ad azzerare il volume degli ingressi regolabili. Un avviso indica che un ingresso potrebbe ancora acquisire audio. Siri e alcune app potrebbero ancora sentirti.",
         micMutedHUD: "Microfono silenziato",
         micUnmutedHUD: "Silenziamento disattivato",
         micMuteMenuBarToggle: "Mostra indicatore stato microfono",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "Senza finestre aperte",
         switcherOtherDesktop: "Altra scrivania",
         dockPreviewName: "Anteprima Dock",
-        dockPreviewEnable: "Anteprima finestre dal Dock",
         dockPreviewCurrentSpaceOnly: "Mostra solo le finestre della scrivania attuale",
         dockPreviewCurrentSpaceOnlyCaption: "Nascondi finestre da altre scrivanie.",
         dockPreviewCurrentSpaceOnlyInfo: "Selezionare una finestra su un’altra scrivania passa automaticamente a essa.",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "La prima volta, macOS chiede l’autorizzazione a controllare il Finder.",
 
         autoQuitName: "Esci dall’app quando nessuna finestra è aperta",
-        autoQuitEnable: "Esci da un’app quando si chiude la sua ultima finestra",
         autoQuitEnableCaption: "Chiudere l’ultima finestra di un’app la fa anche uscire.",
         autoQuitExceptionsTitle: "Eccezioni",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Seleziona nel Finder un’app che può essere rimossa oppure scegline un’altra dall’elenco.",
 
         urlCleanerName: "Rimuovi tracciamento URL",
-        urlCleanerActiveNow: "Attivo ora",
-        urlCleanerManualTitle: "Pulisci ora",
         urlCleanerInputPlaceholder: "Incolla un URL",
-        urlCleanerOutputPlaceholder: "L’URL pulito appare qui",
         urlCleanerPasteButton: "Incolla",
         urlCleanerCopyButton: "Copia",
         urlCleanerClearButton: "Svuota campo",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "Controllo ingresso audio",
         mixerInputLevelLabel: "Livello di ingresso",
         mixerInputSourceLabel: "Sorgente di ingresso audio",
-        muteAudioInputSubtitle: "Silenzia ingresso audio",
         manageAudioInputPriorityTitle: "Gestisci preferenza ingressi audio",
         manageAudioOutputPriorityTitle: "Gestisci preferenza uscite audio",
         mixerOutputLevelLabel: "Volume di uscita",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "App con traffico rete",
         networkAppsIdle: "Nessuna app usa la rete ora",
 
-        diskSection: "Dischi",
         diskMenuBarStyleLabel: "Visualizzazione disco",
         diskMenuBarUsedPercentage: "Percentuale utilizzata",
         diskMenuBarAvailableSpace: "Spazio disponibile",
@@ -586,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Tasti multimediali",
         musicBlockCaption: "Il tasto Riproduci non apre l’app Musica. Continua a controllare ciò che è in riproduzione.",
         musicBlockUnavailable: "Questa protezione non è disponibile al momento. Disattivala e riattivala per riprovare.",
-        musicBlockPlayReplacement: "Riproduci dopo aver aperto l’app sostitutiva",
         cleanerName: "Pulizia",
         cleanerIntroTitle: "Pulisci il Mac",
         cleanerIntroCaption: "Cerca residui di app disinstallate, cache, log e il Cestino. Rivedi tutto prima e gli elementi rimossi vanno nel Cestino.",

@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Nastavenia Latticeu",
         tabGeneral: "Všeobecné",
-        tabEnergy: "Energia",
         tabMouse: "Myš a trackpad",
         tabSwitcher: "Prepínač aplikácií",
         tabAbout: "O aplikácii",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Spustiť po prihlásení",
         languageLabel: "Jazyk",
-        hotkeyToggle: "Zapnúť skratku pre „Bdelý režim“",
 
         batteryNever: "Nikdy",
         configuring: "Nastavuje sa…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Zoberte farbu ľubovoľného pixelu na obrazovke a skopírujte ju vo svojom obľúbenom formáte.",
         micMuteName: "Stlmiť mikrofón",
         micUnmuteName: "Zrušiť stlmenie mikrofónu",
-        micMuteCaption: "Pokúsi sa zapnúť všetky dostupné prepínače stlmenia a nastaviť každú nastaviteľnú vstupnú hlasitosť na nulu. Upozornenie znamená, že niektorý vstup môže stále zachytávať zvuk. Siri a niektoré aplikácie vás môžu naďalej počuť.",
         micMutedHUD: "Mikrofón je stlmený",
         micUnmutedHUD: "Stlmenie vypnuté",
         micMuteMenuBarToggle: "Zobraziť indikátor stavu stlmenia",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "Žiadne otvorené okno",
         switcherOtherDesktop: "Iná plocha",
         dockPreviewName: "Náhľad Docku",
-        dockPreviewEnable: "Náhľady okien z Docku",
         dockPreviewCurrentSpaceOnly: "Zobraziť iba okná z aktuálnej plochy",
         dockPreviewCurrentSpaceOnlyCaption: "Skryť okná z iných plôch.",
         dockPreviewCurrentSpaceOnlyInfo: "Výber okna na inej ploche na ňu automaticky prepne.",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "macOS si pri prvom použití vyžiada povolenie na ovládanie Findera.",
 
         autoQuitName: "Ukončiť aplikáciu, keď nie je otvorené žiadne okno",
-        autoQuitEnable: "Ukončiť aplikáciu po zatvorení jej posledného okna",
         autoQuitEnableCaption: "Zatvorením posledného okna aplikácie sa aplikácia aj ukončí.",
         autoQuitExceptionsTitle: "Výnimky",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Vyberte vo Finderi aplikáciu, ktorú možno odstrániť, alebo vyberte inú zo zoznamu.",
 
         urlCleanerName: "Odstrániť sledovanie URL",
-        urlCleanerActiveNow: "Práve aktívne",
-        urlCleanerManualTitle: "Vyčistiť teraz",
         urlCleanerInputPlaceholder: "Vložte URL",
-        urlCleanerOutputPlaceholder: "Tu sa objaví čistá URL",
         urlCleanerPasteButton: "Vložiť",
         urlCleanerCopyButton: "Kopírovať",
         urlCleanerClearButton: "Vymazať pole",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "Ovládanie zvukového vstupu",
         mixerInputLevelLabel: "Vstupná úroveň",
         mixerInputSourceLabel: "Zdroj zvukového vstupu",
-        muteAudioInputSubtitle: "Stlmiť zvukový vstup",
         manageAudioInputPriorityTitle: "Správa preferencií zvukového vstupu",
         manageAudioOutputPriorityTitle: "Správa preferencií zvukového výstupu",
         mixerOutputLevelLabel: "Hlasitosť výstupu",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "Aplikácie používajúce sieť",
         networkAppsIdle: "Sieť teraz nepoužíva žiadna aplikácia",
 
-        diskSection: "Disky",
         diskMenuBarStyleLabel: "Zobrazenie disku",
         diskMenuBarUsedPercentage: "Zaplnená časť",
         diskMenuBarAvailableSpace: "Dostupné miesto",
@@ -586,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Multimediálne klávesy",
         musicBlockCaption: "Kláves Prehrať neotvorí aplikáciu Hudba. Naďalej ovláda to, čo hrá.",
         musicBlockUnavailable: "Táto ochrana je teraz nedostupná. Vypnite ju a znova zapnite, aby ste to skúsili ešte raz.",
-        musicBlockPlayReplacement: "Prehrať po otvorení náhradnej aplikácie",
         cleanerName: "Čistenie",
         cleanerIntroTitle: "Vyčistite si Mac",
         cleanerIntroCaption: "Vyhľadá zvyšky po odinštalovaných aplikáciách, cache, protokoly a Kôš. Najprv si všetko prezriete a odstránené položky idú do Koša.",

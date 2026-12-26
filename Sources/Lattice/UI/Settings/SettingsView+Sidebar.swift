@@ -88,8 +88,6 @@ extension SettingsView {
         switch router.page {
         case .notchWidget(let module):
             return NotchSettingsStrings.widgetTitle(module, language: l10n.language)
-        case .notchCompanion, .notchMascot:
-            return FeatureStrings.notchMascot(l10n.language).title
         case .captureScreenshotOptions:
             return CaptureInterfaceStrings.localized(l10n.language).screenshotOptions
         case .screenRecorder:

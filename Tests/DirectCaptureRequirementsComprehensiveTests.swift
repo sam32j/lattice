@@ -14,7 +14,7 @@ enum DirectCaptureRequirementsComprehensiveTests {
 
     static func run(_ suite: TestSuite) {
         testSettingsAndSidebarOrganization(suite)
-        testFeatureCatalogBundlingAndCount(suite)
+        testFeatureCatalogBundling(suite)
         testCompactShortcutRecordersAndConflictHandling(suite)
         testSoundPreferencesAndDefaults(suite)
         testScreenRecordingDelayedStartDiscardAndLiveCapture(suite)
@@ -115,22 +115,7 @@ enum DirectCaptureRequirementsComprehensiveTests {
 
     // MARK: - 2. Feature Catalog Bundling & Count
 
-    private static func testFeatureCatalogBundlingAndCount(_ suite: TestSuite) {
-        // 1. Total installable features in Feature Hub excludes bundled .colorPicker and .screenOCR, plus mouse and keyboard features
-        let nonHubFeatures = AppFeature.allCases.filter {
-            $0 == .colorPicker || $0 == .screenOCR || $0.isToggleOwned || $0.isManagedOnDedicatedPage
-        }
-        suite.expect(AppFeature.hubInstallableFeatures.count == AppFeature.allCases.count - nonHubFeatures.count,
-                     "the Hub omits the screenshot companions as well as mouse and keyboard features and dedicated page features")
-        suite.expect([AppFeature.mediaTools, AppFeature.quickLauncher, .diskImageInstaller, .brightness, .bluetoothSleep, .monitorCPU, .fanControl, .cleaningMode].allSatisfy {
-            !AppFeature.hubInstallableFeatures.contains($0)
-        }, "all standalone utilities and controls now have page owners")
-
-        // 2. Color picker and screen OCR are excluded from standalone Hub installables
-        suite.expect(!AppFeature.hubInstallableFeatures.contains(.colorPicker)
-                     && !AppFeature.hubInstallableFeatures.contains(.screenOCR),
-                     "Color picker and screen OCR are not separate installable features in the Hub")
-
+    private static func testFeatureCatalogBundling(_ suite: TestSuite) {
         // 3. Screenshot initial install group bundles .colorPicker and .screenOCR
         suite.expect(AppFeature.screenshot.initialInstallGroup == [.screenshot, .colorPicker, .screenOCR],
                      "Screenshot initial install group bundles .screenshot, .colorPicker, and .screenOCR")
@@ -152,13 +137,6 @@ enum DirectCaptureRequirementsComprehensiveTests {
                      && AppFeature.screenOCR.isAvailable(in: defaults),
                      "Color picker and screen OCR are available when screenshot is available")
 
-        // 5. FeatureRuntime bundle install test
-        let featureRuntimeSource = (try? String(
-            contentsOfFile: "Sources/Lattice/App/FeatureRuntime.swift",
-            encoding: .utf8)) ?? ""
-        suite.expect(featureRuntimeSource.contains("AppFeature.hubInstallableFeatures.filter(\\ .isAvailable).count")
-                     || featureRuntimeSource.contains("AppFeature.hubInstallableFeatures.filter(\\.isAvailable).count"),
-                     "FeatureRuntime availableCount and installableCount count against hubInstallableFeatures (75)")
     }
 
     // MARK: - 3. Compact Shortcut Recorders & Conflict Handling

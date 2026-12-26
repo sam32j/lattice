@@ -26,7 +26,6 @@ extension AppFeature {
         }
     }
 
-
     /// Input controls use their own switches; other features use installation
     /// preferences, retaining existing installations across app updates.
     var isAvailable: Bool {
@@ -122,7 +121,6 @@ extension AppFeature {
         case .notchCalendar: return [DefaultsKey.notchCalendarEnabled]
         case .notchAgents: return [DefaultsKey.notchAgentsEnabled]
         case .notchWatch: return [DefaultsKey.notchWatchEnabled]
-        case .notchMascot: return [DefaultsKey.notchMascotEnabled]
         case .notch: return [DefaultsKey.notchEnabled]
         case .radialMenu: return [DefaultsKey.radialMenuEnabled]
         case .clipboardHistory: return [DefaultsKey.clipboardHistoryEnabled]

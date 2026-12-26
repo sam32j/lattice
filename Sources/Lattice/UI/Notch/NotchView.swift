@@ -54,23 +54,8 @@ struct NotchView: View {
             .accessibilityIdentifier("notch.surface")
     }
 
-    /// The surface at its size, with the companion's crossfade.
     private var sizedSurface: some View {
         surface
-            // An activity arriving over the resting companion fades in as the
-            // companion fades out, and one ending fades back into it, instead
-            // of cutting from one to the other in a frame. A song leaving has its
-            // own departure. A companion that stays to react is drawn over the
-            // new strip where it stood, so the swap under it is left
-            // unanimated: two of it crossfading in one place would dim it.
-            .transaction(value: service.compactActivity) { transaction in
-                guard !reduceMotion, !service.mascotLingers else { return }
-                let arrives = service.compactActivity != nil && service.mascotJustRested
-                let leaves = service.compactActivity == nil && service.mascotAtRest
-                    && service.departingMusic == nil && service.lingeringMusic == nil
-                guard arrives || leaves else { return }
-                transaction.animation = .easeInOut(duration: NotchMascotMotion.restCrossfade)
-            }
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
     }
 
@@ -129,20 +114,8 @@ struct NotchView: View {
                 expanded
             }
         } else if service.dragPlaceholder {
-            Group {
-                if service.mascotOn {
-                    // The companion stands by the hint and watches the file come.
-                    HStack(spacing: 8) {
-                        NotchMascotView(look: NotchMascotSupport.look(), size: 20, followsDrag: true)
-                            .frame(width: 20, height: 20)
-                            .accessibilityHidden(true)
-                        Text(text.dropHint)
-                    }
-                } else {
                     Label(text.dropHint, systemImage: "tray.and.arrow.down.fill")
                         .symbolRenderingMode(.hierarchical)
-                }
-            }
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: NotchLayout.dropHintHeight)
@@ -179,7 +152,7 @@ struct NotchView: View {
                                                    size: service.notice == nil ? service.capsuleNoticeSurface(notice)
                                                        : service.surfaceSize)
                         } else {
-                            NotchNoticeView(notice: notice, geometry: service.noticeGeometry, hidesMascot: service.mascotBridging)
+                            NotchNoticeView(notice: notice, geometry: service.noticeGeometry)
                         }
                     }
                     // Beside a camera the notice reaches further toward its
@@ -246,10 +219,7 @@ struct NotchView: View {
                             // centre, the row carried them off by half the
                             // change and cut the name short on the way.
                             .animation(capsuleHoverAnimation, value: service.hoverEmphasized)
-                            .modifier(NotchMascotActivityVisit(service: service,
-                                                               track: service.mascotTrack(overActivityStrip: strip),
-                                                               ownStrip: true))
-                            .transition(companionSwap)
+                            .transition(.opacity)
                     } else if let departingMusic = service.departingMusic ?? service.lingeringMusic {
                         Group {
                             if floats { NotchCapsuleMusicStrip(service: service, snapshot: departingMusic) }
@@ -259,11 +229,11 @@ struct NotchView: View {
                         .accessibilityHidden(true)
                     } else if floats {
                         NotchCapsuleRestingView(service: service, size: service.surfaceSize)
-                            .transition(companionSwap)
+                            .transition(.opacity)
                     } else {
                         compact
                             .allowsHitTesting(!service.peeking)
-                            .transition(companionSwap)
+                            .transition(.opacity)
                     }
                 }
                 // The island grows to the right for the indicator while the
@@ -305,10 +275,6 @@ struct NotchView: View {
 
     /// The island floats as a capsule, whose strips run end to end.
     private var floats: Bool { service.geometry.floats }
-
-    /// A strip and the companion at rest swap through black, where a
-    /// crossfade would show it half faded over the strip's text.
-    private var companionSwap: AnyTransition { service.mascotAtRest ? .notchFadeThrough : .opacity }
 
     /// `size` is the capsule's; a hanging strip keeps the camera's geometry.
     @ViewBuilder private func activityStrip(_ activity: NotchCompactActivity, size: CGSize, trackNotice: NotchNotice? = nil) -> some View {
@@ -831,22 +797,14 @@ struct NotchClearCapturesButton: View {
     }
 }
 
-
 /// The charge the closed island rests with, beside a camera or in the capsule.
 enum NotchRestingBattery {
-    /// Both halves of the charge turn amber, then red, together as it runs low.
-    static func tint(for power: PowerReading,
-                     tint: Bool = true,
-                     threshold: Int = NotchSupport.defaultLowBatteryThreshold,
-                     early: Bool = true,
-                     earlyThreshold: Int = NotchSupport.defaultEarlyBatteryThreshold) -> Color {
-        switch NotchSupport.batteryWarning(percent: power.chargePercent,
-                                           externalConnected: power.externalConnected,
-                                           tint: tint, threshold: threshold,
-                                           early: early, earlyThreshold: earlyThreshold) {
-        case .low: return .red
-        case .early: return .orange
-        case .none: return .white.opacity(0.9)
+    static func tint(for power: PowerReading) -> Color {
+        guard !power.externalConnected, let percent = power.chargePercent else { return .white.opacity(0.9) }
+        switch MonitorLevel.remaining(Double(percent) / 100) {
+        case .normal: return .white.opacity(0.9)
+        case .elevated: return .orange
+        case .critical: return .red
         }
     }
 
@@ -860,14 +818,11 @@ enum NotchRestingBattery {
 
 /// The closed island at rest beside a camera: the wings with the charge,
 /// the song or the AI allowance the person chose, when the menus leave room.
-/// The companion rests in a wing when nothing else is there, and walks
-/// through on its visits.
 struct NotchRestingStrip: View {
     @ObservedObject var service: NotchService
     /// Another display's strip, when the island shows on every display.
     var displayGeometry: NotchGeometry? = nil
     @ObservedObject private var music = NotchMusicService.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
     private var geometry: NotchGeometry { displayGeometry ?? service.restingStripGeometry }
@@ -884,16 +839,7 @@ struct NotchRestingStrip: View {
         min(16, NotchLayout.shoulder(height: geometry.stripHeight) + NotchLayout.compactEdgeGap)
     }
 
-    /// A visit walks over what the island rests with, which steps aside
-    /// meanwhile. Reacting in its own wing, it takes only that one, as over
-    /// an activity, and the other side stays in view.
-    private func wingStepsAside(_ side: NotchMascotSide) -> Bool {
-        guard service.mascotStepsAside, !service.mascotAtRest else { return false }
-        return service.mascotVisit?.kind.takesOnlyItsWing != true || side == service.mascotSide
-    }
-
     var body: some View {
-        ZStack {
             HStack(spacing: 0) {
                 if service.idleContent != .none, geometry.restingWingWidth > 0 {
                     // Each wing keeps its width even when it has nothing to
@@ -919,8 +865,6 @@ struct NotchRestingStrip: View {
                         }
                     }
                     .frame(width: geometry.restingWingWidth)
-                    .opacity(wingStepsAside(.left) ? 0 : 1)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wingStepsAside(.left))
                     Color.clear.frame(width: geometry.stripCameraGap)
                     ZStack(alignment: .leading) {
                         Color.clear
@@ -945,28 +889,8 @@ struct NotchRestingStrip: View {
                         }
                     }
                     .frame(width: geometry.restingWingWidth)
-                    .opacity(wingStepsAside(.right) ? 0 : 1)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: wingStepsAside(.right))
                 } else { Color.clear }
             }
-            if service.mascotShows(on: geometry) {
-                NotchMascotTrackView(look: NotchMascotSupport.look(),
-                                     track: NotchMascotSupport.track(stripWidth: geometry.collapsed.width,
-                                                                     stripHeight: geometry.stripHeight,
-                                                                     wing: geometry.restingWingWidth,
-                                                                     cameraWidth: geometry.stripCameraGap, floats: false,
-                                                                     bodyHeight: geometry.stripBodyHeight,
-                                                                     side: service.mascotSide),
-                                     rests: service.mascotAtRest, visit: service.mascotVisit,
-                                     mood: service.mascotRestingMood, reaction: service.mascotReaction,
-                                     yieldsToActivities: true)
-                    .frame(width: geometry.collapsed.width, height: geometry.stripHeight)
-                    // The window's own layer shows it while the island closes around it.
-                    .opacity(service.mascotBridging && displayGeometry == nil ? 0 : 1)
-                    .animation(nil, value: service.mascotBridging)
-                    .allowsHitTesting(false)
-            }
-        }
         .foregroundStyle(.white.opacity(0.9))
         // The strip stays in its band at the top: hover grows the island
         // around it, and centring it in the taller shape dropped it half

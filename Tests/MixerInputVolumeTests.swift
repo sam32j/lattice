@@ -96,13 +96,11 @@ enum MixerInputVolumeContract {
         static let shared = NotchService()
         var showsMicrophone = false
         var microphone: [Bool] = []
-        var reactions: [NotchMascotReaction] = []
         func showMicrophone(muted: Bool, unchanged: Bool = false) -> Bool {
             guard showsMicrophone else { return false }
             microphone.append(muted)
             return true
         }
-        func reactMascot(_ reaction: NotchMascotReaction) { reactions.append(reaction) }
     }
 
     enum L10n {
@@ -157,7 +155,6 @@ enum MixerInputVolumeContract {
             QuickToolHUD.messages = []
             NotchService.shared.showsMicrophone = false
             NotchService.shared.microphone = []
-            NotchService.shared.reactions = []
             MicMuteService.shared = MicMuteService()
             DispatchQueue.queues.forEach { $0.work.removeAll(); $0.delayed.removeAll() }
         }
@@ -397,7 +394,7 @@ enum MixerInputVolumeContract {
                      && !UserDefaults.standard.bool(forKey: DefaultsKey.micMuteActive),
                      "unmuteForTeardown restores saved volume and clears mute state")
 
-        // 8. Dynamic Island receives mute notifications & mascot reactions when enabled.
+        // 8. Dynamic Island receives mute notifications when enabled.
         HAL.reset()
         HAL.levels[HAL.key(10)] = 0.5
         NotchService.shared.showsMicrophone = true
@@ -406,9 +403,8 @@ enum MixerInputVolumeContract {
         MicMuteService.shared.setMuted(false)
         DispatchQueue.drain()
         suite.expect(NotchService.shared.microphone == [true, false]
-                     && NotchService.shared.reactions == [.hush, .perk]
                      && QuickToolHUD.messages.isEmpty,
-                     "Dynamic Island handles mute/unmute notices and mascot reactions without duplicate HUD")
+                     "Dynamic Island handles mute/unmute notices without duplicate HUD")
 
         reviewChecks(suite)
         HAL.reset()

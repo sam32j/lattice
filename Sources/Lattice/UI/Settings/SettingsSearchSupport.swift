@@ -75,17 +75,6 @@ enum SettingsSearchSupport {
             .filter { $0.settingsDestination == FeatureSettingsDestination(page) } == [feature]
     }
 
-    /// Opens each feature's activation owner. Old Features identities resolve
-    /// to the named owner, or General when no feature was supplied.
-    static func route(for item: SettingsSearchItem,
-                       isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
-        -> (destination: FeatureSettingsDestination, targetFeature: AppFeature?) {
-        if item.destination.page == .features {
-            return (item.feature?.settingsDestination ?? FeatureSettingsDestination(.general), nil)
-        }
-        return (item.destination, nil)
-    }
-
     /// Dedicated pages own their install controls even while the feature is off.
     static func hasSettingsControl(_ feature: AppFeature,
                                            isAvailable: (AppFeature) -> Bool) -> Bool {
@@ -96,19 +85,9 @@ enum SettingsSearchSupport {
     /// A page row carrying its page's own feature, like Window Layout, still
     /// leads to that page while another feature there keeps it in the
     /// sidebar, like the green button override with Window Layout removed.
-    static func leadsToVisiblePage(_ item: SettingsSearchItem,
-                                           isAvailable: (AppFeature) -> Bool) -> Bool {
+    static func isPageLink(_ item: SettingsSearchItem) -> Bool {
         guard case .page(let page) = item.id, item.destination.page == page else { return false }
-        return FeatureVisibilitySupport.isPageVisible(page, isAvailable: isAvailable)
-    }
-
-    static func route(for suggestion: SettingsSearchSuggestion,
-                      isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
-        -> (destination: FeatureSettingsDestination, targetFeature: AppFeature?) {
-        if let feature = suggestion.featureHubTarget {
-            return (feature.settingsDestination, nil)
-        }
-        return route(for: suggestion.item, isAvailable: isAvailable)
+        return true
     }
 
     /// Case-, diacritic- and width-insensitive containment: "métr" finds
@@ -158,14 +137,9 @@ enum SettingsSearchSupport {
         let foldedQuery = fold(query)
         guard !foldedQuery.isEmpty else { return [] }
 
-        let navigableItems = items.compactMap { item -> SettingsSearchItem? in
+        let navigableItems = items.map { item in
             if let feature = item.feature, !hasSettingsControl(feature, isAvailable: isAvailable),
-               !leadsToVisiblePage(item, isAvailable: isAvailable) {
-                // The utility itself remains navigable through its Features
-                // row, but settings that do not exist until installation must
-                // not make that utility appear as a field-level match. A page
-                // that stays visible keeps the keywords of the features that
-                // are on; the loop below drops the others.
+               !isPageLink(item) {
                 var fallbackItem = item
                 fallbackItem.keywords = []
                 fallbackItem.keywordFeatures = []
@@ -176,16 +150,12 @@ enum SettingsSearchSupport {
                 fallbackItem.keywordAliases = []
                 return fallbackItem
             }
-            guard FeatureVisibilitySupport.isPageVisible(
-                item.destination.page, isAvailable: isAvailable) else { return nil }
             return item
         }
 
         let pagePairs: [(SettingsPage, SettingsSearchItem)] = navigableItems.compactMap { item in
             guard case .page(let page) = item.id,
-                  item.destination.page == page,
-                  FeatureVisibilitySupport.isPageVisible(page, isAvailable: isAvailable)
-            else { return nil }
+                  item.destination.page == page else { return nil }
             return (page, item)
         }
         let pageItems = Dictionary(uniqueKeysWithValues: pagePairs)
@@ -218,7 +188,7 @@ enum SettingsSearchSupport {
         }
 
         for item in matchingItems(query: query, items: navigableItems) {
-            let page = route(for: item, isAvailable: isAvailable).destination.page
+            let page = item.destination.page
             guard pageItems[page] != nil else { continue }
 
             let isStandaloneGroupHeader: Bool = {
@@ -274,9 +244,7 @@ enum SettingsSearchSupport {
                         SettingsSearchSuggestion(id: .keyword(key, index),
                                                  title: keyword,
                                                  icon: suggestionItem.icon,
-                                                 item: suggestionItem,
-                                                 featureHubTarget: page == .features
-                                                    ? keywordFeature : nil),
+                                                 item: suggestionItem),
                         to: &builder)
                     builders[key] = builder
                 }

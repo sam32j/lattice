@@ -62,8 +62,6 @@ enum RecorderFeatureTests {
                 && AppFeature.screenRecorder.permissions
                     == [.screenRecording, .accessibility, .audioCapture, .microphone],
                "the recorder keeps its optional capture permissions contextual")
-        suite.expect(AppFeature.screenRecorder.energyProfile == .idle,
-               "the recorder costs nothing between recordings")
         suite.expect(FeatureVisibilitySupport.features(for: .screenshot)
                 == [.screenshot, .notchWatch, .screenRecorder, .screenOCR, .colorPicker]
                 && FeatureVisibilitySupport.features(for: .screenRecorder) == [.screenRecorder]

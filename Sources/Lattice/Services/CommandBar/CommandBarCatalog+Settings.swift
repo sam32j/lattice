@@ -17,20 +17,15 @@ extension CommandBarCatalog {
             switch item.id {
             case .page(let page):
                 guard !(pagesCoveredByActions.contains(page)
-                        && (page == .general || FeatureVisibilitySupport.features(for: page).contains(where: \.isAvailable))),
-                      FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
+                        && (page == .general || FeatureVisibilitySupport.features(for: page).contains(where: \.isAvailable)))
                 else { return nil }
                 id = "settings.\(page)"
             case .feature(let feature):
-                guard feature.isVisibleInSettings(isAvailable: { $0.isAvailable }),
-                      FeatureVisibilitySupport.isPageVisible(
-                        item.destination.page, isAvailable: { $0.isAvailable })
+                guard feature.isVisibleInSettings(isAvailable: { $0.isAvailable })
                 else { return nil }
                 id = "settings.feature.\(feature.rawValue)"
             case .setting(let anchor):
-                guard item.feature.map({ $0.isVisibleInSettings(isAvailable: { $0.isAvailable }) }) ?? true,
-                      FeatureVisibilitySupport.isPageVisible(
-                        item.destination.page, isAvailable: { $0.isAvailable })
+                guard item.feature.map({ $0.isVisibleInSettings(isAvailable: { $0.isAvailable }) }) ?? true
                 else { return nil }
                 id = "settings.setting.\(anchor.rawValue)"
             }
@@ -45,8 +40,7 @@ extension CommandBarCatalog {
                 ).joined(separator: " "),
                 icon: .symbol(item.icon),
                 run: { _ in
-                    let routed = SettingsSearchSupport.route(for: item)
-                    openSettings(at: routed.destination, targetFeature: routed.targetFeature,
+                    openSettings(at: item.destination,
                                  sidebarFeature: item.feature)
                 })
         }

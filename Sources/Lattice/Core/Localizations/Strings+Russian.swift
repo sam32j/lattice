@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Настройки Lattice",
         tabGeneral: "Основное",
-        tabEnergy: "Питание",
         tabMouse: "Мышь и трекпад",
         tabSwitcher: "Переключатель приложений",
         tabAbout: "О программе",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Запускать при входе",
         languageLabel: "Язык",
-        hotkeyToggle: "Включить горячую клавишу для «Не давать уснуть»",
 
         batteryNever: "Никогда",
         configuring: "Настройка…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Возьмите цвет любого пикселя на экране и скопируйте его в удобном формате.",
         micMuteName: "Выключить микрофон",
         micUnmuteName: "Включить микрофон",
-        micMuteCaption: "Пытается включить все доступные переключатели отключения звука и снизить до нуля громкость каждого регулируемого входа. Предупреждение означает, что один из входов всё ещё может улавливать звук. Siri и некоторые приложения по-прежнему могут вас слышать.",
         micMutedHUD: "Микрофон выключен",
         micUnmutedHUD: "Отключение микрофона отменено",
         micMuteMenuBarToggle: "Показывать индикатор состояния микрофона",
@@ -152,7 +149,6 @@ extension Strings {
         switcherNoOpenWindow: "Без открытых окон",
         switcherOtherDesktop: "Другой рабочий стол",
         dockPreviewName: "Предпросмотр Dock",
-        dockPreviewEnable: "Показывать окна из Dock",
         dockPreviewCurrentSpaceOnly: "Показывать только окна с текущего рабочего стола",
         dockPreviewCurrentSpaceOnlyCaption: "Скрывать окна с других рабочих столов.",
         dockPreviewCurrentSpaceOnlyInfo: "Выбор окна на другом рабочем столе автоматически переключает на него.",
@@ -185,7 +181,6 @@ extension Strings {
         finderAutomationNote: "При первом использовании macOS попросит разрешение на управление Finder.",
 
         autoQuitName: "Завершать приложение, если нет открытых окон",
-        autoQuitEnable: "Закрывать приложение, когда закрывается его последнее окно",
         autoQuitEnableCaption: "Если закрыть последнее окно приложения, оно тоже завершится.",
         autoQuitExceptionsTitle: "Исключения",
 
@@ -225,10 +220,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Выберите в Finder приложение, которое можно удалить, или выберите другое из списка.",
 
         urlCleanerName: "Удаление трекеров из URL",
-        urlCleanerActiveNow: "Сейчас активно",
-        urlCleanerManualTitle: "Очистить сейчас",
         urlCleanerInputPlaceholder: "Вставьте URL",
-        urlCleanerOutputPlaceholder: "Здесь появится очищенный URL",
         urlCleanerPasteButton: "Вставить",
         urlCleanerCopyButton: "Скопировать",
         urlCleanerClearButton: "Очистить поле",
@@ -425,7 +417,6 @@ extension Strings {
         microphoneControlEnable: "Управление аудиовходом",
         mixerInputLevelLabel: "Уровень входа",
         mixerInputSourceLabel: "Источник аудиовхода",
-        muteAudioInputSubtitle: "Отключить звук аудиовхода",
         manageAudioInputPriorityTitle: "Управление предпочтениями аудиовхода",
         manageAudioOutputPriorityTitle: "Управление предпочтениями аудиовыхода",
         mixerOutputLevelLabel: "Громкость выхода",
@@ -504,7 +495,6 @@ extension Strings {
         networkApps: "Приложения, использующие сеть",
         networkAppsIdle: "Сейчас нет приложений, использующих сеть",
 
-        diskSection: "Диски",
         diskMenuBarStyleLabel: "Отображение диска",
         diskMenuBarUsedPercentage: "Процент занятого места",
         diskMenuBarAvailableSpace: "Доступное место",
@@ -587,7 +577,6 @@ extension Strings {
         musicBlockTitle: "Медиаклавиши",
         musicBlockCaption: "Клавиша воспроизведения не открывает приложение «Музыка», но по-прежнему управляет тем, что играет.",
         musicBlockUnavailable: "Эта защита сейчас недоступна. Выключите и снова включите её, чтобы повторить попытку.",
-        musicBlockPlayReplacement: "Воспроизводить после открытия приложения-замены",
         cleanerName: "Очистка",
         cleanerIntroTitle: "Очистите Mac от мусора",
         cleanerIntroCaption: "Ищет остатки удалённых приложений, кэши, журналы и Корзину. Всё проверяется заранее, а удалённое попадает в Корзину.",

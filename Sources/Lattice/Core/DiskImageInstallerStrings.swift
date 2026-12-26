@@ -9,7 +9,6 @@ struct DiskImageInstallerStrings {
     let useUserApplications: String
     let applicationsFolder: String
     let userApplicationsFolder: String
-    let promptTitle: String
     let promptBodyFormat: String
     let installButton: String
     let installedTitle: String
@@ -20,8 +19,6 @@ struct DiskImageInstallerStrings {
     let failedBody: String
     let verificationFailedBody: String
     let alreadyInstalledBodyFormat: String
-    let trashDownloadOption: String
-    let revealAppOption: String
     let installedKeptDownloadBodyFormat: String
     let installingFormat: String
 }
@@ -55,7 +52,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Install in the Applications folder inside your home folder",
         applicationsFolder: "the Applications folder",
         userApplicationsFolder: "the Applications folder inside your home folder",
-        promptTitle: "Install this app?",
         promptBodyFormat: "%@ will be copied to %@ and the disk image ejected.",
         installButton: "Install",
         installedTitle: "App installed",
@@ -66,8 +62,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Nothing was changed. You can still drag the app to Applications.",
         verificationFailedBody: "This Mac could not verify the app, so nothing was installed.",
         alreadyInstalledBodyFormat: "%@ is already in Applications.",
-        trashDownloadOption: "Move the download to Trash",
-        revealAppOption: "Show the installed app in Finder",
         installedKeptDownloadBodyFormat: "%@ is ready in %@. The disk image was ejected and its download kept.",
         installingFormat: "Installing %@…"
     )
@@ -78,7 +72,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Instalar na pasta Aplicativos dentro da sua pasta pessoal",
         applicationsFolder: "pasta Aplicativos",
         userApplicationsFolder: "pasta Aplicativos dentro da sua pasta pessoal",
-        promptTitle: "Instalar este app?",
         promptBodyFormat: "%@ será copiado para a %@ e a imagem de disco será ejetada.",
         installButton: "Instalar",
         installedTitle: "App instalado",
@@ -89,8 +82,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Nada foi alterado. Você ainda pode arrastar o app para Aplicativos.",
         verificationFailedBody: "Este Mac não conseguiu verificar o app, então nada foi instalado.",
         alreadyInstalledBodyFormat: "%@ já está em Aplicativos.",
-        trashDownloadOption: "Mover o download para o Lixo",
-        revealAppOption: "Mostrar o app instalado no Finder",
         installedKeptDownloadBodyFormat: "%@ está pronto na %@. A imagem de disco foi ejetada e o download foi mantido.",
         installingFormat: "Instalando %@…"
     )
@@ -101,7 +92,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Ev klasörünüzdeki Uygulamalar klasörüne yükle",
         applicationsFolder: "Uygulamalar klasörü",
         userApplicationsFolder: "ev klasörünüzdeki Uygulamalar klasörü",
-        promptTitle: "Bu uygulama yüklensin mi?",
         promptBodyFormat: "%@, %@ konumuna kopyalanacak ve disk görüntüsü çıkarılacak.",
         installButton: "Yükle",
         installedTitle: "Uygulama yüklendi",
@@ -112,8 +102,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Hiçbir şey değiştirilmedi. Uygulamayı yine de Uygulamalar’a sürükleyebilirsiniz.",
         verificationFailedBody: "Bu Mac uygulamayı doğrulayamadığı için hiçbir şey yüklenmedi.",
         alreadyInstalledBodyFormat: "%@ zaten Uygulamalar’da.",
-        trashDownloadOption: "İndirilen dosyayı Çöp Sepeti’ne taşı",
-        revealAppOption: "Yüklenen uygulamayı Finder’da göster",
         installedKeptDownloadBodyFormat: "%@, %@ konumunda hazır. Disk görüntüsü çıkarıldı ve indirilen dosya tutuldu.",
         installingFormat: "%@ yükleniyor…"
     )
@@ -124,7 +112,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Установить в папку «Программы» внутри домашней папки",
         applicationsFolder: "папке «Программы»",
         userApplicationsFolder: "папке «Программы» внутри домашней папки",
-        promptTitle: "Установить это приложение?",
         promptBodyFormat: "%@ будет установлено в %@, а образ диска извлечён.",
         installButton: "Установить",
         installedTitle: "Приложение установлено",
@@ -135,8 +122,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Ничего не изменено. Приложение по-прежнему можно перетащить в папку «Программы».",
         verificationFailedBody: "Этот Mac не смог проверить приложение, поэтому оно не было установлено.",
         alreadyInstalledBodyFormat: "%@ уже находится в папке «Программы».",
-        trashDownloadOption: "Переместить загрузку в Корзину",
-        revealAppOption: "Показать установленное приложение в Finder",
         installedKeptDownloadBodyFormat: "%@ готово в %@. Образ диска извлечён, а загрузка сохранена.",
         installingFormat: "Установка %@…"
     )
@@ -147,7 +132,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Instalar en la carpeta Aplicaciones dentro de tu carpeta de inicio",
         applicationsFolder: "la carpeta Aplicaciones",
         userApplicationsFolder: "la carpeta Aplicaciones dentro de tu carpeta de inicio",
-        promptTitle: "¿Instalar esta app?",
         promptBodyFormat: "%@ se copiará en %@ y se expulsará la imagen de disco.",
         installButton: "Instalar",
         installedTitle: "App instalada",
@@ -158,8 +142,6 @@ extension DiskImageInstallerStrings {
         failedBody: "No se cambió nada. Todavía puedes arrastrar la app a Aplicaciones.",
         verificationFailedBody: "Este Mac no pudo verificar la app, así que no se instaló nada.",
         alreadyInstalledBodyFormat: "%@ ya está en Aplicaciones.",
-        trashDownloadOption: "Mover la descarga a la Papelera",
-        revealAppOption: "Mostrar la app instalada en Finder",
         installedKeptDownloadBodyFormat: "%@ está lista en %@. La imagen de disco se expulsó y la descarga se conservó.",
         installingFormat: "Instalando %@…"
     )
@@ -170,7 +152,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Nainštalovať do priečinka Aplikácie vo vašom domovskom priečinku",
         applicationsFolder: "priečinka Aplikácie",
         userApplicationsFolder: "priečinka Aplikácie vo vašom domovskom priečinku",
-        promptTitle: "Nainštalovať túto aplikáciu?",
         promptBodyFormat: "Aplikácia %@ sa skopíruje do %@ a obraz disku sa vysunie.",
         installButton: "Nainštalovať",
         installedTitle: "Aplikácia nainštalovaná",
@@ -181,8 +162,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Nič sa nezmenilo. Aplikáciu môžete stále presunúť do priečinka Aplikácie.",
         verificationFailedBody: "Tento Mac nemohol overiť aplikáciu, preto sa nič nenainštalovalo.",
         alreadyInstalledBodyFormat: "Aplikácia %@ je už v priečinku Aplikácie.",
-        trashDownloadOption: "Presunúť stiahnutý súbor do Koša",
-        revealAppOption: "Zobraziť nainštalovanú aplikáciu vo Finderi",
         installedKeptDownloadBodyFormat: "Aplikácia %@ bola nainštalovaná do %@. Obraz disku bol vysunutý a stiahnutý súbor zostal zachovaný.",
         installingFormat: "Inštaluje sa aplikácia %@…"
     )
@@ -193,7 +172,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Im Ordner Programme in deinem Benutzerordner installieren",
         applicationsFolder: "den Ordner Programme",
         userApplicationsFolder: "den Ordner Programme in deinem Benutzerordner",
-        promptTitle: "Diese App installieren?",
         promptBodyFormat: "%@ wird in %@ kopiert und das Disk-Image ausgeworfen.",
         installButton: "Installieren",
         installedTitle: "App installiert",
@@ -204,8 +182,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Es wurde nichts geändert. Du kannst die App weiterhin nach Programme ziehen.",
         verificationFailedBody: "Dieser Mac konnte die App nicht überprüfen, daher wurde nichts installiert.",
         alreadyInstalledBodyFormat: "%@ befindet sich bereits in Programme.",
-        trashDownloadOption: "Download in den Papierkorb legen",
-        revealAppOption: "Installierte App im Finder anzeigen",
         installedKeptDownloadBodyFormat: "%@ wurde in %@ installiert. Das Disk-Image wurde ausgeworfen und der Download behalten.",
         installingFormat: "%@ wird installiert…"
     )
@@ -216,7 +192,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Installer dans le dossier Applications de votre dossier personnel",
         applicationsFolder: "le dossier Applications",
         userApplicationsFolder: "le dossier Applications de votre dossier personnel",
-        promptTitle: "Installer cette app\u{00A0}?",
         promptBodyFormat: "%@ sera copiée dans %@ et l’image disque éjectée.",
         installButton: "Installer",
         installedTitle: "App installée",
@@ -227,8 +202,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Rien n’a été modifié. Vous pouvez toujours faire glisser l’app vers Applications.",
         verificationFailedBody: "Ce Mac n’a pas pu vérifier l’app, donc rien n’a été installé.",
         alreadyInstalledBodyFormat: "%@ se trouve déjà dans Applications.",
-        trashDownloadOption: "Placer le téléchargement dans la Corbeille",
-        revealAppOption: "Afficher l’app installée dans le Finder",
         installedKeptDownloadBodyFormat: "%@ est prête dans %@. L’image disque a été éjectée et le téléchargement conservé.",
         installingFormat: "Installation de %@…"
     )
@@ -239,7 +212,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Installa nella cartella Applicazioni dentro la tua cartella Inizio",
         applicationsFolder: "cartella Applicazioni",
         userApplicationsFolder: "cartella Applicazioni dentro la tua cartella Inizio",
-        promptTitle: "Installare questa app?",
         promptBodyFormat: "%@ verrà copiata nella %@ e l’immagine disco espulsa.",
         installButton: "Installa",
         installedTitle: "App installata",
@@ -250,8 +222,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Non è stato modificato nulla. Puoi ancora trascinare l’app in Applicazioni.",
         verificationFailedBody: "Questo Mac non ha potuto verificare l’app, quindi non è stato installato nulla.",
         alreadyInstalledBodyFormat: "%@ è già in Applicazioni.",
-        trashDownloadOption: "Sposta il download nel Cestino",
-        revealAppOption: "Mostra l’app installata nel Finder",
         installedKeptDownloadBodyFormat: "%@ è pronta nella %@. L’immagine disco è stata espulsa e il download conservato.",
         installingFormat: "Installazione di %@…"
     )
@@ -262,7 +232,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "ホームフォルダ内のアプリケーションフォルダにインストール",
         applicationsFolder: "アプリケーションフォルダ",
         userApplicationsFolder: "ホームフォルダ内のアプリケーションフォルダ",
-        promptTitle: "このアプリをインストールしますか？",
         promptBodyFormat: "%@を%@にコピーし、ディスクイメージを取り出します。",
         installButton: "インストール",
         installedTitle: "アプリをインストールしました",
@@ -273,8 +242,6 @@ extension DiskImageInstallerStrings {
         failedBody: "何も変更していません。アプリケーションへドラッグしてインストールできます。",
         verificationFailedBody: "このMacでアプリを確認できなかったため、インストールしませんでした。",
         alreadyInstalledBodyFormat: "%@はすでにアプリケーションにあります。",
-        trashDownloadOption: "ダウンロードをゴミ箱に移動",
-        revealAppOption: "インストールしたアプリをFinderで表示",
         installedKeptDownloadBodyFormat: "%@を%@にインストールしました。ディスクイメージを取り出し、ダウンロードは残しています。",
         installingFormat: "%@をインストール中…"
     )
@@ -285,7 +252,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "홈 폴더 안의 응용 프로그램 폴더에 설치",
         applicationsFolder: "응용 프로그램 폴더",
         userApplicationsFolder: "홈 폴더 안의 응용 프로그램 폴더",
-        promptTitle: "이 앱을 설치할까요?",
         promptBodyFormat: "%@을(를) %@에 복사하고 디스크 이미지를 추출합니다.",
         installButton: "설치",
         installedTitle: "앱 설치 완료",
@@ -296,8 +262,6 @@ extension DiskImageInstallerStrings {
         failedBody: "아무것도 변경하지 않았습니다. 앱을 응용 프로그램으로 직접 드래그할 수 있습니다.",
         verificationFailedBody: "이 Mac에서 앱을 확인할 수 없어 설치하지 않았습니다.",
         alreadyInstalledBodyFormat: "%@은(는) 이미 응용 프로그램에 있습니다.",
-        trashDownloadOption: "다운로드를 휴지통으로 이동",
-        revealAppOption: "설치한 앱을 Finder에서 표시",
         installedKeptDownloadBodyFormat: "%@이(가) %@에 준비되었습니다. 디스크 이미지를 추출했고 다운로드는 그대로 두었습니다.",
         installingFormat: "%@ 설치 중…"
     )
@@ -308,7 +272,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "安装到个人文件夹内的“应用程序”文件夹",
         applicationsFolder: "“应用程序”文件夹",
         userApplicationsFolder: "个人文件夹内的“应用程序”文件夹",
-        promptTitle: "安装此应用？",
         promptBodyFormat: "%@ 将拷贝到%@，随后会推出磁盘映像。",
         installButton: "安装",
         installedTitle: "应用已安装",
@@ -319,8 +282,6 @@ extension DiskImageInstallerStrings {
         failedBody: "没有更改任何内容。你仍可将应用拖到“应用程序”中。",
         verificationFailedBody: "这台 Mac 无法验证该应用，因此没有安装。",
         alreadyInstalledBodyFormat: "%@ 已在“应用程序”中。",
-        trashDownloadOption: "将下载文件移到废纸篓",
-        revealAppOption: "在访达中显示已安装的应用",
         installedKeptDownloadBodyFormat: "%@ 已在%@中就绪。磁盘映像已推出，下载文件已保留。",
         installingFormat: "正在安装 %@…"
     )
@@ -331,7 +292,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "安裝到個人檔案夾內的「應用程式」檔案夾",
         applicationsFolder: "「應用程式」檔案夾",
         userApplicationsFolder: "個人檔案夾內的「應用程式」檔案夾",
-        promptTitle: "要安裝此應用程式嗎？",
         promptBodyFormat: "%@ 將複製到%@，接著會退出磁碟映像檔。",
         installButton: "安裝",
         installedTitle: "應用程式已安裝",
@@ -342,8 +302,6 @@ extension DiskImageInstallerStrings {
         failedBody: "沒有變更任何內容。你仍可將應用程式拖到「應用程式」。",
         verificationFailedBody: "這部 Mac 無法驗證此應用程式，因此沒有安裝。",
         alreadyInstalledBodyFormat: "%@ 已在「應用程式」中。",
-        trashDownloadOption: "將下載檔案移到垃圾桶",
-        revealAppOption: "在 Finder 中顯示已安裝的應用程式",
         installedKeptDownloadBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已保留。",
         installingFormat: "正在安裝 %@…"
     )
@@ -354,7 +312,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "安裝到個人資料夾內的「應用程式」資料夾",
         applicationsFolder: "「應用程式」資料夾",
         userApplicationsFolder: "個人資料夾內的「應用程式」資料夾",
-        promptTitle: "要安裝此應用程式嗎？",
         promptBodyFormat: "%@ 將複製到%@，之後會退出磁碟映像檔。",
         installButton: "安裝",
         installedTitle: "應用程式已安裝",
@@ -365,8 +322,6 @@ extension DiskImageInstallerStrings {
         failedBody: "沒有變更任何內容。你仍可將應用程式拖到「應用程式」。",
         verificationFailedBody: "這部 Mac 無法驗證此應用程式，因此沒有安裝。",
         alreadyInstalledBodyFormat: "%@ 已在「應用程式」中。",
-        trashDownloadOption: "將下載檔案移到垃圾桶",
-        revealAppOption: "在 Finder 中顯示已安裝的應用程式",
         installedKeptDownloadBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已保留。",
         installingFormat: "正在安裝 %@…"
     )
@@ -376,7 +331,6 @@ extension DiskImageInstallerStrings {
         useUserApplications: "Встановити в папку «Програми» у вашій домашній папці",
         applicationsFolder: "папці «Програми»",
         userApplicationsFolder: "папці «Програми» у вашій домашній папці",
-        promptTitle: "Встановити цю програму?",
         promptBodyFormat: "%@ буде встановлено в %@, а образ диска вийнято.",
         installButton: "Встановити",
         installedTitle: "Програму встановлено",
@@ -387,8 +341,6 @@ extension DiskImageInstallerStrings {
         failedBody: "Нічого не змінено. Ви все ще можете перетягнути програму у «Програми».",
         verificationFailedBody: "Цей Mac не зміг перевірити програму, тому нічого не встановлено.",
         alreadyInstalledBodyFormat: "%@ вже у папці «Програми».",
-        trashDownloadOption: "Перемістити завантаження в Смітник",
-        revealAppOption: "Показати встановлену програму у Finder",
         installedKeptDownloadBodyFormat: "%@ встановлено в %@. Образ диска вийнято, а завантаження збережено.",
         installingFormat: "Встановлення %@…"
     )
