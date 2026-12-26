@@ -10,6 +10,11 @@ enum NotchModule: String, CaseIterable, Identifiable {
     case controls, mixer, music, clipboard, captures, files, hub, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, videoDownloader, snippets
     var id: String { rawValue }
 
+    /// Older preferences and shortcuts can still request the standalone pages.
+    var destination: NotchModule {
+        self == .controls || self == .mixer ? .hub : self
+    }
+
     /// Pages people write on, which stay open through any shortcut even
     /// before the text on them has the keyboard.
     var isForWriting: Bool { self == .scratchpad || self == .snippets }
@@ -87,8 +92,7 @@ enum NotchModule: String, CaseIterable, Identifiable {
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
-        case .controls, .music: return true
-        case .hub: return NotchSupport.isTestHarness ? AppFeature.quickLauncher.isAvailable(in: defaults) : true
+        case .controls, .music, .hub: return true
         case .videoDownloader: return defaults.bool(forKey: DefaultsKey.videoDownloaderEnabled)
         case .snippets: return AppFeature.textSnippets.isAvailable(in: defaults)
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
@@ -295,16 +299,8 @@ enum NotchLayout {
     /// toggles, clear of it.
     static let musicBandSide: CGFloat = 70
     static let musicArtworkSize: CGFloat = 56
-    /// The song's title and artist, a line each.
-    static let musicTitleHeight: CGFloat = 38
     static let musicTimelineHeight: CGFloat = 14
     static let musicTransportHeight: CGFloat = 44
-    /// From the cover to the timeline, or to the buttons with nothing playing.
-    static let musicHeadSpacing: CGFloat = 14
-    /// Below a camera the title clears it by this much.
-    static let musicCameraClearance: CGFloat = 6
-    /// Below the buttons, as much room as the timeline keeps above them.
-    static let musicBottomRoom: CGFloat = 8
     /// The expanded player reserves the camera row before drawing music.
     /// Keep this layout shared with the window's height calculation.
     static let musicHeroArtworkSize: CGFloat = 96
@@ -900,19 +896,8 @@ enum NotchLayout {
         timerRulerHeight
     }
 
-    /// The cover and the song, level with the cover's foot. Beside a camera
-    /// row `band` high the song sits below the camera and the cover reaches
-    /// up beside it.
-    static func musicHeadHeight(band: CGFloat) -> CGFloat {
-        max(musicArtworkSize, band > 0 ? band + musicCameraClearance + musicTitleHeight : 0)
-    }
-    /// The whole player, the same in every preset; with nothing playing it
-    /// has no timeline.
-    static func musicPlayerHeight(band: CGFloat, playing: Bool = true) -> CGFloat {
-        if NotchSupport.isTestHarness {
-            return musicHeadHeight(band: band) + musicHeadSpacing
-                + (playing ? musicTimelineHeight + rowSpacing : 0) + musicTransportHeight + musicBottomRoom
-        }
+    /// Reserve the complete player, including the header above the artwork.
+    static func musicPlayerHeight(band: CGFloat) -> CGFloat {
         let header = band > 0 ? band : musicInlineHeaderHeight
         return header + musicHeroTopGap + musicHeroArtworkSize
             + musicHeroTimelineGap + musicHeroTimelineHeight
@@ -1301,7 +1286,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return .agents
         case .calendar: return .calendar
         case .music: return .music
-        case .keepAwake: return .controls
+        case .keepAwake: return .hub
         case .videoDownloader: return .videoDownloader
         }
     }
@@ -2122,7 +2107,6 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, action: .module(.hub), side: .left),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, action: .module(.timer), side: .left),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!, action: .settings, side: .right),
-        NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000004")!, action: .module(.mixer), side: .right),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000005")!, action: .module(.music), side: .bottom),
     ])
     var actions: [NotchQuickAction] { buttons.compactMap(\.action) }
@@ -2143,7 +2127,8 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         var ids = Set<UUID>()
         var counts: [NotchQuickAccessSide: Int] = [:]
         let safe = buttons.prefix(64).compactMap { button -> NotchQuickButton? in
-            guard button.action != nil, ids.insert(button.id).inserted,
+            guard let action = button.action, action != .module(.mixer), action != .module(.controls),
+                  action != .control(.mixer), ids.insert(button.id).inserted,
                   counts[button.side, default: 0] < Self.maximumPerSide else { return nil }
             counts[button.side, default: 0] += 1
             var result = button
@@ -2177,7 +2162,7 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
                   !actions.contains(action) else { continue }
             actions.append(action)
         }
-        return Self(side: side, actions: actions)
+        return Self(side: side, actions: actions).sanitized()
     }
 
     static func current(in defaults: UserDefaults = .standard) -> Self {
@@ -2449,7 +2434,6 @@ enum NotchEvent: String, CaseIterable {
 }
 
 enum NotchSupport {
-    static let isTestHarness = CommandLine.arguments.first?.contains("test") == true
     /// Whether a connected display has a camera housing, wherever the island
     /// is: it can be off, withdrawn with the lid closed or on another display.
     static var hasNotchedDisplay: Bool {
@@ -2727,7 +2711,7 @@ enum NotchSupport {
             .split(separator: ",").compactMap { NotchModule(rawValue: String($0)) }
         var seen = Set<NotchModule>()
         return (stored + NotchModule.allCases).filter {
-            if !NotchSupport.isTestHarness && ($0 == .controls || $0 == .mixer) {
+            if $0.destination != $0 {
                 return false
             }
             let isHidden = ($0 != .watch && hidden.contains($0.rawValue)) || ($0 == .hub && hidden.contains("tools"))
@@ -3633,7 +3617,7 @@ struct NotchGeometry: Equatable {
     /// detail's measured content, which it fits instead of the whole page.
     func expandedSize(module: NotchModule, detail: Bool = false,
                       detailHeight: CGFloat? = nil, shortcutCount: Int = 4,
-                      sliderCount: Int = 2, controlsHaveMusic: Bool = true, musicHasContent: Bool = true,
+                      sliderCount: Int = 2, controlsHaveMusic: Bool = true,
                       musicExtraHeight: CGFloat = 0,
                       fileMediaHeight: CGFloat? = nil, toolCount: Int? = 8,
                       capturePreviewHeight: CGFloat? = nil,
@@ -3651,7 +3635,7 @@ struct NotchGeometry: Equatable {
         let showsFileMedia = module == .files && !detail && fileMediaHeight != nil
         let contentHeight: CGFloat
         if detail, let detailHeight {
-            let maxBudget = NotchSupport.isTestHarness ? pageBudget : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+            let maxBudget = max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
             contentHeight = min(maxBudget, max(0, detailHeight) + 4)
         } else if detail {
             contentHeight = pageBudget
@@ -3679,8 +3663,8 @@ struct NotchGeometry: Equatable {
             case .music:
                 // The artwork is below the camera row, never beside/under it.
                 // Keep enough room for that layout even in the compact preset.
-                let player = NotchLayout.musicPlayerHeight(band: musicBandHeight, playing: musicHasContent)
-                contentHeight = NotchSupport.isTestHarness ? (min(budget, player) + max(0, musicExtraHeight)) : (player + max(0, musicExtraHeight))
+                let player = NotchLayout.musicPlayerHeight(band: musicBandHeight)
+                contentHeight = player + max(0, musicExtraHeight)
             case .hub:
                 if hubRecentCaptures {
                     // As tall as the strip of capture cards, not the whole
@@ -3712,8 +3696,7 @@ struct NotchGeometry: Equatable {
                 // Only the cards a person chose, all of them: a short set
                 // leaves a short island and a long one grows past the preset
                 // rather than scroll, up to what the display has room for.
-                let room = NotchSupport.isTestHarness ? pageBudget
-                    : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+                let room = max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
                 contentHeight = min(room, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             case .videoDownloader:
                 contentHeight = min(budget, VideoDownloader.shared.panelHeight)

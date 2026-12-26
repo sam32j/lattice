@@ -54,9 +54,9 @@ enum NotchActivityTests {
                                                      music: false, keepAwake: true) == .calendar
                      && NotchSupport.compactActivity(timer: false, downloads: false, music: false, keepAwake: true) == .keepAwake,
                      "a session that can run all day yields to every other activity")
-        suite.expect(NotchCompactActivity.keepAwake.module == .controls
+        suite.expect(NotchCompactActivity.keepAwake.module == .hub
                      && NotchCompactActivity.keepAwake.symbol == NotchControlItem.keepAwake.symbol,
-                     "the activity opens Controls, where the Stay Awake tile is, and shows the tile's mark")
+                     "the activity opens the Hub, where the Stay Awake tile is, and shows the tile's mark")
 
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let locale = Locale(identifier: "en_US")

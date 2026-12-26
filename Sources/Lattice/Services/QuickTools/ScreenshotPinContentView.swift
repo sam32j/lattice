@@ -14,7 +14,11 @@ final class ScreenshotPinContentView: ScreenshotPinGestureView {
     }
     override func didZoom() { pin?.reportZoom() }
     override var glidesZoom: Bool {
-        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !NotchSupport.isTestHarness
+        #if LATTICE_TESTS
+        false
+        #else
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #endif
     }
     override var ownsPointer: Bool { pin?.isFrontmostPin(at: NSEvent.mouseLocation) ?? true }
     override func ownsScroll(_ event: NSEvent) -> Bool {

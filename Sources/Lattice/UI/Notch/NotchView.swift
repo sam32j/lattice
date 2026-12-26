@@ -617,7 +617,7 @@ struct NotchView: View {
     /// The island's own actions, on a secondary click anywhere a page has no
     /// menu of its own. The floating buttons and the keys reach them too.
     @ViewBuilder private var islandMenu: some View {
-        let isAlreadyOnHub = (service.selected == .hub || service.selected == .controls || service.selected == .mixer)
+        let isAlreadyOnHub = service.selected == .hub
             && LatticeHubService.shared.activeUtility == nil
         if !isAlreadyOnHub {
             Button {
@@ -653,8 +653,6 @@ struct NotchView: View {
     private var pageSize: CGSize {
         var size = service.contentSize
         switch service.selected {
-        case .controls, .mixer:
-            break
         case .timer:
             let session = NotchTimerService.shared.session
             size.height = max(size.height, NotchLayout.timer(
@@ -669,8 +667,7 @@ struct NotchView: View {
             // Inherit root HUB island dimension.
             break
         case .music:
-            size.height = max(size.height, NotchLayout.musicPlayerHeight(band: service.expandedGeometry.musicBandHeight,
-                                                                         playing: music.playback != nil))
+            size.height = max(size.height, NotchLayout.musicPlayerHeight(band: service.expandedGeometry.musicBandHeight))
         case .files:
             // One row of tiles and the row of actions under it.
             size.height = max(size.height, FileCacheTileLayout.tileSize.height + FileCacheTileLayout.inset * 2 + NotchLayout.rowSpacing + 28)
@@ -753,7 +750,6 @@ struct NotchView: View {
             case .downloads:
                 NotchDownloadsView(size: pageSize)
             case .calendar: NotchCalendarView(size: pageSize)
-            case .controls, .mixer: LatticeHubView(notchSize: pageSize)
             case .music: NotchMusicView(size: pageSize, extrasHeight: service.geometry.musicExtrasHeight)
             case .clipboard: NotchClipboardView(service: service, size: pageSize)
             case .snippets: NotchSnippetsView(service: service, size: pageSize)
@@ -775,7 +771,7 @@ struct NotchView: View {
             case .files: NotchFilesView(service: service)
             // The launcher hands the row its own controls, which a row set
             // here would replace.
-            case .hub: LatticeHubView(notchSize: pageSize)
+            case .hub, .controls, .mixer: LatticeHubView(notchSize: pageSize)
             case .scratchpad: NotchScratchpadView(service: service)
             case .agents: NotchAgentsView(size: pageSize)
             case .watch: ScreenWatcherView(size: pageSize)

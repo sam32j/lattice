@@ -114,7 +114,7 @@ enum NotchDestinationContract {
         var customBackAction: (() -> Bool)?
         func holdPageTransitionSnapshot() {}
         var modules: [NotchModule] = []
-        var selected = NotchModule.controls
+        var selected = NotchModule.hub
         var expanded = false
         var pageWaits = false
         var showsKeyboardFocus = false
@@ -221,7 +221,7 @@ enum NotchDestinationContract {
         barHost.showingCommandBar = true
         barHost.modules = NotchSupport.modules(in: defaults)
         barHost.open(.controls)
-        suite.expect(barHost.expanded && !barHost.showingCommandBar && barHost.selected == .controls
+        suite.expect(barHost.expanded && !barHost.showingCommandBar && barHost.selected == .hub
                      && barHost.commandBarClosings == 1,
                      "opening a page in place of the Command Bar closes the bar once")
         barHost.open(.controls)
@@ -234,7 +234,7 @@ enum NotchDestinationContract {
             suite.expect(service.expanded && service.selected == .music && service.panel?.acceptsKeyFocus == true,
                    "hiding automatic music preserves explicit opening of its controls")
             service.open(.controls)
-            suite.expect(service.expanded && service.selected == .controls
+            suite.expect(service.expanded && service.selected == .hub
                    && NotchSupport.controls(in: defaults).contains(.music),
                    "hiding automatic music preserves playback controls on the island's home page")
         }
@@ -268,19 +268,19 @@ enum NotchDestinationContract {
         suite.expect(launcher.presentationID == unchangedPresentation,
                "reopening the same visible Tools destination does not reset its working presentation")
         launcher.activeUtility = .urlCleaner
-        service.open(.controls)
+        service.open(.music)
         service.open(.hub)
         suite.expect(launcher.activeUtility == .urlCleaner,
                "navigation preserves a still-available hosted utility")
-        service.open(.controls)
+        service.open(.music)
         defaults.set(false, forKey: DefaultsKey.urlCleanerEnabled)
         service.open(.hub)
         suite.expect(launcher.activeUtility == nil,
-               "returning to Tools after removal cannot revive its previous utility")
-        service.open(.controls)
+               "returning to Hub after removal cannot revive its previous utility")
+        service.open(.music)
         launcher.candidates = []
         service.open(.hub)
-        suite.expect(launcher.selectedIndex == nil, "an empty Tools module leaves keyboard activation without a target")
+        suite.expect(launcher.selectedIndex == nil, "an empty Hub module leaves keyboard activation without a target")
         sessionContracts(suite)
         lockScreenContracts(defaults: defaults, suite: suite)
         shortcutContracts(defaults: defaults, suite: suite)
@@ -399,10 +399,13 @@ enum NotchDestinationContract {
     private static func reopeningContracts(defaults: UserDefaults, suite: TestSuite) {
         suite.expect(Defaults.registeredDefaults[DefaultsKey.notchReturnHome] as? Bool == false,
                "returning home is opt-in and preserves the existing opening behavior")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.notchHomeModule] as? String == NotchModule.controls.rawValue,
-               "the previously available home option keeps Controls as its initial destination")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.notchHomeModule] as? String == NotchModule.hub.rawValue,
+               "the default home opens the Hub")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.notchOpensActivity] as? Bool == true,
                "opening the visible activity stays the default")
+        let pages = NotchSupport.modules(in: defaults)
+        suite.expect(pages.contains(.hub) && !pages.contains(.controls) && !pages.contains(.mixer),
+                     "only the Hub is offered for the retired Controls and Mixer pages")
         for returnHome in [false, true] {
             defaults.set(returnHome, forKey: DefaultsKey.notchReturnHome)
             let payload = SettingsBackupSupport.payload(appVersion: "test") {
@@ -431,7 +434,7 @@ enum NotchDestinationContract {
             suite.expect(service.selected == .files, "an already open island does not jump away from the current page")
             service.expanded = false
             service.open()
-            suite.expect(service.selected == (returnHome ? .controls : .files),
+            suite.expect(service.selected == (returnHome ? .hub : .files),
                    "reopening either restores the last page or returns home according to the preference")
             service.expanded = false
             service.open(.music)
@@ -440,8 +443,8 @@ enum NotchDestinationContract {
             defaults.set("files,music", forKey: DefaultsKey.notchModuleOrder)
             service.expanded = false
             service.open()
-            suite.expect(service.selected == (returnHome ? .files : .music),
-                   "a hidden home page falls back to the first visible page without unhiding controls")
+            suite.expect(service.selected == (returnHome ? .hub : .music),
+                   "hiding retired Controls leaves the Hub accessible")
             defaults.set("", forKey: DefaultsKey.notchHiddenModules)
             defaults.set("", forKey: DefaultsKey.notchModuleOrder)
         }
@@ -456,9 +459,9 @@ enum NotchDestinationContract {
             defaults.set(page.rawValue, forKey: DefaultsKey.notchHiddenModules)
             service.expanded = false
             service.open()
-            if page == .watch {
-                suite.expect(service.selected == .watch,
-                       "legacy hidden watch entry is ignored so Watch stays reachable")
+            if page == .watch || page == .hub {
+                suite.expect(service.selected == page,
+                       "legacy hidden entries leave Watch and Hub reachable")
             } else {
                 suite.expect(service.selected == NotchSupport.modules(in: defaults).first,
                        "hiding the saved opening page falls back to an available page")
@@ -480,6 +483,7 @@ enum NotchDestinationContract {
 
             service.expanded = false
             service.compactActivity = .timer
+            service.openedByHover = true
             service.open()
             suite.expect(service.selected == .timer && !service.showingSections,
                    "a visible activity wins over a saved Explore destination")
@@ -502,7 +506,7 @@ enum NotchDestinationContract {
         defaults.set("unknown-page", forKey: DefaultsKey.notchHomeModule)
         let invalid = Service()
         invalid.open()
-        suite.expect(invalid.selected == .controls, "a malformed saved page falls back to Controls")
+        suite.expect(invalid.selected == .hub, "a malformed saved page falls back to Hub")
         defaults.set(NotchModule.controls.rawValue, forKey: DefaultsKey.notchHomeModule)
         defaults.set(false, forKey: DefaultsKey.notchReturnHome)
         let lastVisitedService = Service()
@@ -587,6 +591,7 @@ enum NotchDestinationContract {
                 let service = Service()
                 service.open(.files)
                 service.expanded = false
+                service.openedByHover = true
                 service.compactActivity = activity
                 expect(service.reopeningModule == activity.module, "a visible activity is what a peek names before opening")
                 service.open()
@@ -599,17 +604,18 @@ enum NotchDestinationContract {
                 service.expanded = false
                 service.compactActivity = nil
                 service.open()
-                expect(service.selected == (returnHome ? .controls : .files),
+                expect(service.selected == (returnHome ? .hub : .files),
                        "once the activity ends, reopening follows the saved preference again")
 
                 defaults.set(false, forKey: DefaultsKey.notchOpensActivity)
                 service.open(.files)
                 service.expanded = false
+                service.openedByHover = true
                 service.compactActivity = activity
-                expect(service.reopeningModule == (returnHome ? .controls : .files),
+                expect(service.reopeningModule == (returnHome ? .hub : .files),
                        "with activities turned off, a peek over \(activity) names the reopening page")
                 service.open()
-                expect(service.selected == (returnHome ? .controls : .files),
+                expect(service.selected == (returnHome ? .hub : .files),
                        "with activities turned off, opening an island that shows \(activity) follows the saved preference")
                 service.open(activity.module)
                 expect(service.selected == activity.module,
@@ -619,9 +625,10 @@ enum NotchDestinationContract {
             let hidden = Service()
             defaults.set("timer", forKey: DefaultsKey.notchHiddenModules)
             hidden.syncWithPreferences()
+            hidden.openedByHover = true
             hidden.compactActivity = .timer
             hidden.open()
-            expect(hidden.selected == .controls && !hidden.modules.contains(.timer),
+            expect(hidden.selected == .hub && !hidden.modules.contains(.timer),
                    "an activity whose page is hidden cannot open it and falls back to the reopening rule")
             defaults.set("", forKey: DefaultsKey.notchHiddenModules)
 
@@ -647,7 +654,7 @@ enum NotchDestinationContract {
             let volume = Service()
             volume.notice = NotchNotice(event: .volume, title: "Volume", detail: "50%", symbol: "speaker.wave.2.fill", level: 0.5)
             volume.open()
-            expect(volume.notice != nil && volume.selected == .controls,
+            expect(volume.notice != nil && volume.selected == .hub,
                    "system feedback keeps its own timer and never redirects an opening")
         }
         defaults.set(false, forKey: DefaultsKey.notchReturnHome)

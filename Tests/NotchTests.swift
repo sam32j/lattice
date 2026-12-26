@@ -133,18 +133,12 @@ enum NotchTests {
                              "the island grows by the list and the player keeps the height it has at rest: \(layout), notched \(notched)")
             }
         }
-        // The cover tucks into the camera's row and the song sits below the
-        // camera, so the player is as tall as the song needs below it, or
-        // the cover's own height without a camera; every preset alike.
-        suite.expect(NotchLayout.musicHeadHeight(band: 37.5) == 37.5 + NotchLayout.musicCameraClearance + NotchLayout.musicTitleHeight
-               && NotchLayout.musicHeadHeight(band: 0) == NotchLayout.musicArtworkSize
-               && NotchLayout.musicHeadHeight(band: 37.5) - 37.5 < NotchLayout.musicArtworkSize
-               && NotchLayout.musicPlayerHeight(band: 0)
-                   == NotchLayout.musicArtworkSize + NotchLayout.musicHeadSpacing + NotchLayout.musicTimelineHeight
-                       + NotchLayout.rowSpacing + NotchLayout.musicTransportHeight + NotchLayout.musicBottomRoom
-               && NotchLayout.musicPlayerHeight(band: 37.5, playing: false)
-                   == NotchLayout.musicPlayerHeight(band: 37.5) - NotchLayout.musicTimelineHeight - NotchLayout.rowSpacing,
-               "the player is a small cover beside the camera, the song below it, the timeline and one row of buttons")
+        let hero = NotchLayout.musicHeroTopGap + NotchLayout.musicHeroArtworkSize
+            + NotchLayout.musicHeroTimelineGap + NotchLayout.musicHeroTimelineHeight
+            + NotchLayout.musicHeroTransportGap + NotchLayout.musicTransportHeight
+        suite.expect(NotchLayout.musicPlayerHeight(band: 0) == NotchLayout.musicInlineHeaderHeight + hero
+               && NotchLayout.musicPlayerHeight(band: 37.5) == 37.5 + hero,
+               "the expanded music player keeps artwork, timeline and transport below the header")
     }
 
     private static func presentationSpacingContracts(_ suite: TestSuite) {
@@ -2173,7 +2167,7 @@ enum NotchTests {
                      "a saved island choice stays configured even if the master switch was never used")
 
         suite.expect(!NotchSupport.isEnabled(in: defaults), "notch is opt-in")
-        suite.expect(NotchSupport.controls(in: defaults) == [.volume, .music, .mixer, .keepAwake, .timer, .calendar],
+        suite.expect(NotchSupport.controls(in: defaults) == [.volume, .music, .keepAwake, .timer, .calendar],
                "home defaults prioritize playback and everyday system controls")
         defaults.set(false, forKey: DefaultsKey.notchTimerEnabled)
         defaults.set(false, forKey: DefaultsKey.notchCalendarEnabled)
@@ -2338,9 +2332,12 @@ enum NotchTests {
         defaults.set(false, forKey: DefaultsKey.notchTrackChange)
         let initialLayout = NotchQuickAccessConfiguration.current(in: defaults)
         suite.expect(initialLayout.buttons.filter { $0.side == .left }.compactMap(\.action) == [.module(.hub), .module(.timer)]
-               && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings, .module(.mixer)]
+               && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings]
                && initialLayout.buttons.filter { $0.side == .bottom }.compactMap(\.action) == [.module(.music)],
-               "a fresh layout places Hub and Timer left, Settings and Mixer right, and music below")
+               "a fresh layout places Hub and Timer left, Settings right, and music below")
+        let legacyLayout = NotchQuickAccessConfiguration(side: .right, actions: [.settings, .module(.mixer), .pin])
+        suite.expect(legacyLayout.sanitized().actions == [.settings, .pin] && legacyLayout.sanitized().hasRoom(on: .right),
+                     "a retired Mixer button no longer consumes a slot in saved Quick Access layouts")
         suite.expect(initialLayout == NotchQuickAccessConfiguration.current(in: defaults),
                "default buttons keep stable identities across preference refreshes")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
@@ -2358,7 +2355,7 @@ enum NotchTests {
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults) == initialLayout,
                "reinstalled utilities return to their original positions")
         defaults.set("music", forKey: DefaultsKey.notchHiddenModules)
-        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.module(.hub), .module(.timer), .settings, .module(.mixer)],
+        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.module(.hub), .module(.timer), .settings],
                "a section switched off takes its button out of the island")
         var held = NotchQuickAccessConfiguration(side: .left, actions: [.module(.hub), .module(.music), .settings])
         let incoming = NotchQuickButton(action: .control(.commandBar), side: .right)
@@ -2472,7 +2469,9 @@ enum NotchTests {
         suite.expect(NotchSupport.idleContent(in: defaults) == .none,
                "the retired controls idle option falls back to nothing")
         defaults.set(NotchIdleContent.none.rawValue, forKey: DefaultsKey.notchIdleContent)
-        suite.expect(NotchSupport.modules(in: defaults).contains(.mixer), "the full mixer has a direct destination")
+        suite.expect(!NotchSupport.modules(in: defaults).contains(.mixer)
+               && NotchModule.mixer.destination == .hub && NotchSupport.controls(in: defaults).contains(.volume),
+               "the retired Mixer page routes to Hub while volume remains available")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.volumeMixerEnabled)
         suite.expect(!NotchSupport.modules(in: defaults).contains(.mixer)
@@ -2782,7 +2781,7 @@ enum NotchTests {
         defaults.set("clipboard,snippets,unknown", forKey: DefaultsKey.notchHiddenModules)
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
-        suite.expect(NotchSupport.modules(in: defaults) == [.music, .controls, .mixer, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
+        suite.expect(NotchSupport.modules(in: defaults) == [.music, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
                "module order ignores unknown and retired ids and duplicates, preserving newly added modules")
         suite.expect(NotchSupport.routesShelf(in: defaults) && NotchSupport.revealsShelfDrag(in: defaults),
                "the enabled notch replaces the file destination and reveals active drags")
@@ -3040,11 +3039,12 @@ enum NotchTests {
             let geometry = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210, layout: layout)
             for module in NotchModule.allCases {
                 let content = geometry.contentSize(for: geometry.expandedSize(module: module)).height
-                let limit = module == .timer ? geometry.pageBudget
+                let limit = module == .music ? geometry.musicPlayerHeight
+                    : module == .timer ? geometry.pageBudget
                     : module == .watch ? max(geometry.contentBudget, NotchLayout.watchMinimumContentHeight)
                     : geometry.contentBudget
                 suite.expect((module == .timer ? content > 0 : content <= limit) && content > 0,
-                       "every page stays inside its preset's strip: \(layout) \(module)")
+                       "each page fits its content budget: \(layout) \(module)")
             }
             suite.expect(geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true)).height == geometry.pageBudget
                    && geometry.pageBudget >= geometry.contentBudget,
@@ -3053,8 +3053,9 @@ enum NotchTests {
                 geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true,
                                                                 detailHeight: height)).height
             }
-            suite.expect(detail(140) == 144 && detail(900) == geometry.pageBudget,
-                   "a measured detail fits its card within the page instead of a tall empty page: \(layout)")
+            let room = geometry.screen.height - geometry.safeContentTop - NotchLayout.bottomInset - 60
+            suite.expect(detail(140) == 144 && detail(900) == max(room, geometry.pageBudget),
+                   "a measured detail grows to the available display height: \(layout)")
         }
         suite.expect(compact.contentBudget == NotchLayout.compactContentHeight && spacious.contentBudget == NotchLayout.spaciousContentHeight
                && compact.expanded.height < compact.expanded.width && spacious.expanded.height < spacious.expanded.width,
@@ -3068,11 +3069,9 @@ enum NotchTests {
                "the standard notch has room for side-by-side controls while spacious remains available")
         var compactPlayer = compact
         compactPlayer.pageTop = NotchModule.music.pageTop
-        let idleMusic = compactPlayer.expandedSize(module: .music, musicHasContent: false)
-        suite.expect(idleMusic.height < compactPlayer.expandedSize(module: .music).height
-               && compactPlayer.contentSize(for: idleMusic).height
-                   == NotchLayout.musicPlayerHeight(band: compactPlayer.musicBandHeight, playing: false),
-               "empty music keeps its message and buttons without reserving a timeline")
+        let musicSize = compactPlayer.expandedSize(module: .music)
+        suite.expect(compactPlayer.contentSize(for: musicSize).height == compactPlayer.musicPlayerHeight,
+               "the compact preset reserves the full player height")
         let fullControls = compact.expandedSize(module: .controls, shortcutCount: 10, sliderCount: 2, controlsHaveMusic: true)
         let fewerShortcuts = compact.expandedSize(module: .controls, shortcutCount: 3, sliderCount: 2, controlsHaveMusic: true)
         let onlyShortcuts = compact.expandedSize(module: .controls, shortcutCount: 3, sliderCount: 2, controlsHaveMusic: false)
