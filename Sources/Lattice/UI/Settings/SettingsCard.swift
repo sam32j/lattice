@@ -129,18 +129,16 @@ struct SettingsRow<Accessory: View>: View {
     let symbol: String?
     let title: String
     let badge: String?
-    let experimentalBadge: String?
     let caption: String?
     let status: SettingsFeatureStatus?
     let accessory: Accessory
 
-    init(symbol: String?, title: String, badge: String? = nil, experimentalBadge: String? = nil, caption: String? = nil,
+    init(symbol: String?, title: String, badge: String? = nil, caption: String? = nil,
          status: SettingsFeatureStatus? = nil,
          @ViewBuilder accessory: () -> Accessory) {
         self.symbol = symbol
         self.title = title
         self.badge = badge
-        self.experimentalBadge = experimentalBadge
         self.caption = caption
         self.status = status
         self.accessory = accessory()
@@ -153,7 +151,6 @@ struct SettingsRow<Accessory: View>: View {
                 HStack(spacing: 6) {
                     Text(title)
                     if let status { SettingsStatusDot(status: status) }
-                    if let experimentalBadge { ExperimentalBadge(title: experimentalBadge) }
                     if let badge {
                         Text(badge)
                             .font(.system(size: 8, weight: .bold))

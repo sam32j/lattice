@@ -35,10 +35,10 @@ enum NotchCompactTests {
         @Published var scratchpadFindSerial = 0
         var scratchpadFindAction = NSTextFinder.Action.showFindInterface
         var contentSize = CGSize(width: 304, height: 122)
-        var selected = NotchModule.controls
+        var selected = NotchModule.hub
         var notice: NotchNotice?
         var showingSections = false
-        var modules: [NotchModule] = [.controls, .music]
+        var modules: [NotchModule] = [.hub, .music]
         var geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                      safeAreaTop: 0, cameraWidth: 0, layout: .compact,
                                      menuBarHeight: 64)
@@ -157,9 +157,7 @@ enum NotchCompactTests {
         var music = Music()
         var showsDetail = false
         var service = NotchService()
-        var controls: [NotchControlItem] = [.music, .volume, .brightness, .timer]
         var timerMode = NotchTimerMode.timer
-        var brightnessSlider = true
     }
     final class Window {
         static var key: Window?
@@ -786,19 +784,14 @@ enum NotchCompactTests {
         for bar: CGFloat in [24, 32, 40, 48, 64] {
             let geometry = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .compact,
                                          menuBarHeight: bar)
-            for module in [NotchModule.controls, .timer, .calendar, .files, .music, .clipboard, .camera, .mixer] {
+            for module in [NotchModule.hub, .timer, .calendar, .files, .music, .clipboard, .camera] {
                 page.service.selected = module
                 page.service.contentSize = geometry.contentSize(for: geometry.expandedSize(module: module))
                 let layout = page.pageSize
                 suite.expect(layout.width == page.service.contentSize.width
                              && layout.height >= page.service.contentSize.height,
                              "\(module) keeps the chosen width and exposes any vertically overflowing content")
-                if module == .controls {
-                    // Playback keeps the card row; the levels sit in the top row.
-                    let required = NotchLayout.controls(hasCards: page.controls.contains(.music), shortcutCount: 1,
-                                                        width: layout.width, height: layout.height)
-                    suite.expect(required.height <= layout.height, "home buttons fit their scrollable layout at menu height \(bar)")
-                } else if module == .timer {
+                if module == .timer {
                     // Each mode sizes the island for itself, the Pomodoro a line taller.
                     for mode in NotchTimerMode.allCases {
                         page.timerMode = mode
@@ -827,19 +820,17 @@ enum NotchCompactTests {
                 } else if module == .clipboard {
                     suite.expect(layout.height >= NotchLayout.clipboardCardHeight,
                                  "a short clipboard page keeps a complete card reachable")
-                } else if module == .camera || module == .mixer {
-                    // The mixer's controls sit in the top row, so its faders take the whole page.
-                    let minimum = module == .camera ? 144 : NotchLayout.mixerMinimumHeight
-                    suite.expect(layout.height >= minimum, "camera and mixer controls keep a usable height in a short island")
+                } else if module == .camera {
+                    let minimum: CGFloat = 144
+                    suite.expect(layout.height >= minimum, "camera controls keep a usable height in a short island")
                     if page.service.contentSize.height >= minimum {
                         suite.expect(layout.height == page.service.contentSize.height,
-                                     "camera and mixer actions fit without outer scrolling in a short island")
+                                     "camera actions fit without outer scrolling in a short island")
                     }
                 }
             }
         }
-        page.controls = [.volume]
-        page.service.selected = .controls
+        page.service.selected = .hub
         page.service.contentSize = CGSize(width: 424, height: 96)
         suite.expect(page.pageSize == page.service.contentSize, "a single home card does not introduce unnecessary scrolling")
         page.showsDetail = true
@@ -850,24 +841,12 @@ enum NotchCompactTests {
             return page.headerFeedback
         }
         page.showsDetail = false
-        page.controls = [.music, .brightness, .keyboardLight, .volume, .timer]
-        let levelsQuiet = reading(.brightness) == nil && reading(.keyboardLight) == nil && reading(.volume) == nil
-        page.controls = [.music, .brightness, .keyboardLight, .timer]
-        let hiddenLevelShows = reading(.volume) != nil
-        page.service.selected = .music
-        let otherPageShows = reading(.brightness) != nil
-        page.service.selected = .controls
-        page.service.showingSections = true
-        let galleryShows = reading(.brightness) != nil
-        page.service.showingSections = false
-        suite.expect(levelsQuiet && hiddenLevelShows && otherPageShows && galleryShows,
-                     "a level key leaves the home page's levels uncovered, since the level it moves is already on the page")
-        // The row's brightness shows the display the keys last moved, so only
-        // the way to set brightness up, with no slider, leaves the reading.
-        page.brightnessSlider = false
-        suite.expect(reading(.brightness) != nil && reading(.keyboardLight) == nil,
-                     "a brightness key keeps its reading on the home page while its row has no slider")
-        page.brightnessSlider = true
+        for module in [NotchModule.hub, .music] {
+            page.service.selected = module
+            suite.expect(reading(.brightness) != nil && reading(.keyboardLight) != nil && reading(.volume) != nil,
+                         "a level key shows feedback in the header on \(module)")
+            suite.expect(reading(.track) == nil, "non-level notifications do not cover the header")
+        }
     }
 }
 

@@ -10,6 +10,11 @@ enum NotchModule: String, CaseIterable, Identifiable {
     case controls, mixer, music, clipboard, captures, files, hub, calendar, notifications, timer, camera, downloads, scratchpad, agents, watch, videoDownloader, snippets
     var id: String { rawValue }
 
+    /// Older preferences and shortcuts can still request the standalone pages.
+    var destination: NotchModule {
+        self == .controls || self == .mixer ? .hub : self
+    }
+
     /// Pages people write on, which stay open through any shortcut even
     /// before the text on them has the keyboard.
     var isForWriting: Bool { self == .scratchpad || self == .snippets }
@@ -87,8 +92,7 @@ enum NotchModule: String, CaseIterable, Identifiable {
 
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
-        case .controls, .music: return true
-        case .hub: return NotchSupport.isTestHarness ? AppFeature.quickLauncher.isAvailable(in: defaults) : true
+        case .controls, .music, .hub: return true
         case .videoDownloader: return defaults.bool(forKey: DefaultsKey.videoDownloaderEnabled)
         case .snippets: return AppFeature.textSnippets.isAvailable(in: defaults)
         case .timer: return AppFeature.notchTimer.isAvailable(in: defaults)
@@ -247,32 +251,12 @@ enum NotchLayout {
     /// detail, a hosted utility) still get a readable page inside a preset.
     static let pageContentHeight: CGFloat = 320
     static let rowSpacing: CGFloat = 10
-    /// The home page's card row: the player's 56-point cover inside its padding.
-    static let cardHeight: CGFloat = 80
-    static let minimumCardHeight: CGFloat = 68
-    /// A level in the island's top row at its narrowest: its glyph and a
-    /// slider still long enough to set it.
-    static let bandLevelMinimumWidth: CGFloat = 76
-    static let bandLevelSpacing: CGFloat = 12
-    /// The row below a camera's for the levels its sides have no room for.
-    static let levelRowHeight: CGFloat = 28
-    static let shortcutHeight: CGFloat = 74
-    static let shortcutWidth: CGFloat = 76
-    static let shortcutSpacing: CGFloat = 8
-    /// Tiles that would just miss the island's width close their gaps, down
-    /// to none, before their rail scrolls: each tile's own margin keeps them
-    /// apart, and the narrowest island holds four across.
-    static let shortcutLeastSpacing: CGFloat = 0
-    /// A rail a few points short of its next row closes its rows only this
-    /// far: a title on two lines then sits as near the circle under it as
-    /// its own circle above, never nearer.
-    static let shortcutLeastRowSpacing: CGFloat = 6
     static let toolHeight: CGFloat = 72
     static let toolWidth: CGFloat = 76
     static let toolSpacing: CGFloat = 6
     /// Tools that would just miss the island's width close their gaps, down
     /// to none, before their rail scrolls, so the narrowest island holds
-    /// four across, as the home page's shortcuts do.
+    /// four across.
     static let toolLeastSpacing: CGFloat = 0
     /// Three rows fit the gallery's page; two still fill a compact strip.
     static let sectionTileHeight: CGFloat = 86
@@ -287,24 +271,12 @@ enum NotchLayout {
     static let clipboardCompactCardHeight: CGFloat = 52
     static let clipboardCardSpacing: CGFloat = 8
     static let emptyHeight: CGFloat = 140
-    /// The player as a phone's island lays it out: a small cover, the song
-    /// beside it, the timeline and one row of buttons across the island,
-    /// which is no wider than that: about 380 points between its sides.
-    static let musicContentWidth: CGFloat = 344
     /// Beside a camera each side keeps the cover, or the lyrics and queue
     /// toggles, clear of it.
     static let musicBandSide: CGFloat = 70
     static let musicArtworkSize: CGFloat = 56
-    /// The song's title and artist, a line each.
-    static let musicTitleHeight: CGFloat = 38
     static let musicTimelineHeight: CGFloat = 14
     static let musicTransportHeight: CGFloat = 44
-    /// From the cover to the timeline, or to the buttons with nothing playing.
-    static let musicHeadSpacing: CGFloat = 14
-    /// Below a camera the title clears it by this much.
-    static let musicCameraClearance: CGFloat = 6
-    /// Below the buttons, as much room as the timeline keeps above them.
-    static let musicBottomRoom: CGFloat = 8
     /// The expanded player reserves the camera row before drawing music.
     /// Keep this layout shared with the window's height calculation.
     static let musicHeroArtworkSize: CGFloat = 96
@@ -378,9 +350,6 @@ enum NotchLayout {
         let width = max(0, size.width), height = max(0, size.height)
         return CGSize(width: min(width, height * 16 / 9), height: min(height, width * 3 / 4))
     }
-    /// The mixer's faders at their shortest, the whole page below the top
-    /// row: each track still long enough to drag between its icon and level.
-    static let mixerMinimumHeight: CGFloat = 104
     /// Breathing room every compact strip keeps from its silhouette.
     static let compactEdgeGap: CGFloat = 5
     /// Between a strip's trailing reading and the mute indicator beside it.
@@ -741,96 +710,11 @@ enum NotchLayout {
         return (width - CGFloat(columns) * itemWidth) / CGFloat(columns - 1)
     }
 
-    /// Square artwork, its gap, the three compact transport buttons under the
-    /// title, and horizontal padding. Track titles truncate within the
-    /// remaining space; a wider card moves the transport beside them.
-    static func musicCardMinimumWidth(height: CGFloat) -> CGFloat {
-        max(40, height - 24) + 12 + 132 + 24
-    }
-
-    /// The content width a page reads best at, short of the width the island
-    /// may take (`width`): the player and the timer have a size of their own,
-    /// and the home page is as wide as its card and its one row of
-    /// shortcuts. Lists, grids and a rail that wraps take it all (nil).
-    static func naturalContentWidth(_ module: NotchModule, controls: [NotchControlItem], within width: CGFloat) -> CGFloat? {
-        switch module {
-        case .controls:
-            let shortcuts = controls.filter { !$0.isLevel && $0 != .music }.count
-            guard shortcuts <= railCapacity(width: width, itemWidth: shortcutWidth, spacing: shortcutSpacing) else { return nil }
-            let rail = CGFloat(shortcuts) * (shortcutWidth + shortcutSpacing) - (shortcuts > 0 ? shortcutSpacing : 0)
-            let cards = controls.contains(.music) ? musicCardMinimumWidth(height: cardHeight) : 0
-            return max(rail, cards, musicContentWidth)
-        default: return nil
-        }
-    }
-
-    /// How many of the home page's levels the island's top row holds, each
-    /// at least at its narrowest after the sections button. A full row
-    /// holds them all. Beside a camera they sit one on each side only
-    /// while they split evenly; three would leave one side with two and
-    /// nothing under the other, so they share a row below the camera's,
-    /// as they do where the button leaves the first one too little.
-    static func bandLevelCount(_ levels: Int, band: NotchBand) -> Int {
-        let count = max(0, levels)
-        guard band.besideCamera else {
-            // The trailing end keeps the row's spacing before the island's marks.
-            let held = CGFloat(count) * bandLevelMinimumWidth + CGFloat(max(0, count - 1)) * bandLevelSpacing
-            return held + bandLevelSpacing <= band.leadingRoom ? count : 0
-        }
-        return count <= 2 && band.leadingRoom >= bandLevelMinimumWidth ? count : 0
-    }
-
-    /// A level reading at the trailing end of the home page's full row,
-    /// where the levels make room for it.
-    static let homeReadingWidth: CGFloat = 220
-    static let homeReadingMinimumWidth: CGFloat = 160
     /// The narrowest side a level reading names its percentage in: the
     /// least a page's row keeps beside a camera. Across from the player's
     /// cover a side has less, and the reading keeps its glyph and a meter.
     static let levelReadingDetailWidth: CGFloat = 92
 
-    /// How wide that reading is while every level keeps its narrowest; nil
-    /// when the row is too narrow for both, and the reading covers the
-    /// levels' side instead.
-    static func homeReadingWidth(levels: Int, side: CGFloat) -> CGFloat? {
-        let count = max(0, levels)
-        let held = count > 0 ? CGFloat(count) * bandLevelMinimumWidth + CGFloat(count - 1) * bandLevelSpacing : 0
-        let width = min(homeReadingWidth, side - bandLevelSpacing - held)
-        return width >= homeReadingMinimumWidth ? width : nil
-    }
-
-    /// The home page: the levels a camera's row has no room for, the
-    /// player's card and a rail of shortcuts. A tight budget shortens the
-    /// card, then closes the rows of a rail that would scroll, before it
-    /// drops a row.
-    static func controls(hasCards: Bool, levelRow: Bool = false, shortcutCount: Int,
-                         width: CGFloat, height: CGFloat) -> NotchControlsLayout {
-        let levels = levelRow ? levelRowHeight : 0
-        guard hasCards || shortcutCount > 0 else { return NotchControlsLayout(levelRow: levels, cardRow: 0, shortcutRows: 0) }
-        let budget = height - (levels > 0 ? levels + rowSpacing : 0)
-        var rows = 0, rowGap = shortcutSpacing
-        if shortcutCount > 0 {
-            let remaining = hasCards ? budget - minimumCardHeight - rowSpacing : budget
-            rows = railRows(count: shortcutCount,
-                            perRow: railCapacity(width: width, itemWidth: shortcutWidth, spacing: shortcutSpacing),
-                            rowHeight: shortcutHeight, spacing: shortcutSpacing, height: remaining)
-            // A rail that would scroll sideways closes its rows as it closes
-            // its columns, to take the row it is a few points short of; one
-            // that fits keeps its rows and gaps.
-            if railGap(columns: railColumns(count: shortcutCount, rows: rows), itemWidth: shortcutWidth,
-                       spacing: shortcutSpacing, least: shortcutLeastSpacing, width: width) == nil,
-               let gap = railGap(columns: rows + 1, itemWidth: shortcutHeight, spacing: shortcutSpacing,
-                                 least: shortcutLeastRowSpacing, width: remaining) {
-                rows += 1
-                rowGap = gap
-            }
-        }
-        let rail = rows > 0 ? railHeight(rows: rows, rowHeight: shortcutHeight, spacing: rowGap) + rowSpacing : 0
-        let cardRow = hasCards ? min(cardHeight, max(minimumCardHeight, budget - rail)) : 0
-        return NotchControlsLayout(levelRow: levels, cardRow: cardRow, shortcutRows: rows, shortcutRowSpacing: rowGap)
-    }
-
-    
     // MARK: - Timer content sizing
 
     /// Natural height of the Timer's content beneath
@@ -900,19 +784,8 @@ enum NotchLayout {
         timerRulerHeight
     }
 
-    /// The cover and the song, level with the cover's foot. Beside a camera
-    /// row `band` high the song sits below the camera and the cover reaches
-    /// up beside it.
-    static func musicHeadHeight(band: CGFloat) -> CGFloat {
-        max(musicArtworkSize, band > 0 ? band + musicCameraClearance + musicTitleHeight : 0)
-    }
-    /// The whole player, the same in every preset; with nothing playing it
-    /// has no timeline.
-    static func musicPlayerHeight(band: CGFloat, playing: Bool = true) -> CGFloat {
-        if NotchSupport.isTestHarness {
-            return musicHeadHeight(band: band) + musicHeadSpacing
-                + (playing ? musicTimelineHeight + rowSpacing : 0) + musicTransportHeight + musicBottomRoom
-        }
+    /// Reserve the complete player, including the header above the artwork.
+    static func musicPlayerHeight(band: CGFloat) -> CGFloat {
         let header = band > 0 ? band : musicInlineHeaderHeight
         return header + musicHeroTopGap + musicHeroArtworkSize
             + musicHeroTimelineGap + musicHeroTimelineHeight
@@ -944,21 +817,6 @@ enum NotchClipboardKey: Equatable {
     case paste
     /// The key goes on to the search field, which shows to take it.
     case reveal
-}
-
-struct NotchControlsLayout: Equatable {
-    /// The levels a camera's row cannot split evenly, in a row of their own.
-    var levelRow: CGFloat = 0
-    let cardRow: CGFloat
-    let shortcutRows: Int
-    var shortcutRowSpacing = NotchLayout.shortcutSpacing
-
-    var height: CGFloat {
-        let rail = shortcutRows > 0
-            ? NotchLayout.railHeight(rows: shortcutRows, rowHeight: NotchLayout.shortcutHeight, spacing: shortcutRowSpacing) : 0
-        let rows = [levelRow, cardRow, rail].filter { $0 > 0 }
-        return rows.reduce(0, +) + CGFloat(max(0, rows.count - 1)) * NotchLayout.rowSpacing
-    }
 }
 
 enum NotchIdleContent: String, CaseIterable {
@@ -1282,12 +1140,12 @@ enum NotchCompactActivity: String, Identifiable {
     func title(_ language: AppLanguage) -> String {
         switch self {
         case .timer: return FeatureStrings.notchActivities(language).timer
-        case .watch: return FeatureStrings.notchWatch(language).title
+        case .watch: return FeatureStrings.screenWatcher(language).title
         case .downloads: return FeatureStrings.notchFiles(language).downloadsTitle
         case .agents: return FeatureStrings.notchAgents(language).title
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
-        case .keepAwake: return Strings.localized(language).keepAwakeTitle
+        case .keepAwake: return Strings.localized(language).stayAwakeTitle
         case .videoDownloader: return VideoDownloaderStrings.pageTitle
         }
     }
@@ -1301,7 +1159,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return .agents
         case .calendar: return .calendar
         case .music: return .music
-        case .keepAwake: return .controls
+        case .keepAwake: return .hub
         case .videoDownloader: return .videoDownloader
         }
     }
@@ -1827,19 +1685,10 @@ struct NotchActivityPickerLayout {
     }
 }
 
-enum NotchControlSetupRequirement: Equatable {
-    case feature(AppFeature)
-    case page(NotchModule, feature: AppFeature?)
-    case none
-}
-
 enum NotchControlItem: String, CaseIterable, Identifiable {
     case volume, brightness, keyboardLight, music, mixer, keepAwake, timer, calendar, microphone, screenshot, recording, speedTest, commandBar, scratchpad
     static let defaultHidden = "keyboardLight,microphone,screenshot,recording,speedTest,commandBar,scratchpad"
     var id: String { rawValue }
-
-    /// A level draws as a slider in the card row; everything else is a tile.
-    var isLevel: Bool { self == .volume || self == .brightness || self == .keyboardLight }
 
     /// Whether this Mac has a keyboard light. Only the brightness service can
     /// ask the hardware, so launch points this at it before anything reads
@@ -1863,25 +1712,6 @@ enum NotchControlItem: String, CaseIterable, Identifiable {
         case .music: return NotchModule.music.symbol
         case .timer: return NotchModule.timer.symbol
         case .calendar: return NotchModule.calendar.symbol
-        }
-    }
-
-    var setupRequirement: NotchControlSetupRequirement {
-        switch self {
-        case .volume: return .feature(.mixer)
-        case .brightness: return .feature(.brightness)
-        case .keyboardLight: return .none
-        case .keepAwake: return .feature(.keepAwake)
-        case .microphone: return .feature(.micMute)
-        case .screenshot: return .feature(.screenshot)
-        case .recording: return .feature(.screenRecorder)
-        case .commandBar: return .feature(.commandBar)
-        case .scratchpad: return .feature(.scratchpad)
-        case .mixer: return .page(.mixer, feature: .mixer)
-        case .speedTest: return .feature(.monitorNetwork)
-        case .music: return .page(.music, feature: nil)
-        case .timer: return .page(.timer, feature: .notchTimer)
-        case .calendar: return .page(.calendar, feature: .notchCalendar)
         }
     }
 
@@ -2122,7 +1952,6 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, action: .module(.hub), side: .left),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, action: .module(.timer), side: .left),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!, action: .settings, side: .right),
-        NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000004")!, action: .module(.mixer), side: .right),
         NotchQuickButton(id: UUID(uuidString: "00000000-0000-4000-8000-000000000005")!, action: .module(.music), side: .bottom),
     ])
     var actions: [NotchQuickAction] { buttons.compactMap(\.action) }
@@ -2143,7 +1972,8 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         var ids = Set<UUID>()
         var counts: [NotchQuickAccessSide: Int] = [:]
         let safe = buttons.prefix(64).compactMap { button -> NotchQuickButton? in
-            guard button.action != nil, ids.insert(button.id).inserted,
+            guard let action = button.action, action != .module(.mixer), action != .module(.controls),
+                  action != .control(.mixer), ids.insert(button.id).inserted,
                   counts[button.side, default: 0] < Self.maximumPerSide else { return nil }
             counts[button.side, default: 0] += 1
             var result = button
@@ -2177,7 +2007,7 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
                   !actions.contains(action) else { continue }
             actions.append(action)
         }
-        return Self(side: side, actions: actions)
+        return Self(side: side, actions: actions).sanitized()
     }
 
     static func current(in defaults: UserDefaults = .standard) -> Self {
@@ -2449,19 +2279,6 @@ enum NotchEvent: String, CaseIterable {
 }
 
 enum NotchSupport {
-    static let isTestHarness = CommandLine.arguments.first?.contains("test") == true
-    /// Whether a connected display has a camera housing, wherever the island
-    /// is: it can be off, withdrawn with the lid closed or on another display.
-    static var hasNotchedDisplay: Bool {
-        NSScreen.screens.contains { $0.safeAreaInsets.top > 0 }
-    }
-
-    /// Whether a connected display, such as an external monitor, has no
-    /// camera housing, so the island can float there as a capsule.
-    static var hasDisplayWithoutNotch: Bool {
-        NSScreen.screens.contains { !($0.safeAreaInsets.top > 0) }
-    }
-
     /// The camera housing as the display's own outline cuts it, in the
     /// screen's coordinates. macOS reports every housing as a notch the
     /// height of the menu bar, but a display whose camera sits in a capsule
@@ -2710,16 +2527,6 @@ enum NotchSupport {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShortcutEnabled)
     }
 
-    /// Modules available in the Dynamic Island's Widgets section in Settings.
-    static let widgetModules: [NotchModule] = [
-        .music, .calendar, .notifications,
-        .timer, .downloads, .agents
-    ]
-
-    static func isWidgetModule(_ module: NotchModule) -> Bool {
-        widgetModules.contains(module)
-    }
-
     static func modules(in defaults: UserDefaults = .standard) -> [NotchModule] {
         let hidden = Set((defaults.string(forKey: DefaultsKey.notchHiddenModules) ?? "")
             .split(separator: ",").map(String.init))
@@ -2727,7 +2534,7 @@ enum NotchSupport {
             .split(separator: ",").compactMap { NotchModule(rawValue: String($0)) }
         var seen = Set<NotchModule>()
         return (stored + NotchModule.allCases).filter {
-            if !NotchSupport.isTestHarness && ($0 == .controls || $0 == .mixer) {
+            if $0.destination != $0 {
                 return false
             }
             let isHidden = ($0 != .watch && hidden.contains($0.rawValue)) || ($0 == .hub && hidden.contains("tools"))
@@ -2808,17 +2615,6 @@ enum NotchSupport {
             return .music
         }
         return choice == .music ? .none : choice
-    }
-
-    static func controls(in defaults: UserDefaults = .standard) -> [NotchControlItem] {
-        let hidden = Set((defaults.string(forKey: DefaultsKey.notchHiddenControls) ?? NotchControlItem.defaultHidden)
-            .split(separator: ",").map(String.init))
-        let stored = (defaults.string(forKey: DefaultsKey.notchControlOrder) ?? "")
-            .split(separator: ",").compactMap { NotchControlItem(rawValue: String($0)) }
-        var seen = Set<NotchControlItem>()
-        return (stored + NotchControlItem.allCases).filter {
-            seen.insert($0).inserted && !hidden.contains($0.rawValue) && $0.isAvailable(in: defaults)
-        }
     }
 
     static func hoverExpands(in defaults: UserDefaults = .standard) -> Bool {
@@ -3072,10 +2868,6 @@ struct NotchGeometry: Equatable {
     var requiresFullWidthHeader = false
     /// What the open page puts in the island's top row.
     var pageTop: NotchPageTop = .row
-    /// The width the open page reads best at, inside a preset's width,
-    /// which stays the limit; nil takes all of it, as lists do. A width set
-    /// by hand is the island's on every page.
-    var pageContentWidth: CGFloat? = nil
     /// Nothing floating beside the island leads to its sections, so the
     /// open page's row starts with the island's own button for them.
     var sectionsButtonInRow = false
@@ -3242,16 +3034,6 @@ struct NotchGeometry: Equatable {
     /// button's room.
     var trailingSectionsRoom: CGFloat { CGFloat(pageTrailingControls) * NotchBand.sectionsButtonRoom + 28 }
 
-    /// The island opened on `module` at rest: the page's top row and the
-    /// width it reads best at, with the sections button where nothing
-    /// floating beside the island offers them.
-    func page(_ module: NotchModule, controls: [NotchControlItem], sectionsButton: Bool) -> NotchGeometry {
-        var result = self
-        result.pageTop = module.pageTop
-        result.pageContentWidth = NotchLayout.naturalContentWidth(module, controls: controls, within: contentWidth)
-        result.sectionsButtonInRow = sectionsButton
-        return result
-    }
     /// A capsule's row keeps clear of its rounded top corners, its 28-point
     /// buttons as far from the top edge as the page is from the bottom. A
     /// page with no row starts as far from the top as it ends from the bottom.
@@ -3570,23 +3352,9 @@ struct NotchGeometry: Equatable {
     var peek: CGSize {
         CGSize(width: min(screen.width - 24, max(cameraWidth + 110, 340)), height: safeContentTop + 52)
     }
-    var expanded: CGSize { expandedSize(module: .controls) }
     var expandedWidth: CGFloat {
         let chosen = NotchLayout.preferredWidth(layout)
-        // Under a preset, a page with a width of its own takes no more, still
-        // wrapping the camera with its row where the chosen width would have.
-        // Each side keeps its room for the page's controls past the sections
-        // button, as the camera's sides are as wide as each other. A row that
-        // ends with the button grows only when the page's controls leave it
-        // no room and the chosen width holds both; otherwise the page shows
-        // it.
-        var wing = pageBandSide + (rowShowsSectionsButton ? NotchBand.sectionsButtonRoom : 0)
-        let ending = max(wing, trailingSectionsRoom + NotchBand.cameraClearance)
-        if sectionsButtonEndsRow, openCameraWidth + ending * 2 + NotchLayout.horizontalInset * 2 <= chosen { wing = ending }
-        let preferred = pageContentWidth.map { natural in
-            min(chosen, max(natural, isNotched ? openCameraWidth + wing * 2 : 0) + NotchLayout.horizontalInset * 2)
-        } ?? chosen
-        return min(max(preferred, openCameraWidth + 36), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
+        return min(max(chosen, openCameraWidth + 36), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
     }
     var contentWidth: CGFloat { max(0, expandedWidth - NotchLayout.horizontalInset * 2) }
     /// Content height available before a page needs to scroll.
@@ -3632,8 +3400,7 @@ struct NotchGeometry: Equatable {
     /// utility: those need the page, not a rail. `detailHeight` is a
     /// detail's measured content, which it fits instead of the whole page.
     func expandedSize(module: NotchModule, detail: Bool = false,
-                      detailHeight: CGFloat? = nil, shortcutCount: Int = 4,
-                      sliderCount: Int = 2, controlsHaveMusic: Bool = true, musicHasContent: Bool = true,
+                      detailHeight: CGFloat? = nil,
                       musicExtraHeight: CGFloat = 0,
                       fileMediaHeight: CGFloat? = nil, toolCount: Int? = 8,
                       capturePreviewHeight: CGFloat? = nil,
@@ -3651,7 +3418,7 @@ struct NotchGeometry: Equatable {
         let showsFileMedia = module == .files && !detail && fileMediaHeight != nil
         let contentHeight: CGFloat
         if detail, let detailHeight {
-            let maxBudget = NotchSupport.isTestHarness ? pageBudget : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+            let maxBudget = max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
             contentHeight = min(maxBudget, max(0, detailHeight) + 4)
         } else if detail {
             contentHeight = pageBudget
@@ -3662,26 +3429,12 @@ struct NotchGeometry: Equatable {
             contentHeight = max(0, capturePreviewHeight ?? 0) + 4
         } else {
             switch module {
-            case .controls:
-                // The levels sit in the top row; only playback, the shortcuts
-                // and the levels a camera's row cannot split evenly make the page.
-                // Those keep a row below the camera's that a preset adds to
-                // the island, as it adds the top row, rather than taking it
-                // from the cards and the rail within the preset budget.
-                let levels = max(0, sliderCount)
-                let band = NotchBand(geometry: self, contentWidth: contentWidth)
-                let levelRow = NotchLayout.bandLevelCount(levels, band: band) < levels
-                let room = budget + (levelRow ? NotchLayout.levelRowHeight + NotchLayout.rowSpacing : 0)
-                let home = NotchLayout.controls(hasCards: controlsHaveMusic, levelRow: levelRow,
-                                                shortcutCount: max(0, shortcutCount), width: contentWidth, height: room)
-                let empty = !controlsHaveMusic && sliderCount <= 0 && shortcutCount <= 0
-                contentHeight = min(room, empty ? NotchLayout.emptyHeight : home.height)
             case .music:
                 // The artwork is below the camera row, never beside/under it.
                 // Keep enough room for that layout even in the compact preset.
-                let player = NotchLayout.musicPlayerHeight(band: musicBandHeight, playing: musicHasContent)
-                contentHeight = NotchSupport.isTestHarness ? (min(budget, player) + max(0, musicExtraHeight)) : (player + max(0, musicExtraHeight))
-            case .hub:
+                let player = NotchLayout.musicPlayerHeight(band: musicBandHeight)
+                contentHeight = player + max(0, musicExtraHeight)
+            case .hub, .controls, .mixer:
                 if hubRecentCaptures {
                     // As tall as the strip of capture cards, not the whole
                     // budget, which left empty room under them.
@@ -3712,15 +3465,14 @@ struct NotchGeometry: Equatable {
                 // Only the cards a person chose, all of them: a short set
                 // leaves a short island and a long one grows past the preset
                 // rather than scroll, up to what the display has room for.
-                let room = NotchSupport.isTestHarness ? pageBudget
-                    : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
+                let room = max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
                 contentHeight = min(room, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             case .videoDownloader:
                 contentHeight = min(budget, VideoDownloader.shared.panelHeight)
             case .watch:
                 contentHeight = max(budget, NotchLayout.watchMinimumContentHeight)
             // Lists and previews fill the chosen content budget.
-            case .mixer, .calendar, .clipboard, .captures, .files, .notifications, .downloads, .scratchpad, .snippets:
+            case .calendar, .clipboard, .captures, .files, .notifications, .downloads, .scratchpad, .snippets:
                 contentHeight = budget
             case .camera:
                 let count = toolCount ?? 8

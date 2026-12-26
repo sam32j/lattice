@@ -831,8 +831,8 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
 
     func title(_ strings: Strings) -> String {
         switch self {
-        case .keepAwake: return strings.keepAwakeTitle
-        case .shelf: return strings.shelfName
+        case .keepAwake: return strings.stayAwakeTitle
+        case .shelf: return strings.fileCacheName
         case .switcher: return SwitcherSettingsCopy.text(L10n.shared.language).switchAppsShortcut
         case .switcherWindow: return SwitcherSettingsCopy.text(L10n.shared.language).switchWindowsShortcut
         case .clipboard: return FeatureStrings.clipboard(L10n.shared.language).title
@@ -858,7 +858,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .snippetLibrary: return FeatureStrings.snippets(L10n.shared.language).libraryTitle
         case .commandBar: return FeatureStrings.commandBar(L10n.shared.language).pageTitle
         case .screenRecorder: return FeatureStrings.recorder(L10n.shared.language).pageTitle
-        case .screenWatcher: return FeatureStrings.notchWatch(L10n.shared.language).title
+        case .screenWatcher: return FeatureStrings.screenWatcher(L10n.shared.language).title
         case .cleaningMode: return strings.cleaningMenuItem
         case .displayBrightnessDecrease:
             return FeatureStrings.brightness(L10n.shared.language).displayBrightnessDecrease

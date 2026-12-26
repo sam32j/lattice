@@ -32,7 +32,7 @@ struct StayAwakeSettings: View {
     private static let setupProgressDelay: TimeInterval = 0.4
 
     private var strings: StayAwakeSettingsStrings { FeatureStrings.stayAwakeSettings(l10n.language) }
-    private var automation: StayAwakeAutomationStrings { FeatureStrings.keepAwakeAutomation(l10n.language) }
+    private var automation: StayAwakeAutomationStrings { FeatureStrings.stayAwakeAutomation(l10n.language) }
     private var selectedConditionCount: Int {
         [externalDisplay, connectedToPower, runningApps].filter { $0 }.count
     }
@@ -42,13 +42,13 @@ struct StayAwakeSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 StayAwakeSessionCard(pickingTime: $pickingTime)
                     .settingsSectionAnchor(.keepAwake, cornerRadius: 16)
-                    .settingsSearchable(l10n.s.keepAwakeTitle, anchor: .keepAwake, feature: .keepAwake,
+                    .settingsSearchable(l10n.s.stayAwakeTitle, anchor: .keepAwake, feature: .keepAwake,
                                         aliases: [FeatureStrings.stayAwakeSettings(l10n.language).countdownTitle, "stay awake", "caffeine", "sleep", "awake", "duration", "countdown"])
                 automationCard
                     .settingsSectionAnchor(.keepAwakeAutomation, cornerRadius: 16)
                     .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).autoTitle,
                                         anchor: .keepAwakeAutomation, feature: .keepAwake,
-                                        aliases: [FeatureStrings.keepAwakeAutomation(l10n.language).externalDisplayToggle, FeatureStrings.keepAwakeAutomation(l10n.language).powerToggle, FeatureStrings.keepAwakeAutomation(l10n.language).runningAppsToggle, FeatureStrings.keepAwakeAutomation(l10n.language).powerDisconnectDelay, "external display", "power", "running apps", "disconnect delay"])
+                                        aliases: [FeatureStrings.stayAwakeAutomation(l10n.language).externalDisplayToggle, FeatureStrings.stayAwakeAutomation(l10n.language).powerToggle, FeatureStrings.stayAwakeAutomation(l10n.language).runningAppsToggle, FeatureStrings.stayAwakeAutomation(l10n.language).powerDisconnectDelay, "external display", "power", "running apps", "disconnect delay"])
                 whileAwakeCard
                     .settingsSectionAnchor(.keepAwakeWhileAwake, cornerRadius: 16)
                     .settingsSearchable(FeatureStrings.stayAwakeSettings(l10n.language).whileAwakeTitle,
@@ -146,7 +146,7 @@ struct StayAwakeSettings: View {
 
     private func powerDisconnectDelayTitle(seconds: Int) -> String {
         if seconds == 0 {
-            return FeatureStrings.keepAwakeHub(l10n.language).off
+            return FeatureStrings.stayAwakeHub(l10n.language).off
         }
         return Duration.seconds(seconds).formatted(.units(
             allowed: [.seconds], width: .abbreviated

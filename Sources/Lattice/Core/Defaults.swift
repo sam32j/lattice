@@ -345,8 +345,6 @@ enum DefaultsKey {
     static let fanControlInterruptedStop = "fanControlInterruptedStop"
     static let fanControlDismissedStop = "fanControlDismissedStop"
     static let fanControlHelperVersion = "fanControlHelperVersion"
-    // Peripheral batteries in the Power views; also gates Bluetooth use.
-    static let monitorPwrPeripherals = "monitorPwrPeripherals"
     // System monitor — optional notifications for sustained or actionable conditions.
     static let monitorAlertCPU = "monitorAlertCPU"
     static let monitorAlertCPUTemperature = "monitorAlertCPUTemperature"
@@ -681,7 +679,6 @@ enum DefaultsKey {
     // Travels with the controls so old backups migrate and later choices survive.
     static let notchScratchpadControlHidden = "notchScratchpadControlHidden"
     static let notchKeyboardLightControlHidden = "notchKeyboardLightControlHidden"
-    static let notchControlOrder = "notchControlOrder"
     static let notchSize = "notchSize"
     static let notchTranslucentBackground = "notchTranslucentBackground"
     static let notchHideMenuBarGap = "notchHideMenuBarGap"
@@ -844,7 +841,7 @@ enum DefaultsKey {
     static let videoDownloaderUseSystemTools = "videoDownloaderUseSystemTools"
     static let notchVideoDownloader = "notchVideoDownloader"
 
-    /// Features hub availability layer, one key per AppFeature raw value.
+    /// Feature availability layer, one key per AppFeature raw value.
     /// Registered true: unavailable features vanish from every surface and
     /// hold no resources, without ever touching their own enable keys.
     static func featureAvailable(_ id: String) -> String { "featureAvailable.\(id)" }
@@ -1059,7 +1056,7 @@ enum Defaults {
         // is on, and then the shelf lives handily under the menu bar icon.
         DefaultsKey.shelfDropZoneEnabled: true,
         DefaultsKey.shelfDockPlacement: FileCacheDockPlacement.menuBar.rawValue,
-        // New FileCache behavior stays opt-in for existing users.
+        // New File Cache behavior stays opt-in for existing users.
         DefaultsKey.shelfEdgeDragEnabled: false,
         // Closing after a drop is new behavior, so it arrives OFF for people
         // who already rely on the panel staying put; removing after a drop
@@ -1112,7 +1109,6 @@ enum Defaults {
         DefaultsKey.notchHiddenControls: NotchControlItem.defaultHidden,
         DefaultsKey.notchScratchpadControlHidden: false,
         DefaultsKey.notchKeyboardLightControlHidden: false,
-        DefaultsKey.notchControlOrder: "",
         DefaultsKey.notchSize: NotchSize.spacious.rawValue,
         DefaultsKey.notchHideMenuBarGap: false,
         DefaultsKey.notchHapticFeedback: true,
@@ -1207,7 +1203,7 @@ enum Defaults {
         DefaultsKey.notchHoverDelay: NotchSupport.defaultHoverDelay,
         DefaultsKey.notchCloseDelay: NotchSupport.defaultCloseDelay,
         DefaultsKey.notchReturnHome: false,
-        DefaultsKey.notchHomeModule: NotchModule.controls.rawValue,
+        DefaultsKey.notchHomeModule: NotchModule.hub.rawValue,
         DefaultsKey.notchOpensActivity: true,
         DefaultsKey.notchHiddenModules: "",
         DefaultsKey.notchModuleOrder: "",
@@ -1301,8 +1297,6 @@ enum Defaults {
         DefaultsKey.fanControlResumeConfiguration: "",
         DefaultsKey.fanControlRecoveryNeeded: false,
         DefaultsKey.fanControlHelperVersion: "",
-        // Every per-item block shows by default; users hide what they don't want.
-        DefaultsKey.monitorPwrPeripherals: false,
         DefaultsKey.monitorAlertCPU: false,
         DefaultsKey.monitorAlertCPUTemperature: false,
         DefaultsKey.monitorAlertBatteryTemperature: false,
@@ -1572,7 +1566,6 @@ enum Defaults {
         migrateRecorderGIFScale(in: defaults)
         migrateLinearScrollAvailability(in: defaults)
         migrateRemovedScrollExceptions(in: defaults)
-        migratePowerPeripheralsVisibility(in: defaults)
         migrateSwitcherPreviewSize(in: defaults)
         migrateNotchWatchAvailability(in: defaults)
         migratePermanentInputControls(in: defaults)
@@ -1780,17 +1773,6 @@ enum Defaults {
         guard defaults.object(forKey: DefaultsKey.switcherPreviewSize) == nil else { return }
         defaults.set(defaults.string(forKey: DefaultsKey.previewSize) ?? "normal",
                      forKey: DefaultsKey.switcherPreviewSize)
-    }
-
-    /// The Power card listed peripheral batteries only while the menu bar
-    /// showed them. Copy that choice once, before defaults are registered,
-    /// so an update keeps the same card and starts no Bluetooth reads that
-    /// were not running. The value is saved even when off: turning on the
-    /// menu bar item later must not change the card at the next launch.
-    static func migratePowerPeripheralsVisibility(in defaults: UserDefaults) {
-        guard defaults.object(forKey: DefaultsKey.monitorPwrPeripherals) == nil else { return }
-        defaults.set(defaults.bool(forKey: DefaultsKey.menuBarPeripheralBattery),
-                     forKey: DefaultsKey.monitorPwrPeripherals)
     }
 
     /// When the user installs or runs a beta pre-release, activate the beta

@@ -213,7 +213,7 @@ extension ProcessManagerService {
             let pid = candidate.target.pid
             return "if [ \"$(LC_ALL=C /bin/ps -p \(pid) -o lstart= | /usr/bin/xargs)\" = '\(candidate.startDescription)' ]; then /bin/kill \(signalFlag) \(pid); fi"
         }.joined(separator: "; ")
-        let prompt = String(format: FeatureStrings.killProcess(L10n.shared.language).adminPromptFormat,
+        let prompt = String(format: FeatureStrings.processManager(L10n.shared.language).adminPromptFormat,
                             adminPromptProcessName)
         if AdminShell.runSync(command, prompt: prompt) {
             for candidate in needsAdmin where !Self.identityMatches(candidate.target) {

@@ -43,7 +43,7 @@ private struct ScreenWatcherViewport: View {
     @ObservedObject private var l10n = L10n.shared
     @State private var panOffset: CGSize = .zero
     @State private var viewportSize: CGSize = .zero
-    private var text: ScreenWatcherStrings { FeatureStrings.notchWatch(l10n.language) }
+    private var text: ScreenWatcherStrings { FeatureStrings.screenWatcher(l10n.language) }
 
     private var lines: [String] { ScreenWatcherSupport.lines(in: watch.text) }
 
@@ -357,7 +357,7 @@ private struct ScreenWatcherViewport: View {
 private struct ScreenWatcherIdentityPill: View {
     @ObservedObject private var watch = ScreenWatcherService.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: ScreenWatcherStrings { FeatureStrings.notchWatch(l10n.language) }
+    private var text: ScreenWatcherStrings { FeatureStrings.screenWatcher(l10n.language) }
 
     private var watchedTitle: String {
         guard let target = watch.target else { return text.title }
@@ -466,7 +466,7 @@ private struct ScreenWatcherActionsPill: View {
     let isFloatingCapsule: Bool
     @ObservedObject private var watch = ScreenWatcherService.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: ScreenWatcherStrings { FeatureStrings.notchWatch(l10n.language) }
+    private var text: ScreenWatcherStrings { FeatureStrings.screenWatcher(l10n.language) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -522,7 +522,7 @@ private struct ScreenWatcherFooter: View {
     @State private var draftText = ""
     @State private var draftNumber = ""
     @FocusState private var focused: Bool
-    private var text: ScreenWatcherStrings { FeatureStrings.notchWatch(l10n.language) }
+    private var text: ScreenWatcherStrings { FeatureStrings.screenWatcher(l10n.language) }
 
     private var showsInputField: Bool {
         watch.alertsEnabled && (watch.condition == .contains || watch.condition == .reaches)
@@ -703,7 +703,7 @@ private struct ScreenWatcherSetupView: View {
     /// The page follows a grant made in System Settings while it is shown;
     /// nothing checks for one while it is away.
     @State private var pollingDemandID = UUID()
-    private var text: ScreenWatcherStrings { FeatureStrings.notchWatch(l10n.language) }
+    private var text: ScreenWatcherStrings { FeatureStrings.screenWatcher(l10n.language) }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -935,7 +935,7 @@ struct ScreenWatcherStrip: View {
         // wing stays snug to the eye icon and the right wing fits the reading.
         .frame(width: geometry.compactActivityWingWidth * 2 + geometry.compactActivityCameraGap,
                alignment: .trailing)
-        .accessibilityLabel(FeatureStrings.notchWatch(l10n.language).title)
+        .accessibilityLabel(FeatureStrings.screenWatcher(l10n.language).title)
         .accessibilityValue(watch.headline)
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
     }

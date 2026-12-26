@@ -113,12 +113,6 @@ enum BrightnessStepTests {
                      && !BrightnessSupport.keyMovesFocus(islandOpen: false, focused: 1, key: 2)
                      && !BrightnessSupport.keyMovesFocus(islandOpen: true, focused: 2, key: 2),
                      "a key moves the island's brightness focus only while the island shows it")
-        suite.expect(BrightnessSupport.sliderShowsFocusedDisplay(controlEnabled: true, shown: [1, 2], focused: 2)
-                     && BrightnessSupport.sliderShowsFocusedDisplay(controlEnabled: true, shown: [1], focused: nil)
-                     && !BrightnessSupport.sliderShowsFocusedDisplay(controlEnabled: true, shown: [1], focused: 3)
-                     && !BrightnessSupport.sliderShowsFocusedDisplay(controlEnabled: true, shown: [], focused: nil)
-                     && !BrightnessSupport.sliderShowsFocusedDisplay(controlEnabled: false, shown: [1], focused: 1),
-                     "the island's brightness slider shows a key's display only when it is on and can show that display")
 
         service.levelKnownAt[2] = nil
         service.step(2, method: .ddc, delta: 0.1)

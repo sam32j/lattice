@@ -731,7 +731,7 @@ extension NotchControlItem {
         case .volume: return FeatureStrings.notch(l10n.language).volume
         case .brightness: return FeatureStrings.notch(l10n.language).brightness
         case .keyboardLight: return FeatureStrings.brightness(l10n.language).keyboardLight
-        case .keepAwake: return l10n.s.keepAwakeTitle
+        case .keepAwake: return l10n.s.stayAwakeTitle
         case .microphone: return l10n.s.micMuteName
         case .screenshot: return FeatureStrings.recentCaptures(l10n.language).screenshot
         case .recording: return FeatureStrings.recorder(l10n.language).pageTitle

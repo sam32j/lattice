@@ -19,7 +19,7 @@ struct DetrackURLTestCard: View {
     @State private var copiedURL: String?
     @State private var copyGeneration = 0
 
-    private var strings: DetrackURLStrings { FeatureStrings.urlSanitizer(l10n.language) }
+    private var strings: DetrackURLStrings { FeatureStrings.detrackURL(l10n.language) }
     private var isEmpty: Bool { Self.isEmpty(input) }
 
     static func isEmpty(_ input: String) -> Bool {
@@ -225,7 +225,7 @@ struct DetrackURLResultLine: View {
 
     static let gap: CGFloat = 6
 
-    private var strings: DetrackURLStrings { FeatureStrings.urlSanitizer(l10n.language) }
+    private var strings: DetrackURLStrings { FeatureStrings.detrackURL(l10n.language) }
 
     var body: some View {
         DetrackURLResultLineLayout(groupGap: 16) {

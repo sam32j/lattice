@@ -29,7 +29,7 @@ enum NotchEditorDropTests {
             service.beginFileDrop(board)
             suite.expect(service.editorDropAvailable && service.choosingFileDropDestination
                          && service.opened == [.captures],
-                         "an installed image editor offers Island drops without requiring FileCache")
+                         "an installed image editor offers Island drops without requiring File Cache")
             let area = NotchFileToolsSupport.mediaDropArea(in: service.expandedGeometry, size: service.surfaceSize)
             suite.expect(service.updateFileDrop(at: CGPoint(x: area.midX, y: area.midY)) && service.targetsEditorDrop,
                          "the editor-only right destination accepts the supported file")

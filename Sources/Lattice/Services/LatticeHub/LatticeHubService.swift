@@ -59,7 +59,7 @@ final class LatticeHubService: ObservableObject {
             }
             let island = NotchService.shared
             if island.expanded, !island.showingSections,
-               [.hub, .controls, .mixer].contains(island.selected) {
+               island.selected == .hub {
                 // The Hub fades between its own pages (HubPageCrossfade).
                 island.refreshPresentation(turnsHubPage: true)
             }

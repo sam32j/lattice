@@ -67,10 +67,10 @@ enum NotchReviewInteractionTests {
         let editorSource = (try? String(contentsOfFile:
             "Sources/Lattice/UI/Notch/NotchLiveQuickActionsEditorController.swift",
             encoding: .utf8)) ?? ""
-        suite.expect(editorSource.contains("NotchService.shared.open(.hub")
-                   && editorSource.contains("LatticeHubService.shared.isEditing = true")
-                   && !editorSource.contains("NotchLiveQuickActionsEditorView("),
-                     "Quick Access editing uses the real island and Hub edit state")
+        suite.expect(editorSource.contains("LatticeHubService.shared.isEditing")
+                   && editorSource.contains("NotchService.shared.selected == .hub")
+                   && editorSource.contains("backdrop.ignoresMouseEvents = true"),
+                     "the Quick Access backdrop leaves editing gestures to the expanded Hub")
         let accessSource = (try? String(contentsOfFile:
             "Sources/Lattice/UI/Notch/NotchQuickAccessView.swift",
             encoding: .utf8)) ?? ""

@@ -54,9 +54,9 @@ enum NotchActivityTests {
                                                      music: false, keepAwake: true) == .calendar
                      && NotchSupport.compactActivity(timer: false, downloads: false, music: false, keepAwake: true) == .keepAwake,
                      "a session that can run all day yields to every other activity")
-        suite.expect(NotchCompactActivity.keepAwake.module == .controls
+        suite.expect(NotchCompactActivity.keepAwake.module == .hub
                      && NotchCompactActivity.keepAwake.symbol == NotchControlItem.keepAwake.symbol,
-                     "the activity opens Controls, where the Stay Awake tile is, and shows the tile's mark")
+                     "the activity opens the Hub, where the Stay Awake tile is, and shows the tile's mark")
 
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let locale = Locale(identifier: "en_US")
@@ -543,25 +543,14 @@ enum NotchActivityTests {
                   sectionsButton: Bool) -> NotchGeometry {
             NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1710, height: 1112), safeAreaTop: camera > 0 ? 32 : 0,
                           cameraWidth: camera, layout: size, silhouette: camera > 0 ? .notch : .capsule)
-                .page(.timer, controls: [], sectionsButton: sectionsButton)
+                .page(.timer, sectionsButton: sectionsButton)
         }
         func band(_ geometry: NotchGeometry) -> NotchBand { NotchBand(geometry: geometry, contentWidth: geometry.contentWidth) }
         
         let compact = page(camera: 180, .compact, sectionsButton: false)
 
-        suite.expect(
-            compact.pageContentWidth == nil,
-            "Timer should inherit the island's content width"
-        )
-
-        suite.expect(
-        NotchLayout.naturalContentWidth(
-            .timer,
-            controls: [],
-            within: compact.contentWidth
-        ) == nil,
-            "Timer should not have a fixed natural width"
-        )
+        suite.expect(compact.expandedWidth == NotchLayout.preferredWidth(.compact),
+                     "Timer inherits the island width")
 
         suite.expect(layout.height > layout.labelSize + 2 && layout.labelPadding > 0
                && NotchLayout.timerStartHeight == 28,

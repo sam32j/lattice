@@ -71,7 +71,7 @@ struct ScreenWatcherStrings {
 }
 
 extension FeatureStrings {
-    static func notchWatch(_ language: AppLanguage) -> ScreenWatcherStrings {
+    static func screenWatcher(_ language: AppLanguage) -> ScreenWatcherStrings {
         switch language {
         case .enUS: return ScreenWatcherStrings(
             title: "Screen Watcher",

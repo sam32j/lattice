@@ -9,7 +9,7 @@ import AppKit
 enum FloatingPreviewTransition {
     private static let rise: CGFloat = 10
     private static var animates: Bool {
-        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !NotchSupport.isTestHarness
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     static func present(_ panel: NSPanel) {

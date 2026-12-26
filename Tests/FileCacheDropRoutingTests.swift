@@ -524,7 +524,7 @@ enum FileCacheDropRoutingTests {
         } catch { suite.expect(false, "media drop fixtures failed: \(error)") }
 
         // A single app or disk image dragged in offers Uninstall or Install
-        // beside the FileCache; the drop hands it over instead of shelving it.
+        // beside the File Cache; the drop hands it over instead of shelving it.
         do {
             // Resolved, so the app is not reached through /var's link.
             let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()

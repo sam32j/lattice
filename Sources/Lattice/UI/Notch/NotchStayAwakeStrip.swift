@@ -78,7 +78,7 @@ struct NotchStayAwakeStrip: View {
         .padding(.horizontal, geometry.compactActivityHorizontalPadding)
         .padding(.top, geometry.compactActivityTopPadding)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(l10n.s.keepAwakeTitle)
+        .accessibilityLabel(l10n.s.stayAwakeTitle)
         .accessibilityValue(Self.status(end: end, language: l10n.language))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
         .accessibilityIdentifier("notch.keepAwake")
@@ -101,7 +101,7 @@ struct NotchStayAwakeStrip: View {
         if let end { return "\(strings.keepAwakeEndsIn) \(DurationPicker.remainingText(until: end))" }
         let awake = StayAwakeManager.shared
         if awake.sessionTrigger == .automation {
-            return FeatureStrings.keepAwakeAutomation(language)
+            return FeatureStrings.stayAwakeAutomation(language)
                 .activeStatus(for: awake.activeAutomationConditions,
                               waitingForPower: awake.waitingForPower)
         }

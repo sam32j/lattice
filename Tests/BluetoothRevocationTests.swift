@@ -7,11 +7,11 @@ enum BluetoothRevocationTests {
         defer { defaults.removePersistentDomain(forName: domain) }
         defaults.set(true, forKey: DefaultsKey.notchEnabled)
         defaults.set(true, forKey: DefaultsKey.notchAccessoriesEnabled)
-        defaults.set(true, forKey: DefaultsKey.monitorPwrPeripherals)
+        defaults.set(true, forKey: DefaultsKey.menuBarPeripheralBattery)
         let changes = PermissionRevocationPolicy.apply([.bluetooth: false], in: defaults)
         suite.expect(!defaults.bool(forKey: DefaultsKey.notchAccessoriesEnabled)
                      && defaults.bool(forKey: DefaultsKey.notchEnabled)
-                     && defaults.bool(forKey: DefaultsKey.monitorPwrPeripherals)
+                     && defaults.bool(forKey: DefaultsKey.menuBarPeripheralBattery)
                      && changes.affected.contains(.notchAccessories),
                      "Bluetooth reset disables island accessories without disabling the island or non-Bluetooth battery readings")
         _ = PermissionRevocationPolicy.apply([.bluetooth: true, .accessibility: true], in: defaults)

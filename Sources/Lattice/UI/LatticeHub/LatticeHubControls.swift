@@ -28,7 +28,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
         let strings = FeatureStrings.quickToggles(l10n.language)
         switch self {
         case .micMute: return MicMuteService.shared.isMuted ? l10n.s.micUnmuteName : l10n.s.micMuteName
-        case .keepAwake: return l10n.s.keepAwakeTitle
+        case .keepAwake: return l10n.s.stayAwakeTitle
         case .cameraPreview: return FeatureStrings.cameraPreview(l10n.language).pageTitle
         case .darkMode:
             let dark = QuickTogglesService.shared.systemAppearanceIsDark ?? (colorScheme == .dark)

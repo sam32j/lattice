@@ -91,7 +91,7 @@ struct NotchNotice: Equatable {
         if event == .capsLock {
             // The dot alone on the left; "On" and "Off" share one width on
             // the right, so toggling never resizes the island.
-            let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+            let hub = FeatureStrings.stayAwakeHub(L10n.shared.language)
             let widest = max(measured(hub.on), measured(hub.off), measured(detail))
             return NotchNoticeWings(leading: fitted(Self.capsLockDot), trailing: fitted(widest))
         }
@@ -128,7 +128,7 @@ struct NotchNotice: Equatable {
         guard !detail.hasSuffix("%") else {
             return (detail as NSString).size(withAttributes: [.font: font]).width
         }
-        let hubStrings = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let hubStrings = FeatureStrings.stayAwakeHub(L10n.shared.language)
         let onWidth = (hubStrings.on as NSString).size(withAttributes: [.font: font]).width
         let offWidth = (hubStrings.off as NSString).size(withAttributes: [.font: font]).width
         return max(percentBaseline, onWidth, offWidth)
@@ -307,12 +307,12 @@ final class NotchService: ObservableObject {
     func showDeviceControlsSubpage(_ subpage: DeviceControlsNavigationState.Subpage) {
         let navigation = DeviceControlsNavigationState.shared
         guard navigation.currentSubpage != subpage else { return }
-        if expanded, !showingSections, [.hub, .controls, .mixer].contains(selected),
+        if expanded, !showingSections, selected == .hub,
            LatticeHubService.shared.activeUtility == .deviceControls {
             holdPageTransitionSnapshot()
         }
         navigation.currentSubpage = subpage
-        guard expanded, !showingSections, [.hub, .controls, .mixer].contains(selected),
+        guard expanded, !showingSections, selected == .hub,
               LatticeHubService.shared.activeUtility == .deviceControls else { return }
         pagedDeviceControlsSubpage = subpage
         refreshPresentation(transitionContent: .page)
@@ -401,9 +401,6 @@ final class NotchService: ObservableObject {
     /// the month grid, and how to close it; Escape closes it before the page.
     private var pageLayers: [NotchModule: () -> Void] = [:]
     private var trackingMenu = false { didSet { if oldValue != trackingMenu { musicSwipe.cancel() } } }
-    /// The home page's controls as the preferences last saved them, read with
-    /// the preferences: the open page's geometry is read on every layout pass.
-    private var homeControls: [NotchControlItem] = []
     private var fileInteractionActive = false
     private var keepsWorkingSurface: Bool {
         keepsWorkingSurfaceOnOutsideClick
@@ -1217,7 +1214,7 @@ final class NotchService: ObservableObject {
 
     var expandedSize: CGSize {
         let musicExtras = NotchLyricsSupport.isEnabled() || NotchQueueSupport.isEnabled()
-        let isHubPage = selected == .hub || selected == .controls || selected == .mixer || selected == .camera
+        let isHubPage = selected == .hub || selected == .camera
         let launcher = LatticeHubService.shared
         let isEditing = isHubPage && launcher.editingPresentation.isPresented && launcher.activeUtility == nil
         let isRecentCapturesUtility = isHubPage && launcher.activeUtility == .recentCaptures
@@ -1273,7 +1270,7 @@ final class NotchService: ObservableObject {
     }
 
     private func systemWidgetHeight(for snapshot: SystemSnapshot) -> CGFloat? {
-        guard !showingSections, [.hub, .controls, .mixer].contains(selected),
+        guard !showingSections, selected == .hub,
               LatticeHubService.shared.activeUtility == .system else { return nil }
         return SystemNavigationState.shared.height(for: snapshot)
     }
@@ -1301,12 +1298,7 @@ final class NotchService: ObservableObject {
                           hubOptionsHeight: CGFloat = 0,
                           hubActiveUtilityHeight: CGFloat? = nil,
                           hubWidgetsHeight: CGFloat? = nil) -> CGSize {
-        let controls = NotchSupport.controls()
-        let sliders = controls.filter(\.isLevel).count
-        let shortcuts = controls.filter { !$0.isLevel && $0 != .music }.count
         return geometry.expandedSize(module: module,
-                                     shortcutCount: shortcuts,
-                                     sliderCount: sliders, controlsHaveMusic: controls.contains(.music), musicHasContent: NotchMusicService.shared.playback != nil,
                                      musicExtraHeight: musicExtraHeight, fileMediaHeight: fileMediaHeight,
                                      toolCount: toolCount, capturePreviewHeight: capturePreviewHeight,
                                      timerHasSession: NotchTimerService.shared.session.hasSession,
@@ -1367,14 +1359,7 @@ final class NotchService: ObservableObject {
             && !showingSections
         result.pageTop = expandedPageTop
         if result.pageTop == .wrapsCamera { result.pageTrailingControls = playerToggleCount }
-        // Under a preset each page takes the width it needs, up to the
-        // preset's; the empty island keeps the chosen width.
-        if !showingSections, !modules.isEmpty {
-            result.pageContentWidth = NotchLayout.naturalContentWidth(selected, controls: homeControls,
-                                                                      within: geometry.contentWidth)
-        } else {
-            result.sectionsButtonInRow = false
-        }
+        if showingSections || modules.isEmpty { result.sectionsButtonInRow = false }
         return result
     }
     /// With no sections the island shows only how to add them.
@@ -1954,7 +1939,6 @@ final class NotchService: ObservableObject {
         // the lid is closed does not start and stop them all again.
         guard screenIndex(in: NSScreen.screens) != nil else { withdrawFromMissingScreen(); return }
         refreshModules()
-        homeControls = NotchSupport.controls()
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
         NotchNotificationService.shared.syncWithPreferences()
@@ -2017,28 +2001,26 @@ final class NotchService: ObservableObject {
     }
 
     private func refreshModules() {
-        if !NotchSupport.isTestHarness {
-            // Retired Tools/Explore/Controls cannot disable the Hub root or
-            // leave a stale home destination after an upgrade.
-            let defaults = UserDefaults.standard
-            let hiddenKey = DefaultsKey.notchHiddenModules
-            let savedHidden = defaults.string(forKey: hiddenKey) ?? ""
-            var hidden = Set(savedHidden.split(separator: ",").map(String.init))
-            if hidden.remove("hub") != nil || hidden.contains("tools") {
-                hidden.remove("tools")
-                defaults.set(hidden.sorted().joined(separator: ","), forKey: hiddenKey)
-            }
-            let homeKey = DefaultsKey.notchHomeModule
-            let savedHome = defaults.string(forKey: homeKey) ?? ""
-            if ["tools", "explore", "system", NotchModule.controls.rawValue,
-                NotchModule.mixer.rawValue].contains(savedHome) {
-                defaults.set(NotchModule.hub.rawValue, forKey: homeKey)
-            }
+        // Retired Tools/Explore/Controls cannot disable the Hub root or
+        // leave a stale home destination after an upgrade.
+        let defaults = UserDefaults.standard
+        let hiddenKey = DefaultsKey.notchHiddenModules
+        let savedHidden = defaults.string(forKey: hiddenKey) ?? ""
+        var hidden = Set(savedHidden.split(separator: ",").map(String.init))
+        if hidden.remove("hub") != nil || hidden.contains("tools") {
+            hidden.remove("tools")
+            defaults.set(hidden.sorted().joined(separator: ","), forKey: hiddenKey)
+        }
+        let homeKey = DefaultsKey.notchHomeModule
+        let savedHome = defaults.string(forKey: homeKey) ?? ""
+        if ["tools", "explore", "system", NotchModule.controls.rawValue,
+            NotchModule.mixer.rawValue].contains(savedHome) {
+            defaults.set(NotchModule.hub.rawValue, forKey: homeKey)
         }
         let updated = NotchSupport.modules()
         if modules != updated { modules = updated }
-        let current = (!NotchSupport.isTestHarness && (selected == .controls || selected == .mixer)) ? .hub : selected
-        let fallback = (!NotchSupport.isTestHarness && modules.contains(.hub)) ? .hub : (modules.first ?? .controls)
+        let current = selected.destination
+        let fallback = modules.contains(.hub) ? .hub : (modules.first ?? .hub)
         let selection = modules.contains(current) ? current : fallback
         if selected != selection { selected = selection }
     }
@@ -2166,7 +2148,6 @@ final class NotchService: ObservableObject {
     }
 
     /// Opening without a page shows what the closed island is already
-    /// Opening without a page shows what the closed island is already
     /// presenting: a mirrored banner, or an activity unless the user turned
     /// that off. Otherwise the reopening preference decides.
     var defaultDestination: (module: NotchModule, sections: Bool) {
@@ -2177,16 +2158,12 @@ final class NotchService: ObservableObject {
                 // Migrate a previously saved Explore reopening choice to Hub.
                 return (modules.contains(.hub) ? .hub : (modules.first ?? .hub), false)
             case nil:
-                if NotchSupport.isTestHarness {
-                    let home = NotchModule(rawValue: saved) ?? .controls
-                    return (modules.contains(home) ? home : modules.first ?? .controls, false)
-                }
                 let home = NotchModule(rawValue: saved) ?? .hub
-                let resolved = (home == .controls || home == .mixer) ? .hub : home
+                let resolved = home.destination
                 return (modules.contains(resolved) ? resolved : modules.first ?? .hub, false)
             }
         }
-        let safeSelected = (!NotchSupport.isTestHarness && (selected == .controls || selected == .mixer)) ? .hub : selected
+        let safeSelected = selected.destination
         let destinationModule = modules.contains(safeSelected) ? safeSelected : (modules.contains(.hub) ? .hub : (modules.first ?? .hub))
         return (destinationModule, false)
     }
@@ -2195,20 +2172,16 @@ final class NotchService: ObservableObject {
         if !expanded {
             let defaults = UserDefaults.standard
             let opensActivity = defaults.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true
-            let isHoverExpand = NotchSupport.isTestHarness
-                || openedByHover
-                || (defaults.bool(forKey: DefaultsKey.notchOpenOnHover) && defaults.bool(forKey: DefaultsKey.notchHoverExpands))
-            if notice?.notificationID != nil, let mod = NotchModule.notifications as NotchModule?, modules.contains(mod) {
-                return (mod, false)
+            let isHoverExpand = openedByHover || NotchSupport.hoverExpands(in: defaults)
+            if notice?.notificationID != nil, modules.contains(.notifications) {
+                return (.notifications, false)
             }
-            let rawActivity = compactActivity?.module
-            let resolvedActivity = (!NotchSupport.isTestHarness && (rawActivity == .controls || rawActivity == .mixer)) ? .hub : rawActivity
-            if isHoverExpand && opensActivity, let activity = resolvedActivity, modules.contains(activity) {
+            if isHoverExpand && opensActivity, let activity = compactActivity?.module.destination, modules.contains(activity) {
                 return (activity, false)
             }
             return defaultDestination
         }
-        let safeSelected = (!NotchSupport.isTestHarness && (selected == .controls || selected == .mixer)) ? .hub : selected
+        let safeSelected = selected.destination
         return (safeSelected, false)
     }
 
@@ -2217,7 +2190,6 @@ final class NotchService: ObservableObject {
     }
 
     func applyHubOpeningDestination() {
-        guard !NotchSupport.isTestHarness else { return }
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: DefaultsKey.notchReturnHome) {
             let saved = defaults.string(forKey: DefaultsKey.notchHomeModule) ?? ""
@@ -2242,7 +2214,7 @@ final class NotchService: ObservableObject {
 
     func openDefault(takeFocus: Bool = true) {
         let destination = defaultDestination
-        if !NotchSupport.isTestHarness, destination.module == .hub {
+        if destination.module == .hub {
             applyHubOpeningDestination()
         }
         open(destination.module, takeFocus: takeFocus)
@@ -2288,9 +2260,7 @@ final class NotchService: ObservableObject {
         // between pages in an already expanded island must not restart it.
         if !expanded { LatticeHubService.shared.hubIslandPage = 0 }
         let reopening = reopeningDestination
-        let targetModule = module.map { (!NotchSupport.isTestHarness && ($0 == .controls || $0 == .mixer)) ? .hub : $0 }
-        let rawDestination = targetModule.flatMap { modules.contains($0) ? $0 : nil } ?? reopening.module
-        let destination = (!NotchSupport.isTestHarness && (rawDestination == .controls || rawDestination == .mixer)) ? .hub : rawDestination
+        let destination = module.map(\.destination).flatMap { modules.contains($0) ? $0 : nil } ?? reopening.module
         // Dismiss a completed Timer only when entering its page.
         // A Timer that finishes while its page is already open remains visible
         // until the user explicitly presses Stop.
@@ -2317,7 +2287,7 @@ final class NotchService: ObservableObject {
         if changesPresentation, destination == .hub {
             let launcher = LatticeHubService.shared
             launcher.prepareForPresentation()
-            if !expanded, !NotchSupport.isTestHarness, module == nil {
+            if !expanded, module == nil {
                 applyHubOpeningDestination()
             }
         }
@@ -2779,12 +2749,6 @@ final class NotchService: ObservableObject {
         }
     }
 
-    /// A held banner lost its timer; once nothing holds it, it gets its time.
-    private func restartNoticeDismissalIfHeld() {
-        guard let notice, noticeWork == nil else { return }
-        scheduleNoticeDismissal(after: notice.event.duration)
-    }
-
     private func scheduleNoticeDismissal(after duration: TimeInterval) {
         noticeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.dismissNotice() }
@@ -2897,7 +2861,7 @@ final class NotchService: ObservableObject {
     }
 
     func select(_ module: NotchModule) {
-        let target = (!NotchSupport.isTestHarness && (module == .controls || module == .mixer)) ? .hub : module
+        let target = module.destination
         guard modules.contains(target) else { return }
         if target != .captures, captureContent != nil {
             let close = captureClose
@@ -2943,11 +2907,7 @@ final class NotchService: ObservableObject {
         if toggle, expanded, selected == defaultDestination.module, !showingSections,
            !showingCommandBar { collapse() }
         else {
-            if !NotchSupport.isTestHarness {
-                openDefault()
-            } else {
-                open(.hub)
-            }
+            openDefault()
         }
         return true
     }
@@ -3252,7 +3212,7 @@ final class NotchService: ObservableObject {
 
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
         // Leave file drags to the open media card as they cross the island's
-        // edge. The Files page keeps its own FileCache / Optimize destination.
+        // edge. The Files page keeps its own File Cache / Optimize destination.
         acceptsUserInteraction
             && !(directMediaDropWorkspace != nil && pasteboard.types?.contains(.fileURL) == true)
             && (canDropOnShelf || AppFeature.screenshot.isAvailable || AppFeature.screenRecorder.isAvailable
@@ -3313,7 +3273,7 @@ final class NotchService: ObservableObject {
         choosingFileDropDestination = editorDropAvailable || optimizationDropAvailable || appDrop != nil
         targetsMediaDrop = false
         targetsEditorDrop = false
-        // Without the FileCache the whole island is the install or uninstall zone.
+        // Without the File Cache the whole island is the install or uninstall zone.
         targetsAppDrop = appDrop != nil && !canDropOnShelf
         // The destinations take the place of an open page softly.
         open(canDropOnShelf ? .files : .captures, takeFocus: false,
@@ -3476,8 +3436,8 @@ final class NotchService: ObservableObject {
             open(selectedNotice.event == .download ? .downloads : selectedNotice.event == .timer ? .timer
                  : selectedNotice.event == .systemNotification ? .notifications
                  : selectedNotice.event == .clipboard ? .clipboard : selectedNotice.event == .agents ? .agents
-                 : selectedNotice.event == .track ? .music : selectedNotice.event == .microphone ? .mixer
-                 : selectedNotice.event == .watch ? .watch : .controls)
+                 : selectedNotice.event == .track ? .music
+                 : selectedNotice.event == .watch ? .watch : .hub)
         }
         // The notice grows into the page it led to, and stays gone after it closes.
         if expanded, (notice ?? departingNotice)?.clickTarget == selectedNotice.clickTarget { dismissNotice() }
@@ -6424,7 +6384,7 @@ final class NotchService: ObservableObject {
                 .merge(with: launcher.$hiddenItemsRaw.map { _ in () })
                 .dropFirst(2).receive(on: DispatchQueue.main)
                 .sink { [weak self] in
-                    guard let self, self.expanded, [.hub, .controls, .mixer].contains(self.selected), !self.showingSections else { return }
+                    guard let self, self.expanded, self.selected == .hub, !self.showingSections else { return }
                     self.refreshPresentation()
                 }.store(in: &subscriptions)
         }
@@ -6444,7 +6404,7 @@ final class NotchService: ObservableObject {
                 }
                 guard self.expanded,
                     !self.showingSections,
-                    [.hub, .controls, .mixer].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .deviceControls
                 else {
                     return
@@ -6462,7 +6422,7 @@ final class NotchService: ObservableObject {
                 guard let self,
                     self.expanded,
                     !self.showingSections,
-                    [.hub, .controls, .mixer].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .deviceControls
                 else {
                     return
@@ -6489,7 +6449,7 @@ final class NotchService: ObservableObject {
                 guard let self,
                     self.expanded,
                     !self.showingSections,
-                    [.hub, .controls].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .wallpaper
                 else {
                     return
@@ -6511,7 +6471,7 @@ final class NotchService: ObservableObject {
             guard let self,
                 self.expanded,
                 !self.showingSections,
-                [.hub, .controls].contains(self.selected),
+                self.selected == .hub,
                 LatticeHubService.shared.activeUtility == .urlCleaner
             else {
                 return
@@ -6529,7 +6489,7 @@ final class NotchService: ObservableObject {
                 guard let self,
                     self.expanded,
                     !self.showingSections,
-                    [.hub, .controls].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .windowLayout
                 else {
                     return
@@ -6892,7 +6852,7 @@ final class NotchService: ObservableObject {
         let on = Self.readCapsLock()
         guard on != capsLockOn else { return }
         capsLockOn = on
-        let hub = FeatureStrings.keepAwakeHub(L10n.shared.language)
+        let hub = FeatureStrings.stayAwakeHub(L10n.shared.language)
         let name = FeatureStrings.superKey(L10n.shared.language).capsLockKey
         show(NotchNotice(event: .capsLock, title: "", detail: on ? hub.on : hub.off,
                          symbol: on ? "capslock.fill" : "capslock",
@@ -7046,7 +7006,7 @@ final class NotchService: ObservableObject {
         if !NotchCameraSupport.canPresent(expanded: expanded && !showingSections && !showingCommandBar, selected: selected) {
             CameraPreviewService.shared.hideEmbedded()
         }
-        let musicWanted = modules.contains(.music) && ((expanded && (selected == .music || (selected == .controls && NotchSupport.controls().contains(.music)))
+        let musicWanted = modules.contains(.music) && ((expanded && selected == .music
             && !showingSections && !showingCommandBar)
             || ((!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
                 && (NotchSupport.watchesMusicActivity() || NotchSupport.routes(.track))))

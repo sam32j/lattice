@@ -68,7 +68,7 @@ enum HubStayAwakeTests {
         suite.expect([15, 30, 60, 240].map { StayAwakeTimeFormat.increment(minutes: $0, locale: english) }
                      == ["+15min", "+30min", "+1hr", "+4hr"], "English duration shortcuts retain the approved copy")
         for language in AppLanguage.allCases {
-            let copy = FeatureStrings.keepAwakeHub(language)
+            let copy = FeatureStrings.stayAwakeHub(language)
             let status: (Bool, Bool, Bool, Date?, Int?) -> String = { active, failed, paused, end, minutes in
                 StayAwakeHubStatus.text(active: active, failed: failed, paused: paused, end: end,
                                         sessionMinutes: minutes, now: now, language: language)
@@ -87,7 +87,7 @@ enum HubStayAwakeTests {
                          && copy.open != copy.closed && copy.stop != copy.hide,
                          "icon-only actions and open/closed states have distinct labels in \(language)")
             if language != .enUS {
-                let en = FeatureStrings.keepAwakeHub(.enUS)
+                let en = FeatureStrings.stayAwakeHub(.enUS)
                 suite.expect(copy.stop != en.stop && copy.startHour != en.startHour && copy.options != en.options
                              && copy.paused != en.paused && copy.updateFailed != en.updateFailed,
                              "non-English controls and state announcements do not fall back to English: \(language)")

@@ -156,7 +156,7 @@ final class ScreenWatcherService: ObservableObject {
         let controller = ScreenshotSelectionController(
             freeze: false, includePointer: false, showLastRegion: false, excludingAppWindows: true,
             protectedWindowIDs: { notch.protectedWindowIDs.union(notch.captureChromeWindowIDs) },
-            purpose: FeatureStrings.notchWatch(L10n.shared.language).purpose, mode: .geometry)
+            purpose: FeatureStrings.screenWatcher(L10n.shared.language).purpose, mode: .geometry)
         let choice = UUID()
         choiceGeneration = choice
         selection = controller
@@ -210,7 +210,7 @@ final class ScreenWatcherService: ObservableObject {
             }
             regionCapture = capture
             target = ScreenWatcherTarget(windowID: nil, displayID: region.displayID, crop: region.pixelRect,
-                                      appName: FeatureStrings.notchWatch(L10n.shared.language).title,
+                                      appName: FeatureStrings.screenWatcher(L10n.shared.language).title,
                                       processID: nil, windowTitle: nil)
         }
         // Another area has other lines: its reading starts automatic again.
@@ -505,7 +505,7 @@ final class ScreenWatcherService: ObservableObject {
         finishedAt = Date()
         state = .finished(outcome)
         guard alertsEnabled else { return }
-        let strings = FeatureStrings.notchWatch(L10n.shared.language)
+        let strings = FeatureStrings.screenWatcher(L10n.shared.language)
         let title = strings.outcome(outcome)
         if UserDefaults.standard.bool(forKey: DefaultsKey.notchWatchSound) {
             if let tone { tone.stop(); tone.play() } else { NSSound.beep() }

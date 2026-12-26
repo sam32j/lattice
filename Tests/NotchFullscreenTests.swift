@@ -68,8 +68,6 @@ enum NotchFullscreenTests {
         var pendingFullscreenTransition: Bool?
         var expanded = false
         var coverageSnapshot: Set<CGDirectDisplayID>?
-        var dismissalRestarts = 0
-        func restartNoticeDismissalIfHeld() { dismissalRestarts += 1 }
         var appFullscreenDisplays: Set<CGDirectDisplayID> = []
         var followsFileDrag = false
         var appFullscreenRequest: UUID?

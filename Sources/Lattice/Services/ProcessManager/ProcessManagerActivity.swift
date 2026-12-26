@@ -43,7 +43,7 @@ final class ProcessManagerActivity: ObservableObject {
     /// bring the row back for the time it has left.
     private var reopenExpiry: [pid_t: TimeInterval] = [:]
 
-    private var strings: ProcessManagerListStrings { FeatureStrings.killProcessList(L10n.shared.language) }
+    private var strings: ProcessManagerListStrings { FeatureStrings.processManagerList(L10n.shared.language) }
 
     init() {
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,

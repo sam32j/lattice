@@ -28,7 +28,7 @@ struct StayAwakeHubStrings {
 }
 
 extension FeatureStrings {
-    static func keepAwakeHub(_ language: AppLanguage) -> StayAwakeHubStrings {
+    static func stayAwakeHub(_ language: AppLanguage) -> StayAwakeHubStrings {
         switch language {
         case .enUS: return StayAwakeHubStrings(
             stop: "Stop Stay Awake", startHour: "Start Stay Awake for 1 hour",

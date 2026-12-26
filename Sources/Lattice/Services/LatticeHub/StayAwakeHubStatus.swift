@@ -20,7 +20,7 @@ enum StayAwakeHubStatus {
 
     static func text(active: Bool, failed: Bool, paused: Bool, end: Date?, sessionMinutes: Int?,
                      now: Date, language: AppLanguage, calendar: Calendar = .current) -> String {
-        let text = FeatureStrings.keepAwakeHub(language)
+        let text = FeatureStrings.stayAwakeHub(language)
         let strings = Strings.localized(language)
         let locale = language.formattingLocale()
         if failed { return text.updateFailed }

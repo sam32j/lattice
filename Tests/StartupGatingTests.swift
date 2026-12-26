@@ -49,7 +49,7 @@ enum StartupGatingTests {
         suite.expect(launchStatements.contains(repair),
                      "launch recovers a saved display even when brightness is uninstalled")
 
-        // MARK: FileCache anchor registered without the service
+        // MARK: File Cache anchor registered without the service
 
         let shelfAnchorLine = line(in: appDelegate, containing: "statusItemFrameProvider =")
         suite.expect(shelfAnchorLine?.contains("FileCacheService.statusItemFrameProvider =") == true,

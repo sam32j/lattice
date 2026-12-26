@@ -125,7 +125,6 @@ final class CommandBarDroplet {
         play(motion, edge: edge, centerX: centerX, begin: CACurrentMediaTime()) { [weak self] in
             guard let self, self.generation == current else { return }
             self.panel?.orderOut(nil)
-            // Back in the island, it hops out to rest there again.
         }
     }
 
