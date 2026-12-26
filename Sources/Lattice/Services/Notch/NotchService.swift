@@ -506,7 +506,7 @@ final class NotchService: ObservableObject {
     private var ownInputSourceID: String?
     private var menuSpaceTimer: Timer?
     private var appFullscreenTimer: Timer?
-    private var appFullscreenRequested = false
+    private var appFullscreenRequest: UUID?
     private var appFullscreenDisplays: Set<CGDirectDisplayID> = []
     /// One reading of app-covered displays for a whole reevaluation, so the
     /// island, its copies and the poll's cache never act on different reads.
@@ -1419,13 +1419,15 @@ final class NotchService: ObservableObject {
     }
 
     private var wantsPersistentMicMuteIndicator: Bool {
+        needsMicMuteRoom && !peeking && !dragPlaceholder && !showsCompactActivityPicker && notice == nil
+    }
+
+    // Measure during the transient notice so the persistent indicator can
+    // take over without waiting for another settings or activity change.
+    private var needsMicMuteRoom: Bool {
         geometry.isNotched
             && !fullscreenCompact
             && !expanded
-            && !peeking
-            && !dragPlaceholder
-            && !showsCompactActivityPicker
-            && notice == nil
             && UserDefaults.standard.bool(forKey: DefaultsKey.micMuteMenuBarIndicator)
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
@@ -4787,7 +4789,7 @@ final class NotchService: ObservableObject {
         let wanted = running && !suspended && (!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
             && !expanded
             && (idleContent != .none || compactActivity != nil || !geometry.isNotched
-                || wantsPersistentMicMuteIndicator)
+                || needsMicMuteRoom)
         guard wanted else { stopMenuSpaceMonitoring(); return }
         guard menuSpaceTimer == nil else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.readMenuSpace() }
@@ -4987,7 +4989,6 @@ final class NotchService: ObservableObject {
                 enter: { [weak self] in self?.scheduleFileDrop($0) },
                 accept: { [weak self] in
                     guard let self else { return false }
-                    self.beginPendingFileDrop()
                     let pasteboard = $0
                     return self.inOnePass { self.accept(pasteboard) }
                 },
@@ -4997,7 +4998,8 @@ final class NotchService: ObservableObject {
                 update: { [weak self] in
                     guard let self else { return false }
                     return self.pendingFileDrop != nil || self.updateFileDrop(at: $0)
-                }))
+                },
+                prepareAcceptance: { [weak self] in self?.beginPendingFileDrop() }))
         } else { windowHost?.setFileDropActions(nil) }
         panel?.sharingType = NotchSupport.showsInCaptures() ? .readOnly : .none
         updateFullscreenVisibility(displayID: screen.notchDisplayID)
@@ -5372,7 +5374,10 @@ final class NotchService: ObservableObject {
               hiddenInFullscreen || !UserDefaults.standard.bool(forKey: DefaultsKey.notchShowActivityInFullscreen)
         else { return }
         let ownsSnapshot = coverageSnapshot == nil
-        if ownsSnapshot { coverageSnapshot = readCoveredDisplays() }
+        if ownsSnapshot {
+            appFullscreenRequest = nil
+            coverageSnapshot = readCoveredDisplays()
+        }
         defer { if ownsSnapshot { coverageSnapshot = nil } }
         // The poll compares against what was applied, not a later read.
         if let coverageSnapshot { appFullscreenDisplays = coverageSnapshot }
@@ -5406,6 +5411,7 @@ final class NotchService: ObservableObject {
     }
 
     private func stopAppFullscreenMonitoring() {
+        appFullscreenRequest = nil
         appFullscreenTimer?.invalidate()
         appFullscreenTimer = nil
         appFullscreenDisplays = []
@@ -5422,11 +5428,13 @@ final class NotchService: ObservableObject {
     /// to list its windows, so that is asked away from the main thread, which
     /// may be opening the island or moving a tile.
     private func readAppFullscreen() {
-        guard !appFullscreenRequested, !followsFileDrag else { return }
-        appFullscreenRequested = true
+        guard appFullscreenRequest == nil, !followsFileDrag else { return }
+        let request = UUID()
+        appFullscreenRequest = request
         NotchAppFullscreen.mayCoverDisplay { [weak self] mayCover in
-            self?.appFullscreenRequested = false
-            self?.appFullscreenWasRead(mayCover: mayCover)
+            guard let self, self.appFullscreenRequest == request else { return }
+            self.appFullscreenRequest = nil
+            self.appFullscreenWasRead(mayCover: mayCover)
         }
     }
 
@@ -6565,6 +6573,7 @@ final class NotchService: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
+                self?.syncMenuSpaceMonitoring()
                 self?.refreshPresentation()
             }.store(in: &subscriptions)
         // Its page may also be open from the Hub while the island has none of its own.

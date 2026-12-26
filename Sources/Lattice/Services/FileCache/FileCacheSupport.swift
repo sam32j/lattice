@@ -264,33 +264,33 @@ struct FileCaches: Equatable {
     }
 
     /// Shows a cache. One left behind with nothing in it goes away.
-    mutating func open(_ cache: UUID, items: [UUID]) {
+    mutating func open(_ cache: UUID, items: [UUID], receiving: Set<UUID> = []) {
         guard ids.contains(cache) else { return }
         current = cache
-        settle(items: items)
+        settle(items: items, receiving: receiving)
     }
 
     /// Forgets items that are gone, and the caches they leave empty. The
     /// current one stays, as it may be waiting for its first file.
-    mutating func settle(items: [UUID]) {
+    mutating func settle(items: [UUID], receiving: Set<UUID> = []) {
         members = Dictionary(items.map { ($0, cache(of: $0)) }, uniquingKeysWith: { first, _ in first })
-        let held = Set(members.values)
+        let held = Set(members.values).union(receiving)
         ids.removeAll { $0 != current && !held.contains($0) }
     }
 
     /// Shows a neighbor in place of an empty cache, if any other has files.
-    mutating func leaveEmpty(items: [UUID]) {
+    mutating func leaveEmpty(items: [UUID], receiving: Set<UUID> = []) {
         let held = Set(items.map { cache(of: $0) })
-        if !held.contains(current), let index = ids.firstIndex(of: current),
+        if !receiving.contains(current), !held.contains(current), let index = ids.firstIndex(of: current),
            let neighbor = ids[..<index].last(where: held.contains) ?? ids[index...].first(where: held.contains) {
             current = neighbor
         }
-        settle(items: items)
+        settle(items: items, receiving: receiving)
     }
 
     /// Brings saved caches back. Whatever arrived before they were read joins
     /// the last of them, which is the one shown.
-    mutating func restore(_ saved: [(item: UUID, cache: UUID?)], live: [UUID]) {
+    mutating func restore(_ saved: [(item: UUID, cache: UUID?)], live: [UUID], receiving: Set<UUID> = []) {
         guard !saved.isEmpty else { return }
         let loose = ids[0]
         ids = saved.reduce(into: []) { ids, entry in
@@ -298,6 +298,7 @@ struct FileCaches: Equatable {
             if !ids.contains(cache) { ids.append(cache) }
         }
         current = ids[ids.count - 1]
+        for id in receiving where !ids.contains(id) { ids.append(id) }
         for entry in saved { members[entry.item] = entry.cache ?? loose }
         put(live, in: current)
     }

@@ -158,6 +158,11 @@ private struct VideoDownloaderHubPage: View {
         NotchVideoDownloaderView(size: CGSize(width: notchSize?.width ?? 388, height: height))
             .frame(height: height, alignment: .top)
             .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: height)
+            .onChange(of: height) { _, _ in
+                if notchSize == nil && !reduceMotion {
+                    LatticeHubService.shared.followContentDrivenResize(for: 0.3)
+                }
+            }
     }
 }
 

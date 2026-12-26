@@ -42,7 +42,8 @@ yt-dlp then reads that browser's cookies itself. From a Chromium-based browser
 yt-dlp has no name for, Lattice reads the chosen profile's cookies for the linked
 site only, with that browser's "Safe Storage" key, which macOS asks you to allow.
 yt-dlp gets them in a file only your account can read, removed as soon as it is
-done. The cookies go to the site they belong to and nowhere else.
+done or Lattice quits normally. After an interruption, Lattice removes abandoned
+session folders at the next launch. The cookies go to the site they belong to and nowhere else.
 
 The downloader discovers existing tools in its managed folder and system paths,
 including Homebrew locations. Its explicit tool-install action downloads pinned

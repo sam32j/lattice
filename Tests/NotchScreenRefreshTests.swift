@@ -149,7 +149,7 @@ enum NotchScreenRefreshContract {
         var hiddenShowsActivity = false
         var idleContent = NotchIdleContent.music
         var compactActivity: Bool?
-        var wantsPersistentMicMuteIndicator = false
+        var needsMicMuteRoom = false
         var accessibilityGranted = true
         var coversMenus = false
         var menuSpaceTimer: Timer?
@@ -336,7 +336,7 @@ enum NotchScreenRefreshContract {
         bare.idleContent = .none
         bare.syncMenuSpaceMonitoring()
         suite.expect(bare.menuSpaceTimer == nil, "a bare notch with nothing to show reads no menus")
-        bare.wantsPersistentMicMuteIndicator = true
+        bare.needsMicMuteRoom = true
         bare.syncMenuSpaceMonitoring()
         suite.expect(bare.menuSpaceTimer != nil, "so does the mute indicator, with nothing else on the island")
         bare.hiddenInFullscreen = true

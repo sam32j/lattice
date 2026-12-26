@@ -250,9 +250,13 @@ enum SettingsFileTests {
         // The first launch after an update from a version that kept no count.
         defaults.removeObject(forKey: DefaultsKey.settingsFileLoaded)
         defaults.set("3.4.5", forKey: DefaultsKey.lastLaunchedVersion)
+        try plist([hidden: "timer"]).write(to: target, options: .atomic)
         _ = launch()
-        suite.expect(layout() == ["watch", "agents"] && defaults.string(forKey: DefaultsKey.settingsFileLoaded)?.isEmpty == false,
-                     "updating keeps what was changed since the older version loaded the file")
+        suite.expect(layout() == ["timer", "agents"], "a first upgrade loads edits even with imported version history")
+        defaults.set("watch", forKey: hidden)
+        _ = launch()
+        suite.expect(layout().first == "watch", "after upgrading the same file is applied just once")
+        try plist([hidden: "cleaner,media"]).write(to: target, options: .atomic)
         defaults.removeObject(forKey: DefaultsKey.settingsFileLoaded)
         defaults.removeObject(forKey: DefaultsKey.lastLaunchedVersion)
         _ = launch()
