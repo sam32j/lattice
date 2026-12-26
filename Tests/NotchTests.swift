@@ -1039,6 +1039,21 @@ enum NotchTests {
         setFrame(fastSlot, for: hostItem)
         setFrame(movedSlot, for: hostSlot)
         suite.expect(room() == 27, "the host's recovered window geometry restores clearance while the owner still times out")
+        let emptySlot = AXUIElementCreateApplication(109)
+        setFrame(CGRect(x: 1015, y: 924, width: 0, height: 32), for: emptySlot)
+        attributes[window]?[kAXChildrenAttribute] = [emptySlot, hostItem, hostSlot] as CFArray
+        suite.expect(room() == 27, "a slot the bar gives no width, as an app's empty icon, takes nothing and voids nothing")
+        attributes[window]?[kAXChildrenAttribute] = [hostItem, hostSlot] as CFArray
+
+        // An app opens or quits: its helpers do all day long.
+        fastBarTimesOut = false
+        discovery = NotchStatusItemOwners.Discovery.provisional(next, hosts: [hostPID], running: [fastPID, hostPID, 99])!
+        suite.expect(discovery.owners == [fastPID, hostPID] && discovery.hosts == [hostPID] && room() == 27,
+                     "until the next search ends the host's own bar vouches for apps not looked at yet")
+        attributes[window]?[kAXSizeAttribute] = nil
+        suite.expect(status([window]) == nil, "and without that bar the room stays unknown")
+        suite.expect(NotchStatusItemOwners.Discovery.provisional(nil, hosts: [], running: [fastPID]) == nil,
+                     "where no process hosts the bar, only a finished search can tell")
     }
 
     private static func menuBarHeightContracts(_ suite: TestSuite) {
@@ -1235,6 +1250,34 @@ enum NotchTests {
             counts.append(count)
         }
         suite.expect(counts[0] == counts[1], "every size of a round island has the same elements, so a resize blends")
+        func points(_ add: (CGMutablePath) -> Void) -> [CGPoint] {
+            let path = CGMutablePath()
+            path.move(to: .zero)
+            add(path)
+            var result: [CGPoint] = []
+            path.applyWithBlock { element in
+                if element.pointee.type == .addCurveToPoint { result += (0..<3).map { element.pointee.points[$0] } }
+            }
+            return result
+        }
+        let corner = CGPoint(x: 120, y: 40)
+        let blendsTrue = [(CGFloat(1), CGFloat(1)), (1, -1), (-1, 1), (-1, -1)].allSatisfy { side in
+            [(CGFloat(17.5), CGFloat(0)), (24, 0.37), (38, 1), (0, 0.5)].allSatisfy { span, blend in
+                let ends = [(CGPoint(x: corner.x - side.0 * span, y: corner.y), CGPoint(x: corner.x, y: corner.y + side.1 * span)),
+                            (CGPoint(x: corner.x, y: corner.y - side.1 * span), CGPoint(x: corner.x + side.0 * span, y: corner.y))]
+                return ends.allSatisfy { start, end in
+                    let round = points { NotchLayout.addRoundCorner(to: $0, corner: corner, start: start, end: end, span: span) }
+                    let square = points { NotchLayout.addSquircleCorner(to: $0, corner: corner, start: start, end: end, span: span) }
+                    let drawn = points { NotchLayout.addBlendedCorner(to: $0, corner: corner, start: start, end: end,
+                                                                      span: span, continuous: blend) }
+                    return drawn.count == 9 && round.count == 9 && square.count == 9 && drawn.indices.allSatisfy { index in
+                        abs(drawn[index].x - (round[index].x + (square[index].x - round[index].x) * blend)) < 0.0001
+                            && abs(drawn[index].y - (round[index].y + (square[index].y - round[index].y) * blend)) < 0.0001
+                    }
+                }
+            }
+        }
+        suite.expect(blendsTrue, "a corner between round and continuous lies between the two, whichever way it turns")
         suite.expect(capsule.cameraCentreY == 19,
                      "the camera's centre line sits 19 points into the island, where the row's buttons centre")
 
@@ -2098,6 +2141,7 @@ enum NotchTests {
         NotchFullscreenTests.run(suite)
         NotchDestinationContract.run(suite)
         NotchMusicVisibilityTests.run(suite)
+        NotchMicMuteTests.run(suite)
         NotchEqualizerTests.run { suite.expect($0, $1) }
         WindowVisibilityTests.run { suite.expect($0, $1) }
         NotchLyricsTimelineTests.run { suite.expect($0, $1) }
@@ -3701,19 +3745,29 @@ enum NotchTests {
         suite.expect(near(closing.openness(atHeight: 200), 1) && near(closing.openness(atHeight: 158), 0.5)
                 && near(closing.openness(atHeight: 116), 0) && near(closing.openness(atHeight: 32), 0),
                "settled glass closing into a black strip shuts over the first stretch, never in one frame")
-        let opening = NotchGlassFade.plan(from: 32, to: 200, endsInGlass: true, current: 0)
-        suite.expect(near(opening.openness(atHeight: 32), 0) && near(opening.openness(atHeight: 152), 0)
-                && near(opening.openness(atHeight: 176), 0.5) && near(opening.openness(atHeight: 200), 1),
-               "glass leaving a black strip stays shut until the last stretch, where its page fades in")
+        let opening = NotchGlassFade.plan(from: 32, to: 232, endsInGlass: true, current: 0)
+        suite.expect(near(opening.openness(atHeight: 32), 0) && near(opening.openness(atHeight: 56), 0)
+                && near(opening.openness(atHeight: 96), 0.5) && near(opening.openness(atHeight: 136), 1),
+               "glass leaving a black strip clears while the island is still small, never at its full size")
+        // The page of an opening island is built with the motion under way.
+        let unhurried = opening.late(from: 40, to: 232), midway = opening.late(from: 76, to: 232)
+        suite.expect(unhurried == opening && near(midway.openness(atHeight: 76), 0)
+                && near(midway.openness(atHeight: 106), 0.5) && near(midway.openness(atHeight: 136), 1),
+               "glass that takes over late starts from black and is clear where it was to be")
+        let late = opening.late(from: 150, to: 232), last = opening.late(from: 220, to: 232)
+        suite.expect(near(late.openness(atHeight: 150), 0) && near(late.openness(atHeight: 190), 1)
+                && near(last.openness(atHeight: 220), 0) && near(last.openness(atHeight: 232), 1)
+                && opening.late(from: .nan, to: 232) == opening,
+               "glass that takes over very late still clears gradually, and before the island is full size")
         let short = NotchGlassFade.plan(from: 32, to: 56, endsInGlass: true, current: 0)
         suite.expect(near(short.openness(atHeight: 32), 0) && near(short.openness(atHeight: 56), 1),
-               "glass growing less than the stretch opens over its whole travel")
+               "a short growth clears its glass on the way too")
         let reopened = NotchGlassFade.plan(from: 56, to: 200, endsInGlass: true, current: 0.5)
         suite.expect(near(reopened.openness(atHeight: 56), 0.5) && near(reopened.openness(atHeight: 200), 1),
                "a close reversed halfway reopens from the openness on screen and ends fully open")
-        let partlyOpen = opening.openness(atHeight: 180)
-        let retargeted = NotchGlassFade.plan(from: 180, to: 220, endsInGlass: true, current: partlyOpen)
-        suite.expect(near(retargeted.openness(atHeight: 180), partlyOpen)
+        let partlyOpen = opening.openness(atHeight: 96)
+        let retargeted = NotchGlassFade.plan(from: 96, to: 220, endsInGlass: true, current: partlyOpen)
+        suite.expect(near(retargeted.openness(atHeight: 96), partlyOpen)
                && near(retargeted.openness(atHeight: 220), 1),
                "a changed target keeps the glass already on screen and releases its black before settling")
         let reclosed = NotchGlassFade.plan(from: 180, to: 32, endsInGlass: false, current: 0.5)

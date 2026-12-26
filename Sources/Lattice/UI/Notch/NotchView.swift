@@ -123,6 +123,8 @@ struct NotchView: View {
         } else if service.expanded {
             if service.showingCommandBar {
                 commandBarPage
+            } else if service.pageWaits {
+                Color.clear.accessibilityHidden(true)
             } else {
                 expanded
             }
@@ -137,18 +139,16 @@ struct NotchView: View {
                         Text(text.dropHint)
                     }
                 } else {
-                    Label(text.dropHint, systemImage: "tray.full")
+                    Label(text.dropHint, systemImage: "tray.and.arrow.down.fill")
+                        .symbolRenderingMode(.hierarchical)
                 }
             }
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(.white.opacity(0.24),
-                                      style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                        .allowsHitTesting(false)
-                }
-                .padding(.horizontal, 18)
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: NotchLayout.dropHintHeight)
+                // The same room to the island's sides, which its shoulders
+                // move in from the frame, as to its bottom edge.
+                .padding(.horizontal, NotchLayout.shoulder(height: service.surfaceSize.height) + NotchLayout.dropHintInset)
                 .padding(.top, service.geometry.safeContentTop)
         } else if let notice = service.stripNotice,
                    !NotchMusicNoticeLayout.isHandledBySelectedMusicStrip(
@@ -706,19 +706,10 @@ struct NotchView: View {
             size.height = max(size.height, NotchLayout.musicPlayerHeight(band: service.expandedGeometry.musicBandHeight,
                                                                          playing: music.playback != nil))
         case .files:
-            // One shelf tile and its vertical insets; the actions are in the top row.
-            size.height = max(size.height, 88 + 8)
+            // One row of tiles and the row of actions under it.
+            size.height = max(size.height, ShelfTileLayout.tileSize.height + ShelfTileLayout.inset * 2 + NotchLayout.rowSpacing + 28)
         case .videoDownloader:
-            let dl = VideoDownloader.shared
-            if dl.output != nil || dl.isCompletedSustaining || (dl.info != nil && dl.error != nil) {
-                size.height = max(size.height, 172)
-            } else if dl.info != nil || dl.isDownloading || dl.isPaused {
-                size.height = max(size.height, 146)
-            } else if dl.error != nil {
-                size.height = max(size.height, dl.websiteFailure != nil ? 144 : 124)
-            } else {
-                size.height = max(size.height, 48)
-            }
+            size.height = max(size.height, VideoDownloader.shared.panelHeight)
         default: break
         }
         return size

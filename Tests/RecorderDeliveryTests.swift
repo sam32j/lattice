@@ -16,14 +16,41 @@ enum RecorderDeliveryTests {
     enum AppFeature {
         enum shelf { static let isAvailable = true }
     }
+    final class RecorderQuickPreviewModel {
+        enum Handover { case copy, save }
+        var handover: Handover?
+    }
+    class PreviewState {
+        let model = RecorderQuickPreviewModel()
+        var dismissWork: DispatchWorkItem?
+        var closed = false, resumed = false
+        var url: URL?
+        var presentationID = UUID()
+        func completeQuickAction() { closed = true }
+        func scheduleAutoDismiss() { resumed = true }
+    }
     final class RecorderTakeStore {
-        struct Take { let id: UUID; let videoURL: URL; let startedAt: Date = Date() }
+        struct Take {
+            let id: UUID; let videoURL: URL; let startedAt: Date = Date()
+            var pointerURL = URL(fileURLWithPath: "/no-pointer.bin")
+        }
+        /// Recordings whose pointer is still being drawn, and who waits for it.
+        static var drawing: [URL: URL] = [:]
+        static var waiting: [CheckedContinuation<Void, Never>] = []
+        static func finishedRecordingIfReady(for url: URL) -> URL? { drawing[url] == nil ? url : nil }
+        @MainActor static func finishedRecording(for url: URL) async -> URL {
+            guard let finished = drawing[url] else { return url }
+            await withCheckedContinuation { waiting.append($0) }
+            return finished
+        }
+        static func finishDrawing() { let ready = waiting; waiting = []; ready.forEach { $0.resume() } }
         static let shared = RecorderTakeStore()
         private let lock = NSLock()
         private var owned: Set<UUID>?
         var deleted: [UUID] = []
         func delete(_ take: Take) { deleted.append(take.id) }
-        func saveSidecars(from take: Take, alongside videoURL: URL) {}
+        var sidecars: [URL] = []
+        func saveSidecars(from take: Take, alongside videoURL: URL) { sidecars.append(videoURL) }
         static func prewarmDragRender(for url: URL) {}
         func sweep(keeping ids: Set<UUID>) { lock.lock(); owned = ids; lock.unlock() }
         func result() -> Set<UUID>? { lock.lock(); defer { lock.unlock() }; return owned }
@@ -51,6 +78,7 @@ enum RecorderDeliveryTests {
         }
     }
     enum CaptureSaveLocation {
+        enum Failure: Error { case notSelected, notWritable }
         static func presentSaveError(_ error: Error) {}
         static func withFolder<T>(_ operation: (URL) throws -> T) throws -> T {
             try operation(URL(fileURLWithPath: "/exports", isDirectory: true))
@@ -73,11 +101,17 @@ enum RecorderDeliveryTests {
     final class NSPasteboard {
         static let general = NSPasteboard()
         var copied: [NSURL] = []
-        func clearContents() { copied = [] }
+        var changeCount = 0
+        func clearContents() { copied = []; changeCount += 1 }
         func writeObjects(_ urls: [NSURL]) -> Bool { copied = urls; return true }
         func declareLatticeSource() {}
     }
     enum NSSound { static func beep() {} }
+    struct HUDStrings {
+        let exportFailed = "failed", exportingLabel = "saving", copiedHUD = "copied", savedHUDFormat = "Saved in %@"
+    }
+    enum FeatureStrings { static func recorder(_ language: Int) -> HUDStrings { HUDStrings() } }
+    final class L10n { static let shared = L10n(); let language = 0 }
     enum QuickToolHUD {
         static var messages = 0
         static func show(icon: String, message: String) { messages += 1 }
@@ -120,6 +154,8 @@ enum RecorderDeliveryTests {
             RecorderFileCopy.copies = []
             NSPasteboard.general.clearContents()
             QuickToolHUD.messages = 0
+            RecorderTakeStore.drawing = [:]
+            RecorderTakeStore.shared.sidecars = []
         }
         let take = RecorderTakeStore.Take(id: UUID(), videoURL: URL(fileURLWithPath: "/take.mov"))
         let preserved = URL(fileURLWithPath: "/history/preserved.mov")
@@ -202,6 +238,110 @@ enum RecorderDeliveryTests {
                      && NSPasteboard.general.copied.first == (preserved as NSURL)
                      && ShelfService.shared.copies.isEmpty,
                      "auto export and clipboard are independent; File Cache remains disabled")
+
+        // A recording with a pointer track: the movie itself never shows it.
+        stash.replies = []
+        preview.previews = []
+        RecorderFileCopy.copies = []
+        ShelfService.shared.copies = []
+        NSPasteboard.general.clearContents()
+        let pointerTrack = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).bin")
+        try? Data([1]).write(to: pointerTrack)
+        defer { try? FileManager.default.removeItem(at: pointerTrack) }
+        var pointed = RecorderTakeStore.Take(id: UUID(), videoURL: URL(fileURLWithPath: "/pointed.mov"))
+        pointed.pointerURL = pointerTrack
+        let drawn = URL(fileURLWithPath: "/drawn/preserved.mp4")
+        RecorderTakeStore.drawing = [preserved: drawn]
+        RecorderTakeStore.shared.sidecars = []
+        let everything = Service()
+        everything.defaults.set(false, forKey: DefaultsKey.recorderOpenEditor)
+        for key in [DefaultsKey.recorderSaveAutomatically, DefaultsKey.recorderCopyAfterRecording,
+                    DefaultsKey.recorderAddToFileCache, DefaultsKey.shelfEnabled] {
+            everything.defaults.set(true, forKey: key)
+        }
+        everything.deliver(pointed, reason: nil)
+        stash.replies.removeFirst()(preserved)
+        suite.expect(preview.previews == [preserved] && RecorderTakeStore.shared.sidecars == [preserved]
+                     && !everything.pendingDeliveryTakeIDs.contains(pointed.id),
+                     "a recording shows at once while its pointer is still being drawn")
+        RecordingStashTests.wait { RecorderTakeStore.waiting.count == 3 }
+        suite.expect(RecorderFileCopy.copies.isEmpty && ShelfService.shared.copies.isEmpty
+                     && NSPasteboard.general.copied.isEmpty,
+                     "no movie without its pointer is saved, copied or added to File Cache meanwhile")
+        RecorderTakeStore.finishDrawing()
+        RecordingStashTests.wait { !RecorderFileCopy.copies.isEmpty && !ShelfService.shared.copies.isEmpty
+            && !NSPasteboard.general.copied.isEmpty }
+        suite.expect(RecorderFileCopy.copies.map(\.from) == [drawn]
+                     && RecorderFileCopy.copies.first?.to.pathExtension == "mp4"
+                     && ShelfService.shared.copies == [drawn] && NSPasteboard.general.copied == [drawn as NSURL],
+                     "automatic save, clipboard and File Cache all get the movie with the pointer in it")
+
+        RecorderFileCopy.copies = []
+        var outcomes: [Bool] = []
+        RecordingFileActions.save(preserved) { outcomes.append($0) }
+        RecordingFileActions.copy(preserved)
+        RecordingStashTests.wait { RecorderTakeStore.waiting.count == 2 }
+        NSPasteboard.general.clearContents()
+        suite.expect(NSPasteboard.general.writeObjects([NSURL(fileURLWithPath: "/newer")]) && outcomes.isEmpty,
+                     "Save waits for the pointer before it says that the recording is saved")
+        RecorderTakeStore.finishDrawing()
+        RecordingStashTests.wait { !outcomes.isEmpty }
+        suite.expect(outcomes == [true] && RecorderFileCopy.copies.map(\.from) == [drawn],
+                     "the Save button writes the movie with the pointer in it")
+        suite.expect(NSPasteboard.general.copied == [NSURL(fileURLWithPath: "/newer")],
+                     "something copied while the pointer was being drawn stays on the clipboard")
+
+        RecorderFileCopy.copies = []
+        let panel = Preview()
+        panel.url = preserved
+        panel.performCopy()
+        RecordingStashTests.wait { RecorderTakeStore.waiting.count == 1 }
+        NSPasteboard.general.clearContents()
+        _ = NSPasteboard.general.writeObjects([NSURL(fileURLWithPath: "/fresh")])
+        RecorderTakeStore.finishDrawing()
+        RecordingStashTests.wait { panel.model.handover == nil }
+        suite.expect(NSPasteboard.general.copied == [NSURL(fileURLWithPath: "/fresh")] && panel.resumed,
+                     "preview copy respects a newer clipboard and resumes dismissal")
+        for saving in [false, true] {
+            let reopened = Preview()
+            reopened.url = preserved
+            if saving { reopened.performDownload() } else { reopened.performCopy() }
+            RecordingStashTests.wait { RecorderTakeStore.waiting.count == 1 }
+            reopened.presentationID = UUID()
+            reopened.model.handover = .copy
+            RecorderTakeStore.finishDrawing()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            suite.expect(!reopened.closed && reopened.model.handover == .copy,
+                         "an old completion cannot dismiss a reopened recording")
+        }
+
+        let rendered = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Lattice-Drag-Cache/\(UUID())/recording.mp4")
+        do {
+            try FileManager.default.createDirectory(at: rendered.deletingLastPathComponent(), withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: rendered.deletingLastPathComponent()) }
+            try Data([7]).write(to: rendered)
+            suite.expect(RecordingFileActions.place(rendered), "a rendered recording copies")
+            let copied = NSPasteboard.general.copied.first as URL?
+            try FileManager.default.removeItem(at: rendered)
+            suite.expect(copied?.lastPathComponent == "recording.mp4" && copied.flatMap { try? Data(contentsOf: $0) } == Data([7]),
+                         "evicting the render does not break a copied recording")
+            if let copied, copied.deletingLastPathComponent().lastPathComponent.hasPrefix("Lattice-Clipboard-") {
+                try? FileManager.default.removeItem(at: copied.deletingLastPathComponent())
+            }
+        } catch { suite.expect(false, "recording clipboard fixture: \(error)") }
+
+        RecorderFileCopy.copies = []
+        let full = Service()
+        full.defaults.set(false, forKey: DefaultsKey.recorderOpenEditor)
+        full.defaults.set(true, forKey: DefaultsKey.recorderSaveAutomatically)
+        full.deliver(pointed, reason: "disk full")
+        stash.replies.removeFirst()(preserved)
+        RecordingStashTests.wait { !full.pendingDeliveryTakeIDs.contains(pointed.id) }
+        suite.expect(RecorderFileCopy.copies.map(\.from) == [pointed.videoURL],
+                     "a recording stopped by a full disk is saved as recorded, with nothing left to draw into")
+        RecorderTakeStore.drawing = [:]
+        ShelfService.shared.copies = []
 
         let cached = Service()
         cached.defaults.set(false, forKey: DefaultsKey.recorderOpenEditor)

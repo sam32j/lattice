@@ -382,7 +382,7 @@ final class ScreenshotQuickPreviewController {
         quickLookOpen = true
         let shown = ScreenshotQuickLookController.shared.show(
             image: capture.image, scale: capture.scale,
-            owner: panel ?? NotchService.shared.presentationWindow,
+            owner: panel ?? NotchService.shared.windowForQuickLook(),
             onDismiss: { [weak self] in
                 guard let self else { return }
                 self.quickLookOpen = false

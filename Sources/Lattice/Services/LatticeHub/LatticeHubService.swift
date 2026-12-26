@@ -16,7 +16,6 @@ final class LatticeHubService: ObservableObject {
     @Published private(set) var shortcutRegistrationFailed = false
     @Published var stayAwakeOptionsPresented = false
     let editingPresentation = HubEditingPresentation()
-    var editingChangedAt: TimeInterval = -.infinity
     /// Until this uptime, hosted content animates its own height frame by
     /// frame, so the panel follows each reported size instead of starting a
     /// second, lagging resize animation toward it.
@@ -28,7 +27,6 @@ final class LatticeHubService: ObservableObject {
     @Published var isEditing = false {
         didSet {
             guard isEditing != oldValue else { return }
-            editingChangedAt = ProcessInfo.processInfo.systemUptime
             if isEditing, NotchSupport.usesHapticFeedback() {
                 TrackpadActuator.shared.actuate(waveform: 3) {
                     NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
@@ -198,9 +196,14 @@ final class LatticeHubService: ObservableObject {
     var visibleCount: Int { visibleItems.count }
 
     private var orderedItems: [LatticeHubItem] {
-        PanelLayout.itemOrder(LatticeHubItem.self, key: DefaultsKey.quickLauncherItemOrder)
-            .filter { $0.isAvailable() }
+        let saved = UserDefaults.standard.string(forKey: DefaultsKey.quickLauncherItemOrder) ?? ""
+        if savedOrder?.raw != saved {
+            savedOrder = (saved, PanelLayout.itemOrder(LatticeHubItem.self, key: DefaultsKey.quickLauncherItemOrder))
+        }
+        return (savedOrder?.items ?? []).filter { $0.isAvailable() }
     }
+    /// The saved order as last read: a page asks for it several times as it is laid out.
+    private var savedOrder: (raw: String, items: [LatticeHubItem])?
 
     func setHidden(_ item: LatticeHubItem, _ hidden: Bool) {
         var ids = QuickToolsSupport.hiddenIDs(from: hiddenItemsRaw)

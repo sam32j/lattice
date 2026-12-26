@@ -78,7 +78,8 @@ final class KillProcessActivity: ObservableObject {
                                    ownCPUPercent: item.ownCPUPercent, ownMemoryBytes: item.ownMemoryBytes,
                                    startedAt: item.startedAt, bundleIdentifier: item.bundleIdentifier,
                                    bundlePath: item.bundlePath, helpers: helpers,
-                                   ports: item.ports.filter { !departed.contains($0.pid) })
+                                   ports: item.ports.filter { !departed.contains($0.pid) },
+                                   isUnresponsive: item.isUnresponsive)
         }
         guard !recentlyQuit.isEmpty else { return live }
         let shown = Set(live.map(\.pid))
@@ -119,8 +120,9 @@ final class KillProcessActivity: ObservableObject {
         }
         let departedNow = departed.intersection(alive)
         if departedNow != departed { departed = departedNow }
-        let hungNow = notResponding.intersection(alive)
-        if hungNow != notResponding { notResponding = hungNow }
+        // Timeout evidence bridges the gap until the next WindowServer sample.
+        // Live rows now carry their own current responsiveness.
+        if !notResponding.isEmpty { notResponding.removeAll() }
     }
 
     // MARK: Row actions
@@ -415,16 +417,19 @@ final class KillProcessActivity: ObservableObject {
     }
 
     /// Still running after the timeout: hung apps read Not responding; an app
-    /// waiting on a save dialog comes forward with its row restored. Without
-    /// Accessibility, Lattice cannot tell the two apart, so it never calls an
-    /// app hung and brings it forward instead.
+    /// waiting on a save dialog comes forward with its row restored. Checks
+    /// WindowServer first (no Accessibility needed), then falls back to
+    /// Accessibility when granted.
     private func handleUnfinishedQuits(_ items: [KillProcessItem]) {
         for item in items { inProgress[item.pid] = nil }
         let apps = items.filter { $0.kind == .dockApp || $0.kind == .backgroundApp }
         guard !apps.isEmpty else { return }
         let trusted = AXIsProcessTrusted()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let hung = trusted ? Set(apps.filter { Self.isHung(pid: $0.pid) }.map(\.pid)) : []
+            let hung = Set(apps.filter { item in
+                KillProcessService.isAppUnresponsive(pid: item.pid)
+                    || (trusted && Self.isHung(pid: item.pid))
+            }.map(\.pid))
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.notResponding.formUnion(hung)

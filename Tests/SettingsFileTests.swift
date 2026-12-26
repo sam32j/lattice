@@ -22,9 +22,12 @@ enum SettingsFileTests {
         }
         let link = root.appendingPathComponent("settings.plist")
         let target = root.appendingPathComponent("repo/settings.plist")
+        // A file already loaded is left alone; most cases here are about what
+        // loading does, so unless told otherwise the file counts as new.
         func launch(_ arguments: [String] = ["Lattice"], bundle: String? = "fixture",
-                    running: Bool = false) -> Set<String> {
-            Backup.applyConfigFileAtLaunch(arguments: arguments, bundleID: bundle, url: link,
+                    running: Bool = false, isNewFile: Bool = true) -> Set<String> {
+            if isNewFile { defaults.set("", forKey: DefaultsKey.settingsFileLoaded) }
+            return Backup.applyConfigFileAtLaunch(arguments: arguments, bundleID: bundle, url: link,
                                           defaults: defaults, running: { _ in running })
         }
         func plist(_ values: [String: Any], version: Any = 1) throws -> Data {
@@ -77,6 +80,7 @@ enum SettingsFileTests {
             _ = launch()
             let afterSave = defaults.persistentDomain(forName: domain) ?? [:]
             let changed = Set(beforeLaunch.keys).union(afterSave.keys).filter {
+                $0 != DefaultsKey.settingsFileLoaded &&
                 beforeLaunch[$0] as? NSObject != afterSave[$0] as? NSObject
             }
             suite.expect(changed.isEmpty,
@@ -186,7 +190,8 @@ enum SettingsFileTests {
                          && defaults.string(forKey: DefaultsKey.screenshotDefaultAction) == ScreenshotDefaultAction.edit.rawValue,
                          "a settings file using the former Finder and capture options configures the current pickers")
 
-            try exerciseExternalEdits(of: target, defaults: defaults, launch: { _ = launch() }, suite: suite)
+            try exerciseExternalEdits(of: target, defaults: defaults,
+                                      launch: { _ = launch(isNewFile: false) }, suite: suite)
             try partial.write(to: target, options: .atomic)
             if let imported = Backup.readSettings(at: target) {
                 defaults.set(15, forKey: delayKey)
@@ -198,6 +203,8 @@ enum SettingsFileTests {
                 suite.expect(defaults.string(forKey: DefaultsKey.notchDisplay) == "pointer",
                              "an explicit backup from before Dynamic Island preserves the local island")
             } else { suite.expect(false, "old string-version backup remains readable") }
+            try exerciseLaterChanges(link: link, target: target, defaults: defaults,
+                                     launch: { launch(isNewFile: false) }, plist: { try plist($0) }, suite: suite)
             try manager.removeItem(at: target)
             suite.expect(launch().isEmpty && !Backup.write(to: link, from: defaults),
                          "a dangling managed link is neither imported nor replaced on export")
@@ -205,6 +212,66 @@ enum SettingsFileTests {
             suite.expect(danglingTarget == target.path && !manager.fileExists(atPath: target.path),
                          "an external deletion remains a deletion")
         } catch { suite.expect(false, "settings file fixture failed: \(error)") }
+    }
+
+    /// The file is loaded once per version of its contents: what the person
+    /// changes, moves or imports afterwards is theirs until the file changes.
+    private static func exerciseLaterChanges(link: URL, target: URL, defaults: UserDefaults,
+                                             launch: () -> Set<String>, plist: ([String: Any]) throws -> Data,
+                                             suite: TestSuite) throws {
+        let hidden = DefaultsKey.quickLauncherHiddenItems, order = DefaultsKey.notchModuleOrder
+        func layout() -> [String?] { [defaults.string(forKey: hidden), defaults.string(forKey: order)] }
+        try plist([hidden: "watch", order: "music,timer"]).write(to: target, options: .atomic)
+        _ = launch()
+        suite.expect(layout() == ["watch", "music,timer"], "a changed settings file is loaded at launch")
+        defaults.set("media", forKey: hidden)
+        defaults.set("timer,music", forKey: order)
+        _ = launch()
+        suite.expect(layout() == ["media", "timer,music"],
+                     "a layout changed in the app survives the next launch beside an unchanged settings file")
+        let backup = SettingsBackupSupport.payload(appVersion: "3.4.5") {
+            [hidden: "cleaner,media", order: "calendar,music"][$0]
+        }
+        if let imported = SettingsBackupSupport.sanitizedSettings(from: backup) {
+            Backup.apply(settings: imported, in: defaults)
+            _ = launch()
+            suite.expect(layout() == ["cleaner,media", "calendar,music"],
+                         "an imported backup restores the layout past an older settings file")
+        } else { suite.expect(false, "the layout backup is readable") }
+        try plist([order: "agents"]).write(to: target, options: .atomic)
+        _ = launch()
+        suite.expect(layout() == ["cleaner,media", "agents"], "the next edit of the file is loaded again")
+
+        suite.expect(Backup.writeConfigFile(to: link, from: defaults), "the snapshot button saves the current setup")
+        defaults.set("watch", forKey: hidden)
+        _ = launch()
+        suite.expect(layout() == ["watch", "agents"], "a snapshot saved here never comes back over later changes")
+
+        // The first launch after an update from a version that kept no count.
+        defaults.removeObject(forKey: DefaultsKey.settingsFileLoaded)
+        defaults.set("3.4.5", forKey: DefaultsKey.lastLaunchedVersion)
+        try plist([hidden: "timer"]).write(to: target, options: .atomic)
+        _ = launch()
+        suite.expect(layout() == ["timer", "agents"], "a first upgrade loads edits even with imported version history")
+        defaults.set("watch", forKey: hidden)
+        _ = launch()
+        suite.expect(layout().first == "watch", "after upgrading the same file is applied just once")
+        try plist([hidden: "cleaner,media"]).write(to: target, options: .atomic)
+        defaults.removeObject(forKey: DefaultsKey.settingsFileLoaded)
+        defaults.removeObject(forKey: DefaultsKey.lastLaunchedVersion)
+        _ = launch()
+        suite.expect(layout() == ["cleaner,media", "agents"], "a new Mac takes its setup from the settings file")
+
+        try FileManager.default.removeItem(at: target)
+        _ = launch()
+        defaults.set("3.4.5", forKey: DefaultsKey.lastLaunchedVersion)
+        try plist([hidden: "urlCleaner"]).write(to: target, options: .atomic)
+        _ = launch()
+        suite.expect(layout().first == "urlCleaner", "a settings file put in place later counts as new")
+        suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.settingsFileLoaded),
+                     "which file was loaded belongs to one Mac and never travels")
+        defaults.removeObject(forKey: DefaultsKey.lastLaunchedVersion)
+        for key in [hidden, order] { defaults.removeObject(forKey: key) }
     }
 
     private static func exercisePrivateReplacements(in root: URL, defaults: UserDefaults, suite: TestSuite) throws {

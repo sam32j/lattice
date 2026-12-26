@@ -549,38 +549,23 @@ struct Strings {
 
     // MARK: Feature — temporary shelf
     let shelfName: String
-    let shelfEnable: String
-    let shelfShakeToggle: String
-    let shelfShakeCaption: String
-    let shelfDropZoneToggle: String
-    let shelfDropZoneCaption: String
-    let shelfDropZoneCaptionTopCenter: String
     let shelfDockPlacement: String
     let shelfDockMenuBar: String
     let shelfDockTopCenter: String
-    let shelfDockIslandNote: String
     let shelfCollapse: String
-    let shelfBehaviorTitle: String
     let shelfCloseAfterDrop: String
-    let shelfCloseAfterDropCaption: String
     let shelfRemoveAfterDrop: String
-    let shelfRemoveAfterDropCaption: String
-    let shelfExclusionsTitle: String
-    let shelfExclusionsEmpty: String
-    let shelfExclusionsCaption: String
     let shelfPin: String
     let shelfUnpin: String
     let extraBrightnessName: String
     let extraBrightnessCaption: String
     let extraBrightnessLevelLabel: String
     let extraBrightnessUnsupported: String
-    let shelfOpenNow: String
     let shelfTitle: String
     let shelfEmpty: String
     let shelfClearAll: String
     let shelfRemoveSelected: String
     let shelfSelectedFormat: String      // + count
-    let shelfHint: String
     let shelfItemImage: String
     // Three forms, not two: Russian and Ukrainian agree a noun with the number
     // in front of it as one, as two through four, and as five or more. Every other
@@ -903,8 +888,6 @@ struct Strings {
     let switcherShowShortcutHintsCaption: String
     let uninstallerHomebrewPackageFormat: String
     let uninstallerHomebrewCheckFailed: String
-    let shelfEdgeToggle: String
-    let shelfEdgeCaption: String
     let focusFollowsMouseName: String
     let focusFollowsMouseCaption: String
     let focusFollowsMouseDelay: String
@@ -932,9 +915,7 @@ struct Strings {
     let scrollSpeedCaption: String
     let scrollSpeedMultiplierLabel: String
     let shelfClearOnClose: String
-    let shelfClearOnCloseCaption: String
     let shelfShortcutFinderSelection: String
-    let shelfShortcutFinderSelectionCaption: String
     let spacesOrderName: String
     let spacesOrderCaption: String
 }
@@ -1297,38 +1278,23 @@ extension Strings {
         mediaErrorUnsupported: "Formato não suportado pelo macOS.",
 
         shelfName: SettingsOwnershipStrings.text(.fileCache, .ptBR),
-        shelfEnable: "Área temporária para arrastar arquivos",
-        shelfShakeToggle: "Abrir sacudindo o mouse durante o arraste",
-        shelfShakeCaption: "Sacuda o ponteiro rapidamente segurando um item para chamar a área perto do cursor.",
-        shelfDropZoneToggle: "Guardar arquivos na barra de menus ao arrastar",
-        shelfDropZoneCaption: "Ao arrastar um arquivo, a área aparece embaixo do ícone na barra de menus. O que você soltar fica guardado ali, num botão que você encolhe e abre com um clique e que some quando a área fica vazia.",
-        shelfDropZoneCaptionTopCenter: "Ao arrastar um arquivo, a área aparece como um selo no topo, no centro da tela. O que você soltar fica guardado ali, num selo que você abre com um clique e que some quando a área fica vazia.",
         shelfDockPlacement: "Posição",
         shelfDockMenuBar: "Embaixo do ícone da barra de menus",
         shelfDockTopCenter: "No topo, no centro da tela",
-        shelfDockIslandNote: "Enquanto a Ilha Dinâmica está ligada, o centro do topo é dela.",
         shelfCollapse: "Encolher",
-        shelfBehaviorTitle: "Depois de usar",
-        shelfCloseAfterDrop: "Fechar depois de soltar em outro app",
-        shelfCloseAfterDropCaption: "Fecha a área quando o destino aceita os itens. O alfinete no painel a mantém aberta.",
-        shelfRemoveAfterDrop: "Remover itens depois de soltar",
-        shelfRemoveAfterDropCaption: "Itens aceitos por outro app saem da área. Desative para manter uma cópia nela. Itens fixados sempre ficam.",
-        shelfExclusionsTitle: "Exceções automáticas",
-        shelfExclusionsEmpty: "Nenhum app adicionado.",
-        shelfExclusionsCaption: "Sacudir e a área da barra de menus não abrem durante arrastes iniciados nesses apps. O atalho e Abrir agora continuam funcionando.",
+        shelfCloseAfterDrop: "Fechar depois de arrastar arquivos para fora",
+        shelfRemoveAfterDrop: "Remover arquivos depois de arrastá-los para fora",
         shelfPin: "Manter aberta",
         shelfUnpin: "Deixar fechar após o uso",
         extraBrightnessName: "Brilho extra",
         extraBrightnessCaption: "Usa a reserva HDR da tela para passar do brilho máximo. Consome mais bateria e o Mac pode esquentar.",
         extraBrightnessLevelLabel: "Intensidade",
         extraBrightnessUnsupported: "Disponível apenas em telas XDR, como as dos MacBook Pro de 14 e 16 polegadas.",
-        shelfOpenNow: "Abrir agora",
         shelfTitle: SettingsOwnershipStrings.text(.fileCache, .ptBR),
         shelfEmpty: "Arraste itens aqui",
         shelfClearAll: "Limpar tudo",
         shelfRemoveSelected: "Remover selecionados",
         shelfSelectedFormat: "%d selecionados",
-        shelfHint: "Clique para selecionar. Arraste para usar ou clique com o botão direito para mais ações.",
         shelfItemImage: "Imagem",
         shelfTooltipItemsFormat: "%d itens",
         shelfTooltipItemsFew: "%d itens",
@@ -1618,8 +1584,6 @@ extension Strings {
         switcherShowShortcutHintsCaption: "Exibe os atalhos de apps e janelas abaixo dos ícones.",
         uninstallerHomebrewPackageFormat: "%@ também será removido do Homebrew.",
         uninstallerHomebrewCheckFailed: "Não foi possível verificar se o Homebrew gerencia este aplicativo. Atualize para tentar novamente ou desinstale pelo Homebrew.",
-        shelfEdgeToggle: "Abrir perto de uma borda da tela",
-        shelfEdgeCaption: "Ao arrastar um arquivo para perto da borda da tela, a área espia para dentro. Solte ali, ou puxe de volta e ela recua.",
         focusFollowsMouseName: "Foco ao passar o mouse",
         focusFollowsMouseCaption: "Coloca em foco a janela sob o ponteiro.",
         focusFollowsMouseDelay: "Atraso ao passar o mouse",
@@ -1646,10 +1610,8 @@ extension Strings {
         scrollSpeedName: "Rolar mais rápido segurando uma tecla",
         scrollSpeedCaption: "Segure a tecla escolhida ao usar a roda do mouse para rolar mais rápido.",
         scrollSpeedMultiplierLabel: "Velocidade",
-        shelfClearOnClose: "Limpar ao fechar",
-        shelfClearOnCloseCaption: "Esvazia a área somente quando você clica no botão de fechar. Ocultar automaticamente e encolher preservam os itens.",
-        shelfShortcutFinderSelection: "Adicionar a seleção do Finder com o atalho",
-        shelfShortcutFinderSelectionCaption: "Com o Finder em primeiro plano, o atalho abre a área temporária já com os arquivos selecionados. Sem seleção, ela abre como sempre.",
+        shelfClearOnClose: "Limpar arquivos ao fechar",
+        shelfShortcutFinderSelection: "O atalho também adiciona arquivos selecionados no Finder",
         spacesOrderName: "Manter os Espaços em ordem fixa",
         spacesOrderCaption: "Impede que o macOS reorganize os Espaços pelo uso mais recente, para que fiquem na ordem que você definiu. A configuração anterior volta ao desligar esta opção. O Dock pode reiniciar uma vez para aplicar a mudança."
     )
@@ -2013,38 +1975,23 @@ extension Strings {
         mediaErrorUnsupported: "Format not supported by macOS.",
 
         shelfName: SettingsOwnershipStrings.text(.fileCache, .enUS),
-        shelfEnable: "Temporary area for dragging files",
-        shelfShakeToggle: "Open by shaking the mouse while dragging",
-        shelfShakeCaption: "Shake the pointer quickly while holding an item to summon it near the cursor.",
-        shelfDropZoneToggle: "Keep dragged files in the menu bar",
-        shelfDropZoneCaption: "While you drag a file, the File Cache appears below the menu bar icon. Whatever you drop is kept right there, in a button you shrink and open with a click that goes away once the File Cache is empty.",
-        shelfDropZoneCaptionTopCenter: "While you drag a file, the File Cache appears as a badge at the top center of the screen. Whatever you drop is kept right there, in a badge you open with a click that goes away once the File Cache is empty.",
         shelfDockPlacement: "Position",
         shelfDockMenuBar: "Below the menu bar icon",
         shelfDockTopCenter: "Top center of the screen",
-        shelfDockIslandNote: "The Dynamic Island keeps the top center while it is on.",
         shelfCollapse: "Collapse",
-        shelfBehaviorTitle: "After use",
-        shelfCloseAfterDrop: "Close after dropping into another app",
-        shelfCloseAfterDropCaption: "Closes the File Cache when the destination accepts the items. The pin in the panel keeps it open.",
-        shelfRemoveAfterDrop: "Remove items after dropping",
-        shelfRemoveAfterDropCaption: "Items accepted by another app leave the File Cache. Turn this off to keep a copy there. Pinned items always stay.",
-        shelfExclusionsTitle: "Automatic exceptions",
-        shelfExclusionsEmpty: "No apps added.",
-        shelfExclusionsCaption: "Shake and the menu bar drop zone stay off for drags started in these apps. The shortcut and Open now still work.",
+        shelfCloseAfterDrop: "Close after dragging files out",
+        shelfRemoveAfterDrop: "Remove files after dragging them out",
         shelfPin: "Keep open",
         shelfUnpin: "Allow closing after use",
         extraBrightnessName: "Extra brightness",
         extraBrightnessCaption: "Uses the display’s HDR headroom to go past the maximum brightness. Uses more battery and the Mac can run warm.",
         extraBrightnessLevelLabel: "Intensity",
         extraBrightnessUnsupported: "Available only on XDR displays, such as the ones on the 14 and 16 inch MacBook Pro.",
-        shelfOpenNow: "Open now",
         shelfTitle: SettingsOwnershipStrings.text(.fileCache, .enUS),
         shelfEmpty: "Drag items here",
         shelfClearAll: "Clear all",
         shelfRemoveSelected: "Remove selected",
         shelfSelectedFormat: "%d selected",
-        shelfHint: "Click to select. Drag out to use or right-click for more actions.",
         shelfItemImage: "Image",
         shelfTooltipItemsFormat: "%d items",
         shelfTooltipItemsFew: "%d items",
@@ -2334,8 +2281,6 @@ extension Strings {
         switcherShowShortcutHintsCaption: "Shows the app and window shortcuts below the icons.",
         uninstallerHomebrewPackageFormat: "%@ will also be removed from Homebrew.",
         uninstallerHomebrewCheckFailed: "Could not verify whether Homebrew manages this app. Refresh to try again, or uninstall it from Homebrew.",
-        shelfEdgeToggle: "Open near a screen edge",
-        shelfEdgeCaption: "Drag a file toward the screen edge to peek the File Cache in. Drop it there, or pull back and it retreats.",
         focusFollowsMouseName: "Focus follows mouse",
         focusFollowsMouseCaption: "Focuses the window under the pointer.",
         focusFollowsMouseDelay: "Hover delay",
@@ -2362,10 +2307,8 @@ extension Strings {
         scrollSpeedName: "Scroll faster while holding a key",
         scrollSpeedCaption: "Hold the selected key while using the mouse wheel to scroll faster.",
         scrollSpeedMultiplierLabel: "Speed",
-        shelfClearOnClose: "Clear when closed",
-        shelfClearOnCloseCaption: "Empties the File Cache only when you click its close button. Automatic hiding and collapsing keep the items.",
-        shelfShortcutFinderSelection: "Add the Finder selection with the shortcut",
-        shelfShortcutFinderSelectionCaption: "With Finder in front, the shortcut opens the File Cache with the selected files already in it. With nothing selected, it opens as usual.",
+        shelfClearOnClose: "Clear files when closed",
+        shelfShortcutFinderSelection: "Shortcut also adds files selected in Finder",
         spacesOrderName: "Disable Space Reorder",
         spacesOrderCaption: "Keeps Spaces in your chosen order instead of rearranging them by recent use."
     )

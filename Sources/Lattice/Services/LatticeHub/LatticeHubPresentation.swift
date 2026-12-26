@@ -240,7 +240,8 @@ extension LatticeHubService {
     /// Active utility states that keep the surface open on outside clicks
     /// without toggling the user-facing pin button.
     var keepsSurfaceOpenOnOutsideClick: Bool {
-        activeUtility == .appManager && AppManagerPanelState.keepsSurfaceOpenOnOutsideClick
+        (activeUtility == .appManager && AppManagerPanelState.keepsSurfaceOpenOnOutsideClick)
+            || (activeUtility == .videoDownloader && VideoDownloader.shared.holdsSurface)
     }
 
     var effectivelyPinned: Bool {

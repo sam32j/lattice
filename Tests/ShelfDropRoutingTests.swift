@@ -80,6 +80,10 @@ enum ShelfDropRoutingContract {
         var modules: [NotchModule] = [.files]
         var heldDrag = true
         var dragPlaceholder = true
+        var pendingFileDrop: NSPasteboard?
+        var expanded = false
+        var pillsTaken = 0
+        func takeSystemPillBeforeOpening() { pillsTaken += 1 }
         weak var directMediaDropWorkspace: AnyObject?
         var choosingFileDropDestination = false
         var targetsMediaDrop = false
@@ -96,12 +100,39 @@ enum ShelfDropRoutingContract {
         var surfaceSize: CGSize { geometry.expandedSize(module: .files) }
         var opened: [NotchModule] = []
         var reactions: [NotchMascotReaction] = []
-        func refreshPresentation() {}
+        var offerChanges = 0
+        var offeredFileDrop: Int? { didSet { offerChanges += 1 } }
+        var softened: [Bool] = []
+        enum ContentTransition { case replace }
+        func refreshPresentation(transitionContent: ContentTransition) {}
         func reactMascot(_ reaction: NotchMascotReaction, patience: TimeInterval = 8) { reactions.append(reaction) }
-        func open(_ module: NotchModule, pinned: Bool = false, takeFocus: Bool = true) {
+        func open(_ module: NotchModule, pinned: Bool = false, takeFocus: Bool = true,
+                  crossfadeContent: Bool = false) {
             opened.append(module)
+            softened.append(crossfadeContent)
             if pinned { self.pinned = true }
         }
+    }
+    class DragHoldState {
+        final class Swipe { var cancels = 0; func cancel() { cancels += 1 } }
+        final class Touches {
+            var calls: [Bool] = []
+            func start() { calls.append(true) }
+            func stop() { calls.append(false) }
+        }
+        let musicSwipe = Swipe()
+        let dragTouches = Touches()
+    }
+    class GlassHostState {
+        enum GlassPreparation { case needed, waiting, done }
+        final class Panel { var isVisible = true; var alphaValue: CGFloat = 1 }
+        final class Backdrop { var changes: [Bool] = []; var preparesGlass = false { didSet { changes.append(preparesGlass) } } }
+        final class Canvas { var usesGlass = false; let backdropPresentation = Backdrop() }
+        var glassPreparation = GlassPreparation.needed
+        var targetUsesGlass = false
+        var isAnimating = false
+        let panel = Panel()
+        let canvas = Canvas()
     }
     class FileToolsState {
         enum MediaState { case idle, running }
@@ -127,7 +158,123 @@ enum ShelfDropRoutingContract {
 enum ShelfDropRoutingTests {
     private typealias Context = ShelfDropRoutingContract
 
+    /// The page opens after the drag has its answer, unless the drag left or
+    /// was let go first.
+    private static func scheduling(_ suite: TestSuite) {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.writeObjects([URL(fileURLWithPath: "/tmp/a.txt") as NSURL])
+        func settle() { for _ in 0..<4 { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) } }
+
+        let entering = Context.Notch()
+        entering.scheduleFileDrop(board)
+        suite.expect(entering.opened.isEmpty, "a drag is answered before the page opens for it")
+        settle()
+        suite.expect(entering.opened == [.files] && entering.pillsTaken == 1 && entering.pendingFileDrop == nil,
+                     "the page then opens once, after the island took its place")
+
+        entering.expanded = true
+        entering.beginFileDrop(board)
+        suite.expect(entering.opened == [.files], "the same drag coming back leaves the open page as it is")
+        board.clearContents()
+        board.writeObjects([URL(fileURLWithPath: "/tmp/b.txt") as NSURL])
+        entering.beginFileDrop(board)
+        suite.expect(entering.opened == [.files, .files], "another drag is offered its own destinations")
+
+        let passing = Context.Notch()
+        passing.scheduleFileDrop(board)
+        passing.pendingFileDrop = nil
+        settle()
+        suite.expect(passing.opened.isEmpty, "a drag that only crossed the island opens nothing")
+
+        let quick = Context.Notch()
+        quick.scheduleFileDrop(board)
+        quick.beginPendingFileDrop()
+        settle()
+        suite.expect(quick.opened == [.files], "files let go at once open the page there and then, and only once")
+    }
+
+    /// What the island's own files do to it while they are dragged out.
+    private static func draggingOut(_ suite: TestSuite) {
+        let hold = Context.DragHold()
+        hold.heldDrag = true
+        hold.heldDrag = true
+        suite.expect(hold.dragTouches.calls == [true], "a file dragged out keeps the trackpad's raw touches out of the app")
+        hold.heldDrag = false
+        suite.expect(hold.dragTouches.calls == [true, false] && hold.musicSwipe.cancels == 2,
+                     "the trackpad's touches return as the drag ends")
+
+        let canvas = Context.Canvas()
+        var exits = 0
+        canvas.dropActions = Context.NotchFileDropActions(
+            canAccept: { _ in true }, enter: { _ in }, accept: { _ in true }, exit: { exits += 1 })
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        _ = canvas.beginDrop(board, localSource: true)
+        canvas.draggingExited(nil)
+        suite.expect(exits == 0, "the island's own file leaving ends no drop")
+        _ = canvas.beginDrop(board, localSource: false)
+        canvas.draggingExited(nil)
+        canvas.draggingExited(nil)
+        suite.expect(exits == 1, "a file from elsewhere leaving ends its drop once")
+        var prepared = false, targeted = false
+        let finalPoint = CGPoint(x: 100, y: 50)
+        canvas.dropActions = Context.NotchFileDropActions(
+            canAccept: { _ in true }, enter: { _ in }, accept: { _ in targeted }, exit: {},
+            update: { point in targeted = prepared && point == finalPoint; return targeted },
+            prepareAcceptance: { prepared = true })
+        _ = canvas.beginDrop(board, localSource: false)
+        suite.expect(canvas.finishDrop(board, at: finalPoint), "a fast drop targets the final point after opening")
+
+        let notch = Context.Notch()
+        notch.endFileDrop()
+        suite.expect(notch.offerChanges == 0, "ending a drop that offered nothing lays nothing out again")
+        notch.offeredFileDrop = 1
+        notch.endFileDrop()
+        suite.expect(notch.offeredFileDrop == nil && notch.offerChanges == 2, "an offered drop is withdrawn as it ends")
+    }
+
+    /// The first glass is drawn before anyone waits for it.
+    private static func preparingGlass(_ suite: TestSuite) {
+        func settle() { for _ in 0..<8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
+        let resting = Context.GlassHost()
+        resting.prepareGlass()
+        resting.prepareGlass()
+        suite.expect(resting.canvas.backdropPresentation.changes.isEmpty, "the glass waits for the launch to finish")
+        settle()
+        resting.prepareGlass()
+        settle()
+        suite.expect(resting.canvas.backdropPresentation.changes == [true, false],
+                     "a resting island draws its glass once, then puts it away")
+
+        for busy: (Context.GlassHost, Bool) -> Void in [
+            { $0.isAnimating = $1 }, { $0.panel.isVisible = !$1 }, { $0.canvas.usesGlass = $1 }, { $0.panel.alphaValue = $1 ? 0 : 1 },
+        ] {
+            let host = Context.GlassHost()
+            host.prepareGlass()
+            busy(host, true)
+            settle()
+            let drawn = host.canvas.backdropPresentation.changes
+            busy(host, false)
+            host.prepareGlass()
+            settle()
+            suite.expect(drawn.isEmpty && host.canvas.backdropPresentation.changes == [true, false],
+                         "an island hidden or on the move draws its glass at the next rest")
+        }
+
+        let open = Context.GlassHost()
+        open.targetUsesGlass = true
+        open.prepareGlass()
+        settle()
+        suite.expect(open.canvas.backdropPresentation.changes.isEmpty && open.glassPreparation == .done,
+                     "an island already open in glass has nothing to prepare")
+    }
+
     static func run(_ suite: TestSuite) {
+        scheduling(suite)
+        draggingOut(suite)
+        preparingGlass(suite)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         for promised in [false, true] {

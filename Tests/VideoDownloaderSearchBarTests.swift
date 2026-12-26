@@ -15,10 +15,11 @@ enum VideoDownloaderSearchBarTests {
             try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path)
             let dependencies = VideoDownloadDependencies(tools: Dictionary(uniqueKeysWithValues:
                 VideoDownloadDependencies.required.map { ($0, tool.path) }), environment: ["PATH": "/usr/bin:/bin"])
-            var clipboard: String? = "https://example.invalid/A"
+            var copies = 0
+            var clipboard: String? = "https://example.invalid/A" { didSet { copies += 1 } }
             let model = VideoDownloader(discover: { dependencies },
                 historyStore: DownloadHistoryStore(storeURL: folder.appendingPathComponent("history.json")),
-                completionFeedback: {}, readClipboard: { clipboard })
+                completionFeedback: {}, readClipboard: { clipboard }, clipboardChangeCount: { copies })
             defer { model.teardown() }
             _ = NSApplication.shared
             let host = NSHostingView(rootView: VideoDownloaderSearchBar(downloader: model, isSettingsPreview: false))

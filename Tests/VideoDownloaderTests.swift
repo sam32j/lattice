@@ -88,7 +88,7 @@ enum VideoDownloaderTests {
         } catch { suite.expect(false, "contained publication validation: \(error)") }
         // Website Sessions & Profile Detection Tests
         let memoryDefaults = UserDefaults(suiteName: "io.github.sam32j.lattice.tests.session-\(UUID())")!
-        let sessions = VideoWebsiteSessions(defaults: memoryDefaults)
+        let sessions = VideoWebsiteSessions(defaults: memoryDefaults, cookies: VideoBrowserCookies(hasKey: { _ in false }))
         suite.expect(!sessions.hasSession && sessions.summaryText == "None (Anonymous)",
                      "default sessions state is anonymous")
         sessions.saveSession(browser: .safari)

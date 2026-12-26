@@ -17,6 +17,17 @@ enum KillProcessSurface {
         }
     }
 
+    var defaultScope: KillProcessScope {
+        self == .island ? .apps : .everything
+    }
+
+    func resolvedScope(rawValue: String) -> KillProcessScope {
+        if self == .island {
+            return rawValue == KillProcessScope.ports.rawValue ? .ports : .apps
+        }
+        return KillProcessScope(rawValue: rawValue) ?? .everything
+    }
+
     var isCompact: Bool { self != .settings }
 }
 
@@ -50,13 +61,13 @@ struct KillProcessView: View {
     /// ports, from the start.
     init(surface: KillProcessSurface, expandedPIDs: Set<pid_t> = [], expandedPortPIDs: Set<pid_t> = []) {
         self.surface = surface
-        _scopeRaw = AppStorage(wrappedValue: KillProcessScope.everything.rawValue, surface.scopeKey)
+        _scopeRaw = AppStorage(wrappedValue: surface.defaultScope.rawValue, surface.scopeKey)
         _expanded = State(initialValue: Set(expandedPIDs.map { Self.expansionKey(.apps, $0) }
             + expandedPortPIDs.map { Self.expansionKey(.ports, $0) }))
     }
 
     private var strings: KillProcessListStrings { FeatureStrings.killProcessList(l10n.language) }
-    private var scope: KillProcessScope { KillProcessScope(rawValue: scopeRaw) ?? .everything }
+    private var scope: KillProcessScope { surface.resolvedScope(rawValue: scopeRaw) }
     private var compact: Bool { surface.isCompact }
 
     private var items: [KillProcessItem] { activity.visibleItems(service.items) }
@@ -66,8 +77,14 @@ struct KillProcessView: View {
     /// section's own sort (Apps by name, Ports by port), or that sort would
     /// move the row under the pointer anyway; new rows go last.
     private var sections: [KillProcessSection] {
-        let sorted = KillProcessCatalog.sections(items, scope: scope, query: surface == .island ? "" : query,
-                                                 frontPID: frontPID, isKept: activity.isKept, language: l10n.language)
+        let sorted: [KillProcessSection] = surface == .island
+            ? KillProcessCatalog.islandSections(items, scope: scope,
+                                                notRespondingPIDs: activity.notResponding,
+                                                frontPID: frontPID, isKept: activity.isKept,
+                                                ownPID: ProcessInfo.processInfo.processIdentifier, heldOrder: displayOrder)
+            : KillProcessCatalog.sections(items, scope: scope, query: query,
+                                          frontPID: frontPID, isKept: activity.isKept,
+                                          language: l10n.language)
         guard !displayOrder.isEmpty else { return sorted }
         return sorted.map { section in
             guard let order = displayOrder[section.scope] else { return section }
@@ -135,7 +152,7 @@ struct KillProcessView: View {
             service.refresh(force: true)
         }
         .onChange(of: controlActiveState) { _, _ in updateTimer() }
-        .onChange(of: service.items) { _, newItems in
+        .onReceive(service.$items) { newItems in
             frontPID = QuitAppsActions.frontAppPID()
             activity.reconcile(with: newItems)
             if hoveredPID == nil { displayOrder = [:] }
@@ -145,7 +162,7 @@ struct KillProcessView: View {
                 ? [:]
                 : Dictionary(sections.map { ($0.scope, $0.items.map(\.pid)) }, uniquingKeysWith: { first, _ in first })
         }
-        .onChange(of: scopeRaw) { _, _ in confirmation = nil }
+        .onChange(of: scopeRaw) { _, _ in confirmation = nil; displayOrder = [:]; hoveredPID = nil }
         .onChange(of: query) { _, _ in
             confirmation = nil
             collapsedForQuery = []
@@ -226,8 +243,10 @@ struct KillProcessView: View {
             .transition(reduceMotion ? .identity : .opacity)
         } else if sections.isEmpty {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let emptyDefault = surface == .island && scope == .ports
+                ? strings.emptyIslandPorts : strings.emptyScope
             emptyStateCard(message: trimmed.isEmpty
-                           ? strings.emptyScope
+                           ? emptyDefault
                            : String(format: strings.emptySearchFormat, trimmed))
                 .transition(reduceMotion ? .identity : .opacity)
         } else {
@@ -281,11 +300,27 @@ struct KillProcessView: View {
         let targets = KillProcessCatalog.quitOthersTargets(section, isKept: activity.isKept)
             .filter { !activity.isRecentlyQuit($0.pid) }
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            (Text(strings.scopeName(section.scope)).fontWeight(.semibold).foregroundColor(.primary)
-             + Text(" • " + String(format: strings.sectionRunningFormat, section.items.count))
-                .foregroundColor(.secondary))
+            if section.scope == .attention {
+                let hasHung = section.items.contains {
+                    KillProcessCatalog.isNotResponding($0, extraPIDs: activity.notResponding)
+                }
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                        .foregroundStyle(hasHung ? Color.red : Color.orange)
+                        .accessibilityHidden(true)
+                    (Text(strings.scopeName(section.scope)).fontWeight(.semibold).foregroundColor(.primary)
+                     + Text(" • " + String(section.items.count)).foregroundColor(.secondary))
+                }
                 .font(.system(size: compact ? 11.5 : 12.5))
                 .accessibilityAddTraits(.isHeader)
+            } else {
+                (Text(strings.scopeName(section.scope)).fontWeight(.semibold).foregroundColor(.primary)
+                 + Text(" • " + String(format: strings.sectionRunningFormat, section.items.count))
+                    .foregroundColor(.secondary))
+                    .font(.system(size: compact ? 11.5 : 12.5))
+                    .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: 8)
             if !targets.isEmpty {
                 Button(strings.quitOthers) {
@@ -309,7 +344,7 @@ struct KillProcessView: View {
         let key = Self.expansionKey(scope, item.pid)
         let radius: CGFloat = 12
         let top = index == 0 ? radius : 0, bottom = index == count - 1 ? radius : 0
-        let notResponding = activity.notResponding.contains(item.pid)
+        let notResponding = KillProcessCatalog.isNotResponding(item, extraPIDs: activity.notResponding)
         let helperPIDs = Set(item.helpers.map(\.pid))
         let portPIDs = Set(item.ports.map(\.pid))
         return VStack(spacing: 0) {
@@ -391,8 +426,9 @@ struct KillProcessView: View {
     }
 }
 
-/// The scope button: the current scope's name and a chevron, opening a menu
-/// of Apps, Background and System with their counts, then Everything.
+/// The scope button: the current scope's name and a chevron. Settings and the
+/// floating HUD offer Everything plus all four scopes; the Dynamic Island
+/// trims the list to actionable Apps triage and user/dev Ports.
 struct KillProcessScopeMenu: View {
     let surface: KillProcessSurface
     @ObservedObject private var l10n = L10n.shared
@@ -402,32 +438,51 @@ struct KillProcessScopeMenu: View {
 
     init(surface: KillProcessSurface) {
         self.surface = surface
-        _scopeRaw = AppStorage(wrappedValue: KillProcessScope.everything.rawValue, surface.scopeKey)
+        _scopeRaw = AppStorage(wrappedValue: surface.defaultScope.rawValue, surface.scopeKey)
     }
 
     private var strings: KillProcessListStrings { FeatureStrings.killProcessList(l10n.language) }
-    private var scope: KillProcessScope { KillProcessScope(rawValue: scopeRaw) ?? .everything }
+    private var scope: KillProcessScope { surface.resolvedScope(rawValue: scopeRaw) }
+
+    private var islandSelection: Binding<String> {
+        Binding(get: { scope.rawValue }, set: { scopeRaw = $0 })
+    }
 
     var body: some View {
         let items = activity.visibleItems(service.items)
+        let ownPID = ProcessInfo.processInfo.processIdentifier
         Menu {
-            Picker(strings.scopeLabel, selection: $scopeRaw) {
-                Text(strings.scopeName(.everything))
-                    .badge(KillProcessCatalog.count(items, in: .everything))
-                    .tag(KillProcessScope.everything.rawValue)
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            Picker(strings.scopeLabel, selection: $scopeRaw) {
-                ForEach(KillProcessScope.sectionScopes) { option in
-                    Text(strings.scopeName(option))
-                        .badge(KillProcessCatalog.count(items, in: option))
-                        .tag(option.rawValue)
+            if surface == .island {
+                Picker(strings.scopeLabel, selection: islandSelection) {
+                    ForEach(KillProcessScope.islandScopes) { option in
+                        Text(strings.scopeName(option))
+                            .badge(KillProcessCatalog.islandCount(items, in: option,
+                                                                  notRespondingPIDs: activity.notResponding,
+                                                                  ownPID: ownPID))
+                            .tag(option.rawValue)
+                    }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } else {
+                Picker(strings.scopeLabel, selection: $scopeRaw) {
+                    Text(strings.scopeName(.everything))
+                        .badge(KillProcessCatalog.count(items, in: .everything))
+                        .tag(KillProcessScope.everything.rawValue)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                Divider()
+                Picker(strings.scopeLabel, selection: $scopeRaw) {
+                    ForEach(KillProcessScope.sectionScopes) { option in
+                        Text(strings.scopeName(option))
+                            .badge(KillProcessCatalog.count(items, in: option))
+                            .tag(option.rawValue)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
         } label: {
             // One text run, so the menu label keeps the chevron after the name.
             // The Island is narrow: All Processes reads just "All" on the button.

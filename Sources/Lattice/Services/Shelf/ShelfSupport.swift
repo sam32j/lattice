@@ -111,6 +111,12 @@ enum ShelfRevealSupport {
 }
 
 enum ShelfTileLayout {
+    static let tileSize = CGSize(width: 98, height: 98)
+    static let spacing: CGFloat = 5
+    static let inset: CGFloat = 2
+    /// Where a tile draws its picture.
+    static let pictureArea = CGRect(x: 9, y: 9, width: 80, height: 50)
+
     /// How many tile columns fit a given width, never fewer than one so a
     /// narrow panel still lays out.
     static func columnCount(contentWidth: CGFloat,
@@ -176,6 +182,129 @@ enum ShelfTileLayout {
                       width: tileSize.width,
                       height: tileSize.height)
     }
+
+    /// `size` as large as it goes in the middle of `bounds`, in proportion.
+    static func fitted(_ size: CGSize, in bounds: CGRect) -> CGRect {
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite else { return bounds }
+        let scale = min(bounds.width / size.width, bounds.height / size.height)
+        let width = size.width * scale, height = size.height * scale
+        return CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+    }
+}
+
+/// The floating window's two forms: a small pile to drag out of, and the grid
+/// it opens into. Sizes only, so the window and its contents cannot disagree.
+enum ShelfWindowLayout {
+    static let compact = CGSize(width: 196, height: 204)
+    static let gridWidth: CGFloat = 326
+    static let headerHeight: CGFloat = 56
+    /// Room under the last row for the controls that float over the grid.
+    static let footerRoom: CGFloat = 48
+    static let cornerRadius: CGFloat = 28
+    static let gridPadding: CGFloat = 9
+    static let columns = 3
+    static let visibleRows = 3
+    /// How many of the newest files the pile shows.
+    static let pileDepth = 4
+
+    static func gridSize(tileCount: Int) -> CGSize {
+        let rows = min(visibleRows, max(1, (tileCount + columns - 1) / columns))
+        let tiles = ShelfTileLayout.inset * 2 + CGFloat(rows) * ShelfTileLayout.tileSize.height
+            + CGFloat(rows - 1) * ShelfTileLayout.spacing
+        return CGSize(width: gridWidth, height: headerHeight + tiles + footerRoom)
+    }
+
+    /// Where a card of `size` goes when it takes the place of one at `frame`:
+    /// its top edge and middle stay put unless the screen has no room there.
+    static func frame(size: CGSize, from frame: CGRect, visible: CGRect) -> CGRect {
+        let x = min(max(visible.minX + 8, frame.midX - size.width / 2), max(visible.minX + 8, visible.maxX - size.width - 8))
+        let top = max(min(visible.maxY - 8, frame.maxY), min(visible.maxY - 8, visible.minY + 8 + size.height))
+        return CGRect(x: x.rounded(), y: (top - size.height).rounded(), width: size.width, height: size.height)
+    }
+
+    /// How the picture at `depth` lies in the pile, the newest being 0.
+    static func pilePose(depth: Int) -> (angle: Double, offset: CGSize) {
+        switch depth {
+        case 0: return (0, .zero)
+        case 1: return (-8, CGSize(width: -9, height: 3))
+        case 2: return (7, CGSize(width: 10, height: 1))
+        default: return (-3, CGSize(width: 1, height: -7))
+        }
+    }
+}
+
+/// Which cache each top-level item is in. The items themselves are one list,
+/// so a file is kept, counted and saved the same whichever cache holds it.
+struct ShelfCaches: Equatable {
+    /// In the order they were started; never empty.
+    private(set) var ids: [UUID]
+    /// The one both the window and the Dynamic Island show.
+    private(set) var current: UUID
+    private var members: [UUID: UUID] = [:]
+
+    init() {
+        current = UUID()
+        ids = [current]
+    }
+
+    func cache(of item: UUID) -> UUID {
+        members[item].flatMap { ids.contains($0) ? $0 : nil } ?? ids[0]
+    }
+
+    mutating func put(_ items: [UUID], in cache: UUID) {
+        for item in items { members[item] = ids.contains(cache) ? cache : current }
+    }
+
+    /// Starts an empty cache and shows it, unless one is waiting already.
+    mutating func start(items: [UUID]) {
+        guard items.contains(where: { cache(of: $0) == current }) else { return }
+        let id = UUID()
+        ids.append(id)
+        current = id
+    }
+
+    /// Shows a cache. One left behind with nothing in it goes away.
+    mutating func open(_ cache: UUID, items: [UUID], receiving: Set<UUID> = []) {
+        guard ids.contains(cache) else { return }
+        current = cache
+        settle(items: items, receiving: receiving)
+    }
+
+    /// Forgets items that are gone, and the caches they leave empty. The
+    /// current one stays, as it may be waiting for its first file.
+    mutating func settle(items: [UUID], receiving: Set<UUID> = []) {
+        members = Dictionary(items.map { ($0, cache(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        let held = Set(members.values).union(receiving)
+        ids.removeAll { $0 != current && !held.contains($0) }
+    }
+
+    /// Shows a neighbor in place of an empty cache, if any other has files.
+    mutating func leaveEmpty(items: [UUID], receiving: Set<UUID> = []) {
+        let held = Set(items.map { cache(of: $0) })
+        if !receiving.contains(current), !held.contains(current), let index = ids.firstIndex(of: current),
+           let neighbor = ids[..<index].last(where: held.contains) ?? ids[index...].first(where: held.contains) {
+            current = neighbor
+        }
+        settle(items: items, receiving: receiving)
+    }
+
+    /// Brings saved caches back. Whatever arrived before they were read joins
+    /// the last of them, which is the one shown.
+    mutating func restore(_ saved: [(item: UUID, cache: UUID?)], live: [UUID], receiving: Set<UUID> = []) {
+        guard !saved.isEmpty else { return }
+        let loose = ids[0]
+        ids = saved.reduce(into: []) { ids, entry in
+            let cache = entry.cache ?? loose
+            if !ids.contains(cache) { ids.append(cache) }
+        }
+        current = ids[ids.count - 1]
+        for id in receiving where !ids.contains(id) { ids.append(id) }
+        for entry in saved { members[entry.item] = entry.cache ?? loose }
+        put(live, in: current)
+    }
+
+    /// What is saved with an item: nothing while there is one cache only.
+    func tag(for item: UUID) -> UUID? { ids.count > 1 ? cache(of: item) : nil }
 }
 
 enum ShelfInteractionSupport {
@@ -445,37 +574,39 @@ enum ShelfTooltipSupport {
     /// in practice) still returns a plain string rather than crashing or
     /// leaving a dangling colon with nothing after it.
     static func text(forPile breakdown: ShelfTooltipPileBreakdown, strings: ShelfTooltipStrings) -> String {
-        var parts: [String] = []
-        func worded(_ count: Int, _ one: String, _ few: String, _ many: String) -> String {
+        let parts = parts(of: breakdown, strings: strings)
+        let itemsText = itemsText(breakdown.total, strings: strings)
+        guard !parts.isEmpty else { return itemsText }
+        return "\(itemsText): \(parts.joined(separator: ", "))"
+    }
+
+    /// How many there are, by what they are when they are all alike.
+    static func count(of breakdown: ShelfTooltipPileBreakdown, strings: ShelfTooltipStrings) -> String {
+        let parts = parts(of: breakdown, strings: strings)
+        return parts.count == 1 ? parts[0] : itemsText(breakdown.total, strings: strings)
+    }
+
+    private static func itemsText(_ total: Int, strings: ShelfTooltipStrings) -> String {
+        // Items of more than one kind are two or more, so the count only ever
+        // needs the middle form or the last one.
+        String(format: strings.form(for: total) == .few ? strings.itemsFew : strings.itemsFormat, total)
+    }
+
+    private static func parts(of breakdown: ShelfTooltipPileBreakdown, strings: ShelfTooltipStrings) -> [String] {
+        func worded(_ count: Int, _ one: String, _ few: String, _ many: String) -> String? {
+            guard count > 0 else { return nil }
             switch strings.form(for: count) {
             case .one: return String(format: one, count)
             case .few: return String(format: few, count)
             case .many: return String(format: many, count)
             }
         }
-        if breakdown.images > 0 {
-            parts.append(worded(breakdown.images,
-                                strings.imageSingular, strings.imageFew, strings.imagePlural))
-        }
-        if breakdown.files > 0 {
-            parts.append(worded(breakdown.files,
-                                strings.fileSingular, strings.fileFew, strings.filePlural))
-        }
-        if breakdown.notes > 0 {
-            parts.append(worded(breakdown.notes,
-                                strings.noteSingular, strings.noteFew, strings.notePlural))
-        }
-        if breakdown.links > 0 {
-            parts.append(worded(breakdown.links,
-                                strings.linkSingular, strings.linkFew, strings.linkPlural))
-        }
-        // A pile always holds two or more, so the items count only ever needs
-        // the middle form or the last one.
-        let itemsText = strings.form(for: breakdown.total) == .few
-            ? String(format: strings.itemsFew, breakdown.total)
-            : String(format: strings.itemsFormat, breakdown.total)
-        guard !parts.isEmpty else { return itemsText }
-        return "\(itemsText): \(parts.joined(separator: ", "))"
+        return [
+            worded(breakdown.images, strings.imageSingular, strings.imageFew, strings.imagePlural),
+            worded(breakdown.files, strings.fileSingular, strings.fileFew, strings.filePlural),
+            worded(breakdown.notes, strings.noteSingular, strings.noteFew, strings.notePlural),
+            worded(breakdown.links, strings.linkSingular, strings.linkFew, strings.linkPlural),
+        ].compactMap { $0 }
     }
 }
 
@@ -584,17 +715,67 @@ enum ShelfEdgeDragSupport {
     }
 }
 
+/// Recognizes a shake: the pointer turning back on itself a few times in quick
+/// succession, along either axis. Turns are measured from the furthest point
+/// reached, so it makes no difference how many moves a stroke is reported in.
+struct ShelfShakeDetector {
+    /// How far back the pointer comes before it counts as turned around.
+    static let stroke: CGFloat = 30
+    static let turns = 3
+    /// A shake turns around within a third of a second. A file carried about
+    /// in curves turns as often, only slower.
+    static let window: TimeInterval = 0.65
+    /// How long the pointer rests before another shake is a new one.
+    static let rest: TimeInterval = 0.5
+
+    private struct Axis {
+        var low: CGFloat, high: CGFloat
+        var direction = 0
+        var turns: [TimeInterval] = []
+
+        init(_ value: CGFloat) { low = value; high = value }
+
+        /// Whether the pointer just turned around on this axis.
+        mutating func move(to value: CGFloat, at time: TimeInterval) -> Bool {
+            low = min(low, value)
+            high = max(high, value)
+            let next = value - low >= stroke && direction != 1 ? 1 : high - value >= stroke && direction != -1 ? -1 : 0
+            guard next != 0 else { return false }
+            let turned = direction != 0
+            direction = next
+            low = value
+            high = value
+            if turned { turns.append(time) }
+            return turned
+        }
+    }
+
+    private var axes: [Axis] = []
+    private var lastTurn: TimeInterval?
+    private var spent = false
+
+    /// Whether this move completes a shake. One that goes on is still the same.
+    mutating func add(_ point: CGPoint, at time: TimeInterval) -> Bool {
+        if axes.isEmpty { axes = [Axis(point.x), Axis(point.y)] }
+        if spent, let lastTurn, time - lastTurn > Self.rest { self = Self(); return add(point, at: time) }
+        for (index, value) in [point.x, point.y].enumerated() {
+            if axes[index].move(to: value, at: time) { lastTurn = time }
+            axes[index].turns.removeAll { time - $0 > Self.window }
+        }
+        guard !spent, axes.contains(where: { $0.turns.count >= Self.turns }) else { return false }
+        spent = true
+        return true
+    }
+
+    mutating func reset() { self = Self() }
+}
+
 /// Where the menu bar drop zone docks the shelf.
 enum ShelfDockPlacement: String {
     case menuBar, topCenter
 
-    /// The Dynamic Island owns the top center of the screen while it is on,
-    /// so the top center placement waits until it is off.
     static func current(in defaults: UserDefaults = .standard) -> Self {
-        guard !NotchSupport.isEnabled(in: defaults),
-              defaults.string(forKey: DefaultsKey.shelfDockPlacement) == Self.topCenter.rawValue
-        else { return .menuBar }
-        return .topCenter
+        defaults.string(forKey: DefaultsKey.shelfDockPlacement).flatMap(Self.init) ?? .menuBar
     }
 
     /// The docked panel's frame: its top edge just below the menu bar, either
@@ -698,6 +879,9 @@ struct ShelfPersistedItem: Codable, Equatable {
     /// Kept after a drag-out and a Clear all. Nil rather than false when
     /// unpinned, so the common case adds nothing to the saved blob.
     var pinned: Bool?
+    /// Which cache a top-level item is in, while there are several. Older
+    /// versions ignore it and show everything in one.
+    var cache: UUID?
 
     init(id: UUID,
          kind: Kind,
@@ -707,7 +891,8 @@ struct ShelfPersistedItem: Codable, Equatable {
          path: String? = nil,
          bookmark: Data? = nil,
          children: [ShelfPersistedItem]? = nil,
-         pinned: Bool? = nil) {
+         pinned: Bool? = nil,
+         cache: UUID? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -717,6 +902,7 @@ struct ShelfPersistedItem: Codable, Equatable {
         self.bookmark = bookmark
         self.children = children
         self.pinned = pinned == true ? true : nil
+        self.cache = cache
     }
 }
 
@@ -727,7 +913,7 @@ struct ShelfPersistedItem: Codable, Equatable {
 // drops instead of losing the whole shelf.
 extension ShelfPersistedItem {
     private enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, url, path, bookmark, children, pinned
+        case id, kind, title, text, url, path, bookmark, children, pinned, cache
     }
 
     init(from decoder: Decoder) throws {
@@ -741,7 +927,10 @@ extension ShelfPersistedItem {
                   bookmark: try container.decodeIfPresent(Data.self, forKey: .bookmark),
                   children: try container.decodeIfPresent([FailableShelfPersistedItem].self, forKey: .children)?
                       .compactMap(\.value),
-                  pinned: try container.decodeIfPresent(Bool.self, forKey: .pinned))
+                  pinned: try container.decodeIfPresent(Bool.self, forKey: .pinned),
+                  // Only a grouping: an unreadable one is no reason to lose the item.
+                  cache: (try? container.decodeIfPresent(String.self, forKey: .cache)).flatMap { $0 }
+                      .flatMap(UUID.init(uuidString:)))
     }
 }
 
@@ -937,20 +1126,20 @@ enum ShelfPersistenceSupport {
                 remainingLeaves -= 1
                 result.append(ShelfPersistedItem(id: item.id, kind: .file, title: keptTitle,
                                                  path: keptPath, bookmark: item.bookmark,
-                                                 pinned: item.pinned))
+                                                 pinned: item.pinned, cache: item.cache))
             case .text:
                 guard let text = item.text,
                       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
                 remainingLeaves -= 1
                 result.append(ShelfPersistedItem(id: item.id, kind: .text, title: item.title,
                                                  text: String(text.prefix(maxTextLength)),
-                                                 pinned: item.pinned))
+                                                 pinned: item.pinned, cache: item.cache))
             case .link:
                 guard let raw = item.url, let url = URL(string: raw),
                       url.scheme != nil, !url.isFileURL else { continue }
                 remainingLeaves -= 1
                 result.append(ShelfPersistedItem(id: item.id, kind: .link, title: item.title, url: raw,
-                                                 pinned: item.pinned))
+                                                 pinned: item.pinned, cache: item.cache))
             case .batch:
                 let children = sanitized(item.children ?? [], depth: depth + 1,
                                          remainingLeaves: &remainingLeaves,
@@ -960,11 +1149,12 @@ enum ShelfPersistenceSupport {
                     // The survivor inherits the pile's pin, as it does live.
                     var survivor = children[0]
                     if item.pinned == true { survivor.pinned = true }
+                    survivor.cache = item.cache
                     result.append(survivor)
                     continue
                 }
                 result.append(ShelfPersistedItem(id: item.id, kind: .batch, title: item.title,
-                                                 children: children, pinned: item.pinned))
+                                                 children: children, pinned: item.pinned, cache: item.cache))
             }
         }
         return result

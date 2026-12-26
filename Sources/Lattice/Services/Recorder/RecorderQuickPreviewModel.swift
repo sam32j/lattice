@@ -8,6 +8,21 @@ import Foundation
 /// Thumbnail work belongs to one presentation, even when a loader ignores cancellation.
 final class RecorderQuickPreviewModel: ObservableObject {
     @Published private(set) var thumbnail: CGImage?
+    /// The way out that is waiting for the pointer to be drawn into a copy.
+    enum Handover { case copy, save, share }
+    var handover: Handover? {
+        didSet {
+            guard handover != oldValue else { return }
+            waiting = nil
+            guard let handover else { return }
+            // One that is over at once shows no progress that only flickers.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                if self?.handover == handover { self?.waiting = handover }
+            }
+        }
+    }
+    /// The way out whose control shows progress.
+    @Published private(set) var waiting: Handover?
     @Published var sharing = false
     @Published var sharedRecord: RecordingShareRecord?
     private let loadThumbnail: (URL) async -> CGImage?
@@ -37,6 +52,7 @@ final class RecorderQuickPreviewModel: ObservableObject {
         task = nil
         thumbnail = nil
         sharing = false
+        handover = nil
         sharedRecord = nil
     }
 

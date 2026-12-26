@@ -50,6 +50,9 @@ enum SwitcherExclusiveFullscreenTests {
                          "a window another app raises over the display, as the Dock does, is not the game's")
             suite.expect(raises([window(1, pid: game, layer: shielding, alpha: 0, bounds: display)]) == false,
                          "an invisible raised window keeps the switcher")
+            suite.expect(raises([window(1, pid: game, layer: Int(CGWindowLevelForKey(.draggingWindow)),
+                                        bounds: display)]) == false,
+                         "the picture of a dragged file keeps the switcher")
             suite.expect(raises([exclusive], frontmost: 200) == false,
                          "only the frontmost app's window counts")
             suite.expect(raises([window(1, pid: own, layer: shielding, bounds: display)], frontmost: own) == false,

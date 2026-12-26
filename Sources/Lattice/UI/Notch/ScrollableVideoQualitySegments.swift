@@ -42,7 +42,9 @@ struct ScrollableVideoQualitySegments<Segment: View>: View {
             }
             .frame(width: contentWidth > 0 ? min(contentWidth, viewportWidth) : nil)
             .frame(maxWidth: viewportWidth)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            // More to choose fades out rather than being cut in mid-word.
+            .modifier(NotchScrollEdgeFade(axis: .horizontal, length: 22))
             .onPreferenceChange(QualityContentWidthKey.self) { width in
                 if width > 0 && width != contentWidth {
                     contentWidth = width

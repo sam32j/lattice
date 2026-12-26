@@ -290,6 +290,12 @@ enum NotchLayout {
     static let navigationHeight: CGFloat = 36
     static let spacing: CGFloat = 12
     static let bottomInset: CGFloat = 16
+    /// Where a dragged file is asked for, and its room to the island's edge.
+    static let dropHintHeight: CGFloat = 46
+    static let dropHintInset: CGFloat = 10
+    /// How near a dragged file has to come for the island to open, and how
+    /// far it may stray without closing it.
+    static let fileDragReach: CGFloat = 56
     /// The island stays a wide strip: pages scroll within the preset's budget.
     static let compactContentHeight: CGFloat = 180
     static let spaciousContentHeight: CGFloat = 264
@@ -607,27 +613,44 @@ enum NotchLayout {
         return path
     }
 
-    /// A corner part of the way from circular to continuous, curve by curve.
-    static func addBlendedCorner(to path: CGMutablePath, corner: CGPoint, start: CGPoint, end: CGPoint,
-                                 span: CGFloat, continuous: CGFloat) {
-        func curves(_ round: Bool) -> [(CGPoint, CGPoint, CGPoint)] {
-            let probe = CGMutablePath()
-            probe.move(to: start)
-            if round { addRoundCorner(to: probe, corner: corner, start: start, end: end, span: span) }
-            else { addSquircleCorner(to: probe, corner: corner, start: start, end: end, span: span) }
-            var result: [(CGPoint, CGPoint, CGPoint)] = []
-            probe.applyWithBlock { element in
-                let points = element.pointee.points
-                if element.pointee.type == .addCurveToPoint { result.append((points[0], points[1], points[2])) }
+    /// The points of `addRoundCorner` and `addSquircleCorner` for a corner at
+    /// the origin, from (1, 0) to (0, 1), in the order its curves take them.
+    /// Any corner is these, laid along its two sides.
+    private static let unitCorners: (round: [CGPoint], squircle: [CGPoint]) = {
+        func points(_ add: (CGMutablePath, CGPoint, CGPoint, CGPoint, CGFloat) -> Void) -> [CGPoint] {
+            let path = CGMutablePath(), start = CGPoint(x: 1, y: 0)
+            path.move(to: start)
+            add(path, .zero, start, CGPoint(x: 0, y: 1), 1)
+            var result: [CGPoint] = []
+            path.applyWithBlock { element in
+                guard element.pointee.type == .addCurveToPoint else { return }
+                result += (0..<3).map { element.pointee.points[$0] }
             }
             return result
         }
-        let round = curves(true), squircle = curves(false)
-        let t = min(1, max(0, continuous))
-        func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
-        for index in 0..<min(round.count, squircle.count) {
-            let a = round[index], b = squircle[index]
-            path.addCurve(to: index == round.count - 1 ? end : mix(a.2, b.2), control1: mix(a.0, b.0), control2: mix(a.1, b.1))
+        return (points { addRoundCorner(to: $0, corner: $1, start: $2, end: $3, span: $4) },
+                points { addSquircleCorner(to: $0, corner: $1, start: $2, end: $3, span: $4) })
+    }()
+
+    /// A corner part of the way from circular to continuous, curve by curve.
+    /// A motion draws the island at each of its frames before it begins, so
+    /// the curves are worked out once and only placed here.
+    static func addBlendedCorner(to path: CGMutablePath, corner: CGPoint, start: CGPoint, end: CGPoint,
+                                 span: CGFloat, continuous: CGFloat) {
+        guard span > 0.0001 else {
+            addSquircleCorner(to: path, corner: corner, start: start, end: end, span: span)
+            return
+        }
+        let t = min(1, max(0, continuous)), unit = unitCorners
+        let into = CGPoint(x: start.x - corner.x, y: start.y - corner.y)
+        let out = CGPoint(x: end.x - corner.x, y: end.y - corner.y)
+        func point(_ index: Int) -> CGPoint {
+            let a = unit.round[index], b = unit.squircle[index]
+            let x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+            return CGPoint(x: corner.x + into.x * x + out.x * y, y: corner.y + into.y * x + out.y * y)
+        }
+        for curve in 0..<3 {
+            path.addCurve(to: curve == 2 ? end : point(curve * 3 + 2), control1: point(curve * 3), control2: point(curve * 3 + 1))
         }
     }
 
@@ -2496,9 +2519,7 @@ enum NotchEvent: String, CaseIterable {
 }
 
 enum NotchSupport {
-    static var isTestHarness: Bool {
-        CommandLine.arguments.first?.contains("test") == true
-    }
+    static let isTestHarness = CommandLine.arguments.first?.contains("test") == true
     /// Whether a connected display has a camera housing, wherever the island
     /// is: it can be off, withdrawn with the lid closed or on another display.
     static var hasNotchedDisplay: Bool {
@@ -3830,16 +3851,7 @@ struct NotchGeometry: Equatable {
                     : max(pageBudget, screen.height - safeContentTop - NotchLayout.bottomInset - 60)
                 contentHeight = min(room, agentsHeight.map { $0 > 0 ? $0 : NotchLayout.emptyHeight } ?? budget)
             case .videoDownloader:
-                let dl = VideoDownloader.shared
-                if dl.output != nil || dl.isCompletedSustaining || (dl.info != nil && dl.error != nil) {
-                    contentHeight = min(budget, 172)
-                } else if dl.info != nil || dl.isDownloading || dl.isPaused {
-                    contentHeight = min(budget, 146)
-                } else if dl.error != nil {
-                    contentHeight = min(budget, dl.websiteFailure != nil ? 144 : 124)
-                } else {
-                    contentHeight = 48
-                }
+                contentHeight = min(budget, VideoDownloader.shared.panelHeight)
             case .watch:
                 contentHeight = max(budget, NotchLayout.watchMinimumContentHeight)
             // Lists and previews fill the chosen content budget.
@@ -4375,7 +4387,8 @@ struct NotchMotionTimeline: Equatable {
     /// The island at `time`, no larger than it is within a frame or two of
     /// it: a drawing that reaches the screen a frame early or late still
     /// stays inside the island.
-    func within(at time: CFTimeInterval, slack: CFTimeInterval = 1.0 / 60) -> CGRect {
+    static let glassSlack: CFTimeInterval = 1.0 / 60
+    func within(at time: CFTimeInterval, slack: CFTimeInterval = glassSlack) -> CGRect {
         box(at: max(origin, time - slack)).intersection(box(at: time + slack))
     }
 
@@ -4476,21 +4489,33 @@ struct NotchMotionTimeline: Equatable {
 /// How open the glass lip is at each height of a resize. Glass closing into a
 /// black strip shuts over the first stretch, while the departing page fades:
 /// left open, the empty glass showed the windows beneath it through the whole
-/// collapse. Glass leaving a black strip stays shut until the last
-/// stretch, where the page fades in over it. An opening that interrupts a
-/// close starts from the openness already on screen.
+/// collapse. Glass leaving a black strip opens over the first part of the
+/// travel: shut until the last stretch, the island grew almost to its full
+/// size as a solid black block, a black flash over a bright window. An opening
+/// that interrupts a close starts from the openness already on screen.
 struct NotchGlassFade: Equatable {
     /// Where the lip is shut, and the height over which it opens from there.
     var solidHeight: CGFloat = 0
     var range: CGFloat = 1
 
     static let open = NotchGlassFade()
-    static let stretch: CGFloat = 48
+    /// The shares of an opening's travel the island stays black for, while it
+    /// may still hang by the system's, and the glass then clears over.
+    static let openingHold: CGFloat = 0.12
+    static let openingShare: CGFloat = 0.4
     static let closingStretch: CGFloat = 96
 
     func openness(atHeight height: CGFloat) -> CGFloat {
         guard height.isFinite, range > 0 else { return 1 }
         return min(1, max(0, (height - solidHeight) / range))
+    }
+
+    /// The same fade for an opening still black at `height`: it is clear by
+    /// the height it was to be, or over half its range where little is left.
+    func late(from height: CGFloat, to end: CGFloat) -> NotchGlassFade {
+        guard height.isFinite, end.isFinite, height > solidHeight else { return self }
+        let left = max(range / 2, solidHeight + range - height)
+        return NotchGlassFade(solidHeight: height, range: max(1, min(left, end - height)))
     }
 
     /// `current` is the openness on screen at `start`: zero while black.
@@ -4501,10 +4526,9 @@ struct NotchGlassFade: Equatable {
         if endsInGlass {
             guard end > start, current < 1 else { return .open }
             if current == 0 {
-                let range = min(stretch, travel)
-                return NotchGlassFade(solidHeight: end - range, range: max(1, range))
+                return NotchGlassFade(solidHeight: start + travel * openingHold, range: max(1, travel * openingShare))
             }
-            let range = travel / (1 - current)
+            let range = travel * openingShare / (1 - current)
             return NotchGlassFade(solidHeight: start - current * range, range: max(1, range))
         }
         // Closing, the glass shuts over the first stretch of the travel as
@@ -4536,13 +4560,16 @@ enum NotchMenuBarLayout {
         return visible + legacy
     }
 
-    /// A missing or unreadable item can be the one nearest the island.
-    static func completeFrames<Item>(_ items: [Item], limit: Int, read: (Item) -> CGRect?) -> [CGRect]? {
+    /// A missing or unreadable item can be the one nearest the island. One the
+    /// bar gives no width, as an app's empty icon, was read and is in no one's
+    /// way, where `skipsCollapsed` says so; a menu that wide is not laid out yet.
+    static func completeFrames<Item>(_ items: [Item], limit: Int, skipsCollapsed: Bool = false,
+                                     read: (Item) -> CGRect?) -> [CGRect]? {
         guard items.count <= limit else { return nil }
         var frames: [CGRect] = []
         for item in items {
             guard let frame = read(item) else { return nil }
-            frames.append(frame)
+            if frame.width > 0 { frames.append(frame) } else if !skipsCollapsed { return nil }
         }
         return frames
     }

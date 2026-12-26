@@ -3,8 +3,11 @@
 
 import SwiftUI
 
+/// The File Cache page: the main switch in the title bar, then where dragged
+/// files are taken in, the floating window, and what happens to the files.
 struct ShelfSettings: View {
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var shelf = ShelfService.shared
     @AppStorage(DefaultsKey.shelfEnabled) private var enabled = false
     @AppStorage(DefaultsKey.shelfShortcutEnabled) private var shortcutEnabled = true
@@ -12,226 +15,182 @@ struct ShelfSettings: View {
     @AppStorage(DefaultsKey.shelfShakeToOpen) private var shake = true
     @AppStorage(DefaultsKey.shelfDropZoneEnabled) private var dropZone = true
     @AppStorage(DefaultsKey.shelfDockPlacement) private var dockPlacement = ShelfDockPlacement.menuBar.rawValue
-    @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
-    @AppStorage(DefaultsKey.notchShelf) private var islandFileCache = true
-    @AppStorage(DefaultsKey.notchHiddenModules) private var islandHiddenModules = ""
     @AppStorage(DefaultsKey.shelfEdgeDragEnabled) private var edgeDrag = false
     @AppStorage(DefaultsKey.shelfCloseAfterDrop) private var closeAfterDrop = false
     @AppStorage(DefaultsKey.shelfRemoveAfterDrop) private var removeAfterDrop = true
     @AppStorage(DefaultsKey.shelfClearOnClose) private var clearOnClose = false
-    @State private var showingAppPicker = false
+    @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
+    @AppStorage(DefaultsKey.notchDragReveal) private var dragReveal = true
+    // The island's own page switch moves the choice as well.
+    @AppStorage(DefaultsKey.notchShelf) private var islandRoute = true
+    @AppStorage(DefaultsKey.notchHiddenModules) private var hiddenPages = ""
+
+    private var text: FileCacheStrings { FeatureStrings.fileCache(l10n.language) }
+    private var name: String { SettingsOwnershipStrings.text(.fileCache, l10n.language) }
+    private var hasIsland: Bool { islandEnabled && features.isAvailable(.notch) }
+    /// Whether the island keeps the files too, which its own page switch turns
+    /// on and off as well.
+    private var onIsland: Bool {
+        _ = (islandRoute, hiddenPages)
+        return hasIsland && IslandDestination.files.isShown(in: .standard)
+    }
+    /// Whether anything but the shortcut can open File Cache, which is all the
+    /// app list holds back.
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    SettingsRow(symbol: AppFeature.shelf.symbolName,
-                        title: SettingsOwnershipStrings.enable(SettingsOwnershipStrings.text(.fileCache, l10n.language), l10n.language),
-                        caption: SettingsOwnershipStrings.text(.cacheCaption, l10n.language)) {
-                        HStack(spacing: 6) {
-                            if enabled && !islandOn {
-                                Image(systemName: "info.circle").foregroundStyle(.secondary)
-                                    .frame(width: 21, height: 21)
-                                    .overlay { StatusTooltip(message: UtilitySettingsCopy.fileCacheHint(l10n.language)) }
-                                    .accessibilityLabel(UtilitySettingsCopy.fileCacheHint(l10n.language))
-                            }
-                            Toggle("", isOn: $enabled).labelsHidden()
-                                .onChange(of: enabled) { _, _ in
-                                    FeatureRuntime.shared.sync([.shelf])
-                                    settingsFinishAvailabilityChange()
-                                }
-                        }
-                    }
-                    if enabled {
-                        VStack(alignment: .leading, spacing: 16) {
-                            ShortcutPreferenceRow(role: .shelf,
-                                label: UtilitySettingsCopy.open(SettingsOwnershipStrings.text(.fileCache, l10n.language), l10n.language)) {
-                                ShelfService.shared.syncHotkey()
-                            }
-                            .padding(.leading, settingsRowTextInset)
-                            IslandDestinationSettings(destination: .files)
-                                .padding(.leading, settingsRowTextInset)
-                        }
-                        .transition(.settingsReveal)
-                    }
+        Group {
+            if enabled {
+                page
+            } else {
+                SettingsFeatureEmptyState(title: name, symbol: AppFeature.shelf.symbolName,
+                                          description: SettingsOwnershipStrings.text(.cacheCaption, l10n.language)) {
+                    Button(SettingsOwnershipStrings.enable(name, l10n.language)) { setEnabled(true) }
+                        .buttonStyle(.borderedProminent)
                 }
             }
-            .settingsFormSectionAnchor(.shelfOptions)
-            .settingsSearchable(SettingsOwnershipStrings.text(.fileCache, l10n.language),
-                                anchor: .shelfOptions, feature: .shelf,
-                                aliases: ["shelf", "file cache"])
+        }
+        .toolbar {
+            SettingsTitleBarItem(id: "feature-activation-shelf") {
+                SettingsTitleBarSwitch(title: SettingsOwnershipStrings.enable(name, l10n.language),
+                                       isOn: enabled, apply: setEnabled)
+                    .padding(.horizontal, 8)
+            }
+        }
+        .settingsSearchAliases(["shelf", "file cache", "file tray"])
+    }
 
-                Section {
-                    if shortcutEnabled, shelf.hotkeyRegistrationFailed {
-                        Text(l10n.s.shortcutUnavailable)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                    if shortcutEnabled {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Toggle(l10n.s.shelfShortcutFinderSelection, isOn: $shortcutAddsFinderSelection)
-                            Text(l10n.s.shelfShortcutFinderSelectionCaption)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if shortcutAddsFinderSelection {
-                                Text(l10n.s.finderAutomationNote)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .transition(.settingsReveal)
-                            }
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfShakeToggle, isOn: $shake)
-                            .onChange(of: shake) { _, _ in
-                                ShelfService.shared.syncDragMonitor()
-                            }
-                        Text(l10n.s.shelfShakeCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfDropZoneToggle, isOn: $dropZone)
-                            .onChange(of: dropZone) { _, _ in
-                                ShelfService.shared.syncDragMonitor()
-                            }
-                        Text(dockPlacement == ShelfDockPlacement.topCenter.rawValue && !islandOn
-                             ? l10n.s.shelfDropZoneCaptionTopCenter : l10n.s.shelfDropZoneCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if dropZone {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Picker(l10n.s.shelfDockPlacement, selection: $dockPlacement) {
-                                Text(l10n.s.shelfDockMenuBar).tag(ShelfDockPlacement.menuBar.rawValue)
-                                Text(l10n.s.shelfDockTopCenter).tag(ShelfDockPlacement.topCenter.rawValue)
-                            }
-                            .disabled(islandOn)
-                            .onChange(of: dockPlacement) { _, _ in
-                                ShelfService.shared.syncDockedShelf()
-                            }
-                            if islandOn {
-                                Text(l10n.s.shelfDockIslandNote)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .transition(.settingsReveal)
-                            }
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfEdgeToggle, isOn: $edgeDrag)
-                            .onChange(of: edgeDrag) { _, _ in
-                                ShelfService.shared.syncDragMonitor()
-                            }
-                        Text(l10n.s.shelfEdgeCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button {
-                        ShelfService.shared.summon()
-                    } label: {
-                        Label(l10n.s.shelfOpenNow, systemImage: "tray.full")
-                    }
-                }.disabled(!enabled)
-                .settingsFormSectionAnchor(.shelfGestures)
-                .settingsSearchable(l10n.s.shelfDropZoneToggle,
-                                    anchor: .shelfGestures, feature: .shelf,
-                                    aliases: [l10n.s.shelfShakeToggle, l10n.s.shelfEdgeToggle, l10n.s.shelfShortcutFinderSelection, "drop zone", "shake", "edge drag", "finder selection"])
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                placeCard
+                    .settingsSectionAnchor(.shelfOptions, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).islandKeeps,
+                                        anchor: .shelfOptions, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        shownIf: .islandEnabled,
+                                        aliases: ["dynamic island"])
+                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).dropTarget,
+                                        anchor: .shelfOptions, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        aliases: [FeatureStrings.mouseExceptions(l10n.language).listTitle, "drop zone",
+                                                  "exclusions", "excluded apps", "ignored apps"])
+                    .settingsSearchable(l10n.s.shelfDockPlacement,
+                                        anchor: .shelfOptions, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        shownIf: .fileCacheFloats,
+                                        aliases: ["menu bar"])
+                windowCard
+                    .settingsSectionAnchor(.shelfGestures, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).shake,
+                                        anchor: .shelfGestures, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        aliases: [FeatureStrings.fileCache(l10n.language).edge,
+                                                  FeatureStrings.fileCache(l10n.language).shortcut,
+                                                  l10n.s.shelfShortcutFinderSelection, l10n.s.shelfClearOnClose,
+                                                  "floating window", "shake", "edge drag", "shortcut", "finder selection",
+                                                  "clear on close"])
+                filesCard
+                    .settingsSectionAnchor(.shelfBehavior, cornerRadius: 16)
+                    .settingsSearchable(l10n.s.shelfRemoveAfterDrop,
+                                        anchor: .shelfBehavior, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        aliases: [l10n.s.shelfCloseAfterDrop,
+                                                  "remove after drop", "close after drop"])
+            }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding(22)
+        }
+        .settingsExpansionAnimation(value: [hasIsland, onIsland, shake, edgeDrag, dragReveal, dropZone, shortcutEnabled,
+                                            shortcutAddsFinderSelection, shelf.hotkeyRegistrationFailed])
+    }
 
-                Section(l10n.s.shelfBehaviorTitle) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfCloseAfterDrop, isOn: $closeAfterDrop)
-                        Text(l10n.s.shelfCloseAfterDropCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfRemoveAfterDrop, isOn: $removeAfterDrop)
-                        Text(l10n.s.shelfRemoveAfterDropCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Toggle(l10n.s.shelfClearOnClose, isOn: $clearOnClose)
-                        Text(l10n.s.shelfClearOnCloseCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }.disabled(!enabled)
-                .settingsFormSectionAnchor(.shelfBehavior)
-                .settingsSearchable(l10n.s.shelfBehaviorTitle,
-                                    anchor: .shelfBehavior, feature: .shelf,
-                                    aliases: [l10n.s.shelfCloseAfterDrop, l10n.s.shelfRemoveAfterDrop, l10n.s.shelfClearOnClose, "close after drop", "remove after drop", "clear on close"])
+    // MARK: Dragged files
 
-                Section(l10n.s.shelfExclusionsTitle) {
-                    if sortedExclusions.isEmpty {
-                        Text(l10n.s.shelfExclusionsEmpty)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(sortedExclusions, id: \.self) { bundleID in
-                            HStack(spacing: 9) {
-                                Image(nsImage: InstalledApps.icon(for: bundleID))
-                                    .resizable()
-                                    .frame(width: 20, height: 20)
-                                Text(InstalledApps.name(for: bundleID))
-                                Spacer()
-                                Button {
-                                    shelf.removeAutomaticExclusion(bundleID)
-                                } label: {
-                                    Image(systemName: "minus.circle.fill")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+    /// The island and the menu bar are one choice: files are dropped at the
+    /// one or below the other.
+    private var placeCard: some View {
+        SettingsCard {
+            if hasIsland {
+                SettingsToggleRow(title: text.islandKeeps, isOn: islandKeeps)
+                    .transition(.settingsReveal)
+            }
+            // One row either way, so only its caption goes as the place changes.
+            SettingsToggleRow(title: text.dropTarget, caption: onIsland ? nil : text.dropTargetCaption,
+                              isOn: onIsland ? $dragReveal : $dropZone)
+                .onChange(of: dragReveal) { _, _ in syncDestination() }
+                .onChange(of: dropZone) { _, _ in shelf.syncDragMonitor() }
+            if !onIsland && dropZone {
+                SettingsControlRow(title: l10n.s.shelfDockPlacement) {
+                    Picker(l10n.s.shelfDockPlacement, selection: $dockPlacement) {
+                        Text(l10n.s.shelfDockMenuBar).tag(ShelfDockPlacement.menuBar.rawValue)
+                        Text(l10n.s.shelfDockTopCenter).tag(ShelfDockPlacement.topCenter.rawValue)
                     }
-                    Button {
-                        showingAppPicker = true
-                    } label: {
-                        Label(AppListAction.exclude.title(l10n.language), systemImage: "plus")
-                    }
-                    Text(l10n.s.shelfExclusionsCaption)
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
+                    .onChange(of: dockPlacement) { _, _ in shelf.syncDockedShelf() }
+                }
+                .transition(.settingsReveal)
+            }
+            let list = FeatureStrings.mouseExceptions(l10n.language)
+            AppBundleList(title: list.listTitle, caption: text.ignoredCaption, action: .exclude,
+                          removeLabel: list.removeButton, bundleIDs: shelf.automaticExclusions,
+                          usesSheet: true, sheetTitle: list.listTitle, canRemove: { _ in true },
+                          onAdd: shelf.addAutomaticExclusion, onRemove: shelf.removeAutomaticExclusion)
+        }
+    }
+
+    private var islandKeeps: Binding<Bool> {
+        Binding(get: { onIsland }, set: { keeps in
+            IslandDestination.files.setShown(keeps, in: .standard)
+            syncDestination()
+        })
+    }
+
+    // MARK: Floating window
+
+    private var windowCard: some View {
+        SettingsCard(title: SettingsOwnershipStrings.text(.floatingWindow, l10n.language)) {
+            SettingsToggleRow(title: text.shake, caption: text.shakeCaption, isOn: $shake)
+                .onChange(of: shake) { _, _ in shelf.syncDragMonitor() }
+            SettingsToggleRow(title: text.edge, caption: text.edgeCaption, isOn: $edgeDrag)
+                .onChange(of: edgeDrag) { _, _ in shelf.syncDragMonitor() }
+            CompactShortcutPreferenceRow(title: text.shortcut,
+                                         role: .shelf, enabledKey: DefaultsKey.shelfShortcutEnabled) {
+                shelf.syncHotkey()
+            }
+            if shortcutEnabled {
+                if shelf.hotkeyRegistrationFailed {
+                    Text(l10n.s.shortcutUnavailable)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                }.disabled(!enabled)
-                .settingsFormSectionAnchor(.shelfExclusions)
-                .settingsSearchable(l10n.s.shelfExclusionsTitle,
-                                    anchor: .shelfExclusions, feature: .shelf,
-                                    aliases: ["exclusions", "excluded apps", "ignore apps"])
-        }
-        .formStyle(.grouped)
-        .toggleStyle(.switch)
-        .controlSize(.regular)
-        .sheet(isPresented: $showingAppPicker) {
-            appPickerSheet
-        }
-        .settingsExpansionAnimation(value: [enabled, shortcutEnabled, shortcutAddsFinderSelection, dropZone, islandOn])
-    }
-
-    private var islandOn: Bool {
-        islandEnabled && islandFileCache && NotchSupport.isEnabled()
-            && !islandHiddenModules.split(separator: ",").contains(Substring(IslandDestination.files.rawValue))
-    }
-
-    private var sortedExclusions: [String] {
-        shelf.automaticExclusions.sorted {
-            InstalledApps.name(for: $0)
-                .localizedCaseInsensitiveCompare(InstalledApps.name(for: $1)) == .orderedAscending
+                        .foregroundStyle(.orange)
+                        .transition(.settingsReveal)
+                }
+                SettingsToggleRow(title: l10n.s.shelfShortcutFinderSelection,
+                                  caption: shortcutAddsFinderSelection ? l10n.s.finderAutomationNote : text.finderCaption,
+                                  isOn: $shortcutAddsFinderSelection)
+                    .transition(.settingsReveal)
+            }
+            SettingsToggleRow(title: l10n.s.shelfClearOnClose, caption: text.pinnedStay, isOn: $clearOnClose)
         }
     }
 
-    private var appPickerSheet: some View {
-        let excluded = Set(shelf.automaticExclusions)
-        return AppPickerView {
-            showingAppPicker = false
-        } onSelect: { url in
-            showingAppPicker = false
-            guard let bundleID = Bundle(url: url)?.bundleIdentifier else { return }
-            shelf.addAutomaticExclusion(bundleID)
-        } loadApps: {
-            InstalledApps.installedBundleApplications(excluding: excluded)
+    // MARK: Files
+
+    private var filesCard: some View {
+        SettingsCard {
+            SettingsToggleRow(title: l10n.s.shelfRemoveAfterDrop, caption: text.pinnedStay, isOn: $removeAfterDrop)
+            SettingsToggleRow(title: l10n.s.shelfCloseAfterDrop, isOn: $closeAfterDrop)
         }
     }
 
+    private func syncDestination() {
+        NotchService.shared.syncWithPreferences()
+        shelf.syncWithPreferences()
+    }
+
+    private func setEnabled(_ on: Bool) {
+        enabled = on
+        FeatureRuntime.shared.sync([.shelf])
+        settingsFinishAvailabilityChange()
+    }
 }

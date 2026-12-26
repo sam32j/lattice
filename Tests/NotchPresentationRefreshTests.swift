@@ -189,6 +189,7 @@ enum NotchPresentationRefreshContract {
     }
     class State: ObservableObject {
         var noticeFitsInPlace = false
+        var announcedSurfaceSize: CGSize?
         var activitySelection = NotchActivitySelection()
         var compactActivities: [NotchCompactActivity] = []
         func compactCompanions(of primary: NotchCompactActivity) -> [NotchCompactActivity] { [] }
@@ -241,6 +242,8 @@ enum NotchPresentationRefreshContract {
         var persistentMicMuteExtraWidth: CGFloat = 0
         var persistentMicMuteSlot: CGFloat = 0
         var persistentMicMuteShift: CGFloat = 0
+        var persistentMicMuteSymmetric = false
+        var wantsPersistentMicMuteIndicator = false
         var hoverCentredContentHeight: CGFloat?
         func syncMicMuteOwnership() {}
         var mascotInBar = false, mascotHasRoom = true
@@ -720,6 +723,16 @@ enum NotchPresentationRefreshContract {
         suite.expect(mismatches == 0, "content is invalidated before the native window receives its new size")
         suite.expect(resizes == 6 && invalidations == resizes,
                "each mode change with a new size publishes it, and one keeping the size stays quiet")
+        service.mode = .pomodoro
+        service.objectWillChange.send()
+        resizes += 1
+        service.announcedSurfaceSize = service.surfaceSize
+        service.refreshPresentation(animated: false)
+        suite.expect(invalidations == resizes && service.announcedSurfaceSize == nil,
+               "a size that was announced as it changed is not published a second time")
+        service.mode = .timer
+        service.refreshPresentation(animated: false)
+        resizes += 1
         for _ in 0..<1000 { service.refreshPresentation() }
         suite.expect(invalidations == resizes, "unchanged presentations do not repeatedly invalidate SwiftUI layout")
 

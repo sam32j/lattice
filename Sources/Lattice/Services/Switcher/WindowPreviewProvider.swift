@@ -446,6 +446,9 @@ final class WindowPreviewProvider {
                   self.activationToken != nil,
                   Self.screenIsInView()
             else { return }
+            if OutgoingDrag.postpones("preview.warm", { [weak self] in
+                if let self, self.activationToken != nil, self.pendingWarmPid == pid { self.scheduleWarm(pid: pid) }
+            }) { return }
             self.pendingWarmPid = nil
             warmTask?.cancel()
             // Taken here, on the main queue, before the task starts.
