@@ -17,7 +17,7 @@ struct NotchMediaDropTargets: View {
 
     var body: some View {
         HStack(spacing: NotchFileToolsSupport.dropSpacing) {
-            // Without the Shelf, a disk image or app has the island to itself.
+            // Without the FileCache, a disk image or app has the island to itself.
             if appDrop == nil || canDropOnShelf {
                 target(FeatureStrings.notch(l10n.language).files, symbol: "tray.full",
                        selected: !targetsMediaDrop && !targetsEditorDrop && !targetsAppDrop,
@@ -52,7 +52,7 @@ struct NotchMediaDropTargets: View {
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Only the one the file is over is lit; the others lie on the island.
-        .background { ShelfDropGlow(lit: selected) }
+        .background { FileCacheDropGlow(lit: selected) }
         .opacity(!available ? 0.35 : selected ? 1 : 0.6)
         .animation(.easeOut(duration: 0.16), value: selected)
         .accessibilityElement(children: .combine)

@@ -15,23 +15,23 @@ enum RepositoryFeatureTests {
     /// Run the production `result` and `copy` of the manual cleaner in the
     /// menu panel, with a cleaner whose rules the test changes, recording
     /// what reaches the clipboard.
-    final class URLCleanerManualCleaner {
-        var rules = URLCleaning.Rules.builtIn
+    final class DetrackURLManualCleaner {
+        var rules = DetrackURL.Rules.builtIn
         var copied: [String] = []
-        func clean(_ text: String) -> URLCleaning.Result? { URLCleaning.clean(text, rules: rules) }
+        func clean(_ text: String) -> DetrackURL.Result? { DetrackURL.clean(text, rules: rules) }
         var recorded: [String] = []
         func copy(_ urlString: String) { copied.append(urlString) }
-        func record(original: String, result: URLCleaning.Result) {
+        func record(original: String, result: DetrackURL.Result) {
             if !result.removals.isEmpty { recorded.append(original) }
         }
     }
-    protocol URLCleanerManualSurface: AnyObject {
-        var cleaner: URLCleanerManualCleaner { get }
+    protocol DetrackURLManualSurface: AnyObject {
+        var cleaner: DetrackURLManualCleaner { get }
         var input: String { get set }
         func copy()
     }
-    final class URLCleanerManualPanel: URLCleanerManualSurface {
-        let cleaner = URLCleanerManualCleaner()
+    final class DetrackURLManualPanel: DetrackURLManualSurface {
+        let cleaner = DetrackURLManualCleaner()
         var input = ""
         var copied: String?
         var storedSites = ""
@@ -59,7 +59,7 @@ enum RepositoryFeatureTests {
 
     /// Runs the production `pollPasteboard` against a pasteboard the test
     /// fills, recording what would be written back.
-    enum URLCleanerPollHost {
+    enum DetrackURLPollHost {
         typealias Kind = AppKit.NSPasteboard.PasteboardType
         final class Pasteboard {
             static let general = Pasteboard()
@@ -87,11 +87,11 @@ enum RepositoryFeatureTests {
         final class PollToken { var isCancelled = false }
         struct PollResult {
             let changeCount: Int
-            let cleaned: URLCleaning.Result?
+            let cleaned: DetrackURL.Result?
             var original: String? = nil
         }
         static let urlType = Kind(rawValue: "public.url")
-        static var rules: URLCleaning.Rules { .builtIn }
+        static var rules: DetrackURL.Rules { .builtIn }
         static var written: [String] = []
         static var writtenSources: [String?] = []
         static var writtenRemote: [Bool] = []
@@ -221,11 +221,11 @@ enum RepositoryFeatureTests {
             "Sources/Lattice/Services/QuickTools/RecentCaptureService.swift",
             "Sources/Lattice/Services/QuickTools/RecentCaptureStore.swift",
             "Sources/Lattice/Services/SelfUninstall.swift",
-            "Sources/Lattice/Services/Shelf/ShelfService.swift",
-            "Sources/Lattice/Services/URLCleanerService.swift",
+            "Sources/Lattice/Services/FileCache/FileCacheService.swift",
+            "Sources/Lattice/Services/DetrackURLService.swift",
             "Sources/Lattice/Support/Uninstaller.swift",
-            "Sources/Lattice/UI/MenuPanel/PanelURLCleanerView.swift",
-            "Sources/Lattice/UI/Settings/URLSanitizerSettings.swift",
+            "Sources/Lattice/UI/DetrackURL/DetrackURLView.swift",
+            "Sources/Lattice/UI/Settings/DetrackURLSettings.swift",
             "Sources/Lattice/UI/Theme.swift",
         ]
         let missingSourcePaths = requiredSourcePaths.filter {
@@ -238,13 +238,13 @@ enum RepositoryFeatureTests {
 
         // MARK: URL cleaning
 
-        expectEqual(URLCleaning.clean("https://example.com/path?utm_source=news&id=42&fbclid=abc")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://example.com/path?utm_source=news&id=42&fbclid=abc")?.url ?? "",
                     "https://example.com/path?id=42",
                     "URL cleaner removes tracking and preserves useful query")
-        expectEqual(URLCleaning.clean(" https://example.com/?GCLID=one&utm_campaign=x#section ")?.url ?? "",
+        expectEqual(DetrackURL.clean(" https://example.com/?GCLID=one&utm_campaign=x#section ")?.url ?? "",
                     "https://example.com/#section",
                     "URL cleaner is case-insensitive and preserves fragments")
-        expectEqual(URLCleaning.clean("https://example.com/?id=42")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://example.com/?id=42")?.url ?? "",
                     "https://example.com/?id=42",
                     "URL cleaner leaves clean URLs alone")
         // A grouped Form keeps a label column even for an empty label, which
@@ -252,8 +252,8 @@ enum RepositoryFeatureTests {
         // travel as `prompt:` and the label has to be hidden for a field to
         // own its whole row.
         for path in ["Sources/Lattice/UI/Settings/SettingsCardHeaderControls.swift",
-                     "Sources/Lattice/UI/Settings/URLSanitizerTestCard.swift",
-                     "Sources/Lattice/UI/Settings/URLSanitizerSiteSheet.swift"] {
+                     "Sources/Lattice/UI/Settings/DetrackURLTestCard.swift",
+                     "Sources/Lattice/UI/Settings/DetrackURLSiteSheet.swift"] {
             let lines = repository.lines(at: path)
             let fields = lines.indices.filter { lines[$0].contains("TextField(") }
             let labelled = fields.filter { start in
@@ -261,19 +261,19 @@ enum RepositoryFeatureTests {
                     || !lines[start].contains("prompt:") && !lines[start + 1].contains("prompt:")
             }
             suite.expect(!fields.isEmpty && labelled.isEmpty && !lines.contains { $0.contains("TextField(l10n.s.") },
-                         "every URL Sanitizer field hides its label and carries its hint as a prompt: \(path) \(labelled)")
+                         "every Detrack URL field hides its label and carries its hint as a prompt: \(path) \(labelled)")
         }
 
         // The manual result is worked out from the field, so editing the link
         // or the rules can never leave an older result for Copy to take.
-        let panelHost = URLCleanerManualPanel()
+        let panelHost = DetrackURLManualPanel()
         panelHost.input = "https://youtu.be/abc?si=x"
         panelHost.copy()
         panelHost.input = "https://example.com/?utm_source=a&keep=1"
         panelHost.copy()
-        var keepRules = URLCleaning.Rules.builtIn.sites
-        keepRules[0].tokens.append(URLCleaning.Token(name: "keep", isCustom: true))
-        panelHost.cleaner.rules = URLCleaning.Rules(sites: keepRules)
+        var keepRules = DetrackURL.Rules.builtIn.sites
+        keepRules[0].tokens.append(DetrackURL.Token(name: "keep", isCustom: true))
+        panelHost.cleaner.rules = DetrackURL.Rules(sites: keepRules)
         panelHost.copy()
         suite.expect(panelHost.cleaner.copied == ["https://youtu.be/abc", "https://example.com/?keep=1",
                                                   "https://example.com/"],
@@ -292,12 +292,12 @@ enum RepositoryFeatureTests {
                 lines[start...].prefix { $0 != "    }" }.joined(separator: "\n")
             } ?? ""
         }
-        let storedRules = memberText(repository.lines(at: "Sources/Lattice/Services/URLCleanerService.swift"),
-                                     "    private static var rules: URLCleaning.Rules {")
+        let storedRules = memberText(repository.lines(at: "Sources/Lattice/Services/DetrackURLService.swift"),
+                                     "    private static var rules: DetrackURL.Rules {")
         let ruleKeys = storedRules.components(separatedBy: "DefaultsKey.").dropFirst()
             .map { rest in String(rest.prefix { $0.isLetter || $0.isNumber }) }
-        for (surface, path) in [("Settings", "Sources/Lattice/UI/Settings/URLSanitizerSettings.swift"),
-                                ("menu panel", "Sources/Lattice/UI/MenuPanel/PanelURLCleanerView.swift")] {
+        for (surface, path) in [("Settings", "Sources/Lattice/UI/Settings/DetrackURLSettings.swift"),
+                                ("menu panel", "Sources/Lattice/UI/DetrackURL/DetrackURLView.swift")] {
             let lines = repository.lines(at: path)
             let reads = memberText(lines, "    private var result:") + "\n" + memberText(lines, "    private var rules:")
             let unobserved = ruleKeys.filter { key in
@@ -312,54 +312,54 @@ enum RepositoryFeatureTests {
                    "\(surface) redraws its result when a rule changes: \(ruleKeys), unobserved \(unobserved)")
         }
         // Recently cleaned holds whole URLs: memory only, never logged.
-        let cleanerSource = repository.source(at: "Sources/Lattice/Services/URLCleanerService.swift")
+        let cleanerSource = repository.source(at: "Sources/Lattice/Services/DetrackURLService.swift")
         suite.expect(!cleanerSource.isEmpty
                         && ["print(", "NSLog", "os_log", "Logger", "debugPrint", ".set("]
                             .allSatisfy { !cleanerSource.contains($0) },
-                     "the URL Sanitizer service neither logs nor stores the links it cleans")
+                     "the Detrack URL service neither logs nor stores the links it cleans")
 
         suite.expect([DefaultsKey.urlSanitizerSites, DefaultsKey.urlSanitizerAutoRemove].allSatisfy {
                     Defaults.registeredDefaults[$0] != nil && SettingsBackupSupport.exportKeys().contains($0)
                 } && Defaults.registeredDefaults[DefaultsKey.urlSanitizerSites] as? String == "",
-               "URL Sanitizer rules start as the built-ins and travel in Settings backups")
-        suite.expect(URLCleaning.clean("https://example.com/?utm_source=a&fbclid=b&id=1")?.removed
+               "Detrack URL rules start as the built-ins and travel in Settings backups")
+        suite.expect(DetrackURL.clean("https://example.com/?utm_source=a&fbclid=b&id=1")?.removed
                 == ["utm_source", "fbclid"],
                "cleaning answers with the names it took out, in the order the link carried them")
-        suite.expect(URLCleaning.outcome(for: nil, input: "nope") == .notAURL,
+        suite.expect(DetrackURL.outcome(for: nil, input: "nope") == .notAURL,
                "text that is not a link reads as no URL")
         let paddedLink = " https://example.com/?id=1 "
-        suite.expect(URLCleaning.outcome(for: URLCleaning.clean(paddedLink), input: paddedLink) == .unchanged,
+        suite.expect(DetrackURL.outcome(for: DetrackURL.clean(paddedLink), input: paddedLink) == .unchanged,
                "trimming alone does not count as a clean")
-        expectEqual(URLCleaning.clean("https://www.xiaohongshu.com/?shareRedId=a&exSource=b&id=1")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://www.xiaohongshu.com/?shareRedId=a&exSource=b&id=1")?.url ?? "",
                     "https://www.xiaohongshu.com/?id=1",
                     "a built-in name spelled in mixed case by the site is still removed")
-        suite.expect(URLCleaning.clean("not a url") == nil,
+        suite.expect(DetrackURL.clean("not a url") == nil,
                "URL cleaner rejects plain text")
-        expectEqual(URLCleaning.clean("https://www.bilibili.com/video/BV1TY8J67EUB/?spm_id_from=333.1007.tianma.1-1-1.click&vd_source=3b2eea5")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://www.bilibili.com/video/BV1TY8J67EUB/?spm_id_from=333.1007.tianma.1-1-1.click&vd_source=3b2eea5")?.url ?? "",
                     "https://www.bilibili.com/video/BV1TY8J67EUB/",
                     "URL cleaner strips Bilibili share tracking")
-        expectEqual(URLCleaning.clean("https://www.bilibili.com/video/BV1xx411c7mD/?p=3&t=90&vd_source=abc")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://www.bilibili.com/video/BV1xx411c7mD/?p=3&t=90&vd_source=abc")?.url ?? "",
                     "https://www.bilibili.com/video/BV1xx411c7mD/?p=3&t=90",
                     "URL cleaner keeps the Bilibili part number and playback position")
-        expectEqual(URLCleaning.clean("https://search.bilibili.com/all?keyword=swift&from_source=webtop_search")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://search.bilibili.com/all?keyword=swift&from_source=webtop_search")?.url ?? "",
                     "https://search.bilibili.com/all?keyword=swift",
                     "URL cleaner keeps the Bilibili search keyword")
-        expectEqual(URLCleaning.clean("https://youtu.be/TImSMeurR84?si=Xq1&t=42")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://youtu.be/TImSMeurR84?si=Xq1&t=42")?.url ?? "",
                     "https://youtu.be/TImSMeurR84?t=42",
                     "URL cleaner strips the YouTube share token and keeps the timestamp")
-        expectEqual(URLCleaning.clean("https://www.youtube.com/watch?v=TImSMeurR84")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://www.youtube.com/watch?v=TImSMeurR84")?.url ?? "",
                     "https://www.youtube.com/watch?v=TImSMeurR84",
                     "URL cleaner leaves a bare YouTube watch link alone")
-        expectEqual(URLCleaning.clean("https://x.com/user/status/1?s=20&t=abc")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://x.com/user/status/1?s=20&t=abc")?.url ?? "",
                     "https://x.com/user/status/1",
                     "URL cleaner strips X share tracking")
-        expectEqual(URLCleaning.clean("https://example.com/?si=keep&t=keep&s=keep")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://example.com/?si=keep&t=keep&s=keep")?.url ?? "",
                     "https://example.com/?si=keep&t=keep&s=keep",
                     "site rules never leak onto other hosts")
-        expectEqual(URLCleaning.clean("https://open.spotify.com/track/abc?si=xyz")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://open.spotify.com/track/abc?si=xyz")?.url ?? "",
                     "https://open.spotify.com/track/abc",
                     "site rules match subdomains")
-        expectEqual(URLCleaning.clean("https://www.reddit.com/r/swift/comments/abc/?%24deep_link=true&%243p=x&share_id=y&sort=new")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://www.reddit.com/r/swift/comments/abc/?%24deep_link=true&%243p=x&share_id=y&sort=new")?.url ?? "",
                     "https://www.reddit.com/r/swift/comments/abc/?sort=new",
                     "URL cleaner strips Reddit's deep-link tracking in either spelling")
 
@@ -373,7 +373,7 @@ enum RepositoryFeatureTests {
         // and on a link with nothing to remove it respells the whole query
         // and then reports a clean.
         let wrappedLink = "https://example.com/?redirect=https%3A%2F%2Fexample.org%2F%3Futm_source%3Dkeepme%26z%3D9&gclid=1"
-        let wrappedClean = URLCleaning.clean(wrappedLink)
+        let wrappedClean = DetrackURL.clean(wrappedLink)
         expectEqual(wrappedClean?.url ?? "",
                     "https://example.com/?redirect=https%3A%2F%2Fexample.org%2F%3Futm_source%3Dkeepme%26z%3D9",
                     "cleaning a wrapper link takes the tracker out and leaves the wrapped target encoded")
@@ -383,8 +383,8 @@ enum RepositoryFeatureTests {
         // clipboard poll replaces the user's copy with a different, wrong one
         // and the UI calls it a clean.
         let nothingToRemove = "https://example.com/url?q=https%3A%2F%2Fexample.com%2Fpage%3Fa%3D1%26utm_source%3Dnews&sa=U"
-        suite.expect(URLCleaning.clean(nothingToRemove)?.url == nothingToRemove
-               && URLCleaning.outcome(for: URLCleaning.clean(nothingToRemove), input: nothingToRemove) == .unchanged,
+        suite.expect(DetrackURL.clean(nothingToRemove)?.url == nothingToRemove
+               && DetrackURL.outcome(for: DetrackURL.clean(nothingToRemove), input: nothingToRemove) == .unchanged,
                "a link with no tracked parameter is returned byte for byte and reads as unchanged")
         for untouched in [
             "https://example.com/",
@@ -394,21 +394,21 @@ enum RepositoryFeatureTests {
             "https://user:pw@example.com:8443/p?id=1",
             "https://[::1]:8443/p?id=1",
         ] {
-            suite.expect(URLCleaning.clean(untouched)?.url == untouched,
+            suite.expect(DetrackURL.clean(untouched)?.url == untouched,
                    "a link with no tracked parameter is never re-encoded, reordered or normalised: \(untouched)")
         }
-        expectEqual(URLCleaning.clean("https://example.com/?flag&utm_medium&utm_source=news&id=1")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://example.com/?flag&utm_medium&utm_source=news&id=1")?.url ?? "",
                     "https://example.com/?flag&id=1",
                     "a pair with no equals sign is judged by its whole text and a valueless tracker still goes")
-        expectEqual(URLCleaning.clean("https://example.com/?%75tm_source=news&id=1")?.url ?? "",
+        expectEqual(DetrackURL.clean("https://example.com/?%75tm_source=news&id=1")?.url ?? "",
                     "https://example.com/?id=1",
                     "a tracker name spelled percent-encoded is decoded before it is matched")
-        suite.expect(URLCleaning.clean("https://example.com/?utm_source=a&fbclid=b&utm_source=c")?.removed
+        suite.expect(DetrackURL.clean("https://example.com/?utm_source=a&fbclid=b&utm_source=c")?.removed
                 == ["utm_source", "fbclid"],
                "a name repeated in one link is still reported once")
 
         let unicodeURL = "https://éxample.com/cafe\u{0301}?x=%2f&q=é#re\u{0301}sume\u{0301}"
-        let unchangedUnicode = URLCleaning.clean(unicodeURL)
+        let unchangedUnicode = DetrackURL.clean(unicodeURL)
         suite.expect(unchangedUnicode?.url.utf8.elementsEqual(unicodeURL.utf8) == true
                && unchangedUnicode?.removed.isEmpty == true,
                "a no-op preserves Unicode spelling and existing escapes byte for byte")
@@ -426,53 +426,53 @@ enum RepositoryFeatureTests {
             ("https://example.com/p#fragment?utm_source=x", "https://example.com/p#fragment?utm_source=x"),
         ]
         for (input, expected) in preservedURLCases {
-            suite.expect(URLCleaning.clean(input)?.url.utf8.elementsEqual(expected.utf8) == true,
+            suite.expect(DetrackURL.clean(input)?.url.utf8.elementsEqual(expected.utf8) == true,
                    "cleaning preserves every surviving byte, including delimiters beside combining marks: \(input)")
         }
         for separator in ["\n", "\r\n", "\t", " ", "\u{00A0}"] {
-            suite.expect(URLCleaning.clean("https://a.example/x?utm_source=x\(separator)https://b.example/y") == nil,
+            suite.expect(DetrackURL.clean("https://a.example/x?utm_source=x\(separator)https://b.example/y") == nil,
                    "automatic URL cleaning cannot discard a second link from a separated text copy")
         }
 
-        suite.expect(URLCleaning.canRewritePasteboard(types: [
+        suite.expect(DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.url", "public.url-name",
             "NSStringPboardType", "NSURLPboardType",
         ]), "a plain link copy can be rewritten")
-        suite.expect(!URLCleaning.canRewritePasteboard(types: []),
+        suite.expect(!DetrackURL.canRewritePasteboard(types: []),
                "an empty pasteboard is left alone")
-        suite.expect(URLCleaning.canRewritePasteboard(types: [
+        suite.expect(DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.html", "public.rtf", "com.apple.flat-rtfd",
             "public.utf16-external-plain-text",
         ]), "formatted copies of the same link are dropped by the rewrite, not protected")
-        suite.expect(URLCleaning.canRewritePasteboard(types: [
+        suite.expect(DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.url", "org.chromium.source-url",
             "org.chromium.web-custom-data", "com.apple.WebKit.custom-pasteboard-data",
             "dyn.ah62d4rv4gu8y6y4grf0gn5xbrzw1gydcr7u1e3cytf2gn",
         ]), "a browser's or a messaging app's private notes about the copy do not block the rewrite")
-        suite.expect(URLCleaning.canRewritePasteboard(types: [
+        suite.expect(DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.url", "com.apple.linkpresentation.metadata",
         ]), "Safari's rich-link metadata can be rewritten with the link")
-        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+        suite.expect(!DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.url", "public.tiff", "public.png",
         ]), "a copied picture with its source link as text is left alone")
-        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+        suite.expect(!DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.file-url", "NSFilenamesPboardType",
-        ]) && !URLCleaning.canRewritePasteboard(types: [
+        ]) && !DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "NSFilenamesPboardType",
-        ]) && !URLCleaning.canRewritePasteboard(types: [
+        ]) && !DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "com.apple.pasteboard.promised-file-url",
             "com.apple.pasteboard.promised-file-content-type",
         ]), "a copied or promised file is left alone")
-        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+        suite.expect(!DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "com.adobe.pdf",
-        ]) && !URLCleaning.canRewritePasteboard(types: [
+        ]) && !DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "public.mpeg-4",
-        ]) && !URLCleaning.canRewritePasteboard(types: [
+        ]) && !DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "com.apple.webarchive",
         ]), "a document, a movie or a web archive next to the text is left alone")
-        suite.expect(!URLCleaning.canRewritePasteboard(types: [
+        suite.expect(!DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "org.nspasteboard.ConcealedType",
-        ]) && !URLCleaning.canRewritePasteboard(types: [
+        ]) && !DetrackURL.canRewritePasteboard(types: [
             "public.utf8-plain-text", "org.nspasteboard.TransientType",
         ]), "a concealed or transient copy is never rewritten")
 
@@ -494,42 +494,42 @@ enum RepositoryFeatureTests {
             (chromiumTypes, 1, "<a href=\"https://example.com/\">\(pollLink)</a>", false, false,
              "a link pointing somewhere else"),
         ] {
-            let pasteboard = URLCleanerPollHost.Pasteboard.general
-            pasteboard.types = types.map(URLCleanerPollHost.Kind.init(rawValue:))
+            let pasteboard = DetrackURLPollHost.Pasteboard.general
+            pasteboard.types = types.map(DetrackURLPollHost.Kind.init(rawValue:))
             pasteboard.items = items
             pasteboard.text = pollLink
             pasteboard.html = html
             pasteboard.copiedDuringRead = copiedDuringRead
-            URLCleanerPollHost.written = []
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
-            suite.expect(URLCleanerPollHost.written == (expected ? ["https://x.com/a/status/1"] : []),
-                   "automatic cleaning \(expected ? "rewrites" : "leaves alone") \(copy): \(URLCleanerPollHost.written)")
+            DetrackURLPollHost.written = []
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: DetrackURLPollHost.PollToken())
+            suite.expect(DetrackURLPollHost.written == (expected ? ["https://x.com/a/status/1"] : []),
+                   "automatic cleaning \(expected ? "rewrites" : "leaves alone") \(copy): \(DetrackURLPollHost.written)")
         }
         // The app a copy names as its source stays named after the rewrite,
         // so the clipboard history does not credit the link to the app in front.
         do {
-            let pasteboard = URLCleanerPollHost.Pasteboard.general
-            pasteboard.types = ["public.utf8-plain-text", "org.nspasteboard.source"].map(URLCleanerPollHost.Kind.init(rawValue:))
+            let pasteboard = DetrackURLPollHost.Pasteboard.general
+            pasteboard.types = ["public.utf8-plain-text", "org.nspasteboard.source"].map(DetrackURLPollHost.Kind.init(rawValue:))
             pasteboard.items = 1
             pasteboard.text = pollLink
             pasteboard.html = ""
             pasteboard.copiedDuringRead = false
             pasteboard.source = "com.example.writer"
-            URLCleanerPollHost.written = []
-            URLCleanerPollHost.writtenSources = []
-            URLCleanerPollHost.writtenRemote = []
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
+            DetrackURLPollHost.written = []
+            DetrackURLPollHost.writtenSources = []
+            DetrackURLPollHost.writtenRemote = []
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: DetrackURLPollHost.PollToken())
             pasteboard.source = nil
-            suite.expect(URLCleanerPollHost.written == ["https://x.com/a/status/1"]
-                    && URLCleanerPollHost.writtenSources == ["com.example.writer"]
-                    && URLCleanerPollHost.writtenRemote == [false],
-                   "automatic cleaning keeps the source a copy names: \(URLCleanerPollHost.writtenSources)")
-            pasteboard.types = ["public.utf8-plain-text", "com.apple.is-remote-clipboard"].map(URLCleanerPollHost.Kind.init(rawValue:))
-            URLCleanerPollHost.written = []
-            URLCleanerPollHost.writtenRemote = []
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
-            suite.expect(URLCleanerPollHost.written == ["https://x.com/a/status/1"] && URLCleanerPollHost.writtenRemote == [true],
-                   "automatic cleaning keeps a copy from another device marked as one: \(URLCleanerPollHost.writtenRemote)")
+            suite.expect(DetrackURLPollHost.written == ["https://x.com/a/status/1"]
+                    && DetrackURLPollHost.writtenSources == ["com.example.writer"]
+                    && DetrackURLPollHost.writtenRemote == [false],
+                   "automatic cleaning keeps the source a copy names: \(DetrackURLPollHost.writtenSources)")
+            pasteboard.types = ["public.utf8-plain-text", "com.apple.is-remote-clipboard"].map(DetrackURLPollHost.Kind.init(rawValue:))
+            DetrackURLPollHost.written = []
+            DetrackURLPollHost.writtenRemote = []
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: DetrackURLPollHost.PollToken())
+            suite.expect(DetrackURLPollHost.written == ["https://x.com/a/status/1"] && DetrackURLPollHost.writtenRemote == [true],
+                   "automatic cleaning keeps a copy from another device marked as one: \(DetrackURLPollHost.writtenRemote)")
         }
 
         // A title over the same link, an href the browser resolved and a
@@ -581,27 +581,27 @@ enum RepositoryFeatureTests {
              "formatted text that spells a case-sensitive path differently"),
         ]
         for markupCase in markupCases {
-            let pasteboard = URLCleanerPollHost.Pasteboard.general
-            pasteboard.types = chromiumTypes.map(URLCleanerPollHost.Kind.init(rawValue:))
+            let pasteboard = DetrackURLPollHost.Pasteboard.general
+            pasteboard.types = chromiumTypes.map(DetrackURLPollHost.Kind.init(rawValue:))
             pasteboard.items = 1
             pasteboard.text = markupCase.text
             pasteboard.html = markupCase.html
             pasteboard.copiedDuringRead = false
-            URLCleanerPollHost.written = []
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
-            suite.expect(URLCleanerPollHost.written == markupCase.expected,
+            DetrackURLPollHost.written = []
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: DetrackURLPollHost.PollToken())
+            suite.expect(DetrackURLPollHost.written == markupCase.expected,
                    "automatic cleaning \(markupCase.expected.isEmpty ? "leaves alone" : "rewrites") "
-                       + "\(markupCase.copy): \(URLCleanerPollHost.written)")
+                       + "\(markupCase.copy): \(DetrackURLPollHost.written)")
         }
 
         // Delayed providers can answer after the cleaner was turned off or
         // another app copied. The final source read must not reopen that race.
         for scenario in ["copy during source", "cancel during source", "cancel during HTML",
                          "copy during metadata", "cancel during metadata"] {
-            let pasteboard = URLCleanerPollHost.Pasteboard.general
-            let token = URLCleanerPollHost.PollToken()
-            pasteboard.types = (chromiumTypes + [URLCleanerLinkMetadata.pasteboardType.rawValue])
-                .map(URLCleanerPollHost.Kind.init(rawValue:))
+            let pasteboard = DetrackURLPollHost.Pasteboard.general
+            let token = DetrackURLPollHost.PollToken()
+            pasteboard.types = (chromiumTypes + [DetrackURLLinkMetadata.pasteboardType.rawValue])
+                .map(DetrackURLPollHost.Kind.init(rawValue:))
             pasteboard.items = 1
             pasteboard.text = pollLink
             pasteboard.html = titledCopy
@@ -610,17 +610,17 @@ enum RepositoryFeatureTests {
                 if scenario == "copy during source", kind == .source { pasteboard.changeCount += 1 }
                 if scenario == "cancel during source", kind == .source { token.isCancelled = true }
                 if scenario == "cancel during HTML", kind == .html { token.isCancelled = true }
-                if scenario == "copy during metadata", kind == URLCleanerLinkMetadata.pasteboardType {
+                if scenario == "copy during metadata", kind == DetrackURLLinkMetadata.pasteboardType {
                     pasteboard.changeCount += 1
                 }
-                if scenario == "cancel during metadata", kind == URLCleanerLinkMetadata.pasteboardType {
+                if scenario == "cancel during metadata", kind == DetrackURLLinkMetadata.pasteboardType {
                     token.isCancelled = true
                 }
             }
-            URLCleanerPollHost.written = []
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: token)
+            DetrackURLPollHost.written = []
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: token)
             pasteboard.onRead = nil
-            suite.expect(URLCleanerPollHost.written.isEmpty,
+            suite.expect(DetrackURLPollHost.written.isEmpty,
                          "automatic cleaning preserves the clipboard after \(scenario)")
         }
 
@@ -628,15 +628,15 @@ enum RepositoryFeatureTests {
         // that never closes is read once rather than once per '<'.
         for (html, shape) in [(String(repeating: "<", count: 20_000), "unclosed tags"),
                               (String(repeating: "<style>", count: 6_000), "unclosed elements")] {
-            let pasteboard = URLCleanerPollHost.Pasteboard.general
-            pasteboard.types = chromiumTypes.map(URLCleanerPollHost.Kind.init(rawValue:))
+            let pasteboard = DetrackURLPollHost.Pasteboard.general
+            pasteboard.types = chromiumTypes.map(DetrackURLPollHost.Kind.init(rawValue:))
             pasteboard.items = 1
             pasteboard.text = pollLink
             pasteboard.html = html
             pasteboard.copiedDuringRead = false
-            URLCleanerPollHost.written = []
+            DetrackURLPollHost.written = []
             let started = Date()
-            _ = URLCleanerPollHost.pollPasteboard(sinceChangeCount: 0, token: URLCleanerPollHost.PollToken())
+            _ = DetrackURLPollHost.pollPasteboard(sinceChangeCount: 0, token: DetrackURLPollHost.PollToken())
             let elapsed = Date().timeIntervalSince(started)
             suite.expect(elapsed < 0.25, "automatic cleaning reads a copy of \(shape) in one pass: \(elapsed) s")
         }
@@ -1653,11 +1653,11 @@ enum RepositoryFeatureTests {
         // A saved shelf may only be read through the loader that distinguishes
         // an unreadable or partial store from a valid empty one.
         let rawShelfStoreDecoders = repository.swiftPaths.compactMap { path in
-            repository.source(at: path).contains("decode([ShelfPersistedItem]")
+            repository.source(at: path).contains("decode([FileCachePersistedItem]")
                 ? (path as NSString).lastPathComponent : nil
         }
         suite.expect(!repository.swiftPaths.isEmpty && rawShelfStoreDecoders.isEmpty,
-               "the saved shelf is read only through ShelfPersistenceSupport.load, "
+               "the saved shelf is read only through FileCachePersistenceSupport.load, "
                + "found a bare decode in \(rawShelfStoreDecoders.sorted()) "
                + "across \(repository.swiftPaths.count) scanned files")
 
@@ -1926,7 +1926,7 @@ enum RepositoryFeatureTests {
         let ownershipGuards = ["isShelfOwnedFile", "discardablePaths", "ownedPayloadURLs",
                                "isRegularFile", "tempDir", "legacyDir", "root", "uuidString",
                                "storeRoot", "contentsOfDirectory"]
-        for path in ["Sources/Lattice/Services/Shelf/ShelfService.swift",
+        for path in ["Sources/Lattice/Services/FileCache/FileCacheService.swift",
                      "Sources/Lattice/Services/QuickTools/RecentCaptureService.swift",
                      "Sources/Lattice/Services/QuickTools/RecentCaptureStore.swift"] {
             let lines = repository.lines(at: path)

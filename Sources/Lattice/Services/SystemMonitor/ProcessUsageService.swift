@@ -184,10 +184,10 @@ final class ProcessUsageService {
     func canForceQuit(_ row: ProcessUsage) -> Bool {
         guard AppFeature.killProcess.isAvailable,
               let startedAt = row.startedAt,
-              KillProcessService.startTime(for: row.pid) == startedAt,
+              ProcessManagerService.startTime(for: row.pid) == startedAt,
               let executable = Self.executableName(row.pid) else { return false }
-        return !KillProcessSupport.isProtected(pid: row.pid, name: executable)
-            && !KillProcessSupport.isProtected(pid: row.pid, name: row.name)
+        return !ProcessManagerSupport.isProtected(pid: row.pid, name: executable)
+            && !ProcessManagerSupport.isProtected(pid: row.pid, name: row.name)
     }
 
     func confirmForceQuit(_ row: ProcessUsage, inNotch: Bool) {
@@ -216,7 +216,7 @@ final class ProcessUsageService {
 
     private func forceQuit(_ row: ProcessUsage, startedAt: UInt64) {
         guard canForceQuit(row) else { return }
-        KillProcessService.shared.kill(pid: row.pid, name: row.name, startedAt: startedAt, force: true)
+        ProcessManagerService.shared.kill(pid: row.pid, name: row.name, startedAt: startedAt, force: true)
     }
 
     private static func executableName(_ pid: pid_t) -> String? {
@@ -695,7 +695,7 @@ final class ProcessUsageService {
         guard AppFeature.killProcess.isAvailable, let sampleStartedAt else { return rows }
         return rows.enumerated().map { index, row in
             guard index < maximumCachedRows, !unsafeOwners.contains(row.pid),
-                  let startedAt = KillProcessService.startTime(for: row.pid),
+                  let startedAt = ProcessManagerService.startTime(for: row.pid),
                   Self.processExisted(row.pid, before: sampleStartedAt) else { return row }
             return ProcessUsage(pid: row.pid, name: row.name, value: row.value,
                                 networkDownBytesPerSec: row.networkDownBytesPerSec,

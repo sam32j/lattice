@@ -156,7 +156,7 @@ enum DockTileResolver {
         let described = instances.map {
             DockAppInstance(pid: $0.processIdentifier,
                             launchTime: DockClickSupport.launchTime(
-                                processStartMicroseconds: KillProcessService.startTime(for: $0.processIdentifier),
+                                processStartMicroseconds: ProcessManagerService.startTime(for: $0.processIdentifier),
                                 launchDate: $0.launchDate))
         }
         let hit = TileKey(element: tile)

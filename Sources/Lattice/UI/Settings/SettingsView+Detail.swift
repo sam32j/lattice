@@ -31,10 +31,10 @@ extension SettingsView {
         case .wallpaper: DisplaySettings(focus: .wallpaper)
         case .killProcess:
             FeatureActivationPage(feature: .killProcess,
-                                  accessory: { AnyView(KillProcessRefreshButton()) }) {
-                KillProcessView(surface: .settings)
+                                  accessory: { AnyView(ProcessManagerRefreshButton()) }) {
+                ProcessManagerView(surface: .settings)
             }
-        case .urlCleaner: URLSanitizerSettings()
+        case .urlCleaner: DetrackURLSettings()
         case .cleaner: FeatureActivationPage(feature: .cleaner) { CleanerView() }
         case .media: FeatureActivationPage(feature: .mediaTools) { MediaSettings() }
         case .videoDownloader: VideoDownloaderSettings()
@@ -47,7 +47,7 @@ extension SettingsView {
         case .screenRecorder: ScreenRecorderSettings()
         case .windowLayout: WindowLayoutSettings()
         case .windowLayoutShortcuts: WindowLayoutShortcutsSettings()
-        case .shelf: ShelfSettings()
+        case .shelf: FileCacheSettings()
         case .shortcuts: ShortcutsSettings()
         case .dataPermissions: DataPermissionsSettings()
         case .about: AboutSettings()

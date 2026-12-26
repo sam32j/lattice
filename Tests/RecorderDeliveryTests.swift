@@ -66,8 +66,8 @@ enum RecorderDeliveryTests {
             replies.append(completion)
         }
     }
-    final class ShelfService {
-        static let shared = ShelfService()
+    final class FileCacheService {
+        static let shared = FileCacheService()
         var copies: [URL] = []
         func shelveRecordingCopy(from source: URL) { copies.append(source) }
     }
@@ -148,7 +148,7 @@ enum RecorderDeliveryTests {
         let preview = RecorderQuickPreviewController.shared
         defer {
             stash.replies = []
-            ShelfService.shared.copies = []
+            FileCacheService.shared.copies = []
             stash.prefersHardLink = []
             preview.previews = []
             RecorderFileCopy.copies = []
@@ -215,7 +215,7 @@ enum RecorderDeliveryTests {
                      "File Cache off never skips Recent Captures preservation")
         stash.replies.removeFirst()(preserved)
         suite.expect(RecorderFileCopy.copies.isEmpty && preview.previews == [preserved]
-                     && ShelfService.shared.copies.isEmpty
+                     && FileCacheService.shared.copies.isEmpty
                      && RecorderTakeStore.shared.deleted.contains(take.id),
                      "without File Cache, history persists and the redundant private take is released")
 
@@ -236,14 +236,14 @@ enum RecorderDeliveryTests {
                      && RecorderFileCopy.copies[0].to == destination
                      && preview.previews == [preserved]
                      && NSPasteboard.general.copied.first == (preserved as NSURL)
-                     && ShelfService.shared.copies.isEmpty,
+                     && FileCacheService.shared.copies.isEmpty,
                      "auto export and clipboard are independent; File Cache remains disabled")
 
         // A recording with a pointer track: the movie itself never shows it.
         stash.replies = []
         preview.previews = []
         RecorderFileCopy.copies = []
-        ShelfService.shared.copies = []
+        FileCacheService.shared.copies = []
         NSPasteboard.general.clearContents()
         let pointerTrack = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).bin")
         try? Data([1]).write(to: pointerTrack)
@@ -265,15 +265,15 @@ enum RecorderDeliveryTests {
                      && !everything.pendingDeliveryTakeIDs.contains(pointed.id),
                      "a recording shows at once while its pointer is still being drawn")
         RecordingStashTests.wait { RecorderTakeStore.waiting.count == 3 }
-        suite.expect(RecorderFileCopy.copies.isEmpty && ShelfService.shared.copies.isEmpty
+        suite.expect(RecorderFileCopy.copies.isEmpty && FileCacheService.shared.copies.isEmpty
                      && NSPasteboard.general.copied.isEmpty,
                      "no movie without its pointer is saved, copied or added to File Cache meanwhile")
         RecorderTakeStore.finishDrawing()
-        RecordingStashTests.wait { !RecorderFileCopy.copies.isEmpty && !ShelfService.shared.copies.isEmpty
+        RecordingStashTests.wait { !RecorderFileCopy.copies.isEmpty && !FileCacheService.shared.copies.isEmpty
             && !NSPasteboard.general.copied.isEmpty }
         suite.expect(RecorderFileCopy.copies.map(\.from) == [drawn]
                      && RecorderFileCopy.copies.first?.to.pathExtension == "mp4"
-                     && ShelfService.shared.copies == [drawn] && NSPasteboard.general.copied == [drawn as NSURL],
+                     && FileCacheService.shared.copies == [drawn] && NSPasteboard.general.copied == [drawn as NSURL],
                      "automatic save, clipboard and File Cache all get the movie with the pointer in it")
 
         RecorderFileCopy.copies = []
@@ -341,7 +341,7 @@ enum RecorderDeliveryTests {
         suite.expect(RecorderFileCopy.copies.map(\.from) == [pointed.videoURL],
                      "a recording stopped by a full disk is saved as recorded, with nothing left to draw into")
         RecorderTakeStore.drawing = [:]
-        ShelfService.shared.copies = []
+        FileCacheService.shared.copies = []
 
         let cached = Service()
         cached.defaults.set(false, forKey: DefaultsKey.recorderOpenEditor)
@@ -351,17 +351,17 @@ enum RecorderDeliveryTests {
         suite.expect(stash.replies.count == 1,
                      "File Cache on still creates the Recent Captures entry")
         stash.replies.removeFirst()(preserved)
-        suite.expect(ShelfService.shared.copies == [preserved],
-                     "File Cache on adds exactly one Shelf-owned recording copy")
+        suite.expect(FileCacheService.shared.copies == [preserved],
+                     "File Cache on adds exactly one FileCache-owned recording copy")
 
-        ShelfService.shared.copies.removeAll()
+        FileCacheService.shared.copies.removeAll()
         let disabledShelf = Service()
         disabledShelf.defaults.set(false, forKey: DefaultsKey.recorderOpenEditor)
         disabledShelf.defaults.set(true, forKey: DefaultsKey.recorderAddToFileCache)
         disabledShelf.defaults.set(false, forKey: DefaultsKey.shelfEnabled)
         disabledShelf.deliver(take, reason: nil)
         stash.replies.removeFirst()(preserved)
-        suite.expect(ShelfService.shared.copies.isEmpty,
+        suite.expect(FileCacheService.shared.copies.isEmpty,
                      "globally disabled File Cache does not receive hidden new files")
     }
 }

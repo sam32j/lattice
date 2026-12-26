@@ -951,7 +951,7 @@ final class RecentCaptureService: ObservableObject {
 
     private func publish() {
         // The history carousel/list always shows every retained capture.
-        // File Cache is a separate Shelf feature and never filters history.
+        // File Cache is a separate FileCache feature and never filters history.
         let value = store.entries
         DispatchQueue.main.async { [weak self] in
             self?.entries = value

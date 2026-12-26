@@ -46,7 +46,7 @@ final class NotchFileToolsService: ObservableObject {
     func mediaDropContent(for pasteboard: NSPasteboard) -> (tool: MediaTool, inputs: [URL])? {
         guard offersMediaDrop,
               !pasteboard.canReadObject(forClasses: [NSFilePromiseReceiver.self], options: nil) else { return nil }
-        let inputs = ShelfService.shared.fileURLs(from: pasteboard)
+        let inputs = FileCacheService.shared.fileURLs(from: pasteboard)
         // Mixed payloads stay in the shelf, where every companion is preserved.
         guard inputs.count >= (pasteboard.pasteboardItems?.count ?? 0) else { return nil }
         guard let tool = NotchFileToolsSupport.optimizationTool(for: inputs) else { return nil }
@@ -109,7 +109,7 @@ final class NotchFileToolsService: ObservableObject {
         mediaPresented = true
         mediaResults = media.$state.dropFirst().sink { state in
             guard case let .completed(result) = state, AppFeature.shelf.isAvailable else { return }
-            _ = ShelfService.shared.addFiles(result.outputURLs)
+            _ = FileCacheService.shared.addFiles(result.outputURLs)
         }
         return true
     }
@@ -161,7 +161,7 @@ final class NotchFileToolsService: ObservableObject {
                         guard let self, self.generation == id else { return }
                         self.completed += 1
                         self.outputURLs.append(output)
-                        if AppFeature.shelf.isAvailable { _ = ShelfService.shared.addFiles([output]) }
+                        if AppFeature.shelf.isAvailable { _ = FileCacheService.shared.addFiles([output]) }
                     }
                 } catch is CancellationError { break }
                 catch { failure = error.localizedDescription; break }

@@ -30,7 +30,7 @@ struct ScreenshotEditorView: View {
     @State private var toolOptionsShown = false
     @State private var sharing = false
     @State private var sharedRecord: ScreenshotShareRecord?
-    @State private var shareAnchor = ShelfSharePickerAnchor.Anchor()
+    @State private var shareAnchor = FileCacheSharePickerAnchor.Anchor()
     @State private var sideBarAvailableHeight: CGFloat = 0
     @AppStorage(DefaultsKey.screenshotToolShortcuts) private var bindingsRaw = ""
     @AppStorage(DefaultsKey.screenshotToolShortcutsEnabled) private var toolShortcutsEnabled = true
@@ -920,7 +920,7 @@ struct ScreenshotEditorView: View {
             .buttonStyle(.borderless)
             .screenshotIconHover()
             .focusable(false)
-            .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+            .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
             .screenshotSafeHelp(strings.shareButton)
             .accessibilityLabel(strings.shareButton)
 

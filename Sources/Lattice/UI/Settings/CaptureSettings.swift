@@ -55,7 +55,7 @@ struct CaptureSettings: View {
         FeatureStrings.screenshot(l10n.language)
     }
 
-    private var watcherStrings: NotchWatchStrings {
+    private var watcherStrings: ScreenWatcherStrings {
         FeatureStrings.notchWatch(l10n.language)
     }
 
@@ -222,7 +222,7 @@ struct CaptureSettings: View {
                     ScreenshotService.shared.syncWithPreferences()
                     ScreenTextService.shared.syncWithPreferences()
                     ScreenCaptureService.shared.syncWithPreferences()
-                    NotchWatchService.shared.syncWithPreferences()
+                    ScreenWatcherService.shared.syncWithPreferences()
                 }
             ), requiring: [.screenRecording], feature: .screenshot)
                 .labelsHidden()
@@ -261,7 +261,7 @@ struct CaptureSettings: View {
                 set: { enabled in
                     watcherEnabled = enabled
                     features.setAvailable([.notchWatch], enabled)
-                    NotchWatchService.shared.syncWithPreferences()
+                    ScreenWatcherService.shared.syncWithPreferences()
                     NotchService.shared.syncWithPreferences()
                 }
             ), requiring: [.screenRecording], feature: .notchWatch)
@@ -276,7 +276,7 @@ struct CaptureSettings: View {
                         role: .screenWatcher,
                         enabledKey: DefaultsKey.notchWatchShortcutEnabled
                     ) {
-                        NotchWatchService.shared.syncWithPreferences()
+                        ScreenWatcherService.shared.syncWithPreferences()
                     }
                     if islandEnabled {
                         SettingsControlRow(title: watcherStrings.openAt) {

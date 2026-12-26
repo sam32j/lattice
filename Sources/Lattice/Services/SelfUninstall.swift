@@ -120,7 +120,7 @@ enum SelfUninstall {
         QuickToolHotkey.unregisterAll()
         HotkeyManager.shared.setEnabled(false)
         ClipboardHistoryService.shared.suspendShortcut()
-        ShelfService.shared.suspendShortcut()
+        FileCacheService.shared.suspendShortcut()
         SoundOutputSwitcher.shared.suspendShortcut()
         ScrollInverter.shared.suspend()
         FocusFollowsMouseService.shared.stop()

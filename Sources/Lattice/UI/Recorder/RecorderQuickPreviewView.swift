@@ -14,7 +14,7 @@ final class RecorderQuickPreviewPanel: OverlayPanel {
 struct RecorderQuickPreviewView: View {
     let url: URL
     @ObservedObject var model: RecorderQuickPreviewModel
-    let shareAnchor: ShelfSharePickerAnchor.Anchor
+    let shareAnchor: FileCacheSharePickerAnchor.Anchor
     let embedded: Bool
     let onClose: () -> Void
     let onEdit: () -> Void
@@ -78,7 +78,7 @@ struct RecorderQuickPreviewView: View {
             .buttonStyle(NotchButtonStyle(cornerRadius: 8))
             .controlSize(.small)
             .focusable(false)
-            .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+            .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
             .screenshotSafeHelp(screenshot.shareButton)
             .accessibilityLabel(screenshot.shareButton)
 
@@ -269,7 +269,7 @@ struct RecorderQuickPreviewView: View {
                         thumbnailButton(symbol: "play.fill", title: CaptureInterfaceStrings.localized(l10n.language).quickLook, action: onQuickLook)
                         thumbnailButton(symbol: "square.and.arrow.up",
                                         title: screenshot.shareButton, action: onShare)
-                            .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+                            .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
                         if UserDefaults.standard.bool(forKey: DefaultsKey.recorderSharingEnabled) {
                             quickLinkFloatingControl
                         }

@@ -29,16 +29,16 @@ enum MediaWorkspaceLayoutTests {
     }
 
     final class Presentation {
-        let archives: ShelfDropRoutingContract.NotchFileToolsService
+        let archives: FileCacheDropRoutingContract.NotchFileToolsService
         var heights: [CGFloat] = []
-        init(_ archives: ShelfDropRoutingContract.NotchFileToolsService) { self.archives = archives }
+        init(_ archives: FileCacheDropRoutingContract.NotchFileToolsService) { self.archives = archives }
         func refreshPresentation() {
             if let height = archives.mediaContentHeight { heights.append(height) }
         }
     }
 
     class HeightState {
-        let archives = ShelfDropRoutingContract.NotchFileToolsService()
+        let archives = FileCacheDropRoutingContract.NotchFileToolsService()
         lazy var service = Presentation(archives)
     }
 
@@ -108,7 +108,7 @@ enum MediaWorkspaceLayoutTests {
     }
 
     private static func inputDelivery(_ suite: TestSuite, settle: (() -> Bool) -> Bool) {
-        typealias Routing = ShelfDropRoutingContract
+        typealias Routing = FileCacheDropRoutingContract
         let board = NSPasteboard.withUniqueName()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let previousShelf = Routing.UserDefaults.standard.enabled
@@ -138,11 +138,11 @@ enum MediaWorkspaceLayoutTests {
                     board.writeObjects([url as NSURL])
                     notch.beginFileDrop(board)
                     suite.expect(notch.opened.isEmpty && !notch.choosingFileDropDestination,
-                                 "entering from the edge leaves the active media card visible with Shelf on or off")
+                                 "entering from the edge leaves the active media card visible with FileCache on or off")
                     selection.tool = tool
                     selection.inputs = []
                     suite.expect(receiver.acceptDrop([provider(url)]) && settle { selection.inputs == [url] },
-                                 "Finder file reaches the selected \(tool.rawValue) tool with Shelf enabled=\(shelfEnabled)")
+                                 "Finder file reaches the selected \(tool.rawValue) tool with FileCache enabled=\(shelfEnabled)")
                 }
             }
             selection.tool = .imageCompressor

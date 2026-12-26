@@ -4,7 +4,7 @@
 import Foundation
 
 /// A single disk image or app dragged onto the island, which it offers to
-/// install or uninstall beside the Shelf.
+/// install or uninstall beside the FileCache.
 enum NotchAppDrop: Equatable {
     case install(URL)
     case uninstall(URL)
