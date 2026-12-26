@@ -36,6 +36,11 @@ enum ShelfDragCompletionContract {
     }
 
     /// Real view attachment and pasteboard items, without an interactive drag.
+    struct ShelfTooltipPopover {
+        static let shared = Self()
+        func hide() {}
+    }
+
     class TileState: NSView {
         var item: Service.Item
         let isSelected: Bool
@@ -125,6 +130,24 @@ enum ShelfDragCompletionTests {
 
     static func run(_ suite: TestSuite) {
         _ = NSApplication.shared
+        let source = Context.Service()
+        let a = UUID(), b = UUID(), c = UUID()
+        let first = source.caches.current
+        source.items = Context.dragItems([a, b])
+        source.caches.start(items: [a, b])
+        let second = source.caches.current
+        source.promiseTransfers[UUID()] = (second, nil)
+        source.openCache(first)
+        source.caches.put([c], in: second)
+        source.items += Context.dragItems([c])
+        suite.expect(source.caches.cache(of: c) == second, "a delivery keeps its empty destination across cache switches")
+        source.selection = [a, b]
+        source.selectionAnchor = a
+        source.pinnedIDs = [a]
+        source.activeInternalDragIDs = [a]
+        suite.expect(source.moveInternalDrag(to: second) && source.selectedItems().map(\.id) == [b]
+                     && source.selectionAnchor == nil && source.pinnedIDs == [a],
+                     "moving a selected file clears its source selection and keeps its pin")
         for pinned in [false, true] {
             for close in [false, true] {
                 for accepted in [false, true] {
