@@ -2763,12 +2763,6 @@ final class NotchService: ObservableObject {
         }
     }
 
-    /// A held banner lost its timer; once nothing holds it, it gets its time.
-    private func restartNoticeDismissalIfHeld() {
-        guard let notice, noticeWork == nil else { return }
-        scheduleNoticeDismissal(after: notice.event.duration)
-    }
-
     private func scheduleNoticeDismissal(after duration: TimeInterval) {
         noticeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.dismissNotice() }
@@ -6463,7 +6457,7 @@ final class NotchService: ObservableObject {
                 guard let self,
                     self.expanded,
                     !self.showingSections,
-                    [.hub, .controls].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .wallpaper
                 else {
                     return
@@ -6485,7 +6479,7 @@ final class NotchService: ObservableObject {
             guard let self,
                 self.expanded,
                 !self.showingSections,
-                [.hub, .controls].contains(self.selected),
+                self.selected == .hub,
                 LatticeHubService.shared.activeUtility == .urlCleaner
             else {
                 return
@@ -6503,7 +6497,7 @@ final class NotchService: ObservableObject {
                 guard let self,
                     self.expanded,
                     !self.showingSections,
-                    [.hub, .controls].contains(self.selected),
+                    self.selected == .hub,
                     LatticeHubService.shared.activeUtility == .windowLayout
                 else {
                     return

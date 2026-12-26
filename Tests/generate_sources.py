@@ -397,8 +397,6 @@ def main():
           + tool_only_pages + "\n"
           + declaration(directory_pages, "    static func sections(")
               .replace("SuperKeyService.shared.source", ".capsLock")
-              .replace("NotchSupport.hasNotchedDisplay", "true")
-              .replace("NotchSupport.hasDisplayWithoutNotch", "false")
               .replace("CaptureSettings.title(for: language)", "\"Screen Captures\"")
               .replace("$0.hubTitle(s, hub: FeatureStrings.catalog(language))", "$0.rawValue")
           + declaration("Sources/Lattice/UI/Settings/SettingsUtilitiesDirectory.swift", "    static func utilityPages(")
@@ -1056,14 +1054,14 @@ def main():
           + declaration(monitor, "    private struct SamplingPlan").replace("private struct", "struct", 1)
           + declaration(monitor, "    private func currentPlan(").replace("private func", "func", 1)
           + "}\n"
-          # What the panel and its details ask the monitor for, as shipped.
+          # The readings requested by each metric detail.
           + "enum MetricDetailKind {\n"
           + "\n".join(line for line in declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift",
                                                    "enum MetricDetailKind:").splitlines()
                       if line.startswith("    case "))
           + "\n" + declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift", "    var monitorNeeds:",
                                scope="enum MetricDetailKind:")
-          + "}\nfinal class Panel: PanelFixture {\nvar monitorNeeds: SystemMonitorPanelNeeds { if let selectedMetric { return selectedMetric.monitorNeeds }; switch activeSection { case .system: return SystemMonitorPanelNeeds(system: true); case .network: return SystemMonitorPanelNeeds(network: true); case .disk: return SystemMonitorPanelNeeds(disk: true); case .power: return SystemMonitorPanelNeeds(power: true, powerCard: true); default: return .none } }\n}\n}\n")
+          + "}\n}\n")
     uninstall = "Sources/Lattice/Services/Uninstall/AppUninstaller.swift"
     bar = "Sources/Lattice/Services/CommandBar/CommandBarService.swift"
     for host, path in [("Panel", "Sources/Lattice/UI/DetrackURL/DetrackURLView.swift")]:
@@ -1830,12 +1828,11 @@ def main():
           + declaration(scratchpad_view, "    private func focusEditor(").replace("private func", "func", 1)
           + "}\nextension NotchCompactTests.Page {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "    private var pageSize:")
-              .replace("private var", "var", 1).replace("NotchSupport.controls()", "controls")
+              .replace("private var", "var", 1)
               .replace("NotchTimerService.shared", "NotchCompactTests.NotchTimerService.shared")
               .replace("NotchTimerSupport.savedMode()", "timerMode")
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "    private var headerFeedback:")
-              .replace("private var", "var", 1).replace("NotchSupport.controls()", "controls")
-              .replace("BrightnessService.shared.islandSliderShowsFocusedDisplay", "brightnessSlider")
+              .replace("private var", "var", 1)
           + "}\n")
     write("ReviewShortcutFeedback.swift", "import Foundation\nextension WindowLayoutFeedbackTests {\n"
           + "".join("final class " + name + ": State {\n"
@@ -1939,7 +1936,7 @@ def main():
         "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
-    for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
+    for call in ["NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
                  "NotchSupport.hiddenShowsActivity"]:
         music_visibility = music_visibility.replace(call + "()", call + "(in: ReviewDefaults.current)")
     music_visibility = music_visibility.replace("NotchSupport.routes(.track)",

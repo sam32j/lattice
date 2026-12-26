@@ -13,14 +13,6 @@ final class NotchLiveQuickActionsEditorController {
 
     private init() {}
 
-    func show() {
-        NotchService.shared.open(.hub, takeFocus: true)
-        guard NotchService.shared.expanded, NotchService.shared.selected == .hub else { return }
-        LatticeHubService.shared.activeUtility = nil
-        LatticeHubService.shared.isEditing = true
-        updateLiveBackdrop()
-    }
-
     func updateLiveBackdrop() {
         let active = LatticeHubService.shared.isEditing
             && NotchService.shared.expanded && NotchService.shared.selected == .hub
@@ -48,7 +40,7 @@ final class NotchLiveQuickActionsEditorController {
         }
     }
 
-    func dismiss() {
+    private func dismiss() {
         backdropPanels.forEach { $0.orderOut(nil) }
         backdropPanels.removeAll()
     }

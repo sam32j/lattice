@@ -3371,7 +3371,8 @@ enum NotchAgentTests {
         suite.expect(geometry.expandedSize(module: .agents, agentsHeight: 96).height
                         == geometry.headerTopInset + geometry.headerChromeHeight + 96
                         && geometry.expandedSize(module: .agents, agentsHeight: 900).height
-                        == geometry.headerTopInset + geometry.headerChromeHeight + max(geometry.contentBudget, geometry.pageBudget)
+                        == geometry.headerTopInset + geometry.headerChromeHeight
+                            + max(geometry.pageBudget, geometry.screen.height - geometry.safeContentTop - NotchLayout.bottomInset - 60)
                         && geometry.expandedSize(module: .agents, agentsHeight: 0).height
                         == geometry.headerTopInset + geometry.headerChromeHeight + NotchLayout.emptyHeight,
                      "a short set of cards leaves a short island and a long one grows to the room it has")

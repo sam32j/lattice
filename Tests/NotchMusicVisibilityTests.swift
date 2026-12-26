@@ -19,19 +19,6 @@ enum NotchMusicVisibilityTests {
         func stop() { running = false }
     }
     enum PowerSampler { static var hasInternalBattery = true }
-    struct MonitorNeeds {
-        var disk = false
-        var fanSpeed = false
-        var connectedDevices = false
-        static let none = Self()
-    }
-    struct Metric { let monitorNeeds = MonitorNeeds.none }
-    final class SystemMonitor {
-        static let shared = SystemMonitor()
-        var detailNeeds = MonitorNeeds.none
-        func setNotchDetailNeeds(_ needs: MonitorNeeds) { detailNeeds = needs }
-        func setNotchVisible(_ visible: Bool) {}
-    }
     final class CameraPreviewService {
         static let shared = CameraPreviewService()
         func hideEmbedded() {}
@@ -72,8 +59,7 @@ enum NotchMusicVisibilityTests {
         var commandBarClosings = 0
         var commandBarSurfaceSize = CGSize(width: 616, height: 132)
         func commandBarDidClose() { commandBarClosings += 1 }
-        var selected: NotchModule = .controls
-        var selectedMetric: Metric?
+        var selected: NotchModule = .hub
         var modules: [NotchModule] = []
         var captureSelectionInProgress = false
         var captureClose: (() -> Void)?
@@ -99,7 +85,6 @@ enum NotchMusicVisibilityTests {
         func calendarStripWing(for companion: NotchCompactActivity?, in geometry: NotchGeometry) -> CGFloat { calendarStripWing }
         var keepAwakeStripWing: CGFloat = 44
         func keepAwakeStripWing(in geometry: NotchGeometry) -> CGFloat { keepAwakeStripWing }
-        var notchNeedsMonitor = false
         var heldDrag = false
         var pinned = false
         var clipboardPinnedOnly = false
@@ -245,22 +230,20 @@ enum NotchMusicVisibilityTests {
             service.syncVisibleConsumers()
             suite.expect(!reader.running, "turning new song notices off stops that reader again")
             defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
-            for module in [NotchModule.music, .controls] {
-                service.selected = module
-                service.expanded = true
+            service.selected = .music
+            service.expanded = true
+            service.syncVisibleConsumers()
+            suite.expect(reader.running && service.surfaceSize == service.expandedSize,
+                   "Nothing still starts the music reader when its explicit controls open")
+            for playing in [true, false, true] {
+                reader.playback = .init(isPlaying: playing)
                 service.syncVisibleConsumers()
-                suite.expect(reader.running && service.surfaceSize == service.expandedSize,
-                       "Nothing still starts the music reader when its explicit controls open")
-                for playing in [true, false, true] {
-                    reader.playback = .init(isPlaying: playing)
-                    service.syncVisibleConsumers()
-                    suite.expect(reader.running && service.compactActivity == nil,
-                           "playback updates keep manually opened controls usable without enabling automatic music")
-                }
-                service.collapse()
-                suite.expect(!reader.running && !service.expanded && service.surfaceSize == closed,
-                       "closing manually opened controls stops the reader and never leaves a music strip behind")
+                suite.expect(reader.running && service.compactActivity == nil,
+                       "playback updates keep manually opened controls usable without enabling automatic music")
             }
+            service.collapse()
+            suite.expect(!reader.running && !service.expanded && service.surfaceSize == closed,
+                   "closing manually opened controls stops the reader and never leaves a music strip behind")
 
             defaults.set(NotchIdleContent.music.rawValue, forKey: DefaultsKey.notchIdleContent)
             defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
@@ -331,11 +314,10 @@ enum NotchMusicVisibilityTests {
         defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
         service.selected = .music
         service.expanded = true
-        for surface in ["sections", "unrelated", "hiddenModule", "hiddenControl"] {
+        for surface in ["sections", "unrelated", "hiddenModule", "hub"] {
             service.showingSections = surface == "sections"
-            service.selected = surface == "unrelated" ? .files : surface == "hiddenControl" ? .controls : .music
+            service.selected = surface == "unrelated" ? .files : surface == "hub" ? .hub : .music
             defaults.set(surface == "hiddenModule" ? "music" : "", forKey: DefaultsKey.notchHiddenModules)
-            defaults.set(surface == "hiddenControl" ? "music" : "", forKey: DefaultsKey.notchHiddenControls)
             service.modules = NotchSupport.modules(in: defaults)
             service.syncVisibleConsumers()
             suite.expect(!reader.running, "\(surface) cannot retain an invisible on-demand music reader")

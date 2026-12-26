@@ -374,9 +374,6 @@ enum NotchLayout {
         let width = max(0, size.width), height = max(0, size.height)
         return CGSize(width: min(width, height * 16 / 9), height: min(height, width * 3 / 4))
     }
-    /// The mixer's faders at their shortest, the whole page below the top
-    /// row: each track still long enough to drag between its icon and level.
-    static let mixerMinimumHeight: CGFloat = 104
     /// Breathing room every compact strip keeps from its silhouette.
     static let compactEdgeGap: CGFloat = 5
     /// Between a strip's trailing reading and the mute indicator beside it.
@@ -776,24 +773,10 @@ enum NotchLayout {
         return count <= 2 && band.leadingRoom >= bandLevelMinimumWidth ? count : 0
     }
 
-    /// A level reading at the trailing end of the home page's full row,
-    /// where the levels make room for it.
-    static let homeReadingWidth: CGFloat = 220
-    static let homeReadingMinimumWidth: CGFloat = 160
     /// The narrowest side a level reading names its percentage in: the
     /// least a page's row keeps beside a camera. Across from the player's
     /// cover a side has less, and the reading keeps its glyph and a meter.
     static let levelReadingDetailWidth: CGFloat = 92
-
-    /// How wide that reading is while every level keeps its narrowest; nil
-    /// when the row is too narrow for both, and the reading covers the
-    /// levels' side instead.
-    static func homeReadingWidth(levels: Int, side: CGFloat) -> CGFloat? {
-        let count = max(0, levels)
-        let held = count > 0 ? CGFloat(count) * bandLevelMinimumWidth + CGFloat(count - 1) * bandLevelSpacing : 0
-        let width = min(homeReadingWidth, side - bandLevelSpacing - held)
-        return width >= homeReadingMinimumWidth ? width : nil
-    }
 
     /// The home page: the levels a camera's row has no room for, the
     /// player's card and a rail of shortcuts. A tight budget shortens the
@@ -2434,18 +2417,6 @@ enum NotchEvent: String, CaseIterable {
 }
 
 enum NotchSupport {
-    /// Whether a connected display has a camera housing, wherever the island
-    /// is: it can be off, withdrawn with the lid closed or on another display.
-    static var hasNotchedDisplay: Bool {
-        NSScreen.screens.contains { $0.safeAreaInsets.top > 0 }
-    }
-
-    /// Whether a connected display, such as an external monitor, has no
-    /// camera housing, so the island can float there as a capsule.
-    static var hasDisplayWithoutNotch: Bool {
-        NSScreen.screens.contains { !($0.safeAreaInsets.top > 0) }
-    }
-
     /// The camera housing as the display's own outline cuts it, in the
     /// screen's coordinates. macOS reports every housing as a notch the
     /// height of the menu bar, but a display whose camera sits in a capsule
@@ -2692,16 +2663,6 @@ enum NotchSupport {
     /// Whether the island's own shortcut should hold its key.
     static func holdsShortcut(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShortcutEnabled)
-    }
-
-    /// Modules available in the Dynamic Island's Widgets section in Settings.
-    static let widgetModules: [NotchModule] = [
-        .music, .calendar, .notifications,
-        .timer, .downloads, .agents
-    ]
-
-    static func isWidgetModule(_ module: NotchModule) -> Bool {
-        widgetModules.contains(module)
     }
 
     static func modules(in defaults: UserDefaults = .standard) -> [NotchModule] {

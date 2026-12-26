@@ -8,7 +8,7 @@ import SwiftUI
 
 enum NotchTests {
     private static func railContracts(_ suite: TestSuite) {
-        suite.expect(NotchModule(rawValue: "system") == nil && !NotchSupport.widgetModules.map(\.rawValue).contains("system"),
+        suite.expect(NotchModule(rawValue: "system") == nil,
                      "System Monitor is a standalone Hub utility and not a Dynamic Island widget module")
         var legacySystemButton = NotchQuickButton(action: .module(.hub), side: .left)
         legacySystemButton.actionID = "system"
@@ -369,8 +369,7 @@ enum NotchTests {
                         // Across the top every level keeps its narrowest after the button.
                         let held = CGFloat(count) * least + CGFloat(count - 1) * NotchLayout.bandLevelSpacing
                         let used = button + held + NotchLayout.bandLevelSpacing
-                        let reading = NotchLayout.homeReadingWidth(levels: count, side: band.leadingRoom)
-                        rows = rows && inRow == count && used <= band.side && used + (reading ?? 0) <= band.side
+                        rows = rows && inRow == count && used <= band.side
                     }
                 }
                 let music = base.page(.music, controls: home, sectionsButton: true)
@@ -2227,11 +2226,6 @@ enum NotchTests {
                && NotchLayout.bandLevelCount(1, band: levelBand(side: 104, besideCamera: true, sectionsButton: true)) == 0
                && NotchLayout.bandLevelCount(2, band: levelBand(side: 104, besideCamera: true)) == 2,
                "past the sections button a level keeps its narrowest, or the levels move to the row below")
-        suite.expect(NotchLayout.homeReadingWidth(levels: 3, side: 504) == NotchLayout.homeReadingWidth
-               && NotchLayout.homeReadingWidth(levels: 3, side: 440) == 440 - 12 - 252
-               && NotchLayout.homeReadingWidth(levels: 3, side: 304) == nil
-               && NotchLayout.homeReadingWidth(levels: 0, side: 304) == NotchLayout.homeReadingWidth,
-               "a reading on the home page's full row leaves every level its narrowest, or covers them where both cannot fit")
 
         suite.expect(!NotchSupport.routesQuickPanel(in: defaults)
                && !NotchSupport.routesShelf(in: defaults)

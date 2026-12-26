@@ -91,14 +91,6 @@ final class BrightnessService: ObservableObject {
     /// built-in panel.
     @Published var focusedDisplayID: CGDirectDisplayID?
 
-    /// Whether the island's brightness slider is on and shows the focused
-    /// display, so a key that moved it moves the slider.
-    var islandSliderShowsFocusedDisplay: Bool {
-        BrightnessSupport.sliderShowsFocusedDisplay(
-            controlEnabled: UserDefaults.standard.bool(forKey: DefaultsKey.brightnessControlEnabled),
-            shown: displays.filter { $0.isActive && $0.method != nil }.map(\.id), focused: focusedDisplayID)
-    }
-
     private func focusKeyDisplay(_ id: CGDirectDisplayID) {
         guard BrightnessSupport.keyMovesFocus(islandOpen: NotchService.shared.expanded,
                                               focused: focusedDisplayID, key: id) else { return }

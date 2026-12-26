@@ -345,8 +345,6 @@ enum DefaultsKey {
     static let fanControlInterruptedStop = "fanControlInterruptedStop"
     static let fanControlDismissedStop = "fanControlDismissedStop"
     static let fanControlHelperVersion = "fanControlHelperVersion"
-    // Peripheral batteries in the Power views; also gates Bluetooth use.
-    static let monitorPwrPeripherals = "monitorPwrPeripherals"
     // System monitor — optional notifications for sustained or actionable conditions.
     static let monitorAlertCPU = "monitorAlertCPU"
     static let monitorAlertCPUTemperature = "monitorAlertCPUTemperature"
@@ -1301,8 +1299,6 @@ enum Defaults {
         DefaultsKey.fanControlResumeConfiguration: "",
         DefaultsKey.fanControlRecoveryNeeded: false,
         DefaultsKey.fanControlHelperVersion: "",
-        // Every per-item block shows by default; users hide what they don't want.
-        DefaultsKey.monitorPwrPeripherals: false,
         DefaultsKey.monitorAlertCPU: false,
         DefaultsKey.monitorAlertCPUTemperature: false,
         DefaultsKey.monitorAlertBatteryTemperature: false,
@@ -1572,7 +1568,6 @@ enum Defaults {
         migrateRecorderGIFScale(in: defaults)
         migrateLinearScrollAvailability(in: defaults)
         migrateRemovedScrollExceptions(in: defaults)
-        migratePowerPeripheralsVisibility(in: defaults)
         migrateSwitcherPreviewSize(in: defaults)
         migrateNotchWatchAvailability(in: defaults)
         migratePermanentInputControls(in: defaults)
@@ -1780,17 +1775,6 @@ enum Defaults {
         guard defaults.object(forKey: DefaultsKey.switcherPreviewSize) == nil else { return }
         defaults.set(defaults.string(forKey: DefaultsKey.previewSize) ?? "normal",
                      forKey: DefaultsKey.switcherPreviewSize)
-    }
-
-    /// The Power card listed peripheral batteries only while the menu bar
-    /// showed them. Copy that choice once, before defaults are registered,
-    /// so an update keeps the same card and starts no Bluetooth reads that
-    /// were not running. The value is saved even when off: turning on the
-    /// menu bar item later must not change the card at the next launch.
-    static func migratePowerPeripheralsVisibility(in defaults: UserDefaults) {
-        guard defaults.object(forKey: DefaultsKey.monitorPwrPeripherals) == nil else { return }
-        defaults.set(defaults.bool(forKey: DefaultsKey.menuBarPeripheralBattery),
-                     forKey: DefaultsKey.monitorPwrPeripherals)
     }
 
     /// When the user installs or runs a beta pre-release, activate the beta

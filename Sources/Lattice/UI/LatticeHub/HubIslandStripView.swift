@@ -58,7 +58,7 @@ struct HubIslandStripView<Content: View>: View {
 
     private var isShowingHubGrid: Bool {
         let notch = NotchService.shared
-        return notch.expanded && [.hub, .controls, .mixer].contains(notch.selected)
+        return notch.expanded && notch.selected == .hub
             && launcher.activeUtility == nil
     }
 

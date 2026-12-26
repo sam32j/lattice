@@ -134,7 +134,7 @@ extension AppFeature {
             case (.monitorPower, .notifications):
                 return boolFor(DefaultsKey.monitorAlertBattery)
                     || boolFor(DefaultsKey.monitorAlertBatteryTemperature)
-            case (.monitorPower, .bluetooth): return boolFor(DefaultsKey.monitorPwrPeripherals)
+            case (.monitorPower, .bluetooth): return boolFor(DefaultsKey.menuBarPeripheralBattery)
             case (.notchAccessories, .bluetooth):
                 return isAvailable(.notch) && boolFor(DefaultsKey.notchEnabled)
             case (.appUpdates, .notifications):

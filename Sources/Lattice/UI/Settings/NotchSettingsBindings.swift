@@ -121,10 +121,4 @@ extension NotchSettings {
          String(returnHome), homeModule, String(opensActivity), String(scratchpad),
          String(agentsEnabled), String(downloadsEnabled), String(watchEnabled), String(keepAwakeActivity), String(shortcutEnabled)]
     }
-
-    var orderedModules: [NotchModule] {
-        let stored = order.split(separator: ",").compactMap { NotchModule(rawValue: String($0)) }
-        var seen = Set<NotchModule>()
-        return (stored + NotchSupport.widgetModules).filter { seen.insert($0).inserted && NotchSupport.isWidgetModule($0) }
-    }
 }

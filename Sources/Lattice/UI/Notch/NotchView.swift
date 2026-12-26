@@ -482,19 +482,11 @@ struct NotchView: View {
     /// that wraps the camera lays out the leading side itself.
     private func bandRow(_ items: NotchBandItems, band: NotchBand, wraps: Bool) -> some View {
         let feedback = headerFeedback
-        // Across a full row the home page's levels fill the leading side, so
-        // a reading takes the trailing end and they make room for it.
-        let homeRow = !band.besideCamera && service.selected == .controls
-            && !service.showingSections && !service.modules.isEmpty
-        let homeReading = homeRow
-            ? NotchLayout.homeReadingWidth(levels: NotchSupport.controls().filter(\.isLevel).count, side: band.leadingRoom) : nil
         // The music page keeps its playback-app chooser on the trailing side.
         // A temporary volume/brightness/keyboard-light reading instead covers
         // the leading side, as it does on the other non-home pages.
-        let side: HorizontalEdge = (wraps && service.selected != .music) || homeReading != nil
-            ? .trailing : .leading
-        let readingWidth = homeReading ?? (band.besideCamera ? band.side : min(band.side, 220))
-        let makesRoom = homeReading != nil && feedback != nil
+        let side: HorizontalEdge = wraps && service.selected != .music ? .trailing : .leading
+        let readingWidth = band.besideCamera ? band.side : min(band.side, 220)
         let previewPinAtEdge = service.selected == .captures && service.captureContent != nil
         // A level reading covers its side for the moment it shows; the
         // controls there stay mounted, so a search keeps its focus.
@@ -506,22 +498,11 @@ struct NotchView: View {
                 items.leading
             }
         } trailing: {
-            if makesRoom {
-                Color.clear.frame(width: readingWidth)
-            } else {
-                // The island's own marks follow the page's controls while they
-                // fit their side, never pushing them under the camera; the menu
-                // offers the same actions either way.
-                // The capture preview's Island pin sits above, beside the
-                // camera. All of its original toolbar actions stay here.
-                HStack(spacing: 6) {
-                    items.trailing
-                    if !previewPinAtEdge { pinMark }
-                }
+            HStack(spacing: 6) {
+                items.trailing
+                if !previewPinAtEdge { pinMark }
             }
         }
-        // The levels ease aside for the reading and back.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: makesRoom)
         .overlay(alignment: side == .leading ? .leading : .trailing) {
             if let feedback {
                 NotchExpandedLevelView(notice: feedback, showsDetail: readingWidth >= NotchLayout.levelReadingDetailWidth)
@@ -691,17 +672,6 @@ struct NotchView: View {
     private var headerFeedback: NotchNotice? {
         guard let notice = service.notice, notice.level != nil,
               [.volume, .brightness, .keyboardLight].contains(notice.event) else { return nil }
-        // The home page shows its levels in the top row, or just below it,
-        // where they already move with the key; a reading over one would only
-        // repeat it. A level key's event shares its name with the level it moves.
-        // Brightness moves there only while its slider shows the display the
-        // key moved.
-        if service.selected == .controls, !service.showingSections, !service.modules.isEmpty,
-           let level = NotchControlItem(rawValue: notice.event.rawValue),
-           NotchSupport.controls().contains(level),
-           level != .brightness || BrightnessService.shared.islandSliderShowsFocusedDisplay {
-            return nil
-        }
         return notice
     }
 
