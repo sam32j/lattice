@@ -357,6 +357,11 @@ def main():
                 .replace("UserDefaults.standard", "self.defaults")
               for prefix in ["    private func deliver(", "    private func finishDelivery(",
                              "    private func finishPresentation(", "    private func sweepTakes()"])
+          + "}\nfinal class Preview: PreviewState {\n"
+          + "".join(declaration("Sources/Lattice/Services/Recorder/RecorderQuickPreviewController.swift", prefix)
+                    .replace("private func", "func", 1)
+              for prefix in ["    private func withFinishedRecording(", "    private func performCopy()",
+                             "    private func performDownload()"])
           + "}\nenum RecordingFileActions {\n"
           + "".join(declaration("Sources/Lattice/Services/Recorder/RecorderQuickPreviewController.swift", prefix)
               for prefix in ["    static func recordedAt(", "    static func place(",
