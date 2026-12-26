@@ -60,7 +60,7 @@ final class FileCacheActions: NSObject {
             guard NotchFileToolsService.shared.openMedia(tool, inputs: urls) else { return }
             NotchService.shared.open(.files)
         } else {
-            PanelMediaView.handedOver = (tool, urls)
+            PanelMediaView.receive(tool, inputs: urls)
             LatticeHubService.shared.show(forceFloating: true, initialUtility: .media)
         }
     }

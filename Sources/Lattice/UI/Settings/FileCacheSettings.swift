@@ -36,7 +36,6 @@ struct FileCacheSettings: View {
     }
     /// Whether anything but the shortcut can open File Cache, which is all the
     /// app list holds back.
-    private var opensWhileDragging: Bool { shake || edgeDrag || (onIsland ? dragReveal : dropZone) }
 
     var body: some View {
         Group {
@@ -102,7 +101,7 @@ struct FileCacheSettings: View {
             .frame(maxWidth: .infinity)
             .padding(22)
         }
-        .settingsExpansionAnimation(value: [hasIsland, onIsland, opensWhileDragging, dropZone, shortcutEnabled,
+        .settingsExpansionAnimation(value: [hasIsland, onIsland, shake, edgeDrag, dragReveal, dropZone, shortcutEnabled,
                                             shortcutAddsFinderSelection, shelf.hotkeyRegistrationFailed])
     }
 
@@ -132,14 +131,11 @@ struct FileCacheSettings: View {
                 }
                 .transition(.settingsReveal)
             }
-            if opensWhileDragging {
-                let list = FeatureStrings.mouseExceptions(l10n.language)
-                AppBundleList(title: list.listTitle, caption: text.ignoredCaption, action: .exclude,
-                              removeLabel: list.removeButton, bundleIDs: shelf.automaticExclusions,
-                              usesSheet: true, sheetTitle: list.listTitle, canRemove: { _ in true },
-                              onAdd: shelf.addAutomaticExclusion, onRemove: shelf.removeAutomaticExclusion)
-                    .transition(.settingsReveal)
-            }
+            let list = FeatureStrings.mouseExceptions(l10n.language)
+            AppBundleList(title: list.listTitle, caption: text.ignoredCaption, action: .exclude,
+                          removeLabel: list.removeButton, bundleIDs: shelf.automaticExclusions,
+                          usesSheet: true, sheetTitle: list.listTitle, canRemove: { _ in true },
+                          onAdd: shelf.addAutomaticExclusion, onRemove: shelf.removeAutomaticExclusion)
         }
     }
 

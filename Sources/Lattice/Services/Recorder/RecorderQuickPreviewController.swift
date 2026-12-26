@@ -26,7 +26,7 @@ final class RecorderQuickPreviewController {
     private var menuOpen = false
     private var quickLookOpen = false
     private var shownInNotch = false
-    private let presentationID = UUID()
+    private var presentationID = UUID()
     private let shareAnchor = FileCacheSharePickerAnchor.Anchor()
     private let sharePresenter = FileCacheSharePresenter()
     private let model = RecorderQuickPreviewModel(loadThumbnail: RecentCaptureService.recordingThumbnail)
@@ -37,6 +37,7 @@ final class RecorderQuickPreviewController {
               inNotch: Bool = CapturePresentationRouting.opensInIsland(origin: .external),
               openedFromHistory: Bool = false) {
         close()
+        presentationID = UUID()
         self.url = url
         self.closed = false
         self.pointerInside = false
@@ -47,8 +48,8 @@ final class RecorderQuickPreviewController {
         self.openedFromHistory = openedFromHistory
         closePolicy = CapturePreviewClosePolicy.current()
         model.show(url: url, initialThumbnail: initialThumbnail)
-        Task { @MainActor [weak self] in
-            guard let self, !self.closed, self.url == url else { return }
+        Task { @MainActor [weak self, presentationID] in
+            guard let self, !self.closed, self.presentationID == presentationID else { return }
             self.model.sharedRecord = QuickLinkMediaIndex.shared.latestRecording(for: url)
         }
 
@@ -267,17 +268,19 @@ final class RecorderQuickPreviewController {
         dismissWork = nil
         if let ready = RecorderTakeStore.finishedRecordingIfReady(for: url) { action(ready); return }
         model.handover = handover
-        Task { @MainActor [weak self] in
+        Task { @MainActor [weak self, presentationID] in
             let finished = await RecorderTakeStore.finishedRecording(for: url)
-            guard let self, !self.closed, self.url == url else { return }
+            guard let self, !self.closed, self.presentationID == presentationID else { return }
             self.model.handover = nil
             action(finished)
         }
     }
 
     private func performCopy() {
+        let before = NSPasteboard.general.changeCount
         withFinishedRecording(.copy) { [weak self] file in
             guard let self else { return }
+            guard NSPasteboard.general.changeCount == before else { self.scheduleAutoDismiss(); return }
             if RecordingFileActions.place(file) { self.completeQuickAction() } else { self.scheduleAutoDismiss() }
         }
     }
@@ -288,8 +291,8 @@ final class RecorderQuickPreviewController {
         dismissWork?.cancel()
         dismissWork = nil
         model.handover = .save
-        RecordingFileActions.save(url) { [weak self] saved in
-            guard let self, !self.closed, self.url == url else { return }
+        RecordingFileActions.save(url) { [weak self, presentationID] saved in
+            guard let self, !self.closed, self.presentationID == presentationID else { return }
             self.model.handover = nil
             if saved { self.completeQuickAction() } else { self.scheduleAutoDismiss() }
         }
@@ -561,13 +564,43 @@ enum RecordingFileActions {
     static func place(_ file: URL, announces: Bool = true) -> Bool {
         let strings = FeatureStrings.recorder(L10n.shared.language)
         let pasteboard = NSPasteboard.general
+        // A rendered movie can be evicted from the drag cache at any time.
+        // A private hard link keeps the bytes alive without copying a large
+        // movie on the main thread or changing the original recording.
+        let manager = FileManager.default
+        let cache = manager.temporaryDirectory.appendingPathComponent("Lattice-Drag-Cache", isDirectory: true)
+        var destination = file
+        var owned: URL?
+        if file.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL == cache.standardizedFileURL {
+            let folder = manager.temporaryDirectory.appendingPathComponent("Lattice-Clipboard-\(UUID())", isDirectory: true)
+            destination = folder.appendingPathComponent(file.lastPathComponent)
+            do {
+                try manager.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                try manager.linkItem(at: file, to: destination)
+                owned = folder
+            } catch {
+                try? manager.removeItem(at: folder)
+                NSSound.beep()
+                return false
+            }
+        }
         pasteboard.clearContents()
-        guard pasteboard.writeObjects([file as NSURL]) else {
+        guard pasteboard.writeObjects([destination as NSURL]) else {
+            if let owned { try? manager.removeItem(at: owned) }
             NSSound.beep()
             if !announces { QuickToolHUD.show(icon: "doc.on.doc", message: strings.exportFailed) }
             return false
         }
         pasteboard.declareLatticeSource()
+        if let owned {
+            let stamp = pasteboard.changeCount
+            let timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { timer in
+                guard NSPasteboard.general.changeCount != stamp else { return }
+                timer.invalidate()
+                try? FileManager.default.removeItem(at: owned)
+            }
+            timer.tolerance = 1
+        }
         if announces { QuickToolHUD.show(icon: "doc.on.doc", message: strings.copiedHUD) }
         return true
     }

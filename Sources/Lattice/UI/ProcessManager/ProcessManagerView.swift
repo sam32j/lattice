@@ -81,7 +81,7 @@ struct ProcessManagerView: View {
             ? ProcessManagerCatalog.islandSections(items, scope: scope,
                                                 notRespondingPIDs: activity.notResponding,
                                                 frontPID: frontPID, isKept: activity.isKept,
-                                                ownPID: ProcessInfo.processInfo.processIdentifier)
+                                                ownPID: ProcessInfo.processInfo.processIdentifier, heldOrder: displayOrder)
             : ProcessManagerCatalog.sections(items, scope: scope, query: query,
                                           frontPID: frontPID, isKept: activity.isKept,
                                           language: l10n.language)
@@ -152,7 +152,7 @@ struct ProcessManagerView: View {
             service.refresh(force: true)
         }
         .onChange(of: controlActiveState) { _, _ in updateTimer() }
-        .onChange(of: service.items) { _, newItems in
+        .onReceive(service.$items) { newItems in
             frontPID = QuitAppsActions.frontAppPID()
             activity.reconcile(with: newItems)
             if hoveredPID == nil { displayOrder = [:] }
@@ -162,7 +162,7 @@ struct ProcessManagerView: View {
                 ? [:]
                 : Dictionary(sections.map { ($0.scope, $0.items.map(\.pid)) }, uniquingKeysWith: { first, _ in first })
         }
-        .onChange(of: scopeRaw) { _, _ in confirmation = nil }
+        .onChange(of: scopeRaw) { _, _ in confirmation = nil; displayOrder = [:]; hoveredPID = nil }
         .onChange(of: query) { _, _ in
             confirmation = nil
             collapsedForQuery = []

@@ -16,6 +16,19 @@ enum RecorderDeliveryTests {
     enum AppFeature {
         enum shelf { static let isAvailable = true }
     }
+    final class RecorderQuickPreviewModel {
+        enum Handover { case copy, save }
+        var handover: Handover?
+    }
+    class PreviewState {
+        let model = RecorderQuickPreviewModel()
+        var dismissWork: DispatchWorkItem?
+        var closed = false, resumed = false
+        var url: URL?
+        var presentationID = UUID()
+        func completeQuickAction() { closed = true }
+        func scheduleAutoDismiss() { resumed = true }
+    }
     final class RecorderTakeStore {
         struct Take {
             let id: UUID; let videoURL: URL; let startedAt: Date = Date()
@@ -277,6 +290,46 @@ enum RecorderDeliveryTests {
                      "the Save button writes the movie with the pointer in it")
         suite.expect(NSPasteboard.general.copied == [NSURL(fileURLWithPath: "/newer")],
                      "something copied while the pointer was being drawn stays on the clipboard")
+
+        RecorderFileCopy.copies = []
+        let panel = Preview()
+        panel.url = preserved
+        panel.performCopy()
+        RecordingStashTests.wait { RecorderTakeStore.waiting.count == 1 }
+        NSPasteboard.general.clearContents()
+        _ = NSPasteboard.general.writeObjects([NSURL(fileURLWithPath: "/fresh")])
+        RecorderTakeStore.finishDrawing()
+        RecordingStashTests.wait { panel.model.handover == nil }
+        suite.expect(NSPasteboard.general.copied == [NSURL(fileURLWithPath: "/fresh")] && panel.resumed,
+                     "preview copy respects a newer clipboard and resumes dismissal")
+        for saving in [false, true] {
+            let reopened = Preview()
+            reopened.url = preserved
+            if saving { reopened.performDownload() } else { reopened.performCopy() }
+            RecordingStashTests.wait { RecorderTakeStore.waiting.count == 1 }
+            reopened.presentationID = UUID()
+            reopened.model.handover = .copy
+            RecorderTakeStore.finishDrawing()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            suite.expect(!reopened.closed && reopened.model.handover == .copy,
+                         "an old completion cannot dismiss a reopened recording")
+        }
+
+        let rendered = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Lattice-Drag-Cache/\(UUID())/recording.mp4")
+        do {
+            try FileManager.default.createDirectory(at: rendered.deletingLastPathComponent(), withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: rendered.deletingLastPathComponent()) }
+            try Data([7]).write(to: rendered)
+            suite.expect(RecordingFileActions.place(rendered), "a rendered recording copies")
+            let copied = NSPasteboard.general.copied.first as URL?
+            try FileManager.default.removeItem(at: rendered)
+            suite.expect(copied?.lastPathComponent == "recording.mp4" && copied.flatMap { try? Data(contentsOf: $0) } == Data([7]),
+                         "evicting the render does not break a copied recording")
+            if let copied, copied.deletingLastPathComponent().lastPathComponent.hasPrefix("Lattice-Clipboard-") {
+                try? FileManager.default.removeItem(at: copied.deletingLastPathComponent())
+            }
+        } catch { suite.expect(false, "recording clipboard fixture: \(error)") }
 
         RecorderFileCopy.copies = []
         let full = Service()
