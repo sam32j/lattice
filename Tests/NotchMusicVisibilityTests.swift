@@ -323,7 +323,6 @@ enum NotchMusicVisibilityTests {
             suite.expect(!reader.running, "\(surface) cannot retain an invisible on-demand music reader")
         }
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
-        defaults.set("", forKey: DefaultsKey.notchHiddenControls)
         service.modules = NotchSupport.modules(in: defaults)
         service.collapse()
         reader.playback = nil

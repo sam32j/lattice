@@ -401,9 +401,6 @@ final class NotchService: ObservableObject {
     /// the month grid, and how to close it; Escape closes it before the page.
     private var pageLayers: [NotchModule: () -> Void] = [:]
     private var trackingMenu = false { didSet { if oldValue != trackingMenu { musicSwipe.cancel() } } }
-    /// The home page's controls as the preferences last saved them, read with
-    /// the preferences: the open page's geometry is read on every layout pass.
-    private var homeControls: [NotchControlItem] = []
     private var fileInteractionActive = false
     private var keepsWorkingSurface: Bool {
         keepsWorkingSurfaceOnOutsideClick
@@ -1301,12 +1298,7 @@ final class NotchService: ObservableObject {
                           hubOptionsHeight: CGFloat = 0,
                           hubActiveUtilityHeight: CGFloat? = nil,
                           hubWidgetsHeight: CGFloat? = nil) -> CGSize {
-        let controls = NotchSupport.controls()
-        let sliders = controls.filter(\.isLevel).count
-        let shortcuts = controls.filter { !$0.isLevel && $0 != .music }.count
         return geometry.expandedSize(module: module,
-                                     shortcutCount: shortcuts,
-                                     sliderCount: sliders, controlsHaveMusic: controls.contains(.music),
                                      musicExtraHeight: musicExtraHeight, fileMediaHeight: fileMediaHeight,
                                      toolCount: toolCount, capturePreviewHeight: capturePreviewHeight,
                                      timerHasSession: NotchTimerService.shared.session.hasSession,
@@ -1367,14 +1359,7 @@ final class NotchService: ObservableObject {
             && !showingSections
         result.pageTop = expandedPageTop
         if result.pageTop == .wrapsCamera { result.pageTrailingControls = playerToggleCount }
-        // Under a preset each page takes the width it needs, up to the
-        // preset's; the empty island keeps the chosen width.
-        if !showingSections, !modules.isEmpty {
-            result.pageContentWidth = NotchLayout.naturalContentWidth(selected, controls: homeControls,
-                                                                      within: geometry.contentWidth)
-        } else {
-            result.sectionsButtonInRow = false
-        }
+        if showingSections || modules.isEmpty { result.sectionsButtonInRow = false }
         return result
     }
     /// With no sections the island shows only how to add them.
@@ -1952,7 +1937,6 @@ final class NotchService: ObservableObject {
         // the lid is closed does not start and stop them all again.
         guard screenIndex(in: NSScreen.screens) != nil else { withdrawFromMissingScreen(); return }
         refreshModules()
-        homeControls = NotchSupport.controls()
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
         NotchNotificationService.shared.syncWithPreferences()

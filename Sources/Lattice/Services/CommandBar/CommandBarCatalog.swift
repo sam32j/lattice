@@ -500,7 +500,7 @@ enum CommandBarCatalog {
                 icon: .symbol(awake.isActive ? "bolt.fill" : "bolt"),
                 shortcut: roleShortcut(.keepAwake),
                 isActive: awake.isActive,
-                // Keep awake only honours the preset durations and turns any
+                // Stay Awake only honours the preset durations and turns any
                 // other number into an indefinite session, so the plain row
                 // takes no number and each preset has a row of its own.
                 run: { _ in StayAwakeManager.shared.toggle() }))

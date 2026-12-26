@@ -109,7 +109,7 @@ extension NotchSettings {
          String(calendarTimeLeft), String(calendarHideSeconds),
          String(notificationsEnabled), String(dismissNativeNotifications), String(gesturesEnabled),
          String(liveEqualizer),
-         String(showPlayingMusic), String(showMusicWhenPaused), idle, hiddenControls, controlOrder, size,
+         String(showPlayingMusic), String(showMusicWhenPaused), idle, size,
          String(timerEnabled), String(timerSoundEnabled), String(hideTimerCountdown),
          String(cameraEnabled), String(accessoriesEnabled), String(hapticFeedback),
          String(shelfWindow), String(dragReveal),

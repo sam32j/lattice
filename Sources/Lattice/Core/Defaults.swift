@@ -679,7 +679,6 @@ enum DefaultsKey {
     // Travels with the controls so old backups migrate and later choices survive.
     static let notchScratchpadControlHidden = "notchScratchpadControlHidden"
     static let notchKeyboardLightControlHidden = "notchKeyboardLightControlHidden"
-    static let notchControlOrder = "notchControlOrder"
     static let notchSize = "notchSize"
     static let notchTranslucentBackground = "notchTranslucentBackground"
     static let notchHideMenuBarGap = "notchHideMenuBarGap"
@@ -1110,7 +1109,6 @@ enum Defaults {
         DefaultsKey.notchHiddenControls: NotchControlItem.defaultHidden,
         DefaultsKey.notchScratchpadControlHidden: false,
         DefaultsKey.notchKeyboardLightControlHidden: false,
-        DefaultsKey.notchControlOrder: "",
         DefaultsKey.notchSize: NotchSize.spacious.rawValue,
         DefaultsKey.notchHideMenuBarGap: false,
         DefaultsKey.notchHapticFeedback: true,

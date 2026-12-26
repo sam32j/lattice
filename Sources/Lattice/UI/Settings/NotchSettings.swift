@@ -62,8 +62,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchShowPlayingMusic) var showPlayingMusic = true
     @AppStorage(DefaultsKey.notchShowMusicWhenPaused) var showMusicWhenPaused = false
     @AppStorage(DefaultsKey.notchIdleContent) var idle = NotchIdleContent.music.rawValue
-    @AppStorage(DefaultsKey.notchHiddenControls) var hiddenControls = NotchControlItem.defaultHidden
-    @AppStorage(DefaultsKey.notchControlOrder) var controlOrder = ""
     @AppStorage(DefaultsKey.notchShowInCaptures) var showInCaptures = true
     @AppStorage(DefaultsKey.notchLockScreen) var lockScreen = false
     @AppStorage(DefaultsKey.notchSize) var size = NotchSize.spacious.rawValue

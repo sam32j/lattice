@@ -235,7 +235,7 @@ enum NotchDestinationContract {
                    "hiding automatic music preserves explicit opening of its controls")
             service.open(.controls)
             suite.expect(service.expanded && service.selected == .hub
-                   && NotchSupport.controls(in: defaults).contains(.music),
+                   && NotchControlItem.music.isAvailable(in: defaults),
                    "hiding automatic music preserves playback controls on the island's home page")
         }
         defaults.set(NotchIdleContent.music.rawValue, forKey: DefaultsKey.notchIdleContent)
