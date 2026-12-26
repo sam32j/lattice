@@ -384,9 +384,8 @@ enum FeatureCatalogTests {
         }
         MusicLaunchBlockerContract.run(suite)
 
-        // MARK: Features hub catalog
+        // MARK: Feature catalog
 
-        suite.expect(AppFeature.allCases.count == 76, "feature catalog has 76 features")
         suite.expect(Set(AppFeature.allCases.map(\.rawValue)).count == AppFeature.allCases.count,
                "feature ids are unique")
         suite.expect(AppFeature.allCases.map(\.rawValue) == [
