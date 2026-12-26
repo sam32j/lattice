@@ -19,18 +19,31 @@ struct PanelMediaView: View {
     var showHeader: Bool = true
     var onClose: () -> Void = {}
     /// What File Cache passes on to be worked with, once.
-    static var handedOver: (tool: MediaTool, inputs: [URL])?
+    private final class Handover: ObservableObject {
+        static let shared = Handover()
+        @Published var revision = UUID()
+        var pending: (tool: MediaTool, inputs: [URL])?
+    }
+
+    @ObservedObject private var handover = Handover.shared
+
+    static func receive(_ tool: MediaTool, inputs: [URL]) {
+        Handover.shared.pending = (tool, inputs)
+        Handover.shared.revision = UUID()
+    }
 
     var body: some View {
+        let revision = handover.revision
         // The Hub already scrolls its hosted utility content; one region only.
         MediaWorkspaceView(compact: true, showHeader: showHeader, onClose: onClose,
-                           initialInputs: Self.handedOver?.inputs ?? [], initialTool: Self.handedOver?.tool,
+                           initialInputs: handover.pending?.inputs ?? [], initialTool: handover.pending?.tool,
                            scrollsContent: false)
             .onAppear {
-                Self.handedOver = nil
+                if revision == handover.revision { handover.pending = nil }
                 PanelInteractionState.shared.viewKeepsPopoverOpen = true
             }
             .onDisappear { PanelInteractionState.shared.viewKeepsPopoverOpen = false }
+            .id(revision)
     }
 }
 

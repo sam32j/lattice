@@ -11,6 +11,7 @@ struct NotchFileDropActions {
     let accept: (NSPasteboard) -> Bool
     let exit: () -> Void
     var update: ((CGPoint) -> Bool)? = nil
+    var prepareAcceptance: (() -> Void)? = nil
 }
 
 /// `depart` keeps the leaving content on screen while the shape closes
@@ -2952,9 +2953,11 @@ private final class NotchCanvas: NSView {
         return acceptingDrag ? .copy : []
     }
 
-    func finishDrop(_ pasteboard: NSPasteboard) -> Bool {
+    func finishDrop(_ pasteboard: NSPasteboard, at point: CGPoint? = nil) -> Bool {
         guard acceptingDrag else { return false }
         defer { acceptingDrag = false; dropActions?.exit() }
+        dropActions?.prepareAcceptance?()
+        if let point, dropActions?.update?(point) == false { return false }
         return dropActions?.accept(pasteboard) == true
     }
 
@@ -2993,12 +2996,7 @@ private final class NotchCanvas: NSView {
             dropActions?.exit()
             return false
         }
-        if acceptingDrag, dropActions?.update?(convert(sender.draggingLocation, from: nil)) == false {
-            acceptingDrag = false
-            dropActions?.exit()
-            return false
-        }
-        return finishDrop(sender.draggingPasteboard)
+        return finishDrop(sender.draggingPasteboard, at: convert(sender.draggingLocation, from: nil))
     }
 
 #if LATTICE_DEVELOPMENT

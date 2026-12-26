@@ -150,7 +150,7 @@ enum NotchScreenRefreshContract {
         var idleContent = NotchIdleContent.music
         var compactActivity: Bool?
         var mascotWantsRoom = false
-        var wantsPersistentMicMuteIndicator = false
+        var needsMicMuteRoom = false
         var accessibilityGranted = true
         var coversMenus = false
         var menuSpaceTimer: Timer?
@@ -344,7 +344,7 @@ enum NotchScreenRefreshContract {
                      "the companion measures the menus, so it rests beside the camera only where its wings fit")
         companion.mascotWantsRoom = false
         companion.syncMenuSpaceMonitoring()
-        companion.wantsPersistentMicMuteIndicator = true
+        companion.needsMicMuteRoom = true
         companion.syncMenuSpaceMonitoring()
         suite.expect(companion.menuSpaceTimer != nil, "so does the mute indicator, with nothing else on the island")
         companion.hiddenInFullscreen = true
