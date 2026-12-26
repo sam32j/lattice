@@ -320,6 +320,14 @@ enum KillProcessCatalogTests {
                      && KillProcessCatalog.primaryAction(for: triageSections[0].items[2], isNotResponding: false) == .stop,
                      "Needs Attention rows keep their exact primary action: Force Quit, Quit, or Stop")
 
+        let held = KillProcessCatalog.islandSections(triageItems, scope: .apps, ownPID: own,
+                                                       heldOrder: [.apps: [201, 202, 200]])
+        suite.expect(held.map(\.scope) == [.apps] && held[0].items.map(\.pid) == [201, 202, 200]
+                     && held[0].items.last?.isUnresponsive == true,
+                     "hover keeps section and row positions while refreshing responsiveness")
+        suite.expect(KillProcessPrimaryAction.quit.confirmationKey(for: notion)
+                     != KillProcessPrimaryAction.forceQuit.confirmationKey(for: notion),
+                     "confirming Quit cannot silently escalate to Force Quit")
         // Reactive notRespondingPIDs also hoists a Dock app into Needs Attention.
         let reactiveSections = KillProcessCatalog.islandSections(triageItems, scope: .apps,
                                                                  notRespondingPIDs: [201], ownPID: own)

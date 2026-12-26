@@ -75,7 +75,9 @@ starting a multiplexer or a slow prompt:
 ## Keeping settings in your dotfiles
 
 At launch, Lattice loads `~/.config/lattice/settings.plist` if the file is new
-or its contents changed since it was last loaded.
+or its contents changed since it was last loaded. On the first upgrade from
+a version that did not record a fingerprint, Lattice applies the file once,
+including any changes made since the previous launch.
 An absolute `XDG_CONFIG_HOME` selects the parent of `lattice/`. The Developer
 build uses `lattice-dev/`. Git, Stow or Home Manager can own the file,
 including a symlink to a read-only target. Edits made during a session take
