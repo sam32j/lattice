@@ -398,6 +398,16 @@ enum SettingsFeatureTests {
                "the backup never carries a note about a start that did not finish")
         suite.expect(backupKeys.contains(DefaultsKey.lastLaunchedVersion),
                      "backups retain the last launched version without retired onboarding state")
+        suite.expect(!backupKeys.contains(DefaultsKey.diskImageInstallerOpensDiskImages),
+                     "a Mac's disk image association never travels in a backup")
+        for key in [DefaultsKey.monitorModulesBeforeOff, DefaultsKey.appManagerModulesBeforeOff] {
+            func restored(_ value: Any) -> Any? {
+                let payload = SettingsBackupSupport.payload(appVersion: "test") { $0 == key ? value : nil }
+                return SettingsBackupSupport.sanitizedSettings(from: payload)?[key]
+            }
+            suite.expect(restored(["cpu"]) as? [String] == ["cpu"] && restored(true) == nil
+                         && restored(["cpu", 12] as [Any]) == nil, "only module name lists restore for \(key)")
+        }
         let backupPayload = SettingsBackupSupport.payload(appVersion: "test") { key in
             key == DefaultsKey.switcherEnabled ? true : nil
         }
