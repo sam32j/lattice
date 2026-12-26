@@ -5,7 +5,7 @@ import Foundation
 
 /// What closed-lid screen dimming should do next, decided from plain values
 /// so it can be tested without a display, a lid or the option ever having
-/// run. `KeepAwakeManager` is the only caller and does the actual reading,
+/// run. `StayAwakeManager` is the only caller and does the actual reading,
 /// writing and persistence the decision implies.
 enum LidDimmingSupport {
     enum Action: Equatable {

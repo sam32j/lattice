@@ -319,9 +319,6 @@ struct Strings {
     let switcherShortcutHintWindows: String
     let switcherAppearanceDelay: String
     let switcherAppearanceDelayCaption: String
-    let switcherMaxColumns: String
-    let switcherMaxColumnsCaption: String
-    let switcherMaxColumnsAuto: String
     let switcherInstantSelection: String
     let switcherIgnoreHoverSelection: String
     let switcherMergeTabs: String
@@ -873,8 +870,6 @@ struct Strings {
     let scrollHorizontalModifierLabel: String
     let scrollHorizontalCommandKey: String
     let scrollHorizontalCaption: String
-    let switcherShowShortcutHints: String
-    let switcherShowShortcutHintsCaption: String
     let uninstallerHomebrewPackageFormat: String
     let uninstallerHomebrewCheckFailed: String
     let focusFollowsMouseName: String
@@ -1044,9 +1039,6 @@ extension Strings {
         switcherShortcutHintWindows: "Janelas",
         switcherAppearanceDelay: "Atraso ao segurar",
         switcherAppearanceDelayCaption: "Quanto tempo o atalho precisa ficar pressionado antes de o alternador aparecer.",
-        switcherMaxColumns: "Máximo de colunas",
-        switcherMaxColumnsCaption: "Quebra para mais linhas depois desse número de itens. Útil em monitores ultrawide.",
-        switcherMaxColumnsAuto: "Automático",
         switcherInstantSelection: "Seleção instantânea",
         switcherIgnoreHoverSelection: "Ignorar seleção ao passar o cursor",
         switcherMergeTabs: "Agrupar janelas por app",
@@ -1558,8 +1550,6 @@ extension Strings {
         scrollHorizontalModifierLabel: "Tecla modificadora",
         scrollHorizontalCommandKey: "Command",
         scrollHorizontalCaption: "Segure a tecla escolhida ao usar a roda do mouse para rolar na horizontal.",
-        switcherShowShortcutHints: "Mostrar dicas de atalhos",
-        switcherShowShortcutHintsCaption: "Exibe os atalhos de apps e janelas abaixo dos ícones.",
         uninstallerHomebrewPackageFormat: "%@ também será removido do Homebrew.",
         uninstallerHomebrewCheckFailed: "Não foi possível verificar se o Homebrew gerencia este aplicativo. Atualize para tentar novamente ou desinstale pelo Homebrew.",
         focusFollowsMouseName: "Foco ao passar o mouse",
@@ -1599,8 +1589,8 @@ extension Strings {
 
 extension Strings {
     static let enUS = Strings(
-        menuEnableAwake: "Enable keep awake",
-        menuDisableAwake: "Disable keep awake",
+        menuEnableAwake: "Enable Stay Awake",
+        menuDisableAwake: "Disable Stay Awake",
         menuSettings: "Settings…",
         menuAbout: "About Lattice",
         menuQuit: "Quit Lattice",
@@ -1730,9 +1720,6 @@ extension Strings {
         switcherShortcutHintWindows: "Windows",
         switcherAppearanceDelay: "Hold delay",
         switcherAppearanceDelayCaption: "How long the shortcut must be held before the switcher appears.",
-        switcherMaxColumns: "Maximum columns",
-        switcherMaxColumnsCaption: "Wraps onto more rows after this many items. Useful on ultrawide displays.",
-        switcherMaxColumnsAuto: "Auto",
         switcherInstantSelection: "Instant selection",
         switcherIgnoreHoverSelection: "Ignore hover selection",
         switcherMergeTabs: "Group windows by app",
@@ -2244,8 +2231,6 @@ extension Strings {
         scrollHorizontalModifierLabel: "Modifier key",
         scrollHorizontalCommandKey: "Command",
         scrollHorizontalCaption: "Hold the selected key while using the mouse wheel to scroll sideways.",
-        switcherShowShortcutHints: "Show shortcut hints",
-        switcherShowShortcutHintsCaption: "Shows the app and window shortcuts below the icons.",
         uninstallerHomebrewPackageFormat: "%@ will also be removed from Homebrew.",
         uninstallerHomebrewCheckFailed: "Could not verify whether Homebrew manages this app. Refresh to try again, or uninstall it from Homebrew.",
         focusFollowsMouseName: "Focus follows mouse",

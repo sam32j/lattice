@@ -18,11 +18,11 @@ struct FeatureConfigurationPage<Content: View>: View {
                 Form {
                     Section {
                         FeatureActivationControl(feature: feature)
-                        Text(feature.hubDescription(FeatureStrings.hub(l10n.language)))
+                        Text(feature.hubDescription(FeatureStrings.catalog(l10n.language)))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } header: {
-                        Text(feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)))
+                        Text(feature.hubTitle(l10n.s, hub: FeatureStrings.catalog(l10n.language)))
                     }
                 }
                 .formStyle(.grouped)

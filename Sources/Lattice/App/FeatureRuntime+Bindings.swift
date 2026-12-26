@@ -79,7 +79,7 @@ extension FeatureRuntime {
         },
         .musicBlock: { MusicLaunchBlocker.shared.syncWithPreferences() },
         .keepAwake: {
-            KeepAwakeManager.shared.syncWithFeatures()
+            StayAwakeManager.shared.syncWithFeatures()
             HotkeyManager.shared.syncWithPreferences()
         },
         .brightness: { BrightnessService.shared.syncWithPreferences() },

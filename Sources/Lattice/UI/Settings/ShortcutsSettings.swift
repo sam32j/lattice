@@ -17,7 +17,7 @@ struct ShortcutsSettings: View {
     @State private var showsAppShortcuts = false
 
     private var text: ShortcutSettingsStrings { FeatureStrings.shortcuts(l10n.language) }
-    private var hub: FeatureHubStrings { FeatureStrings.hub(l10n.language) }
+    private var hub: FeatureCatalogStrings { FeatureStrings.catalog(l10n.language) }
 
     private var captureRoles: [GlobalShortcutRole] {
         GlobalShortcutRole.captureRoles(in: availableRoles)

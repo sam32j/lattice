@@ -128,12 +128,12 @@ struct DataPermissionsSettings: View {
                 .settingsSectionAnchor(.dataBackup, cornerRadius: 16)
                 .settingsSearchable(FeatureStrings.backup(l10n.language).title, anchor: .dataBackup,
                                     aliases: ["data", "import", "export", "backup", "restore", "xdg", "config file", "dotfiles", "settings file"])
-                DataSettingsSection(title: FeatureStrings.hub(l10n.language).tabPermissions) {
+                DataSettingsSection(title: FeatureStrings.catalog(l10n.language).tabPermissions) {
                     if let permissionsContent { permissionsContent }
-                    else { PermissionsPortalSections(hub: FeatureStrings.hub(l10n.language)) }
+                    else { PermissionsPortalSections(hub: FeatureStrings.catalog(l10n.language)) }
                 }
                 .settingsSectionAnchor(.permissions, cornerRadius: 16)
-                .settingsSearchable(FeatureStrings.hub(l10n.language).tabPermissions, anchor: .permissions,
+                .settingsSearchable(FeatureStrings.catalog(l10n.language).tabPermissions, anchor: .permissions,
                                     aliases: ["Accessibility", "Screen Recording", "Full Disk Access", "Camera", "Microphone", "Bluetooth", "Location", "Automation", "Calendar", "Notifications"])
                 // settings-search-ignore: individual rows inside Danger Zone are anchored and tagged
                 DataSettingsSection(title: DataPermissionsStrings.localized(l10n.language).dangerZone) {

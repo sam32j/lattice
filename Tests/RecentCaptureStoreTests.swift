@@ -7,7 +7,7 @@ enum RecentCaptureStoreTests {
     static func run(_ suite: TestSuite) {
         let hudChrome = (try? String(contentsOfFile: "Sources/Lattice/UI/LatticeHub/LatticeHubChrome.swift",
                                      encoding: .utf8)) ?? ""
-        let recentPanel = (try? String(contentsOfFile: "Sources/Lattice/UI/MenuPanel/PanelRecentCapturesView.swift",
+        let recentPanel = (try? String(contentsOfFile: "Sources/Lattice/UI/Screenshot/RecentCapturesView.swift",
                                        encoding: .utf8)) ?? ""
         suite.expect(hudChrome.contains("RecentCapturesView.confirmClearAboveFloatingHUD()")
                      && recentPanel.contains("hub.removeMonitors()")

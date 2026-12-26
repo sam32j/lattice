@@ -18,7 +18,7 @@ enum PermissionDetailsSheetTests {
                     PermissionDetailsSheet(title: "Accessibility",
                                            explanation: "Lets features react to clicks and keys.",
                                            featureNames: ["Window layout", "Displays"],
-                                           isUnused: false, hub: FeatureStrings.hub(.enUS),
+                                           isUnused: false, hub: FeatureStrings.catalog(.enUS),
                                            onOpenSystemSettings: { model.settingsActions += 1 })
                 }
         }

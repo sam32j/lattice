@@ -656,7 +656,7 @@ final class NotchService: ObservableObject {
     }
 
     var hasKeepAwakeActivity: Bool {
-        NotchKeepAwakeSupport.showsActivity() && KeepAwakeManager.shared.isActive
+        NotchStayAwakeSupport.showsActivity() && StayAwakeManager.shared.isActive
     }
 
     /// The Video Downloader's page is open in the island, on its own or from the Hub.
@@ -1075,7 +1075,7 @@ final class NotchService: ObservableObject {
     }
 
     private func keepAwakeStripWing(in geometry: NotchGeometry) -> CGFloat {
-        NotchKeepAwakeSupport.stripWing(until: KeepAwakeManager.shared.endDate, now: Date(),
+        NotchStayAwakeSupport.stripWing(until: StayAwakeManager.shared.endDate, now: Date(),
                                         locale: Locale(identifier: L10n.shared.language.rawValue), in: geometry)
     }
 
@@ -1837,8 +1837,8 @@ final class NotchService: ObservableObject {
             let watch = ScreenWatcherService.shared
             return layout.watchSurface(reading: watch.headline, thumbnail: watch.showsThumbnail, geometry: geometry)
         case .keepAwake:
-            let reading = KeepAwakeManager.shared.endDate.map {
-                NotchKeepAwakeSupport.compactText(until: $0, now: Date(), locale: Locale(identifier: language.rawValue))
+            let reading = StayAwakeManager.shared.endDate.map {
+                NotchStayAwakeSupport.compactText(until: $0, now: Date(), locale: Locale(identifier: language.rawValue))
             }
             return layout.keepAwakeSurface(reading: reading, geometry: geometry)
         case .videoDownloader:
@@ -1971,7 +1971,7 @@ final class NotchService: ObservableObject {
         NotchAccessoryService.shared.syncWithPreferences()
         let signature = NotchEvent.allCases.map { String(NotchSupport.routes($0)) }.joined()
             + NotchSupport.idleContent().rawValue + String(NotchSupport.watchesMusicActivity())
-            + String(NotchKeepAwakeSupport.showsActivity())
+            + String(NotchStayAwakeSupport.showsActivity())
             + modules.map(\.rawValue).joined()
             + String(AppFeature.fanControl.isAvailable)
             + String(NotchSupport.routesShelf()) + String(NotchSupport.revealsShelfDrag())
@@ -2849,7 +2849,7 @@ final class NotchService: ObservableObject {
             }
         case .control(let item):
             switch item {
-            case .keepAwake: KeepAwakeManager.shared.toggle()
+            case .keepAwake: StayAwakeManager.shared.toggle()
             case .microphone: MicMuteService.shared.toggle()
             case .screenshot: perform { ScreenshotService.shared.capture() }
             case .recording: perform { ScreenRecorderService.shared.toggle() }
@@ -6623,10 +6623,10 @@ final class NotchService: ObservableObject {
                     self?.refreshPresentation()
                 }.store(in: &subscriptions)
         }
-        if NotchKeepAwakeSupport.showsActivity() {
+        if NotchStayAwakeSupport.showsActivity() {
             // A session starting or ending, or its end moving, which can
             // change the reading and the wings it needs.
-            let awake = KeepAwakeManager.shared
+            let awake = StayAwakeManager.shared
             awake.$isActive.combineLatest(awake.$endDate).removeDuplicates { $0 == $1 }
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in

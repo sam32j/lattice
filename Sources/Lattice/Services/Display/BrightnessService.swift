@@ -2087,7 +2087,7 @@ final class BrightnessService: ObservableObject {
                 // lock screen is on the built-in panel. Leave that panel up
                 // until the user has unlocked, even on late topology changes.
                 guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-                      !KeepAwakeAutomationSupport.isScreenLocked(sessionDictionary: session) else { continue }
+                      !StayAwakeAutomationSupport.isScreenLocked(sessionDictionary: session) else { continue }
             }
             let result = Self.configureDisplay(id, enabled: false)
             guard result == .success else {

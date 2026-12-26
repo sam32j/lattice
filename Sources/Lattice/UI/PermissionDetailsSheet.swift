@@ -16,14 +16,14 @@ struct PermissionDetailsSheet: View {
     let explanation: String
     let items: [Item]
     let isUnused: Bool
-    let hub: FeatureHubStrings
+    let hub: FeatureCatalogStrings
     let onOpenSystemSettings: (() -> Void)?
 
     init(title: String,
          explanation: String,
          features: [(name: String, symbolName: String?)],
          isUnused: Bool,
-         hub: FeatureHubStrings,
+         hub: FeatureCatalogStrings,
          onOpenSystemSettings: (() -> Void)? = nil) {
         self.title = title
         self.explanation = explanation
@@ -37,7 +37,7 @@ struct PermissionDetailsSheet: View {
          explanation: String,
          featureNames: [String],
          isUnused: Bool,
-         hub: FeatureHubStrings,
+         hub: FeatureCatalogStrings,
          onOpenSystemSettings: (() -> Void)? = nil) {
         self.title = title
         self.explanation = explanation

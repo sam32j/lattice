@@ -44,7 +44,7 @@ struct NotchAudioVisualizerToggle: View {
             Button(l10n.s.permissionOpenSettings, action: activation.openSettingsForRecovery)
             Button(l10n.s.mediaCancel, role: .cancel) {}
         } message: {
-            Text(FeatureStrings.hub(l10n.language).explainAudioCapture + "\n\n" + l10n.s.permissionRestartNote)
+            Text(FeatureStrings.catalog(l10n.language).explainAudioCapture + "\n\n" + l10n.s.permissionRestartNote)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             activation.returnedToApplication()

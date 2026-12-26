@@ -1292,7 +1292,7 @@ enum NotchCompactActivity: String, Identifiable {
         }
     }
 
-    /// Keep Awake has no page of its own: its tile is on Controls.
+    /// Stay Awake has no page of its own: its tile is on Controls.
     var module: NotchModule {
         switch self {
         case .timer: return .timer
@@ -1756,15 +1756,15 @@ enum NotchCapsuleLayout {
                        maximum: Maximum.activity, geometry: geometry)
     }
 
-    /// A Keep Awake session: the bolt, then the time
+    /// A Stay Awake session: the bolt, then the time
     /// it has left measured by its shape, or infinity for a session without
     /// an end.
     static func keepAwakeSurface(reading: String?, geometry: NotchGeometry) -> CGSize {
-        let bolt = NotchKeepAwakeSupport.symbolWidth(NotchKeepAwakeSupport.symbol, size: NotchKeepAwakeSupport.capsuleIconSize)
+        let bolt = NotchStayAwakeSupport.symbolWidth(NotchStayAwakeSupport.symbol, size: NotchStayAwakeSupport.capsuleIconSize)
         let font = NSFont.monospacedDigitSystemFont(
-            ofSize: NotchKeepAwakeSupport.textSize(bodyHeight: geometry.stripBodyHeight), weight: .medium)
+            ofSize: NotchStayAwakeSupport.textSize(bodyHeight: geometry.stripBodyHeight), weight: .medium)
         let right = reading.map { width(NotchAgentSupport.readingShape($0), font: font) }
-            ?? NotchKeepAwakeSupport.symbolWidth(NotchKeepAwakeSupport.openSymbol, size: font.pointSize) + air
+            ?? NotchStayAwakeSupport.symbolWidth(NotchStayAwakeSupport.openSymbol, size: font.pointSize) + air
         return surface(content: bolt + spacing + right, maximum: Maximum.activity, geometry: geometry)
     }
 
@@ -2643,7 +2643,7 @@ enum NotchSupport {
     /// The automatic order: an event that has begun, then a timer that just
     /// finished or was started after the event's countdown appeared, then the
     /// countdown, then a timer that was already running before it appeared.
-    /// A watch follows: the person started it and is waiting on it. Keep Awake
+    /// A watch follows: the person started it and is waiting on it. Stay Awake
     /// comes last: a session can run all day and only says the Mac stays awake.
     static func compactActivities(timer: Bool, watch: Bool = false, downloads: Bool, agents: Bool,
                                   calendar: Bool, music: Bool, keepAwake: Bool = false, videoDownloader: Bool = false,

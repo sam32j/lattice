@@ -514,7 +514,7 @@ enum AppManagementFeatureTests {
                 && tabSource.contains("UninstallRefusalNote(refusal: refusal")
                 && tabSource.components(separatedBy: "uninstaller.clearRefusal()").count == 3,
                "the App Uninstaller tab offers only accepted apps and explains a refused one")
-        for path in ["Sources/Lattice/UI/MenuPanel/PanelUninstallerView.swift"] {
+        for path in ["Sources/Lattice/UI/AppManager/PanelUninstallerView.swift"] {
             let pickerSource = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
             suite.expect(pickerSource.contains("UninstallerSupport.offeredApplications()"),
                    "\(path) offers only the apps the shared selection checks accept")

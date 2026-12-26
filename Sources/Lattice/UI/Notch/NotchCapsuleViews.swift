@@ -653,15 +653,15 @@ struct NotchCapsuleCalendarStrip: View {
     }
 }
 
-/// A running Keep Awake session: the bolt of its tile, then the time it has
+/// A running Stay Awake session: the bolt of its tile, then the time it has
 /// left, or infinity for a session without an end. The reading changes once
 /// half a minute, including quarter-hour rounding boundaries.
-struct NotchCapsuleKeepAwakeStrip: View {
+struct NotchCapsuleStayAwakeStrip: View {
     @ObservedObject var service: NotchService
     let size: CGSize
     /// Another display's capsule, when the island shows on every display.
     var displayGeometry: NotchGeometry? = nil
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
@@ -671,7 +671,7 @@ struct NotchCapsuleKeepAwakeStrip: View {
 
     @ViewBuilder private func content(end: Date?) -> some View {
         if let end {
-            TimelineView(.periodic(from: NotchKeepAwakeSupport.tickStart(until: end, now: Date()), by: 30)) { context in
+            TimelineView(.periodic(from: NotchStayAwakeSupport.tickStart(until: end, now: Date()), by: 30)) { context in
                 row(end: end, now: context.date)
             }
         } else {
@@ -680,25 +680,25 @@ struct NotchCapsuleKeepAwakeStrip: View {
     }
 
     private func row(end: Date?, now: Date) -> some View {
-        let textSize = NotchKeepAwakeSupport.textSize(bodyHeight: (displayGeometry ?? service.geometry).stripBodyHeight)
+        let textSize = NotchStayAwakeSupport.textSize(bodyHeight: (displayGeometry ?? service.geometry).stripBodyHeight)
         return NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
             HStack(spacing: CapsuleLayout.spacing) {
                 // Measure the same symbol and reading scale as the capsule.
                 Button { service.openActivity(NotchCompactActivity.keepAwake.module) } label: {
-                    Image(systemName: NotchKeepAwakeSupport.symbol)
-                        .font(.system(size: NotchKeepAwakeSupport.capsuleIconSize, weight: .medium))
-                        .foregroundStyle(KeepAwakeAppearance.indicatorColor)
-                        .capsuleCentred(NotchKeepAwakeSupport.symbol, size: NotchKeepAwakeSupport.capsuleIconSize)
+                    Image(systemName: NotchStayAwakeSupport.symbol)
+                        .font(.system(size: NotchStayAwakeSupport.capsuleIconSize, weight: .medium))
+                        .foregroundStyle(StayAwakeAppearance.indicatorColor)
+                        .capsuleCentred(NotchStayAwakeSupport.symbol, size: NotchStayAwakeSupport.capsuleIconSize)
                 }.buttonStyle(.plain)
 
                 Button { service.openDefault() } label: {
                     Group {
                         if let end {
-                            let text = NotchKeepAwakeSupport.compactText(until: end, now: now,
+                            let text = NotchStayAwakeSupport.compactText(until: end, now: now,
                                                                         locale: Locale(identifier: l10n.language.rawValue))
                             Text(text)
                                 .font(.system(size: textSize, weight: .medium)).monospacedDigit()
-                                .foregroundStyle(KeepAwakeAppearance.indicatorColor)
+                                .foregroundStyle(StayAwakeAppearance.indicatorColor)
                                 .lineLimit(1).fixedSize()
                                 // A reading that gains or loses a character, like 10m
                                 // becoming 9m, resizes the capsule; the service measures the same.
@@ -706,10 +706,10 @@ struct NotchCapsuleKeepAwakeStrip: View {
                                     DispatchQueue.main.async { service.refreshPresentation() }
                                 }
                         } else {
-                            Image(systemName: NotchKeepAwakeSupport.openSymbol)
+                            Image(systemName: NotchStayAwakeSupport.openSymbol)
                                 .font(.system(size: textSize, weight: .medium))
-                                .foregroundStyle(KeepAwakeAppearance.indicatorColor)
-                                .capsuleCentred(NotchKeepAwakeSupport.openSymbol, size: textSize)
+                                .foregroundStyle(StayAwakeAppearance.indicatorColor)
+                                .capsuleCentred(NotchStayAwakeSupport.openSymbol, size: textSize)
                         }
                     }
                 }.buttonStyle(.plain)
@@ -717,7 +717,7 @@ struct NotchCapsuleKeepAwakeStrip: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Strings.localized(l10n.language).keepAwakeTitle)
-        .accessibilityValue(NotchKeepAwakeStrip.status(end: end, language: l10n.language))
+        .accessibilityValue(NotchStayAwakeStrip.status(end: end, language: l10n.language))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
         .accessibilityIdentifier("notch.keepAwake")
     }

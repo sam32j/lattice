@@ -89,7 +89,7 @@ enum LatticeHubContract {
     }
     enum NotchService { static let shared = Spy(name: "notch") }
     enum ScreenCaptureService { static let shared = Spy(name: "capture") }
-    enum KeepAwakeManager { static let shared = Spy(name: "keepAwake") }
+    enum StayAwakeManager { static let shared = Spy(name: "keepAwake") }
     enum MicMuteService { static let shared = Spy(name: "micMute") }
     enum ScreenshotService { static let shared = Spy(name: "screenshot") }
     enum ScreenRecorderService { static let shared = Spy(name: "recorder") }

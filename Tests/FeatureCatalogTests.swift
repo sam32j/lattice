@@ -1768,7 +1768,7 @@ enum FeatureCatalogTests {
         // MARK: Features hub strings
 
         for language in AppLanguage.allCases {
-            let hub = FeatureStrings.hub(language)
+            let hub = FeatureStrings.catalog(language)
             suite.expect(hub.activeCountFormat.contains("%1$d") && hub.activeCountFormat.contains("%2$d"),
                    "count format keeps positional specifiers (\(language.rawValue))")
         }
@@ -1777,8 +1777,8 @@ enum FeatureCatalogTests {
             expectFormat(clipboard.deleteSelectedFormat, ["d"],
                          "\(language.rawValue) clipboard bulk-delete format")
         }
-        suite.expect(FeatureStrings.hub(.ptBR).pageTitle == "Recursos"
-                && FeatureStrings.hub(.enUS).pageTitle == "Features",
+        suite.expect(FeatureStrings.catalog(.ptBR).pageTitle == "Recursos"
+                && FeatureStrings.catalog(.enUS).pageTitle == "Features",
                "hub page title reads naturally in the owner languages")
         for language in AppLanguage.allCases {
             suite.expect(FeatureStrings.backup(language).description.contains(
@@ -2478,7 +2478,7 @@ enum FeatureCatalogTests {
                 && !SettingsBackupSupport.exportKeys().contains(
                     DefaultsKey.brightnessExtendedDimmingPaths),
                "the per-monitor extended dimming choice stays on this Mac")
-        for surface in ["Sources/Lattice/UI/Settings/EnergyDisplaySettings.swift"] {
+        for surface in ["Sources/Lattice/UI/Settings/DisplayBrightnessSettings.swift"] {
             let source = (try? String(contentsOfFile: surface, encoding: .utf8)) ?? ""
             suite.expect(source.contains("SoftwareDimmingButton(display: display"),
                    "\(surface) offers the software dimming choice on its display rows")

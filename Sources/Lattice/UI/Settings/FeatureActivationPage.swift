@@ -14,7 +14,7 @@ struct FeatureActivationPage<Content: View>: View {
     @ObservedObject private var runtime = FeatureRuntime.shared
     @ObservedObject private var l10n = L10n.shared
 
-    private var title: String { feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)) }
+    private var title: String { feature.hubTitle(l10n.s, hub: FeatureStrings.catalog(l10n.language)) }
 
     var body: some View {
         Group {
@@ -22,7 +22,7 @@ struct FeatureActivationPage<Content: View>: View {
                 content()
             } else {
                 SettingsFeatureEmptyState(title: title, symbol: feature.symbolName,
-                                          description: feature.emptyStateDescription(FeatureStrings.hub(l10n.language))) {
+                                          description: feature.emptyStateDescription(FeatureStrings.catalog(l10n.language))) {
                     FeatureActivationControl(feature: feature)
                         .toggleStyle(.button)
                         .buttonStyle(.borderedProminent)
@@ -170,7 +170,7 @@ struct FeatureActivationControl: View {
     private var title: String {
         if feature == .radialMenu { return FeatureStrings.radialMenu(l10n.language).enableLabel }
         return SettingsOwnershipStrings.enable(
-            feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language)), l10n.language)
+            feature.hubTitle(l10n.s, hub: FeatureStrings.catalog(l10n.language)), l10n.language)
     }
 
     private var requirements: [SettingsPermission] {

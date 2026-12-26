@@ -132,11 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // a claim resolves what every source wants together, and a marker no
         // source has spoken for yet resolves to nothing and is handed back whole.
         SystemShortcutTakeover.recoverIfNeeded(keeping: AppSwitcher.launchTakeoverIDs())
-        HotkeyManager.shared.onActivate = { KeepAwakeManager.shared.toggle() }
+        HotkeyManager.shared.onActivate = { StayAwakeManager.shared.toggle() }
         HotkeyManager.shared.syncWithPreferences()
         QuickTogglesService.shared.syncWithPreferences()
 
-        KeepAwakeManager.shared.recoverIfNeeded()
+        StayAwakeManager.shared.recoverIfNeeded()
         FanControlService.recoverIfNeeded()
         SpacesOrderHold.recoverIfNeeded()
         // One binding per feature: only available features are touched, so a
@@ -318,7 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if AppFeature.clipboardHistory.isAvailable {
             ClipboardHistoryService.shared.flushBeforeTermination()
         }
-        KeepAwakeManager.shared.deactivate(reason: .quit)
+        StayAwakeManager.shared.deactivate(reason: .quit)
     }
 
     /// The lifeline when the menu bar icon goes missing. Opening the app again
@@ -373,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func bindManagers() {
-        KeepAwakeManager.shared.onSessionEnded = { reason in
+        StayAwakeManager.shared.onSessionEnded = { reason in
             let strings = L10n.shared.s
             switch reason {
             case .timer:
@@ -747,7 +747,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     [.autoHideMenuBar, .hideMenuBar, .fullScreen]).isEmpty,
                   let session = CGSessionCopyCurrentDictionary() as? [String: Any],
                   SessionActivitySupport.isOnConsole(session),
-                  !KeepAwakeAutomationSupport.isScreenLocked(sessionDictionary: session),
+                  !StayAwakeAutomationSupport.isScreenLocked(sessionDictionary: session),
                   Self.runningMenuBarManagerName() == nil else { return }
             if self.iconIsOnScreen() {
                 self.logStatusItemPlacement("post-update appeared")

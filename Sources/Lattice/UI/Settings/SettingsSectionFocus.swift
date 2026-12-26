@@ -132,7 +132,7 @@ private struct SettingsSectionFocusModifier: ViewModifier {
     /// Centered, so the section lands in the middle of the eye line rather
     /// than at an edge of the window.
     private func focus(_ target: SettingsHighlightTarget, highlight: Bool, using proxy: ScrollViewProxy) {
-        // Keep Awake renders alone on `.energy` at the top; Displays cards
+        // Stay Awake renders alone on `.energy` at the top; Displays cards
         // (Brightness, Extra Brightness, Wallpaper, Bluetooth) share one
         // ScrollView and scroll/highlight normally.
         if page == .energy, target == .anchor(.keepAwake) {

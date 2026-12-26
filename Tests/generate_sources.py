@@ -22,7 +22,7 @@ def module_source(path):
 
 def declaration(path, prefix, scope=None, *, closing="}"):
     source = ROOT / path
-    if source.stem in {"KeepAwakeManager", "AppUpdatesService", "AppUpdatesListView", "RadialMenuSettings", "HomebrewManager", "ProcessManagerService", "MediaService", "RadialNowPlayingService", "JunkCleaner", "AppUninstaller"}:
+    if source.stem in {"StayAwakeManager", "AppUpdatesService", "AppUpdatesListView", "RadialMenuSettings", "HomebrewManager", "ProcessManagerService", "MediaService", "RadialNowPlayingService", "JunkCleaner", "AppUninstaller"}:
         candidates = [source, *sorted(source.parent.glob(source.stem + "+*.swift"))]
         matches = []
         for candidate in candidates:
@@ -117,10 +117,10 @@ def main():
           + declaration("Sources/Lattice/Services/QuickTools/QuickTogglesService.swift", "    func openAutomationSettings(for action:")
           + "}\n}\n")
     write("HubStayAwakeActions.swift", "import Foundation\nextension HubStayAwakeContract {\nfinal class Service: State {\n"
-          + declaration("Sources/Lattice/Services/LatticeHub/KeepAwakeHubActions.swift", "    var hubIsTimed:")
-          + declaration("Sources/Lattice/Services/LatticeHub/KeepAwakeHubActions.swift", "    func toggleFromHub(")
-          + declaration("Sources/Lattice/Services/LatticeHub/KeepAwakeHubActions.swift", "    func addHubDuration(")
-          + declaration("Sources/Lattice/Services/LatticeHub/KeepAwakeHubActions.swift", "    func reconcileHubSession(")
+          + declaration("Sources/Lattice/Services/LatticeHub/StayAwakeHubActions.swift", "    var hubIsTimed:")
+          + declaration("Sources/Lattice/Services/LatticeHub/StayAwakeHubActions.swift", "    func toggleFromHub(")
+          + declaration("Sources/Lattice/Services/LatticeHub/StayAwakeHubActions.swift", "    func addHubDuration(")
+          + declaration("Sources/Lattice/Services/LatticeHub/StayAwakeHubActions.swift", "    func reconcileHubSession(")
           + "}\n}\n")
     controls_support = "Sources/Lattice/Services/LatticeHub/LatticeHubControlsSupport.swift"
     write("HubControlPreferences.swift", "import Foundation\nextension HubControlActionTests {\n"
@@ -179,7 +179,7 @@ def main():
                                    "    static func prepareForRequest("])
           + "}\n")
     recorder = "Sources/Lattice/Services/Recorder/ScreenRecorderService.swift"
-    recent_view = "Sources/Lattice/UI/MenuPanel/PanelRecentCapturesView.swift"
+    recent_view = "Sources/Lattice/UI/Screenshot/RecentCapturesView.swift"
     write("RecentCaptureClearConfirmation.swift", "import AppKit\n"
           + "extension RecentCaptureClearConfirmationTests {\nenum Host {\n"
           + "static var islandClearConfirmationPending = false\n"
@@ -193,7 +193,7 @@ def main():
           + declaration(recent_view, "    static func confirmClearAboveIsland()")
           + "}\n}\n")
     write("CaptureTimestamp.swift", "import Foundation\nextension CaptureTimestampTests {\nenum Formatter {\n"
-          + declaration("Sources/Lattice/UI/MenuPanel/PanelRecentCapturesView.swift",
+          + declaration("Sources/Lattice/UI/Screenshot/RecentCapturesView.swift",
                         "    static func formattedCaptureTime(")
           + "}\n}\n")
     write("RecorderPreviewEdit.swift", "import AppKit\nextension RecorderPreviewEditTests {\nfinal class Controller: State {\n"
@@ -223,7 +223,7 @@ def main():
           + homebrew_methods + "}\n}\n")
     write("RemainingPageLifecycle.swift", "import Foundation\nextension RemainingPageLifecycleTests {\n"
           + "final class Awake: AwakeState {\n"
-          + declaration("Sources/Lattice/Services/KeepAwakeManager.swift", "    func syncWithPreferences()")
+          + declaration("Sources/Lattice/Services/StayAwakeManager.swift", "    func syncWithPreferences()")
               .replace("func syncWithPreferences()", "func syncWithPreferences(_ defaults: UserDefaults)")
               .replace("AppFeature.keepAwake.isAvailable", "AppFeature.keepAwake.isAvailable(in: defaults)")
               .replace("UserDefaults.standard", "defaults")
@@ -405,12 +405,12 @@ def main():
               .replace("NotchSupport.hasNotchedDisplay", "true")
               .replace("NotchSupport.hasDisplayWithoutNotch", "false")
               .replace("CaptureSettings.title(for: language)", "\"Screen Captures\"")
-              .replace("$0.hubTitle(s, hub: FeatureStrings.hub(language))", "$0.rawValue")
+              .replace("$0.hubTitle(s, hub: FeatureStrings.catalog(language))", "$0.rawValue")
           + declaration("Sources/Lattice/UI/Settings/SettingsUtilitiesDirectory.swift", "    static func utilityPages(")
           + declaration(directory, "    static func sidebarSections(")
               .replace("SuperKeyService.shared.source", ".capsLock")
               .replace("BrightnessService.keyboardLightIsSupported", "false")
-              .replace("        let hub = FeatureStrings.hub(language)\n", "")
+              .replace("        let hub = FeatureStrings.catalog(language)\n", "")
               .replace("feature.hubTitle(s, hub: hub, language: language)", "feature.rawValue")
           + declaration(directory, "    static func searchItems(")
               .replace("SuperKeyService.shared.source", ".capsLock")
@@ -1063,10 +1063,10 @@ def main():
           + "}\n"
           # What the panel and its details ask the monitor for, as shipped.
           + "enum MetricDetailKind {\n"
-          + "\n".join(line for line in declaration("Sources/Lattice/UI/MenuPanel/MetricDetailView.swift",
+          + "\n".join(line for line in declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift",
                                                    "enum MetricDetailKind:").splitlines()
                       if line.startswith("    case "))
-          + "\n" + declaration("Sources/Lattice/UI/MenuPanel/MetricDetailView.swift", "    var monitorNeeds:",
+          + "\n" + declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift", "    var monitorNeeds:",
                                scope="enum MetricDetailKind:")
           + "}\nfinal class Panel: PanelFixture {\nvar monitorNeeds: SystemMonitorPanelNeeds { if let selectedMetric { return selectedMetric.monitorNeeds }; switch activeSection { case .system: return SystemMonitorPanelNeeds(system: true); case .network: return SystemMonitorPanelNeeds(network: true); case .disk: return SystemMonitorPanelNeeds(disk: true); case .power: return SystemMonitorPanelNeeds(power: true, powerCard: true); default: return .none } }\n}\n}\n")
     uninstall = "Sources/Lattice/Services/Uninstall/AppUninstaller.swift"
@@ -1498,7 +1498,7 @@ def main():
           + "extension MixerOutputAdjustmentContract.Panel {\n"
           + "typealias NotchService = MixerOutputAdjustmentContract.NotchService\n"
           + "var editingOutputVolume: Bool { false }\n"
-          + declaration("Sources/Lattice/UI/MenuPanel/MixerSection.swift", "    private func setSystemOutputVolume(")
+          + declaration("Sources/Lattice/UI/Audio/MixerSection.swift", "    private func setSystemOutputVolume(")
             .replace("private func", "func", 1)
           + "}\n")
     write("MixerHeadphonesDisconnect.swift", "import CoreAudio\nimport Foundation\n"
@@ -2115,7 +2115,7 @@ def main():
           + declaration(canvas, "    private func restoreFromMissionControl(").replace("private func", "func", 1)
           + declaration(canvas, "    private func completeMissionControlConcealment(").replace("private func", "func", 1)
           + "}\n")
-    metric_view = "Sources/Lattice/UI/MenuPanel/MetricDetailView.swift"
+    metric_view = "Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift"
     renderer = "Sources/Lattice/App/MenuBarRenderer.swift"
     # Keep the battery branch and its real drawing path intact; unrelated
     # monitor readings are outside this isolated warning-color contract.
@@ -2421,7 +2421,7 @@ def main():
     item_file = "Sources/Lattice/Services/LatticeHub/LatticeHubItem.swift"
     monitors_file = "Sources/Lattice/Services/LatticeHub/LatticeHubMonitors.swift"
     view = "Sources/Lattice/UI/LatticeHub/LatticeHubMetadata.swift"
-    panel_layout = (ROOT / "Sources/Lattice/UI/MenuPanel/PanelLayout.swift").read_text()
+    panel_layout = (ROOT / "Sources/Lattice/UI/LatticeHub/PanelLayout.swift").read_text()
     protocol = next(line for line in panel_layout.splitlines() if line.startswith("protocol PanelOrderItem:"))
     write("LatticeHubBodies.swift", "import AppKit\nimport Foundation\nimport SwiftUI\nimport Carbon.HIToolbox\n" + protocol + "\n\nextension LatticeHubContract {\n"
           + declaration(item_file, "enum LatticeHubItem:")
@@ -2914,9 +2914,9 @@ def main():
           + declaration(brightness, "    private func writeExtendedBrightness(").replace("private func", "func", 1)
           + "}\n}\n")
 
-    keep_awake = "Sources/Lattice/Services/KeepAwakeManager.swift"
-    pointer_activity = "Sources/Lattice/Services/KeepAwakePointerActivity.swift"
-    write("KeepAwakePointerPermission.swift", "import AppKit\nextension KeepAwakePointerPermissionTests {\n"
+    keep_awake = "Sources/Lattice/Services/StayAwakeManager.swift"
+    pointer_activity = "Sources/Lattice/Services/StayAwakePointerActivity.swift"
+    write("StayAwakePointerPermission.swift", "import AppKit\nextension StayAwakePointerPermissionTests {\n"
           + "final class Service {\nstatic var permissionGranted = true\nstatic var posted: [CGPoint] = []\n"
           + "var isActive = true\nvar sessionPausedForScreenLock = false\nvar mouseJiggleTimer: Timer?\nvar pendingMouseReturn: DispatchWorkItem?\n"
           + "static func currentMouseLocation() -> CGPoint? { posted.last ?? .zero }\n"
@@ -2976,11 +2976,11 @@ def main():
                           .replace("SystemInfo.batterySnapshot()", "powerSample")
                           .replace(r"NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)",
                                    "matchingConditions.contains(.runningApps) ? runningAppBundleIDs : []"))
-    write("KeepAwakeLidSleep.swift", "import Foundation\nimport os\n\nextension KeepAwakeLidSleepContract {\n"
-          # The extracted dimming bodies unwrap `Unmanaged<KeepAwakeManager>`
+    write("StayAwakeLidSleep.swift", "import Foundation\nimport os\n\nextension StayAwakeLidSleepContract {\n"
+          # The extracted dimming bodies unwrap `Unmanaged<StayAwakeManager>`
           # for the IOKit callback's context; this makes that name resolve to
           # the fixture's own class instead of leaving it undefined.
-          + "typealias KeepAwakeManager = Service\n"
+          + "typealias StayAwakeManager = Service\n"
           + "final class Service {\n"
           + "static let log = Logger(subsystem: \"lattice.tests\", category: \"keep-awake\")\n"
           + "var assertionFailed = false\nvar assertionsSucceed = true\nvar releasesSucceed = true\nvar stoppingSession = false\nvar isActive = false\nvar sessionPausedForScreenLock = false\n"
@@ -2993,20 +2993,20 @@ def main():
           + "var assertionReleases = 0\n"
           + "var defaultsObserver: Int?\nvar preferenceSyncScheduled = false\nfunc startPreferenceObservation() { defaultsObserver = 1 }\nfunc stopPreferenceObservation() { defaultsObserver = nil; preferenceSyncScheduled = false }\n"
           + "var automationSuppressedUntilConditionsClear = false\n"
-          + "var powerDisconnectGrace = KeepAwakePowerDisconnectGrace()\n"
+          + "var powerDisconnectGrace = StayAwakePowerDisconnectGrace()\n"
           + "var powerDisconnectEvaluation: (deadline: ContinuousClock.Instant, task: Task<Void, Never>)?\n"
           + "var endTimer: Timer?\nvar endDate: Date?\nvar sessionTrigger: SessionTrigger?\nvar sessionMinutes: Int?\nvar sessionStartDate: Date?\n"
-          + "var activeAutomationConditions = Set<KeepAwakeAutomationCondition>()\n"
-          + "var liveAutomationConditions = Set<KeepAwakeAutomationCondition>()\n"
+          + "var activeAutomationConditions = Set<StayAwakeAutomationCondition>()\n"
+          + "var liveAutomationConditions = Set<StayAwakeAutomationCondition>()\n"
           + "var waitingForPower = false\nvar powerSourceRunLoopSource: PowerNotificationSource?\n"
           + "var automationEvaluationWorkItem: DispatchWorkItem?\nvar lastExternalDisplayConnected: Bool?\n"
           + "let runningAppBundleIDs = [\"com.example.selected\"]\n"
           + "var powerSample: (isOnBattery: Bool, isOnExternalPower: Bool)?\n"
-          + "var matchingConditions = Set<KeepAwakeAutomationCondition>() { didSet {\n"
+          + "var matchingConditions = Set<StayAwakeAutomationCondition>() { didSet {\n"
           + "let powered = matchingConditions.contains(.power)\npowerSample = (!powered, powered)\n} }\n"
-          + "var enabledConditions: Set<KeepAwakeAutomationCondition> = [.power]\nvar requireAll = false\n"
+          + "var enabledConditions: Set<StayAwakeAutomationCondition> = [.power]\nvar requireAll = false\n"
           + keep_awake_matches
-          + "func currentEnabledAutomationConditions() -> Set<KeepAwakeAutomationCondition> { enabledConditions }\n"
+          + "func currentEnabledAutomationConditions() -> Set<StayAwakeAutomationCondition> { enabledConditions }\n"
           + "func automationRequiresAllConditions() -> Bool { requireAll }\n"
           + "var onSessionEnded: ((EndReason) -> Void)?\n"
           + "var lidDimmingNotificationPort: IONotificationPortRef?\nvar lidDimmingNotification: io_object_t = 0\n"
@@ -3020,26 +3020,26 @@ def main():
           + "func startBatteryWatch() {}\nfunc stopBatteryWatch() {}\nfunc syncMouseJiggleTimer() {}\n"
           + "func continueAutomaticallyAfterTimerIfNeeded() -> Bool { false }\n"
           + "func stopMouseJiggleTimer() {}\nfunc stopAutomationMonitoring() {}\nfunc syncAutomationMonitoring() {}\n"
-          + "static func lidSleepIsAllowed() -> Bool { KeepAwakeAutomationSupport.lidSleepIsAllowed("
+          + "static func lidSleepIsAllowed() -> Bool { StayAwakeAutomationSupport.lidSleepIsAllowed("
           + "systemAllowsSleep: policy, externalDisplayConnected: externalDisplay, "
           + "connectedToPower: connectedToPower, assertions: assertions) }\n"
           + "".join(declaration(keep_awake, prefix).replace("private ", "", 1) for prefix in keep_awake_methods)
           + "}\n}\n"
-          + "extension KeepAwakeLidSleepContract.Sudoers {\n"
+          + "extension StayAwakeLidSleepContract.Sudoers {\n"
           + declaration("Sources/Lattice/Services/ShellSupport.swift", "    static func isConfigured()")
           + declaration("Sources/Lattice/Services/ShellSupport.swift", "    static func restoreSleepWithAuthorization(")
           + "}\n")
-    write("KeepAwakeTimerHandoff.swift", "import Foundation\n\nextension KeepAwakeTimerHandoffContract {\n"
+    write("StayAwakeTimerHandoff.swift", "import Foundation\n\nextension StayAwakeTimerHandoffContract {\n"
           + "final class Service {\nvar sessionTrigger = SessionTrigger.manual\n"
           + "var automationSuppressedUntilConditionsClear = false\n"
-          + "var activeAutomationConditions: Set<KeepAwakeAutomationCondition> = []\n"
-          + "var enabled: Set<KeepAwakeAutomationCondition> = []\n"
-          + "var matching: Set<KeepAwakeAutomationCondition> = []\n"
+          + "var activeAutomationConditions: Set<StayAwakeAutomationCondition> = []\n"
+          + "var enabled: Set<StayAwakeAutomationCondition> = []\n"
+          + "var matching: Set<StayAwakeAutomationCondition> = []\n"
           + "var requireAll = false\nvar batteryAllows = true\n"
           + "var activations: [(end: Date?, trigger: SessionTrigger)] = []\n"
           + "func automaticSessionAllowedByBatteryProtection() -> Bool { batteryAllows }\n"
-          + "func currentMatchingAutomationConditions(enabled: Set<KeepAwakeAutomationCondition>) -> Set<KeepAwakeAutomationCondition> { matching }\n"
-          + "func currentEnabledAutomationConditions() -> Set<KeepAwakeAutomationCondition> { enabled }\n"
+          + "func currentMatchingAutomationConditions(enabled: Set<StayAwakeAutomationCondition>) -> Set<StayAwakeAutomationCondition> { matching }\n"
+          + "func currentEnabledAutomationConditions() -> Set<StayAwakeAutomationCondition> { enabled }\n"
           + "func automationRequiresAllConditions() -> Bool { requireAll }\n"
           + "func activate(end: Date?, trigger: SessionTrigger) { activations.append((end, trigger)) }\n"
           + declaration(keep_awake, "    private func continueAutomaticallyAfterTimerIfNeeded()")
@@ -3445,16 +3445,16 @@ def main():
         + "}\n}\n"
     )
 
-    write("KeepAwakePreferenceObserverContract.swift", "import AppKit\nimport Combine\nextension KeepAwakePreferenceObserverTests.Service {\n"
-          + "".join(declaration("Sources/Lattice/Services/KeepAwakePreferences.swift", marker)
+    write("StayAwakePreferenceObserverContract.swift", "import AppKit\nimport Combine\nextension StayAwakePreferenceObserverTests.Service {\n"
+          + "".join(declaration("Sources/Lattice/Services/StayAwakePreferences.swift", marker)
                     .replace("NotificationCenter.default", "Self.preferenceCenter")
-                    .replace("NSWorkspace.", "KeepAwakePreferenceObserverTests.NSWorkspace.") for marker in [
+                    .replace("NSWorkspace.", "StayAwakePreferenceObserverTests.NSWorkspace.") for marker in [
                         "    func startPreferenceObservation()", "    func stopPreferenceObservation()"])
           + "}\n")
 
-    write("KeepAwakeAppearanceContract.swift", "import AppKit\nextension KeepAwakeAppearanceContract {\n"
+    write("StayAwakeAppearanceContract.swift", "import AppKit\nextension StayAwakeAppearanceContract {\n"
           + declaration("Sources/Lattice/App/StatusItemController.swift", "enum BlackHoleGlyph {")
-              .replace("UserDefaults.standard", "KeepAwakeAppearanceContract.defaults")
+              .replace("UserDefaults.standard", "StayAwakeAppearanceContract.defaults")
           + "}\n")
 
     for path in OUTPUT.glob("*.swift"):

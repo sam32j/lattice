@@ -239,7 +239,7 @@ enum CommandBarCatalog {
 
     /// The human name of the area a feature lives in, the same words the hub
     /// uses, so a row and its heading never disagree.
-    static func groupTitle(_ group: FeatureGroup, hub: FeatureHubStrings) -> String {
+    static func groupTitle(_ group: FeatureGroup, hub: FeatureCatalogStrings) -> String {
         switch group {
         case .windowsDock: return hub.groupWindowsDock
         case .mouseKeyboard: return hub.groupMouseKeyboard
@@ -260,7 +260,7 @@ enum CommandBarCatalog {
     static func toggleEntries(_ s: Strings,
                               language: AppLanguage,
                               bar: CommandBarFeatureStrings) -> [CommandBarEntry] {
-        let hub = FeatureStrings.hub(language)
+        let hub = FeatureStrings.catalog(language)
         func entry(for feature: AppFeature,
                    key: String,
                    name: String,
@@ -332,7 +332,7 @@ enum CommandBarCatalog {
                                       language: AppLanguage,
                                       bar: CommandBarFeatureStrings,
                                       automationDenied: Bool) -> [CommandBarEntry] {
-        let hub = FeatureStrings.hub(language)
+        let hub = FeatureStrings.catalog(language)
         var entries: [CommandBarEntry] = []
 
         /// Where the action lives. When the feature's name IS the row title
@@ -491,7 +491,7 @@ enum CommandBarCatalog {
             run: { _ in afterBeat(0.1) { CleaningModeManager.shared.activate() } }))
 
         if AppFeature.keepAwake.isAvailable {
-            let awake = KeepAwakeManager.shared
+            let awake = StayAwakeManager.shared
             entries.append(CommandBarEntry(
                 id: "action.keepAwake",
                 title: awake.isActive ? s.menuDisableAwake : s.menuEnableAwake,
@@ -503,7 +503,7 @@ enum CommandBarCatalog {
                 // Keep awake only honours the preset durations and turns any
                 // other number into an indefinite session, so the plain row
                 // takes no number and each preset has a row of its own.
-                run: { _ in KeepAwakeManager.shared.toggle() }))
+                run: { _ in StayAwakeManager.shared.toggle() }))
             let durations: [(String, String, Int)] = [
                 ("action.keepAwake.15", s.minutes15, 15),
                 ("action.keepAwake.30", s.minutes30, 30),
@@ -519,7 +519,7 @@ enum CommandBarCatalog {
                     subtitle: area(.keepAwake),
                     keywords: s.keepAwakeTitle,
                     icon: .symbol("bolt.badge.clock"),
-                    run: { _ in KeepAwakeManager.shared.activate(minutes: minutes) }))
+                    run: { _ in StayAwakeManager.shared.activate(minutes: minutes) }))
             }
         }
 

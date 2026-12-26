@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 import Combine
 import Foundation
 
-/// Global Keep Awake shortcut via Carbon (no Accessibility permission required).
+/// Global Stay Awake shortcut via Carbon (no Accessibility permission required).
 final class HotkeyManager: ObservableObject {
     static let shared = HotkeyManager()
 

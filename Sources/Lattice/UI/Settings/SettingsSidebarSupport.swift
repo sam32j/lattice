@@ -45,7 +45,7 @@ enum SettingsSidebarSupport {
             guard destination.page == page, destination.sectionAnchor != nil,
                   feature != .extraBrightness,
                   feature != .wallpaper,
-                  // Bluetooth lives on the Display & Energy page; no row of its own.
+                  // Bluetooth lives on the Display page; no row of its own.
                   feature != .bluetoothSleep,
                   (feature == .brightness || feature == .switcher || feature.isVisibleInSettings(isAvailable: isAvailable)) else { continue }
             rows.append(SettingsSidebarItem(id: .feature(feature),

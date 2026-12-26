@@ -9,7 +9,7 @@ extension FeatureRuntime {
         guard AppFeature.migratedPageFeatures.contains(feature),
               !enabled || feature.isHardwareSupported else { return }
         if feature == .keepAwake, !enabled, feature.isAvailable {
-            guard KeepAwakeManager.shared.prepareForFeatureDisable() else { return }
+            guard StayAwakeManager.shared.prepareForFeatureDisable() else { return }
         }
         setAvailable([feature], enabled)
         if feature == .radialMenu {

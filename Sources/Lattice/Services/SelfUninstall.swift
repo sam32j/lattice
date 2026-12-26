@@ -48,7 +48,7 @@ enum SelfUninstall {
         // rearming services in the app that remains installed.
         func stop(_ body: String, sleepRestored: Bool = false) {
             DispatchQueue.main.async {
-                if sleepRestored { KeepAwakeManager.shared.resumeAfterSystemTeardown() }
+                if sleepRestored { StayAwakeManager.shared.resumeAfterSystemTeardown() }
                 Permissions.shared.refresh()
                 if !InputEventTap.isBlocked {
                     FeatureRuntime.shared.sync(AppFeature.allCases)
@@ -188,7 +188,7 @@ enum SelfUninstall {
 
     /// Puts normal sleep back before the app goes.
     ///
-    /// `KeepAwakeManager` is allowed to give up on a failed revert when the app
+    /// `StayAwakeManager` is allowed to give up on a failed revert when the app
     /// is merely quitting, because "the next start repairs a revert that was
     /// missed". Removal is the one exit with no next start, and the flag that
     /// would trigger that repair is deleted with the rest of the preferences a

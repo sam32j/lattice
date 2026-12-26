@@ -54,7 +54,7 @@ enum StorageFeatureTests {
         // Both done states have to route through that decision and name what
         // survived; neither may spell a tick of its own.
         for path in ["Sources/Lattice/UI/Settings/AppUninstallerTab.swift",
-                     "Sources/Lattice/UI/MenuPanel/PanelUninstallerView.swift"] {
+                     "Sources/Lattice/UI/AppManager/PanelUninstallerView.swift"] {
             let source = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
             suite.expect(source.contains("UninstallFailureNote(items:"),
                    "\(path) names what the removal left behind")
