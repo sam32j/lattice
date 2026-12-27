@@ -6,13 +6,13 @@ import SwiftUI
 
 struct NotchFilesView: View {
     @ObservedObject var service: NotchService
-    @ObservedObject private var shelf = ShelfService.shared
+    @ObservedObject private var shelf = FileCacheService.shared
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var archives = NotchFileToolsService.shared
     @ObservedObject private var media = NotchFileToolsService.shared.media
-    @ObservedObject private var details = ShelfFileDetails.shared
-    @State private var scroll = ShelfTilesScroll()
+    @ObservedObject private var details = FileCacheDetails.shared
+    @State private var scroll = FileCacheTilesScroll()
     @Environment(\.notchSettingsPreview) private var preview
     private var text: NotchFilesStrings { FeatureStrings.notchFiles(l10n.language) }
 
@@ -27,12 +27,12 @@ struct NotchFilesView: View {
                                    onToolChange: { service.refreshPresentation(transitionContent: .replace) })
                     .id(session.id)
             } else if shelf.currentItems.isEmpty {
-                ShelfEmptyPrompt(message: FeatureStrings.notch(l10n.language).dropHint,
+                FileCacheEmptyPrompt(message: FeatureStrings.notch(l10n.language).dropHint,
                                  lit: service.offeredFileDrop != nil)
-                    .background { ShelfDropGlow(lit: service.offeredFileDrop != nil) }
+                    .background { FileCacheDropGlow(lit: service.offeredFileDrop != nil) }
                 if shelf.caches.ids.count > 1 { caches }
             } else {
-                ShelfTilesView(items: shelf.visibleItems,
+                FileCacheTilesView(items: shelf.visibleItems,
                                contentRevision: shelf.contentRevision,
                                selection: shelf.selection,
                                expandedBatches: shelf.expandedBatches,
@@ -45,12 +45,12 @@ struct NotchFilesView: View {
                     .id(shelf.caches.current)
                     .transition(.opacity)
                     .frame(maxHeight: .infinity)
-                    .mask { ShelfTilesFade(scroll: scroll, axis: .horizontal) }
+                    .mask { FileCacheTilesFade(scroll: scroll, axis: .horizontal) }
                 caches
                     .notchBand(trailing: {
                         HStack(spacing: 6) {
-                            ShelfShareButton()
-                            ShelfTrashButton().disabled(archives.isRunning)
+                            FileCacheShareButton()
+                            FileCacheTrashButton().disabled(archives.isRunning)
                         }
                         .environmentObject(shelf)
                     })
@@ -75,14 +75,14 @@ struct NotchFilesView: View {
         .onDisappear {
             // Only the island's own page holds the island open.
             guard !preview else { return }
-            ShelfFileActions.shared.cancel()
+            FileCacheActions.shared.cancel()
             service.keepFileInteractionOpen(false)
             if !shelf.isVisible { shelf.leaveEmptyCache() }
         }
         .onChange(of: features.revision) {
             if !AppFeature.mediaTools.isAvailable {
                 archives.syncWithPreferences()
-                ShelfFileActions.shared.cancel()
+                FileCacheActions.shared.cancel()
             }
         }
     }
@@ -97,7 +97,7 @@ struct NotchFilesView: View {
     }
 
     private var caches: some View {
-        ShelfCacheSwitcher(offersWindow: true)
+        FileCacheSwitcher(offersWindow: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environmentObject(shelf)
     }

@@ -34,7 +34,7 @@ struct LatticeHubHostedUtility: View {
             return max(HubScrollEdge.floatingSubpageMinimum, launcher.floatingRootPageHeight)
                 - Self.appManagerTabsHeight
         case .urlCleaner:
-            return URLCleanerIslandLayout.height(for: URLCleanerService.shared)
+            return DetrackURLIslandLayout.height(for: DetrackURLService.shared)
         case .deviceControls:
             return DeviceControlsNavigationState.shared.contentHeight
         case .recentCaptures:
@@ -79,7 +79,7 @@ struct LatticeHubHostedUtility: View {
         } else if item == .killProcess {
             // Its list scrolls itself; inside another scroll view it would
             // collapse to no height.
-            KillProcessView(surface: notchSize == nil ? .hud : .island)
+            ProcessManagerView(surface: notchSize == nil ? .hud : .island)
                 .frame(height: viewportHeight)
         } else if item == .system {
             LatticeHubSystemUtility(notchSize: notchSize)
@@ -96,7 +96,7 @@ struct LatticeHubHostedUtility: View {
         } else if item == .videoDownloader {
             VideoDownloaderHubPage(notchSize: notchSize)
         } else if item == .urlCleaner {
-            PanelURLCleanerView(showHeader: false, onClose: onClose)
+            DetrackURLView(showHeader: false, onClose: onClose)
                 .frame(height: viewportHeight, alignment: .top)
         } else if item == .wallpaper, let notchSize {
             // The island is sized to the page (WallpaperIslandLayout), which
@@ -125,7 +125,7 @@ struct LatticeHubHostedUtility: View {
                     case .media:
                         PanelMediaView(showHeader: false, onClose: onClose)
                     case .urlCleaner:
-                        PanelURLCleanerView(showHeader: false, onClose: onClose)
+                        DetrackURLView(showHeader: false, onClose: onClose)
                     case .cleaner:
                         PanelCleanerView(showHeader: false, onClose: onClose)
                     case .wallpaper:

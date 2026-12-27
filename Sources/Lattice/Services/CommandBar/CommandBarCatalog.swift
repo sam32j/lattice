@@ -470,7 +470,7 @@ enum CommandBarCatalog {
                 icon: .symbol("tray.full"),
                 shortcut: enabled ? roleShortcut(.shelf) : nil,
                 trouble: enabled ? nil : .needsSetup(featureTitle: s.shelfName, page: .shelf),
-                run: { _ in afterBeat { ShelfService.shared.summon() } }))
+                run: { _ in afterBeat { FileCacheService.shared.summon() } }))
         }
         if AppFeature.pastePlain.isAvailable {
             entries.append(CommandBarEntry(
@@ -1054,10 +1054,10 @@ enum CommandBarCatalog {
     }
 
     /// One row per running process, so typing its name finds and can kill it
-    /// directly. Force Kill, Kill All and Kill Process Tree live in the row's
+    /// directly. Force Kill, Kill All and Process Manager Tree live in the row's
     /// Actions panel, the same place Force Quit and Restart live for apps.
-    static func killProcessEntries(_ processes: [KillProcessEntry],
-                                   killStrings: KillProcessFeatureStrings) -> [CommandBarEntry] {
+    static func killProcessEntries(_ processes: [ProcessManagerEntry],
+                                   killStrings: ProcessManagerFeatureStrings) -> [CommandBarEntry] {
         processes.filter { !$0.isProtected }.map { process in
             CommandBarEntry(
                 id: "kill.\(process.pid)",
@@ -1068,7 +1068,7 @@ enum CommandBarCatalog {
                 confirmationPrompt: String(format: killStrings.confirmKillFormat, process.name),
                 countsUsage: false,
                 run: { _ in
-                    KillProcessService.shared.kill(process, force: false)
+                    ProcessManagerService.shared.kill(process, force: false)
                 })
         }
     }
@@ -1543,7 +1543,7 @@ enum CommandBarCatalog {
             run: { _ in useInSearch(text) }))
 
         if AppFeature.urlCleaner.isAvailable,
-           let cleaned = URLCleanerService.shared.clean(text), cleaned.url != text {
+           let cleaned = DetrackURLService.shared.clean(text), cleaned.url != text {
             entries.append(CommandBarEntry(
                 id: "selection.cleanLink",
                 title: bar.actionCleanURL,
@@ -1552,7 +1552,7 @@ enum CommandBarCatalog {
                            english.actionCleanURL].joined(separator: " "),
                 icon: .symbol("link"),
                 run: { _ in
-                    URLCleanerService.shared.copy(cleaned.url)
+                    DetrackURLService.shared.copy(cleaned.url)
                     QuickToolHUD.show(icon: "link", message: cleaned.removed.isEmpty
                         ? L10n.shared.s.urlCleanerCleaned
                         : String(format: L10n.shared.s.urlCleanerRemovedFormat,
@@ -1618,7 +1618,7 @@ enum CommandBarCatalog {
         let board = NSPasteboard(name: NSPasteboard.Name("io.github.sam32j.lattice.commandbar.selection"))
         board.clearContents()
         board.setString(text, forType: .string)
-        guard ShelfService.shared.accept(pasteboard: board) else {
+        guard FileCacheService.shared.accept(pasteboard: board) else {
             NSSound.beep()
             return
         }
@@ -1780,7 +1780,7 @@ enum CommandBarCatalog {
                                 subtitle: String) -> [CommandBarEntry] {
         let running = QuitAppsActions.runningCandidates()
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        // The Keep Running list from Kill Process's Apps view applies here too.
+        // The Keep Running list from Process Manager's Apps view applies here too.
         let exceptions = QuitAppsSupport.batchExceptions(keepRunning: QuitAppsSupport.keepRunning())
         let choices: [(id: String, title: String, keeping: Int32?, icon: String)] = [
             ("action.quitAllApps", togglesText.quitAllTitle, nil, "xmark.circle"),
@@ -1836,17 +1836,17 @@ enum CommandBarCatalog {
                 QuickToolHUD.show(icon: "link", message: s.urlCleanerNoURL)
                 return
             }
-            let cleaned = URLCleanerService.shared.clean(raw)
-            switch URLCleaning.outcome(for: cleaned, input: raw) {
+            let cleaned = DetrackURLService.shared.clean(raw)
+            switch DetrackURL.outcome(for: cleaned, input: raw) {
             case .notAURL:
                 QuickToolHUD.show(icon: "link", message: s.urlCleanerNoURL)
             case .unchanged:
                 QuickToolHUD.show(icon: "checkmark.circle", message: s.urlCleanerNoChange)
             case .rewritten:
-                cleaned.map { URLCleanerService.shared.copy($0.url) }
+                cleaned.map { DetrackURLService.shared.copy($0.url) }
                 QuickToolHUD.show(icon: "link", message: s.urlCleanerCleaned)
             case .removed(let names):
-                cleaned.map { URLCleanerService.shared.copy($0.url) }
+                cleaned.map { DetrackURLService.shared.copy($0.url) }
                 QuickToolHUD.show(icon: "link",
                                   message: String(format: s.urlCleanerRemovedFormat,
                                                   names.joined(separator: ", ")))

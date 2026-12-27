@@ -361,7 +361,7 @@ final class LatticeHubService: ObservableObject {
         case .shelf:
             hide()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                ShelfService.shared.summon()
+                FileCacheService.shared.summon()
             }
         case .textSnippets:
             let origin: CapturePresentationRouting.Origin = isVisible ? .floatingWindow : .dynamicIsland
@@ -369,7 +369,7 @@ final class LatticeHubService: ObservableObject {
         case .watch:
             let fromFloatingHUD = isVisible
             let origin: CapturePresentationRouting.Origin = fromFloatingHUD ? .floatingWindow : .dynamicIsland
-            if NotchWatchSupport.destination(origin: origin) == .dynamicIsland {
+            if ScreenWatcherSupport.destination(origin: origin) == .dynamicIsland {
                 hideThenOpen(after: 0.1) { NotchService.shared.open(.watch) }
             } else if fromFloatingHUD {
                 hide()

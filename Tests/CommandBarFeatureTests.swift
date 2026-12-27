@@ -172,7 +172,7 @@ enum CommandBarFeatureTests {
         CommandBarInputSourceContract.run(suite)
         CommandBarTerminationContract.run(suite)
         CommandBarAppSortContract.run(suite)
-        CommandBarKillProcessOrderContract.run(suite)
+        CommandBarProcessManagerOrderContract.run(suite)
         CommandBarDropletContract.run(suite)
         let isCodeLine: (String) -> Bool = {
             !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
@@ -3477,8 +3477,8 @@ enum CommandBarAppSortContract {
 }
 
 /// Runs the production Command Bar process load against a process list whose
-/// raw order matches none of the Kill Process page's sorts.
-enum CommandBarKillProcessOrderContract {
+/// raw order matches none of the Process Manager page's sorts.
+enum CommandBarProcessManagerOrderContract {
     enum Preferences {
         static var standard: Preferences.Type { Self.self }
         static func bool(forKey: String) -> Bool { true }
@@ -3497,12 +3497,12 @@ enum CommandBarKillProcessOrderContract {
         let memoryBytes: Double
     }
     enum Catalog {
-        static func killProcessEntries(_ processes: [Entry], killStrings: KillProcessFeatureStrings) -> [String] {
+        static func killProcessEntries(_ processes: [Entry], killStrings: ProcessManagerFeatureStrings) -> [String] {
             processes.map(\.name)
         }
     }
     final class Processes {
-        typealias KillProcessEntry = Entry
+        typealias ProcessManagerEntry = Entry
         enum SortBy { case cpu, memory, name, pid }
         static let shared = Processes()
         var entries: [Entry] = []
@@ -3513,7 +3513,7 @@ enum CommandBarKillProcessOrderContract {
     class Fixture {
         typealias UserDefaults = Preferences
         typealias AppFeature = Feature
-        typealias KillProcessService = Processes
+        typealias ProcessManagerService = Processes
         typealias CommandBarCatalog = Catalog
         var killProcessEntries: [String] = []
         var killProcessEntriesLoading = false
@@ -3536,7 +3536,7 @@ enum CommandBarKillProcessOrderContract {
             let service = Service()
             service.loadKillProcessEntries(for: service.presentationID)
             suite.expect(service.killProcessEntries == expected,
-                         "the Command Bar lists processes in the Kill Process page's \(sort) order, found \(service.killProcessEntries)")
+                         "the Command Bar lists processes in the Process Manager page's \(sort) order, found \(service.killProcessEntries)")
         }
     }
 }

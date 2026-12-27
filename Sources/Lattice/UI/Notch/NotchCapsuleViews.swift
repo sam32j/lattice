@@ -494,7 +494,7 @@ struct NotchCapsuleWatchStrip: View {
     let size: CGSize
     /// Another display's capsule, when the island shows on every display.
     var displayGeometry: NotchGeometry? = nil
-    @ObservedObject private var watch = NotchWatchService.shared
+    @ObservedObject private var watch = ScreenWatcherService.shared
     @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
@@ -502,13 +502,13 @@ struct NotchCapsuleWatchStrip: View {
         NotchCapsuleRow(size: size, geometry: geometry) {
             HStack(spacing: CapsuleLayout.spacing) {
                 Button { service.openActivity(.watch) } label: {
-                    NotchWatchEye(size: CapsuleLayout.symbolSize, hidden: watch.state == .hidden)
+                    ScreenWatcherEye(size: CapsuleLayout.symbolSize, hidden: watch.state == .hidden)
                         .frame(width: CapsuleLayout.symbolWidth)
                 }.buttonStyle(.plain)
                 Button { service.openDefault() } label: {
                     Group {
                         if watch.showsThumbnail, let preview = watch.preview {
-                            NotchWatchThumbnail(image: preview, height: max(8, geometry.stripBodyHeight - 6))
+                            ScreenWatcherThumbnail(image: preview, height: max(8, geometry.stripBodyHeight - 6))
                         } else if watch.headline.isEmpty {
                             // A hidden window's slashed eye says enough until it is read.
                             if watch.state == .hidden {

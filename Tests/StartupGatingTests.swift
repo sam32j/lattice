@@ -49,15 +49,15 @@ enum StartupGatingTests {
         suite.expect(launchStatements.contains(repair),
                      "launch recovers a saved display even when brightness is uninstalled")
 
-        // MARK: Shelf anchor registered without the service
+        // MARK: FileCache anchor registered without the service
 
         let shelfAnchorLine = line(in: appDelegate, containing: "statusItemFrameProvider =")
-        suite.expect(shelfAnchorLine?.contains("ShelfService.statusItemFrameProvider =") == true,
+        suite.expect(shelfAnchorLine?.contains("FileCacheService.statusItemFrameProvider =") == true,
                      "launch registers the shelf anchor on the type, got \(shelfAnchorLine ?? "nothing")")
-        suite.expect(appDelegate.contains("ShelfService.shared.statusItemFrameProvider") == false,
+        suite.expect(appDelegate.contains("FileCacheService.shared.statusItemFrameProvider") == false,
                      "launch never reaches the shared shelf service for an anchor")
 
-        let shelf = source("Sources/Lattice/Services/Shelf/ShelfService.swift")
+        let shelf = source("Sources/Lattice/Services/FileCache/FileCacheService.swift")
         suite.expect(shelf.contains("static var statusItemFrameProvider"),
                      "the anchor lives on the type, so assigning it builds nothing")
         let anchoredReads = shelf.components(separatedBy: "Self.statusItemFrameProvider?()").count - 1

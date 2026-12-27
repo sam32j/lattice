@@ -7,7 +7,7 @@ enum NotchFileToolsTests {
     static func run(_ suite: TestSuite) {
         NotchDownloadFolderChoiceTests.run(suite)
         MediaDialogHostTests.run { suite.expect($0, $1) }
-        ShelfDragCompletionTests.run(suite)
+        FileCacheDragCompletionTests.run(suite)
         let domain = "io.github.sam32j.lattice.tests.notch-files"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)

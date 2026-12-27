@@ -748,7 +748,7 @@ final class ScreenRecorderService: ObservableObject {
     private func deliver(_ take: RecorderTakeStore.Take, reason: String?) {
         pendingDeliveryTakeIDs.insert(take.id)
         // Every finished movie is indexed in Recent Captures, regardless of
-        // whether the separate File Cache (Shelf) receives a copy.
+        // whether the separate File Cache (FileCache) receives a copy.
         // On low-space stops use a hard link when possible.
         RecentCaptureService.shared.stashRecording(from: take.videoURL,
                                                    preferHardLink: reason != nil) { [weak self] cachedURL in
@@ -803,19 +803,19 @@ final class ScreenRecorderService: ObservableObject {
             RecorderTakeStore.prewarmDragRender(for: cachedURL)
         }
 
-        // File Cache is separate from Recent Captures. Give Shelf a durable
+        // File Cache is separate from Recent Captures. Give FileCache a durable
         // source before deleting the private take; its copy runs on its own
-        // worker instead of blocking the Shelf persistence queue.
+        // worker instead of blocking the FileCache persistence queue.
         if defaults.bool(forKey: DefaultsKey.recorderAddToFileCache),
            AppFeature.shelf.isAvailable,
            defaults.bool(forKey: DefaultsKey.shelfEnabled) {
             if let stableURL, RecorderTakeStore.finishedRecordingIfReady(for: stableURL) == nil {
                 Task { @MainActor in
-                    ShelfService.shared.shelveRecordingCopy(
+                    FileCacheService.shared.shelveRecordingCopy(
                         from: await RecorderTakeStore.finishedRecording(for: stableURL))
                 }
             } else {
-                ShelfService.shared.shelveRecordingCopy(from: stableURL ?? take.videoURL)
+                FileCacheService.shared.shelveRecordingCopy(from: stableURL ?? take.videoURL)
             }
         }
         // A low-space stop is important regardless of the auto-save setting.

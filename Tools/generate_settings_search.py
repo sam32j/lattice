@@ -25,7 +25,7 @@ SCAN_DIRS = [
     SETTINGS_DIR,
     UI_DIR / "Media",
     UI_DIR / "Cleaner",
-    UI_DIR / "KillProcess",
+    UI_DIR / "ProcessManager",
 ]
 DETAIL_FILE = SETTINGS_DIR / "SettingsView+Detail.swift"
 OUTPUT_FILE = SETTINGS_DIR / "SettingsSearchCatalog.generated.swift"
@@ -386,7 +386,7 @@ def parse_detail_roots() -> dict[str, str]:
                 "FeatureConfigurationPage",
                 "FeatureActivationPage",
                 "AnyView",
-                "KillProcessRefreshButton",
+                "ProcessManagerRefreshButton",
                 "StayAwakeSettingsMenu",
             }:
                 continue

@@ -25,7 +25,7 @@ EXTRA_DIRS = [
     UI_DIR / "Settings",
     UI_DIR / "Media",
     UI_DIR / "Cleaner",
-    UI_DIR / "KillProcess",
+    UI_DIR / "ProcessManager",
 ]
 
 

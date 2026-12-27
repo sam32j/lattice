@@ -43,7 +43,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     private let hotkey = QuickToolHotkey(id: 18)
-    private let sharePresenter = ShelfSharePresenter()
+    private let sharePresenter = FileCacheSharePresenter()
     private var panel: NSPanel?
     private var keyMonitor: Any?
     private var localClickMonitor: Any?

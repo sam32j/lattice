@@ -66,7 +66,7 @@ struct IslandDestinationSettings: View {
 
     private func sync() {
         NotchService.shared.syncWithPreferences()
-        ShelfService.shared.syncWithPreferences()
+        FileCacheService.shared.syncWithPreferences()
         ScratchpadService.shared.syncWithPreferences()
         CameraPreviewService.shared.syncWithPreferences()
         LatticeHubService.shared.syncWithPreferences()

@@ -1804,48 +1804,48 @@ enum FeatureCatalogTests {
                    "kill process formats keep their placeholders (\(language.rawValue))")
         }
 
-        // MARK: Kill Process safety
-        suite.expect(KillProcessSupport.isProtected(pid: 0, name: "kernel_task", path: "/System/Library/"),
+        // MARK: Process Manager safety
+        suite.expect(ProcessManagerSupport.isProtected(pid: 0, name: "kernel_task", path: "/System/Library/"),
                "PID 0 is protected")
-        suite.expect(KillProcessSupport.isProtected(pid: 1, name: "launchd", path: "/sbin/launchd"),
+        suite.expect(ProcessManagerSupport.isProtected(pid: 1, name: "launchd", path: "/sbin/launchd"),
                "PID 1 is protected")
-        suite.expect(KillProcessSupport.isProtected(pid: 9999, name: "WindowServer", path: "/System/Library/Frameworks/WindowServer"),
+        suite.expect(ProcessManagerSupport.isProtected(pid: 9999, name: "WindowServer", path: "/System/Library/Frameworks/WindowServer"),
                "WindowServer is protected")
-        suite.expect(KillProcessSupport.isProtected(pid: 9999, name: "loginwindow", path: "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"),
+        suite.expect(ProcessManagerSupport.isProtected(pid: 9999, name: "loginwindow", path: "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"),
                "loginwindow is protected")
-        suite.expect(KillProcessSupport.isProtected(pid: ProcessInfo.processInfo.processIdentifier, name: "Lattice"),
+        suite.expect(ProcessManagerSupport.isProtected(pid: ProcessInfo.processInfo.processIdentifier, name: "Lattice"),
                "current app PID is protected")
-        suite.expect(!KillProcessSupport.isProtected(pid: 12345, name: "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari"),
+        suite.expect(!ProcessManagerSupport.isProtected(pid: 12345, name: "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari"),
                "ordinary user app is not protected")
-        suite.expect(KillProcessSupport.numberComesBefore(90, 10, lhsPID: 2, rhsPID: 1,
+        suite.expect(ProcessManagerSupport.numberComesBefore(90, 10, lhsPID: 2, rhsPID: 1,
                                                     ascending: false)
-               && KillProcessSupport.numberComesBefore(10, 90, lhsPID: 2, rhsPID: 1,
+               && ProcessManagerSupport.numberComesBefore(10, 90, lhsPID: 2, rhsPID: 1,
                                                        ascending: true)
-               && !KillProcessSupport.numberComesBefore(10, 10, lhsPID: 2, rhsPID: 1,
+               && !ProcessManagerSupport.numberComesBefore(10, 10, lhsPID: 2, rhsPID: 1,
                                                         ascending: true),
-               "Kill Process numeric sorting is strict and follows the selected direction")
-        suite.expect(KillProcessSupport.nameComesBefore("Alpha", "Zulu", lhsPID: 2, rhsPID: 1,
+               "Process Manager numeric sorting is strict and follows the selected direction")
+        suite.expect(ProcessManagerSupport.nameComesBefore("Alpha", "Zulu", lhsPID: 2, rhsPID: 1,
                                                   ascending: true)
-               && KillProcessSupport.nameComesBefore("Zulu", "Alpha", lhsPID: 2, rhsPID: 1,
+               && ProcessManagerSupport.nameComesBefore("Zulu", "Alpha", lhsPID: 2, rhsPID: 1,
                                                      ascending: false)
-               && !KillProcessSupport.nameComesBefore("Same", "same", lhsPID: 2, rhsPID: 1,
+               && !ProcessManagerSupport.nameComesBefore("Same", "same", lhsPID: 2, rhsPID: 1,
                                                       ascending: true),
-               "Kill Process name sorting is A to Z by default and strict for ties")
-        suite.expect(KillProcessSupport.normalizedStartDescription(" Thu  Aug 27  10:20:30 2026 \n")
+               "Process Manager name sorting is A to Z by default and strict for ties")
+        suite.expect(ProcessManagerSupport.normalizedStartDescription(" Thu  Aug 27  10:20:30 2026 \n")
                 == "Thu Aug 27 10:20:30 2026"
-               && KillProcessSupport.normalizedStartDescription("bad'; kill 1") == nil,
-               "Kill Process accepts only safe normalized start identities for the admin command")
+               && ProcessManagerSupport.normalizedStartDescription("bad'; kill 1") == nil,
+               "Process Manager accepts only safe normalized start identities for the admin command")
         // pid 1 -> 10 -> {20, 21} -> 30, with 40 on an unrelated branch, 50
         // its own parent and 21 <-> 22 pointing at each other.
         let processTable: [(pid: pid_t, ppid: pid_t)] = [
             (10, 1), (20, 10), (21, 10), (30, 20), (40, 1), (50, 50), (22, 21), (21, 22),
         ]
-        let treeBelowTen = KillProcessSupport.descendants(of: 10, parents: processTable)
+        let treeBelowTen = ProcessManagerSupport.descendants(of: 10, parents: processTable)
         suite.expect(treeBelowTen == [20, 21, 30, 22],
-               "Kill Process collects a whole process tree breadth first so the caller kills deepest first")
-        suite.expect(KillProcessSupport.descendants(of: 30, parents: processTable).isEmpty
-               && KillProcessSupport.descendants(of: 50, parents: processTable).isEmpty,
-               "Kill Process reports no descendants for a leaf and never follows a self-parenting row")
+               "Process Manager collects a whole process tree breadth first so the caller kills deepest first")
+        suite.expect(ProcessManagerSupport.descendants(of: 30, parents: processTable).isEmpty
+               && ProcessManagerSupport.descendants(of: 50, parents: processTable).isEmpty,
+               "Process Manager reports no descendants for a leaf and never follows a self-parenting row")
 
         for language in AppLanguage.allCases {
             let superKeyValues = Mirror(reflecting: FeatureStrings.superKey(language)).children
@@ -1910,7 +1910,7 @@ enum FeatureCatalogTests {
             }()
             suite.expect(!strings.urlCleanerName.isEmpty
                     && strings.urlCleanerRemovedFormat.contains("%@"),
-                   "the URL Sanitizer speaks \(language.rawValue)")
+                   "the Detrack URL speaks \(language.rawValue)")
         }
 
         // MARK: Settings page visibility

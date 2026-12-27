@@ -22,7 +22,7 @@ def module_source(path):
 
 def declaration(path, prefix, scope=None, *, closing="}"):
     source = ROOT / path
-    if source.stem in {"KeepAwakeManager", "AppUpdatesService", "AppUpdatesListView", "RadialMenuSettings", "HomebrewManager", "KillProcessService", "MediaService", "RadialNowPlayingService", "JunkCleaner", "AppUninstaller"}:
+    if source.stem in {"KeepAwakeManager", "AppUpdatesService", "AppUpdatesListView", "RadialMenuSettings", "HomebrewManager", "ProcessManagerService", "MediaService", "RadialNowPlayingService", "JunkCleaner", "AppUninstaller"}:
         candidates = [source, *sorted(source.parent.glob(source.stem + "+*.swift"))]
         matches = []
         for candidate in candidates:
@@ -559,9 +559,9 @@ def main():
           # The first line alone tells it from the one-line didStopWith callback.
           + declaration(recorder, "    func captureEngine(_ engine: RecorderCaptureEngine,\n")
           + "}\n}\n")
-    watch = "Sources/Lattice/Services/Notch/NotchWatchService.swift"
-    write("NotchWatchChoice.swift", "import AppKit\nimport Foundation\n"
-          + "extension NotchWatchChoiceTests {\nfinal class Service: Fixture {\n"
+    watch = "Sources/Lattice/Services/Notch/ScreenWatcherService.swift"
+    write("ScreenWatcherChoice.swift", "import AppKit\nimport Foundation\n"
+          + "extension ScreenWatcherChoiceTests {\nfinal class Service: Fixture {\n"
           + declaration(watch, "    func chooseArea(origin:")
           + declaration(watch, "    func watchFromUnifiedSelection(")
           + declaration(watch, "    private func watch(").replace("private func", "@MainActor func", 1)
@@ -1008,23 +1008,23 @@ def main():
                     .replace("    private ", "    ", 1) for prefix in [
                         "    func noteOwnInputSourceSwitch(", "    private func inputSourceChanged("])
           + "}\n}\n")
-    write("CommandBarKillProcessOrder.swift", "import Foundation\n"
-          + "extension CommandBarKillProcessOrderContract {\nfinal class Service: Fixture {\n"
+    write("CommandBarProcessManagerOrder.swift", "import Foundation\n"
+          + "extension CommandBarProcessManagerOrderContract {\nfinal class Service: Fixture {\n"
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarService.swift",
                         "    private func loadKillProcessEntries(").replace("private func", "func", 1)
-          + "}\n}\nextension CommandBarKillProcessOrderContract.Processes {\n"
-          + declaration("Sources/Lattice/Services/KillProcess/KillProcessService.swift",
+          + "}\n}\nextension CommandBarProcessManagerOrderContract.Processes {\n"
+          + declaration("Sources/Lattice/Services/ProcessManager/ProcessManagerService.swift",
                         "    var sortedEntries:")
           + "}\n")
     write("CommandBarTermination.swift", "import AppKit\nimport Foundation\n"
           + "extension CommandBarTerminationContract {\nfinal class Host: Fixture {\n"
           + declaration("Sources/Lattice/App/AppDelegate.swift", "    func applicationShouldTerminate(")
           + "}\n}\n")
-    write("URLCleanerPoll.swift", "import Foundation\n"
-          + "extension RepositoryFeatureTests.URLCleanerPollHost {\n"
-          + declaration("Sources/Lattice/Services/URLCleanerService.swift",
+    write("DetrackURLPoll.swift", "import Foundation\n"
+          + "extension RepositoryFeatureTests.DetrackURLPollHost {\n"
+          + declaration("Sources/Lattice/Services/DetrackURLService.swift",
                         "    private static func pollPasteboard(").replace("private static", "static", 1)
-          + declaration("Sources/Lattice/Services/URLCleanerService.swift", "    static func carriedMarkers(")
+          + declaration("Sources/Lattice/Services/DetrackURLService.swift", "    static func carriedMarkers(")
           + "}\n")
     write("ProcessName.swift", "import Foundation\n"
           + "extension ProcessNameContract {\nfinal class Lookup: Fixture {\n"
@@ -1071,9 +1071,9 @@ def main():
           + "}\nfinal class Panel: PanelFixture {\nvar monitorNeeds: SystemMonitorPanelNeeds { if let selectedMetric { return selectedMetric.monitorNeeds }; switch activeSection { case .system: return SystemMonitorPanelNeeds(system: true); case .network: return SystemMonitorPanelNeeds(network: true); case .disk: return SystemMonitorPanelNeeds(disk: true); case .power: return SystemMonitorPanelNeeds(power: true, powerCard: true); default: return .none } }\n}\n}\n")
     uninstall = "Sources/Lattice/Services/Uninstall/AppUninstaller.swift"
     bar = "Sources/Lattice/Services/CommandBar/CommandBarService.swift"
-    for host, path in [("Panel", "Sources/Lattice/UI/MenuPanel/PanelURLCleanerView.swift")]:
-        write(f"URLCleanerManual{host}.swift", "import Foundation\n"
-              + f"extension RepositoryFeatureTests.URLCleanerManual{host} {{\n"
+    for host, path in [("Panel", "Sources/Lattice/UI/DetrackURL/DetrackURLView.swift")]:
+        write(f"DetrackURLManual{host}.swift", "import Foundation\n"
+              + f"extension RepositoryFeatureTests.DetrackURLManual{host} {{\n"
               + "".join(declaration(path, prefix).replace("private ", "", 1)
                         for prefix in ["    private var result:", "    private func copy("])
               + "}\n")
@@ -1118,9 +1118,9 @@ def main():
                                    "    private static func isHomebrewImage(",
                                    "    private static func fileIdentity(", "    private static func validBundle("])
           + "}\n}\n")
-    cleaner = "Sources/Lattice/Services/URLCleanerService.swift"
-    write("URLCleanerRewrite.swift", "import AppKit\n"
-          + "extension ClipboardFeatureTests.URLCleanerHost {\n"
+    cleaner = "Sources/Lattice/Services/DetrackURLService.swift"
+    write("DetrackURLRewrite.swift", "import AppKit\n"
+          + "extension ClipboardFeatureTests.DetrackURLHost {\n"
           + "".join(declaration(cleaner, prefix).replace("private static", "static", 1) for prefix in [
               "    private static func pollPasteboard(", "    private static func writeToPasteboard(",
               "    static func carriedMarkers("])
@@ -1689,13 +1689,13 @@ def main():
           + "}\n}\n")
     write("OverlayPanelDeclaration.swift", "import AppKit\n"
           + declaration("Sources/Lattice/UI/OverlayPanel.swift", "class OverlayPanel:"))
-    shelf = "Sources/Lattice/Services/Shelf/ShelfService.swift"
-    shelf_tiles = "Sources/Lattice/UI/Shelf/ShelfTilesView.swift"
-    write("ShelfDragCompletion.swift", "import AppKit\n\nextension ShelfDragCompletionContract {\n"
+    shelf = "Sources/Lattice/Services/FileCache/FileCacheService.swift"
+    shelf_tiles = "Sources/Lattice/UI/FileCache/FileCacheTilesView.swift"
+    write("FileCacheDragCompletion.swift", "import AppKit\n\nextension FileCacheDragCompletionContract {\n"
           + "final class Service {\nstatic var shared = Service()\n"
           + declaration(shelf, "    struct Item:")
           + "var items: [Item] = []\nvar selection: Set<UUID> = []\n"
-          + "var caches = ShelfCaches()\nvar selectionAnchor: UUID?\nvar expandedBatches = Set<UUID>(), pinnedIDs = Set<UUID>()\n"
+          + "var caches = FileCaches()\nvar selectionAnchor: UUID?\nvar expandedBatches = Set<UUID>(), pinnedIDs = Set<UUID>()\n"
           + "var promiseTransfers: [UUID: (cache: UUID, target: UUID?)] = [:]\nfunc noteInteraction() {}\n"
           + "func cancelRemovedPromiseTargets() {}\nfunc batchItem(id: UUID, children: [Item]) -> Item { fatalError() }\n"
           + "var activeInternalDragIDs: [UUID] = []\nvar internalDragHoldsPackageContent = false\n"
@@ -1733,8 +1733,8 @@ def main():
           + declaration(shelf, "    func internalDragMoved(")
           + declaration(shelf, "    func finishInternalDrag(")
           + declaration(shelf, "    func completeInternalDrag(")
-          + "}\n" + declaration(shelf_tiles, "struct ShelfTilesScroll:")
-          + "enum ShelfTilesView {\n"
+          + "}\n" + declaration(shelf_tiles, "struct FileCacheTilesScroll:")
+          + "enum FileCacheTilesView {\n"
           + "static let tileSize = NSSize(width: 78, height: 88), spacing: CGFloat = 10, inset: CGFloat = 4\n"
           + "final class FlippedView: NSView { var sideways = false; var footerRoom: CGFloat = 0 }\n"
           + declaration(shelf_tiles, "    final class Coordinator")
@@ -1748,9 +1748,9 @@ def main():
               .replace("private func", "func", 1)
           + declaration(shelf_tiles, "    private func beginItemDrag(")
               .replace("private func", "func", 1)
-          + "}\n}\nextension ShelfDragCompletionContract.TileState {\n"
+          + "}\n}\nextension FileCacheDragCompletionContract.TileState {\n"
           + declaration(shelf_tiles, "    private func buildSubviews(").replace("private func", "func", 1)
-              .replace("ShelfFileDetails.", "ShelfDragCompletionContract.ShelfFileDetails.")
+              .replace("FileCacheDetails.", "FileCacheDragCompletionContract.FileCacheDetails.")
           + declaration(shelf_tiles, "    private func updateIcon(").replace("private func", "func", 1)
           + declaration(shelf_tiles, "    private func addStackBackplates(")
           + "}\n")
@@ -2214,11 +2214,11 @@ def main():
           + declaration(notch, "    private func syncShortcut()").replace("private func", "func", 1)
               .replace("NotchSupport.holdsShortcut()", "NotchSupport.holdsShortcut(in: ReviewDefaults.current)")
           + "}\n}\n")
-    write("ShelfDropRouting.swift", "import AppKit\nimport SwiftUI\n\nextension ShelfDropRoutingContract {\n"
+    write("FileCacheDropRouting.swift", "import AppKit\nimport SwiftUI\n\nextension FileCacheDropRoutingContract {\n"
           + declaration(canvas, "struct NotchFileDropActions {")
           + declaration("Sources/Lattice/Services/Notch/NotchFileToolsService.swift", "struct NotchMediaSession:")
           + declaration("Sources/Lattice/Services/Notch/NotchAppDrop.swift", "enum NotchAppDrop:")
-          + "final class ShelfService: ShelfState {\nstatic var shared = ShelfService()\n"
+          + "final class FileCacheService: FileCacheState {\nstatic var shared = FileCacheService()\n"
           + declaration(shelf, "    func acceptDrop(pasteboard:")
           + declaration(shelf, "    func accept(draggingInfo:")
           + declaration(shelf, "    private func noteAcceptedDrop(")
@@ -2359,7 +2359,7 @@ def main():
           + "var workspace: DropFixture { fixture }\nvar media: DropFixture { fixture }\n"
           + "var selectedTool: MediaTool { fixture.tool }\nvar isRunning: Bool { fixture.running }\n"
           + "func setInputs(_ urls: [URL]) { fixture.inputs = urls }\n"
-          + "typealias AppFeature = ShelfDropRoutingContract.AppFeature\n"
+          + "typealias AppFeature = FileCacheDropRoutingContract.AppFeature\n"
           + declaration(media_workspace, "    private var inputTypes:")
           + declaration(media_workspace, "    private func acceptDrop(").replace("private func", "func", 1)
           + "var body: some View { inputDropTarget }\n"
@@ -2584,8 +2584,8 @@ def main():
                                    "    private func withholdLatestCapture()", "    private func syncLatestCapture(",
                                    "    func afterAutoCopy("])
           + "}\n}\n")
-    write("ScreenshotAutoShelf.swift", "import Foundation\n"
-          + "extension ScreenshotAutoShelfTests {\n@MainActor final class Service: State {\n"
+    write("ScreenshotAutoFileCache.swift", "import Foundation\n"
+          + "extension ScreenshotAutoFileCacheTests {\n@MainActor final class Service: State {\n"
           + "".join(declaration(screenshot_service, prefix).replace("private func", "func", 1)
                     for prefix in ["    private func autoShelve(", "    private func unshelve(",
                                    "    private func cancelAutoShelf()"])

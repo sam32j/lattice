@@ -151,7 +151,7 @@ final class ScreenCaptureService: ObservableObject {
     func captureForWatcher(fromShortcut: Bool = false,
                            origin: CapturePresentationRouting.Origin = .external) {
         guard selection == nil else { return }
-        NotchWatchService.shared.chooseArea(origin: origin)
+        ScreenWatcherService.shared.chooseArea(origin: origin)
     }
 
     private func beginSelection(tools: [ScreenCaptureTool], selected: ScreenCaptureTool,
@@ -200,7 +200,7 @@ final class ScreenCaptureService: ObservableObject {
             purpose: FeatureStrings.screenshot(L10n.shared.language).screenCaptureTitle,
             mode: policy.usesGeometry ? .geometry : .image,
             supportsScrollingCapture: options.availableTools.contains(.screenshot),
-            supportsScreenWatcher: options.availableTools.contains(.screenshot) && NotchWatchSupport.isEnabled(),
+            supportsScreenWatcher: options.availableTools.contains(.screenshot) && ScreenWatcherSupport.isEnabled(),
             initialScreenWatcherEnabled: initialScreenWatcherEnabled,
             screenCaptureOptions: options)
         selection = controller
@@ -248,7 +248,7 @@ final class ScreenCaptureService: ObservableObject {
                 showFailure(for: selected)
                 return
             }
-            NotchWatchService.shared.watchFromUnifiedSelection(region, origin: watcherOrigin)
+            ScreenWatcherService.shared.watchFromUnifiedSelection(region, origin: watcherOrigin)
         case .color(let color):
             guard selected == .color else {
                 showFailure(for: selected)

@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // The shelf drop zone chip anchors itself under the menu bar icon. The
         // provider is registered on the type, so a launch with no shelf
         // installed never builds the service (and its saved items) for it.
-        ShelfService.statusItemFrameProvider = { [weak self] in
+        FileCacheService.statusItemFrameProvider = { [weak self] in
             guard let item = self?.statusController.statusItem, item.isVisible,
                   let window = self?.statusController.button?.window else { return nil }
             let frame = window.frame
@@ -280,7 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         ExtraBrightnessService.stopIfLoaded()
         ProcessUsageService.shared.stopNetworkMonitoring(force: true)
-        URLCleanerService.shared.stop()
+        DetrackURLService.shared.stop()
         FocusFollowsMouseService.shared.stop()
         if AppFeature.windowMaximizer.isAvailable { WindowMaximizer.shared.stop() }
         WindowLayoutService.shared.suspend()

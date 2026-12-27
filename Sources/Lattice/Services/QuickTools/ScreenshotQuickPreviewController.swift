@@ -42,8 +42,8 @@ final class ScreenshotQuickPreviewController {
     private let savedFile: () -> URL?
     private let saveToDefault: (() -> URL?)?
     private var menuFileURL: URL?
-    private let shareAnchor = ShelfSharePickerAnchor.Anchor()
-    private let sharePresenter = ShelfSharePresenter()
+    private let shareAnchor = FileCacheSharePickerAnchor.Anchor()
+    private let sharePresenter = FileCacheSharePresenter()
     private var deletingCapture = false
     private var keyboardDeletePending = false
     private var previewDragInProgress = false
@@ -796,7 +796,7 @@ private struct ScreenshotQuickPreviewView: View {
     var dragActivityChanged: (Bool) -> Void = { _ in }
     let share: (ScreenshotShareDuration) -> Void
     let systemShare: () -> Void
-    let shareAnchor: ShelfSharePickerAnchor.Anchor
+    let shareAnchor: FileCacheSharePickerAnchor.Anchor
     let copySharedLink: () -> Void
     let showQR: () -> Void
     let copyText: () -> Void
@@ -864,7 +864,7 @@ private struct ScreenshotQuickPreviewView: View {
                 .modifier(ScreenshotPreviewActionStyle(embedded: true))
                 .controlSize(.small)
                 .focusable(false)
-                .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+                .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
                 .screenshotSafeHelp(strings.shareButton)
                 .accessibilityLabel(strings.shareButton)
             }
@@ -920,7 +920,7 @@ private struct ScreenshotQuickPreviewView: View {
             thumbnailButton(symbol: "eye", title: CaptureInterfaceStrings.localized(L10n.shared.language).quickLook, action: expand)
             thumbnailButton(symbol: "square.and.arrow.up", title: strings.shareButton,
                             action: systemShare)
-                .background(ShelfSharePickerAnchor(anchor: shareAnchor))
+                .background(FileCacheSharePickerAnchor(anchor: shareAnchor))
             if sharingEnabled { viewportLinkMenu }
         }
         .padding(6)

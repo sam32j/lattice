@@ -194,7 +194,7 @@ struct LatticeHubView: View {
                         if launcher.activeUtility == .killProcess {
                             // No search field in the island: the band holds the
                             // triage scope and a jump to the full Settings list.
-                            KillProcessScopeMenu(surface: .island)
+                            ProcessManagerScopeMenu(surface: .island)
                                 .font(.system(size: 11, weight: .semibold))
                             NotchIconButton(symbol: "arrow.up.forward.app",
                                             title: FeatureStrings.killProcessList(l10n.language).openFullList,

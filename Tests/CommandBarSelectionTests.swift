@@ -24,7 +24,7 @@ enum CommandBarSelectionTests {
         case urlCleaner, shelf
         var isAvailable: Bool { false }
     }
-    struct URLCleanerService {
+    struct DetrackURLService {
         struct Cleaned { let url: String; let removed: [String] }
         static let shared = Self()
         func clean(_ text: String) -> Cleaned? { nil }
