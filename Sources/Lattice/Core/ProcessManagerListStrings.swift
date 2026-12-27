@@ -126,7 +126,7 @@ struct ProcessManagerListStrings {
 }
 
 extension FeatureStrings {
-    static func killProcessList(_ language: AppLanguage) -> ProcessManagerListStrings {
+    static func processManagerList(_ language: AppLanguage) -> ProcessManagerListStrings {
         switch language {
         case .enUS: return .enUS
         case .ptBR: return .ptBR
@@ -153,7 +153,7 @@ extension FeatureStrings {
 enum ProcessManagerDescriptions {
     static func description(for name: String, language: AppLanguage) -> String {
         specificDescription(for: name, language: language)
-            ?? String(format: FeatureStrings.killProcessList(language).partOfMacOSFormat, name)
+            ?? String(format: FeatureStrings.processManagerList(language).partOfMacOSFormat, name)
     }
 
     /// What the process does, when the table knows it in this language.

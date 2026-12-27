@@ -4,7 +4,7 @@
 import Foundation
 
 /// Copy for the Detrack URL page, its Settings menu and its Site sheet.
-/// The page title itself is `Strings.urlCleanerName`, shared with the
+/// The page title itself is `Strings.detrackURLName`, shared with the
 /// sidebar, the hub and the Command Bar.
 struct DetrackURLStrings {
     let settingsButton: String
@@ -103,7 +103,7 @@ extension DetrackURLStrings {
 }
 
 extension FeatureStrings {
-    static func urlSanitizer(_ language: AppLanguage) -> DetrackURLStrings {
+    static func detrackURL(_ language: AppLanguage) -> DetrackURLStrings {
         switch language {
         case .enUS: return .enUS
         case .ptBR: return .ptBR

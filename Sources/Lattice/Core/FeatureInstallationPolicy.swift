@@ -31,7 +31,7 @@ extension AppFeature {
         }
     }
 
-    /// Features with dedicated page-level install/enable controls, excluded from the Features hub.
+    /// Features with dedicated controls that remain accessible when disabled.
     var isManagedOnDedicatedPage: Bool {
         if group == .monitor || Self.migratedPageFeatures.contains(self) { return true }
         switch self {

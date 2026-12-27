@@ -525,7 +525,7 @@ struct NotchCapsuleWatchStrip: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(FeatureStrings.notchWatch(l10n.language).title)
+        .accessibilityLabel(FeatureStrings.screenWatcher(l10n.language).title)
         .accessibilityValue(watch.headline)
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
     }
@@ -716,7 +716,7 @@ struct NotchCapsuleStayAwakeStrip: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Strings.localized(l10n.language).keepAwakeTitle)
+        .accessibilityLabel(Strings.localized(l10n.language).stayAwakeTitle)
         .accessibilityValue(NotchStayAwakeStrip.status(end: end, language: l10n.language))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
         .accessibilityIdentifier("notch.keepAwake")

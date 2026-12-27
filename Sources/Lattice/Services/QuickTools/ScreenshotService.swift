@@ -17,7 +17,7 @@ final class ScreenshotService: ObservableObject {
     @Published private(set) var lastCaptureShortcutRegistrationFailed = false
     @Published private(set) var clipboardShortcutRegistrationFailed = false
 
-    /// Used for associating the latest preview and FileCache task with its capture.
+    /// Used for associating the latest preview and File Cache task with its capture.
     private var latestCaptureToken = UUID()
     /// Real history identity survives changes to shortcut/retention settings.
     /// The token above identifies a preview/FileCache task, not the history UUID.
@@ -559,7 +559,7 @@ final class ScreenshotService: ObservableObject {
             },
             deleteCapture: { [weak self] completion in
                 guard let self else { completion(false); return }
-                // Resolve the same screenshot's live FileCache token before an
+                // Resolve the same screenshot's live File Cache token before an
                 // asynchronous history deletion can race with another capture.
                 // This also works when shortcut retention is switched off.
                 let matchingToken = ScreenshotCaptureOwnership.shelfToken(
@@ -661,7 +661,7 @@ final class ScreenshotService: ObservableObject {
         }
         preview?.close()
         preview = nil
-        // Editing the latest capture takes its raw copy off the FileCache, as
+        // Editing the latest capture takes its raw copy off the File Cache, as
         // Edit in its preview does.
         unshelve(latestCaptureToken)
         openEditor(with: capture)

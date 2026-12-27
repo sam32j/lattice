@@ -6,7 +6,7 @@ import Foundation
 /// Strings for the Process Manager feature. Same contract as the other
 /// FeatureStrings structs: memberwise init in declaration order, one static
 /// per language, all in this file.
-struct ProcessManagerFeatureStrings {
+struct ProcessManagerStrings {
     let pageTitle: String
     let browseSubtitle: String
     let hubDescription: String
@@ -29,7 +29,7 @@ struct ProcessManagerFeatureStrings {
 }
 
 extension FeatureStrings {
-    static func killProcess(_ language: AppLanguage) -> ProcessManagerFeatureStrings {
+    static func processManager(_ language: AppLanguage) -> ProcessManagerStrings {
         switch language {
         case .enUS: return .enUS
         case .ptBR: return .ptBR
@@ -50,8 +50,8 @@ extension FeatureStrings {
     }
 }
 
-extension ProcessManagerFeatureStrings {
-    static let enUS = ProcessManagerFeatureStrings(
+extension ProcessManagerStrings {
+    static let enUS = ProcessManagerStrings(
         pageTitle: "Process Manager",
         browseSubtitle: "Browse & Kill",
         hubDescription: "Search running processes and force quit, restart, or kill process trees",
@@ -72,7 +72,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice needs administrator access to end “%@”."
     )
 
-    static let ptBR = ProcessManagerFeatureStrings(
+    static let ptBR = ProcessManagerStrings(
         pageTitle: "Gerenciador de Processos",
         browseSubtitle: "Ver e Encerrar",
         hubDescription: "Pesquise processos em execução e force o encerramento, reinicie ou encerre árvores de processos",
@@ -93,7 +93,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "O Lattice precisa de acesso de administrador para encerrar “%@”."
     )
 
-    static let tr = ProcessManagerFeatureStrings(
+    static let tr = ProcessManagerStrings(
         pageTitle: "İşlem Yöneticisi",
         browseSubtitle: "Görüntüle ve Sonlandır",
         hubDescription: "Çalışan işlemleri arayın; zorla kapatın, yeniden başlatın veya işlem ağaçlarını sonlandırın",
@@ -114,7 +114,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice’in “%@” işlemini sonlandırması için yönetici erişimi gerekiyor."
     )
 
-    static let ru = ProcessManagerFeatureStrings(
+    static let ru = ProcessManagerStrings(
         pageTitle: "Диспетчер процессов",
         browseSubtitle: "Просмотр и завершение",
         hubDescription: "Поиск запущенных процессов, принудительное завершение, перезапуск или завершение дерева процессов",
@@ -135,7 +135,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice нужны права администратора, чтобы завершить «%@»."
     )
 
-    static let es = ProcessManagerFeatureStrings(
+    static let es = ProcessManagerStrings(
         pageTitle: "Gestor de procesos",
         browseSubtitle: "Ver y Finalizar",
         hubDescription: "Busca procesos en ejecución y fuerza su cierre, reinícialos o finaliza árboles de procesos",
@@ -156,7 +156,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice necesita acceso de administrador para finalizar “%@”."
     )
 
-    static let sk = ProcessManagerFeatureStrings(
+    static let sk = ProcessManagerStrings(
         pageTitle: "Správca procesov",
         browseSubtitle: "Prehľadávať a ukončiť",
         hubDescription: "Hľadajte bežiace procesy a vynútene ich ukončite, reštartujte alebo ukončite celé stromy procesov",
@@ -177,7 +177,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice potrebuje prístup správcu na ukončenie „%@“."
     )
 
-    static let de = ProcessManagerFeatureStrings(
+    static let de = ProcessManagerStrings(
         pageTitle: "Prozessverwaltung",
         browseSubtitle: "Anzeigen & Beenden",
         hubDescription: "Laufende Prozesse durchsuchen, erzwungen beenden, neu starten oder Prozessbäume beenden",
@@ -198,7 +198,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice benötigt Administratorrechte, um „%@“ zu beenden."
     )
 
-    static let fr = ProcessManagerFeatureStrings(
+    static let fr = ProcessManagerStrings(
         pageTitle: "Gestionnaire de processus",
         browseSubtitle: "Parcourir et arrêter",
         hubDescription: "Recherchez les processus en cours et forcez-les à quitter, redémarrez-les ou arrêtez leurs arborescences",
@@ -219,7 +219,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice a besoin d’un accès administrateur pour arrêter «\u{00A0}%@\u{00A0}»."
     )
 
-    static let it = ProcessManagerFeatureStrings(
+    static let it = ProcessManagerStrings(
         pageTitle: "Gestione processi",
         browseSubtitle: "Sfoglia e Termina",
         hubDescription: "Cerca i processi in esecuzione e forzane l’uscita, riavviali o termina intere alberature di processi",
@@ -240,7 +240,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice richiede l’accesso da amministratore per terminare “%@”."
     )
 
-    static let ja = ProcessManagerFeatureStrings(
+    static let ja = ProcessManagerStrings(
         pageTitle: "プロセスマネージャ",
         browseSubtitle: "表示して終了",
         hubDescription: "実行中のプロセスを検索し、強制終了、再起動、プロセスツリーの終了ができます",
@@ -261,7 +261,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "「%@」を終了するには管理者アクセスが必要です。"
     )
 
-    static let ko = ProcessManagerFeatureStrings(
+    static let ko = ProcessManagerStrings(
         pageTitle: "프로세스 관리자",
         browseSubtitle: "보기 및 종료",
         hubDescription: "실행 중인 프로세스를 검색하고 강제 종료, 재시작 또는 프로세스 트리 종료를 수행합니다",
@@ -282,7 +282,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "“%@”을(를) 종료하려면 관리자 권한이 필요합니다."
     )
 
-    static let zhHans = ProcessManagerFeatureStrings(
+    static let zhHans = ProcessManagerStrings(
         pageTitle: "进程管理器",
         browseSubtitle: "浏览并结束",
         hubDescription: "搜索正在运行的进程，强制退出、重新启动或结束整个进程树",
@@ -303,7 +303,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice 需要您的管理员密码才能结束“%@”。"
     )
 
-    static let zhTW = ProcessManagerFeatureStrings(
+    static let zhTW = ProcessManagerStrings(
         pageTitle: "程序管理器",
         browseSubtitle: "瀏覽並結束",
         hubDescription: "搜尋正在執行的處理程序，強制結束、重新啟動或結束整個處理程序樹",
@@ -324,7 +324,7 @@ extension ProcessManagerFeatureStrings {
         adminPromptFormat: "Lattice 需要管理員權限才能結束「%@」。"
     )
 
-    static let zhHK = ProcessManagerFeatureStrings(
+    static let zhHK = ProcessManagerStrings(
         pageTitle: "程序管理器",
         browseSubtitle: "瀏覽並結束",
         hubDescription: "搜尋正在執行的處理程序，強制結束、重新啟動或結束整個處理程序樹",
@@ -344,7 +344,7 @@ extension ProcessManagerFeatureStrings {
         confirmKillTreeFormat: "要結束「%@」及其所有子處理程序嗎？",
         adminPromptFormat: "Lattice 需要管理員權限才能結束「%@」。"
     )
-    static let uk = ProcessManagerFeatureStrings(
+    static let uk = ProcessManagerStrings(
         pageTitle: "Диспетчер процесів",
         browseSubtitle: "Огляд та завершення",
         hubDescription: "Шукайте запущені процеси та примусово завершуйте, перезапускайте або вбивайте дерева процесів",

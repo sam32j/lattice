@@ -26,7 +26,7 @@ struct StayAwakeConditionTiles: View {
     }
 
     private var strings: StayAwakeAutomationStrings {
-        FeatureStrings.keepAwakeAutomation(l10n.language)
+        FeatureStrings.stayAwakeAutomation(l10n.language)
     }
 
     private var settings: StayAwakeSettingsStrings {

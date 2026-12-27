@@ -352,7 +352,7 @@ enum RecorderDeliveryTests {
                      "File Cache on still creates the Recent Captures entry")
         stash.replies.removeFirst()(preserved)
         suite.expect(FileCacheService.shared.copies == [preserved],
-                     "File Cache on adds exactly one FileCache-owned recording copy")
+                     "File Cache on adds exactly one File Cache-owned recording copy")
 
         FileCacheService.shared.copies.removeAll()
         let disabledShelf = Service()

@@ -8,21 +8,11 @@ enum SystemMonitorPlanTests {
     enum PowerSampler { static let hasInternalBattery = false }
 
     class Fixture {
-        var notchDetailNeeds = SystemMonitorPanelNeeds.none
         var metricViewNeeds = SystemMonitorPanelNeeds.none
         var fullMonitorVisible = false
         var notchVisible = false
         var notchAccessoryMonitoring = false
         static var fanTelemetryAvailable: Bool { true }
-    }
-
-    /// The panel's own state for its shipped `monitorNeeds`; the Power card
-    /// is what matters here, so the other sections stay out.
-    enum PanelSectionID { case keepAwake, system, network, disk, power }
-
-    class PanelFixture {
-        var selectedMetric: MetricDetailKind?
-        var activeSection = PanelSectionID.keepAwake
     }
 
     static func run(_ suite: TestSuite) {
@@ -43,10 +33,6 @@ enum SystemMonitorPlanTests {
         suite.expect(monitor.currentPlan(defaults: defaults).needConnectedDevices,
                      "the device list reads connected devices")
         monitor.metricViewNeeds = .none
-        monitor.notchDetailNeeds = SystemMonitorPanelNeeds(connectedDevices: true)
-        suite.expect(monitor.currentPlan(defaults: defaults).needConnectedDevices,
-                     "the island System page's device card ignores the panel row's toggle")
-        monitor.notchDetailNeeds = .none
         monitor.fullMonitorVisible = true
         let preview = monitor.currentPlan(defaults: defaults)
         suite.expect(preview.needConnectedDevices && preview.needFanSpeed,
@@ -70,25 +56,18 @@ enum SystemMonitorPlanTests {
         suite.expect(!monitor.currentPlan(defaults: defaults).needCPUCores,
                      "an uninstalled CPU monitor does not read every core")
 
-        let panel = Panel()
-        panel.activeSection = .power
-        monitor.metricViewNeeds = panel.monitorNeeds
+        monitor.metricViewNeeds = MetricDetailKind.power.monitorNeeds
         defaults.set(true, forKey: AppFeature.monitorPower.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.menuBarPeripheralBattery)
-        defaults.set(true, forKey: DefaultsKey.monitorPwrPeripherals)
-        suite.expect(monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "the Power card reads peripheral batteries with the menu bar option off")
-        defaults.set(false, forKey: DefaultsKey.monitorPwrPeripherals)
         suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "hiding the Power card's peripheral row stops the reads")
+                     "the Power and Battery time detail does not read peripheral batteries")
         defaults.set(true, forKey: DefaultsKey.menuBarPeripheralBattery)
         suite.expect(monitor.currentPlan(defaults: defaults).needPeripheralBattery,
                      "the menu bar option still reads peripheral batteries on its own")
         defaults.set(false, forKey: DefaultsKey.menuBarPeripheralBattery)
-        defaults.set(true, forKey: DefaultsKey.monitorPwrPeripherals)
         defaults.set(false, forKey: AppFeature.monitorPower.availabilityKey)
         suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "an uninstalled Power monitor reads no peripheral battery for its card")
+                     "an uninstalled Power monitor stops reading peripheral batteries")
         monitor.notchAccessoryMonitoring = true
         let accessoryPlan = monitor.currentPlan(defaults: defaults)
         suite.expect(accessoryPlan.needPeripheralBattery && !accessoryPlan.needPower && !accessoryPlan.needPowerDraw,
@@ -106,31 +85,25 @@ enum SystemMonitorPlanTests {
         suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
                      "releasing accessory demand stops accessory-only battery sampling")
         defaults.set(true, forKey: AppFeature.monitorPower.availabilityKey)
+        defaults.set(true, forKey: "monitorPwrPeripherals")
+        func powerUsesBluetooth() -> Bool {
+            AppFeature.activeFeatures(using: .bluetooth, isAvailable: { $0 == .monitorPower },
+                                      boolFor: defaults.bool(forKey:), stringFor: defaults.string(forKey:))
+                .contains(.monitorPower)
+        }
+        suite.expect(!powerUsesBluetooth(), "retired panel options cannot claim Bluetooth access")
+        defaults.set(true, forKey: DefaultsKey.menuBarPeripheralBattery)
+        suite.expect(powerUsesBluetooth(), "the peripheral battery item accounts for Bluetooth use")
+        defaults.set(false, forKey: DefaultsKey.menuBarPeripheralBattery)
         monitor.metricViewNeeds = .none
         suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
                      "a closed panel does not read peripheral batteries")
-        panel.selectedMetric = .power
-        monitor.metricViewNeeds = panel.monitorNeeds
-        suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "the Power and Battery time detail does not read peripheral batteries")
-        monitor.metricViewNeeds = .none
-        monitor.notchDetailNeeds = MetricDetailKind.power.monitorNeeds
-        suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "the island's Power detail does not read peripheral batteries")
-        monitor.notchDetailNeeds = .none
         monitor.fullMonitorVisible = true
         suite.expect(!monitor.currentPlan(defaults: defaults).needPeripheralBattery,
                      "the Settings island preview shows no peripheral battery and does not read one")
         monitor.fullMonitorVisible = false
-        defaults.set(false, forKey: DefaultsKey.monitorPwrPeripherals)
-        panel.selectedMetric = .battery
-        monitor.metricViewNeeds = panel.monitorNeeds
+        monitor.metricViewNeeds = MetricDetailKind.battery.monitorNeeds
         suite.expect(monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "the Battery detail still lists peripherals with the Power row hidden")
-        monitor.metricViewNeeds = .none
-        monitor.notchDetailNeeds = MetricDetailKind.battery.monitorNeeds
-        suite.expect(monitor.currentPlan(defaults: defaults).needPeripheralBattery,
-                     "the island's Battery detail still lists peripherals with the Power row hidden")
-        monitor.notchDetailNeeds = .none
+                     "Battery detail independently requests peripheral readings")
     }
 }

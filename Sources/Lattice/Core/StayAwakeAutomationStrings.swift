@@ -37,7 +37,7 @@ struct StayAwakeAutomationStrings {
 }
 
 extension FeatureStrings {
-    static func keepAwakeAutomation(_ language: AppLanguage) -> StayAwakeAutomationStrings {
+    static func stayAwakeAutomation(_ language: AppLanguage) -> StayAwakeAutomationStrings {
         switch language {
         case .enUS: return .enUS
         case .ptBR: return .ptBR

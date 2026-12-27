@@ -52,8 +52,8 @@ extension AppFeature {
             return FeatureStrings.mouseClickDebounce(language).title
         case .clipboardHistory: return FeatureStrings.clipboard(language).title
         case .pastePlain: return s.pastePlainName
-        case .shelf: return s.shelfName
-        case .urlCleaner: return s.urlCleanerName
+        case .shelf: return s.fileCacheName
+        case .urlCleaner: return s.detrackURLName
         case .diskImageInstaller:
             return FeatureStrings.appManager(language).tabInstaller
         case .mixer: return s.mixerSection
@@ -61,7 +61,7 @@ extension AppFeature {
         case .audioPriority: return hub.titleAudioPriority
         case .micMute: return s.micMuteName
         case .musicBlock: return hub.titleMusicBlock
-        case .keepAwake: return s.keepAwakeTitle
+        case .keepAwake: return s.stayAwakeTitle
         case .brightness: return FeatureStrings.brightness(language).pageTitle
         case .extraBrightness: return s.extraBrightnessName
         case .bluetoothSleep: return FeatureStrings.bluetoothSleep(language).pageTitle
@@ -82,7 +82,7 @@ extension AppFeature {
         case .notchDownloads: return FeatureStrings.notchFiles(language).downloadsTitle
         case .notchCalendar: return FeatureStrings.notchCalendar(language).title
         case .notchAgents: return FeatureStrings.notchAgents(language).title
-        case .notchWatch: return FeatureStrings.notchWatch(language).title
+        case .notchWatch: return FeatureStrings.screenWatcher(language).title
         case .notchFloatingPlayer: return FeatureStrings.musicPlayer(language).title
         case .notch: return FeatureStrings.notch(language).title
         case .radialMenu: return FeatureStrings.radialMenu(language).pageTitle
@@ -92,7 +92,7 @@ extension AppFeature {
         case .mediaTools: return s.mediaName
         case .cleaner: return s.cleanerName
         case .uninstaller: return s.uninstallerName
-        case .killProcess: return FeatureStrings.killProcess(language).pageTitle
+        case .killProcess: return FeatureStrings.processManager(language).pageTitle
         case .videoDownloader: return FeatureStrings.videoDownloader(language).pageTitle
         case .homebrew: return s.homebrewName
         case .appUpdates: return FeatureStrings.appUpdates(language).pageTitle
@@ -112,7 +112,7 @@ extension AppFeature {
     /// says what it is for instead.
     func emptyStateDescription(_ hub: FeatureCatalogStrings) -> String {
         switch self {
-        case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).emptyStateDescription
+        case .killProcess: return FeatureStrings.processManager(L10n.shared.language).emptyStateDescription
         default: return hubDescription(hub)
         }
     }
@@ -144,8 +144,8 @@ extension AppFeature {
             return FeatureStrings.mouseClickDebounce(L10n.shared.language).caption
         case .clipboardHistory: return hub.descClipboardHistory
         case .pastePlain: return hub.descPastePlain
-        case .shelf: return hub.descShelf
-        case .urlCleaner: return hub.descURLCleaner
+        case .shelf: return hub.descFileCache
+        case .urlCleaner: return hub.descDetrackURL
         case .diskImageInstaller:
             return FeatureStrings.diskImageInstaller(L10n.shared.language).hubDescription
         case .mixer: return hub.descMixer
@@ -153,7 +153,7 @@ extension AppFeature {
         case .audioPriority: return hub.descAudioPriority
         case .micMute: return hub.descMicMute
         case .musicBlock: return hub.descMusicBlock
-        case .keepAwake: return hub.descKeepAwake
+        case .keepAwake: return hub.descStayAwake
         case .brightness: return FeatureStrings.brightness(L10n.shared.language).hubDescription
         case .extraBrightness: return hub.descExtraBrightness
         case .bluetoothSleep: return FeatureStrings.bluetoothSleep(L10n.shared.language).hubDescription
@@ -174,7 +174,7 @@ extension AppFeature {
         case .notchDownloads: return FeatureStrings.notchFiles(L10n.shared.language).downloadsDescription
         case .notchCalendar: return FeatureStrings.notchCalendar(L10n.shared.language).description
         case .notchAgents: return FeatureStrings.notchAgents(L10n.shared.language).hubDescription
-        case .notchWatch: return FeatureStrings.notchWatch(L10n.shared.language).description
+        case .notchWatch: return FeatureStrings.screenWatcher(L10n.shared.language).description
         case .notchFloatingPlayer: return FeatureStrings.musicPlayer(L10n.shared.language).description
         case .notch: return FeatureStrings.notch(L10n.shared.language).description
         case .radialMenu: return FeatureStrings.radialMenu(L10n.shared.language).hubDescription
@@ -184,7 +184,7 @@ extension AppFeature {
         case .mediaTools: return hub.descMediaTools
         case .cleaner: return hub.descCleaner
         case .uninstaller: return hub.descUninstaller
-        case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).hubDescription
+        case .killProcess: return FeatureStrings.processManager(L10n.shared.language).hubDescription
         case .videoDownloader: return FeatureStrings.videoDownloader(L10n.shared.language).enableSubtitle
         case .homebrew: return hub.descHomebrew
         case .appUpdates: return FeatureStrings.appUpdates(L10n.shared.language).hubDescription

@@ -8,19 +8,6 @@ enum NotchSettingsPopover: Hashable {
 }
 
 extension NotchSettings {
-    var layoutPage: some View {
-        SettingsCard {
-            SettingsRow(symbol: "sparkles", title: editor.quickActions) {
-                Button(FeatureStrings.screenshot(l10n.language).editButton + "...") {
-                    NotchLiveQuickActionsEditorController.shared.show()
-                }
-                .buttonStyle(.borderedProminent)
-                .font(.body)
-                .controlSize(.regular)
-            }
-        }
-    }
-
     func moduleEnableBinding(_ module: NotchModule) -> Binding<Bool> {
         Binding(get: { moduleBinding(module).wrappedValue && (moduleFeature(module) == nil || module.isAvailable()) }, set: { enabled in
             let ownedFeatures: [AppFeature]

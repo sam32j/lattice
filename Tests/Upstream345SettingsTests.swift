@@ -84,7 +84,7 @@ enum Upstream345SettingsTests {
                      "U15 invalid backup message names Lattice")
         for language in AppLanguage.allCases {
             let b = FeatureStrings.backup(language)
-            let k = FeatureStrings.keepAwakeAutomation(language)
+            let k = FeatureStrings.stayAwakeAutomation(language)
             let m = FeatureStrings.monitorAlerts(language)
             let f = FeatureStrings.fanControl(language)
             let shipped = [

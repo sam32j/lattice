@@ -56,7 +56,7 @@ struct CaptureSettings: View {
     }
 
     private var watcherStrings: ScreenWatcherStrings {
-        FeatureStrings.notchWatch(l10n.language)
+        FeatureStrings.screenWatcher(l10n.language)
     }
 
     private var recorderStrings: RecorderFeatureStrings {
@@ -109,7 +109,7 @@ struct CaptureSettings: View {
                 if screenshotEnabled {
                     screenWatcherCard
                         .settingsSectionAnchor(.screenWatcher, cornerRadius: 16)
-                        .settingsSearchable(FeatureStrings.notchWatch(l10n.language).title,
+                        .settingsSearchable(FeatureStrings.screenWatcher(l10n.language).title,
                                             anchor: .screenWatcher, feature: .notchWatch,
                                             shownWhen: DefaultsKey.screenshotEnabled)
                         .transition(.settingsReveal)

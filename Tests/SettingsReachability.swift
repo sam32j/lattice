@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Vorssaint
+
 extension FeatureVisibilitySupport {
     static func isPageVisible(_ page: SettingsPage, isAvailable: (AppFeature) -> Bool) -> Bool {
         SettingsSidebarSupport.items(page: page, title: "", icon: "", preferredFeatures: [],

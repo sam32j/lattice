@@ -7,7 +7,7 @@ import SwiftUI
 struct HubStayAwakePopover: View {
     @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var text: StayAwakeHubStrings { FeatureStrings.stayAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
     @Environment(\.dismiss) private var dismiss
     @State private var pickingTime = false
@@ -23,7 +23,7 @@ struct HubStayAwakePopover: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Label(l10n.s.keepAwakeTitle, systemImage: "bolt.badge.clock")
+                    Label(l10n.s.stayAwakeTitle, systemImage: "bolt.badge.clock")
                         .font(.headline)
                     Spacer(minLength: 4)
                     statusChip(now: context.date)

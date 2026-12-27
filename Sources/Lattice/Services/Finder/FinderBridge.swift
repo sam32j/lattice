@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Shared Finder selection for FileCache and Command Bar. Call off the main thread
+/// Shared Finder selection for File Cache and Command Bar. Call off the main thread
 /// so a slow Finder cannot block UI. Consent remains attributed to Lattice.
 enum FinderBridge {
     private static let finderBundleID = "com.apple.finder"

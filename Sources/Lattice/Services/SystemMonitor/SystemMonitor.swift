@@ -90,17 +90,13 @@ struct SystemSnapshot {
     var energyHistory: [UsageMetricHistory.Sample] = []
 }
 
-/// What parts of the menu panel are actually visible right now. The popover can
-/// be open on Stay Awake, Utilities or Controls; in those states the monitor
-/// should not wake the heavier samplers just because the user clicked the icon.
+/// Readings requested by visible metric views. A view releases its own
+/// request when it closes, leaving the other views' requests intact.
 struct SystemMonitorPanelNeeds: Equatable {
     var system = false
     var network = false
     var disk = false
     var power = false
-    /// The Power card itself, which lists peripheral batteries unless its
-    /// row is hidden. The Power and Battery time detail sets `power` alone.
-    var powerCard = false
     var cpu = false
     var gpu = false
     var memory = false
@@ -119,7 +115,6 @@ struct SystemMonitorPanelNeeds: Equatable {
              network: network || other.network,
              disk: disk || other.disk,
              power: power || other.power,
-             powerCard: powerCard || other.powerCard,
              cpu: cpu || other.cpu,
              gpu: gpu || other.gpu,
              memory: memory || other.memory,
@@ -137,7 +132,7 @@ struct SystemMonitorPanelNeeds: Equatable {
     static let none = SystemMonitorPanelNeeds()
 
     var any: Bool {
-        system || network || disk || power || powerCard || cpu || gpu || memory || battery ||
+        system || network || disk || power || cpu || gpu || memory || battery ||
             peripheralBattery || cpuTemperature || gpuTemperature || batteryTemperature || fanSpeed ||
             connectedDevices || cpuCores || gpuDetail
     }
@@ -157,7 +152,6 @@ final class SystemMonitor: ObservableObject {
     private var intervalSeconds = 2
     private var panelClients = 0
     private var notchVisible = false
-    private var notchDetailNeeds: SystemMonitorPanelNeeds = .none
     private var metricViewConsumers: [UUID: SystemMonitorPanelNeeds] = [:]
     private var metricViewNeeds = SystemMonitorPanelNeeds.none
     private let gpuDetailSampler = GPUDetailSampler()
@@ -300,18 +294,6 @@ final class SystemMonitor: ObservableObject {
         }
     }
 
-    /// Independent from the menu panel, so either surface can close without
-    /// taking the other surface’s readings away.
-    func setNotchDetailNeeds(_ needs: SystemMonitorPanelNeeds) {
-        runOnMain { [weak self] in
-            guard let self, self.notchDetailNeeds != needs else { return }
-            self.notchDetailNeeds = needs
-            self.stopTimerIfIdle()
-            self.ensureTimer()
-            if needs.any { self.refresh(suppressImmediateGPU: true); self.scheduleDeferredGPURefreshIfNeeded() }
-        }
-    }
-
     func setMetricViewNeeds(_ needs: SystemMonitorPanelNeeds?, owner: UUID) {
         runOnMain { [weak self] in
             guard let self, self.metricViewConsumers[owner] != needs else { return }
@@ -365,8 +347,7 @@ final class SystemMonitor: ObservableObject {
         }
     }
 
-    /// A full monitor surface closed: keep going only if the menu panel or menu
-    /// bar metrics still need readings.
+    /// Other active surfaces and menu bar metrics keep their own subscriptions.
     func panelDidDisappear() {
         runOnMain { [weak self] in
             guard let self else { return }
@@ -481,7 +462,7 @@ final class SystemMonitor: ObservableObject {
     /// independent surfaces cannot desync.
     private var fullMonitorVisible: Bool { panelClients > 0 }
 
-    private var shouldRun: Bool { fullMonitorVisible || notchDetailNeeds.any || notchVisible || notchAccessoryMonitoring || menuBarActive || alertsActive || PowerSampler.hasInternalBattery }
+    private var shouldRun: Bool { fullMonitorVisible || notchVisible || notchAccessoryMonitoring || menuBarActive || alertsActive || PowerSampler.hasInternalBattery }
 
     private func shouldSample(defaults: UserDefaults = .standard) -> Bool {
         shouldRun && currentPlan(defaults: defaults).any
@@ -546,19 +527,18 @@ final class SystemMonitor: ObservableObject {
     }
 
     private func currentPlan(defaults: UserDefaults) -> SamplingPlan {
-        let menuPanelNeeds = notchDetailNeeds.merging(metricViewNeeds)
         var plan = SamplingPlan()
         let hasInternalBattery = PowerSampler.hasInternalBattery
-        let panelNeedsSystem = fullMonitorVisible || menuPanelNeeds.system
-        let panelNeedsNetwork = fullMonitorVisible || menuPanelNeeds.network || notchVisible
-        let panelNeedsDisk = fullMonitorVisible || menuPanelNeeds.disk
-        let panelNeedsPower = fullMonitorVisible || menuPanelNeeds.power || notchVisible
+        let panelNeedsSystem = fullMonitorVisible || metricViewNeeds.system
+        let panelNeedsNetwork = fullMonitorVisible || metricViewNeeds.network || notchVisible
+        let panelNeedsDisk = fullMonitorVisible || metricViewNeeds.disk
+        let panelNeedsPower = fullMonitorVisible || metricViewNeeds.power || notchVisible
 
-        let panelCPU = panelNeedsSystem || menuPanelNeeds.cpu || notchVisible
-        let panelGPU = panelNeedsSystem || menuPanelNeeds.gpu || notchVisible
-        let panelMemory = panelNeedsSystem || menuPanelNeeds.memory || notchVisible
+        let panelCPU = panelNeedsSystem || metricViewNeeds.cpu || notchVisible
+        let panelGPU = panelNeedsSystem || metricViewNeeds.gpu || notchVisible
+        let panelMemory = panelNeedsSystem || metricViewNeeds.memory || notchVisible
         let panelBattery = hasInternalBattery
-            && (panelNeedsPower || menuPanelNeeds.battery)
+            && (panelNeedsPower || metricViewNeeds.battery)
         let panelTemps = panelNeedsSystem
         let alertCPU = defaults.bool(forKey: DefaultsKey.monitorAlertCPU)
         let alertCPUTemperature = defaults.bool(forKey: DefaultsKey.monitorAlertCPUTemperature)
@@ -570,7 +550,7 @@ final class SystemMonitor: ObservableObject {
 
         plan.needCPU = panelCPU || defaults.bool(forKey: DefaultsKey.menuBarCPU) || alertCPU
         // Read per-core ticks only for the CPU detail or visible core bars.
-        plan.needCPUCores = menuPanelNeeds.cpuCores || menuPanelNeeds.system
+        plan.needCPUCores = metricViewNeeds.cpuCores || metricViewNeeds.system
         plan.needMemory = panelMemory || defaults.bool(forKey: DefaultsKey.menuBarMemory) || alertMemory
         plan.needNetwork = panelNeedsNetwork || defaults.bool(forKey: DefaultsKey.menuBarNetwork)
         plan.needDisk = panelNeedsDisk
@@ -584,31 +564,30 @@ final class SystemMonitor: ObservableObject {
             || alertBattery
             || hasInternalBattery
         plan.needPowerDraw = defaults.bool(forKey: DefaultsKey.menuBarPower)
-        plan.needPeripheralBattery = menuPanelNeeds.peripheralBattery || notchAccessoryMonitoring
-            || (menuPanelNeeds.powerCard && defaults.bool(forKey: DefaultsKey.monitorPwrPeripherals))
+        plan.needPeripheralBattery = metricViewNeeds.peripheralBattery || notchAccessoryMonitoring
             || defaults.bool(forKey: DefaultsKey.menuBarPeripheralBattery)
         plan.needGPUUsage = panelGPU || defaults.bool(forKey: DefaultsKey.menuBarGPU)
-        plan.needGPUDetail = menuPanelNeeds.gpuDetail
+        plan.needGPUDetail = metricViewNeeds.gpuDetail
         plan.needGPUUsageMenuBar = defaults.bool(forKey: DefaultsKey.menuBarGPU)
-        plan.needCPUTemperature = panelTemps || menuPanelNeeds.cpuTemperature ||
+        plan.needCPUTemperature = panelTemps || metricViewNeeds.cpuTemperature ||
             defaults.bool(forKey: DefaultsKey.menuBarCPUTemperature) || alertCPUTemperature
-        plan.needGPUTemperature = panelTemps || menuPanelNeeds.gpuTemperature ||
+        plan.needGPUTemperature = panelTemps || metricViewNeeds.gpuTemperature ||
             defaults.bool(forKey: DefaultsKey.menuBarGPUTemperature)
         plan.needBatteryTemperature = hasInternalBattery && (
             panelNeedsPower
-                || menuPanelNeeds.batteryTemperature
+                || metricViewNeeds.batteryTemperature
                 || defaults.bool(forKey: DefaultsKey.menuBarBatteryTemperature) || alertBatteryTemperature)
         if AppFeature.fanControl.isAvailable(in: defaults),
            Self.fanTelemetryAvailable {
-            plan.needFanSpeed = fullMonitorVisible || menuPanelNeeds.fanSpeed
+            plan.needFanSpeed = fullMonitorVisible || metricViewNeeds.fanSpeed
                 || defaults.bool(forKey: DefaultsKey.menuBarFanSpeed)
             plan.needFanSpeedMenuBar = defaults.bool(forKey: DefaultsKey.menuBarFanSpeed)
         }
         // The island preview in Settings shows the device card too; the
         // panel's System card reads USB only for its device row's count.
         plan.needConnectedDevices = fullMonitorVisible
-            || menuPanelNeeds.system
-            || menuPanelNeeds.connectedDevices
+            || metricViewNeeds.system
+            || metricViewNeeds.connectedDevices
             || defaults.bool(forKey: DefaultsKey.menuBarConnectedDevices)
 
         // The hub gates whole metric families: an unavailable metric never
@@ -677,7 +656,7 @@ final class SystemMonitor: ObservableObject {
     /// onto the new grid or `tick % stride` could become unreachable.
     private func syncTimerCadence(plan: SamplingPlan) {
         lastSyncedPlan = plan
-        let foreground = fullMonitorVisible || notchDetailNeeds.any || notchVisible
+        let foreground = fullMonitorVisible || notchVisible
         let desired = MonitorSamplingPolicy.wakeTicks(for: Self.neededKinds(of: plan),
                                                       intervalSeconds: intervalSeconds,
                                                       foreground: foreground)
@@ -747,7 +726,7 @@ final class SystemMonitor: ObservableObject {
         syncTimerCadence(plan: plan)
         refreshInFlight = true
         let suppressGPUReadsUntil = self.suppressGPUReadsUntil
-        let foregroundSampling = fullMonitorVisible || notchDetailNeeds.any || notchVisible || metricViewNeeds.any
+        let foregroundSampling = fullMonitorVisible || notchVisible || metricViewNeeds.any
         let intervalSeconds = self.intervalSeconds
         // Ticks advance by the timer's cadence so `tick % stride` keeps
         // measuring base intervals; mutated on main only, read by the queue

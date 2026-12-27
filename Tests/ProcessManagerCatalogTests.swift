@@ -253,7 +253,7 @@ enum ProcessManagerCatalogTests {
                          .flatMap { $0.items.map(\.pid) } == [131, 131],
                      "search finds a process by what its ports are for, in English and the app's language")
         suite.expect(ProcessManagerListStrings.enUS.serviceName(.tool("vite")) == "vite"
-                     && FeatureStrings.killProcessList(.de).serviceName(.screenSharing) == "Bildschirmfreigabe",
+                     && FeatureStrings.processManagerList(.de).serviceName(.screenSharing) == "Bildschirmfreigabe",
                      "service names are localized; tool names stay as they are")
 
         suite.expect(ProcessManagerPortSupport.listensOnAllInterfaces("*:3000")
@@ -368,7 +368,7 @@ enum ProcessManagerCatalogTests {
 
         // New triage localization strings exist and are translated without em-dashes.
         for lang in AppLanguage.allCases {
-            let strings = FeatureStrings.killProcessList(lang)
+            let strings = FeatureStrings.processManagerList(lang)
             suite.expect(!strings.scopeAttention.isEmpty && !strings.openFullList.isEmpty && !strings.emptyIslandPorts.isEmpty
                          && !strings.scopeAttention.contains("\u{2014}")
                          && !strings.openFullList.contains("\u{2014}")

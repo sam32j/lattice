@@ -11,7 +11,7 @@ struct ProcessManagerRefreshButton: View {
     @State private var isRefreshing = false
 
     var body: some View {
-        let title = FeatureStrings.killProcessList(l10n.language).refresh
+        let title = FeatureStrings.processManagerList(l10n.language).refresh
         Button {
             isRefreshing = true
             service.refresh(force: true) { isRefreshing = false }

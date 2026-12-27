@@ -18,7 +18,6 @@ extension AppFeature {
         // Session logs and the saved limits sit in the home folder, outside
         // every protected location, and no sign-in or keychain item is used.
         case .notchAgents: return []
-        // It only draws, and hears of what happens from the island itself.
         // The bars read the player's own audio output, which macOS gates
         // behind the same permission the mixer and the recorder ask for.
         case .notchLiveEqualizer: return [.audioCapture]
@@ -134,7 +133,7 @@ extension AppFeature {
             case (.monitorPower, .notifications):
                 return boolFor(DefaultsKey.monitorAlertBattery)
                     || boolFor(DefaultsKey.monitorAlertBatteryTemperature)
-            case (.monitorPower, .bluetooth): return boolFor(DefaultsKey.monitorPwrPeripherals)
+            case (.monitorPower, .bluetooth): return boolFor(DefaultsKey.menuBarPeripheralBattery)
             case (.notchAccessories, .bluetooth):
                 return isAvailable(.notch) && boolFor(DefaultsKey.notchEnabled)
             case (.appUpdates, .notifications):

@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "退出",
 
-        keepAwakeTitle: "保持清醒",
+        stayAwakeTitle: "保持清醒",
         keepAwakeEndsIn: "剩余时间",
         keepAwakeUntilDisabled: "保持启用直到你手动关闭",
 
@@ -215,7 +215,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "卸载 Finder 中选中的应用",
         uninstallerSelectionUnavailable: "请在 Finder 中选择可移除的应用，或从列表中选择其他应用。",
 
-        urlCleanerName: "移除链接跟踪项",
+        detrackURLName: "移除链接跟踪项",
         urlCleanerInputPlaceholder: "粘贴 URL",
         urlCleanerPasteButton: "粘贴",
         urlCleanerCopyButton: "拷贝",
@@ -347,7 +347,7 @@ extension Strings {
         mediaErrorSameOutput: "请选择不同于原文件的目标位置。",
         mediaErrorUnsupported: "macOS 不支持此格式。",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .zhHans),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .zhHans),
         shelfDockPlacement: "位置",
         shelfDockMenuBar: "菜单栏图标下方",
         shelfDockTopCenter: "屏幕顶部居中",
