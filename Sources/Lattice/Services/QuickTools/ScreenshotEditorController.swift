@@ -1939,7 +1939,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
               let data = ScreenshotRenderer.pngData(from: export.image, scale: export.scale)
         else { return }
         let name = ScreenshotSupport.fileName(prefix: strings.fileNamePrefix, date: Date())
-        guard ShelfService.shared.shelveGeneratedFile(data, named: name) != nil else {
+        guard FileCacheService.shared.shelveGeneratedFile(data, named: name) != nil else {
             NSSound.beep()
             return
         }

@@ -3,7 +3,7 @@
 
 import AppKit
 
-/// The AppKit side of Quit Apps, shared by Kill Process's Apps view and the
+/// The AppKit side of Quit Apps, shared by Process Manager's Apps view and the
 /// Command Bar: who is running, which app is in front, and the quit itself.
 enum QuitAppsActions {
     static func runningCandidates() -> [QuitAppsCandidate] {

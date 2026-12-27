@@ -12,7 +12,7 @@ enum ProcessForceQuitTests {
         static func displayName(pid: pid_t, fallback: String) -> String { fallback }
     }
 
-    enum KillProcessService {
+    enum ProcessManagerService {
         static var startTimes: [pid_t: UInt64] = [:]
         static var lookups = 0
         static func startTime(for pid: pid_t) -> UInt64? {
@@ -28,8 +28,8 @@ enum ProcessForceQuitTests {
         defer {
             if let previous { defaults.set(previous, forKey: featureKey) }
             else { defaults.removeObject(forKey: featureKey) }
-            KillProcessService.startTimes = [:]
-            KillProcessService.lookups = 0
+            ProcessManagerService.startTimes = [:]
+            ProcessManagerService.lookups = 0
             ResponsibleProcess.owners = [:]
         }
 
@@ -43,13 +43,13 @@ enum ProcessForceQuitTests {
         }
         defer { victim.terminate(); victim.waitUntilExit() }
         let victimPID = victim.processIdentifier
-        KillProcessService.startTimes[victimPID] = 42
+        ProcessManagerService.startTimes[victimPID] = 42
         let service = Service()
 
         defaults.set(false, forKey: featureKey)
         suite.expect(!service.canForceQuit(ProcessUsage(pid: victimPID, name: "sleep", value: 1, startedAt: 42))
-                     && KillProcessService.lookups == 0,
-                     "uninstalled Kill Process does not inspect or expose a process")
+                     && ProcessManagerService.lookups == 0,
+                     "uninstalled Process Manager does not inspect or expose a process")
 
         defaults.set(true, forKey: featureKey)
         let row = ProcessUsage(pid: victimPID, name: "sleep", value: 1)
@@ -61,14 +61,14 @@ enum ProcessForceQuitTests {
                                                    unsafeOwners: [])
         suite.expect(stable.first?.startedAt == 42,
                      "a process that existed before sampling retains its identity")
-        let lookups = KillProcessService.lookups
+        let lookups = ProcessManagerService.lookups
         let untracked = service.groupedByApp([row], sampleStartedAt: nil)
-        suite.expect(untracked.first?.startedAt == nil && KillProcessService.lookups == lookups,
-                     "enabling Kill Process after sampling does not bind an untracked row")
+        suite.expect(untracked.first?.startedAt == nil && ProcessManagerService.lookups == lookups,
+                     "enabling Process Manager after sampling does not bind an untracked row")
 
         // A reused helper can resolve to an older, still-running owner. The
         // helper must also predate the sample, not just that owner.
-        KillProcessService.startTimes[getpid()] = 42
+        ProcessManagerService.startTimes[getpid()] = 42
         ResponsibleProcess.owners[victimPID] = getpid()
         let helper = service.groupedByApp([row], sampleStartedAt: sampleStartedAt)
         suite.expect(helper.first?.pid == getpid() && helper.first?.startedAt == nil
@@ -96,10 +96,10 @@ enum ProcessForceQuitTests {
         ResponsibleProcess.owners = [:]
 
         defaults.set(false, forKey: featureKey)
-        let disabledLookups = KillProcessService.lookups
+        let disabledLookups = ProcessManagerService.lookups
         let disabled = service.groupedByApp([row], sampleStartedAt: mach_absolute_time())
-        suite.expect(disabled.first?.startedAt == nil && KillProcessService.lookups == disabledLookups,
-                     "uninstalled Kill Process skips identity binding during grouping")
+        suite.expect(disabled.first?.startedAt == nil && ProcessManagerService.lookups == disabledLookups,
+                     "uninstalled Process Manager skips identity binding during grouping")
         defaults.set(true, forKey: featureKey)
         suite.expect(!service.canForceQuit(ProcessUsage(pid: victimPID, name: "sleep", value: 1, startedAt: nil)),
                      "a row without a sampled identity cannot be killed")
@@ -107,22 +107,22 @@ enum ProcessForceQuitTests {
                      "a PID reused before menu selection cannot be killed")
         suite.expect(service.canForceQuit(ProcessUsage(pid: victimPID, name: "sleep", value: 1, startedAt: 42)),
                      "an ordinary process with a matching identity can be force killed")
-        KillProcessService.startTimes[victimPID] = 43
+        ProcessManagerService.startTimes[victimPID] = 43
         suite.expect(!service.canForceQuit(ProcessUsage(pid: victimPID, name: "sleep", value: 1, startedAt: 42)),
                      "a PID reused while confirmation is open cannot be killed")
-        KillProcessService.startTimes[victimPID] = 42
+        ProcessManagerService.startTimes[victimPID] = 42
         suite.expect(!service.canForceQuit(ProcessUsage(pid: victimPID, name: "WindowServer", value: 1, startedAt: 42)),
                      "a protected display name cannot be killed")
 
-        KillProcessService.startTimes[getpid()] = 42
+        ProcessManagerService.startTimes[getpid()] = 42
         suite.expect(!service.canForceQuit(ProcessUsage(pid: getpid(), name: "Whatever", value: 1, startedAt: 42)),
                      "the app's own process stays protected")
-        KillProcessService.startTimes[1] = 42
+        ProcessManagerService.startTimes[1] = 42
         suite.expect(!service.canForceQuit(ProcessUsage(pid: 1, name: "pid 1", value: 1, startedAt: 42)),
                      "launchd stays protected")
         for name in ["WindowServer", "loginwindow", "kernel_task"] {
             guard let pid = pid(named: name) else { continue }
-            KillProcessService.startTimes[pid] = 42
+            ProcessManagerService.startTimes[pid] = 42
             suite.expect(!service.canForceQuit(ProcessUsage(pid: pid, name: "pid \(pid)", value: 1, startedAt: 42)),
                          "\(name) stays protected behind an unresolved display name")
             suite.expect(!service.canForceQuit(ProcessUsage(pid: pid, name: name, value: 1, startedAt: 42)),

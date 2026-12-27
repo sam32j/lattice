@@ -420,8 +420,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchQueueSupport.swift
         Sources/Lattice/Services/Notch/NotchPreferredPlayer.swift
         Sources/Lattice/Core/NotchFilesStrings.swift
-        Sources/Lattice/Core/NotchWatchStrings.swift
-        Sources/Lattice/Services/Notch/NotchWatchSupport.swift
+        Sources/Lattice/Core/ScreenWatcherStrings.swift
+        Sources/Lattice/Services/Notch/ScreenWatcherSupport.swift
         Sources/Lattice/Core/CommandBarIslandStrings.swift
         Sources/Lattice/Services/CommandBar/CommandBarPresentation.swift
         Sources/Lattice/Services/CommandBar/CommandBarDropletMotion.swift
@@ -591,8 +591,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/QuickTools/ScratchpadSupport.swift
         Sources/Lattice/Services/QuickTools/ScratchpadStore.swift
         Sources/Lattice/UI/Scratchpad/ScratchpadTextStyler.swift
-        Sources/Lattice/Services/KillProcess/KillProcessSupport.swift
-        Sources/Lattice/Services/KillProcess/KillProcessCatalog.swift
+        Sources/Lattice/Services/ProcessManager/ProcessManagerSupport.swift
+        Sources/Lattice/Services/ProcessManager/ProcessManagerCatalog.swift
         Sources/Lattice/UI/LatticeSymbol.swift
         Sources/Lattice/Services/Recorder/RecorderSupport.swift
         Sources/Lattice/Core/RecorderExportFormatStrings.swift
@@ -644,14 +644,14 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/Localization.swift
         Sources/Lattice/Core/Localizations/Strings+*.swift
         Sources/Lattice/Core/FeatureStrings.swift
-        Sources/Lattice/Core/KillProcessStrings.swift
-        Sources/Lattice/Core/KillProcessListStrings.swift
+        Sources/Lattice/Core/ProcessManagerStrings.swift
+        Sources/Lattice/Core/ProcessManagerListStrings.swift
         Sources/Lattice/Core/ReleaseNotes.swift
-        Sources/Lattice/Core/URLCleaning.swift
-        Sources/Lattice/Core/URLSanitizerRules.swift
-        Sources/Lattice/Core/URLSanitizerSiteDraft.swift
-        Sources/Lattice/Core/URLSanitizerStrings.swift
-        Sources/Lattice/Services/URLCleanerLinkMetadata.swift
+        Sources/Lattice/Core/DetrackURL.swift
+        Sources/Lattice/Core/DetrackURLRules.swift
+        Sources/Lattice/Core/DetrackURLSiteDraft.swift
+        Sources/Lattice/Core/DetrackURLStrings.swift
+        Sources/Lattice/Services/DetrackURLLinkMetadata.swift
         Sources/Lattice/Services/GeneralPasteboardAccess.swift
         Sources/Lattice/Services/Clipboard/ClipboardHistoryWrite.swift
         Sources/Lattice/Services/Audio/AirPlayRouteManager.swift
@@ -689,9 +689,9 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/ColorValue.swift
         Sources/Lattice/Services/Clipboard/ClipboardAutoClearSupport.swift
         Sources/Lattice/Services/AutoQuit/AutoQuitSupport.swift
-        Sources/Lattice/Services/Shelf/ShelfSupport.swift
-        Sources/Lattice/Services/Shelf/ShelfFilePromiseTransfer.swift
-        Sources/Lattice/Core/ShelfPromiseDeliveryStrings.swift
+        Sources/Lattice/Services/FileCache/FileCacheSupport.swift
+        Sources/Lattice/Services/FileCache/FileCacheFilePromiseTransfer.swift
+        Sources/Lattice/Core/FileCachePromiseDeliveryStrings.swift
         Sources/Lattice/Services/Update/UpdateInstallerSupport.swift
         Sources/Lattice/Services/Update/UpdateServiceSupport.swift
         Sources/Lattice/Services/Update/UpdateCheckResponse.swift
@@ -851,8 +851,8 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/BoundedProcessRunner.swift
         Sources/Lattice/Services/DetachedProcess.swift
         Sources/Lattice/Services/ShellSupport.swift
-        Sources/Lattice/Services/KillProcess/KillProcessPorts.swift
-        Sources/Lattice/Services/KillProcess/KillProcessPortServices.swift
+        Sources/Lattice/Services/ProcessManager/ProcessManagerPorts.swift
+        Sources/Lattice/Services/ProcessManager/ProcessManagerPortServices.swift
         Sources/Lattice/Services/Metrics/NetworkProcessSupport.swift
         Sources/Lattice/Services/Metrics/NetworkSampler.swift
         Sources/Lattice/Services/Metrics/NetworkAddressService.swift

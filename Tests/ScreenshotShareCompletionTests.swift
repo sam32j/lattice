@@ -250,11 +250,11 @@ enum ScreenshotShareCompletionTests {
         suite.expect(ScreenshotCaptureOwnership.shelfToken(
             for: first, latestHistoryID: first,
             latestToken: latestToken, previewToken: nil) == latestToken,
-                     "history deletion finds the original latest screenshot's Shelf token")
+                     "history deletion finds the original latest screenshot's FileCache token")
         suite.expect(ScreenshotCaptureOwnership.shelfToken(
             for: first, latestHistoryID: second,
             latestToken: latestToken, previewToken: nil) == nil,
-                     "deleting an older screenshot never removes a newer capture's Shelf copy")
+                     "deleting an older screenshot never removes a newer capture's FileCache copy")
         suite.expect(ScreenshotCaptureOwnership.ownsPendingCopy(
             historyID: first, activeCopyID: first)
                      && !ScreenshotCaptureOwnership.ownsPendingCopy(

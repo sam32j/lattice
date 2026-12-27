@@ -285,7 +285,7 @@ final class ScreenshotSelectionController {
         Self.isSessionOnScreen = true
         Self.activeSession = self
         self.completion = completion
-        hidFloatingWatchCapsule = NotchWatchFloatingController.shared.hideForSelection()
+        hidFloatingWatchCapsule = ScreenWatcherFloatingController.shared.hideForSelection()
         screenCaptureOptions?.onSelectionChange = { [weak self] in
             self?.screenCaptureToolDidChange()
         }
@@ -1230,7 +1230,7 @@ final class ScreenshotSelectionController {
         }
         if hidFloatingWatchCapsule {
             hidFloatingWatchCapsule = false
-            NotchWatchFloatingController.shared.restoreAfterSelection()
+            ScreenWatcherFloatingController.shared.restoreAfterSelection()
         }
         if !finished {
             Self.isSessionOnScreen = false
@@ -1282,7 +1282,7 @@ final class ScreenshotSelectionController {
         NSCursor.arrow.set()
         if hidFloatingWatchCapsule {
             hidFloatingWatchCapsule = false
-            NotchWatchFloatingController.shared.restoreAfterSelection()
+            ScreenWatcherFloatingController.shared.restoreAfterSelection()
         }
         let completion = completion
         self.completion = nil

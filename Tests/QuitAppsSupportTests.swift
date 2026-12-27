@@ -24,7 +24,7 @@ enum QuitAppsSupportTests {
         suite.expect(QuitAppsSupport.batchQuitTargets(running, exceptions: [], keepingPID: nil).map(\.pid) == [1, 2, 3, 4],
                      "Lattice never quits itself even without kept apps")
 
-        // Kill Process's Keep Running list.
+        // Process Manager's Keep Running list.
         let defaults = UserDefaults(suiteName: "io.github.sam32j.lattice.tests.quit-apps")!
         defaults.removePersistentDomain(forName: "io.github.sam32j.lattice.tests.quit-apps")
         defer { defaults.removePersistentDomain(forName: "io.github.sam32j.lattice.tests.quit-apps") }

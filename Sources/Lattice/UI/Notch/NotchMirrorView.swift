@@ -49,7 +49,7 @@ struct NotchMirrorView: View {
         } else {
             switch activity {
             case .timer: NotchTimerStrip(service: service, displayGeometry: mirror.strip)
-            case .watch: NotchWatchStrip(service: service, displayGeometry: mirror.strip)
+            case .watch: ScreenWatcherStrip(service: service, displayGeometry: mirror.strip)
             case .downloads: NotchDownloadStrip(service: service, displayGeometry: mirror.strip)
             case .agents: NotchAgentStrip(service: service, displayGeometry: mirror.strip)
             case .calendar: NotchCalendarStrip(service: service, displayGeometry: mirror.strip)

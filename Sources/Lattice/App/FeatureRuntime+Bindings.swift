@@ -51,10 +51,10 @@ extension FeatureRuntime {
         },
         .pastePlain: { PastePlainService.shared.syncWithPreferences() },
         .shelf: {
-            ShelfService.shared.syncWithPreferences()
+            FileCacheService.shared.syncWithPreferences()
             NotchFileToolsService.shared.syncWithPreferences()
         },
-        .urlCleaner: { URLCleanerService.shared.syncWithPreferences() },
+        .urlCleaner: { DetrackURLService.shared.syncWithPreferences() },
         .diskImageInstaller: { DiskImageInstallerService.shared.syncWithPreferences() },
         .mixer: {
             PreciseVolumeRollerService.shared.syncWithPreferences()
@@ -97,7 +97,7 @@ extension FeatureRuntime {
             ScreenCaptureService.shared.syncWithPreferences()
             ScreenshotService.shared.syncWithPreferences()
             RecentCaptureService.shared.syncWithPreferences()
-            NotchWatchService.shared.syncWithPreferences()
+            ScreenWatcherService.shared.syncWithPreferences()
         },
         .screenRecorder: {
             ScreenCaptureService.shared.syncWithPreferences()
@@ -160,8 +160,8 @@ extension FeatureRuntime {
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
         },
         .notchWatch: {
-            if !AppFeature.notchWatch.isAvailable { NotchWatchService.shared.stop() }
-            NotchWatchService.shared.syncWithPreferences()
+            if !AppFeature.notchWatch.isAvailable { ScreenWatcherService.shared.stop() }
+            ScreenWatcherService.shared.syncWithPreferences()
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
         },
         .scratchpad: { ScratchpadService.shared.syncWithPreferences() },
@@ -173,7 +173,7 @@ extension FeatureRuntime {
         .homebrew: { HomebrewManager.shared.syncWithFeatures() },
         // Turning Process Manager off also stops its port scans; the Ports
         // section is part of it.
-        .killProcess: { KillProcessService.shared.syncWithFeatures() },
+        .killProcess: { ProcessManagerService.shared.syncWithFeatures() },
         .uninstaller: {
             if !AppFeature.uninstaller.isAvailable {
                 AppUninstaller.shared.reset()

@@ -21,7 +21,7 @@ enum ScreenshotOCRControlTests {
         let s = Strings()
         let language = AppLanguage.enUS
     }
-    struct ShelfSharePickerAnchor: View {
+    struct FileCacheSharePickerAnchor: View {
         final class Anchor {}
         let anchor: Anchor
         var body: some View { Color.clear }
@@ -80,7 +80,7 @@ enum ScreenshotOCRControlTests {
                     dragItem: { NSItemProvider() }, nativeDragFile: { nil },
                     dragActivityChanged: { _ in },
                     share: { _ in }, systemShare: {},
-                    shareAnchor: ShelfSharePickerAnchor.Anchor(), copySharedLink: {},
+                    shareAnchor: FileCacheSharePickerAnchor.Anchor(), copySharedLink: {},
                     showQR: {}, copyText: { presses += 1 },
                     dismiss: {}, expand: {}, hoverChanged: { _ in }, showsDismissButton: true,
                     embedded: embedded)

@@ -1794,7 +1794,7 @@ enum NotchCapsuleLayout {
     /// A watched area: its eye, then what it reads now, or a spinner until
     /// the first reading.
     static func watchSurface(reading: String, thumbnail: Bool, geometry: NotchGeometry) -> CGSize {
-        let right = thumbnail ? NotchWatchSupport.thumbnailWidth
+        let right = thumbnail ? ScreenWatcherSupport.thumbnailWidth
             : reading.isEmpty ? spinnerWidth : width(reading, font: levelFont)
         return surface(content: symbolWidth + spacing + right, maximum: Maximum.activity, geometry: geometry)
     }
@@ -2845,7 +2845,7 @@ enum NotchSupport {
         guard isEnabled(in: defaults), defaults.bool(forKey: event.preferenceKey) else { return false }
         switch event {
         case .timer: return NotchTimerSupport.isEnabled(in: defaults)
-        case .watch: return NotchWatchSupport.isEnabled(in: defaults)
+        case .watch: return ScreenWatcherSupport.isEnabled(in: defaults)
         case .accessory: return NotchAccessorySupport.isEnabled(in: defaults)
         case .download: return AppFeature.notchDownloads.isAvailable(in: defaults)
             && modules(in: defaults).contains(.downloads)
@@ -3472,7 +3472,7 @@ struct NotchGeometry: Equatable {
     func compactWatchGeometry(wing: CGFloat) -> NotchGeometry {
         var compact = self
         let room = compactSideRoom ?? 0
-        let range = NotchWatchSupport.stripWingRange
+        let range = ScreenWatcherSupport.stripWingRange
         let fitted = min(range.upperBound, max(range.lowerBound, wing.isFinite ? wing.rounded(.up) : 0))
         compact.compactSideRoom = room.isFinite && room >= range.lowerBound ? min(fitted, room) : 0
         compact.minimumCompactWidth = cameraWidth + fitted * 2

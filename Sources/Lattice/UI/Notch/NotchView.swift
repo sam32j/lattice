@@ -297,7 +297,7 @@ struct NotchView: View {
             Group {
                 switch activity {
                 case .timer: NotchTimerStrip(service: service, displayGeometry: geometry)
-                case .watch: NotchWatchStrip(service: service, displayGeometry: geometry)
+                case .watch: ScreenWatcherStrip(service: service, displayGeometry: geometry)
                 case .downloads: NotchDownloadStrip(service: service, displayGeometry: geometry)
                 case .agents: NotchAgentStrip(service: service, displayGeometry: geometry)
                 case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
@@ -673,7 +673,7 @@ struct NotchView: View {
                                                                          playing: music.playback != nil))
         case .files:
             // One row of tiles and the row of actions under it.
-            size.height = max(size.height, ShelfTileLayout.tileSize.height + ShelfTileLayout.inset * 2 + NotchLayout.rowSpacing + 28)
+            size.height = max(size.height, FileCacheTileLayout.tileSize.height + FileCacheTileLayout.inset * 2 + NotchLayout.rowSpacing + 28)
         case .videoDownloader:
             size.height = max(size.height, VideoDownloader.shared.panelHeight)
         default: break
@@ -778,7 +778,7 @@ struct NotchView: View {
             case .hub: LatticeHubView(notchSize: pageSize)
             case .scratchpad: NotchScratchpadView(service: service)
             case .agents: NotchAgentsView(size: pageSize)
-            case .watch: NotchWatchView(size: pageSize)
+            case .watch: ScreenWatcherView(size: pageSize)
             case .videoDownloader: NotchVideoDownloaderView(size: pageSize)
             }
         }

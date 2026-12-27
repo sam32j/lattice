@@ -81,7 +81,7 @@ enum LatticeHubContract {
         }
     }
     enum NotchModule: String { case agents, watch, system }
-    enum NotchWatchSupport {
+    enum ScreenWatcherSupport {
         static var destinationOverride: CapturePresentationRouting.Destination = .dynamicIsland
         static func destination(origin: CapturePresentationRouting.Origin) -> CapturePresentationRouting.Destination {
             destinationOverride
@@ -96,7 +96,7 @@ enum LatticeHubContract {
     enum CameraPreviewService { static let shared = Spy(name: "camera") }
     enum ScratchpadService { static let shared = Spy(name: "scratchpad") }
     enum ClipboardHistoryService { static let shared = Spy(name: "clipboard") }
-    enum ShelfService { static let shared = Spy(name: "shelf") }
+    enum FileCacheService { static let shared = Spy(name: "shelf") }
     enum SnippetLibraryService { static let shared = Spy(name: "snippets") }
     enum CleaningModeManager { static let shared = Spy(name: "cleaning") }
 
@@ -180,14 +180,14 @@ enum LatticeHubContract {
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()
         lastWatcherOrigin = nil
-        NotchWatchSupport.destinationOverride = .floatingWindow
+        ScreenWatcherSupport.destinationOverride = .floatingWindow
         let floatingWatchLauncher = Launcher()
         floatingWatchLauncher.isVisible = true
         floatingWatchLauncher.run(.watch)
         DispatchQueue.main.drain()
         suite.expect(events == ["hide", "capture.captureForWatcher"] && lastWatcherOrigin == .external,
                      "launching Watch from the floating Hub starts selection directly and routes via .external (Prefer Lattice opens at)")
-        NotchWatchSupport.destinationOverride = .dynamicIsland
+        ScreenWatcherSupport.destinationOverride = .dynamicIsland
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()
         suite.expect(!LatticeHubItem.allCases.contains { $0.rawValue == "cameraPreview" },
