@@ -53,14 +53,14 @@ enum SettingsSearchCatalog {
         case .dataPermissions:
             return [
                 SettingsSearchEntry(title: FeatureStrings.backup(language).title, destination: FeatureSettingsDestination(.dataPermissions, sectionAnchor: .dataBackup), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["data", "import", "export", "backup", "restore", "xdg", "config file", "dotfiles", "settings file"]),
-                SettingsSearchEntry(title: FeatureStrings.hub(language).tabPermissions, destination: FeatureSettingsDestination(.dataPermissions, sectionAnchor: .permissions), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["Accessibility", "Screen Recording", "Full Disk Access", "Camera", "Microphone", "Bluetooth", "Location", "Automation", "Calendar", "Notifications"]),
+                SettingsSearchEntry(title: FeatureStrings.catalog(language).tabPermissions, destination: FeatureSettingsDestination(.dataPermissions, sectionAnchor: .permissions), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["Accessibility", "Screen Recording", "Full Disk Access", "Camera", "Microphone", "Bluetooth", "Location", "Automation", "Calendar", "Notifications"]),
                 SettingsSearchEntry(title: s.advancedClearButton, destination: FeatureSettingsDestination(.dataPermissions, sectionAnchor: .clearPermissions), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["clear permissions", "reset permissions"]),
                 SettingsSearchEntry(title: s.advancedUninstallButton, destination: FeatureSettingsDestination(.dataPermissions, sectionAnchor: .uninstallLattice), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["remove lattice", "delete lattice"]),
             ]
         case .dock:
             return [
                 SettingsSearchEntry(title: s.dockPreviewName, destination: FeatureSettingsDestination(.dock, sectionAnchor: .dock), feature: .dockPreview, shownWhen: nil, shownIf: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.hub(language).titleDockClick, destination: FeatureSettingsDestination(.dock, sectionAnchor: .dockClick), feature: .dockClick, shownWhen: nil, shownIf: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.catalog(language).titleDockClick, destination: FeatureSettingsDestination(.dock, sectionAnchor: .dockClick), feature: .dockClick, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: s.switcherSection, destination: FeatureSettingsDestination(.dock, sectionAnchor: .switcher), feature: .switcher, shownWhen: nil, shownIf: nil, aliases: []),
             ]
         case .energy:
@@ -85,7 +85,7 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.appearance(language).label, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalAppearance), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["theme", "dark mode", "light mode", "system"]),
                 SettingsSearchEntry(title: FeatureStrings.cameraPreview(language).cameraMenuLabel, destination: FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview), feature: .cameraPreview, shownWhen: nil, shownIf: nil, aliases: ["camera", "mirror", "webcam", "camera preview"]),
                 SettingsSearchEntry(title: FeatureStrings.generalSettings(language).sectionConnections, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalConnections), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["disks", "eject", "mounted", "disks to keep mounted", "external drive", "usb"]),
-                SettingsSearchEntry(title: FeatureStrings.hub(language).groupSound, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalSound), feature: nil, shownWhen: nil, shownIf: nil, aliases: [SettingsFollowupLabels.text(.lockSound, language), "lock sound", "unlock sound", "sound effects"]),
+                SettingsSearchEntry(title: FeatureStrings.catalog(language).groupSound, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalSound), feature: nil, shownWhen: nil, shownIf: nil, aliases: [SettingsFollowupLabels.text(.lockSound, language), "lock sound", "unlock sound", "sound effects"]),
                 SettingsSearchEntry(title: FeatureStrings.quickStatus(language).menuBarIconCardTitle, destination: FeatureSettingsDestination(.quickStatus, sectionAnchor: .quickStatusIcon), feature: nil, shownWhen: DefaultsKey.quickStatusEnabled, shownIf: nil, aliases: ["quick status", "middle icon", "volume indicator"]),
                 SettingsSearchEntry(title: FeatureStrings.quickStatus(language).panelControlsCardTitle, destination: FeatureSettingsDestination(.quickStatus, sectionAnchor: .quickStatusPanel), feature: nil, shownWhen: DefaultsKey.quickStatusEnabled, shownIf: nil, aliases: ["quick status", "low power mode", "charger power"]),
             ]

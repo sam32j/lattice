@@ -211,7 +211,7 @@ enum AppUpdateRulesContract {
         // whose rows have no width to spare for the visible menu.
         let settings = (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/AppUpdatesSettings.swift",
                                     encoding: .utf8)) ?? ""
-        let panel = (try? String(contentsOfFile: "Sources/Lattice/UI/MenuPanel/PanelAppUpdatesView.swift",
+        let panel = (try? String(contentsOfFile: "Sources/Lattice/UI/AppManager/PanelAppUpdatesView.swift",
                                  encoding: .utf8)) ?? ""
         let row = (source.components(separatedBy: "func row(_ item: AppUpdatesSupport.Item) -> some View {")
             .dropFirst().first ?? "").components(separatedBy: "func ruleActions(").first ?? ""

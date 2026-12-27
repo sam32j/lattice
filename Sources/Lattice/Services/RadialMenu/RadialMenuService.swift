@@ -936,7 +936,7 @@ final class RadialMenuService: ObservableObject {
                 AppUpdatesService.shared.check()
                 Self.openSettings(at: AppFeature.appUpdates.settingsDestination)
             case .cleaningMode: CleaningModeManager.shared.activate()
-            case .keepAwake: KeepAwakeManager.shared.toggle()
+            case .keepAwake: StayAwakeManager.shared.toggle()
             }
         }
     }

@@ -33,7 +33,7 @@ enum SettingsDirectory {
                                 superKeySource: SuperKeySource = SuperKeyService.shared.source,
                                 keyboardLightSupported: Bool = BrightnessService.keyboardLightIsSupported,
                                 isAvailable: (AppFeature) -> Bool) -> [SettingsSidebarSection] {
-        let hub = FeatureStrings.hub(language)
+        let hub = FeatureStrings.catalog(language)
         return sections(
             s, language: language, superKeySource: superKeySource
         ).enumerated().compactMap { index, section -> SettingsSidebarSection? in

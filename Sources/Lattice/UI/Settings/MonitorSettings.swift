@@ -214,7 +214,7 @@ private struct MonitorModulesMenu: View {
     @ObservedObject private var features = FeatureRuntime.shared
 
     var body: some View {
-        let hub = FeatureStrings.hub(l10n.language)
+        let hub = FeatureStrings.catalog(l10n.language)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(MonitorModules.supported, id: \.self) { feature in
                 SettingsMenuToggleRow(title: title(feature, hub: hub), help: help(feature, hub: hub),
@@ -228,12 +228,12 @@ private struct MonitorModulesMenu: View {
         .frame(width: 320)
     }
 
-    private func title(_ feature: AppFeature, hub: FeatureHubStrings) -> String {
+    private func title(_ feature: AppFeature, hub: FeatureCatalogStrings) -> String {
         let title = feature.hubTitle(l10n.s, hub: hub)
         return feature.isBeta ? "\(title) (\(l10n.s.betaBadge))" : title
     }
 
-    private func help(_ feature: AppFeature, hub: FeatureHubStrings) -> String {
+    private func help(_ feature: AppFeature, hub: FeatureCatalogStrings) -> String {
         let description = feature.hubDescription(hub)
         return feature.isBeta ? "\(description) \(l10n.s.betaFeatureWarning)" : description
     }

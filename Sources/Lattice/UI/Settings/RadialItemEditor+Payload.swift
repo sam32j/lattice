@@ -91,7 +91,7 @@ extension RadialItemEditor {
     }
 
     func toolTitle(_ tool: RadialMenuTool) -> String {
-        tool.feature.hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language))
+        tool.feature.hubTitle(l10n.s, hub: FeatureStrings.catalog(l10n.language))
     }
 
     /// A quick toggle or a control tool, as one choice.

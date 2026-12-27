@@ -154,7 +154,7 @@ enum QuickTogglesAlertTests {
         let trashSource = (try? String(contentsOfFile:
             "Sources/Lattice/Services/QuickTools/QuickTogglesService.swift", encoding: .utf8)) ?? ""
         let recentSource = (try? String(contentsOfFile:
-            "Sources/Lattice/UI/MenuPanel/PanelRecentCapturesView.swift", encoding: .utf8)) ?? ""
+            "Sources/Lattice/UI/Screenshot/RecentCapturesView.swift", encoding: .utf8)) ?? ""
         let notchSource = (try? String(contentsOfFile:
             "Sources/Lattice/Services/Notch/NotchService.swift", encoding: .utf8)) ?? ""
         let panelSource = (try? String(contentsOfFile:

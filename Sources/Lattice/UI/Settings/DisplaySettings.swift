@@ -17,11 +17,11 @@ struct DisplaySettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Display & Energy: displays, wallpaper, then Bluetooth, all on
+                // Display: displays, wallpaper, then Bluetooth, all on
                 // one page; a Bluetooth search result scrolls to its card here.
                 if focus == nil || focus == .brightness || focus == .extraBrightness
                     || focus == .wallpaper || focus == .bluetoothSleep {
-                    EnergyDisplaySettings()
+                    DisplayBrightnessSettings()
                         .settingsSearchable(FeatureStrings.brightness(l10n.language).pageTitle,
                                             anchor: .brightness, feature: .brightness)
                     wallpaperCard

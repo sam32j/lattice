@@ -382,13 +382,13 @@ enum NotchMusicVisibilityTests {
         suite.expect(service.surfaceSize == service.compactActivityGeometry.compactActivitySize,
                "dismissing a device notice restores the underlying activity's width")
         service.hasKeepAwakeActivity = true
-        suite.expect(service.compactActivity == .downloads, "a download outranks a running Keep Awake session")
+        suite.expect(service.compactActivity == .downloads, "a download outranks a running Stay Awake session")
         service.hasDownloadActivity = false
         suite.expect(service.compactActivity == .keepAwake
                      && service.compactActivityGeometry == service.geometry.compactTimerGeometry(
                         showsDownloads: false, wing: service.keepAwakeStripWing)
                      && service.surfaceSize == service.compactActivityGeometry.compactActivitySize,
-                     "a running Keep Awake session takes the timer's wings in the closed island")
+                     "a running Stay Awake session takes the timer's wings in the closed island")
         service.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1470, height: 956), safeAreaTop: 32,
                                          cameraWidth: 180, menuBarHeight: 32, compactSideRoom: 100)
         service.calendarStripWing = 66

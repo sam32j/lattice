@@ -38,7 +38,7 @@ enum Upstream344SettingsTests {
                      && snapping.contains("get: { !systemTilingEnabled && edgeSnapEnabled }"),
                      "the edge snapping switch is disabled and shown off while macOS tiling holds the edges")
         let tab = source("Sources/Lattice/UI/Settings/AppUninstallerTab.swift")
-        let panel = source("Sources/Lattice/UI/MenuPanel/PanelUninstallerView.swift")
+        let panel = source("Sources/Lattice/UI/AppManager/PanelUninstallerView.swift")
         suite.expect(tab.contains("uninstaller.setAllIncluded(") && panel.contains("uninstaller.setAllIncluded(")
                      && tab.contains("showsTitle: false") && panel.contains("showsTitle: false"),
                      "both uninstaller footers offer Select all with the count as their visible text")

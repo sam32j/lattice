@@ -2559,7 +2559,7 @@ enum SwitcherModelFeatureTests {
         suite.expect(MenuBarSpacingSupport.needsTitleRefreshTimer(keepAwakeActive: true,
                                                             showsCountdown: true,
                                                             hasEndDate: true),
-               "a visible finite Keep Awake countdown owns the title timer")
+               "a visible finite Stay Awake countdown owns the title timer")
         suite.expect(!MenuBarSpacingSupport.needsTitleRefreshTimer(keepAwakeActive: false,
                                                              showsCountdown: true,
                                                              hasEndDate: true)
@@ -2569,7 +2569,7 @@ enum SwitcherModelFeatureTests {
                 && !MenuBarSpacingSupport.needsTitleRefreshTimer(keepAwakeActive: true,
                                                                   showsCountdown: true,
                                                                   hasEndDate: false),
-               "idle, hidden and indefinite Keep Awake titles need no timer")
+               "idle, hidden and indefinite Stay Awake titles need no timer")
         let statusPlacementSuite = "io.github.sam32j.lattice.tests.statusItemPlacement"
         if let statusDefaults = UserDefaults(suiteName: statusPlacementSuite) {
             statusDefaults.removePersistentDomain(forName: statusPlacementSuite)

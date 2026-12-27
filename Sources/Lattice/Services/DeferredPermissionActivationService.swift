@@ -52,7 +52,7 @@ enum DeferredPermissionActivationService {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             SettingsRouter.shared.request(feature.settingsDestination)
             appDelegate()?.openSettingsWindow()
-            let title = feature.hubTitle(L10n.shared.s, hub: FeatureStrings.hub(L10n.shared.language))
+            let title = feature.hubTitle(L10n.shared.s, hub: FeatureStrings.catalog(L10n.shared.language))
             QuickToolHUD.show(icon: "checkmark", message: SettingsOwnershipStrings.enabled(title, L10n.shared.language))
         }
     }

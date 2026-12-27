@@ -48,7 +48,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
     func icon(colorScheme: ColorScheme) -> String {
         switch self {
         case .micMute: return MicMuteService.shared.controlSymbol
-        case .keepAwake: return KeepAwakeManager.shared.isActive ? "bolt.fill" : "bolt"
+        case .keepAwake: return StayAwakeManager.shared.isActive ? "bolt.fill" : "bolt"
         case .cameraPreview: return "person.crop.square.badge.camera"
         case .darkMode: return "circle.lefthalf.filled"
         case .keyboardLight: return (BrightnessService.shared.keyboardLightEnabled ?? false) ? "keyboard.fill" : "keyboard"
@@ -66,7 +66,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
     func isActive(colorScheme: ColorScheme) -> Bool {
         switch self {
         case .micMute: return MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil
-        case .keepAwake: return KeepAwakeManager.shared.isActive
+        case .keepAwake: return StayAwakeManager.shared.isActive
         case .cameraPreview: return CameraPreviewService.shared.isVisible || CameraPreviewService.shared.isEmbeddedPresented
         case .darkMode: return QuickTogglesService.shared.systemAppearanceIsDark ?? (colorScheme == .dark)
         case .keyboardLight: return BrightnessService.shared.keyboardLightEnabled ?? false
@@ -80,7 +80,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
     var tint: Color {
         switch self {
         case .micMute: return MicMuteService.shared.warning != nil ? .orange : .red
-        case .keepAwake: return KeepAwakeAppearance.indicatorColor
+        case .keepAwake: return StayAwakeAppearance.indicatorColor
         case .cameraPreview: return .blue
         case .darkMode: return .indigo
         case .keyboardLight: return .yellow
@@ -102,7 +102,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
         }
         switch self {
         case .micMute: MicMuteService.shared.toggle()
-        case .keepAwake: KeepAwakeManager.shared.toggleFromHub()
+        case .keepAwake: StayAwakeManager.shared.toggleFromHub()
         case .cameraPreview:
             let camera = CameraPreviewService.shared
             if camera.isVisible || camera.isEmbeddedPresented {
@@ -234,7 +234,7 @@ struct HubQuickControls: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var launcher = LatticeHubService.shared
     @ObservedObject private var micMute = MicMuteService.shared
-    @ObservedObject private var keepAwake = KeepAwakeManager.shared
+    @ObservedObject private var keepAwake = StayAwakeManager.shared
     @ObservedObject private var toggles = QuickTogglesService.shared
     @ObservedObject private var brightness = BrightnessService.shared
     @ObservedObject private var cleaning = CleaningModeManager.shared

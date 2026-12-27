@@ -10,7 +10,7 @@ struct PermissionsPortalSections: View {
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var bluetooth = BluetoothPermissionAccess.shared
     @ObservedObject private var location = LocationPermissionAccess.shared
-    let hub: FeatureHubStrings
+    let hub: FeatureCatalogStrings
     let visiblePermissions: [AppPermission]
     @State private var automation: [Permissions.AutomationTarget: Permissions.AutomationStatus] = [:]
     @State private var pollingDemandID = UUID()
@@ -20,7 +20,7 @@ struct PermissionsPortalSections: View {
     @State private var audioRefreshID: UUID?
     @State private var isVisible = false
 
-    init(hub: FeatureHubStrings,
+    init(hub: FeatureCatalogStrings,
          visiblePermissions: [AppPermission] = AppPermission.allCases) {
         self.hub = hub
         self.visiblePermissions = visiblePermissions

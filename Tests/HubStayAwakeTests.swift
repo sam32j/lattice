@@ -51,7 +51,7 @@ enum HubStayAwakeTests {
             suite.expect(HubStayAwakeSupport.compact(end: now.addingTimeInterval(minutes * 60), now: now, locale: Locale(identifier: "en_US")) == expected,
                          "compact remaining time rounds quarter hours and carries across the hour: \(minutes)")
         }
-        suite.expect(NotchKeepAwakeSupport.compactText(until: now.addingTimeInterval(195 * 60), now: now,
+        suite.expect(NotchStayAwakeSupport.compactText(until: now.addingTimeInterval(195 * 60), now: now,
                                                        locale: Locale(identifier: "fr_FR")) == "3¼h",
                      "the island respects the selected language's hour unit")
         for (id, suffix) in [("fr_FR", "h"), ("de_DE", "Std."), ("ja_JP", "時間"),
@@ -59,18 +59,18 @@ enum HubStayAwakeTests {
             let locale = Locale(identifier: id)
             let end = now.addingTimeInterval(195 * 60)
             suite.expect(HubStayAwakeSupport.compact(end: end, now: now, locale: locale) == "3¼\(suffix)"
-                         && NotchKeepAwakeSupport.compactText(until: end, now: now, locale: locale) == "3¼\(suffix)",
+                         && NotchStayAwakeSupport.compactText(until: end, now: now, locale: locale) == "3¼\(suffix)",
                          "Hub and island use the same localized hour unit: \(id)")
             suite.expect(HubStayAwakeSupport.compact(end: now.addingTimeInterval(180 * 60), now: now, locale: locale) == "180′",
                          "the minute-prime rule remains language independent")
         }
         let english = Locale(identifier: "en_US")
-        suite.expect([15, 30, 60, 240].map { KeepAwakeTimeFormat.increment(minutes: $0, locale: english) }
+        suite.expect([15, 30, 60, 240].map { StayAwakeTimeFormat.increment(minutes: $0, locale: english) }
                      == ["+15min", "+30min", "+1hr", "+4hr"], "English duration shortcuts retain the approved copy")
         for language in AppLanguage.allCases {
             let copy = FeatureStrings.keepAwakeHub(language)
             let status: (Bool, Bool, Bool, Date?, Int?) -> String = { active, failed, paused, end, minutes in
-                KeepAwakeHubStatus.text(active: active, failed: failed, paused: paused, end: end,
+                StayAwakeHubStatus.text(active: active, failed: failed, paused: paused, end: end,
                                         sessionMinutes: minutes, now: now, language: language)
             }
             suite.expect(status(false, false, false, nil, nil) == copy.off

@@ -16,6 +16,6 @@ enum HubStayAwakeSupport {
     }
 
     static func compact(end: Date?, now: Date, locale: Locale = .current) -> String {
-        KeepAwakeTimeFormat.compact(end: end, now: now, locale: locale)
+        StayAwakeTimeFormat.compact(end: end, now: now, locale: locale)
     }
 }

@@ -486,7 +486,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Notch/NotchNotificationSupport.swift
         Sources/Lattice/Services/Notch/NotchNotificationReaderCore.swift
         Sources/Lattice/Services/Notch/NotchCalendarSupport.swift
-        Sources/Lattice/Services/Notch/NotchKeepAwakeSupport.swift
+        Sources/Lattice/Services/Notch/NotchStayAwakeSupport.swift
         Sources/Lattice/Services/Notch/DoNotDisturbState.swift
         Sources/Lattice/Services/Notch/TrackpadActuator.swift
         Sources/Lattice/Services/Notch/NotchSupport.swift
@@ -520,7 +520,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/FeatureInstallationPolicy.swift
         Sources/Lattice/Core/IslandDestinationSupport.swift
         Sources/Lattice/Core/SettingsOwnershipStrings.swift
-        Sources/Lattice/Core/FeatureHubStrings.swift
+        Sources/Lattice/Core/FeatureCatalogStrings.swift
         Sources/Lattice/Core/ShortcutSettingsStrings.swift
         Sources/Lattice/Core/SettingsBackupSupport.swift
         Sources/Lattice/Core/SettingsBackupSupport+MouseExceptions.swift
@@ -541,7 +541,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/CameraPreviewStrings.swift
         Sources/Lattice/Core/WallpaperStrings.swift
         Sources/Lattice/Services/Wallpaper/WallpaperSupport.swift
-        Sources/Lattice/UI/MenuPanel/WallpaperThumbnailView.swift
+        Sources/Lattice/UI/Wallpaper/WallpaperThumbnailView.swift
         Sources/Lattice/Core/ScratchpadStrings.swift
         Sources/Lattice/Core/FileCacheStrings.swift
         Sources/Lattice/Core/CommandBarStrings.swift
@@ -570,7 +570,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/SettingsPageStrings.swift
         Sources/Lattice/Core/BatteryTimeStrings.swift
         Sources/Lattice/Core/CPUCoreStrings.swift
-        Sources/Lattice/Core/KeepAwakeStrings.swift
+        Sources/Lattice/Core/StayAwakeAutomationStrings.swift
         Sources/Lattice/Core/StayAwakeSettingsStrings.swift
         Sources/Lattice/Core/SystemMonitorSettingsStrings.swift
         Sources/Lattice/Core/AppManagerStrings.swift
@@ -832,14 +832,14 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/Metrics/UsageMetricHistory.swift
         Sources/Lattice/Services/Metrics/ProcessCPUEnergy.swift
         Sources/Lattice/Services/Metrics/VMStatisticsDecoder.swift
-        Sources/Lattice/Core/KeepAwakeHubStrings.swift
+        Sources/Lattice/Core/StayAwakeHubStrings.swift
         Sources/Lattice/Core/HubCustomizationStrings.swift
-        Sources/Lattice/Services/LatticeHub/KeepAwakeHubStatus.swift
+        Sources/Lattice/Services/LatticeHub/StayAwakeHubStatus.swift
         Sources/Lattice/Services/StayAwakeSettingsSupport.swift
-        Sources/Lattice/Core/KeepAwakeAppearance.swift
-        Sources/Lattice/Services/KeepAwakeTimeFormat.swift
-        Sources/Lattice/Services/KeepAwakeAssertions.swift
-        Sources/Lattice/Services/KeepAwakeAutomationSupport.swift
+        Sources/Lattice/Core/StayAwakeAppearance.swift
+        Sources/Lattice/Services/StayAwakeTimeFormat.swift
+        Sources/Lattice/Services/StayAwakeAssertions.swift
+        Sources/Lattice/Services/StayAwakeAutomationSupport.swift
         Sources/Lattice/Services/LatticeHub/HubStayAwakeSupport.swift
         Sources/Lattice/Services/LatticeHub/HubStripLayout.swift
         Sources/Lattice/Services/LatticeHub/HubPageTurn.swift

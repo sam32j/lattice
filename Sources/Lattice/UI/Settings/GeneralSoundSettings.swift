@@ -8,7 +8,7 @@ struct GeneralSoundSettings: View {
     @AppStorage(DefaultsKey.notchLockSounds) private var enabled = false
 
     var body: some View {
-        SettingsCard(title: FeatureStrings.hub(l10n.language).groupSound) {
+        SettingsCard(title: FeatureStrings.catalog(l10n.language).groupSound) {
             SettingsRow(symbol: "speaker.wave.2", title: SettingsFollowupLabels.text(.lockSound, l10n.language), caption: title) {
                 Toggle(title, isOn: $enabled).labelsHidden()
                     .onChange(of: enabled) { _, _ in LockSoundService.shared.syncWithPreferences() }
@@ -16,7 +16,7 @@ struct GeneralSoundSettings: View {
         }
         .toggleStyle(.switch)
         .settingsSectionAnchor(.generalSound, cornerRadius: 16)
-        .settingsSearchable(FeatureStrings.hub(l10n.language).groupSound,
+        .settingsSearchable(FeatureStrings.catalog(l10n.language).groupSound,
                             anchor: .generalSound,
                             aliases: [SettingsFollowupLabels.text(.lockSound, l10n.language), "lock sound", "unlock sound", "sound effects"])
     }
