@@ -112,8 +112,12 @@ struct CommandBarView: View {
         }
     }
 
+    private var presentationScheme: ColorScheme {
+        shownAs == .window ? colorScheme : .dark
+    }
+
     private var markTint: Color {
-        colorScheme == .light ? Color(white: 0.03) : .white
+        presentationScheme == .light ? Color(white: 0.03) : .white
     }
 
     private var text: CommandBarFeatureStrings { FeatureStrings.commandBar(l10n.language) }
@@ -189,7 +193,7 @@ struct CommandBarView: View {
             }
         }
         .frame(width: Self.width)
-        .environment(\.colorScheme, shownAs == .window ? colorScheme : .dark)
+        .environment(\.colorScheme, presentationScheme)
         .background(backdrop)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onAppear {
