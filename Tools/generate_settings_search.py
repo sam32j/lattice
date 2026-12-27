@@ -38,8 +38,6 @@ SUBPAGE_GROUP_PARENT: dict[str, str] = {
     ".captureScreenshotOptions": ".screenshot",
     ".screenRecorder": ".screenshot",
     ".windowLayoutShortcuts": ".windowLayout",
-    ".notchMascot": ".notch",
-    ".notchCompanion": ".notch",
     ".notchAgentsLiveActivity": ".notch",
     ".agentsDashboard": ".agents",
     ".wallpaper": ".energy",
@@ -54,10 +52,8 @@ TAB_MANAGED_ANCHORS: set[str] = {
     ".homebrew",
 }
 
-
 SEARCHABLE_RE = re.compile(r"\.settingsSearchable\s*\(")
 ALIASES_RE = re.compile(r"\.settingsSearchAliases\s*\(")
-
 
 def strip_comments_preserving_strings(text: str) -> str:
     """Replace // and /* */ comments with spaces (preserving newlines, nested block comments, and string literals)."""
@@ -107,7 +103,6 @@ def strip_comments_preserving_strings(text: str) -> str:
         out.append(ch)
         i += 1
     return "".join(out)
-
 
 def strip_comments_and_strings_for_structure(text: str) -> str:
     """Replace comments and string literal contents with spaces (preserving offsets, newlines, and nested block comments)."""
@@ -161,7 +156,6 @@ def strip_comments_and_strings_for_structure(text: str) -> str:
         i += 1
     return "".join(out)
 
-
 def find_matching_brace(text: str, open_brace_index: int) -> int | None:
     """Return index of matching '}' starting at '{', or None if EOF reached."""
     depth = 0
@@ -188,7 +182,6 @@ def find_matching_brace(text: str, open_brace_index: int) -> int | None:
                 return i
         i += 1
     return None
-
 
 def extract_trailing_modifier_chain(text: str, end_of_expr: int) -> str:
     """Return only the chained `.modifier(...) { ... }` text attached to an expression."""
@@ -235,13 +228,11 @@ def extract_trailing_modifier_chain(text: str, end_of_expr: int) -> str:
             break
     return text[start:i]
 
-
 def normalize_optional_arg(value: str | None) -> str | None:
     if value is None:
         return None
     stripped = strip_comments_preserving_strings(value).strip()
     return None if not stripped or stripped == "nil" else stripped
-
 
 def parse_searchable_args(arg_str: str) -> tuple[dict[str, str | None], list[str]]:
     """Parse arguments of `.settingsSearchable(...)` into normalized fields."""
@@ -289,7 +280,6 @@ def parse_searchable_args(arg_str: str) -> tuple[dict[str, str | None], list[str
             parsed[key] = normalize_optional_arg(value)
     return parsed, errors
 
-
 def extract_balanced_parens(text: str, open_paren_index: int) -> tuple[str, int]:
     """Return (inner_text, close_paren_index) starting at '('."""
     depth = 0
@@ -316,7 +306,6 @@ def extract_balanced_parens(text: str, open_paren_index: int) -> tuple[str, int]
                 return text[open_paren_index + 1 : i], i
         i += 1
     raise ValueError(f"Unbalanced parentheses starting at index {open_paren_index}")
-
 
 def split_top_level_args(arg_str: str) -> list[str]:
     """Split a Swift argument list by top-level commas."""
@@ -372,7 +361,6 @@ def split_top_level_args(arg_str: str) -> list[str]:
         parts.append(tail)
     return parts
 
-
 def parse_detail_roots() -> dict[str, str]:
     """Map root SwiftUI view struct names in SettingsView+Detail.swift to SettingsPage."""
     text = strip_comments_and_strings_for_structure(DETAIL_FILE.read_text())
@@ -387,9 +375,9 @@ def parse_detail_roots() -> dict[str, str]:
             rest = line
         if not current_page:
             continue
-        # Skip legacy aliases and subpage variants so primary views keep their
+        # Skip widget subpages so primary views keep their
         # canonical root page ownership.
-        if current_page in {".features", ".launcherGrid", ".notchWidget", ".notchCompanion"}:
+        if current_page == ".notchWidget":
             continue
         # Match instantiated Settings view structs like `GeneralSettings(` or `StayAwakeSettings(`
         for view_match in re.finditer(r"\b([A-Z][A-Za-z0-9_]+)\s*\(", rest):
@@ -397,7 +385,6 @@ def parse_detail_roots() -> dict[str, str]:
             if name in {
                 "FeatureConfigurationPage",
                 "FeatureActivationPage",
-                "DedicatedUtilitySettings",
                 "AnyView",
                 "KillProcessRefreshButton",
                 "StayAwakeSettingsMenu",
@@ -407,7 +394,6 @@ def parse_detail_roots() -> dict[str, str]:
             if name not in roots or current_page not in SUBPAGE_GROUP_PARENT:
                 roots[name] = current_page
     return roots
-
 
 def find_view_structs(files: dict[pathlib.Path, str]) -> dict[str, tuple[pathlib.Path, int, int]]:
     """Find every `struct Name: ... View` or `extension Name` block in Settings files."""
@@ -429,7 +415,6 @@ def find_view_structs(files: dict[pathlib.Path, str]) -> dict[str, tuple[pathlib
                         break
                 i += 1
     return structs
-
 
 def resolve_file_pages(
     files: dict[pathlib.Path, str],
@@ -506,7 +491,6 @@ def resolve_file_pages(
             file_page[path] = struct_page[name]
     return file_page
 
-
 def collect_mounted_anchors(files: dict[pathlib.Path, str]) -> set[str]:
     anchors = set(TAB_MANAGED_ANCHORS)
     pattern = re.compile(r"\.settings(?:Form)?SectionAnchor\(\s*(\.[A-Za-z0-9_]+)")
@@ -514,7 +498,6 @@ def collect_mounted_anchors(files: dict[pathlib.Path, str]) -> set[str]:
         for m in pattern.finditer(text):
             anchors.add(m.group(1))
     return anchors
-
 
 def normalize_expr(expr: str) -> str:
     """Rewrite view-local l10n references into catalog parameters (s, language)
@@ -556,7 +539,6 @@ def normalize_expr(expr: str) -> str:
     flush_code()
     return "".join(out).strip()
 
-
 def has_ignore_directive(raw: str, pos: int) -> bool:
     """Return True if a real comment immediately preceding `pos` contains `settings-search-ignore`."""
     prev_nl = raw.rfind("\n", 0, max(0, pos - 1))
@@ -566,7 +548,6 @@ def has_ignore_directive(raw: str, pos: int) -> bool:
     stripped = strip_comments_preserving_strings(snippet)
     comment_only = "".join(ch if stripped[idx] != ch else " " for idx, ch in enumerate(snippet))
     return "settings-search-ignore" in comment_only
-
 
 def _enclosing_type_name(clean: str, pos: int, fallback: str) -> str:
     """Return the nearest preceding top-level `struct` or `extension` type name before `pos`."""
@@ -578,7 +559,6 @@ def _enclosing_type_name(clean: str, pos: int, fallback: str) -> str:
     ):
         enclosing = m.group(1)
     return enclosing
-
 
 def collect_tagged_symbols(
     clean_files: dict[pathlib.Path, str],
@@ -628,7 +608,6 @@ def collect_tagged_symbols(
                         break
     return member_symbols, struct_symbols
 
-
 def is_card_call_site_tagged(
     path: pathlib.Path,
     clean: str,
@@ -654,7 +633,6 @@ def is_card_call_site_tagged(
         return True
     return False
 
-
 def validate_cards(
     raw_files: dict[pathlib.Path, str],
     clean_files: dict[pathlib.Path, str],
@@ -669,12 +647,10 @@ def validate_cards(
     card_guard_skip_files = {
         "SettingsCard.swift",
         "DataPermissionsStyle.swift",
-        "DedicatedUtilitySettings.swift",
         "RadialItemEditor.swift",
         "AppInstallerTab.swift",
         "AppUninstallerTab.swift",
         "HomebrewTab.swift",
-        "NotchMascotSettings.swift",
         "NotchSettingsContentNavigation.swift",
         "NotchSettingsModuleOptions.swift",
         "ScreenshotSettingsActivation.swift",
@@ -751,7 +727,6 @@ def validate_cards(
                 "add .settingsSearchable(...) with a mounted anchor or `// settings-search-ignore`"
             )
     return errors
-
 
 def main() -> int:
     raw_files: dict[pathlib.Path, str] = {}
@@ -926,7 +901,6 @@ def main() -> int:
     if not OUTPUT_FILE.exists() or OUTPUT_FILE.read_text() != output:
         OUTPUT_FILE.write_text(output)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

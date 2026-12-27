@@ -17,26 +17,10 @@ final class FeatureRuntime: ObservableObject {
     @Published private(set) var revision = 0
 
     /// Every feature that came to life in THIS process: available at launch
-    /// or installed later in the session. A feature uninstalled mid-session
-    /// stops working immediately, but its (inert) singleton only leaves
-    /// memory on the next launch — this set is what the hub's restart banner
-    /// keys off, including the install-then-uninstall-again case.
+    /// or installed later. Keep sending teardown changes to those services.
     private var loadedThisSession = Set(AppFeature.allCases.filter(\.isAvailable))
 
-    /// What was installed when the app came up and has not been installed
-    /// again since. A feature installed later in the session, a reinstall
-    /// included, has not had its chance yet, so it is never offered for
-    /// uninstalling as unused until the next launch.
-    private var offerableThisSession = Set(AppFeature.allCases.filter(\.isAvailable))
-
     private init() {}
-
-    /// True while something that loaded this session is now uninstalled, so
-    /// a restart would actually unload it. Features already uninstalled when
-    /// the app came up never loaded, so they need no restart.
-    var needsRestartToUnload: Bool {
-        loadedThisSession.contains { !$0.isToggleOwned && !$0.isAvailable }
-    }
 
     /// Relaunches the app in place: a detached helper waits for this process
     /// to be gone and only then reopens it, so the fresh instance starts
@@ -71,22 +55,6 @@ final class FeatureRuntime: ObservableObject {
 
     func isAvailable(_ feature: AppFeature) -> Bool { feature.isAvailable }
 
-    var availableCount: Int { AppFeature.hubInstallableFeatures.filter(\.isAvailable).count }
-
-    /// How many features this Mac can end up with. Counting against the whole
-    /// catalog instead would leave the hub's install-all button forever one
-    /// short of its own disabled condition on a Mac missing some hardware.
-    /// An install that predates the check still counts, so the tally can
-    /// never read more installed than installable.
-    var installableCount: Int {
-        AppFeature.hubInstallableFeatures.filter { $0.isHardwareSupported || $0.isAvailable }.count
-    }
-
-    /// The one gate every install passes, whichever surface asks: the hub
-    /// row, the hub's install-all button, a preset and the first-run picker
-    /// all decide here. A feature the Mac cannot run never installs, so a
-    /// disabled row cannot be walked around from the button above it.
-    ///
     /// Uninstalls are never refused and an existing install is never revoked:
     /// the check reads hardware and can be wrong, and a wrong answer that
     /// strands someone's settings costs far more than one that leaves a
@@ -132,7 +100,6 @@ final class FeatureRuntime: ObservableObject {
             UserDefaults.standard.set(available, forKey: feature.availabilityKey)
             if available {
                 loadedThisSession.insert(feature)
-                offerableThisSession.remove(feature)
             }
         }
         for feature in changed { Self.bindings[feature]?() }
@@ -141,11 +108,6 @@ final class FeatureRuntime: ObservableObject {
             UserDefaults.standard.set(true, forKey: DefaultsKey.notchInitialExtensionsInstalled)
         }
         if !changed.isEmpty { finishAvailabilityChange() }
-    }
-
-    /// Bulk install or uninstall for the hub's "all" buttons.
-    func setAllAvailable(_ available: Bool) {
-        setAvailable(AppFeature.hubInstallableFeatures, available, enablingFirstInstalls: false)
     }
 
     private func savedPreferences() -> [String: Any] {

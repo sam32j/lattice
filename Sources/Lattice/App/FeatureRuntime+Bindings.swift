@@ -164,10 +164,6 @@ extension FeatureRuntime {
             NotchWatchService.shared.syncWithPreferences()
             if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
         },
-        // Leaving folds the wings it rests in, and coming back greets.
-        .notchMascot: {
-            if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
-        },
         .scratchpad: { ScratchpadService.shared.syncWithPreferences() },
         .commandBar: { CommandBarService.shared.syncWithPreferences() },
         .cleaner: {

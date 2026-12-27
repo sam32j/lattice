@@ -109,7 +109,6 @@ enum SettingsBackupSupport {
         DefaultsKey.notchQuickAccessThird,
         DefaultsKey.systemShortcutTakeOverKeys,
         DefaultsKey.lastLaunchedVersion,
-        DefaultsKey.featureHubKeptFeatures,
         DefaultsKey.panelCollapsedResetVersion,
         // What a page's switch brings back when it is turned on again.
         DefaultsKey.monitorModulesBeforeOff,
@@ -198,9 +197,6 @@ enum SettingsBackupSupport {
         DefaultsKey.brightnessDDCHDMIConverterRechecked,
         DefaultsKey.brightnessForcedSoftwarePaths,
         DefaultsKey.brightnessExtendedDimmingPaths,
-        // A fit measured against one Mac's camera housing would misfit another's.
-        DefaultsKey.notchCameraFitWidth,
-        DefaultsKey.notchCameraFitHeight,
     ]
 
     /// The file's content: an envelope with the format version, the app

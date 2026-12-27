@@ -21,9 +21,6 @@ struct NotchNotice: Equatable {
     var notificationID: UUID? = nil
     /// The agent an AI notice is about, which tints its mark.
     var agent: AgentProvider? = nil
-    /// With the companion on, it takes the symbol's place in the notice and
-    /// plays this, so the notice itself is its reaction.
-    var mascot: NotchMascotReaction? = nil
     /// A banner that replaces one still on screen keeps at least its wings,
     /// so a burst of messages does not resize the island with each one.
     var minimumWings = NotchNoticeWings.zero
@@ -155,14 +152,6 @@ struct NotchNotice: Equatable {
     /// side's content takes some of it.
     func inset(wing: CGFloat) -> CGFloat {
         level != nil && event != .accessory ? Self.levelInset : min(NotchNotificationBannerLayout.inset, wing / 2)
-    }
-
-    /// Where the companion stands in this notice, as an offset of its centre
-    /// from the camera's: at the leading end, past the inset, since a notice
-    /// that carries it reads from the ends.
-    func mascotOffset(in geometry: NotchGeometry) -> CGFloat {
-        let wing = wings(in: geometry).leading
-        return -(geometry.noticeCameraGap / 2 + wing) + inset(wing: wing) + NotchMascotSupport.noticeSize / 2
     }
 
     func previewContentHeight(width: CGFloat) -> CGFloat {
@@ -563,95 +552,6 @@ final class NotchService: ObservableObject {
     private var musicRequestWork: DispatchWorkItem?
     /// The next refresh fits the strip to its name, or back, without a swing.
     private var musicStripFitsInPlace = false
-    /// The companion's stroll through the closed island, or its moment out
-    /// over what the island shows.
-    @Published private(set) var mascotVisit: NotchMascotVisit? {
-        didSet { noteMascotStirred() }
-    }
-    /// What the island shows steps aside while the companion is out over it,
-    /// and comes back as a cameo heads home behind the camera.
-    @Published private(set) var mascotStepsAside = false
-    private var mascotStepBackWork: DispatchWorkItem?
-    private var mascotVisitWork: DispatchWorkItem?
-    private var nextMascotVisitWork: DispatchWorkItem?
-    /// Visits were on at the last preference sync, so turning them on is greeted.
-    private var mascotVisitsWereOn = false
-    /// How often it visited as of the last preference sync.
-    private var mascotFrequencyAtSync: NotchMascotVisitFrequency?
-    /// Whether the companion was on at the last preference sync, nil before the first.
-    private var mascotWasEnabled: Bool?
-    /// The side it rested on at the last preference sync, nil before the first.
-    private var mascotSideAtSync: NotchMascotSide?
-    /// Whether it hid in the island when idle at the last preference sync,
-    /// nil before the first.
-    private var mascotHidesAtSync: Bool?
-    /// Hidden in the island: the closed island keeps its own size without
-    /// it, and it comes out only to visit or to react.
-    @Published private(set) var mascotTucked = false
-    /// When it last did something, or came to rest, on the media clock.
-    private var mascotStirred: CFTimeInterval = -.infinity
-    private var mascotTuckWork: DispatchWorkItem?
-    /// The last reaction published for the companion to play where it rests.
-    @Published private(set) var mascotReaction: NotchMascotReactionEvent? {
-        didSet { noteMascotStirred() }
-    }
-    /// A reaction waiting for the companion to show, until its deadline, and
-    /// not before its time when it was asked to wait.
-    private var pendingMascotReaction: (reaction: NotchMascotReaction, deadline: CFTimeInterval,
-                                        notBefore: CFTimeInterval)?
-    private var mascotReactionFlushWork: DispatchWorkItem?
-    private var mascotReactionGate = NotchMascotReactionGate()
-    /// When music last brought it out, on the media clock.
-    private var lastMascotGroove: CFTimeInterval = -.infinity
-    /// Whether Keep Awake held the Mac up when the companion last looked,
-    /// nil before it first did.
-    private var mascotSawKeepAwake: Bool?
-    /// Whether an AI agent was at work when the companion last looked, nil
-    /// before it first did, and when it last handed the island to one.
-    private var mascotSawAgents: Bool?
-    /// The calendar countdown the island showed when the companion last looked.
-    private var mascotSawCountdown: NotchCalendarCountdown?
-    private var lastMascotAgentStart: CFTimeInterval = -.infinity
-    /// The companion is out in the Command Bar's drop, and the island rests without it.
-    @Published private(set) var mascotInBar = false
-    /// The companion stands in the window's own layer while the island opens
-    /// or closes around it, and the strip and the page leave theirs out.
-    @Published private(set) var mascotBridging = false
-    private var mascotBridgeWork: DispatchWorkItem?
-    /// Where the stand-in is headed: the island at rest or a notice.
-    private enum MascotBridgeTarget: Equatable { case rest, notice(NotchNotice) }
-    private var mascotBridgeTarget: MascotBridgeTarget?
-    /// How high the stand-in hops for a reaction, as the strip it stands for does.
-    private var mascotBridgeLift: CGFloat = 0
-    /// The closed island showed the companion at rest as of the last refresh.
-    /// Activities arrive on live state before the next one runs, so the
-    /// island can still tell the companion was there and crossfade from it.
-    private(set) var mascotRestedInView = false {
-        didSet {
-            if oldValue, !mascotRestedInView { mascotLeftRest = CACurrentMediaTime() }
-            if !oldValue, mascotRestedInView {
-                mascotBackAtRest = CACurrentMediaTime()
-                noteMascotStirred()
-                mascotReturnedToRest()
-                // A reaction asked for as it came back waits for it to show.
-                if pendingMascotReaction != nil { flushMascotReaction() }
-            }
-        }
-    }
-    private var mascotLeftRest: CFTimeInterval = -.infinity
-    /// When the island last drew it back at rest, crossfading in.
-    private var mascotBackAtRest: CFTimeInterval = -.infinity
-    /// At rest in view as of the last refresh, or until a moment ago, since
-    /// another refresh can run between an activity arriving and the island
-    /// drawing it: what arrives crossfades from the companion, and a reaction
-    /// asked for with it plays where the companion stood.
-    var mascotJustRested: Bool { mascotRestedInView || CACurrentMediaTime() - mascotLeftRest < 0.35 }
-
-    /// It stays where it rested to react as an activity takes its place.
-    var mascotLingers: Bool {
-        if case .linger = mascotVisit?.kind { return true }
-        return false
-    }
     /// The Command Bar open inside the island, in place of its pages.
     @Published private(set) var showingCommandBar = false { didSet { if oldValue != showingCommandBar { musicSwipe.cancel() } } }
     @Published private var commandBarHeight: CGFloat?
@@ -709,35 +609,6 @@ final class NotchService: ObservableObject {
         let content = NotchSupport.visibleIdleContent(isPlaying: !awaitsTrackNotice && NotchMusicService.shared.playback?.isPlaying == true)
         return content == .battery && !PowerSampler.hasInternalBattery ? .none : content
     }
-
-    /// The companion as the island last synced its preferences. The views
-    /// read this rather than the live preference, so switching it off takes
-    /// it away only once its farewell is set up, with no frame between where
-    /// it is simply gone.
-    var mascotOn: Bool { mascotWasEnabled ?? false }
-
-    /// The camera side it rests on, as the island last synced it, so a side
-    /// changed in Settings moves it only together with the stroll across.
-    var mascotSide: NotchMascotSide { mascotSideAtSync ?? NotchMascotSupport.side() }
-
-    /// The companion rests in the closed island when nothing else is there,
-    /// unless it hides in the island.
-    var mascotAtRest: Bool { mascotOn && idleContent == .none && !mascotInBar && !mascotTucked }
-
-    /// The face it keeps at rest: wide awake while Keep Awake holds the Mac up.
-    var mascotRestingMood: NotchMascotMood { KeepAwakeManager.shared.isActive ? .alert : .idle }
-
-    /// Whether the closed island on `geometry` draws the companion: resting,
-    /// or strolling through, where its wings fit beside the camera. A capsule
-    /// holds it inside, as it holds the charge.
-    func mascotShows(on geometry: NotchGeometry) -> Bool {
-        // Resting means the island has no live activity to occupy its place.
-        // Visits remain visible over content as intentional, temporary reactions.
-        (mascotRestsInView || mascotVisit != nil) && (geometry.floats || geometry.restingWingWidth > 0)
-    }
-
-    /// The companion needs the menu bar measured to know where its wings fit.
-    private var mascotWantsRoom: Bool { NotchMascotSupport.isEnabled() }
 
     var hasTimerActivity: Bool {
         NotchTimerSupport.showsActivity(NotchTimerService.shared.session)
@@ -1132,7 +1003,7 @@ final class NotchService: ObservableObject {
     /// The song the closed island drew at its last refresh, for the frames
     /// between the music stopping and the refresh that lets it depart. The
     /// view reads playback live, so it kept drawing what rests under the
-    /// song for that frame: the companion flashed there.
+    /// song for that frame.
     var lingeringMusic: NotchCompactMusicSnapshot? {
         guard let presentedMusic, departingMusic == nil, compactActivity == nil, !expanded, !peeking,
               notice == nil, !dragPlaceholder else { return nil }
@@ -1330,15 +1201,12 @@ final class NotchService: ObservableObject {
         return max(reading, marks) + NotchAgentSupport.stripCameraGap
     }
 
-
     var isMusicPageExpanded: Bool {
         expanded &&
         selected == .music &&
         !showingSections &&
         !showingCommandBar
     }
-
-
 
     var isTimerPageExpanded: Bool {
         expanded &&
@@ -1579,7 +1447,7 @@ final class NotchService: ObservableObject {
     /// to one side, its other end met the camera's own and showed it as a lump.
     var persistentMicMuteSymmetric: Bool {
         compactActivity == nil && geometry.cameraCapsule && !geometry.floats
-            && !(idleContent != .none || mascotShows(on: geometry))
+            && idleContent == .none
     }
 
     /// How much one side of the island grows for the indicator: its box, the
@@ -1718,7 +1586,7 @@ final class NotchService: ObservableObject {
             resting.width += persistentMicMuteExtraWidth
             return (resting, asymmetricWings.map { abs($0.leading - $0.trailing) / 2 } ?? 0)
         }
-        var resting = restingStripGeometry.restingSize(showsContent: idleContent != .none || mascotShows(on: geometry))
+        var resting = restingStripGeometry.restingSize(showsContent: idleContent != .none)
         resting.width += persistentMicMuteExtraWidth
         // Alone, the indicator steps out of the system pill's reach as a
         // strip's wings do, and the island grows with it: left at its resting
@@ -1985,7 +1853,7 @@ final class NotchService: ObservableObject {
             && windowHost?.isConcealedForMissionControl != true
     }
     /// Automatic presentations beyond indicators, such as capture previews
-    /// and the companion, stay away while full screen hides live activity.
+    /// stay away while full screen hides live activity.
     var acceptsSystemFeedback: Bool {
         acceptsUserInteraction && !hiddenInFullscreen
     }
@@ -2107,7 +1975,6 @@ final class NotchService: ObservableObject {
             + modules.map(\.rawValue).joined()
             + String(AppFeature.fanControl.isAvailable)
             + String(NotchSupport.routesShelf()) + String(NotchSupport.revealsShelfDrag())
-            + String(NotchMascotSupport.isEnabled())
         if signature != settingsSignature {
             settingsSignature = signature
             bindEvents()
@@ -2120,23 +1987,9 @@ final class NotchService: ObservableObject {
         }
         syncNoticeWithPreferences()
         syncVisibleConsumers()
-        // Turning the companion on or off grows or folds the wings it rests
-        // in, in view, as music arriving does, and so does hiding it in the
-        // island when idle. Other preferences apply at once.
-        let mascotEnabled = NotchMascotSupport.isEnabled()
-        let mascotToggled = mascotWasEnabled.map { $0 != mascotEnabled } ?? false
-        mascotWasEnabled = mascotEnabled
-        let hidingToggled = syncMascotHiding(switchedOn: mascotToggled && mascotEnabled)
-        if mascotToggled, !expanded { stageMascotEntrance(arriving: mascotEnabled) }
-        refreshPresentation(animated: (mascotToggled || hidingToggled) && !expanded)
-        syncMascotVisits()
-        syncMascotSide()
-        // Pages read their preferences as they draw, and a change that keeps
-        // the island's size publishes nothing else: hiding a control left the
-        // open island, and the preview in Settings, as they were. The open
-        // island's companion fades in or out where it stands.
-        let fade = mascotToggled && expanded && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        withAnimation(fade ? .easeInOut(duration: 0.22) : nil) { objectWillChange.send() }
+        refreshPresentation(animated: false)
+        // Visible pages also read preferences that do not affect their size.
+        objectWillChange.send()
         if AppFeature.mixer.isAvailable { PreciseVolumeRollerService.shared.syncWithPreferences() }
         if AppFeature.brightness.isAvailable || NotchControlItem.keyboardLightIsSupported() { BrightnessService.shared.syncWithPreferences() }
         resumeDeferredCaptureIfReady()
@@ -2228,14 +2081,6 @@ final class NotchService: ObservableObject {
         cancelRelocation()
         screenRefreshWork?.cancel(); screenRefreshWork = nil
         stopAppFullscreenMonitoring()
-        nextMascotVisitWork?.cancel(); nextMascotVisitWork = nil
-        mascotVisitWork?.cancel(); mascotVisitWork = nil
-        mascotStepBackWork?.cancel(); mascotStepBackWork = nil
-        mascotVisit = nil
-        // Hiding when idle counts its quiet while again once the island is back.
-        mascotTuckWork?.cancel(); mascotTuckWork = nil
-        mascotStepsAside = false
-        mascotInBar = false
         commandBarHeight = nil
         if showingCommandBar {
             showingCommandBar = false
@@ -3230,10 +3075,6 @@ final class NotchService: ObservableObject {
             if !inside, !pinned { hover(false) }
         }
         if followsFileDrag { followFileDrag(at: NSEvent.mouseLocation) }
-        // The companion in the drop hint watches the file come.
-        if active, dragPlaceholder, NotchMascotSupport.isEnabled() {
-            NotificationCenter.default.post(name: .notchMascotDragMoved, object: nil)
-        }
     }
 
     /// The island catches a file that comes near its offer, not only one held
@@ -3567,8 +3408,6 @@ final class NotchService: ObservableObject {
             let offered = !editor && clearFileDrop()
             if canDropOnShelf, !optimize { NotchFileToolsService.shared.hideMedia() }
             if !editor { open(.files, crossfadeContent: offered && expanded) }
-            // A little hop for the file it watched come in, once the island rests again.
-            reactMascot(.celebrate, patience: 30)
         }
         return accepted
     }
@@ -3590,14 +3429,12 @@ final class NotchService: ObservableObject {
         let transition: NotchContentTransition = !noticeCanPresent ? .none
             : isMusicTrackNotice ? .none
             : notice == nil ? .reveal : notice?.event != incoming.event || noticeExpanded ? .replace : .none
-        let mascotFrom = mascotNoticeBridgeStart(for: incoming)
         // The same notice with a new reading only fits its width, steadily.
         noticeFitsInPlace = noticeCanPresent && !noticeExpanded && !keepsPreview && notice?.event == incoming.event
         mutatePresentation(transitionContent: transition) {
             notice = incoming
             noticeExpanded = keepsPreview
         }
-        if let mascotFrom { bridgeMascotIntoNotice(incoming, from: mascotFrom) }
         // A banner arriving under the pointer is held at once, whether the
         // pointer was already inside or an opening was pending.
         if let id = incoming.notificationID, holdsNotification, windowHost?.containsHover(NSEvent.mouseLocation) == true {
@@ -3737,7 +3574,7 @@ final class NotchService: ObservableObject {
         let symbol = unchanged ? "mic.badge.xmark" : muted ? "mic.slash.fill" : "mic.fill"
         return show(NotchNotice(event: .microphone, title: "",
                                 detail: muted ? text.micMutedHUD : text.micUnmutedHUD,
-                                symbol: symbol, mascot: unchanged ? nil : muted ? .hush : .perk))
+                                symbol: symbol))
     }
 
     /// The close button of a held preview also takes the message out of the
@@ -3761,13 +3598,11 @@ final class NotchService: ObservableObject {
         let transition: NotchContentTransition = notice == nil || !noticeCanPresent || isMusicTrackNotice ? .none
             : noticeExpanded ? .dismiss : .depart
         let departing = (transition == .depart && !isMusicTrackNotice) ? notice : nil
-        let mascotBack = mascotNoticeBridgeBackStart(from: departing)
         mutatePresentation(transitionContent: transition) {
             departingNotice = departing
             notice = nil
             noticeExpanded = false
         }
-        if let mascotBack { bridgeMascotHome(from: mascotBack) }
         guard departingNotice != nil else { return }
         // Without motion the host hides the content at once; so does the view.
         guard windowHost?.departsContent == true else { endDeparture(restoringClicks: true); return }
@@ -4011,8 +3846,6 @@ final class NotchService: ObservableObject {
         // The menus' room follows the strip once this refresh is done, as
         // measuring it can refresh again.
         defer { if releasedMusicStrip { syncMenuSpaceMonitoring() } }
-        syncMascotKeepAwake()
-        syncMascotAgents()
         noteTimerActivityStart()
         activitySelection.reconcile(available: compactActivities)
         if fullscreenCompact {
@@ -4026,10 +3859,6 @@ final class NotchService: ObservableObject {
         defer {
             schedulePointerFollow()
             syncMirrors()
-            flushMascotReaction()
-            // Hidden until hover, the closed island shows no companion either,
-            // so an activity bringing it into view has none to take over from.
-            mascotRestedInView = mascotRestsInView && !expanded && !hiddenUntilHover
             syncMicMuteOwnership()
         }
         if hiddenUntilHover {
@@ -4068,18 +3897,6 @@ final class NotchService: ObservableObject {
         // service property. Update SwiftUI's layout along with the native host.
         if let windowHost, windowHost.targetSize != size, announcedSurfaceSize != size { objectWillChange.send() }
         announcedSurfaceSize = nil
-        windowHost?.setOutline(enabled: !fullscreenCompact && UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
-                               color: compactActivityIsVisible && compactActivity == .timer ? .systemOrange : .white)
-        // Something else took the place the stand-in was headed for, as music
-        // arriving while the island closes: it goes now rather than stand
-        // over what came instead.
-        if mascotBridging, !mascotBridgeTargetShows { endMascotBridgeNow(fading: true) }
-        // An activity takes the companion's place at rest: it fades out ahead
-        // of the strip coming in, unless it stays to react over the strip.
-        if mascotRestedInView, compactActivity != nil, !mascotLingers,
-           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            NotificationCenter.default.post(name: .notchMascotRestYields, object: nil)
-        }
         // Beside the system's island, naming the song, a new one's name or
         // the name going grows or shrinks the strip at its left end, and its
         // cover and bars stay as they are.
@@ -4631,7 +4448,6 @@ final class NotchService: ObservableObject {
         // An island hidden until the pointer reaches it hides its copies as
         // well, unless it shows the activity they would draw.
         let hidesAtRest = NotchSupport.hidesUntilHover() && (activity == nil || !NotchSupport.hiddenShowsActivity())
-        let outline = UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled)
         for screen in screens {
             let id = screen.notchDisplayID
             var base: NotchGeometry?
@@ -4658,11 +4474,6 @@ final class NotchService: ObservableObject {
             if let shift = placed.besideShift(width: size.width) { placed.surfaceShift = shift; strip.surfaceShift = shift }
             let mirror = mirrors[id] ?? makeMirror(geometry: placed, size: size)
             mirrors[id] = mirror
-            if mirror.model.outline != outline || mirror.model.timerOutline != (activity == .timer) {
-                mirror.model.outline = outline
-                mirror.model.timerOutline = activity == .timer
-                mirror.host.setOutline(enabled: outline, color: activity == .timer ? .systemOrange : .white)
-            }
             let sharing: NSWindow.SharingType = NotchSupport.showsInCaptures() ? .readOnly : .none
             if mirror.host.panel.sharingType != sharing { mirror.host.panel.sharingType = sharing }
             let revealing = !mirror.model.shown
@@ -4691,7 +4502,7 @@ final class NotchService: ObservableObject {
     /// for that display, or the island at rest there.
     private func mirrorSurface(on base: NotchGeometry, activity: NotchCompactActivity?) -> (strip: NotchGeometry, size: CGSize) {
         guard let activity else {
-            return (base, base.restingSize(showsContent: !base.floats && (idleContent != .none || mascotShows(on: base))))
+            return (base, base.restingSize(showsContent: !base.floats && idleContent != .none))
         }
         let companion = compactCompanion
         if base.floats { return (base, capsuleStripSize(for: activity, companion: companion, geometry: base)) }
@@ -4977,7 +4788,7 @@ final class NotchService: ObservableObject {
         }
         let wanted = running && !suspended && (!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
             && !expanded
-            && (idleContent != .none || compactActivity != nil || !geometry.isNotched || mascotWantsRoom
+            && (idleContent != .none || compactActivity != nil || !geometry.isNotched
                 || needsMicMuteRoom)
         guard wanted else { stopMenuSpaceMonitoring(); return }
         guard menuSpaceTimer == nil else { return }
@@ -5086,7 +4897,6 @@ final class NotchService: ObservableObject {
         return NotchSupport.screenIndex(preference: preference, builtIn: layout.builtIn, notched: layout.notched,
                                         main: layout.main, pointer: pointer, hasLid: Self.hasLid)
     }
-
 
     /// With the chosen display away, as the built-in one with the lid closed,
     /// nothing keeps working for an island that cannot show. The Mac is still
@@ -5514,10 +5324,8 @@ final class NotchService: ObservableObject {
                              cameraWidth: cameraWidth, physicalCameraX: screen.auxiliaryTopLeftArea?.maxX,
                              layout: layout,
                              menuBarHeight: barHeight,
-                             cameraFit: NotchCameraFit.current(), silhouette: NotchSilhouette.current(),
-                             capsuleFit: NotchCapsuleFit.current(),
+                             silhouette: NotchSilhouette.current(),
                              hideMenuBarGap: UserDefaults.standard.bool(forKey: DefaultsKey.notchHideMenuBarGap),
-                             outline: UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
                              barEdge: 1 / max(1, screen.backingScaleFactor),
                              cameraDrop: cameraDrop)
         if cameraDrop > 0 { centred.systemPillGap = systemPillGap(on: screen, middle: screen.frame.midX) }
@@ -5823,7 +5631,6 @@ final class NotchService: ObservableObject {
                     guard let self, self.running, self.session.canPresent else { return }
                     self.syncWithPreferences()
                     self.finishLockHandoff()
-                    if fromUnlock { self.reactMascot(.wakeUp) }
                 }
             } else {
                 cancelSessionPresentationResume()
@@ -5960,8 +5767,6 @@ final class NotchService: ObservableObject {
                         // field/find bar cancel its own editing first.
                         if let editor = self.panel?.firstResponder as? NSTextView {
                             if editor.hasMarkedText() { return event }
-                            if editor.isFieldEditor,
-                               (editor.delegate as AnyObject?) is MixerPercentNativeTextField { return event }
                         }
                         if PlainTextEditor.findBarHasKeyboard(in: self.panel) { return event }
                         // Dismiss a modal page layer before the entire Island.
@@ -6596,11 +6401,6 @@ final class NotchService: ObservableObject {
             music.$playback.removeDuplicates(by: NotchPlayback.sameRecording).receive(on: DispatchQueue.main)
                 .sink { [weak self] playback in self?.endMusicStripSong(playback) }
                 .store(in: &subscriptions)
-            // Music starting, not music already playing when the island came up.
-            music.$playback.map { $0?.isPlaying == true }
-                .removeDuplicates().dropFirst().filter { $0 }.receive(on: DispatchQueue.main)
-                .sink { [weak self] _ in self?.mascotHearsMusic() }
-                .store(in: &subscriptions)
             // A capsule names each new song for a moment: the song playing,
             // or the next one once the notice releases the song it held.
             music.$playback.map { $0?.track.title }.removeDuplicates().map { _ in () }
@@ -6766,10 +6566,8 @@ final class NotchService: ObservableObject {
             NotchDownloadService.shared.onArrival = { [weak self] item in
                 self?.show(NotchNotice(event: .download,
                     title: FeatureStrings.notchFiles(L10n.shared.language).completed,
-                    detail: item.name, symbol: "arrow.down.circle.fill", mascot: .celebrate))
-                self?.reactMascot(.celebrate)
+                    detail: item.name, symbol: "arrow.down.circle.fill"))
             }
-            NotchDownloadService.shared.onFailure = { [weak self] in self?.reactMascot(.confused) }
         }
         MicMuteService.shared.$isMuted.combineLatest(MicMuteService.shared.$warning)
             .receive(on: DispatchQueue.main)
@@ -6820,17 +6618,11 @@ final class NotchService: ObservableObject {
             NotchCalendarService.shared.$countdown.removeDuplicates()
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
-                    self?.syncMascotCalendar()
                     self?.syncMenuSpaceMonitoring()
                     self?.objectWillChange.send()
                     self?.refreshPresentation()
                 }.store(in: &subscriptions)
         }
-        // The companion is wide awake while Keep Awake holds the Mac up, and
-        // yawns as it lets go.
-        KeepAwakeManager.shared.$isActive.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.syncMascotKeepAwake() }
-            .store(in: &subscriptions)
         if NotchKeepAwakeSupport.showsActivity() {
             // A session starting or ending, or its end moving, which can
             // change the reading and the wings it needs.
@@ -6878,8 +6670,7 @@ final class NotchService: ObservableObject {
         if NotchSupport.routes(.clipboard) {
             startClipboardMonitoring()
         }
-        // The companion loves being plugged in, so it listens for the charger too.
-        if NotchSupport.routes(.battery) || idleContent == .battery || NotchMascotSupport.isEnabled() { startPower() }
+        if NotchSupport.routes(.battery) || idleContent == .battery { startPower() }
     }
 
     private func showAgentEvent(_ event: AgentUsageEvent) {
@@ -6899,18 +6690,14 @@ final class NotchService: ObservableObject {
                              detail: [AgentFormat.duration(duration, locale: locale), cost > 0 ? AgentFormat.cost(cost) : ""]
                                 .filter { !$0.isEmpty }.joined(separator: " · "),
                              symbol: provider.symbol, agent: provider))
-            // After the notice, the companion cheers the finished task.
-            reactMascot(.celebrate)
         case .limitWarning(let provider, let limit):
             show(NotchNotice(event: .agents, title: "\(provider.displayName) · \(window(limit))",
                              detail: NotchAgentSupport.limitShare(limit, display: NotchAgentSupport.limitDisplay(),
                                                                   text: text),
                              symbol: "exclamationmark.triangle.fill", agent: provider))
         case .limitReset(let provider, let limit):
-            // Work can go on: the companion is glad of it.
             show(NotchNotice(event: .agents, title: "\(provider.displayName) · \(window(limit))",
-                             detail: text.limitRenewed, symbol: "arrow.clockwise", agent: provider, mascot: .celebrate))
-            reactMascot(.celebrate)
+                             detail: text.limitRenewed, symbol: "arrow.clockwise", agent: provider))
         case .budgetReached(let spent, _, let partial):
             let amount = AgentFormat.cost(spent, partial: partial)
             show(NotchNotice(event: .agents, title: text.budgetTitle, detail: amount, symbol: "dollarsign.circle.fill",
@@ -7223,7 +7010,6 @@ final class NotchService: ObservableObject {
         let before = power
         let next = sampler.sample()
         power = next
-        let pluggedIn = !before.externalConnected && next.externalConnected
         let low = !next.externalConnected && (next.chargePercent ?? 100) <= 20 && (before.chargePercent ?? 0) > 20
         guard before.externalConnected != next.externalConnected || low
                 || (before.isCharging && !next.isCharging && next.chargePercent == 100) else { return }
@@ -7231,18 +7017,14 @@ final class NotchService: ObservableObject {
         let statusTitle = low ? text.lowBattery : next.externalConnected
             ? (next.isCharging ? text.charging : next.chargePercent == 100
                 ? text.charged : L10n.shared.s.powerPluggedIn) : text.onBattery
-        let charged = next.externalConnected && before.isCharging && !next.isCharging && next.chargePercent == 100
-        let reaction = NotchMascotSupport.powerReaction(pluggedIn: pluggedIn, charged: charged, low: low)
         let percentText = next.chargePercent.map { "\($0)%" } ?? ""
         let accessibility = percentText.isEmpty ? statusTitle : "\(statusTitle), \(percentText)"
         show(NotchNotice(event: .battery, title: "",
                          detail: percentText,
                          symbol: next.externalConnected ? "battery.100percent.bolt" : "battery.100percent",
                          accessibilityDetail: accessibility,
-                         mascot: reaction,
                          batteryPercent: next.chargePercent,
                          batteryCharging: next.externalConnected))
-        if let reaction { reactMascot(reaction) }
     }
 
     private func syncVisibleConsumers() {
@@ -7278,315 +7060,9 @@ final class NotchService: ObservableObject {
     }
 }
 
-// MARK: - Companion
+// MARK: - Command Bar
 
 extension NotchService {
-    /// Visits come every few minutes while the island rests. One is set up at
-    /// a time, minutes ahead. Nothing ticks in between, and the stroll itself
-    /// is Core Animation's to draw.
-    fileprivate func syncMascotVisits() {
-        let visits = running && NotchMascotSupport.visits()
-        let frequency = NotchMascotSupport.visitFrequency()
-        defer { mascotVisitsWereOn = visits; mascotFrequencyAtSync = frequency }
-        guard visits else {
-            nextMascotVisitWork?.cancel(); nextMascotVisitWork = nil
-            // Visits turned off only stop coming: what plays now, a stroll, a
-            // reaction or an entrance, plays out, and switched off it says
-            // goodbye once back in its place. A stopped island ends everything.
-            if let visit = mascotVisit, visit.kind != .farewell, !running { endMascotVisit() }
-            return
-        }
-        // Turned on just now: it says hello almost at once. Coming out from
-        // behind the camera as it is switched on is that hello already.
-        if !mascotVisitsWereOn {
-            if mascotVisit?.kind != .arrive {
-                scheduleMascotVisit(after: NotchMascotSupport.welcomeDelay, greeting: .wink)
-            }
-        } else if mascotVisit == nil, nextMascotVisitWork == nil || mascotFrequencyAtSync != frequency {
-            // A new pace takes effect now, not after the visit already planned.
-            scheduleMascotVisit(after: NotchMascotSupport.nextVisitDelay(frequency))
-        }
-    }
-
-    fileprivate func scheduleMascotVisit(after delay: TimeInterval, greeting: NotchMascotMood? = nil) {
-        nextMascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.beginMascotVisit(greeting: greeting) }
-        nextMascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    /// `asked` is a hello Settings asked for, which comes whatever the visits.
-    private func beginMascotVisit(greeting: NotchMascotMood?, asked: Bool = false) {
-        nextMascotVisitWork = nil
-        guard asked || NotchMascotSupport.visits() else { return }
-        // Busy, hidden or out of room: it tries again on its next visit.
-        guard canHostMascotVisit(), mascotVisit == nil else {
-            scheduleMascotVisit(after: NotchMascotSupport.nextVisitDelay())
-            return
-        }
-        // Low Power Mode keeps it at rest, and a pending visit simply comes later.
-        guard asked || !ProcessInfo.processInfo.isLowPowerModeEnabled else {
-            scheduleMascotVisit(after: NotchMascotSupport.nextVisitDelay())
-            return
-        }
-        // Without motion a stroll over an activity hides its strip for
-        // seconds: it waits for the island to rest, and a hello asked for
-        // plays in its own wing. Hidden in an island with nothing else to
-        // show, it covers nothing and comes out all the same.
-        let coversNothing = mascotRestsInView || (mascotTucked && idleContent == .none && compactActivity == nil)
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !coversNothing {
-            if asked { beginMascotCameo(.celebrate) } else { scheduleMascotVisit(after: NotchMascotSupport.nextVisitDelay()) }
-            return
-        }
-        let visit = NotchMascotVisit(id: UUID(), kind: mascotRestsInView ? .lap : .pass,
-                                     greeting: greeting ?? NotchMascotSupport.greeting(), start: CACurrentMediaTime())
-        setMascotVisit(visit)
-        // Every stroll ends out of sight or where it rests, so its last frame
-        // hands the strip straight back.
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + visit.duration, execute: work)
-    }
-
-    fileprivate func endMascotVisit() {
-        mascotVisitWork?.cancel(); mascotVisitWork = nil
-        guard let ended = mascotVisit else { return }
-        // Gone behind the camera from a reaction over an activity that left
-        // meanwhile, it comes back out to its place rather than appear there.
-        if ended.kind.reaction != nil, mascotRestsInView, CACurrentMediaTime() >= ended.start + ended.duration - 0.05,
-           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            // From the moment it went behind the camera, which a late timer missed.
-            let back = NotchMascotVisit(id: UUID(), kind: .arrive, greeting: .idle,
-                                        start: max(ended.start + ended.duration, CACurrentMediaTime() - 0.1))
-            setMascotVisit(back)
-            let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-            mascotVisitWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + back.duration, execute: work)
-            return
-        }
-        // Switched off while it strolled to its place: it says goodbye from
-        // there rather than vanish, as it does switched off at rest.
-        if running, !NotchMascotSupport.isEnabled(), !ended.kind.endsOutOfSight, ended.kind != .farewell,
-           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, idleContent == .none, compactActivity == nil,
-           !mascotInBar, canHostMascotVisit() {
-            let farewell = NotchMascotVisit(id: UUID(), kind: .farewell, greeting: .happy, start: CACurrentMediaTime())
-            setMascotVisit(farewell)
-            let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-            mascotVisitWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + farewell.duration, execute: work)
-            return
-        }
-        setMascotVisit(nil)
-        // A side chosen while it was out takes effect now.
-        if mascotSideAtSync != NotchMascotSupport.side() {
-            syncMascotSide()
-            if mascotVisit != nil { return }
-        }
-        if running, NotchMascotSupport.visits() { scheduleMascotVisit(after: NotchMascotSupport.nextVisitDelay()) }
-    }
-
-    /// Back at rest in view while it reacted over an activity that has gone
-    /// meanwhile: standing in its place, or on its way there, it stays once
-    /// its reaction is over instead of going behind the camera.
-    fileprivate func mascotReturnedToRest() {
-        guard let visit = mascotVisit, let reaction = visit.kind.reaction else { return }
-        let landed = visit.start + (visit.kind == .linger(reaction) ? 0 : NotchMascotMotion.cameoArrival)
-        let now = CACurrentMediaTime()
-        // Already on its way behind the camera, it comes back out once gone.
-        guard now < landed + NotchMascotMotion.cameoHold(reaction) - 0.05 else { return }
-        // It ends where it landed, its reaction playing on there.
-        let wait = max(0, landed + 0.05 - now)
-        mascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.mascotVisit?.id == visit.id else { return }
-            if self.mascotRestsInView { self.endMascotVisit(); return }
-            // Something took its place again: it leaves as it came for.
-            let leave = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-            self.mascotVisitWork = leave
-            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, visit.start + visit.duration - CACurrentMediaTime()),
-                                          execute: leave)
-        }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
-    }
-
-    /// Turned on while the closed island rests with nothing else to show, it
-    /// hops out from behind the camera as its wings open, or into a capsule
-    /// at its near end, and so it does when it stops hiding in the island.
-    /// Turned off there, it gives a glad hop and goes behind the camera, and
-    /// the wings fold once it is gone, since the farewell keeps it drawn
-    /// until then. Hidden in the island, it is gone already.
-    fileprivate func stageMascotEntrance(arriving: Bool) {
-        // A stroll under way when it is turned off finishes first and says
-        // goodbye after. One turned back on mid-farewell comes out from where it went.
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, idleContent == .none,
-              compactActivity == nil, !mascotInBar, arriving || !mascotTucked, canHostMascotVisit(),
-              arriving ? mascotVisit == nil || mascotVisit?.kind == .farewell : mascotVisit == nil else { return }
-        let visit = NotchMascotVisit(id: UUID(), kind: arriving ? .arrive : .farewell,
-                                     greeting: arriving ? .wink : .happy, start: CACurrentMediaTime())
-        mascotVisitWork?.cancel()
-        mascotStepBackWork?.cancel(); mascotStepBackWork = nil
-        mascotVisit = visit
-        mascotStepsAside = false
-        // The wings fold the moment a farewell is out of sight.
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + visit.duration, execute: work)
-    }
-
-    // MARK: Hiding when idle
-
-    /// Hiding in the island when idle, as Settings has it. At launch it starts
-    /// hidden, and switched on it comes out to say hello and hides a quiet
-    /// while later. Turned on, it goes in at once, and turned off, it comes
-    /// back out to rest. True when that changes what the closed island holds.
-    fileprivate func syncMascotHiding(switchedOn: Bool) -> Bool {
-        let hides = NotchMascotSupport.hidesWhenIdle()
-        let previous = mascotHidesAtSync
-        mascotHidesAtSync = hides
-        var toggled = false
-        if previous == nil {
-            mascotTucked = hides
-        } else if switchedOn {
-            mascotTucked = false
-        } else if previous != hides, mascotOn {
-            toggled = true
-            if !hides { untuckMascot() } else if !stageMascotTuck() {
-                scheduleMascotTuck(after: NotchMascotSupport.hideRetry, now: true)
-            }
-        }
-        if !hides {
-            mascotTuckWork?.cancel(); mascotTuckWork = nil
-        } else if !mascotTucked, mascotTuckWork == nil {
-            // Out of the island, a quiet while is always counting.
-            scheduleMascotTuck(after: NotchMascotSupport.hideDelay)
-        }
-        return toggled
-    }
-
-    /// Something happened where it is, or it came to rest: hiding when idle,
-    /// it waits a whole quiet while from now before it goes into the island.
-    fileprivate func noteMascotStirred() {
-        mascotStirred = CACurrentMediaTime()
-    }
-
-    /// `now` hides it as soon as it is free, without waiting for quiet.
-    private func scheduleMascotTuck(after delay: TimeInterval, now: Bool = false) {
-        mascotTuckWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.tuckMascotIfQuiet(now: now) }
-        mascotTuckWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    /// A quiet while after it last did anything, it goes into the island,
-    /// which takes back its own size. Anything it does meanwhile starts the
-    /// while over, and so one check is planned at a time, never a tick.
-    private func tuckMascotIfQuiet(now: Bool) {
-        mascotTuckWork = nil
-        guard running, mascotHidesAtSync == true, !mascotTucked else { return }
-        let quiet = CACurrentMediaTime() - mascotStirred
-        if !now, quiet < NotchMascotSupport.hideDelay - 0.05 {
-            scheduleMascotTuck(after: NotchMascotSupport.hideDelay - quiet)
-            return
-        }
-        // The pointer on it looks at it or pets it, and it stays meanwhile.
-        if !now, mascotRestsInView, windowHost?.containsHover(NSEvent.mouseLocation) == true {
-            scheduleMascotTuck(after: NotchMascotSupport.hideRetry)
-            return
-        }
-        guard stageMascotTuck() else {
-            scheduleMascotTuck(after: NotchMascotSupport.hideRetry, now: now)
-            return
-        }
-        refreshPresentation()
-    }
-
-    /// Hides it in the island. Where the closed island shows it at rest, it
-    /// yawns and hops in behind the camera, or walks out at a capsule's far
-    /// end, and the wings fold once it is gone. Anywhere else it is simply
-    /// in there when the island rests again. False while it is busy with a
-    /// visit, a reaction, the Command Bar or the island opening around it.
-    private func stageMascotTuck() -> Bool {
-        // A reaction still waiting to be seen comes first. One past its time never will be.
-        let reacting = pendingMascotReaction.map { CACurrentMediaTime() <= $0.deadline } ?? false
-        guard mascotVisit == nil, !reacting, !mascotBridging, !mascotInBar else { return false }
-        let shown = mascotRestsInView && canHostMascotVisit()
-        mascotTucked = true
-        mascotTuckWork?.cancel(); mascotTuckWork = nil
-        guard shown, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return true }
-        let tuck = NotchMascotVisit(id: UUID(), kind: NotchMascotSupport.hideAway, greeting: .idle,
-                                    start: CACurrentMediaTime())
-        mascotVisitWork?.cancel()
-        mascotStepBackWork?.cancel(); mascotStepBackWork = nil
-        mascotVisit = tuck
-        // An activity arriving as it yawns finds its wing covered, as for any
-        // reaction it stays to play, and has it back as the companion goes
-        // behind the camera, timed as setMascotVisit times every reaction.
-        mascotStepsAside = true
-        if let handBack = NotchMascotMotion.handBack(of: tuck.kind, floats: geometry.floats) {
-            let back = DispatchWorkItem { [weak self] in
-                self?.mascotStepBackWork = nil
-                self?.mascotStepsAside = false
-            }
-            mascotStepBackWork = back
-            DispatchQueue.main.asyncAfter(deadline: .now() + handBack, execute: back)
-        }
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + tuck.duration, execute: work)
-        return true
-    }
-
-    /// Hiding turned off: it comes back out to rest, as when switched on.
-    private func untuckMascot() {
-        guard mascotTucked else { return }
-        mascotTucked = false
-        if !expanded { stageMascotEntrance(arriving: true) }
-    }
-
-    /// Settings asks it to say hello now: a stroll where it rests or over
-    /// what the closed island shows, or a glad hop where the open island
-    /// keeps it. False when the island has no room for it at the moment.
-    @discardableResult
-    func greetMascot() -> Bool {
-        guard NotchMascotSupport.isEnabled(), mascotVisit == nil else { return false }
-        guard canHostMascotVisit() else { return false }
-        nextMascotVisitWork?.cancel()
-        beginMascotVisit(greeting: .wink, asked: true)
-        return mascotVisit != nil
-    }
-
-    /// A visit needs the closed island on screen with room for the companion,
-    /// whatever it shows. The companion coming back from the bar is not out in it.
-    private func canHostMascotVisit(returning: Bool = false) -> Bool {
-        showsSystemFeedback && !hiddenUntilHover && (returning || !mascotInBar) && !expanded && !peeking && !dragPlaceholder && notice == nil
-            && !showsCompactActivityPicker && !fullscreenCompact
-            && panel?.isVisible == true && mascotHasRoom
-    }
-
-    /// Whether the closed island has room for the companion: a wing beside
-    /// the camera wide enough for it, at rest or in the activity's strip,
-    /// or a capsule.
-    private var mascotHasRoom: Bool {
-        guard let activity = compactActivity else { return geometry.floats || geometry.restingWingWidth > 0 }
-        return mascotTrack(overActivityStrip: compactStripSize(for: activity, companion: compactCompanion)) != nil
-    }
-
-    /// Where the companion comes out over the activity strip of `size` the
-    /// island shows, or nil when that strip has no room for it.
-    func mascotTrack(overActivityStrip size: CGSize) -> NotchMascotTrack? {
-        // Switched off, a visit under way still plays out over the strip.
-        guard mascotOn || mascotVisit != nil else { return nil }
-        return NotchMascotSupport.track(overActivity: geometry.floats ? geometry : compactActivityGeometry, size: size,
-                                        side: mascotSide)
-    }
-
-    /// It rests in the closed island now, rather than only visiting it.
-    private var mascotRestsInView: Bool { mascotAtRest && compactActivity == nil }
-
-
-    // MARK: Command Bar
-
     /// Where a drop for the Command Bar leaves the closed island: its visible
     /// shape on screen, a capsule without the margins it floats in, or nil
     /// when the island cannot show one. The bar opens on the display the
@@ -7626,362 +7102,6 @@ extension NotchService {
         syncVisibleConsumers()
         panel.makeKey()
         return panel
-    }
-
-    /// The companion leaves the island for the Command Bar's drop, and comes
-    /// back to rest once the drop has risen into it again. Back from a drop
-    /// it saw rise, it hops out from behind the camera to its place,
-    /// wearing `homecoming` until it lands, unless it hides in the island.
-    func setMascotInBar(_ away: Bool, homecoming: NotchMascotMood? = nil) {
-        guard away != mascotInBar else { return }
-        if away, mascotVisit != nil { endMascotVisit() }
-        let home = homecoming.flatMap { mood -> NotchMascotVisit? in
-            guard !away, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, NotchMascotSupport.isEnabled(),
-                  !mascotTucked, idleContent == .none, compactActivity == nil, canHostMascotVisit(returning: true)
-            else { return nil }
-            return NotchMascotVisit(id: UUID(), kind: .home, greeting: mood, start: CACurrentMediaTime())
-        }
-        mutatePresentation {
-            mascotInBar = away
-            if let home { mascotVisit = home }
-        }
-        guard let home else { return }
-        mascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + home.duration + 0.1, execute: work)
-    }
-
-    /// The companion moved to the camera's other side in Settings: from where
-    /// it rested it goes behind the camera, across, and out on the new side.
-
-    /// A notice that carries the companion arrives while it rests in view:
-    /// it stays in sight and steps into the notice, from beside the camera
-    /// to the notice's end, a little smaller, as the notice comes in. Its
-    /// centre's offset from the camera's before, nil when it is not there.
-    func mascotNoticeBridgeStart(for incoming: NotchNotice) -> CGFloat? {
-        // Another notice in place of the one it stepped into ends its step.
-        if mascotBridging, notice != nil { endMascotBridgeNow() }
-        guard incoming.mascot != nil, notice == nil, noticeCanPresent, mascotVisit == nil,
-              NotchMascotSupport.isEnabled(), geometry.isNotched, !geometry.floats,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              mascotRestsInView, canHostMascotVisit() else { return nil }
-        endMascotBridgeNow()
-        let from = mascotClosedOffset
-        showMascotBridge(from: from, to: from, duration: 0)
-        mascotBridgeTarget = .notice(incoming)
-        mascotBridging = true
-        return from
-    }
-
-    func bridgeMascotIntoNotice(_ shown: NotchNotice, from: CGFloat) {
-        guard notice == shown, let reaction = shown.mascot else { endMascotBridgeNow(); return }
-        let scale = mascotNoticeScale
-        // As long as the notice takes to come in.
-        let duration: TimeInterval = 0.45
-        showMascotBridge(from: from, to: shown.mascotOffset(in: geometry), duration: duration, scale: (1, scale),
-                         trailsGrowth: true)
-        // On the way it plays the notice's reaction, in step with the notice's own.
-        if NotchMascotSupport.reacts() {
-            windowHost?.reactMascotBridge(NotchMascotReactionEvent(id: UUID(), reaction: reaction,
-                                                                   start: CACurrentMediaTime()),
-                                          lift: NotchMascotSupport.noticeSize * 0.32 / scale)
-        }
-        scheduleMascotBridgeEnd(after: duration)
-    }
-
-    /// The notice it stood in leaves while it rests in view: it steps back
-    /// out to its place beside the camera, growing to its size there. Its
-    /// centre's offset in the notice, nil when it was not in one.
-    func mascotNoticeBridgeBackStart(from ending: NotchNotice?) -> CGFloat? {
-        guard let ending, ending.mascot != nil, NotchMascotSupport.isEnabled(), mascotVisit == nil,
-              geometry.isNotched, !geometry.floats, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              mascotRestsInView else { return nil }
-        // Where the notice draws it, before the notice starts to leave.
-        endMascotBridgeNow()
-        let from = ending.mascotOffset(in: geometry)
-        let scale = mascotNoticeScale
-        showMascotBridge(from: from, to: from, duration: 0, scale: (scale, scale))
-        mascotBridgeTarget = .rest
-        mascotBridging = true
-        return from
-    }
-
-    func bridgeMascotHome(from: CGFloat) {
-        // Only with nothing over the resting island once the notice is gone.
-        guard mascotRestsInView, canHostMascotVisit() else { endMascotBridgeNow(); return }
-        // The notice fades out, and the resting island back in, meanwhile.
-        let duration: TimeInterval = 0.45
-        // A little hop home, over the notice's words as they fade.
-        showMascotBridge(from: from, to: mascotClosedOffset, duration: duration, scale: (mascotNoticeScale, 1),
-                         hop: mascotClosedTrack.hop(0.22))
-        scheduleMascotBridgeEnd(after: duration)
-    }
-
-    /// How much smaller a notice draws it than its resting place does.
-    private var mascotNoticeScale: CGFloat {
-        NotchMascotSupport.noticeSize / NotchMascotSupport.size(stripHeight: geometry.stripHeight, floats: false)
-    }
-
-    private func showMascotBridge(from: CGFloat, to: CGFloat, duration: TimeInterval,
-                                  scale: (from: CGFloat, to: CGFloat) = (1, 1), trailsGrowth: Bool = false,
-                                  hop: CGFloat = 0) {
-        windowHost?.bridgeMascot(look: NotchMascotSupport.look(),
-                                 size: NotchMascotSupport.size(stripHeight: geometry.stripHeight, floats: false),
-                                 mood: mascotRestingMood, from: from, to: to,
-                                 baseline: geometry.stripHeight / 2 + 0.5, duration: duration, scale: scale,
-                                 trailsGrowth: trailsGrowth, hop: hop)
-    }
-
-    /// Once the content it stood in for has come in: the strip, page or
-    /// notice beneath shows it again, and a frame later the stand-in goes.
-    private func scheduleMascotBridgeEnd(after duration: TimeInterval) {
-        mascotBridgeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.mascotBridgeWork = nil
-            self.mascotBridging = false
-            self.mascotBridgeTarget = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                guard let self, !self.mascotBridging else { return }
-                self.windowHost?.endMascotBridge()
-            }
-        }
-        mascotBridgeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
-    }
-
-    /// A step under way ends at once, the companion back where it is drawn.
-    private func endMascotBridgeNow(fading: Bool = false) {
-        mascotBridgeWork?.cancel(); mascotBridgeWork = nil
-        mascotBridgeTarget = nil
-        if mascotBridging { mascotBridging = false }
-        windowHost?.endMascotBridge(fading: fading)
-    }
-
-    /// Whether what the stand-in is headed for still draws the companion.
-    private var mascotBridgeTargetShows: Bool {
-        switch mascotBridgeTarget {
-        case .rest: return mascotRestsInView && canHostMascotVisit()
-        case .notice(let shown): return notice == shown && !noticeExpanded && noticeCanPresent
-        case nil: return true
-        }
-    }
-
-    /// Where it rests in the closed island.
-    private var mascotClosedTrack: NotchMascotTrack {
-        NotchMascotSupport.track(stripWidth: geometry.collapsed.width, stripHeight: geometry.stripHeight,
-                                 wing: geometry.restingWingWidth, cameraWidth: geometry.stripCameraGap,
-                                 floats: false, bodyHeight: geometry.stripBodyHeight, side: mascotSide)
-    }
-
-    /// Its centre's offset from the camera's where it rests closed.
-    private var mascotClosedOffset: CGFloat { mascotClosedTrack.rest - geometry.collapsed.width / 2 }
-
-    private func syncMascotSide() {
-        let side = NotchMascotSupport.side()
-        let previous = mascotSideAtSync
-        // A visit under way finishes on the side it set out on, or its path
-        // would turn around mid-way; the side chosen since follows once it
-        // is over.
-        guard previous == nil || mascotVisit == nil else { return }
-        mascotSideAtSync = side
-        // Across, behind the camera, where it rests closed.
-        guard let previous, previous != side, !geometry.floats,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              mascotRestsInView, canHostMascotVisit() else { return }
-        let cross = NotchMascotVisit(id: UUID(), kind: .cross, greeting: .wink, start: CACurrentMediaTime())
-        mutatePresentation { mascotVisit = cross }
-        mascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + cross.duration + 0.1, execute: work)
-    }
-
-    /// Keep Awake starting or ending. Checked as the island refreshes too: a
-    /// timed session sets its end first, and the refresh for that can draw
-    /// the session's strip before word of the session itself arrives, too
-    /// late for the companion to stay and react where it rested.
-    fileprivate func syncMascotKeepAwake() {
-        let active = KeepAwakeManager.shared.isActive
-        let saw = mascotSawKeepAwake
-        // Noted first: the reaction refreshes the island, which looks again.
-        mascotSawKeepAwake = active
-        // The value it starts with is no news.
-        guard let saw, saw != active, NotchMascotSupport.isEnabled() else { return }
-        objectWillChange.send()
-        reactMascot(active ? .perk : .yawn)
-    }
-
-    /// An AI agent getting to work where the companion rests: it stays in its
-    /// wing with a ready face as the agent's strip takes its place, then
-    /// goes behind the camera and leaves the agent's mark there. Checked as
-    /// the island refreshes, before that strip is drawn, at most once in a
-    /// while.
-    fileprivate func syncMascotAgents() {
-        // Agents already at work when the app opens are no news: their logs
-        // are read after the island first shows.
-        guard AgentUsageService.shared.snapshot.loaded else { return }
-        let working = hasAgentActivity
-        let saw = mascotSawAgents
-        mascotSawAgents = working
-        guard saw == false, working, mascotRestedInView, NotchMascotSupport.reacts() else { return }
-        let now = CACurrentMediaTime()
-        guard now - lastMascotAgentStart > NotchMascotSupport.agentStartInterval else { return }
-        lastMascotAgentStart = now
-        reactMascot(.ready, patience: 1)
-    }
-
-    /// The event the island counted down to begins: the companion bounces,
-    /// beside its time left or where it rests.
-    fileprivate func syncMascotCalendar() {
-        let countdown = NotchCalendarService.shared.countdown
-        defer { mascotSawCountdown = countdown }
-        guard NotchMascotSupport.eventBegan(from: mascotSawCountdown, to: countdown, at: Date()) else { return }
-        reactMascot(.bounce)
-    }
-
-    /// Music started: once the song's strip has settled, the companion comes
-    /// out to bob along, if the music still plays, at most once in a while.
-    fileprivate func mascotHearsMusic() {
-        let now = CACurrentMediaTime()
-        guard NotchMascotSupport.reacts(), now - lastMascotGroove > NotchMascotSupport.grooveInterval else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + NotchMascotSupport.grooveDelay) { [weak self] in
-            guard NotchMusicService.shared.playback?.isPlaying == true else { return }
-            self?.reactMascot(.groove, patience: 3)
-        }
-    }
-
-    /// Something happened the companion can react to. It plays where it
-    /// rests, or out from behind the camera over whatever the closed island
-    /// shows, now or as soon as the island closes again, if it does soon
-    /// enough, and never twice in a row.
-    /// `delay` holds it back a moment, so a reaction asked for right after
-    /// takes its place, as a command's own does the Command Bar's cheer.
-    func reactMascot(_ reaction: NotchMascotReaction, patience: TimeInterval = NotchMascotReactionGate.patience,
-                     after delay: TimeInterval = 0) {
-        guard NotchMascotSupport.reacts() else { return }
-        // A notice on screen that shows the companion plays it there already.
-        if notice?.mascot == reaction, noticeCanPresent {
-            _ = mascotReactionGate.admits(reaction, at: CACurrentMediaTime())
-            return
-        }
-        let now = CACurrentMediaTime()
-        pendingMascotReaction = (reaction, now + delay + patience, now + delay)
-        flushMascotReaction()
-    }
-
-    /// Hands a waiting reaction to the companion once the closed island shows
-    /// with room for it, and no visit is under way. A countdown it watches
-    /// ends once the timer's strip is no longer the one the island shows.
-    fileprivate func flushMascotReaction() {
-        if mascotVisit?.kind.watchesTimer == true, compactActivity != .timer {
-            endMascotCountdown(retreating: false)
-        }
-        guard let pending = pendingMascotReaction else { return }
-        let now = CACurrentMediaTime()
-        guard now <= pending.deadline, NotchMascotSupport.reacts() else { pendingMascotReaction = nil; return }
-        guard now >= pending.notBefore else {
-            mascotReactionFlushWork?.cancel()
-            let work = DispatchWorkItem { [weak self] in
-                self?.mascotReactionFlushWork = nil
-                self?.flushMascotReaction()
-            }
-            mascotReactionFlushWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + (pending.notBefore - now), execute: work)
-            return
-        }
-        guard mascotVisit == nil, canHostMascotVisit() else { return }
-        // Back at rest as the activity that held its place leaves, it
-        // crossfades in there first, and a hop played at once would be half
-        // seen over the strip going away: the reaction waits until the island
-        // draws it at rest and the crossfade is over.
-        if mascotRestsInView, !mascotBridging {
-            guard mascotRestedInView else { return }
-            let shows = mascotBackAtRest + NotchMascotMotion.restCrossfade
-            if now < shows {
-                pendingMascotReaction = (pending.reaction, max(pending.deadline, shows + 0.5), shows)
-                flushMascotReaction()
-                return
-            }
-        }
-        pendingMascotReaction = nil
-        guard mascotReactionGate.admits(pending.reaction, at: now) else { return }
-        // Its wait for the next song counts from a groove it played, not one
-        // that never came, as when music started right after another reaction.
-        if pending.reaction == .groove { lastMascotGroove = now }
-        // An activity that has just taken its place finds it still there.
-        if mascotRestsInView {
-            let event = NotchMascotReactionEvent(id: UUID(), reaction: pending.reaction, start: now)
-            mascotReaction = event
-            // Standing in the window's own layer as it steps into a notice or
-            // back out, it plays the reaction there too, in step with the one
-            // the strip shows once the island settles.
-            if mascotBridging { windowHost?.reactMascotBridge(event, lift: mascotBridgeLift) }
-        } else {
-            beginMascotCameo(pending.reaction, lingering: mascotJustRested && compactActivity != nil)
-        }
-    }
-
-    /// The last seconds of a countdown the closed island shows: the companion
-    /// comes out over the timer's mark and watches the reading run out. A
-    /// capsule has no camera to come from, so it stays as it is.
-    func watchMascotCountdown(remaining: TimeInterval) {
-        guard NotchMascotSupport.reacts(), remaining > 1, mascotVisit == nil, compactActivity == .timer,
-              !geometry.floats, canHostMascotVisit() else { return }
-        let watch = NotchMascotVisit(id: UUID(), kind: .countdown(remaining), greeting: .idle,
-                                     start: CACurrentMediaTime())
-        setMascotVisit(watch)
-        mascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + watch.duration, execute: work)
-    }
-
-    /// The countdown it watches ran out, stopped or went away. Paused, with
-    /// its strip still there, it goes back behind the camera; otherwise the
-    /// strip that held it is gone and so is it.
-    func endMascotCountdown(retreating: Bool) {
-        guard let visit = mascotVisit, case .countdown = visit.kind else { return }
-        guard retreating, compactActivity == .timer, !geometry.floats else { endMascotVisit(); return }
-        let retreat = NotchMascotVisit(id: UUID(), kind: .retreat, greeting: .idle, start: CACurrentMediaTime())
-        setMascotVisit(retreat)
-        mascotVisitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + retreat.duration, execute: work)
-    }
-
-    /// Over what the closed island shows, the companion comes out from behind
-    /// the camera, plays `reaction` where it would rest, and goes back.
-    private func beginMascotCameo(_ reaction: NotchMascotReaction, lingering: Bool = false) {
-        let cameo = NotchMascotVisit(id: UUID(), kind: lingering ? .linger(reaction) : .cameo(reaction), greeting: .idle,
-                                     start: CACurrentMediaTime())
-        setMascotVisit(cameo)
-        mascotVisitWork?.cancel()
-        // Its last frame puts it behind the camera, and what it covered comes back.
-        let work = DispatchWorkItem { [weak self] in self?.endMascotVisit() }
-        mascotVisitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + cameo.duration, execute: work)
-    }
-
-    /// A visit starting or ending changes no shape, so what it walks over
-    /// steps aside and comes back with its strip's short fade.
-    private func setMascotVisit(_ visit: NotchMascotVisit?) {
-        mascotStepBackWork?.cancel(); mascotStepBackWork = nil
-        mascotVisit = visit
-        mascotStepsAside = visit != nil
-        refreshPresentation()
-        // A cameo hands the strip back on its way home, timed from the
-        // visit's own start, which its drawing follows.
-        guard let visit, let handBack = NotchMascotMotion.handBack(of: visit.kind, floats: geometry.floats) else { return }
-        let work = DispatchWorkItem { [weak self] in
-            self?.mascotStepBackWork = nil
-            self?.mascotStepsAside = false
-        }
-        mascotStepBackWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, visit.start + handBack - CACurrentMediaTime()),
-                                      execute: work)
     }
 
     /// Puts `window` just under the island's, so what grows out of its edge

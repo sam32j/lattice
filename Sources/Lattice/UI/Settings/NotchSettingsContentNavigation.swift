@@ -34,7 +34,7 @@ extension NotchSettings {
             }
             if enabled, let feature = ownedFeatures.first,
                !AppFeature.dynamicIslandExtensions.contains(feature), !feature.isAvailable {
-                feature.showInFeatures()
+                feature.openSettingsPage()
             }
             moduleBinding(module).wrappedValue = enabled
             sync()

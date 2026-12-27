@@ -4,15 +4,8 @@
 import Foundation
 
 extension AppFeature {
-    /// What an option that needs this feature says while it is uninstalled.
-    func enableReason(_ l10n: L10n) -> String {
-        let editor = FeatureStrings.notchEditor(l10n.language)
-        let title = hubTitle(l10n.s, hub: FeatureStrings.hub(l10n.language))
-        return editor.enableSetting(title)
-    }
-
     /// Opens the installation owner for an option that needs this feature.
-    func showInFeatures() {
+    func openSettingsPage() {
         let router = SettingsRouter.shared
         router.request(settingsDestination)
         switch self {
@@ -90,7 +83,6 @@ extension AppFeature {
         case .notchCalendar: return FeatureStrings.notchCalendar(language).title
         case .notchAgents: return FeatureStrings.notchAgents(language).title
         case .notchWatch: return FeatureStrings.notchWatch(language).title
-        case .notchMascot: return FeatureStrings.notchMascot(language).title
         case .notchFloatingPlayer: return FeatureStrings.musicPlayer(language).title
         case .notch: return FeatureStrings.notch(language).title
         case .radialMenu: return FeatureStrings.radialMenu(language).pageTitle
@@ -183,7 +175,6 @@ extension AppFeature {
         case .notchCalendar: return FeatureStrings.notchCalendar(L10n.shared.language).description
         case .notchAgents: return FeatureStrings.notchAgents(L10n.shared.language).hubDescription
         case .notchWatch: return FeatureStrings.notchWatch(L10n.shared.language).description
-        case .notchMascot: return FeatureStrings.notchMascot(L10n.shared.language).hubDescription
         case .notchFloatingPlayer: return FeatureStrings.musicPlayer(L10n.shared.language).description
         case .notch: return FeatureStrings.notch(L10n.shared.language).description
         case .radialMenu: return FeatureStrings.radialMenu(L10n.shared.language).hubDescription

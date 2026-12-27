@@ -15,9 +15,6 @@ struct CommandBarDropletFrame: Equatable {
     var neckEnd: CGFloat
     var neckRoot: CGFloat
     var neckTip: CGFloat
-    /// The companion riding inside, and its size as a share of the bar's.
-    var mascot: CGPoint
-    var mascotScale: CGFloat
 }
 
 /// The drop's whole motion, sampled densely enough for Core Animation to
@@ -28,7 +25,7 @@ struct CommandBarDropletMotion: Equatable {
     var frames: [CommandBarDropletFrame] = []
     var keyTimes: [Double] = []
     var duration: TimeInterval = 0
-    /// When the companion's face settles from surprise, in seconds.
+    /// Time from release to landing, before the drop expands.
     var landing: TimeInterval = 0
     /// When the shape has all but arrived and the bar itself can take over,
     /// while the drop fades through its last half point of swing.
@@ -37,10 +34,6 @@ struct CommandBarDropletMotion: Equatable {
     /// The bar hangs this far below the island, where the drop lands.
     static let landingGap: CGFloat = 16
     static let beadSide: CGFloat = 26
-    /// The companion's size in the bar's field.
-    static let mascotSize: CGFloat = 22
-    /// Its size riding in the drop, as a share of that.
-    static let ridingScale: CGFloat = 0.7
     /// The neck roots this far inside the island, so it grows out of its edge.
     static let rootDepth: CGFloat = 6
     /// The field's corners, as the bar draws them.
@@ -85,8 +78,8 @@ struct CommandBarDropletMotion: Equatable {
     }
 
     /// From the island's lower edge at `edge`, centred on `centerX`, into
-    /// the bar's `field`, with the companion's place at `icon`.
-    static func drop(edge: CGFloat, centerX: CGFloat, field: CGRect, icon: CGPoint) -> CommandBarDropletMotion {
+    /// the bar's `field`, where it opens.
+    static func drop(edge: CGFloat, centerX: CGFloat, field: CGRect) -> CommandBarDropletMotion {
         let side = beadSide
         let land = CGPoint(x: centerX, y: field.midY)
         let stretchEnd: TimeInterval = 0.12
@@ -116,8 +109,6 @@ struct CommandBarDropletMotion: Equatable {
             var size = CGSize(width: side, height: side)
             var center = land
             var neckEnd = edge, neckRoot: CGFloat = 0, neckTip: CGFloat = 0
-            var mascot = land
-            var scale = ridingScale
             if time < stretchEnd {
                 // Liquid bulging out of the edge and stretching down.
                 let share = ease(time / stretchEnd)
@@ -163,34 +154,27 @@ struct CommandBarDropletMotion: Equatable {
                                   height: max(side * 0.5, squashed.height + (field.height - squashed.height) * heightShare))
                     let spread = min(1, max(0, (size.width - squashed.width) / max(1, field.width - squashed.width)))
                     center = CGPoint(x: centerX + (field.midX - centerX) * spread, y: land.y)
-                    mascot = CGPoint(x: center.x + (icon.x - center.x) * spread, y: center.y + (icon.y - center.y) * spread)
-                    scale = ridingScale + (1 - ridingScale) * min(1, spread * 1.4)
                 }
             }
-            if time < openStart { mascot = center }
             let bead = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
                               width: size.width, height: size.height)
             let openShare = time < openStart ? 0 : min(1, CGFloat(heightSpring.progress(at: time - openStart)))
             let radius = min(size.width, size.height) / 2 * (1 - openShare)
                 + min(fieldRadius, min(size.width, size.height) / 2) * openShare
             motion.frames.append(CommandBarDropletFrame(bead: bead, radius: radius, neckEnd: max(edge - 1, neckEnd),
-                                                        neckRoot: max(0, neckRoot), neckTip: max(0, neckTip),
-                                                        mascot: mascot, mascotScale: scale))
+                                                        neckRoot: max(0, neckRoot), neckTip: max(0, neckTip)))
             motion.keyTimes.append(Double(step) / Double(count))
         }
         if let last = motion.frames.indices.last {
             motion.frames[last].bead = field
             motion.frames[last].radius = min(fieldRadius, field.height / 2)
-            motion.frames[last].mascot = icon
-            motion.frames[last].mascotScale = 1
         }
         return motion
     }
 
     /// The way back: the bar folds to its field and into a drop, which rises
     /// back into the island.
-    static func retract(edge: CGFloat, centerX: CGFloat, bar: CGRect, field: CGRect,
-                        icon: CGPoint) -> CommandBarDropletMotion {
+    static func retract(edge: CGFloat, centerX: CGFloat, bar: CGRect, field: CGRect) -> CommandBarDropletMotion {
         let side = beadSide
         let fold: TimeInterval = bar.height > field.height + 1 ? 0.1 : 0
         let shrinkSpring = NotchMotion.Spring(duration: 0.26, bounce: 0)
@@ -208,8 +192,6 @@ struct CommandBarDropletMotion: Equatable {
             var rect = bar
             var radius = min(fieldRadius, field.height / 2)
             var neckEnd = edge, neckRoot: CGFloat = 0, neckTip: CGFloat = 0
-            var mascot = icon
-            var scale: CGFloat = 1
             if time < fold {
                 let share = ease(time / fold)
                 rect.size.height = bar.height + (field.height - bar.height) * share
@@ -249,15 +231,11 @@ struct CommandBarDropletMotion: Equatable {
                 }
                 rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
                 radius = min(size.width, size.height) / 2 * progress + min(fieldRadius, field.height / 2) * (1 - progress)
-                mascot = CGPoint(x: icon.x + (center.x - icon.x) * progress, y: icon.y + (center.y - icon.y) * progress)
-                scale = 1 - (1 - ridingScale) * progress
             }
             motion.frames.append(CommandBarDropletFrame(bead: rect, radius: radius, neckEnd: max(edge - 1, neckEnd),
-                                                        neckRoot: max(0, neckRoot), neckTip: max(0, neckTip),
-                                                        mascot: mascot, mascotScale: scale))
+                                                        neckRoot: max(0, neckRoot), neckTip: max(0, neckTip)))
             motion.keyTimes.append(Double(step) / Double(count))
         }
-        if let last = motion.frames.indices.last { motion.frames[last].mascotScale = ridingScale }
         return motion
     }
 

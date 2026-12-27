@@ -16,7 +16,6 @@ enum NotchWatchTests {
         fingerprintContracts(suite)
         gateContracts(suite)
         readingLoopContracts(suite)
-        companionContracts(suite)
         floatingVisibilityContracts(suite)
     }
 
@@ -52,14 +51,6 @@ enum NotchWatchTests {
         suite.expect(!closed.hiddenForSelection && !closed.pendingShowAfterSelection
                      && closed.restoreAfterSelection(hasPanel: true) == .none,
                      "closing the floating Watch capsule clears hidden and pending restoration state")
-    }
-
-    private static func companionContracts(_ suite: TestSuite) {
-        suite.expect(NotchWatchOutcome.changed.mascotReaction == .perk
-                     && [NotchWatchOutcome.settled, .shows("Done"), .reached("100%")]
-                        .allSatisfy { $0.mascotReaction == .celebrate }
-                     && NotchWatchOutcome.closed.mascotReaction == .confused,
-                     "the companion is wide-eyed at a change, glad when the wait is over, puzzled when the window goes")
     }
 
     private static func readingContracts(_ suite: TestSuite) {

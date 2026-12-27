@@ -14,11 +14,9 @@ struct NotchFilesStrings {
     let folderUnavailable: String
     let waiting: String
     let inProgress: String
-    let totalUnknown: String
     let completed: String
     let clearFolder: String
     let optimizeMedia: String
-    let optimizeDropHint: String
     let resumeMedia: String
 }
 
@@ -36,11 +34,9 @@ extension FeatureStrings {
             folderUnavailable: "This folder is unavailable. Choose it again to restore access.",
             waiting: "No files in this folder",
             inProgress: "Downloading",
-            totalUnknown: "Total size unavailable",
             completed: "Download complete",
             clearFolder: "Forget Folder",
             optimizeMedia: "Optimize media",
-            optimizeDropHint: "Drag images or one video onto the island, then drop on Optimize media to choose how to save a copy.",
             resumeMedia: "Return to media")
         case .ptBR: return NotchFilesStrings(
             archive: "Criar ZIP",
@@ -53,11 +49,9 @@ extension FeatureStrings {
             folderUnavailable: "A pasta está indisponível. Escolha novamente para recuperar o acesso.",
             waiting: "Nenhum arquivo nesta pasta",
             inProgress: "Baixando",
-            totalUnknown: "Tamanho total indisponível",
             completed: "Download concluído",
             clearFolder: "Esquecer pasta",
             optimizeMedia: "Otimizar mídia",
-            optimizeDropHint: "Arraste imagens ou um vídeo até a ilha e solte em Otimizar mídia para escolher como salvar uma cópia.",
             resumeMedia: "Voltar à mídia")
         case .es: return NotchFilesStrings(
             archive: "Crear ZIP",
@@ -70,11 +64,9 @@ extension FeatureStrings {
             folderUnavailable: "La carpeta no está disponible. Elígela de nuevo para recuperar el acceso.",
             waiting: "No hay archivos en esta carpeta",
             inProgress: "Descargando",
-            totalUnknown: "Tamaño total no disponible",
             completed: "Descarga completada",
             clearFolder: "Olvidar carpeta",
             optimizeMedia: "Optimizar contenido",
-            optimizeDropHint: "Arrastra imágenes o un vídeo a la isla y suéltalos en Optimizar contenido para elegir cómo guardar una copia.",
             resumeMedia: "Volver al contenido multimedia")
         case .sk: return NotchFilesStrings(
             archive: "Vytvoriť ZIP",
@@ -87,11 +79,9 @@ extension FeatureStrings {
             folderUnavailable: "Tento priečinok nie je dostupný. Vyberte ho znova, aby ste obnovili prístup.",
             waiting: "V tomto priečinku nie sú žiadne súbory",
             inProgress: "Sťahovanie",
-            totalUnknown: "Celková veľkosť nie je dostupná",
             completed: "Sťahovanie dokončené",
             clearFolder: "Zabudnúť priečinok",
             optimizeMedia: "Optimalizovať médiá",
-            optimizeDropHint: "Presuňte obrázky alebo jedno video na Dynamický ostrov a pustite ich na Optimalizovať médiá, aby ste vybrali spôsob uloženia kópie.",
             resumeMedia: "Späť na médiá")
         case .de: return NotchFilesStrings(
             archive: "ZIP erstellen",
@@ -104,11 +94,9 @@ extension FeatureStrings {
             folderUnavailable: "Der Ordner ist nicht verfügbar. Wähle ihn erneut aus, um den Zugriff wiederherzustellen.",
             waiting: "Keine Dateien in diesem Ordner",
             inProgress: "Wird geladen",
-            totalUnknown: "Gesamtgröße nicht verfügbar",
             completed: "Download abgeschlossen",
             clearFolder: "Ordner vergessen",
             optimizeMedia: "Medien optimieren",
-            optimizeDropHint: "Ziehe Bilder oder ein Video auf die Insel und lege sie auf Medien optimieren ab, um eine Kopie nach Wunsch zu sichern.",
             resumeMedia: "Zurück zu Medien")
         case .fr: return NotchFilesStrings(
             archive: "Créer un ZIP",
@@ -121,11 +109,9 @@ extension FeatureStrings {
             folderUnavailable: "Ce dossier est indisponible. Choisissez-le à nouveau pour rétablir l’accès.",
             waiting: "Aucun fichier dans ce dossier",
             inProgress: "Téléchargement",
-            totalUnknown: "Taille totale indisponible",
             completed: "Téléchargement terminé",
             clearFolder: "Oublier le dossier",
             optimizeMedia: "Optimiser les médias",
-            optimizeDropHint: "Faites glisser des images ou une vidéo sur l’îlot, puis déposez-les sur Optimiser les médias pour choisir comment enregistrer une copie.",
             resumeMedia: "Revenir aux médias")
         case .it: return NotchFilesStrings(
             archive: "Crea ZIP",
@@ -138,11 +124,9 @@ extension FeatureStrings {
             folderUnavailable: "La cartella non è disponibile. Sceglila di nuovo per ripristinare l’accesso.",
             waiting: "Nessun file in questa cartella",
             inProgress: "Download in corso",
-            totalUnknown: "Dimensione totale non disponibile",
             completed: "Download completato",
             clearFolder: "Dimentica cartella",
             optimizeMedia: "Ottimizza contenuti",
-            optimizeDropHint: "Trascina immagini o un video sull’isola e rilasciali su Ottimizza contenuti per scegliere come salvare una copia.",
             resumeMedia: "Torna ai contenuti multimediali")
         case .ru: return NotchFilesStrings(
             archive: "Создать ZIP",
@@ -155,11 +139,9 @@ extension FeatureStrings {
             folderUnavailable: "Папка недоступна. Выберите её снова, чтобы восстановить доступ.",
             waiting: "В этой папке нет файлов",
             inProgress: "Загрузка",
-            totalUnknown: "Общий размер недоступен",
             completed: "Загрузка завершена",
             clearFolder: "Забыть папку",
             optimizeMedia: "Оптимизировать медиа",
-            optimizeDropHint: "Перетащите изображения или одно видео на островок и отпустите над «Оптимизировать медиа», чтобы выбрать параметры сохранения копии.",
             resumeMedia: "Вернуться к медиа")
         case .tr: return NotchFilesStrings(
             archive: "ZIP oluştur",
@@ -172,11 +154,9 @@ extension FeatureStrings {
             folderUnavailable: "Bu klasöre erişilemiyor. Erişimi yeniden sağlamak için tekrar seçin.",
             waiting: "Bu klasörde dosya yok",
             inProgress: "İndiriliyor",
-            totalUnknown: "Toplam boyut bilinmiyor",
             completed: "İndirme tamamlandı",
             clearFolder: "Klasörü unut",
             optimizeMedia: "Medyayı iyileştir",
-            optimizeDropHint: "Görüntüleri veya tek bir videoyu adaya sürükleyip Medyayı iyileştir alanına bırakın ve kopyayı nasıl kaydedeceğinizi seçin.",
             resumeMedia: "Medyaya dön")
         case .ja: return NotchFilesStrings(
             archive: "ZIPを作成",
@@ -189,11 +169,9 @@ extension FeatureStrings {
             folderUnavailable: "このフォルダは利用できません。アクセスを復元するには、もう一度選択してください。",
             waiting: "このフォルダにはファイルがありません",
             inProgress: "ダウンロード中",
-            totalUnknown: "合計サイズは不明です",
             completed: "ダウンロード完了",
             clearFolder: "フォルダの選択を解除",
             optimizeMedia: "メディアを最適化",
-            optimizeDropHint: "画像または1本の動画をアイランドにドラッグし、「メディアを最適化」にドロップして、コピーの保存方法を選びます。",
             resumeMedia: "メディアに戻る")
         case .ko: return NotchFilesStrings(
             archive: "ZIP 만들기",
@@ -206,11 +184,9 @@ extension FeatureStrings {
             folderUnavailable: "이 폴더를 사용할 수 없습니다. 접근 권한을 복원하려면 다시 선택하세요.",
             waiting: "이 폴더에 파일 없음",
             inProgress: "다운로드 중",
-            totalUnknown: "전체 크기를 알 수 없음",
             completed: "다운로드 완료",
             clearFolder: "폴더 선택 해제",
             optimizeMedia: "미디어 최적화",
-            optimizeDropHint: "이미지 또는 동영상 하나를 아일랜드로 드래그한 뒤 미디어 최적화에 놓으면 사본 저장 방식을 선택할 수 있습니다.",
             resumeMedia: "미디어로 돌아가기")
         case .zhHans: return NotchFilesStrings(
             archive: "创建 ZIP",
@@ -223,11 +199,9 @@ extension FeatureStrings {
             folderUnavailable: "此文件夹不可用。请重新选择以恢复访问。",
             waiting: "此文件夹中没有文件",
             inProgress: "正在下载",
-            totalUnknown: "总大小未知",
             completed: "下载完成",
             clearFolder: "忘记文件夹",
             optimizeMedia: "优化媒体",
-            optimizeDropHint: "将图片或一个视频拖到灵动岛，再放到“优化媒体”上，选择如何保存副本。",
             resumeMedia: "返回媒体")
         case .zhTW: return NotchFilesStrings(
             archive: "製作 ZIP",
@@ -240,11 +214,9 @@ extension FeatureStrings {
             folderUnavailable: "此檔案夾無法使用。請重新選擇以恢復存取。",
             waiting: "此檔案夾中沒有檔案",
             inProgress: "正在下載",
-            totalUnknown: "總大小未知",
             completed: "下載完成",
             clearFolder: "忘記檔案夾",
             optimizeMedia: "最佳化媒體",
-            optimizeDropHint: "將圖片或一部影片拖曳到動態島，再放到「最佳化媒體」上，選擇如何儲存副本。",
             resumeMedia: "返回媒體")
         case .zhHK: return NotchFilesStrings(
             archive: "製作 ZIP",
@@ -257,11 +229,9 @@ extension FeatureStrings {
             folderUnavailable: "此資料夾無法使用。請重新選擇以恢復取用。",
             waiting: "此資料夾中沒有檔案",
             inProgress: "正在下載",
-            totalUnknown: "總大小不詳",
             completed: "下載完成",
             clearFolder: "忘記資料夾",
             optimizeMedia: "最佳化媒體",
-            optimizeDropHint: "將圖片或一段影片拖曳到動態島，再放到「最佳化媒體」上，選擇如何儲存副本。",
             resumeMedia: "返回媒體")
         case .uk: return NotchFilesStrings(
             archive: "Створити ZIP",
@@ -274,11 +244,9 @@ extension FeatureStrings {
             folderUnavailable: "Ця папка недоступна. Виберіть її знову, щоб відновити доступ.",
             waiting: "У цій папці немає файлів",
             inProgress: "Завантаження",
-            totalUnknown: "Загальний розмір недоступний",
             completed: "Завантаження завершено",
             clearFolder: "Забути папку",
             optimizeMedia: "Оптимізувати медіа",
-            optimizeDropHint: "Перетягніть зображення або одне відео на острівець і відпустіть над «Оптимізувати медіа», щоб вибрати, як зберегти копію.",
             resumeMedia: "Повернутися до медіа")
         }
     }

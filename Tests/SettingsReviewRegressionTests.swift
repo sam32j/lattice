@@ -163,8 +163,7 @@ enum SettingsReviewRegressionTests {
         for feature in AppFeature.allCases where feature.isManagedOnDedicatedPage {
             let item = SettingsSearchItem(id: .feature(feature), destination: feature.settingsDestination,
                                           title: feature.rawValue, icon: feature.symbolName, feature: feature)
-            let route = SettingsSearchSupport.route(for: item, isAvailable: { _ in false })
-            suite.expect(route.destination == feature.settingsDestination && route.targetFeature == nil,
+            suite.expect(item.destination == feature.settingsDestination,
                          "uninstalled \(feature) search opens its owning install control")
         }
         let page = SettingsSearchItem(id: .page(.dock), destination: FeatureSettingsDestination(.dock),
@@ -173,7 +172,7 @@ enum SettingsReviewRegressionTests {
         let groups = SettingsSearchSupport.groupedMatchingItems(
             query: "Preview delay", items: [page], isAvailable: { _ in false })
         suite.expect(groups.first?.suggestions.first.map {
-            SettingsSearchSupport.route(for: $0, isAvailable: { _ in false }).destination
+            $0.item.destination
         } == AppFeature.dockPreview.settingsDestination,
         "an off dedicated feature remains searchable by its settings keywords")
 

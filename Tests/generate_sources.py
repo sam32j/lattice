@@ -16,11 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build/generated-tests"
 EMITTED = set()
 
-
 def module_source(path):
     source = ROOT / path
     return "\n".join(p.read_text() for p in [source, *sorted(source.parent.glob(source.stem + "+*.swift"))])
-
 
 def declaration(path, prefix, scope=None, *, closing="}"):
     source = ROOT / path
@@ -62,17 +60,14 @@ def declaration(path, prefix, scope=None, *, closing="}"):
         .replace("InputEventTap.enable(", "CGEvent.tapEnable(")
     return f'#sourceLocation(file: {json.dumps(path)}, line: {start + 1})\n{body}\n#sourceLocation()\n'
 
-
 def write(name, text):
     EMITTED.add(name)
     path = OUTPUT / name
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
 
-
 def availability_declaration(path, prefix):
     return declaration(path, prefix).replace(".feature.isAvailable", ".feature.isAvailable(in: ReviewDefaults.current)").replace(".isAvailable()", ".isAvailable(in: ReviewDefaults.current)")
-
 
 def main():
     EMITTED.clear()
@@ -269,9 +264,7 @@ def main():
           + declaration("Sources/Lattice/Services/Notch/NotchService.swift", "    func prepareForSettings()") + "}\n")
     runtime_methods = "".join(declaration(runtime, prefix).replace("private func", "func", 1)
         for prefix in ["    private func mayFlip(", "    func setAvailable(",
-                       "    func setAllAvailable(",
-                       "    func sync(", "    func syncAtLaunch()", "    func hardwareDidChange()",
-                       "    var needsRestartToUnload:"])
+                       "    func sync(", "    func syncAtLaunch()", "    func hardwareDidChange()"])
     runtime_methods += declaration("Sources/Lattice/App/FeatureRuntime+PageActivation.swift", "    func setPageEnabled(")
     runtime_methods += declaration("Sources/Lattice/App/FeatureRuntime+Island.swift", "    func setIslandFeature(")
     runtime_methods = runtime_methods.replace("feature.isHardwareSupported", "true").replace("UserDefaults.standard", "defaults").replace("in: .standard", "in: defaults")
@@ -567,15 +560,6 @@ def main():
           + declaration(recorder, "    func captureEngine(_ engine: RecorderCaptureEngine,\n")
           + "}\n}\n")
     watch = "Sources/Lattice/Services/Notch/NotchWatchService.swift"
-    artwork = "Sources/Lattice/Services/Notch/NotchBrowserArtwork.swift"
-    write("NotchBrowserArtworkLifecycle.swift", "import Foundation\n"
-          + "extension NotchBrowserArtworkLifecycleTests {\nfinal class Service: Fixture {\n"
-          + "".join(declaration(artwork, prefix).replace("    private ", "    ", 1)
-                    for prefix in ["    private struct Lookup {", "    func artwork(", "    func request(",
-                                   "    func cancel()", "    private func accepts(", "    private func load(",
-                                   "    private func attempt(", "    private func retry(",
-                                   "    private func store(", "    private func finish(", "    private func download("])
-          + "}\n}\n")
     write("NotchWatchChoice.swift", "import AppKit\nimport Foundation\n"
           + "extension NotchWatchChoiceTests {\nfinal class Service: Fixture {\n"
           + declaration(watch, "    func chooseArea(origin:")
@@ -2050,7 +2034,6 @@ def main():
           .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           .replace("NotchSupport.coversMenus()", "coversMenus")
           .replace("NotchSupport.showsInCaptures()", "showsInCaptures")
-          .replace("UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled)", "outlineEnabled")
           .replace("!UserDefaults.standard.bool(forKey: DefaultsKey.notchShowActivityInFullscreen)", "hidesInFullscreen")
           .replace("FeatureStrings.notch(L10n.shared.language).open", "openTitle")
           + "}\n}\n")
@@ -2064,16 +2047,6 @@ def main():
           + declaration(notch, "    private func pollClipboardMonitoring(").replace("private func", "func", 1)
           + declaration(notch, "    private func stopClipboardMonitoring()").replace("private func", "func", 1)
           + declaration(notch, "    func noteOwnClipboardChange(")
-          + "}\n}\n")
-    write("NotchMascotHiding.swift", "import CoreGraphics\nimport Foundation\n"
-          + "extension NotchMascotHidingContract {\nfinal class Service: State {\n"
-          + "".join(declaration(notch, prefix).replace("    fileprivate ", "    ", 1).replace("    private ", "    ", 1)
-                    for prefix in ["    fileprivate func syncMascotHiding(", "    fileprivate func noteMascotStirred()",
-                                   "    private func scheduleMascotTuck(", "    private func tuckMascotIfQuiet(",
-                                   "    private func stageMascotTuck()", "    private func untuckMascot()"])
-              .replace("    func noteMascotStirred()", "    override func noteMascotStirred()")
-              .replace("NotchMascotSupport.hidesWhenIdle()", "hidesWhenIdle")
-              .replace("CACurrentMediaTime()", "mediaTime()")
           + "}\n}\n")
     write("NotchKeyMonitor.swift", "import Foundation\nextension NotchKeyMonitorTests {\nfinal class Service: State {\n"
           + declaration(notch, "    private func installEventMonitors()").replace("private func", "func", 1)
@@ -2109,7 +2082,6 @@ def main():
           + declaration(notch, "    var acceptsIndicators:")
           + declaration(notch, "    var showsIndicators:")
               .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
-          + declaration(notch, "    private func canHostMascotVisit(").replace("private func", "func", 1)
           + declaration(notch, "    var usesGlassSurface:")
           + declaration(notch, "    var lingeringMusic:")
           + declaration(notch, "    var expandedGeometry:").replace("var expandedGeometry", "override var expandedGeometry", 1)
@@ -2164,13 +2136,8 @@ def main():
         prefix = prefix.replace(line, "")
     battery_segments = (prefix + switch + battery_case + battery_body
                         + "            }\n        }\n        return blockJoined(groups, style: style)\n    }\n#sourceLocation()\n")
-    battery_warning = declaration(renderer, "    private static func batteryWarning(")
-    connection = "externalConnected: power?.externalConnected ?? false)"
-    if connection not in battery_warning:
-        raise ValueError("Expected the battery warning's power connection")
-    battery_warning = battery_warning.replace(connection, connection[:-1] + ", in: ReviewDefaults.current)")
     spacing = "Sources/Lattice/App/MenuBarSpacingSupport.swift"
-    write("MenuBarBatteryWarning.swift", "import AppKit\nextension MenuBarBatteryWarningTests {\n"
+    write("MenuBarBattery.swift", "import AppKit\nextension MenuBarBatteryTests {\n"
           + declaration("Sources/Lattice/Services/SystemMonitor/SystemMonitor.swift", "enum MemoryPressure {")
           + declaration("Sources/Lattice/Services/Metrics/MonitorLevel.swift", "enum MonitorLevel:")
           + declaration("Sources/Lattice/Services/Metrics/PowerSampler.swift", "struct PowerReading {")
@@ -2178,15 +2145,15 @@ def main():
           + declaration(renderer, "enum MenuBarBlockStyle {")
           + "".join(declaration(spacing, prefix).replace("UserDefaults.standard", "ReviewDefaults.current!")
                     for prefix in ["enum MenuBarMetricSpacing:", "enum MenuBarMetricAppearance:"])
-          + "}\nextension MenuBarBatteryWarningTests.Renderer {\n"
-          + (battery_segments + battery_warning).replace("private static", "static")
+          + "}\nextension MenuBarBatteryTests.Renderer {\n"
+          + battery_segments.replace("private static", "static")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + "".join(declaration(renderer, prefix).replace("private static", "static")
                     .replace("UserDefaults.standard", "ReviewDefaults.current!") for prefix in [
                         "    static func attributed(", "    private static func metricBlockAttachment(",
                         "    private static func metricBlockImage(", "    private static func batteryBlockAttachment(",
                         "    private static func batteryBlockImage(", "    private static func blockImageCost(",
-                        "    private static func dynamicTextAttributes(", "    static func nsColor(for warning:",
+                        "    private static func dynamicTextAttributes(",
                         "    static func nsColor(for pressure:", "    private static func temperatureCompact(",
                         "    private static func temperatureLabel(", "    private static func combinedComponentValue("])
           + "}\n")
@@ -2330,17 +2297,8 @@ def main():
           + "}\n")
     text_inset = next(line for line in (ROOT / settings_card).read_text().splitlines()
                       if line.startswith("let settingsRowTextInset:"))
-    # The Features page's wording and route live outside the tests, so the
-    # row's copy speaks the feature's name and goes nowhere.
-    feature_row = declaration(settings_card, "struct SettingsFeatureSwitchRow")
-    for call, stand_in in [("feature.enableReason(l10n)", "feature.rawValue"), ("feature.showInFeatures()", "_ = feature")]:
-        if call not in feature_row:
-            raise ValueError(f"Expected {call!r} in SettingsFeatureSwitchRow")
-        feature_row = feature_row.replace(call, stand_in)
     write("NotchSettingsChoice.swift", "import SwiftUI\n" + text_inset + "\n\nextension NotchSettingsChoiceTests {\n"
           + "struct MenuBarGlyph: View { var body: some View { EmptyView() } }\n"
-          + "final class FeatureRuntime: ObservableObject {\nstatic let shared = FeatureRuntime()\nvar installed = true\n"
-          + "func isAvailable(_ feature: AppFeature) -> Bool { installed }\n}\n"
           + declaration(settings_card, "struct SettingsCard<")
           + declaration("Sources/Lattice/UI/Settings/ExperimentalBadge.swift", "struct ExperimentalBadge:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsFeatureStatus")
@@ -2348,9 +2306,7 @@ def main():
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct StatusTooltip:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsStatusDot")
           + declaration(settings_card, "struct SettingsRow<")
-          + feature_row
           + declaration(settings_card, "struct SettingsChoiceRow<")
-          + declaration(settings_card, "struct SettingsMenuRow<")
           + "struct Destination: View {\nlet language: AppLanguage\nlet title: String\n"
           + "var text: NotchStrings { FeatureStrings.notch(language) }\n"
           + "var editor: NotchEditorStrings { FeatureStrings.notchEditor(language) }\n"
@@ -3101,6 +3057,7 @@ def main():
           + "}\n}\nfinal class MusicStrip: MusicState {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchMusicStrip.swift", "    private func activateStrip()").replace("private func", "func", 1)
           + "}\n"
+          + "typealias MonitorLevel = MenuBarBatteryTests.MonitorLevel\n"
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "enum NotchRestingBattery {")
           + "}\n")
 
@@ -3503,7 +3460,6 @@ def main():
     for path in OUTPUT.glob("*.swift"):
         if path.name not in EMITTED:
             path.unlink()
-
 
 if __name__ == "__main__":
     main()

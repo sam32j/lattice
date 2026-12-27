@@ -342,7 +342,7 @@ struct NotchQuickAccessView: View {
     }
 
     private func sideName(_ side: NotchQuickAccessSide) -> String {
-        let strings = FeatureStrings.notchMascot(l10n.language)
+        let strings = WindowSnappingPanelStrings.localized(l10n.language)
         switch side {
         case .left: return strings.left
         case .right: return strings.right

@@ -153,7 +153,7 @@ extension NotchSettings {
                 IndicatorListRow(symbol: "speaker.wave.2", title: text.volume,
                                  subtitle: "Require “Audio Output Control”",
                                  available: volumeAvailable, isOn: $volume,
-                                 unavailableAction: { AppFeature.mixer.showInFeatures() })
+                                 unavailableAction: { AppFeature.mixer.openSettingsPage() })
                 Divider()
                 IndicatorListRow(symbol: "sun.max", title: text.brightness,
                                  subtitle: "Require “Display Control”",
@@ -168,7 +168,7 @@ extension NotchSettings {
                 IndicatorListRow(symbol: "mic", title: l10n.language == .enUS ? "Mute Status" : l10n.s.mixerInputTitle,
                                  subtitle: "Require “Audio Input Control”",
                                  available: microphoneAvailable, isOn: $microphone,
-                                 unavailableAction: { AppFeature.micMute.showInFeatures() })
+                                 unavailableAction: { AppFeature.micMute.openSettingsPage() })
                 if hasBattery {
                     Divider()
                     IndicatorListRow(symbol: "battery.75percent", title: text.battery,

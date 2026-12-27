@@ -72,7 +72,6 @@ extension Strings {
 
         settingsTitle: "Réglages de Lattice",
         tabGeneral: "Général",
-        tabEnergy: "Énergie",
         tabMouse: "Souris et trackpad",
         tabSwitcher: "Sélecteur d’apps",
         tabAbout: "À propos",
@@ -94,7 +93,6 @@ extension Strings {
 
         launchAtLogin: "Ouvrir à l’ouverture de session",
         languageLabel: "Langue",
-        hotkeyToggle: "Activer le raccourci pour «\u{00A0}Garder éveillé\u{00A0}»",
 
         batteryNever: "Jamais",
         configuring: "Configuration…",
@@ -123,7 +121,6 @@ extension Strings {
         colorPickerCaption: "Capturez la couleur de n’importe quel pixel de l’écran et copiez-la dans le format de votre choix.",
         micMuteName: "Couper le micro",
         micUnmuteName: "Réactiver le micro",
-        micMuteCaption: "Tente d’activer les commandes de coupure disponibles et de ramener à zéro le volume des entrées réglables. Un avertissement indique qu’une entrée peut encore capter du son. Siri et certaines apps peuvent toujours vous entendre.",
         micMutedHUD: "Micro coupé",
         micUnmutedHUD: "Coupure du micro levée",
         micMuteMenuBarToggle: "Afficher l’indicateur d’état du micro",
@@ -151,7 +148,6 @@ extension Strings {
         switcherNoOpenWindow: "Sans fenêtre ouverte",
         switcherOtherDesktop: "Autre bureau",
         dockPreviewName: "Aperçu du Dock",
-        dockPreviewEnable: "Prévisualiser les fenêtres dans le Dock",
         dockPreviewCurrentSpaceOnly: "Afficher uniquement les fenêtres du bureau actuel",
         dockPreviewCurrentSpaceOnlyCaption: "Masquer les fenêtres des autres bureaux.",
         dockPreviewCurrentSpaceOnlyInfo: "Sélectionner une fenêtre sur un autre bureau y bascule automatiquement.",
@@ -184,7 +180,6 @@ extension Strings {
         finderAutomationNote: "La première fois, macOS demande l’autorisation de contrôler le Finder.",
 
         autoQuitName: "Quitter l’app quand aucune fenêtre n’est ouverte",
-        autoQuitEnable: "Quitter une app à la fermeture de sa dernière fenêtre",
         autoQuitEnableCaption: "Fermer la dernière fenêtre d’une app la fait aussi quitter.",
         autoQuitExceptionsTitle: "Exceptions",
 
@@ -224,10 +219,7 @@ extension Strings {
         uninstallerSelectionUnavailable: "Sélectionnez dans le Finder une app pouvant être supprimée, ou choisissez-en une autre dans la liste.",
 
         urlCleanerName: "Détraqueur d’URL",
-        urlCleanerActiveNow: "Actif en ce moment",
-        urlCleanerManualTitle: "Nettoyer maintenant",
         urlCleanerInputPlaceholder: "Collez une URL",
-        urlCleanerOutputPlaceholder: "L’URL nettoyée apparaît ici",
         urlCleanerPasteButton: "Coller",
         urlCleanerCopyButton: "Copier",
         urlCleanerClearButton: "Vider le champ",
@@ -424,7 +416,6 @@ extension Strings {
         microphoneControlEnable: "Contrôle de l’entrée audio",
         mixerInputLevelLabel: "Niveau d’entrée",
         mixerInputSourceLabel: "Source d’entrée audio",
-        muteAudioInputSubtitle: "Couper l’entrée audio",
         manageAudioInputPriorityTitle: "Gérer les préférences d’entrée audio",
         manageAudioOutputPriorityTitle: "Gérer les préférences de sortie audio",
         mixerOutputLevelLabel: "Volume de sortie",
@@ -503,7 +494,6 @@ extension Strings {
         networkApps: "Apps utilisant le réseau",
         networkAppsIdle: "Aucune app n’utilise le réseau",
 
-        diskSection: "Disques",
         diskMenuBarStyleLabel: "Affichage du disque",
         diskMenuBarUsedPercentage: "Pourcentage utilisé",
         diskMenuBarAvailableSpace: "Espace disponible",
@@ -586,7 +576,6 @@ extension Strings {
         musicBlockTitle: "Touches multimédias",
         musicBlockCaption: "La touche Lecture n’ouvre plus l’app Musique. Elle contrôle toujours la lecture en cours.",
         musicBlockUnavailable: "Cette protection est indisponible pour le moment. Désactivez-la puis réactivez-la pour réessayer.",
-        musicBlockPlayReplacement: "Lire après l’ouverture de l’app de remplacement",
         cleanerName: "Nettoyage",
         cleanerIntroTitle: "Nettoyez votre Mac",
         cleanerIntroCaption: "Recherche les restes d’apps désinstallées, les caches, les journaux et la corbeille. Vous vérifiez tout avant et les éléments retirés vont à la corbeille.",

@@ -20,14 +20,6 @@ enum NotchPresentationRefreshContract {
         struct Accessibility { var accessibilityDisplayShouldReduceMotion = false }
     }
     enum NotchPanel { static let normalLevel = 1, fullscreenLevel = 0 }
-    enum NotificationCenter {
-        enum Name { case notchMascotRestYields }
-        static var `default` = Center()
-        struct Center {
-            var restYields = 0
-            mutating func post(name: Name, object: Any?) { restYields += 1 }
-        }
-    }
     final class CaptureOptions: ObservableObject {
         enum Tool { case screenshot, text }
         @Published var selectedTool: Tool = .screenshot
@@ -38,12 +30,10 @@ enum NotchPresentationRefreshContract {
         static var standard = Preferences()
         struct Preferences {
             var hides = false
-            var outline = false
             var coversMenus = true
             func bool(forKey key: String) -> Bool {
                 switch key {
                 case DefaultsKey.notchHideUntilHover: return hides
-                case DefaultsKey.notchOutlineEnabled: return outline
                 case DefaultsKey.notchOpenOnHover: return hides
                 default: return true
                 }
@@ -156,15 +146,9 @@ enum NotchPresentationRefreshContract {
         var usesGlass = false
         var revealFromHidden = false
         var steady = false
-        var outlineEnabled = false
-        var outlineColor = NSColor.white
         var transitions: [NotchContentTransition] = []
         var contentRestingHeight: CGFloat?
         func setContentRestingHeight(_ height: CGFloat?) { contentRestingHeight = height }
-        func setOutline(enabled: Bool, color: NSColor) {
-            outlineEnabled = enabled
-            outlineColor = color
-        }
         func performNativePresent(size: CGSize, geometry: NotchGeometry, animated: Bool,
                      transitionContent: NotchContentTransition = .none, quickAccess: NotchQuickAccessConfiguration? = nil,
                      revealFromHidden: Bool = false, hideWhenSettled: Bool = false,
@@ -233,11 +217,6 @@ enum NotchPresentationRefreshContract {
         var showingCommandBar = false
         var commandBarClosings = 0
         func commandBarDidClose() { commandBarClosings += 1 }
-        func flushMascotReaction() {}
-        func syncMascotKeepAwake() {}
-        func syncMascotAgents() {}
-        var mascotRestsInView = false
-        var mascotRestedInView = false
         var showsPersistentMicMuteIndicator = false
         var persistentMicMuteExtraWidth: CGFloat = 0
         var persistentMicMuteSlot: CGFloat = 0
@@ -246,15 +225,6 @@ enum NotchPresentationRefreshContract {
         var wantsPersistentMicMuteIndicator = false
         var hoverCentredContentHeight: CGFloat?
         func syncMicMuteOwnership() {}
-        var mascotInBar = false, mascotHasRoom = true
-        var mascotLingers = false
-        var mascotBridging = false
-        var mascotBridgeTargetShows = true
-        var bridgeEnds: [Bool] = []
-        func endMascotBridgeNow(fading: Bool = false) {
-            bridgeEnds.append(fading)
-            mascotBridging = false
-        }
         var selectedMetric: Bool?
         var expanded = true
         var peeking = false, dragPlaceholder = false, compactActivityIsVisible = false
@@ -492,27 +462,10 @@ enum NotchPresentationRefreshContract {
     static func run(_ suite: TestSuite) {
         NotchMusicNoticeHoverRefreshTests.run(suite)
         compactMusicDepartureChecks(suite)
-        mascotYieldChecks(suite)
         UserDefaults.standard.hides = false
-        UserDefaults.standard.outline = false
         defer {
             UserDefaults.standard.hides = false
-            UserDefaults.standard.outline = false
         }
-        let outlined = Service()
-        outlined.expanded = false
-        UserDefaults.standard.outline = true
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineEnabled == true && outlined.windowHost?.outlineColor == .white,
-                     "the optional outline reaches the resting island")
-        outlined.compactActivityIsVisible = true
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineColor == .systemOrange,
-                     "the compact timer tints the optional outline orange")
-        UserDefaults.standard.outline = false
-        outlined.refreshPresentation(animated: false)
-        suite.expect(outlined.windowHost?.outlineEnabled == false,
-                     "turning the outline off updates the existing island")
         let toolbar = Service()
         toolbar.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                           safeAreaTop: 32, cameraWidth: 210, layout: .spacious)
@@ -876,23 +829,6 @@ enum NotchPresentationRefreshContract {
             waiting.refreshPresentation()
             suite.expect(waiting.panel?.isVisible == false, "a hidden island goes out of sight again once the notice ends")
         }
-        // Out of sight, it shows no companion: an activity bringing it into
-        // view has none to fade out, and no visit comes while it waits, even
-        // as it still fades away.
-        let unseen = Service()
-        unseen.hiddenShowsActivity = true
-        unseen.expanded = false
-        suite.expect(unseen.panel?.isVisible == true && !unseen.canHostMascotVisit(),
-                     "a hidden island set to show activity hosts no companion visit with nothing to show")
-        unseen.mascotRestsInView = true
-        unseen.refreshPresentation()
-        unseen.mascotRestsInView = false
-        unseen.compactActivityIsVisible = true
-        NotificationCenter.default.restYields = 0
-        unseen.refreshPresentation()
-        suite.expect(unseen.panel?.isVisible == true && NotificationCenter.default.restYields == 0,
-                     "an activity bringing a hidden island into view finds no companion there to fade out")
-        suite.expect(unseen.canHostMascotVisit(), "an activity in view leaves the companion room to visit")
         // Beside a simulated cutout it draws the activity only once the menus
         // leave it room, and waits out of sight for the pointer again when
         // they take that room back.
@@ -919,39 +855,6 @@ enum NotchPresentationRefreshContract {
                && physical.compactActivityGeometry.compactActivityWingWidth == 0
                && physical.windowHost?.targetSize.height == physical.geometry.menuBarHeight,
                "an active timer on a physical camera retracts its wings and stays at menu-bar height without a menu measurement")
-    }
-
-    private static func mascotYieldChecks(_ suite: TestSuite) {
-        func arrival(lingers: Bool = false, reduceMotion: Bool = false, activity: Bool = true) -> (first: Int, again: Int) {
-            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = reduceMotion
-            defer { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = false }
-            let service = Service()
-            service.expanded = false
-            service.mascotRestedInView = true
-            service.mascotLingers = lingers
-            service.compactActivityIsVisible = activity
-            NotificationCenter.default.restYields = 0
-            service.refreshPresentation()
-            let first = NotificationCenter.default.restYields
-            service.refreshPresentation()
-            return (first, NotificationCenter.default.restYields - first)
-        }
-        let arrived = arrival()
-        suite.expect(arrived.first == 1 && arrived.again == 0,
-                     "an activity taking the resting companion's place tells it once to fade out ahead of the strip")
-        suite.expect(arrival(lingers: true).first == 0 && arrival(reduceMotion: true).first == 0
-                     && arrival(activity: false).first == 0,
-                     "a companion staying to react, Reduce Motion or nothing arriving leaves it where it rests")
-        let bridged = Service()
-        bridged.expanded = false
-        bridged.mascotBridging = true
-        bridged.refreshPresentation()
-        let kept = bridged.bridgeEnds.isEmpty && bridged.mascotBridging
-        bridged.mascotBridgeTargetShows = false
-        bridged.refreshPresentation()
-        bridged.refreshPresentation()
-        suite.expect(kept && bridged.bridgeEnds == [true] && !bridged.mascotBridging,
-                     "a stand-in still headed for its place stays, and one whose place went to something else fades out once")
     }
 
     private static func compactMusicDepartureChecks(_ suite: TestSuite) {
@@ -988,17 +891,6 @@ enum NotchPresentationRefreshContract {
         stopped.compactActivityIsVisible = false
         stopped.expanded = true
         suite.expect(stopped.lingeringMusic == nil, "an open island draws its page, not a lingering song")
-
-        let resting = Service()
-        resting.expanded = false
-        resting.mascotRestsInView = true
-        resting.refreshPresentation(animated: false)
-        suite.expect(resting.mascotRestedInView,
-                     "a refresh remembers the companion resting in view, so what arrives over it can crossfade from it")
-        resting.expanded = true
-        resting.refreshPresentation(animated: false)
-        suite.expect(!resting.mascotRestedInView,
-                     "the open island hides the closed one, so nothing crossfades from a companion it does not show")
 
         let closing = Service()
         closing.expanded = false

@@ -81,6 +81,7 @@ struct CommandBarSettings: View {
                 // No callback: the bar reads this on every open, and opening
                 // Settings has already hidden it, so the two can never be on
                 // screen with a stale value between them.
+                CommandBarIslandSettings()
                 Toggle(text.compactModeToggle, isOn: $compactMode)
                 Text(text.compactModeCaption)
                     .font(.caption)

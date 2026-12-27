@@ -55,7 +55,6 @@ final class ScreenshotService: ObservableObject {
         case scrolling
     }
 
-
     /// The surfaces that make up the act of capturing. The quick preview is
     /// here rather than with the content windows because it dismisses itself
     /// after a few seconds: back-to-back captures would otherwise photograph
@@ -406,7 +405,6 @@ final class ScreenshotService: ObservableObject {
     private func route(_ capture: ScreenshotSelectionController.Capture) {
         beginLatestCapture(capture)
         latestCaptureHistoryID = capture.id
-        NotchService.shared.reactMascot(.flash, patience: 1)
         preview?.close()
         RecentCaptureService.shared.recordScreenshot(capture)
         let defaults = UserDefaults.standard

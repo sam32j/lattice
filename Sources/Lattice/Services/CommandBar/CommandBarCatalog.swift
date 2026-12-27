@@ -1817,9 +1817,8 @@ enum CommandBarCatalog {
     }
 
     static func openSettings(at destination: FeatureSettingsDestination,
-                                     targetFeature: AppFeature? = nil,
-                                     sidebarFeature: AppFeature? = nil) {
-        SettingsRouter.shared.request(destination, targetFeature: targetFeature,
+                             sidebarFeature: AppFeature? = nil) {
+        SettingsRouter.shared.request(destination,
                                       sidebarFeature: sidebarFeature)
         appDelegate()?.openSettingsWindow()
     }

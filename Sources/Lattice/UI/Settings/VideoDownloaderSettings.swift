@@ -35,7 +35,7 @@ struct VideoDownloaderSettings: View {
                 SettingsFeatureEmptyState(title: VideoDownloaderStrings.enableTitle,
                                           symbol: "lattice.video.downloader",
                                           description: VideoDownloaderStrings.enableSubtitle) {
-                    Button(SettingsOwnershipStrings.enable(VideoDownloaderStrings.enableTitle, l10n.language)) {
+                    Button(VideoDownloaderStrings.enableTitle) {
                         enabled = true
                     }
                     .buttonStyle(.borderedProminent)

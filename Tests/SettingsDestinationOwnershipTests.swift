@@ -26,12 +26,6 @@ enum SettingsDestinationOwnershipTests {
         router.goBack()
         suite.expect(router.page == .notch,
                      "going back from a widget subpage returns to the Dynamic Island page")
-        router.request(FeatureSettingsDestination(.notchCompanion))
-        suite.expect(router.page == .notchCompanion && router.canGoBack(),
-                     "navigating to the companion subpage sets router page and enables back navigation")
-        router.goBack()
-        suite.expect(router.page == .notch,
-                     "going back from companion returns to the Dynamic Island page")
 
         let captureRouter = SettingsRouter()
         captureRouter.page = .screenshot
@@ -64,8 +58,7 @@ enum SettingsDestinationOwnershipTests {
         suite.expect(NotchSettingsStrings.widgetTitle(.music, language: .zhTW) == "播放中小工具",
                      "widget titles append localized widget word in Traditional Chinese")
 
-        suite.expect(SettingsSidebarSupport.selection(for: FeatureSettingsDestination(.notchWidget(.music)), in: []) == .page(.notch)
-                     && SettingsSidebarSupport.selection(for: FeatureSettingsDestination(.notchCompanion), in: []) == .page(.notch),
-                     "widget subpages and companion map selection to the Dynamic Island sidebar item")
+        suite.expect(SettingsSidebarSupport.selection(for: FeatureSettingsDestination(.notchWidget(.music)), in: []) == .page(.notch),
+                     "widget subpages map selection to the Dynamic Island sidebar item")
     }
 }

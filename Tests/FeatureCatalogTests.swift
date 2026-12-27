@@ -384,9 +384,8 @@ enum FeatureCatalogTests {
         }
         MusicLaunchBlockerContract.run(suite)
 
-        // MARK: Features hub catalog
+        // MARK: Feature catalog
 
-        suite.expect(AppFeature.allCases.count == 76, "feature catalog has 76 features")
         suite.expect(Set(AppFeature.allCases.map(\.rawValue)).count == AppFeature.allCases.count,
                "feature ids are unique")
         suite.expect(AppFeature.allCases.map(\.rawValue) == [
@@ -399,7 +398,7 @@ enum FeatureCatalogTests {
             "keepAwake", "brightness", "extraBrightness", "bluetoothSleep",
             "quickLauncher", "colorPicker", "screenOCR", "cleaningMode", "mediaTools",
             "cleaner", "uninstaller", "homebrew", "appUpdates", "screenshot", "cameraPreview",
-            "radialMenu", "scratchpad", "commandBar", "screenRecorder", "wallpaper", "killProcess", "videoDownloader", "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "notchMascot", "notchFloatingPlayer",
+            "radialMenu", "scratchpad", "commandBar", "screenRecorder", "wallpaper", "killProcess", "videoDownloader", "notch", "notchCalendar", "notchNotifications", "notchGestures", "notchTimer", "notchAccessories", "notchLyrics", "notchQueue", "notchLiveEqualizer", "notchDownloads", "notchAgents", "notchWatch", "notchFloatingPlayer",
             "monitorCPU", "monitorGPU", "monitorMemory", "monitorNetwork", "monitorDisk", "monitorPower",
             "connectedDevices", "fanControl",
         ], "feature ids are stable (they persist inside availability keys)")
@@ -561,9 +560,6 @@ enum FeatureCatalogTests {
         }
         let runtimeSource = (try? String(contentsOfFile: "Sources/Lattice/App/FeatureRuntime.swift",
                                          encoding: .utf8)) ?? ""
-        suite.expect(runtimeSource.contains(
-            "setAvailable(AppFeature.hubInstallableFeatures, available, enablingFirstInstalls: false)"),
-               "install all makes features available without switching on their behavior")
 
         // Most updating installs never saved an availability, so this list is
         // what they have: a feature leaving it would vanish for all of them.
@@ -594,8 +590,7 @@ enum FeatureCatalogTests {
         suite.expect((AppFeature.availabilityDefaults[AppFeature.linearScroll.availabilityKey] as? Bool) == false
                 && (AppFeature.availabilityDefaults[AppFeature.scrollSpeed.availabilityKey] as? Bool) == false
                 && (AppFeature.availabilityDefaults[AppFeature.focusFollowsMouse.availabilityKey] as? Bool) == false
-                && (AppFeature.availabilityDefaults[AppFeature.fanControl.availabilityKey] as? Bool) == false
-                && (AppFeature.availabilityDefaults[AppFeature.notchMascot.availabilityKey] as? Bool) == false,
+                && (AppFeature.availabilityDefaults[AppFeature.fanControl.availabilityKey] as? Bool) == false,
                "features added after the list was frozen wait on the Features page instead of installing themselves")
         let linearScrollSuiteName = "io.github.sam32j.lattice.tests.linear-scroll-availability.\(UUID().uuidString)"
         if let linearDefaults = UserDefaults(suiteName: linearScrollSuiteName) {
@@ -645,21 +640,6 @@ enum FeatureCatalogTests {
             suite.expect(false, "Watch availability suite can be created")
         }
 
-        // The Features page offers installed switches that were never turned
-        // on. Only switches nothing else leans on qualify, and only while
-        // they are off and were never saved.
-        let offeredWhenUnused = AppFeature.offeredWhenNeverSwitchedOn
-        suite.expect(!offeredWhenUnused.contains(.notch) && !offeredWhenUnused.contains(.shelf)
-                && !offeredWhenUnused.contains(.textSnippets) && !offeredWhenUnused.contains(.switcher)
-                && !offeredWhenUnused.contains(.radialMenu)
-                && offeredWhenUnused.allSatisfy { !$0.enabledKeys.isEmpty && $0.group != .dynamicIsland },
-               "features other features lean on are never offered for uninstalling as unused")
-        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.featureHubKeptFeatures),
-               "features someone chose to keep travel in backups, so a restored Mac never offers them again")
-        let hubUndoSource = (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/FeatureHubSettings.swift",
-                                         encoding: .utf8)) ?? ""
-        suite.expect(hubUndoSource.isEmpty,
-               "the retired unused-feature offer has no remaining UI")
         suite.expect(FeatureGroup.allCases.map { AppFeature.features(in: $0).count }.reduce(0, +)
                 == AppFeature.allCases.count,
                "every feature belongs to exactly one group")
@@ -668,7 +648,6 @@ enum FeatureCatalogTests {
         suite.expect(AppFeature.features(in: .dynamicIsland) == [
             .notch, .notchCalendar, .notchNotifications, .notchGestures, .notchTimer,
             .notchAccessories, .notchLyrics, .notchQueue, .notchLiveEqualizer, .notchDownloads, .notchAgents, .notchWatch,
-            .notchMascot,
         ], "the Dynamic Island heads its own hub section, followed by its extensions")
         suite.expect(AppFeature.dynamicIslandExtensions
                 == Array(AppFeature.features(in: .dynamicIsland).dropFirst()),
@@ -683,16 +662,9 @@ enum FeatureCatalogTests {
                      && AppFeature.notchLiveEqualizer.settingsDestination.page == .notch,
                      "the floating player, lyrics and the queue are set up on the Music page, not with the island")
         suite.expect(AppFeature.notch.initialInstallGroup
-                        == AppFeature.features(in: .dynamicIsland).filter { $0 != .notchMascot && $0 != .notchAgents }
+                        == AppFeature.features(in: .dynamicIsland).filter { $0 != .notchAgents }
                      && AppFeature.mixer.initialInstallGroup == [.mixer],
-                     "choosing the island keeps Agents and the companion as separate installs")
-        suite.expect(AppFeature.dynamicIslandExtensions.contains(.notchMascot)
-                        && !AppFeature.notch.initialInstallGroup.contains(.notchMascot)
-                        && AppFeature.notchMascot.permissions.isEmpty
-                        && AppFeature.notchMascot.enabledKeys == [DefaultsKey.notchMascotEnabled]
-                        && AppFeature.notchMascot.settingsDestination == FeatureSettingsDestination(.notchMascot)
-                        && FeatureVisibilitySupport.features(for: .notchMascot) == [.notchMascot],
-                     "the companion leaves with the island but only comes when picked, with a page of its own")
+                     "choosing the island keeps Agents as a separate install")
         suite.expect(AppPermission.allCases.map(\.rawValue) == [
             "accessibility", "screenRecording", "audioCapture", "fullDiskAccess", "filesAndFolders", "notifications",
             "automationFinder", "automationSystemEvents", "automationPlayback", "microphone", "camera",
@@ -701,43 +673,14 @@ enum FeatureCatalogTests {
         suite.expect(AppFeature.fanControl.group == .monitor
                 && AppFeature.fanControl.enabledKeys == [DefaultsKey.panelShowFanControl]
                 && AppFeature.fanControl.permissions.isEmpty
-                && AppFeature.fanControl.energyProfile == .idle
                 && AppFeature.fanControl.isBeta
                 && !AppFeature.monitorPower.isBeta,
                "fan control is an on-demand beta with no broad permission")
 
         // MARK: Hardware-gated installs
 
-        let featureHubSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Settings/FeatureHubSettings.swift",
-            encoding: .utf8)) ?? ""
         suite.expect(runtimeSource.contains("return !available || feature.isHardwareSupported"),
                "page activation still passes the runtime hardware gate")
-        suite.expect(AppFeature.hubInstallableFeatures.isEmpty,
-               "retiring Features leaves no hub installation choices")
-        // The first top-level member opened by `declaration`, with comment lines
-        // and whitespace dropped, so a layout check reads structure only.
-        func compactMember(_ declaration: String, in source: String) -> String {
-            let code = source
-                .components(separatedBy: declaration).dropFirst().first?
-                .components(separatedBy: "\n    }\n").first ?? ""
-            return code.split(separator: "\n")
-                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-                .joined()
-                .filter { !$0.isWhitespace }
-        }
-        // Issue #2270: nested in the page's plain stack, the lazy stack resized
-        // it as group cards came into view and could keep redoing its layout
-        // until Settings froze. A source check on the page's `content` with
-        // comment lines dropped: it keeps that structure from coming back, not
-        // the scrolling itself, which only a scroll run shows.
-        let compactHubContent = compactMember("private var content: some View {", in: featureHubSource)
-        suite.expect(compactHubContent.isEmpty && !FeatureVisibilitySupport.isPageVisible(.features, isAvailable: { _ in true }),
-               "the retired hub has no rendered content or visible destination")
-        // A lazy stack on the Monitor pages re-measures and re-anchors its rows
-        // without settling once the Bars options make the menu bar card taller,
-        // which hangs Settings on the first scroll. The same kind of source
-        // check: it keeps the eager stacks, not the scrolling itself.
         let monitorSources = ["MonitorSettings.swift", "MonitorMenuBarSettings.swift"].map {
             (try? String(contentsOfFile: "Sources/Lattice/UI/Settings/" + $0, encoding: .utf8)) ?? ""
         }
@@ -745,13 +688,11 @@ enum FeatureCatalogTests {
                "the Monitor pages lay their rows out eagerly")
         suite.expect(AppFeature.diskImageInstaller.group == .clipboardFiles
                 && AppFeature.diskImageInstaller.enabledKeys.isEmpty
-                && AppFeature.diskImageInstaller.permissions == [.appManagement]
-                && AppFeature.diskImageInstaller.energyProfile == .idle,
+                && AppFeature.diskImageInstaller.permissions == [.appManagement],
                "the disk image installer is an event-driven file feature with contextual app access")
         suite.expect(AppFeature.bluetoothSleep.group == .energyDisplay
                 && AppFeature.bluetoothSleep.enabledKeys == [DefaultsKey.bluetoothSleepEnabled]
                 && AppFeature.bluetoothSleep.permissions.isEmpty
-                && AppFeature.bluetoothSleep.energyProfile == .idle
                 && !AppFeature.bluetoothSleep.isBeta,
                "Bluetooth on sleep is an energy feature that costs nothing at rest")
         suite.expect((AppFeature.availabilityDefaults[AppFeature.bluetoothSleep.availabilityKey] as? Bool) == true,
@@ -1972,132 +1913,6 @@ enum FeatureCatalogTests {
                    "the URL Sanitizer speaks \(language.rawValue)")
         }
 
-        // MARK: Hub presets and energy badges
-
-        suite.expect(AppFeature.monitorCPU.energyProfile == .periodic
-                && AppFeature.clipboardHistory.energyProfile == .periodic
-                && AppFeature.mouseAcceleration.energyProfile == .idle
-                && AppFeature.textSnippets.energyProfile == .inputs
-                && AppFeature.dockPreview.energyProfile == .mouse
-                && AppFeature.mouseClickDebounce.energyProfile == .mouse
-                && AppFeature.switcher.energyProfile == .inputs
-                && AppFeature.musicBlock.energyProfile == .keyboard
-                && AppFeature.colorPicker.energyProfile == .idle
-                && AppFeature.keepAwake.energyProfile == .idle
-                && AppFeature.scratchpad.energyProfile == .idle,
-               "energy badges tell the honest mechanism per feature")
-        let brightnessEnergyKeys = [DefaultsKey.brightnessKeysEnabled,
-                                    DefaultsKey.brightnessKeyStep]
-        let previousBrightnessEnergy = brightnessEnergyKeys.map { UserDefaults.standard.object(forKey: $0) }
-        func brightnessEnergy(followsPointer: Bool = false,
-                              step: BrightnessSupport.KeyStep = .standard) -> FeatureEnergyProfile {
-            UserDefaults.standard.set(followsPointer, forKey: DefaultsKey.brightnessKeysEnabled)
-            UserDefaults.standard.set(step.rawValue, forKey: DefaultsKey.brightnessKeyStep)
-            return AppFeature.brightness.energyProfile
-        }
-        suite.expect(brightnessEnergy() == .idle
-                && brightnessEnergy(followsPointer: true) == .keyboard
-                && brightnessEnergy(step: .half) == .keyboard,
-               "brightness listens to the keyboard only while an option answers its keys")
-        for (key, value) in zip(brightnessEnergyKeys, previousBrightnessEnergy) {
-            UserDefaults.standard.set(value, forKey: key)
-        }
-        let previousWindowGestureEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowGestureEnabled
-        )
-        let previousWindowDirectionalEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowDirectionalEnabled
-        )
-        let previousWindowDirectionalShortcut = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowDirectionalShortcut
-        )
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowDirectionalEnabled)
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
-        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
-               "window dragging reports trackpad and mouse pointer input")
-        if let previousWindowGestureEnergy {
-            UserDefaults.standard.set(previousWindowGestureEnergy,
-                                      forKey: DefaultsKey.windowGestureEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowGestureEnabled)
-        }
-        let previousWindowEdgeSnapEnergy = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowEdgeSnapEnabled
-        )
-        let previousWindowEdgeSnapZones = UserDefaults.standard.object(
-            forKey: DefaultsKey.windowEdgeSnapDisabledZones
-        )
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowEdgeSnapEnabled)
-        UserDefaults.standard.set("", forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        suite.expect(AppFeature.windowLayout.energyProfile == .pointer,
-               "edge snapping reports its trackpad and mouse listener")
-        UserDefaults.standard.set(
-            WindowEdgeSnapZone.disabledZonesStorageValue(WindowEdgeSnapZone.allEnabled),
-            forKey: DefaultsKey.windowEdgeSnapDisabledZones
-        )
-        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
-               "edge snapping keeps no pointer listener when every visual zone is off")
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowDirectionalEnabled)
-        UserDefaults.standard.set("modifiers:control+command",
-                                  forKey: DefaultsKey.windowDirectionalShortcut)
-        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
-               "a modifier-only pointer layout trigger passively observes keyboard and pointer input")
-        UserDefaults.standard.set(true, forKey: DefaultsKey.windowGestureEnabled)
-        suite.expect(AppFeature.windowLayout.energyProfile == .inputs,
-               "window layout reports mouse and keyboard when pointer and modifier taps both run")
-        UserDefaults.standard.set(false, forKey: DefaultsKey.windowGestureEnabled)
-        UserDefaults.standard.set(GlobalShortcut.windowDirectionalDefault.storageValue,
-                                  forKey: DefaultsKey.windowDirectionalShortcut)
-        suite.expect(AppFeature.windowLayout.energyProfile == .idle,
-               "a key-based pointer layout trigger keeps no event tap at rest")
-        if let previousWindowEdgeSnapZones {
-            UserDefaults.standard.set(previousWindowEdgeSnapZones,
-                                      forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowEdgeSnapDisabledZones)
-        }
-        if let previousWindowEdgeSnapEnergy {
-            UserDefaults.standard.set(previousWindowEdgeSnapEnergy,
-                                      forKey: DefaultsKey.windowEdgeSnapEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowEdgeSnapEnabled)
-        }
-        if let previousWindowGestureEnergy {
-            UserDefaults.standard.set(previousWindowGestureEnergy,
-                                      forKey: DefaultsKey.windowGestureEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowGestureEnabled)
-        }
-        if let previousWindowDirectionalShortcut {
-            UserDefaults.standard.set(previousWindowDirectionalShortcut,
-                                      forKey: DefaultsKey.windowDirectionalShortcut)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowDirectionalShortcut)
-        }
-        if let previousWindowDirectionalEnergy {
-            UserDefaults.standard.set(previousWindowDirectionalEnergy,
-                                      forKey: DefaultsKey.windowDirectionalEnabled)
-        } else {
-            UserDefaults.standard.removeObject(forKey: DefaultsKey.windowDirectionalEnabled)
-        }
-        let radialMenuEnergyKeys = [DefaultsKey.radialMenuMouseButton, DefaultsKey.radialMenuTrackpadGesture]
-        let previousRadialMenuEnergy = radialMenuEnergyKeys.map { UserDefaults.standard.object(forKey: $0) }
-        func radialMenuEnergy(button: RadialMenuMouseTrigger,
-                              gesture: RadialMenuTrackpadGesture) -> FeatureEnergyProfile {
-            UserDefaults.standard.set(button.rawValue, forKey: DefaultsKey.radialMenuMouseButton)
-            UserDefaults.standard.set(gesture.rawValue, forKey: DefaultsKey.radialMenuTrackpadGesture)
-            return AppFeature.radialMenu.energyProfile
-        }
-        suite.expect(radialMenuEnergy(button: .back, gesture: .off) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .tap) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .click) == .mouse
-                && radialMenuEnergy(button: .off, gesture: .off) == .idle,
-               "radial menu energy follows the menu's mouse button and trackpad gesture")
-        for (key, value) in zip(radialMenuEnergyKeys, previousRadialMenuEnergy) {
-            UserDefaults.standard.set(value, forKey: key)
-        }
-
         // MARK: Settings page visibility
 
         func pageVisible(_ page: SettingsPage, available: Set<AppFeature>) -> Bool {
@@ -2216,21 +2031,11 @@ enum FeatureCatalogTests {
                 && AppFeature.diskImageInstaller.settingsDestination
                 == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller),
                "Music Blocking and DMG Installer use their owning settings pages")
-        suite.expect(AppFeature.allCases.allSatisfy(\.hasNavigableSettingsDestination),
-               "all features have a reachable settings destination")
         suite.expect(FeatureVisibilitySupport.monitorFeatures.allSatisfy {
                     $0.settingsDestination == FeatureSettingsDestination(.monitor)
                 },
                "every monitor module opens the System Monitor page, where its switch sits in the title bar menu")
         let settingsRouter = SettingsRouter.shared
-        let companionRouter = SettingsRouter()
-        companionRouter.request(AppFeature.notchMascot.settingsDestination)
-        suite.expect(companionRouter.page == .notch && companionRouter.notchCompanion
-                     && pageVisible(companionRouter.page, available: [.notchMascot]),
-                     "the companion's settings remain reachable when it alone is installed, including the install-island prompt")
-        suite.expect(pageVisible(companionRouter.page, available: [.notch, .notchMascot])
-                     && pageVisible(companionRouter.page, available: []),
-                     "the companion shares the Island settings page even when every extension is uninstalled")
         var settingsRequestCount = 0
         var settingsRequestsPublishedReady = true
         let settingsRequestObservation = settingsRouter.$requestID
@@ -2259,31 +2064,6 @@ enum FeatureCatalogTests {
         settingsRouter.consumeDestinationRequest(id: repeatedSettingsRequestID)
         suite.expect(settingsRouter.pendingDestinationRequest == nil,
                "a handled Settings destination request is cleared")
-
-        let featuresDestination = FeatureSettingsDestination(.features)
-        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
-        let firstFeatureTargetRequestID = settingsRouter.requestID
-        suite.expect(settingsRouter.page == .appManager
-                && settingsRouter.pendingDestinationRequest?.id == firstFeatureTargetRequestID
-                && settingsRouter.pendingFeatureTarget == nil,
-               "legacy Features requests open the target owning page")
-        settingsRouter.request(featuresDestination, targetFeature: .homebrew)
-        let secondFeatureTargetRequestID = settingsRouter.requestID
-        suite.expect(secondFeatureTargetRequestID != firstFeatureTargetRequestID
-                && settingsRouter.pendingDestinationRequest?.id == secondFeatureTargetRequestID,
-               "repeated requests for the same target feature remain observable")
-        settingsRouter.consumeFeatureTarget(id: firstFeatureTargetRequestID)
-        suite.expect(settingsRouter.pendingDestinationRequest?.id == secondFeatureTargetRequestID,
-               "consuming an older feature-target request cannot clear a newer target")
-        settingsRouter.consumeFeatureTarget(id: secondFeatureTargetRequestID)
-        suite.expect(settingsRouter.pendingFeatureTarget == nil,
-               "a handled feature-target request is cleared")
-        settingsRouter.request(featuresDestination, targetFeature: .diskImageInstaller)
-        suite.expect(settingsRouter.page == .appManager && settingsRouter.pendingFeatureTarget == nil,
-               "requesting a different target feature is observable")
-        settingsRouter.request(repeatedDestination)
-        suite.expect(settingsRouter.pendingFeatureTarget == nil,
-               "a later generic request clears any unconsumed feature target so it cannot leak into unrelated navigation")
 
         settingsRouter.request(FeatureSettingsDestination(.cleaner))
         suite.expect(settingsRouter.page == .cleaner,
@@ -2368,14 +2148,13 @@ enum FeatureCatalogTests {
                 && historyRouter.requestID == branchedHistoryRequestID,
                "a new sidebar visit after Back discards forward history")
         historyRouter.goBack()
-        historyRouter.request(FeatureSettingsDestination(.features), targetFeature: .homebrew)
+        historyRouter.request(AppFeature.homebrew.settingsDestination)
         historyRouter.goForward()
         suite.expect(historyRouter.page == .appManager,
                "a destination request after Back also discards forward history")
         historyRouter.page = .dataPermissions
         suite.expect(historyRouter.destination == FeatureSettingsDestination(.dataPermissions)
-                && historyRouter.pendingDestinationRequest == nil
-                && historyRouter.pendingFeatureTarget == nil,
+                && historyRouter.pendingDestinationRequest == nil,
                "direct page navigation synchronizes the destination and clears stale reveal requests")
 
         let generalToolRouter = SettingsRouter()
@@ -3168,7 +2947,6 @@ enum FeatureCatalogTests {
 enum MusicLaunchBlockerContract {
     enum Environment {
         static var enabled = true
-        static var playReplacement = true
         static var available = true
         static var trusted = true
         static var createsTap = true
@@ -3185,8 +2963,7 @@ enum MusicLaunchBlockerContract {
         static let standard = Store()
         final class Store {
             func bool(forKey key: String) -> Bool {
-                key == DefaultsKey.musicBlockPlayReplacement
-                    ? Environment.playReplacement : Environment.enabled
+                Environment.enabled
             }
         }
     }

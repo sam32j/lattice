@@ -73,22 +73,19 @@ enum NotchLockScreenTests {
         typealias Layout = NotchLockScreenLayout
         for idle in [NotchIdleContent.battery, .agents] {
             suite.expect(!NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: idle,
-                companion: false, hiddenUntilHover: false, showsHiddenActivity: false),
+                hiddenUntilHover: false, showsHiddenActivity: false),
                 "unlock morphs directly to selected idle content instead of retracting first")
         }
         suite.expect(NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: .none,
-            companion: false, hiddenUntilHover: false, showsHiddenActivity: false),
+            hiddenUntilHover: false, showsHiddenActivity: false),
             "an empty unlock destination retracts behind the camera")
-        suite.expect(!NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: .none,
-            companion: true, hiddenUntilHover: false, showsHiddenActivity: false),
-            "an idle companion remains a visible unlock destination")
         suite.expect(NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: .agents,
-            companion: true, hiddenUntilHover: true, showsHiddenActivity: true),
-            "hide-until-hover suppresses idle content and the companion on unlock")
+            hiddenUntilHover: true, showsHiddenActivity: true),
+            "hide-until-hover suppresses idle content on unlock")
         suite.expect(!NotchLockScreenSupport.retractsOnUnlock(hasActivity: true, idle: .none,
-            companion: false, hiddenUntilHover: true, showsHiddenActivity: true)
+            hiddenUntilHover: true, showsHiddenActivity: true)
             && NotchLockScreenSupport.retractsOnUnlock(hasActivity: true, idle: .none,
-                companion: false, hiddenUntilHover: true, showsHiddenActivity: false),
+                hiddenUntilHover: true, showsHiddenActivity: false),
             "a hidden island hands off to activity only when explicitly allowed")
         // Measured on the lock screen of a 1470 by 956 point display: the
         // clock ends 236 points from the top, the login controls take 218.
@@ -129,29 +126,23 @@ enum NotchLockScreenTests {
         suite.expect(Layout.rowFrame(in: CGRect(x: 0, y: 0, width: 400, height: 956)) == nil
                      && Layout.playerFrame(in: CGRect(x: 0, y: 0, width: CGFloat.nan, height: 956)) == nil,
                      "a narrow or unreadable display keeps the lock screen as it is")
-        // The fit a person sets moves the island's camera. The locked island
-        // is drawn at exactly the fitted camera's height and the music strip's
-        // size, even when the fit leaves half a point or the width is odd; only
-        // its window grows out to whole points, with the extra room clear.
-        let fits = [NotchCameraFit(width: 6, height: 3), NotchCameraFit(width: 0, height: 0.5),
-                    NotchCameraFit(width: 0, height: -0.5), NotchCameraFit(width: 1, height: 1.5)]
-        for fit in fits {
-            let fitted = NotchGeometry(screen: measured, safeAreaTop: 32, cameraWidth: 179, cameraFit: fit)
+        for height: CGFloat in [32, 32.5, 31.5, 33.5] {
+            let fitted = NotchGeometry(screen: measured, safeAreaTop: height, cameraWidth: 179)
             let music = fitted.lockScreenMusicGeometry
             let camera = fitted.bareCutout
             guard let surface = Layout.islandSurface(in: measured, cameraWidth: camera.width, cameraHeight: camera.height,
                                                      wing: music.compactActivityWingWidth) else {
-                suite.expect(false, "a notched display has room for the padlock with a fit of \(fit)")
+                suite.expect(false, "a notched display has room for the padlock at height \(height)")
                 continue
             }
             let window = Layout.islandFrame(around: surface)
-            suite.expect(surface.height == 32 + fit.height && surface.height == camera.height
+            suite.expect(surface.height == height && surface.height == camera.height
                          && surface.size == music.compactActivitySize
                          && surface.maxY == measured.maxY && surface.midX == measured.midX,
-                         "with a fit of \(fit) the padlock's island is the fitted camera's height and the strip's size, centred on the camera")
+                         "at height \(height) the padlock's island is the camera's height and the strip's size, centred on the camera")
             suite.expect(window == window.integral && window.contains(surface) && window.maxY == surface.maxY
                          && window.width - surface.width < 2 && window.height - surface.height < 1,
-                         "with a fit of \(fit) the island's window lands on whole points around it, the island at its top")
+                         "at height \(height) the island's window lands on whole points around it, the island at its top")
         }
         var crowded = NotchGeometry(screen: measured, safeAreaTop: 32, cameraWidth: 179)
         let wing = crowded.lockScreenMusicGeometry.compactActivityWingWidth

@@ -34,8 +34,7 @@ enum UtilitySettingsTests {
         for feature in [AppFeature.focusFollowsMouse, .keyboardDebounce] {
             let item = SettingsSearchItem(id: .feature(feature), destination: feature.settingsDestination,
                                           title: feature.rawValue, icon: feature.symbolName, feature: feature)
-            let route = SettingsSearchSupport.route(for: item, isAvailable: { _ in false })
-            expect(route.destination == feature.settingsDestination && route.targetFeature == nil,
+            expect(item.destination == feature.settingsDestination,
                    "a disabled input control routes to its permanent preferences rather than a missing hub row")
         }
     }

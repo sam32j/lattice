@@ -23,7 +23,7 @@ struct MetricsTests {
                 MetricsFeatureTests.run(suite)
                 DiskCapacityTests.run(suite)
                 ConnectedUSBDeviceTests.run(suite)
-                MenuBarBatteryWarningTests.run(suite)
+                MenuBarBatteryTests.run(suite)
                 ProcessNameContract.run(suite)
                 SystemMonitorCPUTests.run(suite)
                 SystemMonitorPlanTests.run(suite)

@@ -15,25 +15,6 @@ extension NotchSettings {
         })
     }
 
-    var restsWithMascot: Bool {
-        enabled && !(hover && hideUntilHover) && mascotEnabled && !mascotHidesWhenIdle && features.isAvailable(.notchMascot)
-    }
-
-    /// The companion where it rests, beside a camera drawn black on black.
-    var restingMascot: some View {
-        let look = NotchMascotLook(style: NotchMascotStyle(rawValue: mascotStyle) ?? .minimal,
-                                   shape: NotchMascotShape(rawValue: mascotShape) ?? .ball,
-                                   palette: NotchMascotPalette(rawValue: mascotPalette) ?? .pearl)
-        let right = NotchMascotSide(rawValue: mascotSide) == .right
-        return HStack(spacing: 14) {
-            if right { Color.clear.frame(width: 12, height: 12) }
-            else { NotchMascotView(look: look, size: 12, idles: false).frame(width: 12, height: 12) }
-            RoundedRectangle(cornerRadius: 4).fill(.black).frame(width: 20, height: 12)
-            if right { NotchMascotView(look: look, size: 12, idles: false).frame(width: 12, height: 12) }
-            else { Color.clear.frame(width: 12, height: 12) }
-        }
-    }
-
     /// A resting choice. One the island cannot rest with just now stays
     /// choosable, dimmed, with what brings it back under it. The choice the
     /// island rests with is marked, and a saved one that waits keeps a fainter
@@ -94,9 +75,6 @@ extension NotchSettings {
         }
     }
 
-
-
-
     func moduleBinding(_ module: NotchModule) -> Binding<Bool> {
         Binding {
             (module != .timer || timerEnabled) && (module != .camera || cameraEnabled)
@@ -136,7 +114,7 @@ extension NotchSettings {
          String(cameraEnabled), String(accessoriesEnabled), String(hapticFeedback),
          String(shelfWindow), String(dragReveal),
          String(hoverExpand), String(hideUntilHover), String(hiddenShowsActivity), String(showActivityInFullscreen), String(coversMenus),
-         display, silhouette, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
+         display, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
          String(brightness), String(keyboardLight),
          String(microphone), String(battery), String(clipboard), String(clipboardWindow), String(snippetsWindow), clipboardCardSize,
          String(trackChange), String(captureOpenEditor), String(showInCaptures),

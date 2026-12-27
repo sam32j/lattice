@@ -99,13 +99,11 @@ enum ShelfDropRoutingContract {
         var expandedGeometry: NotchGeometry { geometry }
         var surfaceSize: CGSize { geometry.expandedSize(module: .files) }
         var opened: [NotchModule] = []
-        var reactions: [NotchMascotReaction] = []
         var offerChanges = 0
         var offeredFileDrop: Int? { didSet { offerChanges += 1 } }
         var softened: [Bool] = []
         enum ContentTransition { case replace }
         func refreshPresentation(transitionContent: ContentTransition) {}
-        func reactMascot(_ reaction: NotchMascotReaction, patience: TimeInterval = 8) { reactions.append(reaction) }
         func open(_ module: NotchModule, pinned: Bool = false, takeFocus: Bool = true,
                   crossfadeContent: Bool = false) {
             opened.append(module)
@@ -307,8 +305,6 @@ enum ShelfDropRoutingTests {
                 suite.expect(notch.opened == (accepted ? [.files] : [])
                        && notch.heldDrag == !accepted && notch.dragPlaceholder == !accepted,
                        "only accepted deliveries open files and release the island placeholder")
-                suite.expect(notch.reactions == (accepted ? [.celebrate] : []),
-                       "the companion cheers only a file that landed")
                 suite.expect(!canvas.finishDrop(board), "one gesture cannot deliver twice")
 
                 let dockDrop = Context.NSDraggingInfo(draggingPasteboard: board,

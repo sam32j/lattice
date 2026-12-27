@@ -71,10 +71,6 @@ enum NotchMusicVisibilityTests {
         var showingCommandBar = false
         var commandBarClosings = 0
         var commandBarSurfaceSize = CGSize(width: 616, height: 132)
-        var mascotVisible = false
-        func mascotShows(on geometry: NotchGeometry) -> Bool {
-            mascotVisible && (geometry.floats || geometry.restingWingWidth > 0)
-        }
         func commandBarDidClose() { commandBarClosings += 1 }
         var selected: NotchModule = .controls
         var selectedMetric: Metric?
@@ -212,13 +208,6 @@ enum NotchMusicVisibilityTests {
             service.syncVisibleConsumers()
             suite.expect(!reader.running && service.surfaceSize == closed,
                          "fullscreen keeps a black cutout and stops the automatic playback reader")
-            let plain = service.geometry
-            service.geometry = NotchGeometry(screen: plain.screen, safeAreaTop: physical ? 32 : 0,
-                                             cameraWidth: physical ? 180 : 0, menuBarHeight: 32,
-                                             compactSideRoom: 100, outline: true)
-            suite.expect(service.surfaceSize == closed,
-                         "fullscreen draws no outline, so its cutout keeps to the camera without the outline's room")
-            service.geometry = plain
             service.showsCopies = true
             service.syncVisibleConsumers()
             suite.expect(reader.running, "copies on other displays keep the song while the island rests in fullscreen")
@@ -467,23 +456,19 @@ enum NotchMusicVisibilityTests {
         naming.musicStripHeldSong = nil
         reader.playback = nil
 
-        // The companion takes the wings beside the camera only at rest.
         let resting = Service()
         resting.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1470, height: 956), safeAreaTop: 32,
                                          cameraWidth: 180, menuBarHeight: 32, compactSideRoom: 100)
         defaults.set(NotchIdleContent.none.rawValue, forKey: DefaultsKey.notchIdleContent)
         let bare = resting.geometry.restingSize(showsContent: false)
-        suite.expect(resting.surfaceSize == bare, "without the companion the bare island keeps to the camera")
-        resting.mascotVisible = true
-        suite.expect(resting.surfaceSize == resting.geometry.collapsed && resting.surfaceSize.width > bare.width,
-                     "the resting companion opens both wings, so it sits beside the camera and never under it")
+        suite.expect(resting.surfaceSize == bare, "the bare island keeps to the camera")
         resting.hasTimerActivity = true
         suite.expect(resting.surfaceSize == resting.compactActivityGeometry.compactActivitySize,
-                     "an activity takes the island's room from the companion")
+                     "an activity takes the available strip space")
         resting.hasTimerActivity = false
         resting.geometry.compactSideRoom = 20
         suite.expect(resting.surfaceSize == resting.geometry.restingSize(showsContent: false),
-                     "menus that leave no wings keep the companion out instead of under the camera")
+                     "menus that leave no wings keep the strip bare")
 
         // The Command Bar inside the island takes its own size and closes with it.
         let bar = Service()

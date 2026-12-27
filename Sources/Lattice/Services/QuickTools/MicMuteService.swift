@@ -280,7 +280,6 @@ final class MicMuteService: ObservableObject {
 
     private func announceChange(muted: Bool) {
         let shownInIsland = NotchService.shared.showMicrophone(muted: muted)
-        NotchService.shared.reactMascot(muted ? .hush : .perk)
         guard !shownInIsland else { return }
         QuickToolHUD.show(icon: muted ? "mic.slash.fill" : "mic.fill",
                           message: muted ? L10n.shared.s.micMutedHUD : L10n.shared.s.micUnmutedHUD)

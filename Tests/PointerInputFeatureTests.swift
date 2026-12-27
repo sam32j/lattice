@@ -2213,8 +2213,7 @@ enum PointerInputFeatureTests {
                "the Super key preferences travel in a backup, the mapping state stays behind")
         suite.expect(AppFeature.superKey.enabledKeys == [DefaultsKey.superKeyEnabled]
                 && AppFeature.superKey.permissions == [.accessibility]
-                && AppFeature.superKey.group == .mouseKeyboard
-                && AppFeature.superKey.energyProfile == .inputs,
+                && AppFeature.superKey.group == .mouseKeyboard,
                "the hub knows the super key's switch and native input switching needs no Automation")
         suite.expect(FeatureVisibilitySupport.features(for: .keyboard).isEmpty
                 && FeatureVisibilitySupport.isPageVisible(.keyboard, isAvailable: { _ in false })

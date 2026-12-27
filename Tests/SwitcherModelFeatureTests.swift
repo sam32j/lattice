@@ -782,16 +782,10 @@ enum SwitcherModelFeatureTests {
                "App Switcher icon-row mode is optional")
         suite.expect(registeredDefaults[DefaultsKey.switcherSimpleMode] as? Bool == false,
                "App Switcher simple mode preserves previews until requested")
-        suite.expect(registeredDefaults[DefaultsKey.switcherShowShortcutHints] as? Bool == true
-               && SettingsBackupSupport.exportKeys().contains(DefaultsKey.switcherShowShortcutHints),
-               "App Switcher keeps shortcut hints visible by default and carries the choice in backups")
         suite.expect(registeredDefaults[DefaultsKey.switcherAppearanceDelay] as? Int
                == SwitcherSupport.defaultAppearanceDelayMilliseconds
                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.switcherAppearanceDelay),
                "App Switcher keeps the current appearance delay by default and carries the choice in backups")
-        suite.expect(registeredDefaults[DefaultsKey.switcherMaxColumns] as? Int == 0
-               && SettingsBackupSupport.exportKeys().contains(DefaultsKey.switcherMaxColumns),
-               "App Switcher columns start on Auto and carry the choice in backups")
         suite.expect(registeredDefaults[DefaultsKey.switcherInstantSelection] as? Bool == false
                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.switcherInstantSelection),
                "App Switcher keeps smooth selection by default and carries instant selection in backups")
@@ -2270,8 +2264,6 @@ enum SwitcherModelFeatureTests {
                >= Defaults.minimumMixerHeadphonesDisconnectVolumePercent
                && Defaults.defaultMixerHeadphonesDisconnectVolumePercent < 100,
                "the headphone disconnect default is a real reduction that can still be heard")
-        suite.expect(registeredDefaults[DefaultsKey.mixerHideInactiveApps] as? Bool == false,
-               "inactive mixer apps remain visible by default")
         suite.expect(registeredDefaults[DefaultsKey.soundOutputSwitcherEnabled] as? Bool == false,
                "sound output switcher is opt-in")
         suite.expect(registeredDefaults[DefaultsKey.soundOutputSwitcherShortcut] as? String

@@ -150,65 +150,6 @@ enum NotchSilhouette: String, CaseIterable {
 
 enum NotchSize: String, CaseIterable {
     case compact, spacious
-
-    static func clamped(_ value: Double, to range: ClosedRange<Double>, fallback: Double) -> Double {
-        value.isFinite ? min(range.upperBound, max(range.lowerBound, value)) : fallback
-    }
-}
-
-/// A correction to the camera housing macOS reports. The report is rounded
-/// to points while the cutout follows the panel's own pixels, so on some Macs
-/// and resolutions an edge of the real notch can show past the island.
-struct NotchCameraFit: Equatable {
-    static let widthRange = -10.0...10.0
-    static let heightRange = -6.0...6.0
-    static let zero = NotchCameraFit(width: 0, height: 0)
-
-    let width: CGFloat
-    let height: CGFloat
-
-    /// Whole points keep the island centred on the camera's pixels, and half
-    /// points are whole pixels on the notched panels; a value written by hand
-    /// is brought back to those steps.
-    init(width: Double, height: Double) {
-        self.width = NotchSize.clamped(width, to: Self.widthRange, fallback: 0).rounded()
-        self.height = (NotchSize.clamped(height, to: Self.heightRange, fallback: 0) * 2).rounded() / 2
-    }
-
-    static func current(in defaults: UserDefaults = .standard) -> NotchCameraFit {
-        NotchCameraFit(width: defaults.double(forKey: DefaultsKey.notchCameraFitWidth),
-                       height: defaults.double(forKey: DefaultsKey.notchCameraFitHeight))
-    }
-}
-
-/// A capsule sized and placed by hand. By itself it takes the height of the
-/// menu bar around it; a fit makes it wider or narrower at rest, taller or
-/// shorter from its top edge, and lowers it from the top of the display.
-/// Width and height reach as far each way, so an untouched slider rests in
-/// the middle, as the camera fit's do.
-struct NotchCapsuleFit: Equatable {
-    static let widthRange = -40.0...40.0
-    static let heightRange = -4.0...4.0
-    static let dropRange = 0.0...20.0
-    static let zero = NotchCapsuleFit(width: 0, height: 0, drop: 0)
-
-    let width: CGFloat
-    let height: CGFloat
-    let drop: CGFloat
-
-    /// Whole points keep the capsule's edges on pixels, and even widths keep
-    /// it centred; a value written by hand is brought back to those steps.
-    init(width: Double, height: Double, drop: Double) {
-        self.width = (NotchSize.clamped(width, to: Self.widthRange, fallback: 0) / 2).rounded() * 2
-        self.height = NotchSize.clamped(height, to: Self.heightRange, fallback: 0).rounded()
-        self.drop = NotchSize.clamped(drop, to: Self.dropRange, fallback: 0).rounded()
-    }
-
-    static func current(in defaults: UserDefaults = .standard) -> NotchCapsuleFit {
-        NotchCapsuleFit(width: defaults.double(forKey: DefaultsKey.notchCapsuleFitWidth),
-                        height: defaults.double(forKey: DefaultsKey.notchCapsuleFitHeight),
-                        drop: defaults.double(forKey: DefaultsKey.notchCapsuleFitDrop))
-    }
 }
 
 /// How an open page uses the island's top row. The island names no page:
@@ -468,8 +409,6 @@ enum NotchLayout {
         min(surfaceRadius(height: .infinity) - (horizontalInset - shoulder), size * 0.3)
     }
     static func shoulder(height: CGFloat) -> CGFloat { min(shoulder, height * 0.19) }
-    /// The optional outline's stroke. Only its inner half, inside the island, shows.
-    static let outlineWidth: CGFloat = 2
 
     /// Adds a G2 continuous squircle curve rounding from `start` to `end` through `corner`.
     static func addSquircleCorner(to path: CGMutablePath,
@@ -961,7 +900,6 @@ enum NotchLayout {
         timerRulerHeight
     }
 
-
     /// The cover and the song, level with the cover's foot. Beside a camera
     /// row `band` high the song sits below the camera and the cover reaches
     /// up beside it.
@@ -1025,11 +963,6 @@ struct NotchControlsLayout: Equatable {
 
 enum NotchIdleContent: String, CaseIterable {
     case none, battery, music, agents
-}
-
-/// How urgently the charge is shown: amber for the early warning, red when low.
-enum BatteryWarning: Equatable {
-    case none, early, low
 }
 
 /// Resizing can send hover exits and entries without any pointer movement.
@@ -1402,9 +1335,6 @@ final class NotchMirrorModel: ObservableObject {
     @Published private(set) var size: CGSize
     @Published private(set) var activity: NotchCompactActivity?
     var shown = false
-    /// The outline last drawn around it, and whether a timer's color tinted it.
-    var outline: Bool?
-    var timerOutline = false
 
     init(geometry: NotchGeometry, size: CGSize) {
         self.geometry = geometry
@@ -2837,49 +2767,6 @@ enum NotchSupport {
         defaults.object(forKey: DefaultsKey.notchCoversMenus) as? Bool ?? true
     }
 
-    static let defaultLowBatteryThreshold = 10
-    static let lowBatteryThresholdRange = 1...99
-    static let defaultEarlyBatteryThreshold = 20
-    static let earlyBatteryThresholdRange = 2...100
-
-    static func sanitizedLowBatteryThreshold(_ value: Int) -> Int {
-        min(lowBatteryThresholdRange.upperBound, max(lowBatteryThresholdRange.lowerBound, value))
-    }
-
-    static func sanitizedEarlyBatteryThreshold(_ value: Int) -> Int {
-        min(earlyBatteryThresholdRange.upperBound, max(earlyBatteryThresholdRange.lowerBound, value))
-    }
-
-    /// The charge turns red at or below the chosen level once the person asks
-    /// for it, and amber a little earlier when they want a first warning.
-    /// Neither shows while the Mac is plugged in.
-    static func batteryWarning(percent: Int?, externalConnected: Bool, tint: Bool, threshold: Int,
-                               early: Bool = true, earlyThreshold: Int = defaultEarlyBatteryThreshold) -> BatteryWarning {
-        guard tint, !externalConnected, let percent else { return .none }
-        if percent <= sanitizedLowBatteryThreshold(threshold) { return .low }
-        if early, percent <= sanitizedEarlyBatteryThreshold(earlyThreshold) { return .early }
-        return .none
-    }
-
-    static func batteryWarning(percent: Int?, externalConnected: Bool,
-                               in defaults: UserDefaults = .standard) -> BatteryWarning {
-        batteryWarning(percent: percent, externalConnected: externalConnected,
-                       tint: defaults.bool(forKey: DefaultsKey.notchLowBatteryTint),
-                       threshold: defaults.object(forKey: DefaultsKey.notchLowBatteryThreshold) as? Int
-                           ?? defaultLowBatteryThreshold,
-                       early: defaults.object(forKey: DefaultsKey.notchLowBatteryEarly) as? Bool ?? true,
-                       earlyThreshold: defaults.object(forKey: DefaultsKey.notchLowBatteryEarlyThreshold) as? Int
-                           ?? defaultEarlyBatteryThreshold)
-    }
-
-    /// The menu bar's battery reading follows the same warning unless the
-    /// person keeps it to the island.
-    static func menuBarBatteryWarning(percent: Int?, externalConnected: Bool,
-                                      in defaults: UserDefaults = .standard) -> BatteryWarning {
-        guard defaults.object(forKey: DefaultsKey.notchLowBatteryMenuBar) as? Bool ?? true else { return .none }
-        return batteryWarning(percent: percent, externalConnected: externalConnected, in: defaults)
-    }
-
     /// The closed island stays out of sight until the pointer reaches it.
     /// Unless set to show activity, it shows no notices while it waits.
     static func hidesUntilHover(in defaults: UserDefaults = .standard) -> Bool {
@@ -3149,7 +3036,7 @@ struct NotchGeometry: Equatable {
     let cameraWidth: CGFloat
     let physicalCamera: CGRect?
     /// The island's camera region, including optional menu-bar coverage,
-    /// manual fit and outline clearance, rather than just the hardware inset.
+    /// the menu bar gap when requested.
     let cameraHeight: CGFloat
     let isNotched: Bool
     let layout: NotchSize
@@ -3178,11 +3065,6 @@ struct NotchGeometry: Equatable {
     var systemPillGap: CGFloat = 0
     /// What the open island's top row wraps.
     private var openCameraWidth: CGFloat { max(cameraWidth, systemPillGap) }
-    /// How far past a physical camera an outlined island reaches on each side
-    /// and below. The line is drawn inside the island's edge, so an island
-    /// that only covers the camera would hide it behind the housing.
-    let outlineRoom: CGFloat
-    private let capsuleWidthFit: CGFloat
     var compactSideRoom: CGFloat?
     /// The strip is hovered, so its wings step out of the system pill's reach.
     var clearsSystemPill = false
@@ -3207,8 +3089,8 @@ struct NotchGeometry: Equatable {
 
     init(screen: CGRect, safeAreaTop: CGFloat, cameraWidth: CGFloat, physicalCameraX: CGFloat? = nil, layout: NotchSize = .compact,
          menuBarHeight: CGFloat = 24, compactSideRoom: CGFloat? = nil,
-         cameraFit: NotchCameraFit = .zero, silhouette: NotchSilhouette = .notch, capsuleFit: NotchCapsuleFit = .zero,
-         hideMenuBarGap: Bool = false, outline: Bool = false, barEdge: CGFloat = 0,
+         silhouette: NotchSilhouette = .notch,
+         hideMenuBarGap: Bool = false, barEdge: CGFloat = 0,
          cameraDrop: CGFloat = 0, besideSystemIsland: CGRect? = nil) {
         self.screen = screen
         self.layout = layout
@@ -3219,8 +3101,6 @@ struct NotchGeometry: Equatable {
         cameraCapsule = drop > 0
         physicalCamera = isNotched ? CGRect(x: physicalCameraX ?? (screen.midX - cameraWidth / 2),
                                            y: screen.maxY - drop - safeAreaTop, width: cameraWidth, height: safeAreaTop) : nil
-        // Only a physical camera has an outline to match; a simulated one follows the bar.
-        let fit = isNotched ? cameraFit : .zero
         // A capsule replaces only a simulated cutout. It is as wide as the
         // cutout of the bar it sits in with its usual margins, so a bar hidden
         // on one display and shown on another draws the same capsule on both.
@@ -3233,48 +3113,38 @@ struct NotchGeometry: Equatable {
         let gap: CGFloat? = beside != nil ? 0
             : !isNotched && silhouette == .capsule ? NotchLayout.capsuleGap(barHeight: barHeight) : nil
         floatingGap = gap
-        // A fitted capsule grows from its top edge, keeping its margins.
-        let capsuleFit = gap == nil || beside != nil ? NotchCapsuleFit.zero : capsuleFit
-        // An outline around a camera capsule reaches above it as well, and so
-        // does a widened island, over the room the system's own pill takes as
-        // the pointer nears it.
-        let room = isNotched && outline ? NotchLayout.outlineWidth : 0
         let lift = cameraCapsule ? min(drop, NotchLayout.systemPillHoverOutset.top) : 0
-        let capsuleTop = cameraCapsule ? min(drop, lift + room) : 0
         cameraLift = lift
-        floatingDrop = cameraCapsule ? drop - capsuleTop
-            : beside.map { max(0, ((screen.maxY - $0.maxY) * 2).rounded() / 2) } ?? capsuleFit.drop
-        capsuleWidthFit = capsuleFit.width
+        floatingDrop = cameraCapsule ? drop - lift
+            : beside.map { max(0, ((screen.maxY - $0.maxY) * 2).rounded() / 2) } ?? 0
         // The bar ends in a hairline, `barEdge` thick, that reads as its edge:
         // the capsule's margin below is measured from it, as the one above is
         // from the top of the display, so the capsule shows centred in the
         // bar. Its width keeps following the whole bar.
         let edge = barEdge.isFinite ? min(max(0, barEdge), 1) : 0
-        let fullStrip = gap.map { max(barHeight + capsuleFit.height, $0 * 2 + 12) }
+        let fullStrip = gap.map { max(barHeight, $0 * 2 + 12) }
         let stripHeight = beside.map { $0.height.rounded() }
-            ?? gap.map { max(barHeight - edge + capsuleFit.height, $0 * 2 + 12) } ?? barHeight
+            ?? gap.map { max(barHeight - edge, $0 * 2 + 12) } ?? barHeight
         let profileHeight = gap.flatMap { gap in fullStrip.map { $0 - (gap - NotchLayout.capsuleMargin) * 2 } }
             ?? barHeight
         // A capsule's camera is only the room it keeps, on whole points.
         let simulated = 180 * profileHeight / 32
-        // A simulated cutout sits on the menu bar, where its outline already shows.
-        outlineRoom = room
         // Beside the system's island the bare capsule is a circle, and its
         // strips take only the room the menus leave on its left.
         let besideBare = (stripHeight + NotchLayout.shoulder(height: stripHeight) * 2).rounded(.up)
-        self.cameraWidth = min(isNotched ? max(0, cameraWidth + fit.width + room * 2)
+        self.cameraWidth = min(isNotched ? max(0, cameraWidth)
                                : beside != nil ? besideBare
-                               : gap == nil ? simulated : (simulated + capsuleFit.width).rounded(),
+                               : gap == nil ? simulated : simulated.rounded(),
                                screen.width * 0.7)
         if cameraCapsule {
             // The capsule floats in the bar: covering the bar would hang it
             // from the top edge again.
-            cameraHeight = min(max(0, safeAreaTop + fit.height + capsuleTop + room), 64)
+            cameraHeight = min(max(0, safeAreaTop + lift), 64)
         } else if isNotched {
             // The menu bar can extend slightly below the camera's safe area.
-            // Optionally cover its full height before applying a manual fit.
+            // Optionally cover its full height.
             let baseHeight = hideMenuBarGap ? max(safeAreaTop, barHeight) : safeAreaTop
-            cameraHeight = min(max(0, baseHeight + fit.height + room), 64)
+            cameraHeight = min(max(0, baseHeight), 64)
         } else {
             cameraHeight = stripHeight
         }
@@ -3450,7 +3320,7 @@ struct NotchGeometry: Equatable {
         // Beside the system's island the bare capsule is a circle.
         if besideSystemIsland != nil { return CGSize(width: cameraWidth, height: cameraHeight) }
         let shoulders = NotchLayout.shoulder(height: stripHeight) * 2
-        let capsule = max(NotchLayout.capsuleRestingAspect * stripBodyHeight + capsuleWidthFit, stripBodyHeight * 2)
+        let capsule = max(NotchLayout.capsuleRestingAspect * stripBodyHeight, stripBodyHeight * 2)
         return CGSize(width: min(cameraWidth, (capsule + shoulders).rounded()), height: cameraHeight)
     }
     /// The shape a hidden island draws into: the camera's own black strip on
@@ -3459,12 +3329,7 @@ struct NotchGeometry: Equatable {
         let resting = restingSize(showsContent: false)
         return isNotched ? resting : CGSize(width: resting.width, height: 0)
     }
-    /// Full screen and the Lock Screen remove outline clearance while keeping
-    /// the chosen menu-bar coverage and manual fit.
-    var bareCutout: CGSize {
-        let resting = restingSize(showsContent: false)
-        return CGSize(width: max(0, resting.width - outlineRoom * 2), height: max(0, resting.height - outlineRoom))
-    }
+    var bareCutout: CGSize { restingSize(showsContent: false) }
     /// Music remains one row high, with the physical camera between its wings.
     /// Insufficient menu space hides the wings instead of growing below the camera.
     /// Beside a physical camera each wing is just wide enough for the cover or

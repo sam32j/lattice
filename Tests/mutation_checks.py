@@ -398,16 +398,6 @@ MUTATIONS = [
      "            || ((!hiddenUntilHover || NotchSupport.hiddenShowsActivity())",
      "            || ((!hiddenUntilHover)",
      "paused and out of sight, a hidden island set to show activity keeps reading for the next song"),
-    ("the companion visits a hidden island", "notch",
-     "Sources/Lattice/Services/Notch/NotchService.swift",
-     "        showsSystemFeedback && !hiddenUntilHover && (returning || !mascotInBar)",
-     "        showsSystemFeedback && (returning || !mascotInBar)",
-     "a hidden island set to show activity hosts no companion visit with nothing to show"),
-    ("a companion out of sight yields to an activity", "notch",
-     "Sources/Lattice/Services/Notch/NotchService.swift",
-     "            mascotRestedInView = mascotRestsInView && !expanded && !hiddenUntilHover",
-     "            mascotRestedInView = mascotRestsInView && !expanded",
-     "an activity bringing a hidden island into view finds no companion there to fade out"),
     ("a simulated cutout hidden in full screen ignores the hover set to open it", "notch",
      "Sources/Lattice/Services/Notch/NotchService.swift",
      "guard running, !suspended, !hiddenAtRestInFullscreen || watchesHiddenHover else",
@@ -994,10 +984,6 @@ MUTATIONS = [
      "        else if inside != wasInside { captureHover?(inside) }",
      "        else if hiddenUntilHover, inside != wasInside { captureHover?(inside) }",
      "the pointer reaching a simulated cutout hidden in full screen pauses its held capture once"),
-    ("companion hides from under the pointer", "notch", "Sources/Lattice/Services/Notch/NotchService.swift",
-     "        if !now, mascotRestsInView, windowHost?.containsHover(NSEvent.mouseLocation) == true {\n",
-     "        if false {\n",
-     "it never hides while the pointer is on it, looking at it or petting it"),
     ("editor toggle stops routing captures directly to the editor", "screenshots",
      "Sources/Lattice/Services/QuickTools/ScreenshotService.swift",
      "        if defaults.bool(forKey: DefaultsKey.screenshotOpenEditorAfterCapture) {",
@@ -1342,51 +1328,6 @@ MUTATIONS = [
      "return SystemMonitorPanelNeeds(power: true)",
      "return SystemMonitorPanelNeeds(power: true, powerCard: true)",
      "the Power and Battery time detail does not read peripheral batteries"),
-    ("browser covers start on", "notch-music",
-     "Sources/Lattice/Core/Defaults.swift",
-     "        DefaultsKey.notchBrowserCovers: false,\n",
-     "        DefaultsKey.notchBrowserCovers: true,\n",
-     "browser covers stay off until their option is turned on"),
-    ("browser covers ignore their option", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "\n            && defaults.bool(forKey: DefaultsKey.notchBrowserCovers)",
-     "",
-     "browser covers stay off until their option is turned on"),
-    ("a browser tab that starts with the song gives its cover", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "        if page == track { return true }\n",
-     "        if page.hasPrefix(track) { return true }\n",
-     "a short song title takes only the tab that names it whole, never one that starts with or mentions it"),
-    ("a browser tab reads as its newest history entry", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "let current = min(max((tab[\"index\"] as? Int ?? entries.count) - 1, 0), entries.count - 1)",
-     "let current = entries.count - 1",
-     "each tab reads as the page it shows now, not its back history or the page it went back from"),
-    ("Apple is asked from a session saved before the lookup", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "        savedAt >= lookupStarted && tabs.contains",
-     "        tabs.contains",
-     "only YouTube tabs stay after reading, and only a session saved since the lookup began that shows YouTube Music lets Apple be asked"),
-    ("browser covers are looked up with their option off", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "        guard isEnabled(in: defaults),\n              let bundle = playback.track.appBundleIdentifier,",
-     "        guard let bundle = playback.track.appBundleIdentifier,",
-     "browser covers stay off until their option is turned on"),
-    ("two songs that share a title share a browser cover", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "        return [bundle, playback.track.artist ?? \"\", title].joined(separator: \"\\n\")\n",
-     "        return [bundle, title].joined(separator: \"\\n\")\n",
-     "only a Firefox-family song is looked up, and two songs that share a title keep their own covers"),
-    ("a browser session of any size is decoded", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "        guard size > 0, size <= maximumSessionBytes else { return nil }\n",
-     "        guard size > 0 else { return nil }\n",
-     "a session that would decode past its size cap reads as nothing"),
-    ("Apple album art loads from any host", "notch-music",
-     "Sources/Lattice/Services/Notch/NotchBrowserArtworkSupport.swift",
-     "              cover.host?.lowercased().hasSuffix(\".mzstatic.com\") == true else { return nil }\n",
-     "              cover.host != nil else { return nil }\n",
-     "album art loads only from Apple's image servers, whatever the reply names"),
     ("an output level the labels show as 0% stays unmuted", "mixer",
      "Sources/Lattice/Services/Audio/AppVolumeMixer.swift",
      "                let mutes = MixerRoutingSupport.mutesOutput(atVolume: value)\n",
@@ -1696,7 +1637,6 @@ MUTATIONS = [
      "no window over a display needs no closer look"),
 ]
 
-
 def run(directory, arguments):
     process = subprocess.Popen(["./build.sh", *arguments], cwd=directory,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -1708,7 +1648,6 @@ def run(directory, arguments):
         process.communicate()
         raise RuntimeError("Mutation run timed out; this is not a detected regression")
     return process.returncode, output
-
 
 def main():
     with tempfile.TemporaryDirectory(prefix="vorss-mutation-") as temporary:
@@ -1745,7 +1684,6 @@ def main():
             finally:
                 path.write_text(original)
         print(f"MUTATION CHECKS OK ({len(MUTATIONS)} regressions detected)", flush=True)
-
 
 if __name__ == "__main__":
     main()

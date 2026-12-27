@@ -15,7 +15,6 @@ enum FeatureAvailabilityTransitionTests {
         static var bindings: [AppFeature: () -> Void] = [:]
         let defaults: UserDefaults
         var loadedThisSession = Set<AppFeature>()
-        var offerableThisSession = Set<AppFeature>()
         var revision = 0
         init(_ defaults: UserDefaults) { self.defaults = defaults }
         func savedPreferences() -> [String: Any] { [:] }
@@ -129,8 +128,7 @@ enum FeatureAvailabilityTransitionTests {
                      "a malformed saved shortcut cannot install Cleaning Mode")
         defaults.removeObject(forKey: DefaultsKey.cleaningModeShortcut)
         defaults.removeObject(forKey: DefaultsKey.cleaningModeShortcutEnabled)
-        suite.expect(AppFeature.features(in: .monitor).allSatisfy(\.isManagedOnDedicatedPage)
-                     && AppFeature.hubFeatures(in: .monitor).isEmpty,
+        suite.expect(AppFeature.features(in: .monitor).allSatisfy(\.isManagedOnDedicatedPage),
                      "monitor module installation belongs exclusively to Activity Monitor")
         suite.expect(FeatureVisibilitySupport.isPageVisible(.monitor, isAvailable: { _ in false }),
                      "Activity Monitor stays reachable with every module uninstalled")
@@ -163,11 +161,11 @@ enum FeatureAvailabilityTransitionTests {
         suite.expect(Set(calls) == Set(bundle) && calls.count == 3 && observed.allSatisfy { !$0 },
                      "screenshot uninstall tears down every companion against the final parent state")
         calls = []; observed = []
-        service.setAvailable(AppFeature.hubInstallableFeatures + [.screenshot], true)
+        service.setAvailable([.screenshot], true)
         suite.expect(Set(calls) == Set(bundle) && observed.allSatisfy { $0 },
                      "bulk install synchronizes companions after screenshot even in catalog order")
         calls = []; observed = []
-        service.setAvailable(AppFeature.hubInstallableFeatures + [.screenshot], false)
+        service.setAvailable([.screenshot], false)
         suite.expect(Set(calls) == Set(bundle) && observed.allSatisfy { !$0 },
                      "bulk removal tears down hidden companions after the parent changes")
         calls = []; observed = []
@@ -192,22 +190,8 @@ enum FeatureAvailabilityTransitionTests {
                      && !defaults.bool(forKey: DefaultsKey.colorPickerShortcutEnabled),
                      "orphaned shortcut migration never assigns a shortcut to a hidden companion")
 
-        defaults.set(false, forKey: DefaultsKey.focusFollowsMouseEnabled)
-        defaults.set(false, forKey: DefaultsKey.superKeyEnabled)
-        service.setAllAvailable(true)
-        suite.expect(!defaults.bool(forKey: DefaultsKey.focusFollowsMouseEnabled)
-                     && !defaults.bool(forKey: DefaultsKey.superKeyEnabled),
-                     "hub install-all leaves permanent mouse and keyboard controls off")
         defaults.set(true, forKey: DefaultsKey.focusFollowsMouseEnabled)
         defaults.set(true, forKey: DefaultsKey.superKeyEnabled)
-        service.setAllAvailable(false)
-        suite.expect(defaults.bool(forKey: DefaultsKey.focusFollowsMouseEnabled)
-                     && defaults.bool(forKey: DefaultsKey.superKeyEnabled),
-                     "hub uninstall-all preserves enabled mouse and keyboard preferences")
-        service.setAllAvailable(false)
-        suite.expect(defaults.bool(forKey: DefaultsKey.focusFollowsMouseEnabled)
-                     && defaults.bool(forKey: DefaultsKey.superKeyEnabled),
-                     "bulk-changing hub installations does not reset permanent input preferences")
         defaults.set(true, forKey: DefaultsKey.scrollInverterHorizontalEnabled)
         service.setAvailable([.focusFollowsMouse, .scrollInverter], false)
         suite.expect(defaults.bool(forKey: DefaultsKey.focusFollowsMouseEnabled)
@@ -228,17 +212,10 @@ enum FeatureAvailabilityTransitionTests {
         defaults.set(false, forKey: DefaultsKey.focusFollowsMouseEnabled)
         service.sync([.focusFollowsMouse])
         suite.expect(!running, "turning that input control off always reaches its service teardown")
-        service.loadedThisSession = [.focusFollowsMouse]
-        suite.expect(!service.needsRestartToUnload,
-                     "ordinary input toggle-off does not produce an uninstall restart prompt")
-
         defaults.set(false, forKey: AppFeature.dockClick.availabilityKey)
         defaults.set(true, forKey: DefaultsKey.dockClickMinimize)
         suite.expect(AppFeature.dockClick.isAvailable(in: defaults),
                      "Dock click behavior follows its own toggle rather than a retired installation gate")
-        service.setAllAvailable(false)
-        suite.expect(AppFeature.dockClick.isAvailable(in: defaults),
-                     "bulk uninstall does not disable Dock-owned behavior")
         defaults.set(true, forKey: AppFeature.pastePlain.availabilityKey)
         defaults.set(true, forKey: DefaultsKey.pastePlainEnabled)
         suite.expect(!AppFeature.pastePlain.isAvailable(in: defaults),

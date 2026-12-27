@@ -175,19 +175,19 @@ struct SettingsView: View {
     var settingsNavigationButtons: some View {
         let strings = SettingsNavigationStrings.localized(l10n.language)
         Button {
-            router.goBack(isPageVisible: isPageVisible)
+            router.goBack()
         } label: {
             Label(strings.back, systemImage: "chevron.backward")
         }
-        .disabled(!router.canGoBack(isPageVisible: isPageVisible))
+        .disabled(!router.canGoBack())
         .help(strings.back)
 
         Button {
-            router.goForward(isPageVisible: isPageVisible)
+            router.goForward()
         } label: {
             Label(strings.forward, systemImage: "chevron.forward")
         }
-        .disabled(!router.canGoForward(isPageVisible: isPageVisible))
+        .disabled(!router.canGoForward())
         .help(strings.forward)
     }
 
@@ -279,34 +279,22 @@ struct SettingsView: View {
     }
 
     func requestSearchItem(_ suggestion: SettingsSearchSuggestion) {
-        let routed = SettingsSearchSupport.route(for: suggestion)
         let highlightTitle: String? = {
-            if case .keyword = suggestion.id, routed.destination.sectionAnchor == nil {
+            if case .keyword = suggestion.id, suggestion.item.destination.sectionAnchor == nil {
                 return suggestion.title
             }
             return nil
         }()
-        router.request(routed.destination, targetFeature: routed.targetFeature,
+        router.request(suggestion.item.destination,
                        sidebarFeature: suggestion.item.feature,
                        highlightTitle: highlightTitle)
     }
 
-    /// Legacy destinations fall back to General. Disabling a feature keeps
-    /// its owning destination and navigation history reachable.
     func ensureVisiblePage() {
-        if !isPageVisible(router.page) {
-            router.page = .general
-            return
-        }
         if let fallback = SettingsSidebarSupport.fallbackDestination(
             for: router.destination, in: sidebarItems) {
             router.request(fallback, replacingVisit: true)
         }
     }
-
-    func isPageVisible(_ page: SettingsPage) -> Bool {
-        FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
-    }
-
 
 }

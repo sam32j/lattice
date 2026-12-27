@@ -8,8 +8,6 @@ struct WallpaperFeatureStrings {
     let pageTitle: String
     let enableManagement: String
     let hubDescription: String
-    /// Sentence form for the panel layout list, whose descriptions end in a stop.
-    let panelDescription: String
     let filterAll: String
     let filterOwn: String
     let filterApple: String
@@ -31,8 +29,6 @@ struct WallpaperFeatureStrings {
     let downloading: String
     let downloadFailed: String
     let applyFailed: String
-    let previousPage: String
-    let nextPage: String
 }
 
 extension FeatureStrings {
@@ -62,7 +58,6 @@ extension WallpaperFeatureStrings {
         pageTitle: "Wallpaper",
         enableManagement: "Wallpaper Management",
         hubDescription: "Pick a still wallpaper without opening System Settings",
-        panelDescription: "Pick a still wallpaper without opening System Settings.",
         filterAll: "All",
         filterOwn: "Imported",
         filterApple: "Apple",
@@ -83,16 +78,13 @@ extension WallpaperFeatureStrings {
         download: "Download",
         downloading: "Downloading…",
         downloadFailed: "Could not download the wallpaper",
-        applyFailed: "Could not set the wallpaper",
-        previousPage: "Previous",
-        nextPage: "Next"
+        applyFailed: "Could not set the wallpaper"
     )
 
     static let ptBR = WallpaperFeatureStrings(
         pageTitle: "Papel de parede",
         enableManagement: "Gerenciamento de papel de parede",
         hubDescription: "Escolha um papel de parede sem abrir os Ajustes do Sistema",
-        panelDescription: "Escolha um papel de parede sem abrir os Ajustes do Sistema.",
         filterAll: "Todos",
         filterOwn: "Importados",
         filterApple: "Apple",
@@ -113,16 +105,13 @@ extension WallpaperFeatureStrings {
         download: "Baixar",
         downloading: "Baixando…",
         downloadFailed: "Não foi possível baixar o papel de parede",
-        applyFailed: "Não foi possível definir o papel de parede",
-        previousPage: "Anterior",
-        nextPage: "Próximo"
+        applyFailed: "Não foi possível definir o papel de parede"
     )
 
     static let tr = WallpaperFeatureStrings(
         pageTitle: "Duvar kağıdı",
         enableManagement: "Duvar Kağıdı Yönetimi",
         hubDescription: "Sistem Ayarları’nı açmadan sabit bir duvar kağıdı seçin",
-        panelDescription: "Sistem Ayarları’nı açmadan sabit bir duvar kağıdı seçin.",
         filterAll: "Tümü",
         filterOwn: "İçe aktarılanlar",
         filterApple: "Apple",
@@ -143,16 +132,13 @@ extension WallpaperFeatureStrings {
         download: "İndir",
         downloading: "İndiriliyor…",
         downloadFailed: "Duvar kağıdı indirilemedi",
-        applyFailed: "Duvar kağıdı ayarlanamadı",
-        previousPage: "Önceki",
-        nextPage: "Sonraki"
+        applyFailed: "Duvar kağıdı ayarlanamadı"
     )
 
     static let ru = WallpaperFeatureStrings(
         pageTitle: "Обои",
         enableManagement: "Управление обоями",
         hubDescription: "Выберите статичные обои без открытия Системных настроек",
-        panelDescription: "Выберите статичные обои без открытия Системных настроек.",
         filterAll: "Все",
         filterOwn: "Импортированные",
         filterApple: "Apple",
@@ -173,16 +159,13 @@ extension WallpaperFeatureStrings {
         download: "Загрузить",
         downloading: "Загрузка…",
         downloadFailed: "Не удалось загрузить обои",
-        applyFailed: "Не удалось установить обои",
-        previousPage: "Назад",
-        nextPage: "Далее"
+        applyFailed: "Не удалось установить обои"
     )
 
     static let es = WallpaperFeatureStrings(
         pageTitle: "Fondo de pantalla",
         enableManagement: "Gestión de fondos de pantalla",
         hubDescription: "Elige un fondo fijo sin abrir Ajustes del Sistema",
-        panelDescription: "Elige un fondo fijo sin abrir Ajustes del Sistema.",
         filterAll: "Todos",
         filterOwn: "Importados",
         filterApple: "Apple",
@@ -203,15 +186,12 @@ extension WallpaperFeatureStrings {
         download: "Descargar",
         downloading: "Descargando…",
         downloadFailed: "No se pudo descargar el fondo",
-        applyFailed: "No se pudo establecer el fondo",
-        previousPage: "Anterior",
-        nextPage: "Siguiente"
+        applyFailed: "No se pudo establecer el fondo"
     )
     static let sk = WallpaperFeatureStrings(
         pageTitle: "Pozadie",
         enableManagement: "Správa tapiet",
         hubDescription: "Vyberte statické pozadie bez otvárania Systémových nastavení",
-        panelDescription: "Vyberte statické pozadie bez otvárania Systémových nastavení.",
         filterAll: "Všetky",
         filterOwn: "Importované",
         filterApple: "Apple",
@@ -232,16 +212,13 @@ extension WallpaperFeatureStrings {
         download: "Stiahnuť",
         downloading: "Sťahuje sa…",
         downloadFailed: "Pozadie sa nepodarilo stiahnuť",
-        applyFailed: "Pozadie sa nepodarilo nastaviť",
-        previousPage: "Predchádzajúca",
-        nextPage: "Ďalšia"
+        applyFailed: "Pozadie sa nepodarilo nastaviť"
     )
 
     static let de = WallpaperFeatureStrings(
         pageTitle: "Hintergrundbild",
         enableManagement: "Hintergrundbildverwaltung",
         hubDescription: "Wähle ein Standbild ohne die Systemeinstellungen zu öffnen",
-        panelDescription: "Wähle ein Standbild ohne die Systemeinstellungen zu öffnen.",
         filterAll: "Alle",
         filterOwn: "Importiert",
         filterApple: "Apple",
@@ -262,16 +239,13 @@ extension WallpaperFeatureStrings {
         download: "Laden",
         downloading: "Wird geladen…",
         downloadFailed: "Hintergrundbild konnte nicht geladen werden",
-        applyFailed: "Hintergrundbild konnte nicht gesetzt werden",
-        previousPage: "Zurück",
-        nextPage: "Weiter"
+        applyFailed: "Hintergrundbild konnte nicht gesetzt werden"
     )
 
     static let fr = WallpaperFeatureStrings(
         pageTitle: "Fond d’écran",
         enableManagement: "Gestion des fonds d’écran",
         hubDescription: "Choisissez une image fixe sans ouvrir Réglages Système",
-        panelDescription: "Choisissez une image fixe sans ouvrir Réglages Système.",
         filterAll: "Tous",
         filterOwn: "Importés",
         filterApple: "Apple",
@@ -292,16 +266,13 @@ extension WallpaperFeatureStrings {
         download: "Télécharger",
         downloading: "Téléchargement…",
         downloadFailed: "Impossible de télécharger le fond d’écran",
-        applyFailed: "Impossible de définir le fond d’écran",
-        previousPage: "Précédent",
-        nextPage: "Suivant"
+        applyFailed: "Impossible de définir le fond d’écran"
     )
 
     static let it = WallpaperFeatureStrings(
         pageTitle: "Sfondo",
         enableManagement: "Gestione sfondo",
         hubDescription: "Scegli uno sfondo fisso senza aprire Impostazioni di Sistema",
-        panelDescription: "Scegli uno sfondo fisso senza aprire Impostazioni di Sistema.",
         filterAll: "Tutti",
         filterOwn: "Importati",
         filterApple: "Apple",
@@ -322,16 +293,13 @@ extension WallpaperFeatureStrings {
         download: "Scarica",
         downloading: "Download in corso…",
         downloadFailed: "Impossibile scaricare lo sfondo",
-        applyFailed: "Impossibile impostare lo sfondo",
-        previousPage: "Precedente",
-        nextPage: "Successiva"
+        applyFailed: "Impossibile impostare lo sfondo"
     )
 
     static let ja = WallpaperFeatureStrings(
         pageTitle: "壁紙",
         enableManagement: "壁紙管理",
         hubDescription: "システム設定を開かずに静止壁紙を選べます",
-        panelDescription: "システム設定を開かずに静止壁紙を選べます。",
         filterAll: "すべて",
         filterOwn: "読み込み済み",
         filterApple: "Apple",
@@ -352,16 +320,13 @@ extension WallpaperFeatureStrings {
         download: "ダウンロード",
         downloading: "ダウンロード中…",
         downloadFailed: "壁紙をダウンロードできませんでした",
-        applyFailed: "壁紙を設定できませんでした",
-        previousPage: "前へ",
-        nextPage: "次へ"
+        applyFailed: "壁紙を設定できませんでした"
     )
 
     static let ko = WallpaperFeatureStrings(
         pageTitle: "배경화면",
         enableManagement: "배경화면 관리",
         hubDescription: "시스템 설정을 열지 않고 고정 배경을 고릅니다",
-        panelDescription: "시스템 설정을 열지 않고 고정 배경을 고릅니다.",
         filterAll: "전체",
         filterOwn: "가져온 항목",
         filterApple: "Apple",
@@ -382,15 +347,12 @@ extension WallpaperFeatureStrings {
         download: "다운로드",
         downloading: "다운로드 중…",
         downloadFailed: "배경화면을 다운로드할 수 없습니다",
-        applyFailed: "배경화면을 설정할 수 없습니다",
-        previousPage: "이전",
-        nextPage: "다음"
+        applyFailed: "배경화면을 설정할 수 없습니다"
     )
     static let uk = WallpaperFeatureStrings(
         pageTitle: "Шпалера",
         enableManagement: "Керування шпалерами",
         hubDescription: "Вибирайте статичну шпалеру, не відкриваючи Системні параметри",
-        panelDescription: "Вибирайте статичну шпалеру, не відкриваючи Системні параметри.",
         filterAll: "Усі",
         filterOwn: "Імпортовані",
         filterApple: "Apple",
@@ -411,16 +373,13 @@ extension WallpaperFeatureStrings {
         download: "Завантажити",
         downloading: "Завантаження…",
         downloadFailed: "Не вдалося завантажити шпалеру",
-        applyFailed: "Не вдалося встановити шпалеру",
-        previousPage: "Назад",
-        nextPage: "Далі"
+        applyFailed: "Не вдалося встановити шпалеру"
     )
 
     static let zhHans = WallpaperFeatureStrings(
         pageTitle: "壁纸",
         enableManagement: "壁纸管理",
         hubDescription: "无需打开系统设置即可选择静态壁纸",
-        panelDescription: "无需打开系统设置即可选择静态壁纸。",
         filterAll: "全部",
         filterOwn: "已导入",
         filterApple: "仅 Apple",
@@ -441,16 +400,13 @@ extension WallpaperFeatureStrings {
         download: "下载",
         downloading: "正在下载…",
         downloadFailed: "无法下载壁纸",
-        applyFailed: "无法设置壁纸",
-        previousPage: "上一页",
-        nextPage: "下一页"
+        applyFailed: "无法设置壁纸"
     )
 
     static let zhTW = WallpaperFeatureStrings(
         pageTitle: "桌布",
         enableManagement: "桌布管理",
         hubDescription: "不必打開系統設定即可選擇靜態桌布",
-        panelDescription: "不必打開系統設定即可選擇靜態桌布。",
         filterAll: "全部",
         filterOwn: "已匯入",
         filterApple: "僅 Apple",
@@ -471,16 +427,13 @@ extension WallpaperFeatureStrings {
         download: "下載",
         downloading: "下載中…",
         downloadFailed: "無法下載桌布",
-        applyFailed: "無法設定桌布",
-        previousPage: "上一頁",
-        nextPage: "下一頁"
+        applyFailed: "無法設定桌布"
     )
 
     static let zhHK = WallpaperFeatureStrings(
         pageTitle: "桌布",
         enableManagement: "桌布管理",
         hubDescription: "唔使開系統設定都可以揀靜態桌布",
-        panelDescription: "唔使開系統設定都可以揀靜態桌布。",
         filterAll: "全部",
         filterOwn: "已匯入",
         filterApple: "淨係 Apple",
@@ -501,8 +454,6 @@ extension WallpaperFeatureStrings {
         download: "下載",
         downloading: "下載中…",
         downloadFailed: "無法下載桌布",
-        applyFailed: "無法設定桌布",
-        previousPage: "上一頁",
-        nextPage: "下一頁"
+        applyFailed: "無法設定桌布"
     )
 }

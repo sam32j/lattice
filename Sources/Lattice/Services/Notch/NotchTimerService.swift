@@ -15,7 +15,6 @@ final class NotchTimerService: ObservableObject {
     private let origin = ContinuousClock.now
 
     private var completionTask: Task<Void, Never>?
-    private var countdownTask: Task<Void, Never>?
     private var pomodoroCompletedAt: TimeInterval?
     private var pomodoroAutoDismissTask: Task<Void, Never>?
     private var suspended = true
@@ -81,12 +80,6 @@ final class NotchTimerService: ObservableObject {
         completionTask?.cancel()
         completionTask = nil
 
-        countdownTask?.cancel()
-        countdownTask = nil
-
-        NotchService.shared.endMascotCountdown(
-            retreating: false
-        )
     }
 
     func stop() {
@@ -113,7 +106,6 @@ final class NotchTimerService: ObservableObject {
         persistSessionToCache()
         scheduleCompletion()
 
-        NotchService.shared.reactMascot(.ready)
     }
 
     func pauseOrResume() {
@@ -157,7 +149,6 @@ final class NotchTimerService: ObservableObject {
         persistSessionToCache()
         scheduleCompletion()
 
-        NotchService.shared.reactMascot(.ready)
     }
 
     func cancel() {
@@ -168,13 +159,6 @@ final class NotchTimerService: ObservableObject {
 
         completionTask?.cancel()
         completionTask = nil
-
-        countdownTask?.cancel()
-        countdownTask = nil
-
-        NotchService.shared.endMascotCountdown(
-            retreating: false
-        )
 
         session.cancel()
         NotchTimerCache.delete()
@@ -207,10 +191,6 @@ final class NotchTimerService: ObservableObject {
         finishedAt: TimeInterval? = nil
     ) {
         silenceAlert()
-
-        NotchService.shared.endMascotCountdown(
-            retreating: false
-        )
 
         if session.canStartNext {
             // Automatically enter the next phase.
@@ -252,7 +232,6 @@ final class NotchTimerService: ObservableObject {
             }
         }
     }
-
 
     func pomodoroPresentationDidChange(
         timerPageExpanded: Bool
@@ -312,7 +291,6 @@ final class NotchTimerService: ObservableObject {
         }
     }
 
-
     
     // MARK: - Completion sound
 
@@ -330,7 +308,6 @@ final class NotchTimerService: ObservableObject {
         glassSound?.stop()
         pingSound?.stop()
     }
-
 
     // MARK: - Persistence
 
@@ -380,8 +357,6 @@ final class NotchTimerService: ObservableObject {
         completionTask?.cancel()
         completionTask = nil
 
-        scheduleCountdown()
-
         guard !suspended,
             let deadline = session.deadline else {
             return
@@ -408,56 +383,6 @@ final class NotchTimerService: ObservableObject {
 
             self.completionTask = nil
             self.finishIfDue()
-        }
-    }
-
-    /// The companion comes out for a countdown's last seconds.
-    /// Paused, the countdown sends it back behind the camera.
-    private func scheduleCountdown() {
-        countdownTask?.cancel()
-        countdownTask = nil
-
-        guard !suspended,
-            let deadline = session.deadline else {
-            NotchService.shared.endMascotCountdown(
-                retreating: true
-            )
-            return
-        }
-
-        let remaining = deadline - now
-
-        guard remaining > 1.5 else {
-            return
-        }
-
-        let wait = max(
-            0,
-            remaining - NotchMascotMotion.countdownLead
-        )
-
-        countdownTask = Task { @MainActor [weak self] in
-            do {
-                try await Task.sleep(
-                    for: .seconds(wait),
-                    clock: .continuous
-                )
-            } catch {
-                return
-            }
-
-            guard let self,
-                !Task.isCancelled,
-                !self.suspended,
-                let deadline = self.session.deadline else {
-                return
-            }
-
-            self.countdownTask = nil
-
-            NotchService.shared.watchMascotCountdown(
-                remaining: deadline - self.now
-            )
         }
     }
 }

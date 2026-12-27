@@ -11,11 +11,6 @@ struct MixerInputRouteResolution: Equatable {
     let shouldApplyPreferred: Bool
 }
 
-struct MixerOutputPreferences: Equatable {
-    let outputDeviceUIDs: [String: String]
-    let volumes: [String: Double]
-}
-
 /// How a mixer row is identified.
 struct MixerRowIdentity: Equatable {
     /// Identifies the row in the list and its engine. Always present.

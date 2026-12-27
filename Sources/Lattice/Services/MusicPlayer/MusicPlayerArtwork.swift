@@ -59,7 +59,7 @@ final class MusicPlayerArtwork: ObservableObject {
             colors = nil
             return
         }
-        let data = music.playback.flatMap { NotchBrowserArtwork.shared.artwork(for: $0) ?? $0.track.artworkData }
+        let data = music.playback?.track.artworkData
         queue.async { [weak self] in
             let image = data.flatMap { ImageThumbnailer.thumbnail(data: $0, pointSize: 720, scale: 2) } ?? thumbnail
             let colors = Self.colors(of: thumbnail)
