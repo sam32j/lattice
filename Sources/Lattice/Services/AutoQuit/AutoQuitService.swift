@@ -46,6 +46,7 @@ final class AutoQuitService: ObservableObject {
 
     private var running = false
     private var observers: [pid_t: AXObserver] = [:]
+    private var windowTracking = AutoQuitWindowTracking()
     /// Apps that have shown at least one window since we started watching them.
     /// Only these are eligible to quit, so window-less agents stay put.
     private var hadWindows: [pid_t: Bool] = [:]
@@ -151,6 +152,7 @@ final class AutoQuitService: ObservableObject {
         // Snapshot the keys — detach(pid:) mutates the dictionary.
         for pid in Array(observers.keys) { detach(pid: pid) }
         observers.removeAll()
+        windowTracking = AutoQuitWindowTracking()
         hadWindows.removeAll()
         recentCloseButtonRequests.removeAll()
         lastScheduledChecks.removeAll()
@@ -238,6 +240,7 @@ final class AutoQuitService: ObservableObject {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
         }
         observers[pid] = nil
+        windowTracking.invalidate(pid)
         hadWindows[pid] = nil
         recentCloseButtonRequests[pid] = nil
         lastScheduledChecks[pid] = nil
@@ -263,6 +266,10 @@ final class AutoQuitService: ObservableObject {
         }
         if notification == (kAXWindowDeminiaturizedNotification as String) {
             clearMinimizedWindow(pid: pid, element: element)
+        }
+        if notification == (kAXWindowCreatedNotification as String)
+            || notification == (kAXUIElementDestroyedNotification as String) {
+            windowTracking.invalidate(pid)
         }
         if notification == (kAXUIElementDestroyedNotification as String) {
             clearMinimizedWindow(pid: pid, element: element)
@@ -398,6 +405,7 @@ final class AutoQuitService: ObservableObject {
         guard !hasRunningDependentApplication(hostBundleIdentifier: app.bundleIdentifier,
                                               excluding: pid) else { return }
 
+        windowTracking.invalidate(pid)
         hadWindows[pid] = false
         recentCloseButtonRequests[pid] = nil
         minimizedWindows[pid] = nil
@@ -436,7 +444,7 @@ final class AutoQuitService: ObservableObject {
     private func refreshWindows(pid: pid_t, observer: AXObserver) {
         // The app a file is dragged over is asked for its windows here, and
         // is slow to answer while it follows the drag.
-        if hadWindows[pid] == true, OutgoingDrag.postpones("autoquit.\(pid)", { [weak self] in
+        if windowTracking.canDefer(pid), OutgoingDrag.postpones("autoquit.\(pid)", { [weak self] in
             guard let self, self.running, let observer = self.observers[pid] else { return }
             self.refreshWindows(pid: pid, observer: observer)
         }) { return }
@@ -448,6 +456,7 @@ final class AutoQuitService: ObservableObject {
         for window in windows {
             if watch(window: window, observer: observer, refcon: refcon) { watchedWindows += 1 }
         }
+        windowTracking.record(pid, registered: watchedWindows, listed: windows.count)
         recordMinimizedWindows(pid: pid, windows: windows)
         // The window-server scan is only needed when Accessibility handed us
         // nothing.
