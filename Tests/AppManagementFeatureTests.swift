@@ -1663,6 +1663,18 @@ enum AppManagementFeatureTests {
                 && windowListCheck([listedWindow(layer: floatingLayer)]).keepsApp,
                "a floating panel on screen counts only in the check before a quit")
 
+        var tracking = AutoQuitWindowTracking()
+        let trackedPID: pid_t = 42
+        suite.expect(!tracking.canDefer(trackedPID), "the first scan runs during a drag")
+        tracking.record(trackedPID, registered: 0, listed: 0)
+        suite.expect(!tracking.canDefer(trackedPID), "WindowServer evidence alone cannot defer a watch retry")
+        tracking.record(trackedPID, registered: 1, listed: 2)
+        suite.expect(!tracking.canDefer(trackedPID), "a refused destroy notification keeps retries active")
+        tracking.record(trackedPID, registered: 2, listed: 2)
+        suite.expect(tracking.canDefer(trackedPID), "a completed retry allows routine scans to wait for drag end")
+        tracking.invalidate(trackedPID)
+        suite.expect(!tracking.canDefer(trackedPID), "a changed window list needs another complete scan")
+
         suite.expect(AutoQuitSupport.needsWindowWatchRetry(registeredWindows: 0,
                                                      listedWindows: 0,
                                                      foundUserWindow: true,

@@ -17,6 +17,24 @@ enum AutoQuitWindowEvent: Equatable {
     case other
 }
 
+/// Only a complete set of destroy notifications makes a routine refresh
+/// safe to postpone. WindowServer can see a window before AX can watch it.
+struct AutoQuitWindowTracking {
+    private var fullyWatched = Set<pid_t>()
+
+    func canDefer(_ pid: pid_t) -> Bool { fullyWatched.contains(pid) }
+
+    mutating func record(_ pid: pid_t, registered: Int, listed: Int) {
+        if listed > 0 && registered == listed {
+            fullyWatched.insert(pid)
+        } else {
+            invalidate(pid)
+        }
+    }
+
+    mutating func invalidate(_ pid: pid_t) { fullyWatched.remove(pid) }
+}
+
 enum AutoQuitSupport {
     private static let hostBundleIdentifierKey = "CrBundleIdentifier"
     /// Some guest-app windows run as generated helper apps outside their
