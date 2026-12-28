@@ -3497,7 +3497,7 @@ enum CommandBarProcessManagerOrderContract {
         let memoryBytes: Double
     }
     enum Catalog {
-        static func killProcessEntries(_ processes: [Entry], killStrings: ProcessManagerFeatureStrings) -> [String] {
+        static func killProcessEntries(_ processes: [Entry], killStrings: ProcessManagerStrings) -> [String] {
             processes.map(\.name)
         }
     }

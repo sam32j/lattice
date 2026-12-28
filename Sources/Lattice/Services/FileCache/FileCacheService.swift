@@ -1065,7 +1065,7 @@ final class FileCacheService: ObservableObject {
         panel.orderFrontRegardless()
     }
 
-    /// Borderless FileCache panels need key status after a tile click so standard
+    /// Borderless File Cache panels need key status after a tile click so standard
     /// keyboard selection commands can reach them without activating the app.
     private final class KeyableFileCachePanel: OverlayPanel, NSDraggingDestination {
         func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -1284,7 +1284,7 @@ final class FileCacheService: ObservableObject {
         noteInteraction()
     }
 
-    /// Selects every tile currently presented by the FileCache, including items
+    /// Selects every tile currently presented by the File Cache, including items
     /// exposed from expanded batches.
     func selectAllVisibleItems() {
         let visibleIDs = visibleItems.map(\.id)
@@ -1609,7 +1609,7 @@ final class FileCacheService: ObservableObject {
     }
 
     /// Completes a tile drag in one place so removal, dismissal, pinning and
-    /// internal FileCache merges cannot drift apart across the AppKit views.
+    /// internal File Cache merges cannot drift apart across the AppKit views.
     func completeInternalDrag(dropAccepted: Bool) {
         let notch = NotchService.shared
         let source = internalDragWindow
@@ -1643,7 +1643,7 @@ final class FileCacheService: ObservableObject {
         }
     }
 
-    /// Retaining a file in the FileCache after use must offer copy-only outside
+    /// Retaining a file in the File Cache after use must offer copy-only outside
     /// the app; otherwise a destination may move it and leave a stale saved
     /// URL. Internal drops remain moves so stacking still works naturally.
     func sourceOperationMask(for context: NSDraggingContext) -> NSDragOperation {
@@ -1901,7 +1901,7 @@ final class FileCacheService: ObservableObject {
         return item.id
     }
 
-    /// Give a completed recording its own FileCache-owned file. Unlike addFiles,
+    /// Give a completed recording its own File Cache-owned file. Unlike addFiles,
     /// this is independent of the Recent Captures source: removing a history
     /// entry cannot orphan an item in File Cache. Copy on a worker because a
     /// finished recording can be several gigabytes.

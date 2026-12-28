@@ -192,7 +192,7 @@ final class ProcessUsageService {
 
     func confirmForceQuit(_ row: ProcessUsage, inNotch: Bool) {
         guard canForceQuit(row), let startedAt = row.startedAt else { return }
-        let strings = FeatureStrings.killProcess(L10n.shared.language)
+        let strings = FeatureStrings.processManager(L10n.shared.language)
         let title = String(format: strings.confirmForceKillFormat, row.name)
         let cancel = L10n.shared.s.uninstallerCancel
         if inNotch {

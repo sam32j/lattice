@@ -51,13 +51,7 @@ extension NotchSettings {
     var defaultPageBinding: Binding<String> {
         Binding(get: {
             guard returnHome else { return "" }
-            if homeModule == NotchModule.controls.rawValue || homeModule == NotchModule.mixer.rawValue
-                || homeModule == NotchReopeningDestination.explore.rawValue
-                || homeModule == "system" {
-                return NotchModule.hub.rawValue
-            }
-            return NotchModule(rawValue: homeModule)?.rawValue
-                ?? NotchModule.hub.rawValue
+            return NotchModule(rawValue: homeModule)?.destination.rawValue ?? NotchModule.hub.rawValue
         }, set: { value in
             returnHome = !value.isEmpty
             if returnHome { homeModule = value }
@@ -65,11 +59,11 @@ extension NotchSettings {
     }
 
     var defaultPageModules: [NotchModule] {
-        var modules = NotchSupport.modules().filter { $0 != .controls && $0 != .mixer }
-        if let saved = NotchModule(rawValue: homeModule), saved != .controls, saved != .mixer, !modules.contains(saved) {
+        var modules = NotchSupport.modules()
+        if let saved = NotchModule(rawValue: homeModule)?.destination, !modules.contains(saved) {
             modules.append(saved)
         }
-        return modules.filter { $0 != .hub && $0 != .controls && $0 != .mixer }.sorted {
+        return modules.filter { $0 != .hub }.sorted {
             $0.title(l10n.language).compare($1.title(l10n.language), options: [.caseInsensitive, .numeric],
                                           locale: Locale(identifier: l10n.language.rawValue)) == .orderedAscending
         }

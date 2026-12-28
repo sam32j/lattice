@@ -261,7 +261,6 @@ enum NotchPresentationRefreshContract {
                                      safeAreaTop: 32, cameraWidth: 210)
         var expandedPageTop = NotchPageTop.row
         var modules = NotchModule.allCases
-        var homeControls: [NotchControlItem] = []
         var expandedGeometry: NotchGeometry {
             var result = geometry
             result.requiresFullWidthHeader = selected == .captures && captureActions != nil

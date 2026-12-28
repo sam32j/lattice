@@ -34,7 +34,7 @@ extension SettingsDirectory {
                 SettingsDirectoryItem(page: .monitor, title: s.tabMonitor, icon: "cpu"),
                 SettingsDirectoryItem(page: .appManager, title: FeatureStrings.appManager(language).title, icon: "lattice.app.manager"),
                 SettingsDirectoryItem(page: .cleaner, title: s.cleanerName, icon: "lattice.cleaner"),
-                SettingsDirectoryItem(page: .killProcess, title: FeatureStrings.killProcess(language).pageTitle, icon: "waveform.path.ecg"),
+                SettingsDirectoryItem(page: .killProcess, title: FeatureStrings.processManager(language).pageTitle, icon: "waveform.path.ecg"),
             ]),
             (categories.lattice, [
                 SettingsDirectoryItem(page: .about, title: s.tabAbout, icon: "info.circle"),

@@ -2480,7 +2480,7 @@ enum SwitcherModelFeatureTests {
             .components(separatedBy: "\n    }").first ?? "")
         let statusFrameCall = "StatusItemAnchorSupport.isTrustworthyStatusFrame("
         suite.expect(shelfProviderCode.contains("guard \(statusFrameCall)") && shelfProviderCode.contains("return nil"),
-               "the FileCache provider rejects an untrustworthy status-item frame")
+               "the File Cache provider rejects an untrustworthy status-item frame")
         suite.expect(statusHitTestCode.contains(statusFrameCall) && statusHitTestCode.contains("return false"),
                "status-item hit testing rejects an untrustworthy frame")
         suite.expect(statusHitTestCode.contains("clipboardPreviewStatusItem"),

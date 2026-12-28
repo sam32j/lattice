@@ -3,9 +3,9 @@
 
 import AppKit
 
-/// A hand-rolled stand-in for `NSView.toolTip`, used only for FileCache tiles.
+/// A hand-rolled stand-in for `NSView.toolTip`, used only for File Cache tiles.
 ///
-/// The FileCache panel is a `.nonactivatingPanel` so dragging a file into it
+/// The File Cache panel is a `.nonactivatingPanel` so dragging a file into it
 /// never steals focus from whatever app the file came from. AppKit's own
 /// tooltip manager, it turns out, only displays over a key window (or an
 /// active app) - it never has a reason to become either before the user
@@ -30,7 +30,7 @@ final class FileCacheTooltipPopover {
 
     /// `owner` anchors both the eventual position and a liveness check: the
     /// delay means real time passes between scheduling and showing, during
-    /// which the FileCache can close without ever delivering `mouseExited` to
+    /// which the File Cache can close without ever delivering `mouseExited` to
     /// `owner` (observed happening when the mouse leaves the panel and the
     /// panel hides in the same stroke) - so this re-checks `owner.window`
     /// is still visible right before showing, rather than trusting that a

@@ -212,7 +212,7 @@ struct Strings {
     let panelQuit: String
 
     // MARK: Panel — keep awake card
-    let keepAwakeTitle: String
+    let stayAwakeTitle: String
     let keepAwakeEndsIn: String        // + remaining
     let keepAwakeUntilDisabled: String
 
@@ -402,7 +402,7 @@ struct Strings {
     let uninstallerSelectionUnavailable: String
 
     // MARK: Feature — URL cleaner
-    let urlCleanerName: String
+    let detrackURLName: String
     let urlCleanerInputPlaceholder: String
     let urlCleanerPasteButton: String
     let urlCleanerCopyButton: String
@@ -537,7 +537,7 @@ struct Strings {
     let mediaErrorUnsupported: String
 
     // MARK: Feature — temporary shelf
-    let shelfName: String
+    let fileCacheName: String
     let shelfDockPlacement: String
     let shelfDockMenuBar: String
     let shelfDockTopCenter: String
@@ -943,7 +943,7 @@ extension Strings {
 
         panelQuit: "Sair",
 
-        keepAwakeTitle: "Ficar acordado",
+        stayAwakeTitle: "Ficar acordado",
         keepAwakeEndsIn: "Termina em",
         keepAwakeUntilDisabled: "Ativo até você desativar",
 
@@ -1118,7 +1118,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Desinstalar aplicativo selecionado no Finder",
         uninstallerSelectionUnavailable: "Selecione um aplicativo que possa ser removido no Finder ou escolha outro na lista.",
 
-        urlCleanerName: "Remover rastreamento de URL",
+        detrackURLName: "Remover rastreamento de URL",
         urlCleanerInputPlaceholder: "Cole uma URL",
         urlCleanerPasteButton: "Colar",
         urlCleanerCopyButton: "Copiar",
@@ -1250,7 +1250,7 @@ extension Strings {
         mediaErrorSameOutput: "Escolha um destino diferente do arquivo original.",
         mediaErrorUnsupported: "Formato não suportado pelo macOS.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .ptBR),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .ptBR),
         shelfDockPlacement: "Posição",
         shelfDockMenuBar: "Embaixo do ícone da barra de menus",
         shelfDockTopCenter: "No topo, no centro da tela",
@@ -1624,7 +1624,7 @@ extension Strings {
 
         panelQuit: "Quit",
 
-        keepAwakeTitle: "Stay Awake",
+        stayAwakeTitle: "Stay Awake",
         keepAwakeEndsIn: "Ends in",
         keepAwakeUntilDisabled: "Active until you turn it off",
 
@@ -1799,7 +1799,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Uninstall app selected in Finder",
         uninstallerSelectionUnavailable: "Select an app that can be removed in Finder, or choose another from the list.",
 
-        urlCleanerName: "Detrack URL",
+        detrackURLName: "Detrack URL",
         urlCleanerInputPlaceholder: "Paste a URL",
         urlCleanerPasteButton: "Paste",
         urlCleanerCopyButton: "Copy",
@@ -1931,7 +1931,7 @@ extension Strings {
         mediaErrorSameOutput: "Choose a destination different from the original file.",
         mediaErrorUnsupported: "Format not supported by macOS.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .enUS),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .enUS),
         shelfDockPlacement: "Position",
         shelfDockMenuBar: "Below the menu bar icon",
         shelfDockTopCenter: "Top center of the screen",

@@ -12,7 +12,7 @@ struct StayAwakeAppsList: View {
 
     var body: some View {
         let strings = FeatureStrings.stayAwakeSettings(l10n.language)
-        let automation = FeatureStrings.keepAwakeAutomation(l10n.language)
+        let automation = FeatureStrings.stayAwakeAutomation(l10n.language)
         AppBundleList(title: strings.appsTitle,
                       caption: automation.runningAppsListCaption,
                       action: .add,

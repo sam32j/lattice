@@ -24,7 +24,7 @@ struct DetrackURLSettings: View {
         DetrackURL.Rules(storedValue: storedSites)
     }
 
-    private var strings: DetrackURLStrings { FeatureStrings.urlSanitizer(l10n.language) }
+    private var strings: DetrackURLStrings { FeatureStrings.detrackURL(l10n.language) }
 
     var body: some View {
         Group {
@@ -39,7 +39,7 @@ struct DetrackURLSettings: View {
                 DetrackURLTitleBarControls(enabled: $enabled, autoRemove: $autoRemove)
             }
         }
-        .settingsSearchAliases([Strings.enUS.urlCleanerName, "Clean URL", "tracking", "trackers", "utm", "parameters"])
+        .settingsSearchAliases([Strings.enUS.detrackURLName, "Clean URL", "tracking", "trackers", "utm", "parameters"])
     }
 
     /// Off, the page is only what the feature is for and a way to turn it on,
@@ -65,19 +65,19 @@ struct DetrackURLSettings: View {
                                      isPaused: !enabled || !autoRemove,
                                      openSite: { open($0, rules: rules) })
                     .settingsSectionAnchor(.urlCleanerTest, cornerRadius: 16)
-                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).cleanTitle,
+                    .settingsSearchable(FeatureStrings.detrackURL(l10n.language).cleanTitle,
                                         anchor: .urlCleanerTest, feature: .urlCleaner,
                                         shownWhen: DefaultsKey.urlCleanerEnabled,
                                         aliases: ["clean url", "test link", "tracking"])
                 sitesCard(rules: rules, result: result)
                     .settingsSectionAnchor(.urlCleanerSites, cornerRadius: 16)
-                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).sitesTitle,
+                    .settingsSearchable(FeatureStrings.detrackURL(l10n.language).sitesTitle,
                                         anchor: .urlCleanerSites, feature: .urlCleaner,
                                         shownWhen: DefaultsKey.urlCleanerEnabled,
                                         aliases: ["rules", "trackers", "parameters"])
                 recentCard
                     .settingsSectionAnchor(.urlCleanerRecent, cornerRadius: 16)
-                    .settingsSearchable(FeatureStrings.urlSanitizer(l10n.language).recentTitle,
+                    .settingsSearchable(FeatureStrings.detrackURL(l10n.language).recentTitle,
                                         anchor: .urlCleanerRecent, feature: .urlCleaner,
                                         shownWhen: DefaultsKey.urlCleanerEnabled)
             }
@@ -201,7 +201,7 @@ private struct DetrackURLTitleBarControls: View {
     /// outside; this keeps that same click from opening it again.
     @State private var menuClosedAt = Date.distantPast
 
-    private var strings: DetrackURLStrings { FeatureStrings.urlSanitizer(l10n.language) }
+    private var strings: DetrackURLStrings { FeatureStrings.detrackURL(l10n.language) }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -253,7 +253,7 @@ private struct DetrackURLSettingsMenu: View {
     @Binding var autoRemove: Bool
 
     var body: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         VStack(alignment: .leading, spacing: 0) {
             SettingsMenuToggleRow(title: strings.autoRemoveTitle, help: strings.autoRemoveHelp,
                                       isOn: $autoRemove)
@@ -278,7 +278,7 @@ private struct DetrackURLSiteRow: View {
     @State private var hovered = false
 
     var body: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         let name = site.isGlobal ? strings.allSites : site.name
         HStack(spacing: 10) {
             Button(action: open) {
@@ -378,7 +378,7 @@ private struct DetrackURLRecentRow: View {
     @State private var copied = false
 
     var body: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

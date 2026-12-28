@@ -7,11 +7,8 @@ import Foundation
 /// the other FeatureStrings structs: memberwise init with labeled arguments
 /// in declaration order, one static per language, all in this file.
 struct FeatureCatalogStrings {
-    // Page chrome
-    let pageTitle: String
-    let intro: String
+    // Settings and feature titles
     let tabPermissions: String
-    let activeCountFormat: String      // "%1$d of %2$d features on"
     let titleDockClick: String
     let titleMouseNavigation: String
     let titleMusicBlock: String
@@ -24,7 +21,6 @@ struct FeatureCatalogStrings {
     let groupEnergyDisplay: String
     let groupTools: String
     let groupMonitor: String
-    let experimentalBadge: String
     // Permissions portal
     let usedByFormat: String           // "Used by %@"
     let usedByNone: String
@@ -64,14 +60,14 @@ struct FeatureCatalogStrings {
     let descKeyboardDebounce: String
     let descClipboardHistory: String
     let descPastePlain: String
-    let descShelf: String
-    let descURLCleaner: String
+    let descFileCache: String
+    let descDetrackURL: String
     let descMixer: String
     let descSoundOutputSwitcher: String
     let descAudioPriority: String
     let descMicMute: String
     let descMusicBlock: String
-    let descKeepAwake: String
+    let descStayAwake: String
     let descExtraBrightness: String
     let descQuickLauncher: String
     let descColorPicker: String
@@ -87,13 +83,7 @@ struct FeatureCatalogStrings {
     let descMonitorNetwork: String
     let descMonitorDisk: String
     let descMonitorPower: String
-    // Install metaphor and the restart-to-unload card
-    let restartButton: String
-    let installButton: String
-    let uninstallButton: String
     let explainAppManagement: String
-    // Uninstalling the Dynamic Island while extensions of it are installed
-    // Installed features never turned on, offered for uninstalling together
 }
 
 extension FeatureStrings {
@@ -120,10 +110,7 @@ extension FeatureStrings {
 
 extension FeatureCatalogStrings {
     static let ko = FeatureCatalogStrings(
-        pageTitle: "기능",
-        intro: "사용하는 기능만 설치하세요. 제거한 기능은 앱 전체에서 사라지고 더 이상 불러오지 않습니다.",
         tabPermissions: "권한",
-        activeCountFormat: "기능 %1$d개 / %2$d개 설치됨",
         titleDockClick: "Dock 아이콘",
         titleMouseNavigation: "사이드 버튼",
         titleMusicBlock: "음악 앱 차단기",
@@ -135,7 +122,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "에너지 & 디스플레이",
         groupTools: "도구",
         groupMonitor: "시스템 모니터",
-        experimentalBadge: "실험적",
         usedByFormat: "사용 중: %@",
         usedByNone: "현재 켜진 기능 중 이 권한을 사용하는 기능이 없습니다.",
         unusedBanner: "이 권한을 허용했지만 현재 켠 기능은 필요로 하지 않습니다. 원한다면 시스템 설정에서 취소할 수 있습니다.",
@@ -173,14 +159,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "실수로 누른 중복 키 입력 무시",
         descClipboardHistory: "복사한 내용의 로컬 기록 보관",
         descPastePlain: "서식 없이 텍스트 붙여넣기",
-        descShelf: "파일을 메뉴 막대에 놓아 보관",
-        descURLCleaner: "복사한 링크에서 추적 매개변수를 제거합니다",
+        descFileCache: "파일을 메뉴 막대에 놓아 보관",
+        descDetrackURL: "복사한 링크에서 추적 매개변수를 제거합니다",
         descMixer: "앱별 음량 조절, 고정 및 순서 변경",
         descSoundOutputSwitcher: "단축키로 사운드 출력 순환",
          descAudioPriority: "선호하는 오디오 장치를 자동으로 사용",
         descMicMute: "어디서나 마이크 음소거",
         descMusicBlock: "감지된 미디어 키로 음악 앱이 열리는 것을 차단",
-        descKeepAwake: "필요할 때 Mac을 깨운 상태로 유지",
+        descStayAwake: "필요할 때 Mac을 깨운 상태로 유지",
         descExtraBrightness: "XDR 디스플레이의 추가 밝기",
         descQuickLauncher: "즐겨 쓰는 도구가 있는 떠 있는 패널",
         descColorPicker: "화면의 모든 색상 선택",
@@ -196,19 +182,13 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "네트워크 속도 및 사용량",
         descMonitorDisk: "디스크 공간 및 활동",
         descMonitorPower: "배터리, 전원 및 충전",
-        restartButton: "지금 다시 시작",
-        installButton: "설치",
-        uninstallButton: "제거",
         explainAppManagement: "업데이트가 패키지 관리자로 설치한 앱을 교체하거나 제거할 수 있게 합니다."
     )
 }
 
 extension FeatureCatalogStrings {
     static let enUS = FeatureCatalogStrings(
-        pageTitle: "Features",
-        intro: "Install only what you use. Whatever you uninstall disappears from the whole app and stops loading.",
         tabPermissions: "Permissions",
-        activeCountFormat: "%1$d of %2$d features installed",
         titleDockClick: "Dock Tiles",
         titleMouseNavigation: "Side buttons",
         titleMusicBlock: "Music app blocker",
@@ -220,7 +200,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energy & display",
         groupTools: "Tools",
         groupMonitor: "System monitor",
-        experimentalBadge: "Experimental",
         usedByFormat: "Used by %@",
         usedByNone: "Nothing that is on uses this permission right now.",
         unusedBanner: "You granted this permission, but nothing that is on needs it. If you like, revoke it in System Settings.",
@@ -258,14 +237,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignore accidental double key presses",
         descClipboardHistory: "Keep a local history of what you copy",
         descPastePlain: "Paste text without formatting",
-        descShelf: "Drop files on the menu bar to hold them",
-        descURLCleaner: "Removes tracking parameters from copied links",
+        descFileCache: "Drop files on the menu bar to hold them",
+        descDetrackURL: "Removes tracking parameters from copied links",
         descMixer: "Per-app volume, pinning and custom order",
         descSoundOutputSwitcher: "Cycle sound outputs with a shortcut",
          descAudioPriority: "Automatically use your preferred audio devices",
         descMicMute: "Mute the microphone from anywhere",
         descMusicBlock: "Block music launches from detected media keys",
-        descKeepAwake: "Keep the Mac awake on demand",
+        descStayAwake: "Keep the Mac awake on demand",
         descExtraBrightness: "Extra brightness on XDR displays",
         descQuickLauncher: "A floating panel with your favorite tools",
         descColorPicker: "Pick any color on screen",
@@ -281,17 +260,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Network speed and usage",
         descMonitorDisk: "Disk space and activity",
         descMonitorPower: "Battery, power and charging",
-        restartButton: "Restart now",
-        installButton: "Install",
-        uninstallButton: "Uninstall",
         explainAppManagement: "Lets updates replace or remove apps installed by the package manager."
     )
 
     static let ptBR = FeatureCatalogStrings(
-        pageTitle: "Recursos",
-        intro: "Instale só o que você usa. O que você desinstalar some do app inteiro e deixa de carregar.",
         tabPermissions: "Permissões",
-        activeCountFormat: "%1$d de %2$d recursos instalados",
         titleDockClick: "Ícones do Dock",
         titleMouseNavigation: "Botões laterais",
         titleMusicBlock: "Bloqueio do app Música",
@@ -303,7 +276,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energia & tela",
         groupTools: "Ferramentas",
         groupMonitor: "Monitor do sistema",
-        experimentalBadge: "Experimental",
         usedByFormat: "Usada por %@",
         usedByNone: "Nada que está ligado usa esta permissão agora.",
         unusedBanner: "Você concedeu esta permissão, mas nada que está ligado precisa dela. Se quiser, revogue nos Ajustes do Sistema.",
@@ -341,14 +313,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignora teclas duplicadas sem querer",
         descClipboardHistory: "Guarda um histórico local do que você copia",
         descPastePlain: "Cole texto sem formatação",
-        descShelf: "Solte arquivos na barra de menus para segurar",
-        descURLCleaner: "Remove parâmetros de rastreamento dos links copiados",
+        descFileCache: "Solte arquivos na barra de menus para segurar",
+        descDetrackURL: "Remove parâmetros de rastreamento dos links copiados",
         descMixer: "Volume por app, fixação e ordem personalizada",
         descSoundOutputSwitcher: "Troque a saída de som com um atalho",
          descAudioPriority: "Use automaticamente seus dispositivos de áudio preferidos",
         descMicMute: "Silencie o microfone de qualquer lugar",
         descMusicBlock: "Bloqueia aberturas de música acionadas por teclas de mídia detectadas",
-        descKeepAwake: "Mantenha o Mac acordado quando quiser",
+        descStayAwake: "Mantenha o Mac acordado quando quiser",
         descExtraBrightness: "Brilho extra em telas XDR",
         descQuickLauncher: "Um painel flutuante com suas ferramentas favoritas",
         descColorPicker: "Capture qualquer cor da tela",
@@ -364,17 +336,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Velocidade e uso da rede",
         descMonitorDisk: "Espaço e atividade do disco",
         descMonitorPower: "Bateria, energia e carregamento",
-        restartButton: "Reiniciar agora",
-        installButton: "Instalar",
-        uninstallButton: "Desinstalar",
         explainAppManagement: "Permite que as atualizações substituam ou removam apps instalados pelo gerenciador de pacotes."
     )
 
     static let tr = FeatureCatalogStrings(
-        pageTitle: "Özellikler",
-        intro: "Yalnızca kullandıklarınızı yükleyin. Kaldırdıklarınız uygulamanın tamamından kaybolur ve yüklenmeyi bırakır.",
         tabPermissions: "İzinler",
-        activeCountFormat: "%2$d özellikten %1$d tanesi yüklü",
         titleDockClick: "Dock Simgeleri",
         titleMouseNavigation: "Yan düğmeler",
         titleMusicBlock: "Müzik engelleyici",
@@ -386,7 +352,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Enerji & ekran",
         groupTools: "Araçlar",
         groupMonitor: "Sistem monitörü",
-        experimentalBadge: "Deneysel",
         usedByFormat: "Kullanan: %@",
         usedByNone: "Şu anda açık olan hiçbir şey bu izni kullanmıyor.",
         unusedBanner: "Bu izni verdiniz ama açık olan hiçbir şeyin ona ihtiyacı yok. İsterseniz Sistem Ayarları’ndan geri alabilirsiniz.",
@@ -424,14 +389,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "İstenmeyen çift tuş basımlarını yok sayar",
         descClipboardHistory: "Kopyaladıklarınızın yerel geçmişini tutar",
         descPastePlain: "Metni biçimlendirmesiz yapıştırın",
-        descShelf: "Dosyaları menü çubuğuna bırakıp bekletin",
-        descURLCleaner: "Kopyalanan bağlantılardan izleme parametrelerini kaldırır",
+        descFileCache: "Dosyaları menü çubuğuna bırakıp bekletin",
+        descDetrackURL: "Kopyalanan bağlantılardan izleme parametrelerini kaldırır",
         descMixer: "Uygulama başına ses, sabitleme ve özel sıralama",
         descSoundOutputSwitcher: "Kısayolla ses çıkışları arasında geçin",
          descAudioPriority: "Tercih ettiğiniz ses cihazlarını otomatik kullan",
         descMicMute: "Mikrofonu her yerden sessize alın",
         descMusicBlock: "Algılanan medya tuşlarının müzik uygulamasını açmasını engeller",
-        descKeepAwake: "Mac’i istediğinizde uyanık tutun",
+        descStayAwake: "Mac’i istediğinizde uyanık tutun",
         descExtraBrightness: "XDR ekranlarda ekstra parlaklık",
         descQuickLauncher: "Favori araçlarınızla yüzen bir panel",
         descColorPicker: "Ekrandaki herhangi bir rengi alın",
@@ -447,17 +412,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Ağ hızı ve kullanımı",
         descMonitorDisk: "Disk alanı ve etkinliği",
         descMonitorPower: "Pil, güç ve şarj",
-        restartButton: "Şimdi yeniden başlat",
-        installButton: "Yükle",
-        uninstallButton: "Kaldır",
         explainAppManagement: "Güncellemelerin paket yöneticisiyle yüklenen uygulamaları değiştirmesini veya kaldırmasını sağlar."
     )
 
     static let ru = FeatureCatalogStrings(
-        pageTitle: "Функции",
-        intro: "Устанавливайте только то, чем пользуетесь. Всё удалённое исчезает из всего приложения и перестаёт загружаться.",
         tabPermissions: "Разрешения",
-        activeCountFormat: "Установлено %1$d из %2$d функций",
         titleDockClick: "Значки Dock",
         titleMouseNavigation: "Боковые кнопки",
         titleMusicBlock: "Блокировка приложения Музыка",
@@ -469,7 +428,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Энергия & экран",
         groupTools: "Инструменты",
         groupMonitor: "Системный монитор",
-        experimentalBadge: "Экспериментально",
         usedByFormat: "Используется: %@",
         usedByNone: "Сейчас ни одна включённая функция не использует это разрешение.",
         unusedBanner: "Вы дали это разрешение, но ничему включённому оно не нужно. При желании отзовите его в Системных настройках.",
@@ -507,14 +465,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Игнорирует случайные двойные нажатия клавиш",
         descClipboardHistory: "Хранит локальную историю скопированного",
         descPastePlain: "Вставка текста без форматирования",
-        descShelf: "Бросайте файлы на строку меню на хранение",
-        descURLCleaner: "Удаляет параметры отслеживания из скопированных ссылок",
+        descFileCache: "Бросайте файлы на строку меню на хранение",
+        descDetrackURL: "Удаляет параметры отслеживания из скопированных ссылок",
         descMixer: "Громкость приложений, закрепление и порядок",
         descSoundOutputSwitcher: "Переключайте выходы звука сочетанием клавиш",
          descAudioPriority: "Автоматически использовать предпочитаемые аудиоустройства",
         descMicMute: "Отключайте микрофон откуда угодно",
         descMusicBlock: "Блокирует запуск музыки обнаруженными медиаклавишами",
-        descKeepAwake: "Не давайте Mac засыпать, когда нужно",
+        descStayAwake: "Не давайте Mac засыпать, когда нужно",
         descExtraBrightness: "Дополнительная яркость на дисплеях XDR",
         descQuickLauncher: "Плавающая панель с любимыми инструментами",
         descColorPicker: "Возьмите любой цвет с экрана",
@@ -530,17 +488,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Скорость и трафик сети",
         descMonitorDisk: "Место и активность диска",
         descMonitorPower: "Батарея, питание и зарядка",
-        restartButton: "Перезапустить сейчас",
-        installButton: "Установить",
-        uninstallButton: "Удалить",
         explainAppManagement: "Позволяет обновлениям заменять или удалять приложения, установленные через менеджер пакетов."
     )
 
     static let es = FeatureCatalogStrings(
-        pageTitle: "Funciones",
-        intro: "Instala solo lo que usas. Lo que desinstales desaparece de toda la app y deja de cargarse.",
         tabPermissions: "Permisos",
-        activeCountFormat: "%1$d de %2$d funciones instaladas",
         titleDockClick: "Iconos del Dock",
         titleMouseNavigation: "Botones laterales",
         titleMusicBlock: "Bloqueo de la app Música",
@@ -552,7 +504,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energía & pantalla",
         groupTools: "Herramientas",
         groupMonitor: "Monitor del sistema",
-        experimentalBadge: "Experimental",
         usedByFormat: "Usado por %@",
         usedByNone: "Nada de lo que está activo usa este permiso ahora.",
         unusedBanner: "Concediste este permiso, pero nada de lo que está activo lo necesita. Si quieres, revócalo en Ajustes del Sistema.",
@@ -590,14 +541,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignora pulsaciones dobles accidentales",
         descClipboardHistory: "Guarda un historial local de lo que copias",
         descPastePlain: "Pega texto sin formato",
-        descShelf: "Suelta archivos en la barra de menús para guardarlos",
-        descURLCleaner: "Elimina los parámetros de seguimiento de los enlaces copiados",
+        descFileCache: "Suelta archivos en la barra de menús para guardarlos",
+        descDetrackURL: "Elimina los parámetros de seguimiento de los enlaces copiados",
         descMixer: "Volumen por app, fijación y orden personalizado",
         descSoundOutputSwitcher: "Cambia la salida de sonido con un atajo",
          descAudioPriority: "Usa automáticamente tus dispositivos de audio preferidos",
         descMicMute: "Silencia el micrófono desde cualquier lugar",
         descMusicBlock: "Bloquea aperturas de música por teclas multimedia detectadas",
-        descKeepAwake: "Mantén el Mac despierto cuando quieras",
+        descStayAwake: "Mantén el Mac despierto cuando quieras",
         descExtraBrightness: "Brillo extra en pantallas XDR",
         descQuickLauncher: "Un panel flotante con tus herramientas favoritas",
         descColorPicker: "Toma cualquier color de la pantalla",
@@ -613,17 +564,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Velocidad y uso de la red",
         descMonitorDisk: "Espacio y actividad del disco",
         descMonitorPower: "Batería, energía y carga",
-        restartButton: "Reiniciar ahora",
-        installButton: "Instalar",
-        uninstallButton: "Desinstalar",
         explainAppManagement: "Permite que las actualizaciones sustituyan o eliminen apps instaladas con el gestor de paquetes."
     )
 
     static let sk = FeatureCatalogStrings(
-        pageTitle: "Funkcie",
-        intro: "Nainštalujte len to, čo používate. Čokoľvek odinštalujete, zmizne z celej aplikácie a prestane sa načítavať.",
         tabPermissions: "Povolenia",
-        activeCountFormat: "Nainštalované: %1$d z %2$d funkcií",
         titleDockClick: "Ikony Docku",
         titleMouseNavigation: "Bočné tlačidlá",
         titleMusicBlock: "Blokovač hudobnej aplikácie",
@@ -635,7 +580,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energia & displej",
         groupTools: "Nástroje",
         groupMonitor: "Systémový monitor",
-        experimentalBadge: "Experimentálne",
         usedByFormat: "Používa: %@",
         usedByNone: "Toto povolenie momentálne nepoužíva žiadna zapnutá funkcia.",
         unusedBanner: "Toto povolenie ste udelili, no žiadna zapnutá funkcia ho nepotrebuje. Ak chcete, odvolajte ho v Systémových nastaveniach.",
@@ -673,14 +617,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignoruje náhodné dvojité stlačenia klávesov",
         descClipboardHistory: "Uchováva lokálnu históriu skopírovaného obsahu",
         descPastePlain: "Prilepenie textu bez formátovania",
-        descShelf: "Presunutím súborov na lištu ich podržíte",
-        descURLCleaner: "Odstraňuje sledovacie parametre z kopírovaných odkazov",
+        descFileCache: "Presunutím súborov na lištu ich podržíte",
+        descDetrackURL: "Odstraňuje sledovacie parametre z kopírovaných odkazov",
         descMixer: "Hlasitosť podľa aplikácie, pripnutie a vlastné poradie",
         descSoundOutputSwitcher: "Prepínanie zvukových výstupov skratkou",
         descAudioPriority: "Automaticky používa vaše preferované zvukové zariadenia",
         descMicMute: "Stlmenie mikrofónu odkiaľkoľvek",
         descMusicBlock: "Zablokuje spustenie hudby rozpoznanými multimediálnymi klávesmi",
-        descKeepAwake: "Udržiava Mac v bdelom stave na požiadanie",
+        descStayAwake: "Udržiava Mac v bdelom stave na požiadanie",
         descExtraBrightness: "Extra jas na displejoch XDR",
         descQuickLauncher: "Plávajúci panel s vašimi obľúbenými nástrojmi",
         descColorPicker: "Výber ľubovoľnej farby na obrazovke",
@@ -696,17 +640,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Rýchlosť a využitie siete",
         descMonitorDisk: "Priestor a aktivita disku",
         descMonitorPower: "Batéria, napájanie a nabíjanie",
-        restartButton: "Reštartovať teraz",
-        installButton: "Nainštalovať",
-        uninstallButton: "Odinštalovať",
         explainAppManagement: "Umožňuje aktualizáciám nahradiť alebo odstrániť aplikácie nainštalované správcom balíkov."
     )
 
     static let de = FeatureCatalogStrings(
-        pageTitle: "Funktionen",
-        intro: "Installiere nur, was du nutzt. Alles Deinstallierte verschwindet aus der ganzen App und lädt nicht mehr.",
         tabPermissions: "Berechtigungen",
-        activeCountFormat: "%1$d von %2$d Funktionen installiert",
         titleDockClick: "Dock-Symbole",
         titleMouseNavigation: "Seitentasten",
         titleMusicBlock: "Musik-App-Blocker",
@@ -718,7 +656,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energie & Display",
         groupTools: "Werkzeuge",
         groupMonitor: "Systemmonitor",
-        experimentalBadge: "Experimentell",
         usedByFormat: "Genutzt von %@",
         usedByNone: "Nichts Eingeschaltetes nutzt diese Berechtigung gerade.",
         unusedBanner: "Du hast diese Berechtigung erteilt, aber nichts Eingeschaltetes braucht sie. Du kannst sie in den Systemeinstellungen widerrufen.",
@@ -756,14 +693,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignoriert versehentliche doppelte Tastendrücke",
         descClipboardHistory: "Behält einen lokalen Verlauf des Kopierten",
         descPastePlain: "Text ohne Formatierung einsetzen",
-        descShelf: "Dateien auf der Menüleiste ablegen und festhalten",
-        descURLCleaner: "Entfernt Tracking-Parameter aus kopierten Links",
+        descFileCache: "Dateien auf der Menüleiste ablegen und festhalten",
+        descDetrackURL: "Entfernt Tracking-Parameter aus kopierten Links",
         descMixer: "App-Lautstärke, Anheften und eigene Reihenfolge",
         descSoundOutputSwitcher: "Tonausgänge per Kurzbefehl durchschalten",
          descAudioPriority: "Bevorzugte Audiogeräte automatisch verwenden",
         descMicMute: "Das Mikrofon von überall stummschalten",
         descMusicBlock: "Blockiert Musikstarts durch erkannte Medientasten",
-        descKeepAwake: "Hält den Mac wach, wann immer du willst",
+        descStayAwake: "Hält den Mac wach, wann immer du willst",
         descExtraBrightness: "Extra Helligkeit auf XDR-Displays",
         descQuickLauncher: "Ein schwebendes Panel mit deinen Lieblingswerkzeugen",
         descColorPicker: "Jede Farbe vom Bildschirm aufnehmen",
@@ -779,17 +716,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Netzwerkgeschwindigkeit und Verbrauch",
         descMonitorDisk: "Speicherplatz und Festplattenaktivität",
         descMonitorPower: "Batterie, Strom und Laden",
-        restartButton: "Jetzt neu starten",
-        installButton: "Installieren",
-        uninstallButton: "Deinstallieren",
         explainAppManagement: "Erlaubt App-Updates, vom Paketmanager installierte Apps zu ersetzen oder zu entfernen."
     )
 
     static let fr = FeatureCatalogStrings(
-        pageTitle: "Fonctions",
-        intro: "N’installez que ce que vous utilisez. Tout ce qui est désinstallé disparaît de toute l’app et ne se charge plus.",
         tabPermissions: "Autorisations",
-        activeCountFormat: "%1$d fonctions sur %2$d installées",
         titleDockClick: "Icônes du Dock",
         titleMouseNavigation: "Boutons latéraux",
         titleMusicBlock: "Blocage de l’app Musique",
@@ -801,7 +732,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Énergie & écran",
         groupTools: "Outils",
         groupMonitor: "Moniteur système",
-        experimentalBadge: "Expérimental",
         usedByFormat: "Utilisée par %@",
         usedByNone: "Rien d’activé n’utilise cette autorisation pour l’instant.",
         unusedBanner: "Vous avez accordé cette autorisation, mais rien d’activé n’en a besoin. Si vous voulez, révoquez-la dans Réglages Système.",
@@ -839,14 +769,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignore les doubles frappes accidentelles",
         descClipboardHistory: "Garde un historique local de vos copies",
         descPastePlain: "Collez du texte sans mise en forme",
-        descShelf: "Déposez des fichiers sur la barre des menus",
-        descURLCleaner: "Supprime les paramètres de suivi des liens copiés",
+        descFileCache: "Déposez des fichiers sur la barre des menus",
+        descDetrackURL: "Supprime les paramètres de suivi des liens copiés",
         descMixer: "Volume par app, épinglage et ordre personnalisé",
         descSoundOutputSwitcher: "Changez de sortie audio avec un raccourci",
         descAudioPriority: "Utiliser automatiquement vos périphériques audio préférés",
         descMicMute: "Coupez le micro depuis n’importe où",
         descMusicBlock: "Bloque les ouvertures de musique par des touches multimédias détectées",
-        descKeepAwake: "Gardez le Mac éveillé à la demande",
+        descStayAwake: "Gardez le Mac éveillé à la demande",
         descExtraBrightness: "Luminosité supplémentaire sur les écrans XDR",
         descQuickLauncher: "Un panneau flottant avec vos outils préférés",
         descColorPicker: "Prélevez n’importe quelle couleur à l’écran",
@@ -862,17 +792,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Vitesse et usage du réseau",
         descMonitorDisk: "Espace et activité du disque",
         descMonitorPower: "Batterie, alimentation et charge",
-        restartButton: "Redémarrer maintenant",
-        installButton: "Installer",
-        uninstallButton: "Désinstaller",
         explainAppManagement: "Permet aux mises à jour de remplacer ou supprimer les apps installées par le gestionnaire de paquets."
     )
 
     static let it = FeatureCatalogStrings(
-        pageTitle: "Funzioni",
-        intro: "Installa solo ciò che usi. Ciò che disinstalli sparisce dall’intera app e smette di caricarsi.",
         tabPermissions: "Permessi",
-        activeCountFormat: "%1$d funzioni installate su %2$d",
         titleDockClick: "Icone del Dock",
         titleMouseNavigation: "Tasti laterali",
         titleMusicBlock: "Blocco dell’app Musica",
@@ -884,7 +808,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Energia & schermo",
         groupTools: "Strumenti",
         groupMonitor: "Monitor di sistema",
-        experimentalBadge: "Sperimentale",
         usedByFormat: "Usato da %@",
         usedByNone: "Niente di attivo usa questo permesso al momento.",
         unusedBanner: "Hai concesso questo permesso, ma niente di attivo ne ha bisogno. Se vuoi, revocalo in Impostazioni di Sistema.",
@@ -922,14 +845,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ignora le doppie pressioni accidentali",
         descClipboardHistory: "Tiene una cronologia locale di ciò che copi",
         descPastePlain: "Incolla il testo senza formattazione",
-        descShelf: "Trascina file sulla barra dei menu per tenerli lì",
-        descURLCleaner: "Rimuove i parametri di tracciamento dai link copiati",
+        descFileCache: "Trascina file sulla barra dei menu per tenerli lì",
+        descDetrackURL: "Rimuove i parametri di tracciamento dai link copiati",
         descMixer: "Volume per app, app fissate e ordine personalizzato",
         descSoundOutputSwitcher: "Cambia uscita audio con una scorciatoia",
          descAudioPriority: "Usa automaticamente i tuoi dispositivi audio preferiti",
         descMicMute: "Silenzia il microfono da ovunque",
         descMusicBlock: "Blocca l’apertura della musica da tasti multimediali rilevati",
-        descKeepAwake: "Tieni il Mac sveglio quando serve",
+        descStayAwake: "Tieni il Mac sveglio quando serve",
         descExtraBrightness: "Luminosità extra sugli schermi XDR",
         descQuickLauncher: "Un pannello fluttuante con i tuoi strumenti preferiti",
         descColorPicker: "Preleva qualsiasi colore dallo schermo",
@@ -945,17 +868,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Velocità e uso della rete",
         descMonitorDisk: "Spazio e attività del disco",
         descMonitorPower: "Batteria, alimentazione e ricarica",
-        restartButton: "Riavvia ora",
-        installButton: "Installa",
-        uninstallButton: "Disinstalla",
         explainAppManagement: "Consente agli aggiornamenti di sostituire o rimuovere le app installate dal gestore di pacchetti."
     )
 
     static let ja = FeatureCatalogStrings(
-        pageTitle: "機能",
-        intro: "使う機能だけをインストール。アンインストールしたものはアプリ全体から消え、読み込まれなくなります。",
         tabPermissions: "権限",
-        activeCountFormat: "%2$d 個中 %1$d 個の機能をインストール済み",
         titleDockClick: "Dockアイコン",
         titleMouseNavigation: "サイドボタン",
         titleMusicBlock: "ミュージック起動ブロック",
@@ -967,7 +884,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "エネルギー & ディスプレイ",
         groupTools: "ツール",
         groupMonitor: "システムモニタ",
-        experimentalBadge: "実験的",
         usedByFormat: "使用中: %@",
         usedByNone: "現在オンの機能でこの権限を使うものはありません。",
         unusedBanner: "この権限は許可されていますが、オンの機能はどれも必要としていません。よければシステム設定で取り消せます。",
@@ -1005,14 +921,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "誤った二重入力を無視",
         descClipboardHistory: "コピーの履歴をローカルに保存",
         descPastePlain: "書式なしでテキストをペースト",
-        descShelf: "メニューバーにファイルをドロップして一時置き",
-        descURLCleaner: "コピーしたリンクからトラッキングパラメータを削除します",
+        descFileCache: "メニューバーにファイルをドロップして一時置き",
+        descDetrackURL: "コピーしたリンクからトラッキングパラメータを削除します",
         descMixer: "アプリ別の音量、固定、並べ替え",
         descSoundOutputSwitcher: "ショートカットで出力先を切り替え",
          descAudioPriority: "優先するオーディオデバイスを自動的に使用",
         descMicMute: "どこからでもマイクをミュート",
         descMusicBlock: "検出したメディアキーによる音楽アプリの起動を防止",
-        descKeepAwake: "必要なときにMacをスリープさせない",
+        descStayAwake: "必要なときにMacをスリープさせない",
         descExtraBrightness: "XDRディスプレイで追加の明るさ",
         descQuickLauncher: "お気に入りツールのフローティングパネル",
         descColorPicker: "画面上のどんな色も取得",
@@ -1028,17 +944,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "ネットワークの速度と使用量",
         descMonitorDisk: "ディスクの空きとアクティビティ",
         descMonitorPower: "バッテリー、電力、充電",
-        restartButton: "今すぐ再起動",
-        installButton: "インストール",
-        uninstallButton: "アンインストール",
         explainAppManagement: "パッケージマネージャでインストールしたアプリをアップデートで置き換えたり削除したりできるようにします。"
     )
 
     static let zhHans = FeatureCatalogStrings(
-        pageTitle: "功能",
-        intro: "只安装你会用到的功能。卸载的功能会从整个应用中消失，不再加载。",
         tabPermissions: "权限",
-        activeCountFormat: "已安装 %1$d 项，共 %2$d 项",
         titleDockClick: "程序坞图标",
         titleMouseNavigation: "侧键",
         titleMusicBlock: "「音乐」应用拦截",
@@ -1050,7 +960,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "能耗 & 显示",
         groupTools: "工具",
         groupMonitor: "系统监视",
-        experimentalBadge: "实验性",
         usedByFormat: "使用者：%@",
         usedByNone: "目前没有已开启的功能在使用此权限。",
         unusedBanner: "你已授予此权限，但没有已开启的功能需要它。如果愿意，可以在系统设置中撤销。",
@@ -1088,14 +997,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "忽略意外的重复按键",
         descClipboardHistory: "在本地保存拷贝历史",
         descPastePlain: "粘贴无格式文本",
-        descShelf: "把文件放到菜单栏上暂存",
-        descURLCleaner: "从拷贝的链接中移除跟踪参数",
+        descFileCache: "把文件放到菜单栏上暂存",
+        descDetrackURL: "从拷贝的链接中移除跟踪参数",
         descMixer: "各应用音量、置顶和自定义排序",
         descSoundOutputSwitcher: "用快捷键切换声音输出",
          descAudioPriority: "自动使用你首选的音频设备",
         descMicMute: "随时随地静音麦克风",
         descMusicBlock: "阻止检测到的媒体键启动「音乐」应用",
-        descKeepAwake: "需要时让 Mac 保持唤醒",
+        descStayAwake: "需要时让 Mac 保持唤醒",
         descExtraBrightness: "XDR 显示屏的额外亮度",
         descQuickLauncher: "装着常用工具的浮动面板",
         descColorPicker: "拾取屏幕上的任何颜色",
@@ -1111,17 +1020,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "网络速度与用量",
         descMonitorDisk: "磁盘空间与活动",
         descMonitorPower: "电池、功耗与充电",
-        restartButton: "立即重启",
-        installButton: "安装",
-        uninstallButton: "卸载",
         explainAppManagement: "允许更新替换或移除通过软件包管理器安装的应用。"
     )
 
     static let zhTW = FeatureCatalogStrings(
-        pageTitle: "功能",
-        intro: "只安裝你會用到的功能。解除安裝的功能會從整個應用程式中消失，不再載入。",
         tabPermissions: "權限",
-        activeCountFormat: "已安裝 %1$d 項，共 %2$d 項",
         titleDockClick: "Dock 圖示",
         titleMouseNavigation: "側鍵",
         titleMusicBlock: "音樂應用程式攔截",
@@ -1133,7 +1036,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "能耗 & 顯示",
         groupTools: "工具",
         groupMonitor: "系統監視",
-        experimentalBadge: "實驗性",
         usedByFormat: "使用者：%@",
         usedByNone: "目前沒有已開啟的功能在使用此權限。",
         unusedBanner: "你已授予此權限，但沒有已開啟的功能需要它。若你願意，可以在系統設定中撤銷。",
@@ -1171,14 +1073,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "忽略不小心的重複按鍵",
         descClipboardHistory: "在本機保存拷貝歷史",
         descPastePlain: "貼上無格式文字",
-        descShelf: "把檔案放到選單列上暫存",
-        descURLCleaner: "從拷貝的連結中移除追蹤參數",
+        descFileCache: "把檔案放到選單列上暫存",
+        descDetrackURL: "從拷貝的連結中移除追蹤參數",
         descMixer: "各應用程式音量、置頂和自訂排序",
         descSoundOutputSwitcher: "用快速鍵切換聲音輸出",
          descAudioPriority: "自動使用您偏好的音訊裝置",
         descMicMute: "隨時隨地將麥克風靜音",
         descMusicBlock: "阻止偵測到的媒體鍵觸發音樂啟動",
-        descKeepAwake: "需要時讓 Mac 保持喚醒",
+        descStayAwake: "需要時讓 Mac 保持喚醒",
         descExtraBrightness: "XDR 顯示器的額外亮度",
         descQuickLauncher: "裝著常用工具的浮動面板",
         descColorPicker: "擷取螢幕上的任何顏色",
@@ -1194,17 +1096,11 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "網路速度與用量",
         descMonitorDisk: "磁碟空間與活動",
         descMonitorPower: "電池、功耗與充電",
-        restartButton: "立即重新啟動",
-        installButton: "安裝",
-        uninstallButton: "解除安裝",
         explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。"
     )
 
     static let zhHK = FeatureCatalogStrings(
-        pageTitle: "功能",
-        intro: "只安裝你會用到的功能。解除安裝的功能會從整個應用程式消失，不再載入。",
         tabPermissions: "權限",
-        activeCountFormat: "已安裝 %1$d 項，共 %2$d 項",
         titleDockClick: "Dock 圖示",
         titleMouseNavigation: "側鍵",
         titleMusicBlock: "音樂應用程式攔截",
@@ -1216,7 +1112,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "能耗 & 顯示",
         groupTools: "工具",
         groupMonitor: "系統監視",
-        experimentalBadge: "實驗性",
         usedByFormat: "使用者：%@",
         usedByNone: "目前沒有已開啟的功能使用此權限。",
         unusedBanner: "你已授予此權限，但沒有已開啟的功能需要它。如願意，可在系統設定中撤銷。",
@@ -1254,14 +1149,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "忽略不小心的重複按鍵",
         descClipboardHistory: "在本機保存複製歷史",
         descPastePlain: "貼上無格式文字",
-        descShelf: "把檔案放到選單列暫存",
-        descURLCleaner: "從複製的連結中移除追蹤參數",
+        descFileCache: "把檔案放到選單列暫存",
+        descDetrackURL: "從複製的連結中移除追蹤參數",
         descMixer: "各應用程式音量、置頂和自訂排序",
         descSoundOutputSwitcher: "用快速鍵切換聲音輸出",
          descAudioPriority: "自動使用您偏好嘅音訊裝置",
         descMicMute: "隨時隨地將咪高風靜音",
         descMusicBlock: "阻止偵測到的媒體鍵觸發音樂啟動",
-        descKeepAwake: "需要時讓 Mac 保持喚醒",
+        descStayAwake: "需要時讓 Mac 保持喚醒",
         descExtraBrightness: "XDR 顯示器的額外亮度",
         descQuickLauncher: "載有常用工具的浮動面板",
         descColorPicker: "擷取螢幕上的任何顏色",
@@ -1277,9 +1172,6 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "網絡速度與用量",
         descMonitorDisk: "磁碟空間與活動",
         descMonitorPower: "電池、功耗與充電",
-        restartButton: "立即重新啟動",
-        installButton: "安裝",
-        uninstallButton: "解除安裝",
         explainAppManagement: "允許更新取代或移除透過套件管理器安裝的應用程式。"
     )
 }
@@ -1287,10 +1179,7 @@ extension FeatureCatalogStrings {
 // Українська.
 extension FeatureCatalogStrings {
     static let uk = FeatureCatalogStrings(
-        pageTitle: "Функції",
-        intro: "Встановлюйте лише те, чим користуєтесь. Усе видалене зникає з усієї програми та перестає завантажуватися.",
         tabPermissions: "Дозволи",
-        activeCountFormat: "Встановлено функцій: %1$d з %2$d",
         titleDockClick: "Значки Dock",
         titleMouseNavigation: "Бокові кнопки",
         titleMusicBlock: "Блокувальник програми Музика",
@@ -1302,7 +1191,6 @@ extension FeatureCatalogStrings {
         groupEnergyDisplay: "Живлення & дисплей",
         groupTools: "Інструменти",
         groupMonitor: "Системний монітор",
-        experimentalBadge: "Експериментальне",
         usedByFormat: "Використовується: %@",
         usedByNone: "Зараз ніщо з увімкненого не використовує цей дозвіл.",
         unusedBanner: "Ви надали цей дозвіл, але ніщо з увімкненого його не потребує. За бажанням відкличте його в Системних параметрах.",
@@ -1340,14 +1228,14 @@ extension FeatureCatalogStrings {
         descKeyboardDebounce: "Ігнорувати випадкові подвійні натискання клавіш",
         descClipboardHistory: "Зберігати локальну історію скопійованого",
         descPastePlain: "Вставляти текст без форматування",
-        descShelf: "Кидайте файли на смугу меню, щоб зберегти їх",
-        descURLCleaner: "Видаляє параметри відстеження зі скопійованих посилань",
+        descFileCache: "Кидайте файли на смугу меню, щоб зберегти їх",
+        descDetrackURL: "Видаляє параметри відстеження зі скопійованих посилань",
         descMixer: "Гучність кожної програми, закріплення та власний порядок",
         descSoundOutputSwitcher: "Перемикати виходи звуку поєднанням клавіш",
         descAudioPriority: "Автоматично використовувати бажані аудіопристрої",
         descMicMute: "Вимкнути мікрофон звідки завгодно",
         descMusicBlock: "Блокувати запуск програми Музика від виявлених натискань медіаклавіш",
-        descKeepAwake: "Не давати Mac засинати на вимогу",
+        descStayAwake: "Не давати Mac засинати на вимогу",
         descExtraBrightness: "Додаткова яскравість на XDR-дисплеях",
         descQuickLauncher: "Плаваюча панель з вашими улюбленими інструментами",
         descColorPicker: "Візьміть будь-який колір на екрані",
@@ -1363,9 +1251,6 @@ extension FeatureCatalogStrings {
         descMonitorNetwork: "Швидкість та використання мережі",
         descMonitorDisk: "Місце та активність диска",
         descMonitorPower: "Акумулятор, живлення та заряджання",
-        restartButton: "Перезапустити зараз",
-        installButton: "Встановити",
-        uninstallButton: "Видалити",
         explainAppManagement: "Дозволяє оновленням замінювати або видаляти програми, встановлені через менеджер пакетів."
     )
 }

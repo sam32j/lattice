@@ -618,13 +618,13 @@ struct ProcessManagerHUDHeader: View {
     @State private var isRefreshing = false
 
     var body: some View {
-        let strings = FeatureStrings.killProcessList(l10n.language)
+        let strings = FeatureStrings.processManagerList(l10n.language)
         HStack(spacing: 9) {
             Image(systemName: AppFeature.killProcess.symbolName)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
                 .accessibilityHidden(true)
-            Text(FeatureStrings.killProcess(l10n.language).pageTitle)
+            Text(FeatureStrings.processManager(l10n.language).pageTitle)
                 .font(.system(size: 13, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()

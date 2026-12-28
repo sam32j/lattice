@@ -93,14 +93,14 @@ enum LatticeHubItem: String, PanelOrderItem, Identifiable {
             case .uk: return "Прив’язування вікон"
             }
         case .media: return s.mediaName
-        case .urlCleaner: return s.urlCleanerName
+        case .urlCleaner: return s.detrackURLName
         case .appManager: return FeatureStrings.appManager(language).title
         case .cleaner: return s.cleanerName
         case .scratchpad: return FeatureStrings.scratchpad(language).pageTitle
         case .videoDownloader: return FeatureStrings.videoDownloader(language).pageTitle
-        case .shelf: return s.shelfName
+        case .shelf: return s.fileCacheName
         case .textSnippets: return FeatureStrings.snippets(language).pageTitle
-        case .killProcess: return FeatureStrings.killProcess(language).pageTitle
+        case .killProcess: return FeatureStrings.processManager(language).pageTitle
         case .wallpaper: return FeatureStrings.wallpaper(language).pageTitle
         case .recentCaptures: return FeatureStrings.recentCaptures(language).title
         case .deviceControls:
@@ -121,7 +121,7 @@ enum LatticeHubItem: String, PanelOrderItem, Identifiable {
             case .uk: return "Керування пристроєм"
             }
         case .aiUsage: return FeatureStrings.notchAgents(language).title
-        case .watch: return FeatureStrings.notchWatch(language).title
+        case .watch: return FeatureStrings.screenWatcher(language).title
         case .system: return FeatureStrings.notch(language).system
         }
     }

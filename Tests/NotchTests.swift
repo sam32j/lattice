@@ -6,9 +6,20 @@ import CoreGraphics
 import AppKit
 import SwiftUI
 
+extension NotchGeometry {
+    var expanded: CGSize { expandedSize(module: .hub) }
+
+    func page(_ module: NotchModule, sectionsButton: Bool) -> Self {
+        var result = self
+        result.pageTop = module.pageTop
+        result.sectionsButtonInRow = sectionsButton
+        return result
+    }
+}
+
 enum NotchTests {
     private static func railContracts(_ suite: TestSuite) {
-        suite.expect(NotchModule(rawValue: "system") == nil && !NotchSupport.widgetModules.map(\.rawValue).contains("system"),
+        suite.expect(NotchModule(rawValue: "system") == nil,
                      "System Monitor is a standalone Hub utility and not a Dynamic Island widget module")
         var legacySystemButton = NotchQuickButton(action: .module(.hub), side: .left)
         legacySystemButton.actionID = "system"
@@ -55,18 +66,6 @@ enum NotchTests {
                && QuickToolsSupport.gridIndex(after: 5, count: 7, flow: .columns(rows: 2), direction: .right) == 5
                && QuickToolsSupport.gridIndex(after: 9, count: 7, flow: .columns(rows: 2), direction: .up) == 6,
                "with two rows the arrows follow the columns the tiles fill, clamped to the last tile")
-        let controls = NotchLayout.controls(hasCards: true, shortcutCount: 4, width: 424, height: NotchLayout.compactContentHeight)
-        suite.expect(controls == NotchControlsLayout(cardRow: NotchLayout.cardHeight, shortcutRows: 1)
-               && controls.height == NotchLayout.cardHeight + NotchLayout.rowSpacing + NotchLayout.shortcutHeight
-               && controls.height < NotchLayout.compactContentHeight,
-               "the default home page is the player's card row over one shortcut rail, shorter than the compact strip")
-        let nineTiles = NotchLayout.controls(hasCards: false, shortcutCount: 9, width: 424, height: 154)
-        suite.expect(NotchLayout.controls(hasCards: true, shortcutCount: 4, width: 424, height: 154)
-               == NotchControlsLayout(cardRow: 154 - NotchLayout.shortcutHeight - NotchLayout.rowSpacing, shortcutRows: 1)
-               && NotchLayout.controls(hasCards: false, shortcutCount: 0, width: 424, height: 154) == NotchControlsLayout(cardRow: 0, shortcutRows: 0)
-               && NotchLayout.controls(hasCards: true, shortcutCount: 0, width: 424, height: 154).height == NotchLayout.cardHeight
-               && nineTiles == NotchControlsLayout(cardRow: 0, shortcutRows: 2, shortcutRowSpacing: NotchLayout.shortcutLeastRowSpacing),
-               "the smallest custom island shortens the cards to keep the rail, and rows nobody enabled cost nothing")
         let timerSetup = NotchLayout.timer(mode: .timer, hasSession: false, height: 180)
         let pomodoroSetup = NotchLayout.timer(mode: .pomodoro, hasSession: false, height: 180)
         let stopwatchSetup = NotchLayout.timer(mode: .stopwatch, hasSession: false, height: 180)
@@ -133,18 +132,12 @@ enum NotchTests {
                              "the island grows by the list and the player keeps the height it has at rest: \(layout), notched \(notched)")
             }
         }
-        // The cover tucks into the camera's row and the song sits below the
-        // camera, so the player is as tall as the song needs below it, or
-        // the cover's own height without a camera; every preset alike.
-        suite.expect(NotchLayout.musicHeadHeight(band: 37.5) == 37.5 + NotchLayout.musicCameraClearance + NotchLayout.musicTitleHeight
-               && NotchLayout.musicHeadHeight(band: 0) == NotchLayout.musicArtworkSize
-               && NotchLayout.musicHeadHeight(band: 37.5) - 37.5 < NotchLayout.musicArtworkSize
-               && NotchLayout.musicPlayerHeight(band: 0)
-                   == NotchLayout.musicArtworkSize + NotchLayout.musicHeadSpacing + NotchLayout.musicTimelineHeight
-                       + NotchLayout.rowSpacing + NotchLayout.musicTransportHeight + NotchLayout.musicBottomRoom
-               && NotchLayout.musicPlayerHeight(band: 37.5, playing: false)
-                   == NotchLayout.musicPlayerHeight(band: 37.5) - NotchLayout.musicTimelineHeight - NotchLayout.rowSpacing,
-               "the player is a small cover beside the camera, the song below it, the timeline and one row of buttons")
+        let hero = NotchLayout.musicHeroTopGap + NotchLayout.musicHeroArtworkSize
+            + NotchLayout.musicHeroTimelineGap + NotchLayout.musicHeroTimelineHeight
+            + NotchLayout.musicHeroTransportGap + NotchLayout.musicTransportHeight
+        suite.expect(NotchLayout.musicPlayerHeight(band: 0) == NotchLayout.musicInlineHeaderHeight + hero
+               && NotchLayout.musicPlayerHeight(band: 37.5) == 37.5 + hero,
+               "the expanded music player keeps artwork, timeline and transport below the header")
     }
 
     private static func presentationSpacingContracts(_ suite: TestSuite) {
@@ -247,52 +240,30 @@ enum NotchTests {
                                            silhouette: camera == 0 ? .capsule : .notch)
                 let chosen = player.expandedWidth
                 player.pageTop = NotchModule.music.pageTop
-                player.pageContentWidth = NotchLayout.naturalContentWidth(.music, controls: [], within: player.contentWidth)
                 suite.expect(player.expandedWidth == chosen
                              && (camera == 0 || player.headerCameraGap == camera),
                              "the player keeps the chosen width in \(layout)")
                 var list = player
                 list.pageTop = NotchModule.clipboard.pageTop
-                list.pageContentWidth = NotchLayout.naturalContentWidth(.clipboard, controls: [], within: player.contentWidth)
                 suite.expect(list.expandedWidth == chosen, "a list keeps the chosen width in \(layout)")
             }
         }
-        let shortcuts: [NotchControlItem] = [.volume, .brightness, .mixer, .keepAwake, .timer, .calendar, .microphone]
-        let home = NotchLayout.naturalContentWidth(.controls, controls: shortcuts, within: 504)
-        suite.expect(home == 5 * NotchLayout.shortcutWidth + 4 * NotchLayout.shortcutSpacing,
-                     "the home page is as wide as its one row of shortcuts: \(home ?? 0)")
-        suite.expect(NotchLayout.naturalContentWidth(.controls, controls: shortcuts + [.screenshot, .recording, .speedTest,
-                                                                                      .commandBar], within: 424) == nil,
-                     "a home page whose shortcuts wrap keeps the chosen width")
-
     }
 
-    /// Without a floating Explore button each page's row starts with the
-    /// island's own way to the sections, and the player's row ends with it
-    /// after its toggles. A page with a width of its own grows by it beside a
-    /// camera, up to the chosen width, so its controls keep the room they
-    /// have while the button floats; the player grows only when its toggles
-    /// leave no room, and never changes where it wraps the camera; the home
-    /// page's levels keep their narrowest past it, or share the row below the
-    /// camera; a page with nothing for the row still gets one for the button;
-    /// and a level reading drops only its percentage where a side has no room.
     private static func sectionsButtonContracts(_ suite: TestSuite) {
         let screen = CGRect(x: 0, y: 0, width: 1710, height: 1112)
-        let home: [NotchControlItem] = [.volume, .brightness, .music, .mixer, .keepAwake, .timer, .calendar]
         let button = NotchBand.sectionsButtonRoom
-        let least = NotchLayout.bandLevelMinimumWidth
-        var unchanged = true, widths = true, sides = true, levels = true, below = true, rows = true
+        var unchanged = true, widths = true, sides = true
         var readings = true, player = true, reached = true, bare = true
         var playerWraps = true, playerWidths = true, playerRow = true
         var narrowestPlayer = CGFloat.infinity
-        var movedLevels = 0
         for camera: CGFloat in [0, 156, 170, 180, 185, 190, 200, 208, 210, 224] {
             for size in NotchSize.allCases {
                 let base = NotchGeometry(screen: screen, safeAreaTop: camera > 0 ? 32 : 0, cameraWidth: camera, layout: size,
                                          silhouette: camera > 0 ? .notch : .capsule)
                 for module in NotchModule.allCases {
-                    let floating = base.page(module, controls: home, sectionsButton: false)
-                    let leading = base.page(module, controls: home, sectionsButton: true)
+                    let floating = base.page(module, sectionsButton: false)
+                    let leading = base.page(module, sectionsButton: true)
                     let floatingBand = NotchBand(geometry: floating, contentWidth: floating.contentWidth)
                     let band = NotchBand(geometry: leading, contentWidth: leading.contentWidth)
                     unchanged = unchanged && !floatingBand.sectionsButton && !floatingBand.trailingSectionsButton
@@ -300,7 +271,6 @@ enum NotchTests {
                         && floating.expandedWidth == {
                             var plain = base
                             plain.pageTop = module.pageTop
-                            plain.pageContentWidth = NotchLayout.naturalContentWidth(module, controls: home, within: base.contentWidth)
                             return plain.expandedWidth
                         }()
                     // The player lays out its leading side itself: its row ends
@@ -339,12 +309,6 @@ enum NotchTests {
                                 && (!row.trailingSectionsButton || row.side >= need)
                                 && (camera > 210 || !row.besideCamera || row.trailingSectionsButton)
                         }
-                    } else if band.besideCamera, band.sectionsButton, floating.pageContentWidth != nil {
-                        // Each side past the button keeps what a page's row keeps
-                        // beside a camera, unless the chosen width stops the island.
-                        widths = widths && leading.expandedWidth <= floating.expandedWidth + button * 2
-                            && (band.leadingRoom >= floating.pageBandSide - NotchBand.cameraClearance
-                                || leading.expandedWidth == base.expandedWidth)
                     } else {
                         // Lists keep the chosen width, and a full row holds the button.
                         widths = widths && leading.expandedWidth == floating.expandedWidth
@@ -353,33 +317,7 @@ enum NotchTests {
                         readings = readings && band.side >= NotchLayout.levelReadingDetailWidth
                     }
                 }
-                let page = base.page(.controls, controls: home, sectionsButton: true)
-                let band = NotchBand(geometry: page, contentWidth: page.contentWidth)
-                let floating = base.page(.controls, controls: home, sectionsButton: false)
-                for count in 1...3 {
-                    let inRow = NotchLayout.bandLevelCount(count, band: band)
-                    if band.besideCamera {
-                        // In the row the first level keeps its narrowest past the button.
-                        levels = levels && (inRow == 0 || (inRow == count && band.side - button >= least))
-                            && (count == 3 || inRow == count || band.side - button < least)
-                        // A preset adds the row below the camera to the island when the levels move there.
-                        let moved = inRow == 0 && NotchLayout.bandLevelCount(count, band: NotchBand(
-                            geometry: floating, contentWidth: floating.contentWidth)) == count
-                        if moved {
-                            movedLevels += 1
-                            below = below && page.expandedSize(module: .controls, sliderCount: count).height
-                                - floating.expandedSize(module: .controls, sliderCount: count).height
-                                == NotchLayout.levelRowHeight + NotchLayout.rowSpacing
-                        }
-                    } else {
-                        // Across the top every level keeps its narrowest after the button.
-                        let held = CGFloat(count) * least + CGFloat(count - 1) * NotchLayout.bandLevelSpacing
-                        let used = button + held + NotchLayout.bandLevelSpacing
-                        let reading = NotchLayout.homeReadingWidth(levels: count, side: band.leadingRoom)
-                        rows = rows && inRow == count && used <= band.side && used + (reading ?? 0) <= band.side
-                    }
-                }
-                let music = base.page(.music, controls: home, sectionsButton: true)
+                let music = base.page(.music, sectionsButton: true)
                 let musicBand = NotchBand(geometry: music, contentWidth: music.contentWidth)
                 if musicBand.besideCamera {
                     // Across from the cover the reading keeps its glyph and a
@@ -395,179 +333,13 @@ enum NotchTests {
         suite.expect(reached, "every page leads to the sections without the floating Explore button")
         suite.expect(bare, "a page with nothing for the row gets one for the sections button where no camera's row holds it")
         suite.expect(widths,
-                     "a page with a width of its own grows by the sections button beside a camera, up to the chosen width; lists and full rows keep theirs")
+                     "the sections button preserves the chosen width")
         suite.expect(playerWraps, "the sections button never changes where the player wraps the camera")
         suite.expect(playerWidths, "the player grows by the sections button only when its toggles leave the row no room, and only to hold it there")
         suite.expect(playerRow, "the player's row ends with the sections button where it fits after the toggles; elsewhere the page shows it")
-        suite.expect(levels, "a level beside the camera keeps its narrowest past the sections button, or the levels share the row below")
-        suite.expect(below && movedLevels > 0,
-                     "a preset island grows by the row below the camera when the levels move there: \(movedLevels) islands")
-        suite.expect(rows, "a full row holds every level at its narrowest after the sections button, a reading too")
         suite.expect(readings, "every page's row but the player's keeps a level reading's percentage beside a camera")
         suite.expect(player && narrowestPlayer.isFinite,
                      "across from the player's cover a reading keeps its glyph and a meter at least 36 points long: \(narrowestPlayer)")
-    }
-
-    /// The home page's rail never scrolls a tile it could show whole. Where
-    /// its tiles would just miss the island's width it closes the gaps
-    /// between them, so four fit across at every allowed width, beside a
-    /// camera and in a capsule; a rail that fit already keeps its gaps.
-    private static func homeRailContracts(_ suite: TestSuite) {
-        let screen = CGRect(x: 0, y: 0, width: 1710, height: 1112)
-        let levels: [NotchControlItem] = [.volume, .brightness, .keyboardLight]
-        let tiles: [NotchControlItem] = [.mixer, .keepAwake, .timer, .calendar, .microphone, .screenshot, .recording,
-                                         .speedTest, .commandBar, .scratchpad]
-        let tile = NotchLayout.shortcutWidth, spacing = NotchLayout.shortcutSpacing
-        var whole: String?, kept: String?, inside: String?
-        var closed = 0
-        let surfaces: [(CGFloat, NotchSilhouette)] = [(0, .capsule), (0, .notch), (185, .notch), (224, .notch)]
-        for (camera, silhouette) in surfaces {
-            for size in NotchSize.allCases {
-                let base = NotchGeometry(screen: screen, safeAreaTop: camera > 0 ? 32 : 0, cameraWidth: camera, layout: size,  silhouette: silhouette)
-                for count in 0...tiles.count {
-                    for music in [false, true] {
-                        for levelCount in 0...levels.count {
-                            for button in [false, true] {
-                                // One part per line: Swift 6.0.3 cannot type-check them as one sum in time.
-                                var controls = Array(levels.prefix(levelCount))
-                                if music { controls.append(.music) }
-                                controls += tiles.prefix(count)
-                                // The page as the island draws it: the height it is given, its levels and its rows.
-                                let page = base.page(.controls, controls: controls, sectionsButton: button)
-                                let content = page.contentSize(for: page.expandedSize(module: .controls, shortcutCount: count,
-                                                                                      sliderCount: levelCount,
-                                                                                      controlsHaveMusic: music))
-                                let band = NotchBand(geometry: page, contentWidth: content.width)
-                                let below = NotchLayout.bandLevelCount(levelCount, band: band) < levelCount
-                                let pageHeight = max(content.height, NotchLayout.controls(
-                                    hasCards: music, levelRow: below, shortcutCount: count,
-                                    width: content.width, height: content.height).height)
-                                let rows = NotchLayout.controls(hasCards: music, levelRow: below, shortcutCount: count,
-                                                                width: content.width, height: pageHeight).shortcutRows
-                                guard rows > 0 else { continue }
-                                let columns = NotchLayout.railColumns(count: count, rows: rows)
-                                let gap = NotchLayout.railGap(columns: columns, itemWidth: tile, spacing: spacing,
-                                                              least: NotchLayout.shortcutLeastSpacing, width: content.width)
-                                func name() -> String {
-                                    let surface: String = camera > 0 ? "\(Int(camera))-point camera" : silhouette == .capsule ? "capsule" : "no camera"
-                                    let island: String = size.rawValue
-                                    return "\(surface), \(island), \(count) tiles, \(columns) across \(content.width) points"
-                                }
-                                if gap == nil, columns <= 4 || CGFloat(columns) * tile <= content.width {
-                                    whole = whole ?? name()
-                                }
-                                if NotchLayout.railFits(columns: columns, itemWidth: tile, spacing: spacing, width: content.width),
-                                   gap != spacing {
-                                    kept = kept ?? name()
-                                }
-                                if let gap {
-                                    if gap < spacing { closed += 1 }
-                                    let used: CGFloat = CGFloat(columns) * tile + CGFloat(columns - 1) * gap
-                                    if gap < NotchLayout.shortcutLeastSpacing || used > content.width + 0.001 {
-                                        inside = inside ?? name()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        suite.expect(whole == nil,
-                     "the home page's tiles never scroll while they fit side by side, four across at every allowed width: \(whole ?? "")")
-        suite.expect(kept == nil, "a home page rail that fit with its gaps keeps them: \(kept ?? "")")
-        suite.expect(inside == nil,
-                     "a rail that closes its gaps stays inside the page and keeps at least the least gap: \(inside ?? "") (\(closed) closed)")
-
-    }
-
-    /// A home page rail a few points short of its next row closes its rows,
-    /// as it closes its columns, before it scrolls sideways: down to 6 points,
-    /// where a title on two lines sits as near the circle under it as its own
-    /// circle above. Any other rail keeps its rows and gaps, presets included.
-    private static func homeRailRowContracts(_ suite: TestSuite) {
-        let screen = CGRect(x: 0, y: 0, width: 1710, height: 1112)
-        let levels: [NotchControlItem] = [.volume, .brightness, .keyboardLight]
-        let tiles: [NotchControlItem] = [.mixer, .keepAwake, .timer, .calendar, .microphone, .screenshot, .recording,
-                                         .speedTest, .commandBar, .scratchpad]
-        let tile = NotchLayout.shortcutWidth, row = NotchLayout.shortcutHeight, spacing = NotchLayout.shortcutSpacing
-        // Cameras from a scaled display's short one to a tall menu bar's.
-        var surfaces: [(CGFloat, CGFloat, NotchSilhouette)] = [(0, 0, .capsule), (0, 0, .notch)]
-        for top: CGFloat in [28, 32, 38] {
-            surfaces += [(top, 156, .notch), (top, 224, .notch)]
-        }
-        var taken: String?, kept: String?, tight: String?, filled: String?
-        var closed = 0
-        for (top, camera, silhouette) in surfaces {
-            for size in NotchSize.allCases {
-                let base = NotchGeometry(screen: screen, safeAreaTop: top, cameraWidth: camera, layout: size,  silhouette: silhouette)
-                for count in 1...tiles.count {
-                    for music in [false, true] {
-                        // No levels, one on each side of a camera, or three in a row below it.
-                        for levelCount in [0, 2, 3] {
-                            for button in [false, true] {
-                                // One part per line: Swift 6.0.3 cannot type-check them as one sum in time.
-                                var controls = Array(levels.prefix(levelCount))
-                                if music { controls.append(.music) }
-                                controls += tiles.prefix(count)
-                                let page = base.page(.controls, controls: controls, sectionsButton: button)
-                                let content = page.contentSize(for: page.expandedSize(module: .controls, shortcutCount: count,
-                                                                                      sliderCount: levelCount,
-                                                                                      controlsHaveMusic: music))
-                                let band = NotchBand(geometry: page, contentWidth: content.width)
-                                let below = NotchLayout.bandLevelCount(levelCount, band: band) < levelCount
-                                // The page as the island draws it, from the height it is given.
-                                let pageHeight = max(content.height, NotchLayout.controls(
-                                    hasCards: music, levelRow: below, shortcutCount: count,
-                                    width: content.width, height: content.height).height)
-                                let layout = NotchLayout.controls(hasCards: music, levelRow: below, shortcutCount: count,
-                                                                  width: content.width, height: pageHeight)
-                                // The most the island gives the rail, and the rows that held at the full gap.
-                                let levelRow: CGFloat = NotchLayout.levelRowHeight + NotchLayout.rowSpacing
-                                let card: CGFloat = NotchLayout.minimumCardHeight + NotchLayout.rowSpacing
-                                var room = page.contentBudget
-                                if below { room += levelRow }
-                                var rail = room
-                                if below { rail -= levelRow }
-                                if music { rail -= card }
-                                let perRow = NotchLayout.railCapacity(width: content.width, itemWidth: tile, spacing: spacing)
-                                let full = NotchLayout.railRows(count: count, perRow: perRow, rowHeight: row,
-                                                                spacing: spacing, height: rail)
-                                let scrolls = NotchLayout.railGap(columns: NotchLayout.railColumns(count: count, rows: full),
-                                                                  itemWidth: tile, spacing: spacing,
-                                                                  least: NotchLayout.shortcutLeastSpacing, width: content.width) == nil
-                                func name() -> String {
-                                    let surface: String = camera > 0 ? "\(Int(camera))×\(top) camera" : silhouette == .capsule ? "capsule" : "no camera"
-                                    let island: String = size.rawValue
-                                    return "\(surface), \(island), \(count) tiles, music \(music), \(levelCount) levels, sections button \(button)"
-                                }
-                                let closedRows: CGFloat = CGFloat(full + 1) * row + CGFloat(full) * 6
-                                if scrolls, closedRows <= rail {
-                                    closed += 1
-                                    if layout.shortcutRows != full + 1 { taken = taken ?? name() }
-                                    if abs(content.height - room) > 0.001 { filled = filled ?? name() }
-                                } else if layout.shortcutRows != full || layout.shortcutRowSpacing != spacing {
-                                    kept = kept ?? name()
-                                }
-                                let rowGap = layout.shortcutRowSpacing
-                                let outside = rowGap < CGFloat(6) || rowGap > spacing
-                                let presetMoved = rowGap != spacing
-                                if outside || presetMoved || layout.height > pageHeight + CGFloat(0.001) {
-                                    tight = tight ?? name()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        suite.expect(taken == nil && closed == 0,
-                     "supported presets keep full row spacing without closing rows: \(taken ?? "") (\(closed) closed)")
-        suite.expect(kept == nil, "any other home page rail keeps its rows and their gaps: \(kept ?? "")")
-        suite.expect(tight == nil,
-                     "rows close no further than 6 points, never in a preset, and stay inside the page: \(tight ?? "")")
-        suite.expect(filled == nil, "an island whose rows close takes the height chosen for it: \(filled ?? "")")
-
     }
 
     /// The Tools page's rail never scrolls a column it could show whole
@@ -587,7 +359,7 @@ enum NotchTests {
                 let base = NotchGeometry(screen: screen, safeAreaTop: camera > 0 ? 32 : 0, cameraWidth: camera, layout: size,  silhouette: silhouette)
                 for button in [false, true] {
                     // The page as the island draws it, for as many tools as the launcher lists.
-                    let page = base.page(.hub, controls: [], sectionsButton: button)
+                    let page = base.page(.hub, sectionsButton: button)
                     for count in 1...tools {
                         let content = page.contentSize(for: page.expandedSize(module: .hub, toolCount: count))
                         let perRow = NotchLayout.railCapacity(width: content.width, itemWidth: tile, spacing: spacing)
@@ -1984,8 +1756,6 @@ enum NotchTests {
         pageTopContracts(suite)
         pageWidthContracts(suite)
         sectionsButtonContracts(suite)
-        homeRailContracts(suite)
-        homeRailRowContracts(suite)
         toolRailContracts(suite)
         noticeLayoutContracts(suite)
         simulatedMenuBoundsContracts(suite)
@@ -2173,72 +1943,19 @@ enum NotchTests {
                      "a saved island choice stays configured even if the master switch was never used")
 
         suite.expect(!NotchSupport.isEnabled(in: defaults), "notch is opt-in")
-        suite.expect(NotchSupport.controls(in: defaults) == [.volume, .music, .mixer, .keepAwake, .timer, .calendar],
-               "home defaults prioritize playback and everyday system controls")
         defaults.set(false, forKey: DefaultsKey.notchTimerEnabled)
         defaults.set(false, forKey: DefaultsKey.notchCalendarEnabled)
-        suite.expect(!NotchSupport.controls(in: defaults).contains(.timer)
-               && !NotchSupport.controls(in: defaults).contains(.calendar),
+        suite.expect(!NotchControlItem.timer.isAvailable(in: defaults)
+               && !NotchControlItem.calendar.isAvailable(in: defaults),
                "explicitly disabled utilities stay absent from home controls")
         defaults.set(true, forKey: DefaultsKey.notchTimerEnabled)
         defaults.set(true, forKey: DefaultsKey.notchCalendarEnabled)
         defaults.set("music,timer,calendar", forKey: DefaultsKey.notchHiddenModules)
-        suite.expect(!NotchSupport.controls(in: defaults).contains(.music)
-               && !NotchSupport.controls(in: defaults).contains(.timer)
-               && !NotchSupport.controls(in: defaults).contains(.calendar),
-               "home controls respect hidden destinations")
+        suite.expect(!NotchControlItem.music.isAvailable(in: defaults)
+               && !NotchControlItem.timer.isAvailable(in: defaults)
+               && !NotchControlItem.calendar.isAvailable(in: defaults),
+               "quick controls respect hidden destinations")
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
-        // A capsule's row runs across the island; the 13-inch camera at the
-        // compact width and the spacious one both wrap the camera.
-        let capsuleHome = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), safeAreaTop: 0,
-                                        cameraWidth: 0, menuBarHeight: 24, silhouette: .capsule)
-        let narrowHome = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1470, height: 956), safeAreaTop: 32, cameraWidth: 180)
-        let wideHome = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1280, height: 832), safeAreaTop: 28,
-                                     cameraWidth: 156, layout: .spacious, menuBarHeight: 28)
-        func homeHeight(_ geometry: NotchGeometry, sliders: Int, music: Bool = true) -> CGFloat {
-            geometry.expandedSize(module: .controls, sliderCount: sliders, controlsHaveMusic: music).height
-        }
-        suite.expect([capsuleHome, narrowHome, wideHome].allSatisfy { geometry in
-                   (0...3).allSatisfy { sliders in
-                       homeHeight(geometry, sliders: sliders) - homeHeight(geometry, sliders: sliders, music: false)
-                           == NotchLayout.cardHeight + NotchLayout.rowSpacing
-                   }
-               },
-               "home playback is the card row and its spacing whatever the levels, which never take a card")
-        suite.expect(homeHeight(capsuleHome, sliders: 3) == homeHeight(capsuleHome, sliders: 0)
-               && homeHeight(wideHome, sliders: 2) == homeHeight(wideHome, sliders: 0)
-               && homeHeight(narrowHome, sliders: 2) == homeHeight(narrowHome, sliders: 0)
-               && [narrowHome, wideHome].allSatisfy { geometry in
-                   homeHeight(geometry, sliders: 3) - homeHeight(geometry, sliders: 2)
-                       == NotchLayout.levelRowHeight + NotchLayout.rowSpacing
-               },
-               "the levels sit in the top row, and three beside a camera share one slim row below it")
-        func levelBand(side: CGFloat, besideCamera: Bool, sectionsButton: Bool = false) -> NotchBand {
-            var band = NotchBand()
-            band.besideCamera = besideCamera
-            band.side = side
-            band.sectionsButton = sectionsButton
-            return band
-        }
-        let fullRow = levelBand(side: 304, besideCamera: false)
-        suite.expect(NotchLayout.bandLevelCount(3, band: fullRow) == 3 && NotchLayout.bandLevelCount(0, band: fullRow) == 0
-               && NotchLayout.bandLevelCount(3, band: levelBand(side: 166, besideCamera: true)) == 0
-               && NotchLayout.bandLevelCount(2, band: levelBand(side: 114, besideCamera: true)) == 2
-               && NotchLayout.bandLevelCount(1, band: levelBand(side: 114, besideCamera: true)) == 1,
-               "a full row holds every level, and a camera's sides only levels they split evenly")
-        suite.expect(NotchLayout.bandLevelCount(3, band: levelBand(side: 304, besideCamera: false, sectionsButton: true)) == 3
-               && NotchLayout.bandLevelCount(3, band: levelBand(side: 290, besideCamera: false, sectionsButton: true)) == 0
-               && NotchLayout.bandLevelCount(2, band: levelBand(side: 114, besideCamera: true, sectionsButton: true)) == 2
-               && NotchLayout.bandLevelCount(2, band: levelBand(side: 104, besideCamera: true, sectionsButton: true)) == 0
-               && NotchLayout.bandLevelCount(1, band: levelBand(side: 104, besideCamera: true, sectionsButton: true)) == 0
-               && NotchLayout.bandLevelCount(2, band: levelBand(side: 104, besideCamera: true)) == 2,
-               "past the sections button a level keeps its narrowest, or the levels move to the row below")
-        suite.expect(NotchLayout.homeReadingWidth(levels: 3, side: 504) == NotchLayout.homeReadingWidth
-               && NotchLayout.homeReadingWidth(levels: 3, side: 440) == 440 - 12 - 252
-               && NotchLayout.homeReadingWidth(levels: 3, side: 304) == nil
-               && NotchLayout.homeReadingWidth(levels: 0, side: 304) == NotchLayout.homeReadingWidth,
-               "a reading on the home page's full row leaves every level its narrowest, or covers them where both cannot fit")
-
         suite.expect(!NotchSupport.routesQuickPanel(in: defaults)
                && !NotchSupport.routesShelf(in: defaults)
                && !NotchSupport.routesClipboardWindow(in: defaults),
@@ -2338,9 +2055,12 @@ enum NotchTests {
         defaults.set(false, forKey: DefaultsKey.notchTrackChange)
         let initialLayout = NotchQuickAccessConfiguration.current(in: defaults)
         suite.expect(initialLayout.buttons.filter { $0.side == .left }.compactMap(\.action) == [.module(.hub), .module(.timer)]
-               && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings, .module(.mixer)]
+               && initialLayout.buttons.filter { $0.side == .right }.compactMap(\.action) == [.settings]
                && initialLayout.buttons.filter { $0.side == .bottom }.compactMap(\.action) == [.module(.music)],
-               "a fresh layout places Hub and Timer left, Settings and Mixer right, and music below")
+               "a fresh layout places Hub and Timer left, Settings right, and music below")
+        let legacyLayout = NotchQuickAccessConfiguration(side: .right, actions: [.settings, .module(.mixer), .pin])
+        suite.expect(legacyLayout.sanitized().actions == [.settings, .pin] && legacyLayout.sanitized().hasRoom(on: .right),
+                     "a retired Mixer button no longer consumes a slot in saved Quick Access layouts")
         suite.expect(initialLayout == NotchQuickAccessConfiguration.current(in: defaults),
                "default buttons keep stable identities across preference refreshes")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
@@ -2358,7 +2078,7 @@ enum NotchTests {
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults) == initialLayout,
                "reinstalled utilities return to their original positions")
         defaults.set("music", forKey: DefaultsKey.notchHiddenModules)
-        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.module(.hub), .module(.timer), .settings, .module(.mixer)],
+        suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.module(.hub), .module(.timer), .settings],
                "a section switched off takes its button out of the island")
         var held = NotchQuickAccessConfiguration(side: .left, actions: [.module(.hub), .module(.music), .settings])
         let incoming = NotchQuickButton(action: .control(.commandBar), side: .right)
@@ -2472,64 +2192,37 @@ enum NotchTests {
         suite.expect(NotchSupport.idleContent(in: defaults) == .none,
                "the retired controls idle option falls back to nothing")
         defaults.set(NotchIdleContent.none.rawValue, forKey: DefaultsKey.notchIdleContent)
-        suite.expect(NotchSupport.modules(in: defaults).contains(.mixer), "the full mixer has a direct destination")
+        suite.expect(!NotchSupport.modules(in: defaults).contains(.mixer)
+               && NotchModule.mixer.destination == .hub && NotchControlItem.volume.isAvailable(in: defaults),
+               "the retired Mixer page routes to Hub while volume remains available")
         defaults.set(false, forKey: AppFeature.mixer.availabilityKey)
         defaults.set(false, forKey: DefaultsKey.volumeMixerEnabled)
         suite.expect(!NotchSupport.modules(in: defaults).contains(.mixer)
-               && !NotchSupport.controls(in: defaults).contains(.volume), "mixer availability gates its module and volume control")
+               && !NotchControlItem.volume.isAvailable(in: defaults), "mixer availability gates its module and volume control")
         defaults.set(true, forKey: AppFeature.mixer.availabilityKey)
         defaults.set(true, forKey: DefaultsKey.volumeMixerEnabled)
-        suite.expect(NotchControlItem.allCases.filter { $0.setupRequirement == .none } == [.keyboardLight],
-                     "hardware-only keyboard light needs no installation target; other gated controls retain setup paths")
-        suite.expect(NotchControlItem.allCases.filter(\.isLevel) == [.volume, .brightness, .keyboardLight]
-                     && !NotchQuickAction.optionalActions.contains(.control(.keyboardLight)),
-                     "levels draw as sliders in the card row and are not offered as shortcuts")
-        let savedHiddenControls = defaults.string(forKey: DefaultsKey.notchHiddenControls)
         let savedBrightness = defaults.object(forKey: AppFeature.brightness.availabilityKey)
         defaults.set(true, forKey: AppFeature.brightness.availabilityKey)
-        defaults.removeObject(forKey: DefaultsKey.notchHiddenControls)
-        let lightHiddenByDefault = !NotchSupport.controls(in: defaults).contains(.keyboardLight)
-        defaults.set("", forKey: DefaultsKey.notchHiddenControls)
-        let lightShown = NotchSupport.controls(in: defaults).contains(.keyboardLight)
         let supportsKeyboardLight = NotchControlItem.keyboardLightIsSupported
         NotchControlItem.keyboardLightIsSupported = { false }
-        let lightNeedsHardware = !NotchSupport.controls(in: defaults).contains(.keyboardLight)
+        let lightNeedsHardware = !NotchControlItem.keyboardLight.isAvailable(in: defaults)
             && !AppFeature.brightness.isAvailable(in: defaults)
         NotchControlItem.keyboardLightIsSupported = supportsKeyboardLight
         defaults.set(false, forKey: AppFeature.brightness.availabilityKey)
-        let lightIndependent = NotchSupport.controls(in: defaults).contains(.keyboardLight)
-        suite.expect(lightHiddenByDefault && lightShown && lightIndependent
-                     && NotchControlItem.keyboardLight.setupRequirement == .none,
-                     "the keyboard light level is opt-in and independent of display controls")
+        let lightIndependent = NotchControlItem.keyboardLight.isAvailable(in: defaults)
+        suite.expect(lightIndependent && !NotchQuickAction.optionalActions.contains(.control(.keyboardLight)),
+                     "keyboard light availability is independent of display controls")
         suite.expect(lightNeedsHardware,
                      "a level restored from a Mac with a keyboard light stays out of an island without one")
         let launch = (try? String(contentsOfFile: "Sources/Lattice/main.swift", encoding: .utf8)) ?? ""
         suite.expect(launch.contains("NotchControlItem.keyboardLightIsSupported = { BrightnessService.keyboardLightIsSupported }"),
                      "launch asks the brightness service whether this Mac has a keyboard light")
-        defaults.set(savedHiddenControls, forKey: DefaultsKey.notchHiddenControls)
         defaults.set(savedBrightness, forKey: AppFeature.brightness.availabilityKey)
-        suite.expect(NotchControlItem.brightness.setupRequirement == .feature(.brightness)
-                     && NotchControlItem.recording.setupRequirement == .feature(.screenRecorder)
-                     && NotchControlItem.scratchpad.setupRequirement == .feature(.scratchpad),
-                     "feature-gated controls lead to the matching feature in the hub")
-        suite.expect(NotchControlItem.music.setupRequirement == .page(.music, feature: nil)
-                     && NotchControlItem.mixer.setupRequirement == .page(.mixer, feature: .mixer)
-                     && NotchControlItem.speedTest.setupRequirement == .feature(.monitorNetwork),
-                     "page-gated controls lead to their island section or the required feature")
-        defaults.set("commandBar,commandBar,unknown,speedTest", forKey: DefaultsKey.notchControlOrder)
-        defaults.set("volume,screenshot", forKey: DefaultsKey.notchHiddenControls)
-        let controls = NotchSupport.controls(in: defaults)
-        suite.expect(controls.first == .commandBar && Set(controls).count == controls.count,
-               "shortcut ordering tolerates duplicate and obsolete identifiers")
-        suite.expect(!controls.contains(.volume) && !controls.contains(.screenshot), "individual controls can be hidden")
-        defaults.set("", forKey: DefaultsKey.notchHiddenControls)
-        suite.expect(NotchSupport.controls(in: defaults).last == .scratchpad
-               && NotchQuickAction(id: NotchQuickAction.control(.scratchpad).id) == .control(.scratchpad)
+        suite.expect(NotchQuickAction(id: NotchQuickAction.control(.scratchpad).id) == .control(.scratchpad)
                && NotchQuickAction.optionalActions.contains(.control(.scratchpad)),
-               "the scratchpad shortcut can be shown among the controls and placed as a floating button")
+               "the scratchpad shortcut can be placed as a floating button")
         defaults.set(false, forKey: AppFeature.scratchpad.availabilityKey)
-        suite.expect(!NotchSupport.controls(in: defaults).contains(.scratchpad)
-               && !NotchQuickAction.control(.scratchpad).isAvailable(in: defaults),
+        suite.expect(!NotchQuickAction.control(.scratchpad).isAvailable(in: defaults),
                "an uninstalled scratchpad leaves no island shortcut")
         defaults.set(true, forKey: AppFeature.scratchpad.availabilityKey)
         let utilityTools = NotchQuickAction.utilityToolActions
@@ -2547,8 +2240,6 @@ enum NotchTests {
                      "Quick Access groups utility tools and quick controls cleanly")
         suite.expect((utilityTools + quickControls).allSatisfy { NotchQuickAction(id: $0.id) == $0 },
                      "every Quick Access utility tool and quick control round-trips through its action ID")
-        defaults.set("mixer,commandBar", forKey: DefaultsKey.notchHiddenControls)
-        defaults.set("", forKey: DefaultsKey.notchControlOrder)
         let allModules = NotchModule.allCases
         suite.expect(Set(allModules.map(\.shortcutKey)).count == allModules.count,
                "every section has a unique direct shortcut, including destinations after the ninth")
@@ -2782,7 +2473,7 @@ enum NotchTests {
         defaults.set("clipboard,snippets,unknown", forKey: DefaultsKey.notchHiddenModules)
         defaults.set("system,music,music,unknown", forKey: DefaultsKey.notchModuleOrder)
         defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
-        suite.expect(NotchSupport.modules(in: defaults) == [.music, .controls, .mixer, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
+        suite.expect(NotchSupport.modules(in: defaults) == [.music, .captures, .files, .hub, .calendar, .notifications, .timer, .camera, .downloads, .scratchpad, .agents, .watch],
                "module order ignores unknown and retired ids and duplicates, preserving newly added modules")
         suite.expect(NotchSupport.routesShelf(in: defaults) && NotchSupport.revealsShelfDrag(in: defaults),
                "the enabled notch replaces the file destination and reveals active drags")
@@ -2801,7 +2492,7 @@ enum NotchTests {
         suite.expect(NotchEvent.allCases.allSatisfy { !NotchSupport.routes($0, in: defaults) },
                "hub removal gates every notch event")
 
-        let keys: Set<String> = [DefaultsKey.notchShowPlayingMusic, DefaultsKey.notchIncludeOtherPlayers, DefaultsKey.notchShowInCaptures, DefaultsKey.notchIdleContent, DefaultsKey.notchHiddenControls, DefaultsKey.notchControlOrder, DefaultsKey.notchSize, DefaultsKey.notchHideMenuBarGap, DefaultsKey.notchShelf, DefaultsKey.notchDragReveal,
+        let keys: Set<String> = [DefaultsKey.notchShowPlayingMusic, DefaultsKey.notchIncludeOtherPlayers, DefaultsKey.notchShowInCaptures, DefaultsKey.notchIdleContent, DefaultsKey.notchHiddenControls, DefaultsKey.notchSize, DefaultsKey.notchHideMenuBarGap, DefaultsKey.notchShelf, DefaultsKey.notchDragReveal,
                                 DefaultsKey.notchHapticFeedback,
                                 DefaultsKey.notchQuickPanel,
                                 DefaultsKey.notchHidesMenuBarIcon, DefaultsKey.notchScratchpad,
@@ -3038,13 +2729,17 @@ enum NotchTests {
         }
         for layout in NotchSize.allCases {
             let geometry = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210, layout: layout)
-            for module in NotchModule.allCases {
+            let hub = geometry.expandedSize(module: .hub)
+            suite.expect(geometry.expandedSize(module: .controls) == hub && geometry.expandedSize(module: .mixer) == hub,
+                         "retired page identifiers always use the Hub layout")
+            for module in NotchModule.allCases where module.destination == module {
                 let content = geometry.contentSize(for: geometry.expandedSize(module: module)).height
-                let limit = module == .timer ? geometry.pageBudget
+                let limit = module == .music ? geometry.musicPlayerHeight
+                    : module == .timer ? geometry.pageBudget
                     : module == .watch ? max(geometry.contentBudget, NotchLayout.watchMinimumContentHeight)
                     : geometry.contentBudget
                 suite.expect((module == .timer ? content > 0 : content <= limit) && content > 0,
-                       "every page stays inside its preset's strip: \(layout) \(module)")
+                       "each page fits its content budget: \(layout) \(module)")
             }
             suite.expect(geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true)).height == geometry.pageBudget
                    && geometry.pageBudget >= geometry.contentBudget,
@@ -3053,8 +2748,9 @@ enum NotchTests {
                 geometry.contentSize(for: geometry.expandedSize(module: .hub, detail: true,
                                                                 detailHeight: height)).height
             }
-            suite.expect(detail(140) == 144 && detail(900) == geometry.pageBudget,
-                   "a measured detail fits its card within the page instead of a tall empty page: \(layout)")
+            let room = geometry.screen.height - geometry.safeContentTop - NotchLayout.bottomInset - 60
+            suite.expect(detail(140) == 144 && detail(900) == max(room, geometry.pageBudget),
+                   "a measured detail grows to the available display height: \(layout)")
         }
         suite.expect(compact.contentBudget == NotchLayout.compactContentHeight && spacious.contentBudget == NotchLayout.spaciousContentHeight
                && compact.expanded.height < compact.expanded.width && spacious.expanded.height < spacious.expanded.width,
@@ -3068,30 +2764,9 @@ enum NotchTests {
                "the standard notch has room for side-by-side controls while spacious remains available")
         var compactPlayer = compact
         compactPlayer.pageTop = NotchModule.music.pageTop
-        let idleMusic = compactPlayer.expandedSize(module: .music, musicHasContent: false)
-        suite.expect(idleMusic.height < compactPlayer.expandedSize(module: .music).height
-               && compactPlayer.contentSize(for: idleMusic).height
-                   == NotchLayout.musicPlayerHeight(band: compactPlayer.musicBandHeight, playing: false),
-               "empty music keeps its message and buttons without reserving a timeline")
-        let fullControls = compact.expandedSize(module: .controls, shortcutCount: 10, sliderCount: 2, controlsHaveMusic: true)
-        let fewerShortcuts = compact.expandedSize(module: .controls, shortcutCount: 3, sliderCount: 2, controlsHaveMusic: true)
-        let onlyShortcuts = compact.expandedSize(module: .controls, shortcutCount: 3, sliderCount: 2, controlsHaveMusic: false)
-        let onlyPlayer = compact.expandedSize(module: .controls, shortcutCount: 0, sliderCount: 2, controlsHaveMusic: true)
-        let onlyLevels = compact.expandedSize(module: .controls, shortcutCount: 0, sliderCount: 2, controlsHaveMusic: false)
-        suite.expect(fullControls == fewerShortcuts && fewerShortcuts.height > onlyShortcuts.height
-               && fewerShortcuts.height > onlyPlayer.height && onlyPlayer.height > onlyLevels.height,
-               "a compact island runs extra shortcuts sideways and drops the rows nobody enabled")
-        suite.expect(compact.contentSize(for: onlyLevels).height == 0,
-               "two levels alone sit in the top row and leave the page nothing to hold")
-        suite.expect(compact.contentSize(for: fullControls).height
-                   == NotchLayout.cardHeight + NotchLayout.rowSpacing + NotchLayout.shortcutHeight
-               && compact.expanded == fullControls
-               && spacious.expandedSize(module: .controls, shortcutCount: 10).height
-                   > spacious.expandedSize(module: .controls, shortcutCount: 3).height,
-               "the default home page is the player over one rail while a spacious island adds a second shortcut row first")
-        suite.expect(compact.contentSize(for: compact.expandedSize(module: .controls, shortcutCount: 0, sliderCount: 0,
-                                                                   controlsHaveMusic: false)).height == NotchLayout.emptyHeight,
-               "hiding every control leaves the empty-state guidance its own row")
+        let musicSize = compactPlayer.expandedSize(module: .music)
+        suite.expect(compactPlayer.contentSize(for: musicSize).height == compactPlayer.musicPlayerHeight,
+               "the compact preset reserves the full player height")
         let wideCamera = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 390, layout: .compact)
         suite.expect(wideCamera.expanded.width > wideCamera.cameraWidth,
                "a requested narrow panel still clears a wider physical camera")
@@ -4393,11 +4068,11 @@ enum NotchTests {
                      && NotchQuickUtility.shelf.islandModule(routesShelf: false, availableModules: [.hub, .files]) == nil
                      && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub, .snippets]) == .snippets
                      && NotchQuickUtility.textSnippets.islandModule(routesShelf: false, availableModules: [.hub]) == nil,
-                     "FileCache and Text Snippets report their island module only when hosted in the island")
+                     "File Cache and Text Snippets report their island module only when hosted in the island")
         suite.expect(NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: true, availableModules: [.hub, .files])
                      && !NotchQuickUtility.shelf.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: true, availableModules: [.hub, .files])
                      && !NotchQuickUtility.shelf.isSelected(selectedModule: .files, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .files]),
-                     "FileCache Quick Access button highlights only when hosted in the island and .files is selected")
+                     "File Cache Quick Access button highlights only when hosted in the island and .files is selected")
         suite.expect(NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub, .snippets])
                      && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .hub, matchesHubItem: true, routesShelf: false, availableModules: [.hub, .snippets])
                      && !NotchQuickUtility.textSnippets.isSelected(selectedModule: .snippets, matchesHubItem: false, routesShelf: false, availableModules: [.hub]),

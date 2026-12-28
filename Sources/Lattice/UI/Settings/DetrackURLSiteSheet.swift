@@ -28,7 +28,7 @@ struct DetrackURLSiteSheet: View {
         self.onDelete = onDelete
     }
 
-    private var strings: DetrackURLStrings { FeatureStrings.urlSanitizer(l10n.language) }
+    private var strings: DetrackURLStrings { FeatureStrings.detrackURL(l10n.language) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -337,7 +337,7 @@ struct DetrackURLTokenChip: View {
     @State private var hovered = false
 
     var body: some View {
-        let strings = FeatureStrings.urlSanitizer(l10n.language)
+        let strings = FeatureStrings.detrackURL(l10n.language)
         HStack(spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 4) {

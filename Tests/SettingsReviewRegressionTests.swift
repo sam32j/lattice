@@ -277,17 +277,17 @@ enum SettingsReviewRegressionTests {
         suite.expect(splitSuggestionIDs.count == 2 && Set(splitSuggestionIDs).count == 2,
                      "index-0 keyword suggestions on .energy and .feature(.keepAwake) have distinct IDs")
 
-        // Round 2 A6: FileCache and Text Snippets aliases route to their owning section anchors
+        // Round 2 A6: File Cache and Text Snippets aliases route to their owning section anchors
         let clearOnCloseGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "clear on close", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(clearOnCloseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
-                     "searching 'clear on close' routes to FileCache's .shelfGestures section")
+                     "searching 'clear on close' routes to File Cache's .shelfGestures section")
         let dropZoneGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "edge drag", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(dropZoneGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .shelfGestures },
-                     "searching 'edge drag' routes to FileCache's .shelfGestures section")
+                     "searching 'edge drag' routes to File Cache's .shelfGestures section")
         let snippetSoundGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "expansion sound", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })

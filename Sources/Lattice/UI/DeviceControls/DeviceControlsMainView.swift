@@ -176,7 +176,7 @@ private struct DeviceControlsKeyboardLightRow: View {
     }
 
     private var keyboardLightReadout: String {
-        let hubStrings = FeatureStrings.keepAwakeHub(l10n.language)
+        let hubStrings = FeatureStrings.stayAwakeHub(l10n.language)
         return BrightnessSupport.keyboardLightDisplayReadout(
             level: brightness.keyboardLightLevel,
             isSaturated: brightness.keyboardLightSaturated,

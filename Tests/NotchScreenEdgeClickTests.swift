@@ -317,7 +317,7 @@ enum NotchScreenEdgeClickTests {
     private static func runNotices(_ suite: TestSuite) {
         // The menu bar owns the top row, so a notice needs these clicks as much
         // as the resting island does, and each one opens where it leads.
-        for (shown, module) in [(track, NotchModule.music), (volume, .controls)] {
+        for (shown, module) in [(track, NotchModule.music), (volume, .hub)] {
             let service = Service()
             service.notice = shown
             service.syncScreenEdgeClicks()
@@ -485,7 +485,7 @@ enum NotchScreenEdgeClickTests {
             suite.expect(service.openings == 0, "restoring clearance never rearms an interrupted press")
             menuBarEvent(.leftMouseDown, at: top)
             menuBarEvent(.leftMouseUp, at: top)
-            suite.expect(service.openings == 1 && service.opened == .controls,
+            suite.expect(service.openings == 1 && service.opened == .hub,
                          "a verified center takes a new click even with zero free room beside it")
             service.removeScreenEdgeClickMonitors()
         }
@@ -501,7 +501,7 @@ enum NotchScreenEdgeClickTests {
         meter.notice = NotchNotice(event: .volume, title: "Volume", detail: "60%", symbol: "speaker", level: 0.6)
         meter.syncScreenEdgeClicks()
         menuBarEvent(.leftMouseUp, at: top)
-        suite.expect(meter.opened == .controls, "an updated level keeps the original control's click")
+        suite.expect(meter.opened == .hub, "an updated level keeps the original control's click")
 
         let wing = Service()
         wing.geometry = NotchGeometry(screen: wing.geometry.screen, safeAreaTop: 32, cameraWidth: 180, compactSideRoom: 64)

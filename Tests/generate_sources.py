@@ -402,8 +402,6 @@ def main():
           + tool_only_pages + "\n"
           + declaration(directory_pages, "    static func sections(")
               .replace("SuperKeyService.shared.source", ".capsLock")
-              .replace("NotchSupport.hasNotchedDisplay", "true")
-              .replace("NotchSupport.hasDisplayWithoutNotch", "false")
               .replace("CaptureSettings.title(for: language)", "\"Screen Captures\"")
               .replace("$0.hubTitle(s, hub: FeatureStrings.catalog(language))", "$0.rawValue")
           + declaration("Sources/Lattice/UI/Settings/SettingsUtilitiesDirectory.swift", "    static func utilityPages(")
@@ -777,7 +775,7 @@ def main():
           + declaration("Sources/Lattice/Services/QuickTools/ScreenshotCaptureEngine.swift",
                         "    private static func composeAttached(").replace("private static", "static", 1)
           + "}\n}\n")
-    write("ScratchpadExport.swift", "import AppKit\nimport Foundation\n"
+    write("ScratchpadExportService.swift", "import AppKit\nimport Foundation\n"
           + "extension ScratchpadExportContract {\nfinal class Service: Fixture {\n"
           + declaration("Sources/Lattice/Services/QuickTools/ScratchpadService.swift",
                         "    func exportText(")
@@ -1061,14 +1059,14 @@ def main():
           + declaration(monitor, "    private struct SamplingPlan").replace("private struct", "struct", 1)
           + declaration(monitor, "    private func currentPlan(").replace("private func", "func", 1)
           + "}\n"
-          # What the panel and its details ask the monitor for, as shipped.
+          # The readings requested by each metric detail.
           + "enum MetricDetailKind {\n"
           + "\n".join(line for line in declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift",
                                                    "enum MetricDetailKind:").splitlines()
                       if line.startswith("    case "))
           + "\n" + declaration("Sources/Lattice/UI/SystemMonitor/MetricDetailView.swift", "    var monitorNeeds:",
                                scope="enum MetricDetailKind:")
-          + "}\nfinal class Panel: PanelFixture {\nvar monitorNeeds: SystemMonitorPanelNeeds { if let selectedMetric { return selectedMetric.monitorNeeds }; switch activeSection { case .system: return SystemMonitorPanelNeeds(system: true); case .network: return SystemMonitorPanelNeeds(network: true); case .disk: return SystemMonitorPanelNeeds(disk: true); case .power: return SystemMonitorPanelNeeds(power: true, powerCard: true); default: return .none } }\n}\n}\n")
+          + "}\n}\n")
     uninstall = "Sources/Lattice/Services/Uninstall/AppUninstaller.swift"
     bar = "Sources/Lattice/Services/CommandBar/CommandBarService.swift"
     for host, path in [("Panel", "Sources/Lattice/UI/DetrackURL/DetrackURLView.swift")]:
@@ -1845,12 +1843,11 @@ def main():
           + declaration(scratchpad_view, "    private func focusEditor(").replace("private func", "func", 1)
           + "}\nextension NotchCompactTests.Page {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "    private var pageSize:")
-              .replace("private var", "var", 1).replace("NotchSupport.controls()", "controls")
+              .replace("private var", "var", 1)
               .replace("NotchTimerService.shared", "NotchCompactTests.NotchTimerService.shared")
               .replace("NotchTimerSupport.savedMode()", "timerMode")
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "    private var headerFeedback:")
-              .replace("private var", "var", 1).replace("NotchSupport.controls()", "controls")
-              .replace("BrightnessService.shared.islandSliderShowsFocusedDisplay", "brightnessSlider")
+              .replace("private var", "var", 1)
           + "}\n")
     write("ReviewShortcutFeedback.swift", "import Foundation\nextension WindowLayoutFeedbackTests {\n"
           + "".join("final class " + name + ": State {\n"
@@ -1954,7 +1951,7 @@ def main():
         "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
-    for call in ["NotchSupport.controls", "NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
+    for call in ["NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
                  "NotchSupport.hiddenShowsActivity"]:
         music_visibility = music_visibility.replace(call + "()", call + "(in: ReviewDefaults.current)")
     music_visibility = music_visibility.replace("NotchSupport.routes(.track)",
@@ -2175,6 +2172,7 @@ def main():
           + "func syncWithPreferences() { presentationSyncs += 1; refreshModules(); syncVisibleConsumers(); NotchTimerService.shared.syncWithPreferences() }\n"
           + availability_declaration(notch, "    private func metricIsAvailable(")
           + declaration(notch, "    private func refreshModules(")
+              .replace("UserDefaults.standard", "ReviewDefaults.current!")
               .replace("NotchSupport.modules()", "NotchSupport.modules(in: ReviewDefaults.current)")
           + declaration(notch, "    func open(_ module:")
               .replace("NotchSupport.isEnabled()", "NotchSupport.isEnabled(in: ReviewDefaults.current)")
@@ -2201,6 +2199,7 @@ def main():
           + declaration(notch, "    var reopeningDestination:")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + declaration(notch, "    func applyHubOpeningDestination()")
+              .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + declaration(notch, "    func openDefault(")
           + declaration(notch, "    func openActivity(")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
@@ -2300,7 +2299,6 @@ def main():
     write("NotchSettingsChoice.swift", "import SwiftUI\n" + text_inset + "\n\nextension NotchSettingsChoiceTests {\n"
           + "struct MenuBarGlyph: View { var body: some View { EmptyView() } }\n"
           + declaration(settings_card, "struct SettingsCard<")
-          + declaration("Sources/Lattice/UI/Settings/ExperimentalBadge.swift", "struct ExperimentalBadge:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsFeatureStatus")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "final class HoverHintView:")
           + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct StatusTooltip:")

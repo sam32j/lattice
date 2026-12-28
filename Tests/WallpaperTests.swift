@@ -550,13 +550,13 @@ enum WallpaperPickerContract {
         Island.shared.presentationWindow = crossingIsland
         Panel.latest = nil
         crossing.addImages(inNotch: false)
-        let fromMenuPanel = Panel.latest
+        let fromWallpaperPanel = Panel.latest
         steps = []
         crossing.addFolder(inNotch: true)
-        suite.expect(fromMenuPanel != nil && Panel.latest === fromMenuPanel && steps == ["activate", "front"]
-                        && (fromMenuPanel?.level.rawValue ?? 0) > crossingIsland.level.rawValue,
+        suite.expect(fromWallpaperPanel != nil && Panel.latest === fromWallpaperPanel && steps == ["activate", "front"]
+                        && (fromWallpaperPanel?.level.rawValue ?? 0) > crossingIsland.level.rawValue,
                      "a click from the island raises the menu panel's picker above the island")
-        fromMenuPanel?.finish(.cancel)
+        fromWallpaperPanel?.finish(.cancel)
         suite.expect(crossing.openPanel == nil && !Interaction.shared.isPresentingPopoverModal,
                      "closing that picker frees the buttons and the menu panel")
 

@@ -109,7 +109,7 @@ extension NotchSettings {
          String(calendarTimeLeft), String(calendarHideSeconds),
          String(notificationsEnabled), String(dismissNativeNotifications), String(gesturesEnabled),
          String(liveEqualizer),
-         String(showPlayingMusic), String(showMusicWhenPaused), idle, hiddenControls, controlOrder, size,
+         String(showPlayingMusic), String(showMusicWhenPaused), idle, size,
          String(timerEnabled), String(timerSoundEnabled), String(hideTimerCountdown),
          String(cameraEnabled), String(accessoriesEnabled), String(hapticFeedback),
          String(shelfWindow), String(dragReveal),
@@ -120,11 +120,5 @@ extension NotchSettings {
          String(trackChange), String(captureOpenEditor), String(showInCaptures),
          String(returnHome), homeModule, String(opensActivity), String(scratchpad),
          String(agentsEnabled), String(downloadsEnabled), String(watchEnabled), String(keepAwakeActivity), String(shortcutEnabled)]
-    }
-
-    var orderedModules: [NotchModule] {
-        let stored = order.split(separator: ",").compactMap { NotchModule(rawValue: String($0)) }
-        var seen = Set<NotchModule>()
-        return (stored + NotchSupport.widgetModules).filter { seen.insert($0).inserted && NotchSupport.isWidgetModule($0) }
     }
 }

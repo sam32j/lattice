@@ -17,7 +17,7 @@ struct ProcessUsageRow: View {
             if AppFeature.killProcess.isAvailable {
                 activatableContent
                     .contextMenu {
-                        Button(FeatureStrings.killProcess(l10n.language).forceKillButton,
+                        Button(FeatureStrings.processManager(l10n.language).forceKillButton,
                                role: .destructive) {
                             ProcessUsageService.shared.confirmForceQuit(row, inNotch: inNotch)
                         }

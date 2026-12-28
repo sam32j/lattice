@@ -18,7 +18,7 @@ enum FileCacheFeatureTests {
             suite.expect(actual == expected, "\(label): got \(actual), expected \(expected)",
                          file: file, line: line)
         }
-        // MARK: FileCache shortcut Finder selection
+        // MARK: File Cache shortcut Finder selection
 
         do {
             let file = URL(fileURLWithPath: "/tmp/a.txt")
@@ -49,9 +49,9 @@ enum FileCacheFeatureTests {
             requests.invalidate()
             suite.expect(!requests.hasPending
                     && requests.resolve(beforeReset, urls: [file], stillAllowed: true) == .discard,
-                   "clearing or turning off the FileCache drops a reply that arrives afterwards")
+                   "clearing or turning off the File Cache drops a reply that arrives afterwards")
             suite.expect(requests.resolve(beforeReset, urls: [], stillAllowed: true) == .discard,
-                   "a dropped request cannot toggle the FileCache later either")
+                   "a dropped request cannot toggle the File Cache later either")
 
             requests = FileCacheShortcutSelectionRequests()
             let disabled = requests.begin()
@@ -70,7 +70,7 @@ enum FileCacheFeatureTests {
                    "only the selected files the shelf does not hold yet are added")
         }
 
-        // MARK: FileCache persistence
+        // MARK: File Cache persistence
 
         suite.expect(FileCacheSelectionSupport.rangeSelectionIDs(
             allIDs: ["a", "b", "c", "d"], anchorID: "b", targetID: "d") == ["b", "c", "d"],
@@ -184,7 +184,7 @@ enum FileCacheFeatureTests {
                    "an unchanged pasteboard skips the content inspection (Dock: \(beganInDock))")
         }
 
-        // MARK: FileCache pasteboard / file promises (#1554)
+        // MARK: File Cache pasteboard / file promises (#1554)
         // Promises must activate the shelf before a concrete file exists.
 
         suite.expect(FileCachePasteboardSupport.isFilePromiseType(
@@ -228,7 +228,7 @@ enum FileCacheFeatureTests {
         FileCacheDropRoutingTests.run(suite)
         NotchEditorDropTests.run(suite)
 
-        // MARK: FileCache and the screenshot editor (#2812)
+        // MARK: File Cache and the screenshot editor (#2812)
 
         do {
             let fm = FileManager.default
@@ -296,7 +296,7 @@ enum FileCacheFeatureTests {
                 && FileCacheInteractionSupport.editableImage(in: [URL(fileURLWithPath: "/tmp/clip.mov")]) == nil,
                "the editor is offered for exactly one image, never for several items or other files")
 
-        // MARK: FileCache reveal
+        // MARK: File Cache reveal
 
         let revealChildA = UUID()
         let revealChildB = UUID()
@@ -488,7 +488,7 @@ enum FileCacheFeatureTests {
                                               distance: FileCacheEdgeDragSupport.retreatDistance),
                "the shipped retreat distance comfortably covers the peeking panel's own on-screen strip")
 
-        // MARK: FileCache dock drag support
+        // MARK: File Cache dock drag support
 
         suite.expect(FileCacheDockDragSupport.dwell == 0.15, "dock drag dwell is 150ms")
         suite.expect(FileCacheDockDragSupport.triggerMargin == 16, "dock trigger margin is 16pt")
@@ -518,7 +518,7 @@ enum FileCacheFeatureTests {
         suite.expect(FileCacheDockDragSupport.triggerFrame(pillFrame: nil, anchorFrame: nil, screenFrame: testScreen) == nil,
                "trigger frame returns nil when neither pill nor anchor is available")
 
-        // MARK: FileCache dock placement
+        // MARK: File Cache dock placement
 
         let placementDomain = "io.github.sam32j.lattice.tests.shelf-dock-placement"
         let placementDefaults = UserDefaults(suiteName: placementDomain)!
@@ -803,7 +803,7 @@ enum FileCacheFeatureTests {
                "the same name in another case is still the same name")
 
 
-        // MARK: FileCache tile tooltip
+        // MARK: File Cache tile tooltip
 
         let tooltipStrings = FileCacheTooltipStrings(itemsFormat: "%d items", itemsFew: "%d items",
                                                  imageSingular: "%d image", imageFew: "%d images",
@@ -1038,7 +1038,7 @@ enum FileCacheFeatureTests {
                 && pastRestoreGuard[1].contains("sweepOwnedFiles("),
                "restore sweeps the shelf's payload files only for a store it read whole")
 
-        // Dragging selected text brings the FileCache's pill in. A window a tiling
+        // Dragging selected text brings the File Cache's pill in. A window a tiling
         // window manager tracks would list this app on the current space.
         let overlay = OverlayPanel(contentRect: CGRect(x: 0, y: 0, width: 200, height: 40),
                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -1051,7 +1051,7 @@ enum FileCacheFeatureTests {
         suite.expect(shelfServiceSource.contains("class KeyableFileCachePanel: OverlayPanel")
                 && !shelfServiceSource.contains("NSPanel(contentRect")
                 && tooltipSource.contains("OverlayPanel(contentRect") && !tooltipSource.contains("NSPanel(contentRect"),
-               "every FileCache window, the pill, card, edge peek and item tooltip, is a floating overlay")
+               "every File Cache window, the pill, card, edge peek and item tooltip, is a floating overlay")
     }
 
     /// Strokes of a pointer, reported every `step` seconds.

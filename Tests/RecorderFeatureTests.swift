@@ -1426,7 +1426,7 @@ enum RecorderFeatureTests {
             let selection = FeatureStrings.commandBar(language).selectionCountFormat
             suite.expect(!selection.hasPrefix("%d"),
                    "the selection count does not put a bare number in front of a noun in \(language.rawValue)")
-            let processes = FeatureStrings.killProcess(language).processCountFormat
+            let processes = FeatureStrings.processManager(language).processCountFormat
             suite.expect(!processes.hasPrefix("%d"),
                    "the process count does not put a bare number in front of a noun in \(language.rawValue)")
         }

@@ -47,7 +47,7 @@ struct ScreenWatcherPresentationPicker: View {
 
     var body: some View {
         let copy = CaptureInterfaceStrings.localized(l10n.language)
-        let watch = FeatureStrings.notchWatch(l10n.language)
+        let watch = FeatureStrings.screenWatcher(l10n.language)
         Picker(watch.openAt, selection: $destination) {
             Text(copy.automatic).tag(CapturePresentationRouting.Preference.automatic.rawValue)
             Text(copy.dynamicIsland).tag(CapturePresentationRouting.Preference.dynamicIsland.rawValue)

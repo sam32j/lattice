@@ -17,7 +17,7 @@ struct NotchMediaDropTargets: View {
 
     var body: some View {
         HStack(spacing: NotchFileToolsSupport.dropSpacing) {
-            // Without the FileCache, a disk image or app has the island to itself.
+            // Without the File Cache, a disk image or app has the island to itself.
             if appDrop == nil || canDropOnShelf {
                 target(FeatureStrings.notch(l10n.language).files, symbol: "tray.full",
                        selected: !targetsMediaDrop && !targetsEditorDrop && !targetsAppDrop,

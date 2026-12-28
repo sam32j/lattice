@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "終了",
 
-        keepAwakeTitle: "スリープ解除",
+        stayAwakeTitle: "スリープ解除",
         keepAwakeEndsIn: "残り",
         keepAwakeUntilDisabled: "オフにするまで継続",
 
@@ -215,7 +215,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Finderで選択したアプリをアンインストール",
         uninstallerSelectionUnavailable: "Finderで削除できるアプリを選択するか、リストから別のアプリを選んでください。",
 
-        urlCleanerName: "URLトラッキング除去",
+        detrackURLName: "URLトラッキング除去",
         urlCleanerInputPlaceholder: "URL をペースト",
         urlCleanerPasteButton: "ペースト",
         urlCleanerCopyButton: "コピー",
@@ -347,7 +347,7 @@ extension Strings {
         mediaErrorSameOutput: "元のファイルとは別の保存先を選んでください。",
         mediaErrorUnsupported: "macOS が対応していない形式です。",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .ja),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .ja),
         shelfDockPlacement: "位置",
         shelfDockMenuBar: "メニューバーアイコンの下",
         shelfDockTopCenter: "画面上部の中央",

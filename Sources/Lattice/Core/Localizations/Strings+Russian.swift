@@ -41,7 +41,7 @@ extension Strings {
 
         panelQuit: "Выйти",
 
-        keepAwakeTitle: "Не усыплять Mac",
+        stayAwakeTitle: "Не усыплять Mac",
         keepAwakeEndsIn: "Завершится через",
         keepAwakeUntilDisabled: "Активно, пока вы не отключите режим",
 
@@ -216,7 +216,7 @@ extension Strings {
         uninstallerCommandBarFinderTitle: "Удалить приложение, выбранное в Finder",
         uninstallerSelectionUnavailable: "Выберите в Finder приложение, которое можно удалить, или выберите другое из списка.",
 
-        urlCleanerName: "Удаление трекеров из URL",
+        detrackURLName: "Удаление трекеров из URL",
         urlCleanerInputPlaceholder: "Вставьте URL",
         urlCleanerPasteButton: "Вставить",
         urlCleanerCopyButton: "Скопировать",
@@ -348,7 +348,7 @@ extension Strings {
         mediaErrorSameOutput: "Выберите папку назначения, отличную от исходного файла.",
         mediaErrorUnsupported: "Формат не поддерживается macOS.",
 
-        shelfName: SettingsOwnershipStrings.text(.fileCache, .ru),
+        fileCacheName: SettingsOwnershipStrings.text(.fileCache, .ru),
         shelfDockPlacement: "Расположение",
         shelfDockMenuBar: "Под значком в строке меню",
         shelfDockTopCenter: "Вверху по центру экрана",

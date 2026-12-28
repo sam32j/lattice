@@ -1765,21 +1765,13 @@ enum FeatureCatalogTests {
                 == .forget,
                "a torn-down tap cannot stamp modifiers, so the hold is dropped")
 
-        // MARK: Features hub strings
+        // MARK: Localized formats
 
-        for language in AppLanguage.allCases {
-            let hub = FeatureStrings.catalog(language)
-            suite.expect(hub.activeCountFormat.contains("%1$d") && hub.activeCountFormat.contains("%2$d"),
-                   "count format keeps positional specifiers (\(language.rawValue))")
-        }
         for language in AppLanguage.allCases {
             let clipboard = FeatureStrings.clipboard(language)
             expectFormat(clipboard.deleteSelectedFormat, ["d"],
                          "\(language.rawValue) clipboard bulk-delete format")
         }
-        suite.expect(FeatureStrings.catalog(.ptBR).pageTitle == "Recursos"
-                && FeatureStrings.catalog(.enUS).pageTitle == "Features",
-               "hub page title reads naturally in the owner languages")
         for language in AppLanguage.allCases {
             suite.expect(FeatureStrings.backup(language).description.contains(
                 FeatureStrings.scratchpad(language).pageTitle),
@@ -1793,14 +1785,14 @@ enum FeatureCatalogTests {
                    "app update formats keep their placeholders (\(language.rawValue))")
             suite.expect(!FeatureStrings.appUpdates(language).notificationBodyOne.contains("%"),
                    "the single-app note carries no placeholder (\(language.rawValue))")
-            suite.expect(FeatureStrings.killProcess(language).pidLabelFormat.contains("%d")
-                    && FeatureStrings.killProcess(language).processCountFormat.contains("%d")
-                    && FeatureStrings.killProcess(language).killAllFormat.contains("%@")
-                    && FeatureStrings.killProcess(language).confirmKillFormat.contains("%@")
-                    && FeatureStrings.killProcess(language).confirmForceKillFormat.contains("%@")
-                    && FeatureStrings.killProcess(language).confirmKillAllFormat.contains("%@")
-                    && FeatureStrings.killProcess(language).confirmKillTreeFormat.contains("%@")
-                    && FeatureStrings.killProcess(language).adminPromptFormat.contains("%@"),
+            suite.expect(FeatureStrings.processManager(language).pidLabelFormat.contains("%d")
+                    && FeatureStrings.processManager(language).processCountFormat.contains("%d")
+                    && FeatureStrings.processManager(language).killAllFormat.contains("%@")
+                    && FeatureStrings.processManager(language).confirmKillFormat.contains("%@")
+                    && FeatureStrings.processManager(language).confirmForceKillFormat.contains("%@")
+                    && FeatureStrings.processManager(language).confirmKillAllFormat.contains("%@")
+                    && FeatureStrings.processManager(language).confirmKillTreeFormat.contains("%@")
+                    && FeatureStrings.processManager(language).adminPromptFormat.contains("%@"),
                    "kill process formats keep their placeholders (\(language.rawValue))")
         }
 
@@ -1908,7 +1900,7 @@ enum FeatureCatalogTests {
                 case .zhHK: return .zhHK
                 }
             }()
-            suite.expect(!strings.urlCleanerName.isEmpty
+            suite.expect(!strings.detrackURLName.isEmpty
                     && strings.urlCleanerRemovedFormat.contains("%@"),
                    "the Detrack URL speaks \(language.rawValue)")
         }
