@@ -101,11 +101,11 @@ enum SelfTest {
         UserDefaults.standard.removeObject(forKey: "selftest")
 
         if let image = BlackHoleGlyph.activeImage() {
-            if image.size != BlackHoleGlyph.pointSize { failures.append("Keep Awake icon size") }
-            if inkTouchesEdge(of: image) { failures.append("Keep Awake icon is clipped by its canvas") }
-            if image.isTemplate { failures.append("Keep Awake icon must retain its amber color") }
+            if image.size != BlackHoleGlyph.pointSize { failures.append("Stay Awake icon size") }
+            if inkTouchesEdge(of: image) { failures.append("Stay Awake icon is clipped by its canvas") }
+            if image.isTemplate { failures.append("Stay Awake icon must retain its amber color") }
         } else {
-            failures.append("Keep Awake icon")
+            failures.append("Stay Awake icon")
         }
 
         // A symbol chosen for the menu bar shares the active symbols' canvas,

@@ -91,7 +91,7 @@ struct SystemSnapshot {
 }
 
 /// What parts of the menu panel are actually visible right now. The popover can
-/// be open on Keep Awake, Utilities or Controls; in those states the monitor
+/// be open on Stay Awake, Utilities or Controls; in those states the monitor
 /// should not wake the heavier samplers just because the user clicked the icon.
 struct SystemMonitorPanelNeeds: Equatable {
     var system = false

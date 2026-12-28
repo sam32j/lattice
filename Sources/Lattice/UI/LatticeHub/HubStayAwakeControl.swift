@@ -12,10 +12,10 @@ struct HubStayAwakeControl: View {
     var isNotch: Bool = false
     var isEditing: Bool
     var onHide: () -> Void
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var hub = LatticeHubService.shared
     @ObservedObject private var l10n = L10n.shared
-    private var text: KeepAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var text: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
     @State private var showingOptions = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,12 +26,12 @@ struct HubStayAwakeControl: View {
     /// its right edge is the separator, which the countdown emerges from.
     @State private var stageWidth: CGFloat = 0
     /// What the toggle draws once settled.
-    @State private var shownActive = KeepAwakeManager.shared.isActive
+    @State private var shownActive = StayAwakeManager.shared.isActive
     /// The end the countdown reads. Stopping clears the session's end before
     /// it clears isActive, so the fading number keeps the last real end
     /// instead of turning into an infinity sign; nil only for a genuinely
     /// open-ended session.
-    @State private var shownEnd = KeepAwakeManager.shared.endDate
+    @State private var shownEnd = StayAwakeManager.shared.endDate
     /// When the running start or stop motion began; nil once it settles.
     @State private var motionStart: Date?
     @State private var motionGeneration = 0
@@ -129,7 +129,7 @@ struct HubStayAwakeControl: View {
                         CGAffineTransform(translationX: centre.x, y: centre.y)
                             .scaledBy(x: frame.countdownScale, y: frame.countdownScale)
                             .translatedBy(x: -centre.x, y: -centre.y))
-                    layer.fill(placed, with: .color(KeepAwakeAppearance.indicatorColor))
+                    layer.fill(placed, with: .color(StayAwakeAppearance.indicatorColor))
                 }
             } symbols: {
                 Image(systemName: "bolt")
@@ -138,7 +138,7 @@ struct HubStayAwakeControl: View {
                     .tag(Glyph.outline)
                 Image(systemName: "bolt.fill")
                     .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundStyle(KeepAwakeAppearance.indicatorColor)
+                    .foregroundStyle(StayAwakeAppearance.indicatorColor)
                     .tag(Glyph.filled)
             }
         }
@@ -154,7 +154,7 @@ struct HubStayAwakeControl: View {
                                          stageWidth: 0, boltWidth: 0, countdownWidth: 0, gap: 0).tint
             } ?? (active ? 1 : 0)
             ZStack {
-                KeepAwakeAppearance.indicatorColor.opacity((isNotch ? 0.24 : 0.15) * tint)
+                StayAwakeAppearance.indicatorColor.opacity((isNotch ? 0.24 : 0.15) * tint)
             }
         }
     }

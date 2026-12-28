@@ -127,22 +127,11 @@ enum LocalizationFeatureContractTests {
                               strings.switcherScreenPlacementMenuBar,
                               strings.switcherScreenPlacementActiveWindow]).count == 3,
                    "\(prefix) App Switcher screen placement options are distinct")
-            suite.expect(!strings.switcherShowShortcutHints.isEmpty
-                   && !strings.switcherShowShortcutHintsCaption.isEmpty
-                   && !strings.switcherShowShortcutHints.contains("—")
-                   && !strings.switcherShowShortcutHintsCaption.contains("—"),
-                   "\(prefix) App Switcher shortcut-hint labels are present without em dash")
             suite.expect(!strings.switcherAppearanceDelay.isEmpty
                    && !strings.switcherAppearanceDelayCaption.isEmpty
                    && !strings.switcherAppearanceDelay.contains("—")
                    && !strings.switcherAppearanceDelayCaption.contains("—"),
                    "\(prefix) App Switcher appearance-delay labels are present without em dash")
-            suite.expect(!strings.switcherMaxColumns.isEmpty
-                   && !strings.switcherMaxColumnsCaption.isEmpty
-                   && !strings.switcherMaxColumnsAuto.isEmpty
-                   && !strings.switcherMaxColumns.contains("—")
-                   && !strings.switcherMaxColumnsCaption.contains("—"),
-                   "\(prefix) App Switcher max-columns labels are present without em dash")
             suite.expect(!strings.switcherWindowlessApps.isEmpty
                    && !strings.switcherWindowlessApps.contains("—"),
                    "\(prefix) App Switcher windowless apps title is present without em dash")

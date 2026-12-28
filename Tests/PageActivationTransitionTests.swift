@@ -50,8 +50,8 @@ extension FeatureAvailabilityTransitionTests {
         suite.expect(!AppFeature.cleaner.isAvailable(in: defaults),
                      "disable succeeds after the file mutation finishes")
         defaults.set(true, forKey: AppFeature.keepAwake.availabilityKey)
-        KeepAwakeManager.shared = KeepAwakeLidSleepContract.reset()
-        let awake = KeepAwakeManager.shared
+        StayAwakeManager.shared = StayAwakeLidSleepContract.reset()
+        let awake = StayAwakeManager.shared
         awake.clamshellPreferred = false
         awake.activate(minutes: 60)
         awake.releasesSucceed = false
@@ -70,5 +70,5 @@ extension FeatureAvailabilityTransitionTests {
 }
 
 extension FeatureAvailabilityTransitionTests {
-    enum KeepAwakeManager { static var shared = KeepAwakeLidSleepContract.Service() }
+    enum StayAwakeManager { static var shared = StayAwakeLidSleepContract.Service() }
 }

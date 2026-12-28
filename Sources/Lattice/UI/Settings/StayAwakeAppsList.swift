@@ -8,7 +8,7 @@ import SwiftUI
 /// whose Edit… button opens the shared app list sheet.
 struct StayAwakeAppsList: View {
     @ObservedObject private var l10n = L10n.shared
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
 
     var body: some View {
         let strings = FeatureStrings.stayAwakeSettings(l10n.language)

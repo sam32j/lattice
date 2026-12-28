@@ -1114,8 +1114,8 @@ enum RepositoryFeatureTests {
             suite.expect(false, "Homebrew cleanup inspector test failed: \(error)")
         }
 
-        let panelHomebrewSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelHomebrewView.swift")
-        let panelHomebrewSurfacesSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelHomebrewView+Surfaces.swift")
+        let panelHomebrewSource = repository.moduleSource(at: "Sources/Lattice/UI/AppManager/PanelHomebrewView.swift")
+        let panelHomebrewSurfacesSource = repository.moduleSource(at: "Sources/Lattice/UI/AppManager/PanelHomebrewView+Surfaces.swift")
         let hostedUtilitySource = repository.moduleSource(at: "Sources/Lattice/UI/LatticeHub/LatticeHubHostedUtility.swift")
         let homebrewTabSource = repository.moduleSource(at: "Sources/Lattice/UI/Settings/HomebrewTab.swift")
         let operationStatusSource = repository.moduleSource(at: "Sources/Lattice/UI/HomebrewOperationStatusView.swift")
@@ -1165,10 +1165,10 @@ enum RepositoryFeatureTests {
                 && panelHomebrewSource.contains("filterCount($0) > 0")
                 && homebrewTabSource.contains("filterCount($0) > 0"),
                "Floating window and Settings share All/Casks/Formulas/Outdated/Orphans filter ordering and omit zero-count categories")
-        let uninstallerPanelSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelUninstallerView.swift")
+        let uninstallerPanelSource = repository.moduleSource(at: "Sources/Lattice/UI/AppManager/PanelUninstallerView.swift")
         let hubPresentationSource = repository.moduleSource(at: "Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift")
         let notchServiceSource = repository.moduleSource(at: "Sources/Lattice/Services/Notch/NotchService.swift")
-        let appManagerPanelSource = repository.moduleSource(at: "Sources/Lattice/UI/MenuPanel/PanelAppManagerView.swift")
+        let appManagerPanelSource = repository.moduleSource(at: "Sources/Lattice/UI/AppManager/PanelAppManagerView.swift")
         suite.expect(uninstallerPanelSource.contains("uninstaller.reset()")
                 && hubPresentationSource.contains("resetUninstallerIfSelected()")
                 && notchServiceSource.contains("resetUninstallerIfSelected()")

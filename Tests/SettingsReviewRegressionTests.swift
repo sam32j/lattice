@@ -35,7 +35,7 @@ enum SettingsReviewRegressionTests {
         PR12DestinationTests.run(suite)
         InputSettingsControlTests.run(suite)
         KeyboardOverrideOrderTests.run(suite)
-        KeepAwakePointerPermissionTests.run(suite)
+        StayAwakePointerPermissionTests.run(suite)
         KeyboardLightShortcutAvailabilityTests.run(suite)
         MouseShortcutBackupTests.run(suite)
         CleaningModeManualAvailabilityTests.run(suite)
@@ -50,13 +50,13 @@ enum SettingsReviewRegressionTests {
                      "the search directory contains each page exactly once")
         let searchItems = SettingsSidebarIdentityTests.Directory.searchItems(.enUS, language: .enUS)
 
-        // Problem #4 + Task 74-8: Keep Awake has its own search group (not Display & Energy)
+        // Problem #4 + Task 74-8: Stay Awake has its own search group (not Display)
         let awakeGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "Stay Awake", items: searchItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(awakeGroups.contains { $0.pageItem.id == .feature(.keepAwake) }
                      && !awakeGroups.contains { $0.pageItem.id == .page(.energy) },
-                     "searching 'Stay Awake' heads its own Keep Awake group instead of Display & Energy")
+                     "searching 'Stay Awake' heads its own Stay Awake group instead of Display")
 
         let pointerGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "pointer", items: searchItems, isAvailable: { _ in true },
@@ -64,7 +64,7 @@ enum SettingsReviewRegressionTests {
         let pointerKeepAwake = pointerGroups.first { $0.pageItem.id == .feature(.keepAwake) }
         suite.expect(pointerKeepAwake?.suggestions.contains {
             $0.item.destination == FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeWhileAwake)
-        } == true, "searching 'pointer' lands on Keep Awake's While awake card")
+        } == true, "searching 'pointer' lands on Stay Awake's While awake card")
 
         let lidOnBattery = SettingsSearchSupport.groupedMatchingItems(
             query: "clamshell", items: searchItems, isAvailable: { _ in true },
@@ -75,7 +75,7 @@ enum SettingsReviewRegressionTests {
         suite.expect(lidOnBattery.first { $0.pageItem.id == .feature(.keepAwake) }?.suggestions.contains {
             $0.item.destination == FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLidBattery)
         } == true && lidNoBattery.isEmpty,
-        "Keep Awake lid & battery card appears only on Macs with an internal battery")
+        "Stay Awake lid & battery card appears only on Macs with an internal battery")
 
         // Problem #1: "sound" finds Audio cards
         let soundGroups = SettingsSearchSupport.groupedMatchingItems(
@@ -192,7 +192,7 @@ enum SettingsReviewRegressionTests {
         }
         let sleepRow = bluetoothGroup?.suggestions.first { $0.title == FeatureStrings.bluetoothSleep(.enUS).enable }
         suite.expect(sleepRow != nil && bluetoothGroup?.pageItem.destination.page == .energy,
-                     "searching 'Bluetooth' lists the sleep switch under Display & Energy")
+                     "searching 'Bluetooth' lists the sleep switch under Display")
         suite.expect(!bluetoothGroups.contains { $0.pageItem.id == .feature(.bluetoothSleep) },
                      "Bluetooth no longer heads a search group of its own")
         suite.expect(sleepRow?.icon == "dot.radiowaves.left.and.right",
@@ -206,12 +206,12 @@ enum SettingsReviewRegressionTests {
             query: esAwakeCopy.pointerTitle, items: esItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(esPointerGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .keepAwakeWhileAwake },
-                     "searching localized Spanish Keep Awake pointer row label lands on .keepAwakeWhileAwake")
+                     "searching localized Spanish Stay Awake pointer row label lands on .keepAwakeWhileAwake")
         let esPauseGroups = SettingsSearchSupport.groupedMatchingItems(
             query: esAwakeCopy.pauseLockedTitle, items: esItems, isAvailable: { _ in true },
             isSettingOn: { _ in true }, isConditionMet: { _ in true })
         suite.expect(esPauseGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .keepAwakeWhileAwake },
-                     "searching localized Spanish Keep Awake pause-when-locked row label lands on .keepAwakeWhileAwake")
+                     "searching localized Spanish Stay Awake pause-when-locked row label lands on .keepAwakeWhileAwake")
 
         // Round 2 A2: shownSearchTerms includes visible keyword aliases and omits hidden ones
         if let keepAwakeItem = searchItems.first(where: { $0.id == .feature(.keepAwake) }) {

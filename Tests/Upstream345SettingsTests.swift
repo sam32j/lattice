@@ -73,7 +73,7 @@ enum Upstream345SettingsTests {
                      "U5 XDG settings file carries its Settings Search keywords and aliases")
         suite.expect(catalog.contains("keepAwakeAutomation")
                      && catalog.contains("\"disconnect delay\""),
-                     "U7 power disconnect delay is indexed under Keep Awake automation in Settings Search")
+                     "U7 power disconnect delay is indexed under Stay Awake automation in Settings Search")
         suite.expect(catalog.contains("\"Cursor\""),
                      "U8 Cursor is indexed in Settings Search")
         suite.expect(catalog.contains("\"call\", \"zoom\", \"teams\""),

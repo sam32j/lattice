@@ -24,7 +24,7 @@ enum SettingsSidebarIdentityTests {
         let deviceControlIDs = deviceControls.map(\.id)
         suite.expect(deviceControlIDs == [.page(.audio), .page(.keyboard), .page(.mouse),
                                           .feature(.brightness)],
-                     "Device Controls contains Audio, Keyboard, Mouse, and Display & Energy, with Bluetooth on that page")
+                     "Device Controls contains Audio, Keyboard, Mouse, and Display, with Bluetooth on that page")
         let audioRow = deviceControls.first { $0.id == .page(.audio) }
         suite.expect(audioRow?.title == "Audio" && audioRow?.icon == "speaker.wave.2",
                      "Device Controls shows one Audio entry with a speaker symbol")
@@ -98,7 +98,7 @@ enum SettingsSidebarIdentityTests {
         }, "unsupported hardware controls are absent from the actual sidebar")
         suite.expect(unsupported.flatMap(\.items).contains { $0.id == .feature(.brightness) }
                      && !unsupported.flatMap(\.items).contains { $0.id == .feature(.bluetoothSleep) },
-                     "Display & Energy, which holds Bluetooth, remains reachable independently of optional hardware controls")
+                     "Display, which holds Bluetooth, remains reachable independently of optional hardware controls")
         FeatureHardwareBoundary.unsupported = []
         let clipboardFiles = sections.first { $0.id == 3 }?.items.map(\.id) ?? []
         suite.expect(clipboardFiles.contains(.page(.scratchpad))

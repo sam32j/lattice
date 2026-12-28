@@ -166,7 +166,7 @@ struct NotchQuickAccessView: View {
     /// carry their own glass and follow the island through `motion`.
     let backdrop: NotchBackdropPresentation
     @ObservedObject private var l10n = L10n.shared
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var microphone = MicMuteService.shared
     @ObservedObject private var recorder = ScreenRecorderService.shared
     @ObservedObject private var launcher = LatticeHubService.shared

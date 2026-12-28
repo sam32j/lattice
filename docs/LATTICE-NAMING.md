@@ -9,7 +9,7 @@ The original GPL-3.0-or-later license, copyright notices and upstream attributio
 Some compatibility wire values intentionally retain their original spelling:
 
 - Settings backup format keys: `vorssaintBackupVersion` and `vorssaintBackupAppVersion`.
-- The saved Keep Awake icon raw value `vorssaint` (the Swift case and visible label are Lattice).
+- The saved Stay Awake icon raw value `vorssaint` (the Swift case and visible label are Lattice).
 - Saved AirPlay choice IDs and Scratchpad task-link scheme.
 - `VORSSAINT_RESOLVING_ENVIRONMENT` is still exported alongside `LATTICE_RESOLVING_ENVIRONMENT` so existing shell startup files keep their permission-safe early-return behavior.
 - The privileged fan-helper lock/active file names, so old/new and production/Developer helpers still coordinate access safely.

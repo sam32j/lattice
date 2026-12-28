@@ -45,7 +45,7 @@ struct DetrackURLSettings: View {
     /// Off, the page is only what the feature is for and a way to turn it on,
     /// like every other switched-off feature page.
     private var emptyState: some View {
-        let hub = FeatureStrings.hub(l10n.language)
+        let hub = FeatureStrings.catalog(l10n.language)
         let title = AppFeature.urlCleaner.hubTitle(l10n.s, hub: hub)
         return SettingsFeatureEmptyState(title: title, symbol: AppFeature.urlCleaner.symbolName,
                                          description: AppFeature.urlCleaner.emptyStateDescription(hub)) {

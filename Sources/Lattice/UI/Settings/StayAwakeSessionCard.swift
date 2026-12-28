@@ -8,7 +8,7 @@ import SwiftUI
 /// from elsewhere. Starting a session here never changes the default.
 struct StayAwakeSessionCard: View {
     @ObservedObject private var l10n = L10n.shared
-    @ObservedObject private var awake = KeepAwakeManager.shared
+    @ObservedObject private var awake = StayAwakeManager.shared
     @ObservedObject private var hotkeys = HotkeyManager.shared
     @AppStorage(DefaultsKey.defaultDuration) private var defaultDuration = 0
     @AppStorage(DefaultsKey.hotkeyEnabled) private var hotkeyEnabled = true
@@ -19,7 +19,7 @@ struct StayAwakeSessionCard: View {
     static let chipMinutes = [15, 30, 60, 240]
 
     private var strings: StayAwakeSettingsStrings { FeatureStrings.stayAwakeSettings(l10n.language) }
-    private var hub: KeepAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
+    private var hub: StayAwakeHubStrings { FeatureStrings.keepAwakeHub(l10n.language) }
     private var locale: Locale { l10n.language.formattingLocale() }
 
     private var status: StayAwakeStatus {
@@ -171,7 +171,7 @@ struct StayAwakeSessionCard: View {
 
     private func durationChip(_ minutes: Int) -> some View {
         let extends = awake.hubIsTimed
-        let increment = KeepAwakeTimeFormat.increment(minutes: minutes, locale: locale)
+        let increment = StayAwakeTimeFormat.increment(minutes: minutes, locale: locale)
         let title = extends ? increment : String(increment.drop { $0 == "+" })
         let spoken = Self.spokenDuration(minutes: minutes, locale: locale)
         return StayAwakeSessionButton(
@@ -228,13 +228,13 @@ struct StayAwakeRing: View {
                 .stroke(Color.primary.opacity(0.1), lineWidth: 3.5)
             Circle()
                 .trim(from: 0, to: fraction)
-                .stroke(KeepAwakeAppearance.indicatorColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .stroke(StayAwakeAppearance.indicatorColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 // An ended session empties at once rather than draining.
                 .animation(reduceMotion || !isActive ? nil : .linear(duration: 1), value: fraction)
             Image(systemName: "bolt.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isActive ? KeepAwakeAppearance.indicatorColor : Color.secondary)
+                .foregroundStyle(isActive ? StayAwakeAppearance.indicatorColor : Color.secondary)
         }
         .frame(width: 38, height: 38)
         .accessibilityHidden(true)

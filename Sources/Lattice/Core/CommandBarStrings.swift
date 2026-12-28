@@ -219,7 +219,7 @@ extension CommandBarFeatureStrings {
         volumeTitle: "Volume",
         brightnessTitle: "Display brightness",
         brightnessKeywords: "screen",
-        keepAwakeForFormat: "Keep awake for %@",
+        keepAwakeForFormat: "Stay awake for %@",
         needsSetupFormat: "Turn on %@ in Settings",
         needsPermissionHint: "Needs permission · Return asks",
         actionCheckAppUpdates: "Check for app updates",
