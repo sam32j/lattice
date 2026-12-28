@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [3.4.5-d.6] - 2026-12-28
+
+### Changed
+- **Island**: Remove obsolete layout work and finish the settings cleanup
+- **Settings**: Align stay awake and display names and move menu panel views to their features
+- **Core**: Align file cache, process manager, detrack URL and screen watcher names
+
+### Fixed
+- **Auto Quit**: Keep window watch retries active during drags until registration succeeds
+- **Island**: Keep process actions stable and discard stale interaction updates
+- **Recorder**: Bind handovers to the preview and keep copied movies available
+- **Video**: Isolate browser sessions and clean interrupted jobs at startup
+- **Shelf**: Keep deliveries in their cache and constrain selection to visible files
+- **Settings**: Validate module lists and apply unrecognized settings files once
+- **Command Bar**: Match the brand mark to the presentation color scheme
+
 ## [3.4.5-d.5] - 2026-12-24
 
 ### Added
