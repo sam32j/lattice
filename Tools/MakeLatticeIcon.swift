@@ -27,11 +27,10 @@ if FileManager.default.fileExists(atPath: darkFallback.path),
     try darkData.write(to: darkOutput)
 }
 
-let svgFilename = isDev ? "MenuBarIcon-Dev.svg" : "MenuBarIcon.svg"
-let projectSvgURL = project.appendingPathComponent("Resources/Brand/\(svgFilename)")
+let projectSvgURL = project.appendingPathComponent("Resources/Brand/MenuBarIcon.svg")
 let svgURL = FileManager.default.fileExists(atPath: projectSvgURL.path)
     ? projectSvgURL
-    : URL(fileURLWithPath: "Resources/Brand/\(svgFilename)")
+    : URL(fileURLWithPath: "Resources/Brand/MenuBarIcon.svg")
 
 guard let svgImage = NSImage(contentsOf: svgURL) else {
     fatalError("Cannot load menu bar icon SVG from \(svgURL.path)")
