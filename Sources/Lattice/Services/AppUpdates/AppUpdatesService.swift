@@ -24,9 +24,6 @@ final class AppUpdatesService: ObservableObject {
     @Published var isChecking = false
     @Published var lastCheck: Date?
     @Published var nextCheck: Date?
-    /// Rows the person ticked. New findings arrive ticked, so the common
-    /// case is one click.
-    @Published var selection: Set<String> = []
     /// False means package-managed apps cannot be updated from this list.
     @Published var packageManagerAvailable = false
     /// False means the online source failed, so an empty list is incomplete.
@@ -67,7 +64,6 @@ final class AppUpdatesService: ObservableObject {
     var sourceRefreshPending = false
     var sourceRefreshWorkItem: DispatchWorkItem?
     var automaticCheckPending = false
-    var knownIDs = Set<String>()
     /// The person was sent elsewhere to finish an update, so the list is
     /// about to be wrong until it is read again.
     var pendingUpdateHandoffs = Set<UUID>()

@@ -28,10 +28,7 @@ enum VideoDownloaderTests {
         suite.expect(!VideoDownloadRequest.hasPlayableVideo(Data(#"{"streams":[{"codec_type":"audio"}],"format":{"duration":"10"}}"#.utf8)),
                      "an audio-only result cannot claim successful video download")
         let absent = VideoDownloadDependencies.discover(environment: ["PATH": "relative/bin"], executable: { _ in false })
-        suite.expect(!absent.ready && absent.brew == nil && absent.installArguments == ["install", "yt-dlp", "ffmpeg", "deno"],
-                     "a machine without dependencies gets a concrete installation plan including ffprobe via ffmpeg")
-        let onlyProbeMissing = VideoDownloadDependencies(tools: ["yt-dlp": "/tools/yt-dlp", "ffmpeg": "/tools/ffmpeg", "deno": "/tools/deno"], environment: [:])
-        suite.expect(onlyProbeMissing.installArguments == ["install", "ffmpeg"], "a missing ffprobe is repaired by installing its owning formula")
+        suite.expect(!absent.ready, "a machine without dependencies is not ready to download")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("io.github.sam32j.lattice.tests.download-containment-\(UUID())")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -48,9 +45,6 @@ enum VideoDownloaderTests {
                          "audio quality requests audio stream extraction to m4a format")
             suite.expect(audioArgs.contains(#"before_dl:LATTICE_PARTS:{"parts":%(requested_formats.:.{format_id,filesize,filesize_approx}|[])j,"single":%(format_id)j}"#),
                          "parts output template defaults absent requested formats to empty json array")
-            let parsedProgress = VideoDownloadRequest.parseProgress("LATTICE_PROGRESS:42%|612000000|1400000000|8400000|60")
-            suite.expect(parsedProgress?.fraction == 0.42 && parsedProgress?.downloadedBytes == 612000000 && parsedProgress?.totalBytes == 1400000000,
-                         "detailed progress line parses fraction, bytes, and rate")
             suite.expect(VideoDownloadRequest.hasPlayableMedia(Data(#"{"streams":[{"codec_type":"audio"}],"format":{"duration":"10"}}"#.utf8), isAudio: true),
                          "audio extraction verifies playable audio duration and stream")
             let history = DownloadHistoryStore(storeURL: folder.appendingPathComponent("history.json"))

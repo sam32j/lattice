@@ -37,7 +37,7 @@ enum HomebrewReadLifecycleTests {
         var commands: [(FeatureWorkCancellation, (Int32, String) -> Void)] = []
         func detectBrewPath() -> String? { brewPath }
         func updateShellConfigStatus(brewPath: String) {}
-        func packageEnriched(_ package: HomebrewPackage) -> HomebrewPackage { package }
+        func packageApplyingOutdated(_ package: HomebrewPackage) -> HomebrewPackage { package }
         func applyOutdatedToCurrentPackages() {}
         func run(_ command: HomebrewCommand, cancellation: FeatureWorkCancellation,
                  completion: @escaping (Int32, String) -> Void) {

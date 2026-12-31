@@ -174,9 +174,4 @@ final class ToolchainManager: ObservableObject {
             }
         }
     }
-
-    /// Backward compatibility alias for repair
-    func repair() {
-        install()
-    }
 }

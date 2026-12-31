@@ -19,8 +19,6 @@ enum VideoSessionBrowser: String, CaseIterable, Codable, Identifiable {
         case .whale: return "Whale"
         }
     }
-    var supportsProfiles: Bool { self != .safari && self != .opera }
-    var isGenericChromium: Bool { self == .chromium }
 
     static var standardBrowsers: [VideoSessionBrowser] {
         [.safari, .chrome, .firefox, .brave, .edge, .vivaldi, .opera, .whale]
@@ -170,14 +168,6 @@ final class VideoWebsiteSessions: ObservableObject {
         entries = []
         defaults.removeObject(forKey: Self.preferencesKey)
         defaults.removeObject(forKey: Self.legacyKey)
-    }
-
-    func save(_ session: VideoWebsiteSession) {
-        saveSession(browser: session.browser, profile: session.profile)
-    }
-
-    func forget(_ host: String = "") {
-        clearSession()
     }
 
     private func persist() {
@@ -429,10 +419,6 @@ enum VideoWebsiteFailure {
             return .authentication
         }
         return nil
-    }
-
-    var message: String {
-        message(hasActiveSession: false)
     }
 
     func message(hasActiveSession: Bool) -> String {

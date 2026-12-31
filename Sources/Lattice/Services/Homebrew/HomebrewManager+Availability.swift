@@ -22,14 +22,9 @@ extension HomebrewManager {
             trustRead = nil
             isTrustingTap = false
             installed = []
-            searchResults = []
             selectedPackage = nil
             outdatedPackagesByID = [:]
-            popularityCache = [:]
-            popularityLoads = []
-            isSearching = false
             isLoadingDetails = false
-            isLoadingPopularity = false
             cleanupEstimateRead = nil
             cleanupEstimateCheckedAt = nil
             isCheckingCleanup = false

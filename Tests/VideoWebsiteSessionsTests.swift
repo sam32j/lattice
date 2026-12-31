@@ -17,25 +17,12 @@ enum VideoWebsiteSessionsTests {
         suite.expect(allBrowsers.count == 9, "VideoSessionBrowser has exactly 9 supported browsers")
         suite.expect(Set(allBrowsers.map(\.id)).count == 9, "all browsers have unique identifiers matching rawValue")
 
-        // 2. supportsProfiles logic
-        suite.expect(!VideoSessionBrowser.safari.supportsProfiles, "Safari does not support profile directories")
-        suite.expect(!VideoSessionBrowser.opera.supportsProfiles, "Opera does not support profile directories")
-        for browser in [VideoSessionBrowser.chrome, .firefox, .brave, .edge, .chromium, .vivaldi, .whale] {
-            suite.expect(browser.supportsProfiles, "\(browser.rawValue) supports multiple profiles")
-        }
-
-        // 3. isGenericChromium
-        suite.expect(VideoSessionBrowser.chromium.isGenericChromium, "chromium is marked as generic chromium")
-        for browser in allBrowsers where browser != .chromium {
-            suite.expect(!browser.isGenericChromium, "\(browser.rawValue) is not generic chromium")
-        }
-
-        // 4. standardBrowsers excludes chromium
+        // 2. standardBrowsers excludes chromium
         let standard = VideoSessionBrowser.standardBrowsers
         suite.expect(standard.count == 8 && !standard.contains(.chromium),
                      "standardBrowsers contains 8 preset browsers, excluding generic chromium")
 
-        // 5. Titles
+        // 3. Titles
         suite.expect(VideoSessionBrowser.safari.title == "Safari", "Safari title is Safari")
         suite.expect(VideoSessionBrowser.chrome.title == "Chrome", "Chrome title is Chrome")
         suite.expect(VideoSessionBrowser.firefox.title == "Firefox", "Firefox title is Firefox")

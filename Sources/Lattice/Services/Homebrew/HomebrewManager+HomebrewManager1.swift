@@ -8,11 +8,7 @@ import Foundation
 extension HomebrewManager {
 
     var isBusy: Bool {
-        isLoadingInstalled || isSearching || isLoadingDetails || operation != nil
-    }
-
-    var outdatedCount: Int {
-        outdatedPackagesByID.count
+        isLoadingInstalled || isLoadingDetails || operation != nil
     }
 
     /// - Parameter clearingError: pass `false` when refreshing straight after a
@@ -25,7 +21,6 @@ extension HomebrewManager {
             isLoadingInstalled = false
             self.brewPath = nil
             installed = []
-            searchResults = []
             selectedPackage = nil
             clearOutdatedRead(owner: owner)
             if clearingError { errorMessage = nil }
@@ -58,58 +53,15 @@ extension HomebrewManager {
                     return
                 }
                 do {
-                    self.installed = try HomebrewParser.parseInfoCommandOutput(output).map(self.packageEnriched)
-                    self.searchResults = HomebrewSearchResults.reconciled(self.searchResults,
-                                                                         installed: self.installed)
+                    self.installed = try HomebrewParser.parseInfoCommandOutput(output).map(self.packageApplyingOutdated)
                     self.didOpenInstaller = false
                     if let selected = self.selectedPackage {
-                        self.selectedPackage = self.packageEnriched(self.installed.first { $0.id == selected.id } ?? selected)
+                        self.selectedPackage = self.packageApplyingOutdated(self.installed.first { $0.id == selected.id } ?? selected)
                     }
                     self.refreshOutdated(brewPath: brewPath, owner: owner)
                 } catch {
                     self.errorMessage = error.localizedDescription
                     self.clearOutdatedRead(owner: owner)
-                }
-            }
-        }
-    }
-
-    func search(query: String, kind: HomebrewPackageKind) {
-        guard let cancellation = readWork.begin(owner: .homebrew, isAvailable: { $0.isAvailable }) else { return }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            searchResults = []
-            return
-        }
-        guard let brewPath = brewPath ?? detectBrewPath() else {
-            self.brewPath = nil
-            searchResults = []
-            return
-        }
-        self.brewPath = brewPath
-        searchGeneration += 1
-        let generation = searchGeneration
-        currentSearchKind = kind
-        isSearching = true
-        errorMessage = nil
-        let command = HomebrewCommandBuilder.search(brewPath: brewPath, kind: kind, query: trimmed)
-        run(command, cancellation: cancellation) { [weak self] status, output in
-            DispatchQueue.main.async {
-                guard let self, !cancellation.isCancelled, generation == self.searchGeneration else { return }
-                self.isSearching = false
-                if status == 0 {
-                    let packages = HomebrewParser.parseSearchOutput(output,
-                                                                    kind: kind,
-                                                                    installed: self.installed)
-                    self.searchResults = self.packagesEnriched(packages, kind: kind)
-                    if !packages.isEmpty {
-                        self.loadPopularityIfNeeded(kind: kind)
-                    }
-                } else if output.localizedCaseInsensitiveContains("No formulae or casks found") {
-                    self.searchResults = []
-                } else {
-                    self.searchResults = []
-                    self.errorMessage = output.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             }
         }
@@ -138,7 +90,7 @@ extension HomebrewManager {
                 }
                 do {
                     if let detail = try HomebrewParser.parseInfoCommandOutput(output).first {
-                        self.selectedPackage = self.packageEnriched(detail)
+                        self.selectedPackage = self.packageApplyingOutdated(detail)
                     }
                 } catch {
                     self.errorMessage = error.localizedDescription

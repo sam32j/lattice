@@ -189,28 +189,6 @@ extension AppUpdatesListView {
         return lines.joined(separator: "\n\n")
     }
 
-    var incompleteCheck: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Label(text.incompleteCheck, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.orange)
-            if !updates.uncheckedAppNames.isEmpty {
-                Text(updates.uncheckedAppNames.joined(separator: ", "))
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(updates.uncheckedAppNames.joined(separator: ", "))
-            }
-            if includeOnlineCatalog && !updates.onlineCatalogAvailable {
-                Text(text.onlineUnavailable)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
     var uncomparableVersions: some View {
         VStack(alignment: .leading, spacing: 3) {
             Label(text.uncomparableVersions, systemImage: "info.circle")

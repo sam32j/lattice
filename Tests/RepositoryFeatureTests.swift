@@ -828,29 +828,6 @@ enum RepositoryFeatureTests {
         expectEqual(HomebrewCommandBuilder.shellEnvLine(brewPath: brewPath, shellPath: "/opt/homebrew/bin/fish"),
                     "eval (/opt/homebrew/bin/brew shellenv fish)",
                     "Homebrew shell setup line matches the interactive shell")
-        expectEqual(HomebrewAnalytics.url(kind: .formula).absoluteString,
-                    "https://formulae.brew.sh/api/analytics/install-on-request/homebrew-core/30d.json",
-                    "Homebrew formula popularity uses install-on-request analytics")
-        expectEqual(HomebrewAnalytics.url(kind: .cask).absoluteString,
-                    "https://formulae.brew.sh/api/analytics/cask-install/homebrew-cask/30d.json",
-                    "Homebrew cask popularity uses cask install analytics")
-        do {
-            let originalLocale = MetricFormat.locale
-            defer { MetricFormat.locale = originalLocale }
-            // Run independently of both the Mac's region and other suites.
-            for (region, thousands, millions) in [
-                ("en_US_POSIX", "1.2K", "1.2M"),
-                ("pt_BR", "1,2K", "1,2M"),
-            ] {
-                MetricFormat.locale = Locale(identifier: region)
-                expectEqual(HomebrewAnalytics.compactCount(999), "999",
-                            "Homebrew popularity under 1K stays plain in \(region)")
-                expectEqual(HomebrewAnalytics.compactCount(1_250), thousands,
-                            "Homebrew popularity compacts thousands in \(region)")
-                expectEqual(HomebrewAnalytics.compactCount(1_200_000), millions,
-                            "Homebrew popularity compacts millions in \(region)")
-            }
-        }
         let shellSetupCommand = HomebrewCommandBuilder.shellConfigCommand(brewPath: brewPath,
                                                                           homeDirectory: "/Users/test",
                                                                           shellPath: "/bin/zsh")
@@ -1315,8 +1292,6 @@ enum RepositoryFeatureTests {
         let outdatedPackages = (try? HomebrewParser.parseOutdatedJSON(Data(outdatedJSON.utf8))) ?? [:]
         suite.expect(outdatedPackages.count == 4,
                "Homebrew outdated parser keeps formulae and casks")
-        suite.expect(outdatedPackages["formula:fmt"]?.versionSummary == "12.1.0 -> 12.2.0",
-               "Homebrew outdated parser renders installed to current version")
         suite.expect(outdatedPackages["cask:sample-tool"]?.isPinned == true,
                "Homebrew outdated parser reads pinned status")
         suite.expect(tappedFormula.flatMap { outdatedPackages[$0.id] }?.currentVersion == "2.0.0",
@@ -1381,21 +1356,6 @@ enum RepositoryFeatureTests {
         """
         let dependencyPackages = (try? HomebrewParser.parseInfoJSON(Data(dependencyJSON.utf8))) ?? []
         let folded = HomebrewDependencyGraph.fold(dependencyPackages, installed: dependencyPackages)
-        let flat = HomebrewDependencyGraph.display(dependencyPackages,
-                                                   installed: dependencyPackages,
-                                                   groupDependencies: false)
-        suite.expect(flat.rows.map(\.id) == dependencyPackages.map(\.id)
-                     && flat.rows.count == dependencyPackages.count
-                     && flat.dependencies.isEmpty
-                     && flat.orphans.isEmpty,
-                     "Homebrew flat mode retains every installed row in its incoming order and shows no nested duplicates or orphans")
-        let grouped = HomebrewDependencyGraph.display(dependencyPackages,
-                                                      installed: dependencyPackages,
-                                                      groupDependencies: true)
-        suite.expect(grouped.rows.map(\.id) == folded.rows.map(\.id)
-                     && Set(grouped.dependencies.keys) == Set(folded.dependencies.keys)
-                     && grouped.orphans.map(\.id) == folded.orphans.map(\.id),
-                     "Homebrew grouped mode preserves the existing dependency layout")
         suite.expect(folded.rows.map(\.name) == ["cask-app", "app-a", "example/tap/app-b"]
                      && folded.orphans.map(\.name) == ["orphan-lib"],
                      "Homebrew keeps requested packages as rows and lists a dependency nothing needs as an orphan, found \(folded.rows.map(\.name)) and \(folded.orphans.map(\.name))")
@@ -1415,12 +1375,6 @@ enum RepositoryFeatureTests {
             return package
         })
         let updateFolded = HomebrewDependencyGraph.fold(withUpdate, installed: withUpdate)
-        let flatWithUpdate = HomebrewDependencyGraph.display(withUpdate,
-                                                             installed: withUpdate,
-                                                             groupDependencies: false)
-        suite.expect(flatWithUpdate.rows.map(\.id) == withUpdate.map(\.id)
-                     && flatWithUpdate.rows.first?.name == "shared-lib",
-                     "Homebrew flat mode keeps update-first ordering and includes dependencies as top-level rows")
         suite.expect(updateFolded.rows.map(\.name) == ["app-a", "example/tap/app-b", "cask-app"]
                      && updateFolded.dependencies["formula:app-a"]?.map(\.name) == ["deep-lib", "shared-lib"],
                      "Homebrew keeps a dependency with an update under its parents and moves those parents up, found \(updateFolded.rows.map(\.name))")
@@ -1437,12 +1391,6 @@ enum RepositoryFeatureTests {
                      && !orphanUpdateFolded.rows.contains { $0.name == "orphan-lib" },
                      "Homebrew keeps an orphan with an update in the unneeded group, found \(orphanUpdateFolded.rows.map(\.name))")
         let formulaOnly = dependencyPackages.filter { $0.kind == .formula }
-        let flatFormulaOnly = HomebrewDependencyGraph.display(formulaOnly,
-                                                              installed: dependencyPackages,
-                                                              groupDependencies: false)
-        suite.expect(flatFormulaOnly.rows.count == formulaOnly.count
-                     && flatFormulaOnly.rows.allSatisfy { $0.kind == .formula },
-                     "Homebrew flat mode keeps the active filter and its displayed count")
         let formulaOnlyFolded = HomebrewDependencyGraph.fold(formulaOnly, installed: dependencyPackages)
         suite.expect(formulaOnlyFolded.rows.map(\.name).contains("cask-lib")
                      && formulaOnlyFolded.orphans.map(\.name) == ["orphan-lib"],
@@ -1461,40 +1409,6 @@ enum RepositoryFeatureTests {
                                                               installed: homebrewPackages)
         suite.expect(searchPackages.map(\.name) == ["sample-formula", "sample-filter", "sample-tool"],
                "Homebrew search parser keeps valid one-token results")
-        let analyticsJSON = """
-        {
-          "category": "formula_install_on_request",
-          "formulae": {
-            "sample-formula": [
-              { "formula": "sample-formula", "count": "21,557" },
-              { "formula": "sample-formula --HEAD", "count": "30" }
-            ],
-            "sample-filter": [
-              { "formula": "sample-filter", "count": "42,001" }
-            ]
-          }
-        }
-        """
-        let popularity = (try? HomebrewAnalytics.parse(Data(analyticsJSON.utf8), kind: .formula)) ?? [:]
-        suite.expect(popularity["sample-formula"]?.count == 21_557,
-               "Homebrew analytics parser prefers the exact formula count")
-        suite.expect(popularity["sample-filter"]?.rank == 1,
-               "Homebrew analytics parser ranks by count")
-        let rankedPackages = HomebrewAnalytics.enrichAndSort(searchPackages, popularity: popularity)
-        suite.expect(rankedPackages.map(\.name) == ["sample-filter", "sample-formula", "sample-tool"],
-               "Homebrew search results sort by popularity first")
-        suite.expect(rankedPackages.first?.popularity?.compactCount == "42K",
-               "Homebrew search results keep compact popularity")
-        var newlyInstalled = rankedPackages[0]
-        newlyInstalled.installedVersion = "2.0"
-        let afterInstall = HomebrewSearchResults.reconciled(rankedPackages, installed: [newlyInstalled])
-        suite.expect(afterInstall.first?.isInstalled == true
-                     && afterInstall.first?.popularity == rankedPackages.first?.popularity,
-                     "Homebrew search shows an installed package without losing its popularity")
-        let afterUninstall = HomebrewSearchResults.reconciled(afterInstall, installed: [])
-        suite.expect(afterUninstall.first?.isInstalled == false
-                     && afterUninstall.map(\.id) == rankedPackages.map(\.id),
-                     "Homebrew search returns to an installable result after uninstall")
 
         // MARK: Repository-wide source contracts
 

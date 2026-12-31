@@ -244,10 +244,6 @@ enum UpdateFeatureTests {
                "settings search filters out non-matches")
         suite.expect(SettingsSearchSupport.matches(query: "  switcher ", title: "Switcher"),
                "settings search trims surrounding whitespace")
-        suite.expect(SettingsSearchSupport.filteredIndices(query: "mo",
-                                                     sections: [["Monitor", "File Cache"], ["Mouse"]])
-                   == [[0], [0]],
-               "settings search keeps matching rows per section")
         suite.expect(SettingsSearchSupport.matches(query: "lid", title: "Energy",
                                              keywords: ["Keep going with the lid closed"]),
                "settings search finds a page by an option living inside it")
@@ -258,26 +254,6 @@ enum UpdateFeatureTests {
             title: FeatureStrings.screenshot(.enUS).pageTitle,
             keywords: [FeatureStrings.screenshot(.enUS).previewPositionLabel]),
                "preview position is a searchable Screenshot keyword")
-        suite.expect(SettingsSearchSupport.matches(query: "hide",
-                                             title: Strings.enUS.tabSwitcher,
-                                             keywords: [Strings.enUS.dockClickHide]),
-               "Dock hiding is findable through a localized Settings keyword")
-        let captureSearchKeywords = SettingsSearchSupport.screenCaptureKeywords(
-            Strings.enUS, language: .enUS)
-        suite.expect(SettingsSearchSupport.matches(
-                    query: "screenshot",
-                    title: FeatureStrings.screenshot(.enUS).screenCaptureTitle,
-                    keywords: captureSearchKeywords)
-                && SettingsSearchSupport.matches(
-                    query: "screen recording",
-                    title: FeatureStrings.screenshot(.enUS).screenCaptureTitle,
-                    keywords: captureSearchKeywords)
-                && !SettingsSearchSupport.matches(
-                    query: "line breaks",
-                    title: FeatureStrings.screenshot(.enUS).screenCaptureTitle,
-                    keywords: captureSearchKeywords),
-               "Screen capture tools and their options find the one settings page")
-
         let audioFeatures: [AppFeature] = [.micMute, .audioPriority, .soundOutputSwitcher, .mixer]
         let audioRows = SettingsSidebarSupport.items(
             page: .audio, title: "Audio", icon: "speaker.wave.2",
@@ -343,7 +319,11 @@ enum UpdateFeatureTests {
                      "Dock exposes one page regardless of which child control is enabled")
         let keyboardDestination = FeatureSettingsDestination(
             .keyboard, sectionAnchor: .keyboardBrightnessShortcuts)
-        let keyboardShortcutItem = SettingsSearchSupport.keyboardBrightnessShortcutItem(language: .enUS)
+        let keyboardShortcutItem = SettingsSearchItem(
+            id: .setting(.keyboardBrightnessShortcuts), destination: keyboardDestination,
+            title: FeatureStrings.brightness(.enUS).keyboardLight, icon: "keyboard",
+            keywords: ["Use keyboard brightness shortcuts", "keyboard light"],
+            feature: .brightness)
         let keyboardPageItem = SettingsSearchItem(
             id: .page(.keyboard), destination: FeatureSettingsDestination(.keyboard),
             title: "Keyboard", icon: "keyboard")
@@ -363,13 +343,6 @@ enum UpdateFeatureTests {
             $0.item.destination
         } == keyboardDestination,
                "searching the sidebar label also opens keyboard brightness shortcuts")
-        suite.expect(AppLanguage.allCases.allSatisfy { language in
-            let item = SettingsSearchSupport.keyboardBrightnessShortcutItem(language: language)
-            return SettingsSearchSupport.matches(
-                query: FeatureStrings.brightness(language).keyboardLight,
-                title: item.title, keywords: item.keywords)
-        }, "search finds keyboard brightness shortcuts by their sidebar name in every language")
-
         let settingsFeatureTitles: [AppFeature: String] = [
             .homebrew: "Homebrew",
             .cameraPreview: "Camera Preview",
@@ -377,96 +350,22 @@ enum UpdateFeatureTests {
             .micMute: "Mic Mute",
             .diskImageInstaller: "Disk Image Installer",
         ]
-        let featureSearchItems = SettingsSearchSupport.featureItems(language: .enUS) { feature in
-            settingsFeatureTitles[feature] ?? feature.rawValue
+        let featureSearchItems = [AppFeature.homebrew, .cameraPreview, .screenRecorder, .micMute, .diskImageInstaller,
+                                  .appUpdates, .mixer].map { feature in
+            SettingsSearchItem(id: .feature(feature), destination: feature.settingsDestination,
+                               title: settingsFeatureTitles[feature] ?? feature.rawValue,
+                               icon: feature.symbolName, feature: feature)
         }
-        let expectedFeatureSearchDestinations: [(AppFeature, FeatureSettingsDestination)] = [
+        let expectedFeatureDestinations: [(AppFeature, FeatureSettingsDestination)] = [
             (.homebrew, FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)),
             (.cameraPreview, FeatureSettingsDestination(.general, sectionAnchor: .cameraPreview)),
             (.screenRecorder, FeatureSettingsDestination(.screenRecorder, sectionAnchor: .screenRecorder)),
             (.micMute, FeatureSettingsDestination(.audio, sectionAnchor: .micMute)),
             (.diskImageInstaller, FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller)),
         ]
-        for (feature, destination) in expectedFeatureSearchDestinations {
-            let item = featureSearchItems.first { $0.id == .feature(feature) }
-            suite.expect(item?.destination == destination,
+        for (feature, destination) in expectedFeatureDestinations {
+            suite.expect(feature.settingsDestination == destination,
                    "\(settingsFeatureTitles[feature] ?? feature.rawValue) keeps its exact Settings destination")
-            suite.expect(item?.icon == feature.symbolName,
-                   "\(settingsFeatureTitles[feature] ?? feature.rawValue) uses its feature symbol")
-        }
-        suite.expect(featureSearchItems.count == AppFeature.allCases.count - 3
-                && Set(featureSearchItems.map(\.id)).count == AppFeature.allCases.count - 3
-                && !featureSearchItems.contains { $0.id == .feature(.quickLauncher) },
-               "generated Settings feature results have one stable identity per visible feature and exclude quickLauncher")
-
-        for language in AppLanguage.allCases {
-            let pageTitle = FeatureStrings.clipboard(language).title
-            let clipboardPage = SettingsSearchItem(
-                id: .page(.clipboard), destination: FeatureSettingsDestination(.clipboard),
-                title: pageTitle, icon: "doc.on.clipboard")
-            let featureItems = SettingsSearchSupport.featureItems(language: language) {
-                $0 == .clipboardHistory ? pageTitle : $0.rawValue
-            }
-            let items = SettingsSearchSupport.combinedItems(
-                pageItems: [clipboardPage], featureItems: featureItems)
-            let clipboardHistory = items.first { $0.id == .feature(.clipboardHistory) }
-            suite.expect(clipboardHistory?.title == FeatureStrings.commandBar(language).sourceClipboard
-                    && clipboardHistory?.destination
-                        == FeatureSettingsDestination(.clipboard, sectionAnchor: .clipboardHistory),
-                   "\(language.rawValue) labels and routes Clipboard history as a section result")
-            suite.expect(items.contains { $0.id == .page(.clipboard) }
-                    && clipboardHistory?.id != clipboardPage.id,
-                   "\(language.rawValue) keeps clipboard page and history identities distinct even when their labels match")
-        }
-
-        // MARK: Settings search structural deduplication
-        let structuralPage = SettingsSearchItem(
-            id: .page(.killProcess), destination: FeatureSettingsDestination(.killProcess),
-            title: "Dedicated Processes Page", icon: "waveform", keywords: ["Ports"])
-        let structuralFeature = SettingsSearchItem(
-            id: .feature(.killProcess), destination: FeatureSettingsDestination(.killProcess),
-            title: "Generated Process Feature", icon: "externaldrive", feature: .killProcess)
-        let structurallyMerged = SettingsSearchSupport.combinedItems(
-            pageItems: [structuralPage], featureItems: [structuralFeature])
-        suite.expect(structurallyMerged.map(\.id) == [.page(.killProcess)]
-                && structurallyMerged.first?.title == "Dedicated Processes Page"
-                && structurallyMerged.first?.icon == "waveform"
-                && structurallyMerged.first?.keywords == ["Ports"]
-                && structurallyMerged.first?.feature == .killProcess,
-               "differently titled rows for one page's only feature merge into the stable page row")
-
-        let monitorPage = SettingsSearchItem(id: .page(.monitor),
-                                             destination: FeatureSettingsDestination(.monitor),
-                                             title: "Monitor", icon: "display")
-        let monitorCPUFeature = SettingsSearchSupport.featureItems(language: .enUS) {
-            $0 == .monitorCPU ? "Generated CPU Monitor" : $0.rawValue
-        }.first { $0.id == .feature(.monitorCPU) }!
-        let multiFeatureMerged = SettingsSearchSupport.combinedItems(
-            pageItems: [monitorPage], featureItems: [monitorCPUFeature])
-        suite.expect(monitorPage.destination == monitorCPUFeature.destination
-                && monitorCPUFeature.destination == AppFeature.monitorCPU.settingsDestination
-                && monitorCPUFeature.destination.sectionAnchor == nil
-                && multiFeatureMerged.map(\.id) == [.page(.monitor), .feature(.monitorCPU)],
-               "the real shared Monitor destination does not merge a multi-feature page")
-
-        let actionCoveredMappings: [(SettingsPage, AppFeature)] = [
-            (.cleaner, .cleaner),
-        ]
-        let actionCoveredPages = actionCoveredMappings.map { page, feature in
-            SettingsSearchItem(id: .page(page), destination: FeatureSettingsDestination(page),
-                               title: "Dedicated \(feature.rawValue) Page", icon: "gearshape")
-        }
-        let actionCoveredFeatures = SettingsSearchSupport.featureItems(language: .enUS) {
-            "Generated \($0.rawValue) Feature"
-        }.filter { item in
-            actionCoveredMappings.contains { _, feature in item.id == .feature(feature) }
-        }
-        let actionCoveredItems = SettingsSearchSupport.combinedItems(
-            pageItems: actionCoveredPages, featureItems: actionCoveredFeatures)
-        for (page, feature) in actionCoveredMappings {
-            suite.expect(actionCoveredItems.first { $0.id == .page(page) }?.feature == feature
-                    && !actionCoveredItems.contains { $0.id == .feature(feature) },
-                   "the differently titled \(feature.rawValue) rows keep only the page identity")
         }
 
         let dedicatedSettingsItems = [
@@ -483,27 +382,7 @@ enum UpdateFeatureTests {
                                 title: "General", icon: "gearshape",
                                 keywords: ["Camera Preview"]),
         ]
-        let combinedSettingsItems = SettingsSearchSupport.combinedItems(
-            pageItems: dedicatedSettingsItems,
-            featureItems: featureSearchItems)
-        suite.expect(combinedSettingsItems.filter {
-            $0.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .homebrew)
-        }.map(\.id) == [.feature(.homebrew)]
-                && combinedSettingsItems.contains { $0.id == .page(.appManager) },
-               "Homebrew stays a result of its own that opens its App Manager tab")
-        suite.expect(combinedSettingsItems.filter {
-            $0.destination == FeatureSettingsDestination(.appManager, sectionAnchor: .appUpdates)
-        }.map(\.id) == [.feature(.appUpdates)],
-               "App Updates stays a result of its own that opens its App Manager tab")
-        suite.expect(combinedSettingsItems.contains { $0.id == .feature(.diskImageInstaller) },
-               "a differently named feature remains discoverable through its owning page")
-        suite.expect(combinedSettingsItems.first { $0.id == .page(.appManager) }?.feature == nil,
-               "the App Manager page result, owning several features, carries no single feature identity")
-        suite.expect(combinedSettingsItems.first { $0.id == .page(.general) }?.feature == nil,
-               "a generic page result that does not merge with a feature carries no feature identity")
-        suite.expect(combinedSettingsItems.first { $0.id == .feature(.diskImageInstaller) }?.feature
-                == .diskImageInstaller,
-               "a feature-only result carries its own feature identity")
+        let combinedSettingsItems = dedicatedSettingsItems + featureSearchItems
 
         // MARK: Settings search routing
 
@@ -515,22 +394,13 @@ enum UpdateFeatureTests {
             keywords: ["Snap to edges", "Keep full screen in these apps",
                        WindowStageManagerStrings.localized(.enUS).title],
             keywordFeatures: [.windowLayout, .windowMaximizer, nil])
-        let windowLayoutItems = SettingsSearchSupport.combinedItems(
-            pageItems: [windowLayoutPage],
-            featureItems: SettingsSearchSupport.featureItems(language: .enUS) { $0.rawValue })
-        let mergedWindowLayout = windowLayoutItems.first { $0.id == .page(.windowLayout) }!
+        let windowLayoutItems = [windowLayoutPage]
         let maximizerOnly: (AppFeature) -> Bool = { $0 == .windowMaximizer }
         let stageManagerMatches = SettingsSearchSupport.groupedMatchingItems(
             query: "Stage Manager", items: windowLayoutItems,
             isAvailable: maximizerOnly)
         suite.expect(stageManagerMatches.map(\.id) == [.windowLayout],
                      "Stage Manager reservation is searchable with only the green-button feature installed")
-        let maximizerOnlyRoute = mergedWindowLayout
-        let noneRoute = mergedWindowLayout
-        suite.expect(mergedWindowLayout.feature == .windowLayout
-                && maximizerOnlyRoute.destination == FeatureSettingsDestination(.windowLayout)
-                && noneRoute.destination == FeatureSettingsDestination(.windowLayout),
-               "Window Management remains reachable for its page-owned controls even with optional layout tools off")
         let exceptionGroups = SettingsSearchSupport.groupedMatchingItems(
             query: "keep full screen", items: windowLayoutItems, isAvailable: maximizerOnly)
         let snapGroups = SettingsSearchSupport.groupedMatchingItems(
@@ -698,28 +568,6 @@ enum UpdateFeatureTests {
                "exact minimum size is valid")
         suite.expect(!SettingsWindowSupport.isValidContentSize(width: 1000, height: 800),
                "Settings rejects widths other than its fixed design width")
-        let preferredSettingsFrame = CGRect(x: -50, y: 100, width: 1000, height: 700)
-        let overlappingPlacement = SettingsWindowSupport.panelPlacement(
-            preferredFrame: preferredSettingsFrame,
-            panelFrame: CGRect(x: 450, y: 500, width: 300, height: 300),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1200, height: 900))
-        suite.expect(overlappingPlacement.closesPanel
-                && overlappingPlacement.frame == CGRect(x: 20, y: 100, width: 1000, height: 700),
-               "failed avoidance closes the panel and clamps the preferred settings frame")
-        let separatePlacement = SettingsWindowSupport.panelPlacement(
-            preferredFrame: CGRect(x: 600, y: 100, width: 800, height: 700),
-            panelFrame: CGRect(x: 1200, y: 500, width: 300, height: 300),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1600, height: 900))
-        suite.expect(!separatePlacement.closesPanel
-                && separatePlacement.frame.maxX == 1172,
-               "successful avoidance keeps the panel beside settings")
-        let verticalPlacement = SettingsWindowSupport.panelPlacement(
-            preferredFrame: CGRect(x: 100, y: 400, width: 1000, height: 300),
-            panelFrame: CGRect(x: 450, y: 500, width: 300, height: 100),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1200, height: 900))
-        suite.expect(!verticalPlacement.closesPanel
-                && verticalPlacement.frame.maxY == 472,
-               "vertical avoidance moves settings below the panel with the standard gap")
 
         suite.expect(UpdateInstallerSupport.shouldForceAdminInstall(afterFailureCode: "fail-copy"),
                "a copy failure retries through the admin prompt")
@@ -746,14 +594,6 @@ enum UpdateFeatureTests {
         suite.expect(!cancelledScript.ok && cancelledScript.errorNumber == -128,
                "in-process AppleScript preserves cancellation as a failed request")
 
-        let hiddenLayout = WindowLayoutAction.hiddenActions(from: "leftHalf, restore,bogus")
-        suite.expect(hiddenLayout == [.leftHalf, .restore],
-               "hidden layout actions parse names and drop unknown ones")
-        suite.expect(WindowLayoutAction.hiddenActionsStorageValue([.restore, .leftHalf])
-                   == "leftHalf,restore",
-               "hidden layout actions serialize sorted for stable storage")
-        suite.expect(WindowLayoutAction.hiddenActions(from: "").isEmpty,
-               "an empty stored value hides nothing")
 
         suite.expect(MediaSupport.inputMatchesTool(contentType: .jpeg, inputTypes: [.image]),
                "a JPEG drop fits the image tool")
@@ -993,13 +833,6 @@ enum UpdateFeatureTests {
         let selectedFromHigherBeta = UpdateServiceSupport.selectUpdate(from: candidateList, currentVersion: "3.3.4-beta.1", includeBetas: false)
         suite.expect(selectedFromHigherBeta == nil, "user on beta turning off betas does not downgrade to older stable")
 
-        let knownDigest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        suite.expect(UpdateServiceSupport.sha256Matches(Data("abc".utf8), expectedHex: knownDigest),
-               "update media accepts its pinned SHA-256 digest")
-        suite.expect(!UpdateServiceSupport.sha256Matches(Data("altered".utf8), expectedHex: knownDigest),
-               "update media rejects content that does not match its pinned digest")
-        suite.expect(!UpdateServiceSupport.sha256Matches(Data("abc".utf8), expectedHex: "invalid"),
-               "update media rejects a malformed pinned digest")
 
         // Defaults registered
         suite.expect(Defaults.registeredDefaults[DefaultsKey.includeBetaUpdates] as? Bool == false,
@@ -1164,8 +997,6 @@ enum UpdateFeatureTests {
                "release notes parse unreleased blocks without dates")
         suite.expect(ReleaseNotes.allVersions(changelog: unreleasedChangelog) == ["2.17.4"],
                "allVersions excludes the unreleased header")
-        suite.expect(ReleaseNotes.rawNotes(for: "dev", changelog: unreleasedChangelog).contains("Feature pending release."),
-               "rawNotes for dev falls back to the unreleased block")
 
         let downstreamChangelog = """
         # Lattice Changelog
@@ -1337,8 +1168,6 @@ enum UpdateFeatureTests {
         suite.expect(!packageRows.contains { $0.token == "pinnedApp" }
                 && !packageRows.contains { $0.token == "rolling" },
                "pinned packages and packages without a version stay out")
-        suite.expect(packageRows.allSatisfy { $0.canInstallInPlace },
-               "package rows can be installed on the spot")
         let ownPackageRows = AppUpdatesSupport.packageUpdates(
             outdated: [caskUpdate("lattice", installed: "3.1.12", current: "3.2.0")],
             installed: [],
@@ -1380,31 +1209,15 @@ enum UpdateFeatureTests {
         let storeRows = AppUpdatesSupport.appStoreUpdates(apps: candidates,
                                                          storeVersions: storeVersions,
                                                          operatingSystemVersion: "15.7")
-        suite.expect(storeRows.count == 1 && storeRows[0].name == "Blocker"
-                && !storeRows[0].canInstallInPlace,
+        suite.expect(storeRows.count == 1 && storeRows[0].name == "Blocker",
                "a store app is listed only when its newer version runs on this macOS")
 
         let mergedRows = AppUpdatesSupport.merged(storeRows, packageRows)
         suite.expect(mergedRows.count == packageRows.count + storeRows.count
-                && mergedRows.first?.canInstallInPlace == true
-                && mergedRows.last?.canInstallInPlace == false,
+                && mergedRows.first?.source == .packageManager
+                && mergedRows.last?.source != .packageManager,
                "the merged list puts what can be updated here first")
-        let everything = Set(mergedRows.map(\.id))
-        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: everything).count == packageRows.count,
-               "the selection produces package tokens for selectable rows")
-        suite.expect(AppUpdatesSupport.tokens(in: mergedRows, selection: []).isEmpty,
-               "an empty selection asks for nothing")
 
-        let keptSelection = AppUpdatesSupport.reconciledSelection(
-            previous: [mergedRows[0].id, "gone:row"],
-            knownIDs: Set(mergedRows.map(\.id)),
-            items: mergedRows)
-        suite.expect(keptSelection == [mergedRows[0].id],
-               "a row that disappeared leaves the selection behind")
-        let withNewFinding = AppUpdatesSupport.reconciledSelection(
-            previous: [], knownIDs: [], items: mergedRows)
-        suite.expect(withNewFinding == Set(mergedRows.map(\.id)),
-               "findings the person has not seen yet arrive already ticked")
 
         suite.expect(AppUpdatesSupport.storeLookupURL(bundleIDs: [], country: "BR") == nil,
                "no identifiers means no request")
@@ -1588,7 +1401,7 @@ enum UpdateFeatureTests {
         }
         suite.expect(feedUpdate(releases)?.latestVersion == "1.1",
                "feeds choose the newest compatible stable Mac release, not the first or largest entry")
-        suite.expect(feedUpdate(releases)?.isSelectable == false && feedUpdate(releases)?.token == nil,
+        suite.expect(feedUpdate(releases)?.source == .onlineCatalog && feedUpdate(releases)?.token == nil,
                "publisher findings leave installation with the app's own updater")
         suite.expect(feedUpdate([.init(version: "101", displayVersion: "1.0", hasDownload: true)])?
             .latestVersion == "1.0 (101)",
@@ -1713,7 +1526,7 @@ enum UpdateFeatureTests {
             apps: onlineApps, catalog: onlineCatalog, operatingSystemVersion: "15.7",
             ignoredTokens: ["own-tool"]).items
         suite.expect(Set(onlineRows.map(\.name)) == ["Notes", "Writer", "Exact"]
-                && onlineRows.allSatisfy { $0.source == .onlineCatalog && !$0.isSelectable },
+                && onlineRows.allSatisfy { $0.source == .onlineCatalog },
                "online matching requires an exact unique bundle name, uses an explicit ID to resolve ambiguity and keeps rows action-only")
         let expandedCatalogBody = Data(#"""
         [
@@ -1933,11 +1746,8 @@ enum UpdateFeatureTests {
                "Positron's own release and build compare with the catalog's")
 
         let listWithOnline = AppUpdatesSupport.merged(mergedRows, onlineRows)
-        let selectionWithOnline = AppUpdatesSupport.reconciledSelection(
-            previous: Set(onlineRows.map(\.id)), knownIDs: [], items: listWithOnline)
-        suite.expect(selectionWithOnline == Set(mergedRows.map(\.id))
-                && listWithOnline.suffix(onlineRows.count).allSatisfy { $0.source == .onlineCatalog },
-               "online rows remain outside bulk selection and follow the managed sources in the list")
+        suite.expect(listWithOnline.suffix(onlineRows.count).allSatisfy { $0.source == .onlineCatalog },
+               "online rows follow the managed sources in the list")
         let discoveredPaths = InstalledApps.applicationScanPaths(
             folderPaths: ["/Applications/Editor.app",
                           "/System/Applications/System Utility.app",

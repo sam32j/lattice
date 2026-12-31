@@ -5,21 +5,6 @@ import CoreServices
 extension AppUpdatesService {
     // MARK: - Acting on the list
 
-    var selectedCount: Int { selection.count }
-
-    func selectAll() {
-        selection = Set(items.filter(\.isSelectable).map(\.id))
-    }
-
-    func toggle(_ item: AppUpdatesSupport.Item) {
-        guard item.isSelectable, items.contains(item) else { return }
-        if selection.contains(item.id) {
-            selection.remove(item.id)
-        } else {
-            selection.insert(item.id)
-        }
-    }
-
     func update(_ item: AppUpdatesSupport.Item) {
         guard AppFeature.appUpdates.isAvailable else { return }
         guard items.contains(item) else { return }
@@ -86,11 +71,6 @@ extension AppUpdatesService {
         HomebrewManager.shared.upgradeCasks(tokens, owner: .appUpdates)
     }
 
-    func reveal(_ item: AppUpdatesSupport.Item) {
-        guard let path = item.bundlePath else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-    }
-
     /// What a surface calls when it appears. It scans again when the answer
     /// could have changed behind the app's back: nothing read yet in this
     /// process, an update just finished elsewhere, or the last answer is
@@ -123,8 +103,6 @@ extension AppUpdatesService {
         guard !ids.isEmpty else { return }
         items.removeAll { ids.contains($0.id) }
         allItems.removeAll { ids.contains($0.id) }
-        selection.subtract(ids)
-        knownIDs.subtract(ids)
         installingItemIDs.subtract(ids)
         UserDefaults.standard.set(items.count, forKey: DefaultsKey.appUpdatesLastCount)
     }

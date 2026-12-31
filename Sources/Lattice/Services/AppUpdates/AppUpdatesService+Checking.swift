@@ -221,16 +221,12 @@ extension AppUpdatesService {
         }
         allItems = scannedItems
         let newItems = AppUpdatesSupport.visibleItems(scannedItems, rules: rules)
-        // What was already announced survives relaunches, unlike knownIDs:
+        // What was already announced survives relaunches:
         // otherwise the first background check of every launch would speak up
         // about the same pending update again. Findings that are gone drop out,
         // so an app updating again later is announced again.
         var announced = Self.announcedIDs().intersection(newItems.map(\.id))
         let fresh = newItems.filter { !announced.contains($0.id) }
-        selection = AppUpdatesSupport.reconciledSelection(previous: selection,
-                                                          knownIDs: knownIDs,
-                                                          items: newItems)
-        knownIDs = Set(newItems.map(\.id))
         if !items.isEmpty {
             let existingIDs = Set(items.map(\.id))
             let remaining = newItems.filter { !existingIDs.contains($0.id) }
@@ -266,9 +262,6 @@ extension AppUpdatesService {
         guard !rules.contains(where: { $0.hides(item) }) else { return }
         if !items.contains(where: { $0.id == item.id || ($0.bundleID != nil && $0.bundleID == item.bundleID) }) {
             items.append(item)
-            if item.isSelectable {
-                selection.insert(item.id)
-            }
         }
     }
 

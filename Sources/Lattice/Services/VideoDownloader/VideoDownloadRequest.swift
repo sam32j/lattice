@@ -225,43 +225,6 @@ enum VideoDownloadRequest {
         return args
     }
 
-    static func progress(_ line: String) -> Double? {
-        guard line.hasPrefix("LATTICE_PROGRESS:") else { return nil }
-        let payload = line.dropFirst("LATTICE_PROGRESS:".count)
-        let percentPart = payload.split(separator: "|").first ?? payload
-        guard let percent = Double(percentPart.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)),
-              percent.isFinite else { return nil }
-        return min(1, max(0, percent / 100))
-    }
-
-    static func parseProgress(_ line: String) -> DownloadProgress? {
-        guard let fraction = progress(line) else { return nil }
-        let percentText = "\(Int(fraction * 100))%"
-        let payload = String(line.dropFirst("LATTICE_PROGRESS:".count))
-        let tokens = payload.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-
-        var downloaded: Int64? = nil
-        var total: Int64? = nil
-        var speed: Double? = nil
-        var eta: Double? = nil
-
-        if tokens.count >= 5 {
-            downloaded = Int64(tokens[1])
-            total = Int64(tokens[2])
-            speed = Double(tokens[3])
-            eta = Double(tokens[4])
-        }
-
-        return DownloadProgress(
-            fraction: fraction,
-            percentText: percentText,
-            downloadedBytes: downloaded,
-            totalBytes: total,
-            speedBytesPerSec: speed,
-            etaSeconds: eta
-        )
-    }
-
     static func hasPlayableVideo(_ data: Data) -> Bool {
         struct Probe: Decodable {
             struct Stream: Decodable { var codec_type: String?; var width: Int?; var height: Int? }

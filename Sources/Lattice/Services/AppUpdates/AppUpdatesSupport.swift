@@ -44,8 +44,6 @@ enum AppUpdatesSupport {
         /// Stable across sources, app renames and settings restores on another Mac.
         var bundleID: String? = nil
 
-        var canInstallInPlace: Bool { source == .packageManager && token != nil }
-        var isSelectable: Bool { source != .onlineCatalog }
         var versionSummary: String { "\(installedVersion) → \(latestVersion)" }
     }
 
@@ -861,25 +859,6 @@ enum AppUpdatesSupport {
             }
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
-    }
-
-    /// Package tokens for the rows the person ticked, in list order.
-    static func tokens(in items: [Item], selection: Set<String>) -> [String] {
-        items.filter { selection.contains($0.id) }.compactMap(\.token)
-    }
-
-    /// Selection kept honest against a list that just changed: rows that are
-    /// gone drop out, and rows that appeared arrive already ticked, which is
-    /// what "update everything" expects without any extra click.
-    static func reconciledSelection(previous: Set<String>,
-                                    knownIDs: Set<String>,
-                                    items: [Item]) -> Set<String> {
-        let selectable = items.filter(\.isSelectable)
-        var next = previous.intersection(Set(selectable.map(\.id)))
-        for item in selectable where !knownIDs.contains(item.id) {
-            next.insert(item.id)
-        }
-        return next
     }
 
     // MARK: - Background schedule

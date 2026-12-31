@@ -19,7 +19,6 @@ struct HomebrewPackage: Identifiable, Hashable {
     var installedVersion: String?
     var stableVersion: String?
     var homepage: String?
-    var popularity: HomebrewPopularity?
     var update: HomebrewPackageUpdate?
     /// nil when brew does not report it (older brew, casks, search results).
     var installedOnRequest: Bool?
@@ -33,23 +32,6 @@ struct HomebrewPackage: Identifiable, Hashable {
     var versionText: String? { installedVersion ?? stableVersion }
 }
 
-enum HomebrewSearchResults {
-    static func reconciled(_ results: [HomebrewPackage],
-                           installed: [HomebrewPackage]) -> [HomebrewPackage] {
-        let installedByID = Dictionary(uniqueKeysWithValues: installed.map { ($0.id, $0) })
-        return results.map { result in
-            if var current = installedByID[result.id] {
-                current.popularity = result.popularity ?? current.popularity
-                return current
-            }
-            var current = result
-            current.installedVersion = nil
-            current.update = nil
-            return current
-        }
-    }
-}
-
 struct HomebrewPackageUpdate: Hashable {
     let kind: HomebrewPackageKind
     let name: String
@@ -58,15 +40,6 @@ struct HomebrewPackageUpdate: Hashable {
     let isPinned: Bool
 
     var id: String { "\(kind.rawValue):\(name)" }
-
-    var installedText: String {
-        installedVersions.joined(separator: ", ")
-    }
-
-    var versionSummary: String {
-        let installed = installedText
-        return installed.isEmpty ? currentVersion : "\(installed) -> \(currentVersion)"
-    }
 }
 
 /// An installed cask as the catalog describes it, including which app
@@ -133,15 +106,6 @@ enum HomebrewOwnershipSupport {
 }
 
 enum HomebrewDependencyGraph {
-    static func display(_ visible: [HomebrewPackage],
-                        installed: [HomebrewPackage],
-                        groupDependencies: Bool) -> (rows: [HomebrewPackage],
-                                                     dependencies: [String: [HomebrewPackage]],
-                                                     orphans: [HomebrewPackage]) {
-        if groupDependencies { return fold(visible, installed: installed) }
-        return (visible, [:], [])
-    }
-
     /// Splits installed packages into rows the person asked for and, under
     /// each, the installed dependencies it reaches. Only packages in `visible`
     /// become rows, so a filter never hides a dependency whose parent it hid.
@@ -199,20 +163,6 @@ enum HomebrewDependencyGraph {
 enum HomebrewPackageOrdering {
     static func updatesFirst(_ packages: [HomebrewPackage]) -> [HomebrewPackage] {
         packages.filter(\.hasUpdateAvailable) + packages.filter { !$0.hasUpdateAvailable }
-    }
-}
-
-struct HomebrewPopularity: Hashable {
-    let count: Int
-    let rank: Int?
-    let days: Int
-
-    var compactCount: String {
-        HomebrewAnalytics.compactCount(count)
-    }
-
-    var decimalCount: String {
-        HomebrewAnalytics.decimalCount(count)
     }
 }
 
@@ -555,114 +505,6 @@ enum HomebrewCommandBuilder {
             line,
             "brew --version",
         ].joined(separator: "; ")
-    }
-}
-
-enum HomebrewAnalytics {
-    static let defaultDays = 30
-
-    static func url(kind: HomebrewPackageKind, days: Int = defaultDays) -> URL {
-        let category = kind == .formula ? "install-on-request/homebrew-core" : "cask-install/homebrew-cask"
-        return URL(string: "https://formulae.brew.sh/api/analytics/\(category)/\(days)d.json")!
-    }
-
-    static func parse(_ data: Data,
-                      kind: HomebrewPackageKind,
-                      days: Int = defaultDays) throws -> [String: HomebrewPopularity] {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return [:]
-        }
-        let counts = counts(from: root, kind: kind)
-        let rankedTokens = counts.sorted { lhs, rhs in
-            if lhs.value != rhs.value { return lhs.value > rhs.value }
-            return lhs.key.localizedCaseInsensitiveCompare(rhs.key) == .orderedAscending
-        }
-        return Dictionary(uniqueKeysWithValues: rankedTokens.enumerated().map { index, element in
-            (element.key, HomebrewPopularity(count: element.value, rank: index + 1, days: days))
-        })
-    }
-
-    static func enrichAndSort(_ packages: [HomebrewPackage],
-                              popularity: [String: HomebrewPopularity]) -> [HomebrewPackage] {
-        packages
-            .map { package in
-                var copy = package
-                copy.popularity = popularity[package.name]
-                return copy
-            }
-            .sorted { lhs, rhs in
-                switch (lhs.popularity?.count, rhs.popularity?.count) {
-                case let (left?, right?) where left != right:
-                    return left > right
-                case (_?, nil):
-                    return true
-                case (nil, _?):
-                    return false
-                default:
-                    return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-                }
-            }
-    }
-
-    static func compactCount(_ count: Int) -> String {
-        if count >= 1_000_000 {
-            let value = Double(count) / 1_000_000
-            return value >= 10 ? "\(Int(value.rounded()))M" : String(format: "%.1fM", locale: MetricFormat.locale, value)
-        }
-        if count >= 1_000 {
-            let value = Double(count) / 1_000
-            return value >= 10 ? "\(Int(value.rounded()))K" : String(format: "%.1fK", locale: MetricFormat.locale, value)
-        }
-        return "\(max(count, 0))"
-    }
-
-    static func decimalCount(_ count: Int) -> String {
-        NumberFormatter.localizedString(from: NSNumber(value: max(count, 0)), number: .decimal)
-    }
-
-    private static func counts(from root: [String: Any],
-                               kind: HomebrewPackageKind) -> [String: Int] {
-        if let grouped = root["formulae"] as? [String: [[String: Any]]] {
-            let nameKey = kind == .formula ? "formula" : "cask"
-            return grouped.reduce(into: [String: Int]()) { result, entry in
-                guard HomebrewCommandBuilder.isValidToken(entry.key) else { return }
-                let count = countForGroupedRecords(entry.value, token: entry.key, nameKey: nameKey)
-                if count > 0 {
-                    result[entry.key] = count
-                }
-            }
-        }
-
-        if let items = root["items"] as? [[String: Any]] {
-            let nameKey = kind == .formula ? "formula" : "cask"
-            return items.reduce(into: [String: Int]()) { result, item in
-                guard let token = item[nameKey] as? String,
-                      HomebrewCommandBuilder.isValidToken(token),
-                      let count = intCount(item["count"]) else { return }
-                result[token, default: 0] += count
-            }
-        }
-
-        return [:]
-    }
-
-    private static func countForGroupedRecords(_ records: [[String: Any]],
-                                               token: String,
-                                               nameKey: String) -> Int {
-        if let exact = records.first(where: { ($0[nameKey] as? String) == token }),
-           let count = intCount(exact["count"]) {
-            return count
-        }
-        return records.reduce(0) { total, record in
-            total + (intCount(record["count"]) ?? 0)
-        }
-    }
-
-    private static func intCount(_ value: Any?) -> Int? {
-        if let int = value as? Int { return int }
-        guard let string = value as? String else { return nil }
-        let digits = string.filter(\.isNumber)
-        return digits.isEmpty ? nil : Int(digits)
     }
 }
 

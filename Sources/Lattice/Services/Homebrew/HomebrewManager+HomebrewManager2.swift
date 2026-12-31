@@ -291,56 +291,6 @@ extension HomebrewManager {
                                           finishedAt: status.finishedAt)
     }
 
-    func loadPopularityIfNeeded(kind: HomebrewPackageKind) {
-        guard let cancellation = readWork.begin(owner: .homebrew, isAvailable: { $0.isAvailable }) else { return }
-        if popularityCache[kind]?.isFresh == true {
-            applyPopularityToCurrentSearch(kind: kind)
-            return
-        }
-        guard !popularityLoads.contains(kind) else { return }
-        popularityLoads.insert(kind)
-        isLoadingPopularity = true
-        let url = HomebrewAnalytics.url(kind: kind)
-        let task = analyticsSession.dataTask(with: url) { [weak self] data, _, _ in
-            DispatchQueue.main.async {
-                guard let self, !cancellation.isCancelled else { return }
-                self.popularityLoads.remove(kind)
-                self.isLoadingPopularity = !self.popularityLoads.isEmpty
-                guard let data,
-                      let values = try? HomebrewAnalytics.parse(data, kind: kind) else { return }
-                self.popularityCache[kind] = PopularityCacheEntry(values: values, fetchedAt: Date())
-                self.applyPopularityToCurrentSearch(kind: kind)
-            }
-        }
-        cancellation.register { [weak task] in task?.cancel() }
-        task.resume()
-    }
-
-    func applyPopularityToCurrentSearch(kind: HomebrewPackageKind) {
-        guard currentSearchKind == kind else { return }
-        searchResults = packagesEnriched(searchResults, kind: kind)
-        if let selectedPackage, selectedPackage.kind == kind {
-            self.selectedPackage = packageEnriched(selectedPackage)
-        }
-    }
-
-    func packagesApplyingPopularity(_ packages: [HomebrewPackage],
-                                            kind: HomebrewPackageKind) -> [HomebrewPackage] {
-        guard let cache = popularityCache[kind], cache.isFresh else {
-            return packages
-        }
-        return HomebrewAnalytics.enrichAndSort(packages, popularity: cache.values)
-    }
-
-    func packageApplyingPopularity(_ package: HomebrewPackage) -> HomebrewPackage {
-        guard let popularity = popularityCache[package.kind]?.values[package.name] else {
-            return package
-        }
-        var copy = package
-        copy.popularity = popularity
-        return copy
-    }
-
     func refreshOutdated(brewPath: String, owner: AppFeature = .homebrew) {
         guard let cancellation = readWork.begin(owner: owner, isAvailable: { $0.isAvailable }) else { return }
         outdatedGeneration += 1
@@ -369,19 +319,9 @@ extension HomebrewManager {
 
     func applyOutdatedToCurrentPackages() {
         installed = installed.map(packageApplyingOutdated)
-        searchResults = searchResults.map(packageApplyingOutdated)
         if let selectedPackage {
             self.selectedPackage = packageApplyingOutdated(selectedPackage)
         }
-    }
-
-    func packagesEnriched(_ packages: [HomebrewPackage],
-                                  kind: HomebrewPackageKind) -> [HomebrewPackage] {
-        packagesApplyingPopularity(packages, kind: kind).map(packageApplyingOutdated)
-    }
-
-    func packageEnriched(_ package: HomebrewPackage) -> HomebrewPackage {
-        packageApplyingOutdated(packageApplyingPopularity(package))
     }
 
     func packageApplyingOutdated(_ package: HomebrewPackage) -> HomebrewPackage {

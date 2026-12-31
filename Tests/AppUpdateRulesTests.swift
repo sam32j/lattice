@@ -20,8 +20,6 @@ enum AppUpdateRulesContract {
         var rules: [AppUpdatesSupport.UpdateRule] = []
         var allItems: [AppUpdatesSupport.Item] = []
         var items: [AppUpdatesSupport.Item] = []
-        var selection: Set<String> = []
-        var knownIDs: Set<String> = []
         var isChecking = false
         var totalAppsCount = 0
         var checkedAppsCount = 0
@@ -252,8 +250,8 @@ enum AppUpdateRulesContract {
         finish([current, unrelated])
         suite.expect(service.uncomparableAppNames.isEmpty, "the next scan replaces the named apps")
         service.skipVersion(current)
-        suite.expect(service.items == [unrelated] && service.selection == [unrelated.id],
-                     "skip removes the row and its bulk-update selection immediately")
+        suite.expect(service.items == [unrelated],
+                     "skip removes the row immediately")
         suite.expect(UserDefaults.standard.integer(forKey: DefaultsKey.appUpdatesLastCount) == 1,
                      "summary counts visible updates only")
         let reloaded = Service()
@@ -267,14 +265,14 @@ enum AppUpdateRulesContract {
                      "removing a version rule restores cached results without any scan")
         service.skipVersion(current)
         finish([next], automatic: true)
-        suite.expect(service.items == [next] && service.selection == [next.id] && service.notifications == 2,
-                     "the next release returns selected and can notify normally")
+        suite.expect(service.items == [next] && service.notifications == 2,
+                     "the next release returns and can notify normally")
         service.skipVersion(next)
         suite.expect(service.rules.count == 1 && service.rules[0].version == "2.1.3",
                      "a new skip replaces the previous pin for that app")
         service.removeRule(service.rules[0])
         service.excludeApp(next)
-        suite.expect(service.items.isEmpty && service.selection.isEmpty, "exclusion removes the visible app")
+        suite.expect(service.items.isEmpty, "exclusion removes the visible app")
         finish([])
         service.removeRule(service.rules[0])
         suite.expect(service.rules.isEmpty && service.items.isEmpty && !service.hasCheckedThisSession
@@ -312,14 +310,13 @@ enum AppUpdateRulesContract {
                      "publisher findings preserve portable app identity")
         for language in AppLanguage.allCases {
             let text = FeatureStrings.appUpdates(language)
-            suite.expect([text.skipVersionFormat, text.excludeApp, text.rulesTitle, text.addException, text.skippedVersionFormat,
-                          text.excludedApp, text.removeRule, text.rulesHint, text.noVisibleUpdates,
+            suite.expect([text.skipVersionFormat, text.excludeApp, text.removeRule,
                           FeatureStrings.mouseClickDebounce(language).moreOptions].allSatisfy { !$0.isEmpty },
                          "update rule controls are localized for \(language)")
             suite.expect(!text.uncomparableVersions.isEmpty && !text.uncomparableVersionsNote.isEmpty
                          && (language == .enUS || text.uncomparableVersionsNote != AppUpdateStrings.enUS.uncomparableVersionsNote),
                          "the note for versions that cannot be compared is translated for \(language)")
-            suite.expect(text.skipVersionFormat.contains("%@") && text.skippedVersionFormat.contains("%@"),
+            suite.expect(text.skipVersionFormat.contains("%@"),
                          "localized skip actions identify the exact release")
         }
     }

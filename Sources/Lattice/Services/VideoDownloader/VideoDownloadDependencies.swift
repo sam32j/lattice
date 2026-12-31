@@ -14,7 +14,6 @@ struct VideoDownloadDependencies: Equatable {
 
     var missing: [String] { Self.coreRequired.filter { tools[$0] == nil } }
     var ready: Bool { missing.isEmpty }
-    var brew: String? { tools["brew"] }
 
     static var appSupportDirectory: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -87,14 +86,6 @@ struct VideoDownloadDependencies: Equatable {
 
         let isManaged = paths["yt-dlp"]?.hasPrefix(managedPath) == true
         return Self(tools: paths, environment: env, isManaged: isManaged)
-    }
-
-    var installArguments: [String] {
-        var formulae: [String] = []
-        if missing.contains("yt-dlp") { formulae.append("yt-dlp") }
-        if missing.contains("ffmpeg") || missing.contains("ffprobe") { formulae.append("ffmpeg") }
-        if tools["deno"] == nil { formulae.append("deno") }
-        return ["install"] + formulae
     }
 
     var runtimeArguments: [String] {

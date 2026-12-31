@@ -64,12 +64,9 @@ extension AppUpdatesService {
 
     func applyRules() {
         let visible = AppUpdatesSupport.visibleItems(allItems, rules: rules)
-        selection = AppUpdatesSupport.reconciledSelection(previous: selection,
-                                                          knownIDs: knownIDs, items: visible)
-        knownIDs = Set(visible.map(\.id))
         items = visible
         UserDefaults.standard.set(visible.count, forKey: DefaultsKey.appUpdatesLastCount)
-        Self.saveAnnouncedIDs(Self.announcedIDs().intersection(knownIDs))
+        Self.saveAnnouncedIDs(Self.announcedIDs().intersection(visible.map(\.id)))
     }
 
 }

@@ -10,12 +10,9 @@ final class HomebrewManager: ObservableObject {
 
     @Published var brewPath: String?
     @Published var installed: [HomebrewPackage] = []
-    @Published var searchResults: [HomebrewPackage] = []
     @Published var selectedPackage: HomebrewPackage?
     @Published var isLoadingInstalled = false
     @Published var isLoadingOutdated = false
-    @Published var isSearching = false
-    @Published var isLoadingPopularity = false
     @Published var isLoadingDetails = false
     @Published var operation: HomebrewOperation?
     @Published var operationStatus: HomebrewOperationStatus?
@@ -46,22 +43,12 @@ final class HomebrewManager: ObservableObject {
     var operationOwner: AppFeature?
     let workQueue = DispatchQueue(label: "io.github.sam32j.lattice.homebrew", qos: .userInitiated)
     let cleanupEstimateQueue = DispatchQueue(label: "io.github.sam32j.lattice.homebrew.cleanup-estimate", qos: .utility)
-    var searchGeneration = 0
     var detailsGeneration = 0
     var outdatedGeneration = 0
-    var currentSearchKind: HomebrewPackageKind?
-    var popularityCache: [HomebrewPackageKind: PopularityCacheEntry] = [:]
-    var popularityLoads: Set<HomebrewPackageKind> = []
     var activeProcess: Process?
     var cancelRequested = false
     var ownershipLoads: [String: [(Result<HomebrewPackage?, HomebrewOwnershipError>) -> Void]] = [:]
     var completedOperationCleanup: DispatchWorkItem?
-    lazy var analyticsSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 6
-        configuration.timeoutIntervalForResource = 8
-        return URLSession(configuration: configuration)
-    }()
 
     init() {
         brewPath = detectBrewPath()

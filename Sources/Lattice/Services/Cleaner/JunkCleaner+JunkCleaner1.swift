@@ -28,19 +28,9 @@ import Combine
 ///    never followed and each item is bound to its observed file identity.
 extension JunkCleaner {
 
-    func items(in category: CleanerSupport.Category) -> [Item] {
-        items.filter { $0.category == category }
-    }
-
     func setInclude(_ include: Bool, for id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].include = include
-    }
-
-    func setInclude(_ include: Bool, forCategory category: CleanerSupport.Category) {
-        for index in items.indices where items[index].category == category {
-            items[index].include = include
-        }
     }
 
     func reset() {
@@ -267,24 +257,5 @@ extension JunkCleaner {
     static func emptyTrash() -> Bool {
         guard AppleScriptRunner.consentToAutomate(bundleID: "com.apple.finder") else { return false }
         return AppleScriptRunner.run("tell application \"Finder\" to empty trash").ok
-    }
-
-    /// Unloads a user launch agent before its plist is trashed, so the job
-    /// does not keep running until logout. Best effort: a plist that was
-    /// never loaded simply makes launchctl exit nonzero, which is fine.
-    static func bootoutUserAgent(_ plistURL: URL) {
-        guard plistURL.path.hasPrefix(NSHomeDirectory() + "/Library/LaunchAgents/") else { return }
-        guard let plist = NSDictionary(contentsOf: plistURL) as? [String: Any],
-              let label = plist["Label"] as? String, !label.isEmpty,
-              !label.contains("/"), !label.contains("..") else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        process.arguments = ["bootout", "gui/\(getuid())/\(label)"]
-        // A plist that was never loaded makes launchctl complain; that is
-        // expected and not worth a line in anyone's console.
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
     }
 }
