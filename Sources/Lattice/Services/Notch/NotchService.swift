@@ -5422,7 +5422,7 @@ final class NotchService: ObservableObject {
             self.hover(self.windowHost?.contains(NSEvent.mouseLocation) == true)
             self.refreshPresentation()
         }
-        observe(.default, NSApplication.didChangeScreenParametersNotification) { [weak self] in
+        observe(.default, ScreenArrangement.didChange) { [weak self] in
             self?.screenParametersDidChange()
         }
         // The files kept after a drop are saved with the settings but are not

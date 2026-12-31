@@ -43,7 +43,7 @@ final class SwitcherExclusiveFullscreenWatch {
         let notifications: [(NotificationCenter, Notification.Name)] = [
             (workspace, NSWorkspace.didActivateApplicationNotification),
             (workspace, NSWorkspace.activeSpaceDidChangeNotification),
-            (.default, NSApplication.didChangeScreenParametersNotification)
+            (.default, ScreenArrangement.didChange)
         ]
         observers = notifications.map { center, name in
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

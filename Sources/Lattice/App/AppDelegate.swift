@@ -144,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         FeatureRuntime.shared.syncAtLaunch()
         AudioInputDeviceManager.shared.syncWithPreferences()
         DeferredPermissionActivationService.recoverIfNeeded()
-        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+        NotificationCenter.default.publisher(for: ScreenArrangement.didChange)
             .receive(on: DispatchQueue.main)
             .sink { _ in FeatureRuntime.shared.hardwareDidChange() }
             .store(in: &cancellables)

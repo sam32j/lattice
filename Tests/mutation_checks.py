@@ -239,6 +239,11 @@ MUTATIONS = [
      "guard isActive || moving > 0 else { return false }",
      "guard isActive else { return false }",
      "the same work waits while the island opens or closes"),
+    ("an HDR headroom ramp passes for a display change", "switcher-model",
+     "Sources/Lattice/Core/ScreenArrangement.swift",
+     "guard let self, now != self.last else { return }",
+     "guard let self else { return }",
+     "a ramp of the HDR headroom is no change of the displays"),
     ("a preference sync freezes the opening island", "notch",
      "Sources/Lattice/Services/Notch/NotchService.swift",
      "            if let host = self.windowHost, host.isAnimating {\n"

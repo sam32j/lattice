@@ -88,6 +88,39 @@ enum SwitcherExclusiveFullscreenTests {
         suite.run("SwitcherExclusiveFullscreenWatch") {
             watchChecks(suite)
         }
+        suite.run("ScreenArrangement") {
+            arrangementChecks(suite)
+        }
+    }
+
+    private static func arrangementChecks(_ suite: TestSuite) {
+        let center = NotificationCenter()
+        let builtIn = ScreenArrangement.Screen(id: 1, name: "Built-in", frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                               topInset: 32, scale: 2, potentialHeadroom: 16)
+        var screens = [builtIn]
+        var changes = 0
+        let arrangement = ScreenArrangement(center: center, read: { screens })
+        let token = center.addObserver(forName: ScreenArrangement.name, object: nil, queue: nil) { _ in changes += 1 }
+        defer { center.removeObserver(token) }
+        func report() { center.post(name: NSApplication.didChangeScreenParametersNotification, object: nil) }
+
+        withExtendedLifetime(arrangement) {
+            for _ in 0..<240 { report() }
+            suite.expect(changes == 0, "a ramp of the HDR headroom is no change of the displays")
+            screens.append(ScreenArrangement.Screen(id: 2, frame: CGRect(x: 1512, y: 0, width: 1920, height: 1080)))
+            report(); report()
+            suite.expect(changes == 1, "a display attached is announced once")
+            screens[0].frame.size = CGSize(width: 1800, height: 1169)
+            report()
+            screens[0].visibleFrame = CGRect(x: 0, y: 0, width: 1800, height: 1130)
+            report()
+            screens[1].potentialHeadroom = 4
+            report()
+            suite.expect(changes == 4, "a new resolution, menu bar room and HDR support are each announced")
+            screens.removeLast()
+            report()
+            suite.expect(changes == 5, "a display leaving is announced")
+        }
     }
 
     private static func watchChecks(_ suite: TestSuite) {
@@ -117,6 +150,8 @@ enum SwitcherExclusiveFullscreenTests {
 
         watch.start()
         finishRead(false)
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        suite.expect(pending == nil, "an HDR headroom report asks for no window read")
         watch.refresh()
         watch.refresh()
         watch.refresh()
