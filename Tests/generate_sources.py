@@ -1993,7 +1993,7 @@ def main():
           + declaration(notch, "    private func capsuleNoticeSize(").replace("private func", "func", 1)
           + "}\nextension NotchScreenEdgeClickTests {\nfinal class Service: State {\n"
           + "func open(_ module: NotchModule? = nil) { openings += 1; opened = module; expanded = true; syncScreenEdgeClicks() }\n"
-          + "func openAccessoryNotice() { open(.hub) }\n"
+          + "func openAccessoryNotice() { open(.hub) }\nfunc openCleanedLinkNotice() { cleanedLinkOpenings += 1; open(.hub) }\n"
           + "func refreshPresentation(animated: Bool, transitionContent: NotchContentTransition = .none) { syncScreenEdgeClicks() }\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    var stripNotice:", "    private var noticeCanPresent:", "    var acceptsUserInteraction:",
@@ -2047,6 +2047,7 @@ def main():
           + declaration(notch, "    private func pollClipboardMonitoring(").replace("private func", "func", 1)
           + declaration(notch, "    private func stopClipboardMonitoring()").replace("private func", "func", 1)
           + declaration(notch, "    func noteOwnClipboardChange(")
+          + declaration(notch, "    func noteCleanedLink(")
           + "}\n}\n")
     write("NotchKeyMonitor.swift", "import Foundation\nextension NotchKeyMonitorTests {\nfinal class Service: State {\n"
           + declaration(notch, "    private func installEventMonitors()").replace("private func", "func", 1)

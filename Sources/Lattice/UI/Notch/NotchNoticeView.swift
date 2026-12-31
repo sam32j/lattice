@@ -35,6 +35,8 @@ struct NotchNoticeView: View {
         case .timer: return .orange
         case .microphone: return isWarningMic ? .orange : isMutedMic ? .red : .white
         case .battery: return batteryTint
+        // Green as on the page a cleaned link opens.
+        case .clipboard: return notice.isCleanedLink ? .green : .white
         default: return .white
         }
     }
@@ -117,6 +119,7 @@ struct NotchNoticeView: View {
                         NotchLevelMark(name: notice.symbol)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(tint)
+                            .modifier(NotchCopyNoticeFade(notice: notice))
                     }
                 }
                 .frame(width: notice.event == .battery && notice.batteryPercent != nil ? 26
@@ -202,7 +205,27 @@ struct NotchNoticeView: View {
                 .foregroundStyle(isMutedMic ? Color.red : textTint.opacity(0.8))
                 .lineLimit(1)
                 .truncationMode(notice.event == .accessory ? .middle : .tail)
+                .modifier(NotchCopyNoticeFade(notice: notice))
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+}
+
+/// A second copy soon after the first changes the copy notice already on
+/// screen; its mark and word fade over rather than jump. So do the words of
+/// one input source as the next takes their place.
+struct NotchCopyNoticeFade: ViewModifier {
+    let notice: NotchNotice
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if notice.event == .clipboard || notice.event == .inputSource {
+            content
+                .contentTransition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: [notice.symbol, notice.title, notice.detail])
+                .transaction { $0.disablesAnimations = false }
+        } else {
+            content
         }
     }
 }

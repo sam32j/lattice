@@ -30,6 +30,13 @@ struct NotchNotice: Equatable {
     var batteryCharging: Bool = false
     /// macOS CoreTypes UTType identifier for rendered `.accessory` product artwork.
     var productTypeID: String? = nil
+    /// The mark of a copied link Detrack URL took trackers out of.
+    static let cleanedLinkSymbol = "link"
+
+    var isCleanedLink: Bool {
+        event == .clipboard && symbol == Self.cleanedLinkSymbol
+    }
+
 
     enum ClickTarget: Hashable {
         case event(NotchEvent, title: String, detail: String?)
@@ -3360,6 +3367,8 @@ final class NotchService: ObservableObject {
         }
         if selectedNotice.event == .accessory {
             openAccessoryNotice()
+        } else if selectedNotice.isCleanedLink {
+            openCleanedLinkNotice()
         } else {
             open(selectedNotice.event == .download ? .downloads : selectedNotice.event == .timer ? .timer
                  : selectedNotice.event == .systemNotification ? .notifications
@@ -3377,6 +3386,20 @@ final class NotchService: ObservableObject {
         } else {
             open(.hub)
         }
+    }
+
+    /// The page listing what was cleaned, where the original link can be
+    /// copied back.
+    private func openCleanedLinkNotice() {
+        guard modules.contains(.hub), LatticeHubItem.urlCleaner.isAvailable() else {
+            open(.clipboard)
+            return
+        }
+        let launcher = LatticeHubService.shared
+        if launcher.isVisible { launcher.hide() }
+        launcher.opensUtilityDirectly = false
+        launcher.activeUtility = .urlCleaner
+        open(.hub)
     }
 
     /// Skipping through songs, or a title that lands before its artist, shows
@@ -6891,9 +6914,14 @@ final class NotchService: ObservableObject {
             self.lastClipboardChangeCount = count
             guard !baseline, !wasSuspended, !self.suspended,
                   count > self.lastOwnClipboardChangeCount, !ownOrSuperseded else { return }
-            let text = FeatureStrings.clipboard(L10n.shared.language)
-            _ = self.show(NotchNotice(event: .clipboard, title: "",
-                                      detail: text.copied, symbol: "doc.on.clipboard"))
+            DetrackURLService.shared.afterCheckingClipboard { [weak self] in
+                // A cleaned link was announced as one, and its count is ours.
+                guard let self, self.running, !self.suspended, self.clipboardMonitoringGeneration == generation,
+                      count > self.lastOwnClipboardChangeCount else { return }
+                let text = FeatureStrings.clipboard(L10n.shared.language)
+                _ = self.show(NotchNotice(event: .clipboard, title: "",
+                                          detail: text.copied, symbol: "doc.on.clipboard"))
+            }
         })
     }
 
@@ -6902,6 +6930,18 @@ final class NotchService: ObservableObject {
         clipboardBaselinePending = false
         clipboardTimer?.invalidate()
         clipboardTimer = nil
+    }
+
+    /// Detrack URL wrote a cleaned link over the one just copied. The copy
+    /// notice says so instead of "Copied", and the rewrite itself is not
+    /// announced as a second copy.
+    func noteCleanedLink(upTo count: Int) {
+        noteOwnClipboardChange(upTo: count)
+        guard running, !suspended, NotchSupport.routes(.clipboard) else { return }
+        let l10n = L10n.shared
+        let cleaned = FeatureStrings.detrackURL(l10n.language).linkCleaned
+        _ = show(NotchNotice(event: .clipboard, title: "", detail: cleaned, symbol: NotchNotice.cleanedLinkSymbol,
+                             accessibilityDetail: "\(l10n.s.detrackURLName), \(cleaned)"))
     }
 
     func noteOwnClipboardChange(upTo count: Int) {

@@ -32,7 +32,10 @@ enum NotchClipboardNoticeTests {
             types.contains("org.nspasteboard.ConcealedType")
         }
     }
-    enum NotchSupport { static func routes(_ event: NotchEvent) -> Bool { true } }
+    enum NotchSupport {
+        static var routed = true
+        static func routes(_ event: NotchEvent) -> Bool { routed }
+    }
     final class Timer {
         let action: (Timer) -> Void
         var tolerance = 0.0
@@ -40,6 +43,16 @@ enum NotchClipboardNoticeTests {
         init(timeInterval: Double, repeats: Bool, block: @escaping (Timer) -> Void) { action = block }
         func fire() { if valid { action(self) } }
         func invalidate() { valid = false }
+    }
+    /// Runs what waits for a check once the test lets that check end.
+    final class DetrackURLService {
+        static let shared = DetrackURLService()
+        var isRunning = false
+        var waiting: [() -> Void] = []
+        func afterCheckingClipboard(_ action: @escaping () -> Void) {
+            if isRunning { waiting.append(action) } else { action() }
+        }
+        func finish() { let ended = waiting; waiting = []; ended.forEach { $0() } }
     }
     enum RunLoop {
         static let main = Loop()
@@ -155,6 +168,57 @@ enum NotchClipboardNoticeTests {
         service.clipboardTimer?.fire()
         GeneralPasteboardAccess.shared.drain()
         suite.expect(service.notices.count == 3, "notices resume after pasteboard count decrease")
+        cleanedLinkContracts(suite, service: service, board: board)
         service.stopClipboardMonitoring()
+    }
+
+    /// A link Detrack URL rewrites counts as two copies on the pasteboard and
+    /// one in the island, whichever of the two readers comes first.
+    private static func cleanedLinkContracts(_ suite: TestSuite, service: Service, board: NSPasteboard.Board) {
+        let cleaner = DetrackURLService.shared
+        cleaner.isRunning = true
+        defer { cleaner.isRunning = false }
+        service.notices = []
+        board.changeCount = 10
+        service.clipboardTimer?.fire()
+        GeneralPasteboardAccess.shared.drain()
+        suite.expect(service.notices.isEmpty, "a copy is not announced before it is known whether it was cleaned")
+        board.changeCount = 12
+        service.noteCleanedLink(upTo: 12)
+        cleaner.finish()
+        service.clipboardTimer?.fire()
+        GeneralPasteboardAccess.shared.drain()
+        cleaner.finish()
+        suite.expect(service.notices.map(\.isCleanedLink) == [true] && service.notices.allSatisfy { $0.event == .clipboard },
+                     "a cleaned link is announced as one from the start, and not as another copy")
+        suite.expect(service.notices.last?.detail == "Cleaned"
+                     && service.notices.last?.accessibilityText.hasSuffix(", Cleaned") == true,
+                     "the notice keeps one short word, and VoiceOver hears who cleaned it")
+
+        service.notices = []
+        board.changeCount = 15
+        service.clipboardTimer?.fire()
+        service.noteCleanedLink(upTo: 15)
+        GeneralPasteboardAccess.shared.drain()
+        cleaner.finish()
+        suite.expect(service.notices.map(\.isCleanedLink) == [true], "a link cleaned before the island looked is announced once")
+        board.changeCount = 16
+        service.clipboardTimer?.fire()
+        GeneralPasteboardAccess.shared.drain()
+        cleaner.finish()
+        suite.expect(service.notices.map(\.isCleanedLink) == [true, false], "the next ordinary copy is announced as one")
+
+        service.notices = []
+        board.changeCount = 17
+        service.clipboardTimer?.fire()
+        GeneralPasteboardAccess.shared.drain()
+        service.suspended = true
+        cleaner.finish()
+        service.noteCleanedLink(upTo: 17)
+        service.suspended = false
+        NotchSupport.routed = false
+        service.noteCleanedLink(upTo: 18)
+        NotchSupport.routed = true
+        suite.expect(service.notices.isEmpty, "a cleaned link stays quiet while the island is suspended or its copy notice is off")
     }
 }

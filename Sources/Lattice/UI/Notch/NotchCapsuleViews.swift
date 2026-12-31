@@ -84,6 +84,8 @@ struct NotchCapsuleNoticeView: View {
         case .battery:
             if notice.batteryCharging { return Color(red: 0.19, green: 0.82, blue: 0.35) }
             return (notice.batteryPercent ?? 100) <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : .white
+        // Green as on the page a cleaned link opens.
+        case .clipboard: return notice.isCleanedLink ? .green : .white
         default: return .white
         }
     }
