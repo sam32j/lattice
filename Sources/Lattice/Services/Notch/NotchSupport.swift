@@ -1519,10 +1519,14 @@ enum NotchCapsuleLayout {
 
     /// Whether a mirrored banner has room for its sender and enough of its
     /// message to read. Without it the island leaves the banner to macOS,
-    /// which shows it whole, rather than hiding it behind a few letters.
+    /// which shows it whole, rather than hiding it behind a few letters or
+    /// behind a sender that takes all the room.
     static func notificationFits(title: String, message: String, geometry: NotchGeometry) -> Bool {
         func needed(_ text: String, _ font: NSFont) -> CGFloat { min(width(text, font: font), minimumBannerText) }
         let messageWidth = needed(message, detailFont)
+        let shown = wordsShown(title: title, detail: message, mark: notificationIconSide(geometry),
+                               room: contentRoom(maximum: Maximum.notification, geometry: geometry))
+        guard messageWidth == 0 || shown.detail else { return false }
         return contentRoom(width: availableWidth(geometry).rounded(.down), geometry: geometry) + 0.01
             >= notificationIconSide(geometry) + spacing + needed(title, titleFont)
                 + (messageWidth > 0 ? groupSpacing + messageWidth : 0)

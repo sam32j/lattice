@@ -269,8 +269,19 @@ enum NotchCapsuleTests {
                      && !Layout.notificationFits(title: "ChatGPT", message: "(Image) Done", geometry: beside)
                      && !Layout.notificationFits(title: "Alex", message: "OK then", geometry: beside),
                      "a small bubble beside the system's island leaves every banner to macOS")
-        suite.expect(fits("ChatGPT", long, sideRoom: 200) && fits(long, long, sideRoom: 200),
+        suite.expect(fits("ChatGPT", long, sideRoom: 200) && fits(long, "", sideRoom: 200),
                      "a banner with room to read shows in the island")
+        // A sender as wide as the banner would leave its message out.
+        for count in 1...60 {
+            let title = String(repeating: "m", count: count)
+            var clear = geometry
+            clear.compactSideRoom = 400
+            let shown = Layout.wordsShown(title: title, detail: long, mark: Layout.notificationIconSide(clear),
+                                          room: Layout.contentRoom(maximum: Layout.Maximum.notification, geometry: clear))
+            suite.expect(!fits(title, long, sideRoom: 400) || shown.detail,
+                         "a banner taken over by the island shows its message beside a sender of \(count) letters")
+        }
+        suite.expect(!fits(long, long, sideRoom: 400), "a sender that takes all the room leaves the banner to macOS")
         for word in ["Copied", "Cleaned", "Скопировано"] {
             let full = Layout.noticeContent(title: "", detail: word, level: false)
             suite.expect(Layout.wordFits(word, room: full) && !Layout.wordFits(word, room: 49) && !Layout.wordFits(word, room: bare),
