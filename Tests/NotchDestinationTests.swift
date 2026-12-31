@@ -126,7 +126,6 @@ enum NotchDestinationContract {
         var sectionQuery = ""
         var sectionRow = 0
         var highlightedSection: NotchModule?
-        var peeking = false
         var pinned = false
         var openedByHover = false
         var inside = false

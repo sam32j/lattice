@@ -635,7 +635,7 @@ enum NotchTests {
                            && geometry.notice == physical.notice && geometry.expanded.width == physical.expanded.width
                            && geometry.contentSize(for: geometry.expanded) == physical.contentSize(for: physical.expanded),
                            "simulated and physical cutouts share compact proportions and the same usable page budget")
-                    let sizes = [geometry.restingSize(showsContent: false), geometry.collapsed, geometry.peek,
+                    let sizes = [geometry.restingSize(showsContent: false), geometry.collapsed,
                                  geometry.notice, geometry.noticeSize(wingWidth: 190)]
                         + NotchModule.allCases.map { geometry.expandedSize(module: $0) }
                     for size in sizes {
@@ -1465,23 +1465,23 @@ enum NotchTests {
             for plus in [NotchCompactActivity.timer, .calendar] {
                 selection = NotchActivitySelection()
                 selection.select(main, available: all)
-                selection.togglePlus(plus, main: main, pairs: pairs(plus, main))
+                selection.pair(plus, with: main)
                 selection.reconcile(available: all)
                 suite.expect(shown(all) == (plus, main),
                              "a plus joins the chosen activity, keeping its reading right of the camera")
                 selection.select(main, available: all)
                 suite.expect(shown(all) == (main, nil), "choosing an activity directly shows it alone")
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.pair(plus, with: main)
                 let other: NotchCompactActivity = plus == .timer ? .calendar : .timer
-                selection.togglePlus(other, main: main, pairs: pairs(other, main))
+                selection.pair(other, with: main)
                 suite.expect(shown(all) == (other, main), "the other plus replaces the first")
-                selection.togglePlus(other, main: main, pairs: true)
-                suite.expect(shown(all) == (main, nil) && selection.plus == nil, "choosing the plus again removes it")
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.unpair(keeping: main, available: all)
+                suite.expect(shown(all) == (main, nil) && selection.plus == nil, "removing the plus leaves the chosen activity alone")
+                selection.pair(plus, with: main)
                 selection.select(plus, available: all)
                 suite.expect(shown(all) == (plus, nil), "choosing the plus on its own replaces the whole pair")
                 selection.select(main, available: all)
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.pair(plus, with: main)
                 let next: NotchCompactActivity = main == .music ? .agents : .music
                 selection.select(next, available: all)
                 suite.expect(shown(all) == (next, nil), "another choice replaces the whole pair")
@@ -1493,7 +1493,7 @@ enum NotchTests {
         }
         selection = NotchActivitySelection()
         selection.select(.music, available: all)
-        selection.togglePlus(.timer, main: .music, pairs: true)
+        selection.pair(.timer, with: .music)
         let withoutMusic = all.filter { $0 != .music }
         suite.expect(shown(withoutMusic) == (.timer, nil) || shown(withoutMusic).0 == .timer,
                      "when the chosen activity pauses, the next activity shows with the plus where they pair")
@@ -1503,8 +1503,8 @@ enum NotchTests {
                      "an activity that cannot pair shows alone")
         selection = NotchActivitySelection()
         selection.select(.timer, available: all)
-        selection.togglePlus(.calendar, main: .timer, pairs: pairs(.calendar, .timer))
-        suite.expect(shown(all) == (.calendar, .timer), "a timer can take an event's clock as its plus")
+        selection.pair(.calendar, with: .timer)
+        suite.expect(shown(all) == (.timer, .calendar), "a timer and an event share the island, the timer reading right of the camera")
         selection.select(.agents, available: all)
         suite.expect(shown(all) == (.agents, nil), "choosing another activity directly shows it alone")
         selection.pair(.calendar, with: .agents)
@@ -1580,11 +1580,6 @@ enum NotchTests {
         suite.expect(!selection.isHidden && selection.preferred == nil && selection.plus == nil,
                      "an empty island clears everything")
         selection.select(.music, available: all)
-        selection.select(.agents, companion: .music, available: all, companions: [])
-        suite.expect(selection.preferred == .music && selection.plus == nil,
-                     "unsupported pairs cannot displace the current choice")
-        selection.select(.timer, companion: .music, available: all, companions: [.music])
-        suite.expect(shown(all) == (.timer, .music), "the hover picker's pair maps to the activity plus a timer")
         suite.expect(NotchSupport.compactActivities(timer: true, watch: true, downloads: true, agents: true,
                                                     calendar: true, music: true, keepAwake: true, videoDownloader: true,
                                                     calendarArrived: false, timerLeadsCalendar: false)
@@ -1596,40 +1591,6 @@ enum NotchTests {
         suite.expect(NotchSupport.compactActivities(timer: true, downloads: false, agents: false, calendar: true,
                                                     music: false, calendarArrived: true) == [.calendar, .timer],
                      "an event that has begun leads everything")
-        for height: CGFloat in [16, 22, 32, 40, 64] {
-            for width: CGFloat in [200, 320, 560] {
-                for combinations in [false, true] {
-                    let strip = CGSize(width: width, height: height)
-                    let layout = NotchActivityPickerLayout(count: 2, labelWidth: 60, stripSize: strip,
-                                                           screenWidth: 1024, hasCombinations: combinations)
-                    let shape = NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: layout.size.height))
-                        .path(in: CGRect(origin: .zero, size: layout.size))
-                    let inset = (layout.size.width - width) / 2
-                    for x in [inset, inset + width] {
-                        for y in [CGFloat(1), height - 1] {
-                            suite.expect(shape.contains(CGPoint(x: x, y: y)),
-                                         "the full strip, including edge artwork and timer suffixes, fits inside the picker silhouette")
-                        }
-                    }
-                }
-            }
-        }
-        for language in AppLanguage.allCases {
-            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .keepAwake]
-            let font = NSFont.systemFont(ofSize: 12, weight: .medium)
-            let width = activities.map {
-                ($0.title(language) as NSString).size(withAttributes: [.font: font]).width
-            }.max()!
-            for count in 2...6 {
-                let layout = NotchActivityPickerLayout(count: count, labelWidth: width,
-                    stripSize: CGSize(width: 300, height: 32), screenWidth: 1024)
-                let cell = (layout.size.width - NotchActivityPickerLayout.horizontalInset * 2
-                            - CGFloat(layout.columns - 1) * 6) / CGFloat(layout.columns)
-                suite.expect(cell >= width + 48 && layout.size.width <= 1000
-                             && layout.headerHeight == 32,
-                             "named activity buttons fit without truncation below the camera in \(language.rawValue)")
-            }
-        }
     }
 
     private static func shortcutContracts(_ suite: TestSuite) {
@@ -1991,20 +1952,11 @@ enum NotchTests {
         suite.expect(NotchSupport.hidesUntilHover(in: defaults), "hidden until hover waits out of sight for the pointer")
         suite.expect(NotchSupport.idleContent(in: defaults) == .none,
                      "hide when idle suppresses saved resting content")
-        suite.expect(NotchSupport.hidesNoticesUntilHover(in: defaults) && !NotchSupport.hiddenShowsActivity(in: defaults),
-               "hidden until hover keeps activity and notices out of sight by default")
-        defaults.set(true, forKey: DefaultsKey.notchHiddenShowsActivity)
-        suite.expect(NotchSupport.hiddenShowsActivity(in: defaults) && !NotchSupport.hidesNoticesUntilHover(in: defaults),
-               "a hidden island set to show activity takes notices while it waits for the pointer")
-        suite.expect(NotchSupport.idleContent(in: defaults) == .none,
-                     "allowing live activity never restores idle content while hide when idle is on")
         defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
-        suite.expect(!NotchSupport.hiddenShowsActivity(in: defaults), "showing activity only applies while hidden until hover")
         suite.expect(NotchSupport.idleContent(in: defaults) == .music,
                      "click opening does not suppress the saved idle choice")
         defaults.set(savedHiddenIdle, forKey: DefaultsKey.notchIdleContent)
         defaults.set(true, forKey: DefaultsKey.notchOpenOnHover)
-        defaults.set(false, forKey: DefaultsKey.notchHiddenShowsActivity)
         defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
         suite.expect(!NotchSupport.hidesUntilHover(in: defaults), "an island that opens by click never waits for hover")
         defaults.set(false, forKey: DefaultsKey.notchHideUntilHover)
@@ -2376,11 +2328,11 @@ enum NotchTests {
                && NotchSupport.searchHighlight(keeping: 9, in: [1, 2, 3], query: "") == nil
                && NotchSupport.searchHighlight(keeping: nil, in: [Int](), query: "note") == nil,
                "a typed clipboard search highlights its top result for Return, and an empty one waits for an arrow")
-        suite.expect(!NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: false),
+        suite.expect(!NotchSupport.closesOnPointerExit(expanded: true, openedByHover: false),
                "menu bar and keyboard openings survive a pointer outside the notch")
-        suite.expect(NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: true)
-               && NotchSupport.closesOnPointerExit(expanded: false, peeking: true, openedByHover: false),
-               "hover presentations still close when the pointer leaves")
+        suite.expect(NotchSupport.closesOnPointerExit(expanded: true, openedByHover: true)
+               && !NotchSupport.closesOnPointerExit(expanded: false, openedByHover: true),
+               "a page opened by hover still closes when the pointer leaves")
         var hover = NotchHoverState()
         hover.close(pointerInside: true)
         for _ in 0..<4 { hover.update(pointerInside: true) }
@@ -2514,7 +2466,7 @@ enum NotchTests {
                                 DefaultsKey.notchHapticFeedback,
                                 DefaultsKey.notchQuickPanel,
                                 DefaultsKey.notchHidesMenuBarIcon, DefaultsKey.notchScratchpad,
-                                DefaultsKey.notchHoverExpands, DefaultsKey.notchEnabled, DefaultsKey.notchDisplay,
+                                DefaultsKey.notchEnabled, DefaultsKey.notchDisplay,
                                 DefaultsKey.notchOpenOnHover, DefaultsKey.notchHoverDelay, DefaultsKey.notchCloseDelay, DefaultsKey.notchHideUntilHover, DefaultsKey.notchHiddenModules,
                                 DefaultsKey.notchModuleOrder, DefaultsKey.notchQuickAccessLayout, DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird, DefaultsKey.notchVolume,
                                 DefaultsKey.notchMicrophone, DefaultsKey.notchBrightness, DefaultsKey.notchBattery,
@@ -2833,9 +2785,6 @@ enum NotchTests {
                     suite.expect(NotchMotion.envelope(from: envelope, to: geometry.collapsed) == envelope,
                            "an interrupted closing retains its backing area until the silhouette settles")
                 }
-                suite.expect(geometry.peek.height <= geometry.cameraHeight + NotchLayout.headerHeight + 32
-                       && geometry.peek.height < geometry.expanded.height,
-                       "hover reveals a small target instead of the entire panel")
             }
         }
         let menuScreen = CGRect(x: 0, y: 0, width: 1470, height: 956)
@@ -3065,7 +3014,7 @@ enum NotchTests {
             }
         }
         for (from, to) in [(roomy.collapsed, roomy.expanded), (idle, roomy.notice), (roomy.expanded, roomy.collapsed),
-                           (roomy.notice, idle), (CGSize(width: roomy.collapsed.width, height: 0), roomy.peek),
+                           (roomy.notice, idle), (CGSize(width: roomy.collapsed.width, height: 0), roomy.collapsed),
                            (roomy.expanded, CGSize(width: roomy.collapsed.width, height: 0))] {
             let motion = NotchMotion.frames(from: from, to: to)
             let envelope = NotchMotion.envelope(from: from, to: to)

@@ -139,7 +139,8 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.notchNotifications(language).title, destination: FeatureSettingsDestination(.notchWidget(.notifications)), feature: .notchNotifications, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchFiles(language).downloadsTitle, destination: FeatureSettingsDestination(.notchWidget(.downloads)), feature: .notchDownloads, shownWhen: nil, shownIf: nil, aliases: []),
                 SettingsSearchEntry(title: FeatureStrings.notchOpening(language).opening, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchBehavior), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["hover", "click to open", "capsule"]),
-                SettingsSearchEntry(title: FeatureStrings.notchEditor(language).content, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchContent), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["widgets", "modules", "music", "calendar", "timer", "downloads", "live activity"]),
+                SettingsSearchEntry(title: FeatureStrings.notch(language).idleContent, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchIdle), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["widgets", "hide dynamic island", "hidden", "idle", "battery"]),
+                SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).liveActivities, destination: FeatureSettingsDestination(.notch, sectionAnchor: .notchContent), feature: .notch, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: ["modules", "music", "calendar", "timer", "downloads", "live activity"]),
             ]
         case .radialMenu:
             return [

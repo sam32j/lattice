@@ -176,12 +176,11 @@ enum NotchPresentationRefreshContract {
         var announcedSurfaceSize: CGSize?
         var activitySelection = NotchActivitySelection()
         var compactActivities: [NotchCompactActivity] = []
-        func compactCompanions(of primary: NotchCompactActivity) -> [NotchCompactActivity] { [] }
-        var showsCompactActivityPicker = false
+        var awaitsTrackNotice = false
+        var companions: [NotchCompactActivity: [NotchCompactActivity]] = [:]
+        func compactCompanions(of primary: NotchCompactActivity) -> [NotchCompactActivity] { companions[primary] ?? [] }
         var hiddenInFullscreen = false
-        /// Hidden until hover and set to show activity, as Settings has it.
-        var hiddenShowsActivity = false
-        var fullscreenCompact: Bool { hiddenInFullscreen && !expanded && !peeking }
+        var fullscreenCompact: Bool { hiddenInFullscreen && !expanded }
         let objectWillChange = ObservableObjectPublisher()
         var running = true, suspended = false
         var mode = NotchTimerMode.timer
@@ -227,7 +226,7 @@ enum NotchPresentationRefreshContract {
         func syncMicMuteOwnership() {}
         var selectedMetric: Bool?
         var expanded = true
-        var peeking = false, dragPlaceholder = false, compactActivityIsVisible = false
+        var dragPlaceholder = false, compactActivityIsVisible = false
         var compactActivityOverride: NotchCompactActivity?
         var compactActivity: NotchCompactActivity? {
             get { compactActivityOverride ?? (compactActivityIsVisible ? .timer : nil) }
@@ -319,7 +318,8 @@ enum NotchPresentationRefreshContract {
         var countdownOpenings = 0
         func openActivity(_ module: NotchModule) { expanded = true }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
-        func collapse() { expanded = false }
+        var collapses = 0
+        func collapse() { collapses += 1; expanded = false }
         var edgeClicksEnabled = false
         func syncScreenEdgeClicks() { edgeClicksEnabled = true }
         func removeScreenEdgeClickMonitors() { edgeClicksEnabled = false }
@@ -350,18 +350,6 @@ enum NotchPresentationRefreshContract {
         suite.expect(strip.windowHost?.steady == false && !strip.musicStripFitsInPlace,
                      "a request left over when the strip is gone never steadies another activity")
 
-        let picker = Service()
-        picker.expanded = false
-        picker.geometry = NotchGeometry(screen: picker.geometry.screen, safeAreaTop: 0, cameraWidth: 0,
-                                        compactSideRoom: 64, silhouette: .capsule)
-        picker.compactActivityIsVisible = true
-        picker.compactActivity = .timer
-        picker.showsCompactActivityPicker = true
-        picker.refreshPresentation(animated: false)
-        let pickerRect = picker.windowHost!.activationRect
-        let pickerStrip = picker.compactActivityGeometry.compactActivitySize
-        suite.expect(pickerRect.minX > 0 && pickerRect.maxY <= pickerStrip.height,
-                     "a floating Timer picker leaves its leading mark clickable and the lower choices unobscured")
         let capsule = Service()
         capsule.expanded = false
         capsule.geometry = NotchGeometry(screen: capsule.geometry.screen, safeAreaTop: 0, cameraWidth: 0,
@@ -501,29 +489,25 @@ enum NotchPresentationRefreshContract {
         page.expandedPageTop = .wrapsCamera
         suite.expect(page.expandedGeometry.headerCameraGap == 210 && page.expandedGeometry.pageTopInset == 0,
                      "a page that wraps the camera starts at the top of the row")
-        let picker = Service()
-        picker.expanded = false
-        picker.compactActivityIsVisible = true
-        picker.showsCompactActivityPicker = true
-        picker.compactActivities = [.timer, .music]
-        picker.activitySelection.select(.music, available: picker.compactActivities)
-        picker.refreshPresentation(animated: false)
-        suite.expect(picker.windowHost!.activationRect.maxY
-                     <= picker.compactActivityGeometry.compactActivitySize.height,
-                     "the native open button never covers the activity choices below the strip")
+        let live = Service()
+        live.expanded = false
+        live.compactActivityIsVisible = true
+        live.compactActivities = [.timer, .music]
+        live.activitySelection.select(.music, available: live.compactActivities)
+        live.refreshPresentation(animated: false)
         // A song changing leaves the timer alone on the island for a moment.
-        picker.compactActivities = [.timer]
-        picker.refreshPresentation(animated: false)
-        suite.expect(picker.activitySelection.preferred == .music
-                     && picker.activitySelection.current(available: picker.compactActivities) == .timer,
+        live.compactActivities = [.timer]
+        live.refreshPresentation(animated: false)
+        suite.expect(live.activitySelection.preferred == .music
+                     && live.activitySelection.current(available: live.compactActivities) == .timer,
                      "production refresh keeps a chosen activity through a gap and shows what remains")
-        picker.compactActivities = [.timer, .music]
-        picker.refreshPresentation(animated: false)
-        suite.expect(picker.activitySelection.current(available: picker.compactActivities) == .music,
+        live.compactActivities = [.timer, .music]
+        live.refreshPresentation(animated: false)
+        suite.expect(live.activitySelection.current(available: live.compactActivities) == .music,
                      "the chosen activity comes back instead of the timer")
-        picker.compactActivities = []
-        picker.refreshPresentation(animated: false)
-        suite.expect(picker.activitySelection.preferred == nil,
+        live.compactActivities = []
+        live.refreshPresentation(animated: false)
+        suite.expect(live.activitySelection.preferred == nil,
                      "production refresh forgets the choice once nothing is left to show")
         let fullscreen = Service()
         fullscreen.pinned = true
@@ -602,10 +586,10 @@ enum NotchPresentationRefreshContract {
         let missionControl = Service()
         missionControl.windowHost?.concealedForMissionControl = true
         suite.expect(!missionControl.acceptsSystemFeedback && !missionControl.acceptsUserInteraction
-                     && !missionControl.showsSystemFeedback,
+                     && !missionControl.acceptsSystemFeedback,
                      "a concealed island leaves system feedback available to its other presenters")
         missionControl.windowHost?.concealedForMissionControl = false
-        suite.expect(missionControl.acceptsSystemFeedback && missionControl.showsSystemFeedback,
+        suite.expect(missionControl.acceptsSystemFeedback,
                      "leaving Mission Control restores island feedback routing")
 
         let material = Service()
@@ -615,10 +599,6 @@ enum NotchPresentationRefreshContract {
         material.refreshPresentation(animated: false)
         suite.expect(!material.usesGlassSurface && material.windowHost?.usesGlass == false,
                      "compact presentation remains opaque regardless of camera or footer height")
-        material.peeking = true
-        material.refreshPresentation(animated: false)
-        suite.expect(material.windowHost?.usesGlass == true, "peek requests the glass backdrop")
-        material.peeking = false
         material.expanded = true
         material.refreshPresentation(animated: false)
         suite.expect(material.windowHost?.usesGlass == true, "expanded content requests the glass backdrop")
@@ -780,11 +760,9 @@ enum NotchPresentationRefreshContract {
             let hidden = Service()
             if !isPhysical { hidden.geometry = simulated.geometry }
             hidden.expanded = false
-            hidden.compactActivityIsVisible = true
-            hidden.notice = true
             hidden.refreshPresentation()
-            suite.expect(hidden.panel?.isVisible == false && !hidden.edgeClicksEnabled && !hidden.showsSystemFeedback,
-                   "hidden mode withdraws the entire window, including compact activity and an existing notice")
+            suite.expect(hidden.panel?.isVisible == false && !hidden.edgeClicksEnabled,
+                   "hidden mode withdraws the entire window while the island is idle")
             suite.expect(hidden.windowHost?.hideAnimations.last == true,
                    "closing a hidden-until-hover island requests an animated withdrawal")
             hidden.refreshPresentation(animated: false)
@@ -792,7 +770,7 @@ enum NotchPresentationRefreshContract {
                    "a nonanimated refresh preserves immediate withdrawal")
             hidden.expanded = true
             hidden.refreshPresentation()
-            suite.expect(hidden.panel?.isVisible == true && hidden.showsSystemFeedback, "explicit openings remain visible in hidden mode")
+            suite.expect(hidden.panel?.isVisible == true, "explicit openings remain visible in hidden mode")
             suite.expect(hidden.windowHost?.revealFromHidden == true,
                    "opening a hidden island requests a reveal from the screen edge")
             hidden.expanded = false
@@ -803,27 +781,23 @@ enum NotchPresentationRefreshContract {
             hidden.refreshPresentation()
             suite.expect(hidden.panel?.isVisible == false, "ending the interaction hides the window again")
         }
-        // Set to show activity, the hidden island takes notices while it
-        // waits, comes into view while an activity runs or a notice shows,
-        // and hides again once it ends. Otherwise it stays out of sight.
-        for showsActivity in [false, true] {
+        // Only an idle island hides: an activity or a notice brings it into
+        // view, and it goes again once that ends.
+        do {
             let waiting = Service()
-            waiting.hiddenShowsActivity = showsActivity
             waiting.expanded = false
             waiting.refreshPresentation()
-            suite.expect(waiting.panel?.isVisible == false && waiting.showsSystemFeedback == showsActivity,
-                   "a hidden island takes notices while it waits only when set to show activity")
+            suite.expect(waiting.panel?.isVisible == false && waiting.acceptsSystemFeedback && waiting.acceptsIndicators,
+                   "a hidden island takes notices while it waits")
             waiting.compactActivityIsVisible = true
             waiting.refreshPresentation()
-            suite.expect(waiting.panel?.isVisible == showsActivity,
-                   "an activity brings a hidden island into view only when it is set to show activity")
+            suite.expect(waiting.panel?.isVisible == true, "an activity brings a hidden island into view")
             waiting.compactActivityIsVisible = false
             waiting.refreshPresentation()
             suite.expect(waiting.panel?.isVisible == false, "a hidden island goes out of sight again once the activity ends")
             waiting.notice = true
             waiting.refreshPresentation()
-            suite.expect(waiting.panel?.isVisible == showsActivity,
-                   "a notice brings a hidden island into view only when it is set to show activity")
+            suite.expect(waiting.panel?.isVisible == true, "a notice brings a hidden island into view")
             waiting.notice = nil
             waiting.refreshPresentation()
             suite.expect(waiting.panel?.isVisible == false, "a hidden island goes out of sight again once the notice ends")
@@ -832,13 +806,12 @@ enum NotchPresentationRefreshContract {
         // leave it room, and waits out of sight for the pointer again when
         // they take that room back.
         let roomless = Service()
-        roomless.hiddenShowsActivity = true
         roomless.expanded = false
         roomless.geometry = NotchGeometry(screen: roomless.geometry.screen, safeAreaTop: 0, cameraWidth: 0)
         roomless.compactActivityIsVisible = true
         roomless.refreshPresentation()
         suite.expect(roomless.panel?.isVisible == false && roomless.hiddenUntilHover,
-                     "with no room beside a simulated cutout, a hidden island set to show activity waits for the pointer")
+                     "with no room beside a simulated cutout, a hidden island with an activity waits for the pointer")
         roomless.applyMenuSpace(64)
         suite.expect(roomless.panel?.isVisible == true && !roomless.hiddenUntilHover,
                      "room from the menus brings a waiting activity into view")
@@ -948,17 +921,17 @@ enum NotchPresentationRefreshContract {
         suite.expect(replacement.compactMusicTransition(.none, animated: true) == .replace,
                      "a compact timer replaces the disappearing music with a fade")
 
-        // The picker changes the strip inside its surface, so the song chosen
-        // away is no departure for the host to fade through every choice.
+        // A choice changes the strip in place, so the song chosen away is no departure for the host to fade through every choice.
         let chosen = Service()
         chosen.expanded = false
-        chosen.showsCompactActivityPicker = true
         chosen.compactActivity = .music
         chosen.compactActivityIsVisible = true
         chosen.presentedMusic = NotchCompactMusicSnapshot(track: 2)
         chosen.switchCompactSelection { chosen.compactActivity = .timer }
         suite.expect(chosen.windowHost?.transitions == [NotchContentTransition.none],
                      "choosing another activity over a song changes the strip in place, without the host's fade")
+
+        activityMenuContracts(suite)
 
         let reduced = Service()
         reduced.expanded = false
@@ -968,5 +941,37 @@ enum NotchPresentationRefreshContract {
                      && reduced.departingMusic == nil,
                      "Reduce Motion removes the music strip immediately")
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = false
+    }
+
+    /// Both of the island's right-click menus list these rows.
+    private static func activityMenuContracts(_ suite: TestSuite) {
+        let service = Service()
+        service.expanded = false
+        suite.expect(service.activityMenuRows().isEmpty, "with no activity running there is nothing to choose")
+        service.compactActivities = [.timer, .agents, .music]
+        service.companions = [.timer: [.agents, .music]]
+        func row(_ activity: NotchCompactActivity) -> NotchActivityMenuRow {
+            service.activityMenuRows().first { $0.activity == activity }!
+        }
+        suite.expect(service.activityMenuRows().map(\.mark) == [.shown, .none, .none]
+                     && row(.timer).choices.isEmpty && row(.agents).choices.count == 2,
+                     "the activity shown is marked, and one that can join it offers to")
+        row(.agents).choices[1].run()
+        suite.expect(row(.timer).mark == .shown && row(.agents).mark == .beside && !service.expanded,
+                     "attaching puts the activity beside the one shown")
+        row(.agents).choices[0].run()
+        suite.expect(row(.agents).mark == .shown && row(.timer).mark == .none, "showing it alone replaces the pair")
+        row(.music).run()
+        suite.expect(row(.music).mark == .shown, "a row without a flyout shows its activity")
+
+        service.expanded = true
+        let closings = service.collapses
+        row(.agents).choices.isEmpty ? row(.agents).run() : row(.agents).choices[0].run()
+        suite.expect(row(.agents).mark == .shown && service.collapses == closings + 1,
+                     "a choice made in the open island closes it to show the result")
+        service.expanded = true
+        service.hideActivities()
+        suite.expect(service.activitySelection.isHidden && service.activityMenuRows().allSatisfy { $0.mark == .none },
+                     "hiding leaves the activities listed, with none shown")
     }
 }

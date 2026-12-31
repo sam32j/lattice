@@ -45,14 +45,10 @@ enum NotchMusicVisibilityTests {
         func compactCompanions(of primary: NotchCompactActivity) -> [NotchCompactActivity] {
             primary == .timer ? timerCompanions : []
         }
-        var showsCompactActivityPicker = false
-        var compactActivityPickerLayout = NotchActivityPickerLayout(
-            count: 2, labelWidth: 80, stripSize: CGSize(width: 300, height: 32), screenWidth: 1440)
         var hiddenInFullscreen = false
         var running = true
         var suspended = false
         var expanded = false
-        var peeking = false
         var showingSections = false
         var lastVisitedSections = false
         var showingCommandBar = false
@@ -267,21 +263,25 @@ enum NotchMusicVisibilityTests {
             defaults.set(true, forKey: DefaultsKey.notchOpenOnHover)
             defaults.set(true, forKey: DefaultsKey.notchHideUntilHover)
             service.syncVisibleConsumers()
-            suite.expect(!reader.running && service.hiddenUntilHover,
-                   "hidden mode stops the resting music reader even with cached playing metadata")
-            // Set to show activity, it shows the song's strip, and paused it
+            // Hidden while idle, it shows the song's strip, and paused it
             // keeps reading so the next song can bring it into view.
-            defaults.set(true, forKey: DefaultsKey.notchHiddenShowsActivity)
-            service.syncVisibleConsumers()
             suite.expect(reader.running && service.compactActivity == .music && !service.hiddenUntilHover,
-                   "a hidden island set to show activity reads the song and shows its strip")
+                   "an island hidden while idle reads the song and shows its strip")
             reader.playback = .init(isPlaying: false)
             service.syncVisibleConsumers()
             suite.expect(reader.running && service.compactActivity == nil && service.hiddenUntilHover,
-                   "paused and out of sight, a hidden island set to show activity keeps reading for the next song")
-            defaults.set(false, forKey: DefaultsKey.notchHiddenShowsActivity)
+                   "paused and out of sight, a hidden island keeps reading for the next song")
+            defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
             service.syncVisibleConsumers()
-            suite.expect(!reader.running, "turning that choice off stops the hidden island's music reader again")
+            suite.expect(!reader.running, "turning music's own live activity off stops the hidden island's music reader")
+            // The new song's notice is an indicator with a switch of its own.
+            let announces = defaults.object(forKey: DefaultsKey.notchTrackChange)
+            defaults.set(true, forKey: DefaultsKey.notchTrackChange)
+            service.syncVisibleConsumers()
+            suite.expect(reader.running && service.hiddenUntilHover,
+                   "set to announce new songs, a hidden island keeps reading for them without showing activity")
+            defaults.set(announces, forKey: DefaultsKey.notchTrackChange)
+            service.syncVisibleConsumers()
             reader.playback = .init(isPlaying: true)
             service.selected = .music
             service.expanded = true
@@ -290,6 +290,7 @@ enum NotchMusicVisibilityTests {
             service.collapse()
             suite.expect(!reader.running && service.hiddenUntilHover,
                    "closing hidden music controls releases their reader again")
+            defaults.set(true, forKey: DefaultsKey.notchShowPlayingMusic)
             defaults.set(false, forKey: DefaultsKey.notchHideUntilHover)
             defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
             service.syncVisibleConsumers()
@@ -333,8 +334,7 @@ enum NotchMusicVisibilityTests {
         service.activitySelection.select(.timer, available: service.compactActivities)
         suite.expect(service.compactCompanion == nil,
                      "the production Timer selection does not borrow the active download wing")
-        service.activitySelection.select(.timer, companion: .downloads,
-                                         available: service.compactActivities, companions: [.downloads])
+        service.activitySelection.pair(.downloads, with: .timer)
         suite.expect(service.compactCompanion == .downloads,
                      "the production strip shows only the explicitly selected companion")
         service.activitySelection.select(.timer, available: service.compactActivities)

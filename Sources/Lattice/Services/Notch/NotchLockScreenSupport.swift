@@ -22,9 +22,8 @@ enum NotchLockScreenSupport {
     /// Returning to idle content is a handoff too. Only an empty destination
     /// retracts behind the camera; hide-until-hover retains its own policy.
     static func retractsOnUnlock(hasActivity: Bool, idle: NotchIdleContent,
-                                 hiddenUntilHover: Bool, showsHiddenActivity: Bool) -> Bool {
-        if hiddenUntilHover { return !hasActivity || !showsHiddenActivity }
-        return !hasActivity && idle == .none
+                                 hiddenUntilHover: Bool) -> Bool {
+        !hasActivity && (hiddenUntilHover || idle == .none)
     }
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {

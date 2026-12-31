@@ -614,9 +614,9 @@ def main():
                     for prefix in ["    private var resultsState:", "    private var resultsGroups:",
                                    "    private func section("])
           + "}\n")
-    write("NotchActivityPicker.swift", "import SwiftUI\n"
-          + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "struct NotchShape: Shape {")
-          + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "struct NotchActivityPicker: View {"))
+    (OUTPUT / "NotchActivityPicker.swift").unlink(missing_ok=True)
+    write("NotchShape.swift", "import SwiftUI\n"
+          + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "struct NotchShape: Shape {"))
     write("NotchModuleTitle.swift", "import Foundation\nextension NotchModule {\n"
           + declaration("Sources/Lattice/UI/Notch/NotchView.swift", "    func title(_ language: AppLanguage)",
                         scope="extension NotchModule: PanelOrderItem {")
@@ -1918,12 +1918,12 @@ def main():
           + declaration(notch, "    func show(_ incoming:").replace("NotchSupport.routes(incoming.event)", "true")
             .replace("    func", "    @discardableResult\n    func", 1)
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
-              "    private var hiddenUntilHover:", "    private var hiddenAtRestInFullscreen:",
-              "    private var watchesHiddenHover:", "    func hover(",
+              "    private var hiddenUntilHover:",
+              "    private var hiddenAtRestInFullscreen:", "    private var watchesHiddenHover:", "    func hover(", "    private func hiddenHoverContains(",
               "    func shelfDragMoved(", "    private func comeBack(", "    private func followFileDrag(",
               "    private var fileDragArea:", "    private func holdsFileDrag(",
               "    private func syncHoverExitMonitoring(", "    private func removeHoverExitMonitors(",
-              "    var showsCompactActivityPicker:",
+              "    func handleClosedIslandRightClick(",
               "    private func missionControlDidRestore()",
               "    func resumeDeferredCaptureIfReady()",
               "    private var holdsNotification:", "    private func holdNotification(",
@@ -1940,7 +1940,6 @@ def main():
               "    func musicStripStandIn("])
           .replace("musicLeadsAcrossTrackChange || ", "")
           .replace("NotchSupport.routes(notice.event)", "routesNotices")
-          .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           .replace("NotchSupport.closeDelay()", "NotchSupport.sanitizedCloseDelay(UserDefaults.standard.closeDelay)")
           + capsule_music
           + declaration(notch, "    func toggleMusicStripSong(")
@@ -1954,8 +1953,7 @@ def main():
         "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
-    for call in ["NotchSupport.watchesMusicActivity", "NotchSupport.idleContent",
-                 "NotchSupport.hiddenShowsActivity"]:
+    for call in ["NotchSupport.watchesMusicActivity", "NotchSupport.idleContent"]:
         music_visibility = music_visibility.replace(call + "()", call + "(in: ReviewDefaults.current)")
     music_visibility = music_visibility.replace("NotchSupport.routes(.track)",
                                                 "NotchSupport.routes(.track, in: ReviewDefaults.current)")
@@ -2016,7 +2014,6 @@ def main():
           + declaration(notch, "    private func syncMenuSpaceMonitoring()").replace("private func", "func", 1)
               .replace("AXIsProcessTrusted()", "accessibilityGranted")
               .replace("NotchSupport.coversMenus()", "coversMenus")
-              .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           + declaration(notch, "    private func syncPointerFollowing()").replace("private func", "func", 1)
           + declaration(notch, "    private func removePointerMonitors()").replace("private func", "func", 1)
           + declaration(notch, "    private var canFollowPointer:").replace("private var", "var", 1)
@@ -2031,7 +2028,6 @@ def main():
               "    private func closeMirrors()", "    private func updateFullscreenDisplays()", "    private func readCoveredDisplays()",
               "    private func bringIsland("])
           .replace("NotchSupport.hidesUntilHover()", "hidesUntilHover")
-          .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           .replace("NotchSupport.coversMenus()", "coversMenus")
           .replace("NotchSupport.showsInCaptures()", "showsInCaptures")
           .replace("!UserDefaults.standard.bool(forKey: DefaultsKey.notchShowActivityInFullscreen)", "hidesInFullscreen")
@@ -2072,16 +2068,11 @@ def main():
               "    func deferCaptureUntilMissionControlRestores(", "    func cancelDeferredCapturePresentation(",
               "    func resumeDeferredCaptureIfReady()"])
           + declaration(notch, "    private var hiddenUntilHover:").replace("private var", "var", 1)
-              .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           + declaration(notch, "    private var hiddenAtRestInFullscreen:").replace("private var", "var", 1)
           + declaration(notch, "    var acceptsUserInteraction:")
           + declaration(notch, "    var acceptsSystemFeedback:")
           + declaration(notch, "    var acceptsCapturePresentation:")
-          + declaration(notch, "    var showsSystemFeedback:")
-              .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           + declaration(notch, "    var acceptsIndicators:")
-          + declaration(notch, "    var showsIndicators:")
-              .replace("NotchSupport.hiddenShowsActivity()", "hiddenShowsActivity")
           + declaration(notch, "    var usesGlassSurface:")
           + declaration(notch, "    var lingeringMusic:")
           + declaration(notch, "    var expandedGeometry:").replace("var expandedGeometry", "override var expandedGeometry", 1)
@@ -2089,7 +2080,9 @@ def main():
           + "var pendingFullscreenTransition: Bool?\n"
           + declaration(notch, "    private func compactMusicTransition(").replace("private func", "func", 1)
           + declaration(notch, "    private func rememberPresentedMusic(").replace("private func", "func", 1)
-          + declaration(notch, "    private func switchCompactSelection(").replace("private func", "func", 1)
+          + "".join(declaration(notch, prefix).replace("private func", "func", 1) for prefix in [
+              "    private func switchCompactSelection(", "    func activityMenuRows()", "    func hideActivities()",
+              "    private func chooseActivity("]).replace("L10n.shared.language", "AppLanguage.enUS")
           + declaration(notch, "    func refreshPresentation(")
               .replace("NotchSupport.coversMenus()", "UserDefaults.standard.coversMenus")
               .replace("        noteTimerActivityStart()\n", "")

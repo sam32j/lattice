@@ -16,32 +16,11 @@ extension NotchSettings {
             }
             if hover {
                 VStack(alignment: .leading, spacing: 13) {
-                    SettingsControlRow(title: opening.actionOnHover) {
-                        Picker(opening.actionOnHover, selection: $hoverExpand) {
-                            Text(opening.preview).tag(false)
-                            Text(opening.expand).tag(true)
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                    }
                     hoverDelayPicker(opening)
-                    if hoverExpand {
-                        VStack(alignment: .leading, spacing: 13) {
-                            closeDelayPicker(opening)
-                            SettingsToggleRow(title: opening.openVisibleActivity,
-                                              caption: opening.openVisibleActivityHint,
-                                              isOn: $opensActivity)
-                        }
-                        .transition(.settingsReveal)
-                    }
-                    SettingsToggleRow(title: opening.hiddenUntilHover,
-                                      caption: opening.hiddenUntilHoverHint,
-                                      isOn: $hideUntilHover)
-                    if hideUntilHover {
-                        SettingsToggleRow(title: opening.showLiveActivity,
-                                          isOn: $hiddenShowsActivity)
-                                              .transition(.settingsReveal)
-                    }
+                    closeDelayPicker(opening)
+                    SettingsToggleRow(title: opening.openVisibleActivity,
+                                      caption: opening.openVisibleActivityHint,
+                                      isOn: $opensActivity)
                 }
                 .transition(.settingsReveal)
             }
@@ -127,7 +106,8 @@ extension NotchSettings {
     func choice(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                // Symbols differ in height; the titles of neighbouring choices line up.
+                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
                 Text(title).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity, minHeight: 68).padding(8)
                 .foregroundStyle(selected ? Color.accentColor : .primary)

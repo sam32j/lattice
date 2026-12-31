@@ -176,35 +176,8 @@ struct NotchView: View {
                 .accessibilityHint(text.open)
                 .transition(.opacity)
             }
-        } else if service.showsCompactActivityPicker, let activity = service.compactActivity {
-            let layout = service.compactActivityPickerLayout
-            VStack(spacing: 0) {
-                let strip = service.compactStripSize(for: activity, companion: service.compactCompanion)
-                ZStack(alignment: .top) {
-                    activityStrip(activity, size: strip)
-                        .frame(width: strip.width, height: layout.headerHeight, alignment: .top)
-                        .id(NotchPickedStrip(activity: activity, companion: service.compactCompanion))
-                        .transition(.blurReplace)
-                }
-                .frame(height: layout.headerHeight, alignment: .top)
-                NotchActivityPicker(activities: service.compactActivities, selected: activity,
-                                    combinations: service.compactActivityCombinations,
-                                    combination: service.compactCompanion.map {
-                                        NotchActivityCombination(primary: activity, companion: $0)
-                                    },
-                                    columns: layout.columns, language: l10n.language,
-                                    select: service.selectCompactActivity, combine: service.selectCompactCombination)
-                    .padding(.horizontal, NotchActivityPickerLayout.horizontalInset)
-                    .padding(.vertical, NotchActivityPickerLayout.verticalInset)
-            }
         } else {
             ZStack(alignment: .top) {
-                if service.peeking {
-                    peekNavigationRow
-                        .zIndex(1)
-                        .transition(.opacity)
-                }
-
                 Group {
                     if let activity = service.compactActivity {
                         let strip = hoverFilled(service.compactStripSize(for: activity, companion: service.compactCompanion))
@@ -232,7 +205,6 @@ struct NotchView: View {
                             .transition(.opacity)
                     } else {
                         compact
-                            .allowsHitTesting(!service.peeking)
                             .transition(.opacity)
                     }
                 }
@@ -259,18 +231,6 @@ struct NotchView: View {
                 }
             }
         }
-    }
-
-    private var peekNavigationRow: some View {
-        HStack {
-            navigation
-            Spacer(minLength: 8)
-            NotchIconButton(symbol: "house", title: SettingsFollowupStrings.text(.allTools, l10n.language)) {
-                service.select(.hub)
-            }
-        }
-        .padding(.horizontal, NotchLayout.horizontalInset)
-        .padding(.top, service.geometry.safeContentTop)
     }
 
     /// The island floats as a capsule, whose strips run end to end.
@@ -598,6 +558,7 @@ struct NotchView: View {
     /// The island's own actions, on a secondary click anywhere a page has no
     /// menu of its own. The floating buttons and the keys reach them too.
     @ViewBuilder private var islandMenu: some View {
+        NotchActivityMenuSection(service: service, language: l10n.language)
         let isAlreadyOnHub = service.selected == .hub
             && LatticeHubService.shared.activeUtility == nil
         if !isAlreadyOnHub {
@@ -673,36 +634,6 @@ struct NotchView: View {
         guard let notice = service.notice, notice.level != nil,
               [.volume, .brightness, .keyboardLight].contains(notice.event) else { return nil }
         return notice
-    }
-
-    private var navigationTitle: String {
-        let destination = service.reopeningDestination
-        return destination.module.title(l10n.language)
-    }
-
-    private var navigationSymbol: String {
-        let destination = service.reopeningDestination
-        return destination.module.symbol
-    }
-
-    private var navigation: some View {
-        Button(action: { service.open() }) {
-            HStack(spacing: 9) {
-                LatticeSymbol(navigationSymbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
-                Text(navigationTitle)
-                    .font(.system(size: 16, weight: .semibold))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: NotchLayout.navigationHeight)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(NotchButtonStyle(cornerRadius: 12, lifts: false))
-        .accessibilityLabel(text.open)
-        .accessibilityValue(navigationTitle)
-        .accessibilityIdentifier("notch.navigation")
     }
 
     @ViewBuilder private var content: some View {
@@ -993,79 +924,34 @@ private struct NotchPageClip: Shape {
     }
 }
 
-/// The strip the picker shows, a new one for each choice.
-private struct NotchPickedStrip: Hashable {
-    let activity: NotchCompactActivity
-    let companion: NotchCompactActivity?
-}
-
-/// Named choices appear below the camera, with the current activity highlighted.
-struct NotchActivityPicker: View {
-    @Namespace private var choice
-    let activities: [NotchCompactActivity]
-    let selected: NotchCompactActivity
-    let combinations: [NotchActivityCombination]
-    let combination: NotchActivityCombination?
-    let columns: Int
+/// The live activities at the top of the open island's menu, the same rows a
+/// right-click on the closed island lists. Hovering may open the island before
+/// that click, so the choice is here too.
+private struct NotchActivityMenuSection: View {
+    let service: NotchService
     let language: AppLanguage
-    let select: (NotchCompactActivity) -> Void
-    let combine: (NotchActivityCombination) -> Void
 
     var body: some View {
-        VStack(spacing: NotchActivityPickerLayout.spacing) {
-            individualChoices
-            if !combinations.isEmpty {
-                Menu {
-                    ForEach(combinations) { pair in
-                        Button { combine(pair) } label: {
-                            Label(pair.title(language),
-                                  systemImage: combination == pair ? "checkmark" : pair.companion.symbol)
-                        }
-                    }
-                } label: {
-                    Label(combination?.title(language) ?? FeatureStrings.notch(language).combineActivities,
-                          systemImage: combination == nil ? "plus" : "checkmark")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(combination == nil ? 0.75 : 1))
-                        .frame(height: NotchActivityPickerLayout.combinationHeight)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityIdentifier("notch.activity.combine")
-            }
-        }
-    }
-
-    private var individualChoices: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NotchActivityPickerLayout.spacing),
-                                 count: columns), spacing: NotchActivityPickerLayout.spacing) {
-            ForEach(activities) { activity in
-                let chosen = activity == selected && combination == nil
-                Button { select(activity) } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: activity.symbol)
-                        Text(activity.title(language)).lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: NotchActivityPickerLayout.rowHeight)
-                    .foregroundStyle(chosen ? Color.black : Color.white)
-                    .background {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.12))
-                            if chosen {
-                                RoundedRectangle(cornerRadius: 8).fill(Color.white)
-                                    .matchedGeometryEffect(id: "choice", in: choice)
+        let rows = service.activityMenuRows()
+        if !rows.isEmpty {
+            Section(FeatureStrings.notchModernSettings(language).liveActivities) {
+                ForEach(rows) { row in
+                    if row.choices.isEmpty {
+                        Button(action: row.run) { Label(row.title, systemImage: row.symbol) }
+                    } else {
+                        Menu {
+                            ForEach(row.choices, id: \.title) { choice in
+                                Button(choice.title, action: choice.run)
                             }
+                        } label: {
+                            Label(row.title, systemImage: row.symbol)
                         }
                     }
-                    .contentShape(RoundedRectangle(cornerRadius: 8))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(activity.title(language))
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-                .accessibilityIdentifier("notch.activity.\(activity.rawValue)")
+                Button(action: service.hideActivities) {
+                    Label(NotchActivityMenuStrings.hide(language), systemImage: "eye.slash")
+                }
+                .disabled(!rows.contains { $0.mark == .shown })
             }
         }
     }

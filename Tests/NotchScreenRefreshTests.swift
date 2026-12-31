@@ -145,8 +145,6 @@ enum NotchScreenRefreshContract {
         var suspended = false
         var expanded = false
         var hiddenUntilHover = false
-        /// Hidden until hover and set to show activity, as Settings has it.
-        var hiddenShowsActivity = false
         var idleContent = NotchIdleContent.music
         var compactActivity: Bool?
         var needsMicMuteRoom = false
@@ -193,7 +191,6 @@ enum NotchScreenRefreshContract {
         var pointerMonitors: [Any] = []
         var pointerFollowWork: DispatchWorkItem?
         var displayID: CGDirectDisplayID?
-        var peeking = false
         var notice: Bool?
         var heldDrag = false
         var heldMusic: Bool?
@@ -355,8 +352,8 @@ enum NotchScreenRefreshContract {
                "granting Accessibility starts the existing menu reader without restarting the app")
         virtual.hiddenUntilHover = true
         virtual.syncMenuSpaceMonitoring()
-        suite.expect(virtual.menuSpaceTimer == nil && timer?.invalidated == true,
-               "hidden mode stops menu polling while no window occupies the menu bar")
+        suite.expect(virtual.menuSpaceTimer === timer && timer?.invalidated == false && virtual.reads == 1,
+               "hiding keeps the same menu reader without another read")
         virtual.hiddenUntilHover = false
         virtual.syncMenuSpaceMonitoring()
         timer = virtual.menuSpaceTimer
@@ -369,20 +366,16 @@ enum NotchScreenRefreshContract {
         virtual.accessibilityGranted = true
         virtual.running = false
         virtual.syncMenuSpaceMonitoring()
-        suite.expect(virtual.menuSpaceTimer == nil && virtual.reads == 2,
+        suite.expect(virtual.menuSpaceTimer == nil && virtual.reads == 1,
                "permission alone cannot start menu polling for a disabled island")
 
-        // Set to show activity, a hidden island keeps measuring, so an
+        // A hidden island keeps measuring, so an
         // activity bringing it into view finds the room it needs.
         let waiting = Service()
         waiting.hiddenUntilHover = true
-        waiting.hiddenShowsActivity = true
         waiting.syncMenuSpaceMonitoring()
         suite.expect(waiting.menuSpaceTimer != nil && waiting.reads == 1,
-               "a hidden island set to show activity keeps measuring the menus for an activity to come")
-        waiting.hiddenShowsActivity = false
-        waiting.syncMenuSpaceMonitoring()
-        suite.expect(waiting.menuSpaceTimer == nil, "a hidden island not set to show activity stops measuring")
+               "a hidden island keeps measuring the menus for an activity to come")
 
         let simulated = Service()
         simulated.geometry = NotchGeometry(screen: simulated.geometry.screen, safeAreaTop: 0, cameraWidth: 0)
@@ -637,7 +630,7 @@ enum NotchScreenRefreshContract {
         suite.expect(DispatchQueue.main.pending == 0, "on its new display the island schedules nothing more")
 
         let blockers: [(String, (Service) -> Void)] = [
-            ("open", { $0.expanded = true }), ("peeking", { $0.peeking = true }), ("showing a notice", { $0.notice = true }),
+            ("open", { $0.expanded = true }), ("showing a notice", { $0.notice = true }),
             ("holding a drag", { $0.heldDrag = true }),
             ("choosing where a file drops", { $0.choosingFileDropDestination = true }),
             ("keeping a working surface", { $0.keepsWorkingSurface = true }),

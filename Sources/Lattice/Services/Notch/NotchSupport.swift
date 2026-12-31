@@ -1169,17 +1169,30 @@ enum NotchCompactActivity: String, Identifiable {
     }
 }
 
-/// Two activities sharing the closed island: the primary keeps its reading
-/// right of the camera and the companion's mark takes the left.
-struct NotchActivityCombination: Hashable, Identifiable {
-    let primary: NotchCompactActivity
-    let companion: NotchCompactActivity
+/// One live activity in the island's right-click menus.
+struct NotchActivityMenuRow: Identifiable {
+    /// `beside` shares the closed island with the one shown.
+    enum Mark { case none, shown, beside }
+    struct Choice {
+        let title: String
+        let run: () -> Void
+    }
 
-    var id: String { primary.rawValue + "+" + companion.rawValue }
+    let activity: NotchCompactActivity
+    let title: String
+    let mark: Mark
+    /// What its flyout offers; empty for a row that acts by itself.
+    let choices: [Choice]
+    let run: () -> Void
 
-    /// Named in the order the island shows them, left to right.
-    func title(_ language: AppLanguage) -> String {
-        companion.title(language) + " + " + primary.title(language)
+    var id: NotchCompactActivity { activity }
+
+    var symbol: String {
+        switch mark {
+        case .none: return activity.symbol
+        case .shown: return "checkmark"
+        case .beside: return "rectangle.split.2x1"
+        }
     }
 }
 
@@ -1273,30 +1286,6 @@ struct NotchActivitySelection {
         anchor = kept
         preferred = kept
         plus = nil
-        hiddenLive = nil
-    }
-
-    /// A pair named the way the island shows it: `primary` keeps its reading
-    /// right of the camera, `companion` is the chosen activity on the left.
-    /// `companions` are the pairs `activity` supports now.
-    mutating func select(_ activity: NotchCompactActivity, companion: NotchCompactActivity? = nil,
-                         available: [NotchCompactActivity], companions: [NotchCompactActivity] = []) {
-        guard let companion else { select(activity, available: available); return }
-        guard available.contains(activity), available.contains(companion), companions.contains(companion) else { return }
-        preferred = companion
-        plus = activity
-        anchor = companion
-        hiddenLive = nil
-    }
-
-    /// The plus menu: joins `activity` beside `main`, or removes it when it is
-    /// already there. `pairs` says whether `activity` can lead a pair with `main`.
-    mutating func togglePlus(_ activity: NotchCompactActivity, main: NotchCompactActivity, pairs: Bool) {
-        if plus == activity { plus = nil; return }
-        guard pairs, activity != main else { return }
-        preferred = main
-        plus = activity
-        anchor = main
         hiddenLive = nil
     }
 
@@ -1657,32 +1646,6 @@ enum NotchCapsuleLayout {
         return surface(content: symbolWidth + spacing + right, maximum: Maximum.activity, geometry: geometry)
     }
 
-}
-
-struct NotchActivityPickerLayout {
-    static let rowHeight: CGFloat = 32
-    static let spacing: CGFloat = 6
-    static let horizontalInset: CGFloat = 24
-    static let verticalInset: CGFloat = 12
-    static let combinationHeight: CGFloat = 24
-    let columns: Int
-    let headerHeight: CGFloat
-    let size: CGSize
-
-    init(count: Int, labelWidth: CGFloat, stripSize: CGSize, screenWidth: CGFloat,
-         hasCombinations: Bool = false) {
-        columns = min(3, max(1, count))
-        headerHeight = stripSize.height
-        let rows = (max(1, count) + columns - 1) / columns
-        let width = CGFloat(columns) * (labelWidth + 48).rounded(.up)
-            + CGFloat(columns - 1) * Self.spacing + Self.horizontalInset * 2
-        // The taller picker has deeper shoulders than a compact strip. Keep
-        // the entire original strip inside those shoulders, not at its edge.
-        size = CGSize(width: min(max(stripSize.width + Self.horizontalInset * 2, width), max(1, screenWidth - 24)),
-                      height: headerHeight + CGFloat(rows) * Self.rowHeight
-                        + CGFloat(rows - 1) * Self.spacing + Self.verticalInset * 2
-                        + (hasCombinations ? Self.combinationHeight + Self.spacing : 0))
-    }
 }
 
 enum NotchControlItem: String, CaseIterable, Identifiable {
@@ -2502,9 +2465,9 @@ enum NotchSupport {
         return pairs.compactMap { $0.0 ? $0.1 : nil }
     }
 
-    static func gestureIsOverHeader(expanded: Bool, peeking: Bool, fromTop: CGFloat, safeTop: CGFloat,
+    static func gestureIsOverHeader(expanded: Bool, fromTop: CGFloat, safeTop: CGFloat,
                                     height: CGFloat = NotchLayout.headerHeight) -> Bool {
-        (expanded || peeking) && (-20...safeTop + height).contains(fromTop)
+        expanded && (-20...safeTop + height).contains(fromTop)
     }
 
     static func keepsPermissionSurface(requesting: Bool, resolvedAt: TimeInterval?, now: TimeInterval) -> Bool {
@@ -2575,21 +2538,10 @@ enum NotchSupport {
         defaults.object(forKey: DefaultsKey.notchCoversMenus) as? Bool ?? true
     }
 
-    /// The closed island stays out of sight until the pointer reaches it.
-    /// Unless set to show activity, it shows no notices while it waits.
+    /// The closed island stays out of sight until the pointer reaches it, an
+    /// indicator shows or an activity runs.
     static func hidesUntilHover(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: DefaultsKey.notchHideUntilHover) && defaults.bool(forKey: DefaultsKey.notchOpenOnHover)
-    }
-
-    /// Hidden until hover, the island can still come into sight for as long
-    /// as an activity runs or a notice shows, and then it takes notices.
-    static func hiddenShowsActivity(in defaults: UserDefaults = .standard) -> Bool {
-        hidesUntilHover(in: defaults) && defaults.bool(forKey: DefaultsKey.notchHiddenShowsActivity)
-    }
-
-    /// Hidden until hover and out of sight for everything until then.
-    static func hidesNoticesUntilHover(in defaults: UserDefaults = .standard) -> Bool {
-        hidesUntilHover(in: defaults) && !defaults.bool(forKey: DefaultsKey.notchHiddenShowsActivity)
     }
 
     static func idleContent(in defaults: UserDefaults = .standard) -> NotchIdleContent {
@@ -2618,15 +2570,10 @@ enum NotchSupport {
         return choice == .music ? .none : choice
     }
 
-    static func hoverExpands(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && defaults.bool(forKey: DefaultsKey.notchHoverExpands)
-    }
-
     /// Direct openings are dismissed explicitly, never by the pointer's
     /// initial position at the menu bar or in the application being used.
-    static func closesOnPointerExit(expanded: Bool, peeking: Bool, openedByHover: Bool) -> Bool {
-        peeking || (expanded && openedByHover)
+    static func closesOnPointerExit(expanded: Bool, openedByHover: Bool) -> Bool {
+        expanded && openedByHover
     }
 
     /// Another app becoming active closes the open island like a click away.
@@ -3350,9 +3297,8 @@ struct NotchGeometry: Equatable {
         let height = safeContentTop + max(0, contentHeight) + NotchLayout.bottomInset
         return CGSize(width: notificationPreviewWidth, height: min(height, screen.height - 48))
     }
-    var peek: CGSize {
-        CGSize(width: min(screen.width - 24, max(cameraWidth + 110, 340)), height: safeContentTop + 52)
-    }
+    /// The place to drop a file, which opens as one is dragged to the island.
+    var dropHintWidth: CGFloat { min(screen.width - 24, max(cameraWidth + 110, 340)) }
     var expandedWidth: CGFloat {
         let chosen = NotchLayout.preferredWidth(layout)
         return min(max(chosen, openCameraWidth + 36), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
@@ -3515,6 +3461,19 @@ struct NotchGeometry: Equatable {
         return CGRect(x: screen.midX + surfaceShift - size.width / 2,
                       y: screen.maxY - floatingDrop + lift - size.height,
                       width: size.width, height: size.height)
+    }
+
+    /// Whether the pointer calls a hidden island: over its closed place, and
+    /// up to the screen's top edge, where a pointer thrown at the camera ends.
+    /// Around a camera capsule that is the menu bar's whole band there, as for
+    /// an island in sight.
+    func hiddenHoverContains(_ point: CGPoint) -> Bool {
+        var area = frame(for: collapsed)
+        if cameraCapsule, let camera = physicalCamera {
+            area = area.union(camera.insetBy(dx: -NotchLayout.systemPillHoverOutset.side, dy: 0))
+            area = area.union(CGRect(x: area.minX, y: screen.maxY - menuBarHeight, width: area.width, height: 1))
+        }
+        return point.x >= area.minX && point.x < area.maxX && point.y >= area.minY && point.y <= screen.maxY
     }
 
     func contains(_ point: CGPoint, in size: CGSize) -> Bool {

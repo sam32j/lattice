@@ -49,7 +49,8 @@ struct NotchCapsuleMusicStrip: View {
         // A song is named as it starts and while the pointer rests on its
         // cover, and a strip on its way out leaves as it was. Otherwise the
         // cover and bars say enough.
-        let named = !service.peeking && (trackNotice != nil || service.capsuleMusicTitleShown || (live ? service.musicStripNamesSong : snapshot?.namesSong == true))
+        let named = trackNotice != nil || service.capsuleMusicTitleShown
+            || (live ? service.musicStripNamesSong : snapshot?.namesSong == true)
         let restingSize = NotchMusicNoticeLayout.capsuleSize(title: named ? title : nil, artist: artist, geometry: geometry)
         let rowSize = size ?? restingSize
         // While hovered, the unnamed pill grows symmetrically by `rowSize.width - restingSize.width`

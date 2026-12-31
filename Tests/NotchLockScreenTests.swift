@@ -73,20 +73,18 @@ enum NotchLockScreenTests {
         typealias Layout = NotchLockScreenLayout
         for idle in [NotchIdleContent.battery, .agents] {
             suite.expect(!NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: idle,
-                hiddenUntilHover: false, showsHiddenActivity: false),
+                hiddenUntilHover: false),
                 "unlock morphs directly to selected idle content instead of retracting first")
         }
         suite.expect(NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: .none,
-            hiddenUntilHover: false, showsHiddenActivity: false),
+            hiddenUntilHover: false),
             "an empty unlock destination retracts behind the camera")
         suite.expect(NotchLockScreenSupport.retractsOnUnlock(hasActivity: false, idle: .agents,
-            hiddenUntilHover: true, showsHiddenActivity: true),
+            hiddenUntilHover: true),
             "hide-until-hover suppresses idle content on unlock")
         suite.expect(!NotchLockScreenSupport.retractsOnUnlock(hasActivity: true, idle: .none,
-            hiddenUntilHover: true, showsHiddenActivity: true)
-            && NotchLockScreenSupport.retractsOnUnlock(hasActivity: true, idle: .none,
-                hiddenUntilHover: true, showsHiddenActivity: false),
-            "a hidden island hands off to activity only when explicitly allowed")
+            hiddenUntilHover: true),
+            "a hidden island hands off to a running activity")
         // Measured on the lock screen of a 1470 by 956 point display: the
         // clock ends 236 points from the top, the login controls take 218.
         let measured = CGRect(x: 0, y: 0, width: 1470, height: 956)

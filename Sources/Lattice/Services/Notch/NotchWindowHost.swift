@@ -2801,6 +2801,7 @@ private final class NotchCanvas: NSView {
         activationButton.target = activationButton
         activationButton.action = #selector(NotchActivationButton.invoke)
         activationButton.setAccessibilityIdentifier("notch.activation")
+        activationButton.menuSource = host
         addSubview(activationButton)
         edge.fillColor = nil
         updateContrast()
@@ -4514,6 +4515,9 @@ private final class NotchCanvas: NSView {
 final class NotchActivationButton: NSButton {
     var willPress: (() -> Void)?
     var activate: (() -> Void)?
+    /// The island this button lies over. A right-click here is meant for it.
+    weak var menuSource: NSView?
+    override func menu(for event: NSEvent) -> NSMenu? { menuSource?.menu(for: event) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     // With Keyboard navigation on, a click would focus the button, and macOS
     // draws its focus ring around the camera it sits behind.

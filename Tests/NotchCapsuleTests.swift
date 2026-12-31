@@ -343,7 +343,7 @@ enum NotchCapsuleTests {
                             == CGRect(origin: .zero, size: strip),
                          "a click anywhere on a closed capsule opens the island")
             let sizes = NotchModule.allCases.map { geometry.expandedSize(module: $0) }
-                + [geometry.peek, geometry.notificationPreviewSize(contentHeight: 120)]
+                + [geometry.notificationPreviewSize(contentHeight: 120)]
             for size in sizes {
                 let capsule = body(size, geometry)
                 let corner = min(NotchLayout.capsuleRadius(height: capsule.height), capsule.width / 2)
@@ -363,10 +363,8 @@ enum NotchCapsuleTests {
                              && abs(capsule.width + NotchLayout.shoulder(height: size.height) * 2 - size.width) < 0.001,
                              "the capsule is as wide as the hanging island's body, which its page and buttons are laid around")
             }
-            // The peek's row is as tall as its navigation, 36 points.
-            suite.expect(geometry.safeContentTop - gap == geometry.peek.height - geometry.safeContentTop - 36 - gap
-                         && geometry.safeContentTop == NotchLayout.bottomInset,
-                         "a peek, a drop or a notification card keeps even margins inside the capsule")
+            suite.expect(geometry.safeContentTop == NotchLayout.bottomInset,
+                         "a drop or a notification card keeps even margins inside the capsule")
         }
     }
 
