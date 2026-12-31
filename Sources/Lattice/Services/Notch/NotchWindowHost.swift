@@ -2081,6 +2081,8 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     func close() {
         missionControlTimer?.invalidate()
         missionControlTimer = nil
+        // Takes back the request to read the system's island often.
+        staysInOverview = false
         panel.visibilityDidChange = nil
         cancelRelocation()
         animationGeneration += 1
