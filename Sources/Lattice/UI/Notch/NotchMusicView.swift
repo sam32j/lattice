@@ -697,6 +697,8 @@ struct NotchMusicVolumeControls: View {
     private var level: Double? {
         mixer.systemOutputVolume.map { mixer.systemOutputMuted == true ? 0 : $0 }
     }
+    /// An output can be muted without telling its volume.
+    private var symbolLevel: Double { mixer.systemOutputMuted == true ? 0 : level ?? 0.5 }
 
     private func adjust(volume: Double? = nil, muted: Bool? = nil) {
         NotchService.shared.noteOwnLevelAdjustment(.volume)
@@ -708,7 +710,7 @@ struct NotchMusicVolumeControls: View {
             Button {
                 if let muted = mixer.systemOutputMuted { adjust(muted: !muted) }
             } label: {
-                NotchLevelMark(name: NotchLevelSymbol.volume(level ?? 0.5))
+                NotchLevelMark(name: NotchLevelSymbol.volume(symbolLevel))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(foreground.opacity(0.72))
                     .frame(width: 18, height: 24)
