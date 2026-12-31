@@ -8,15 +8,14 @@ import SwiftUI
 /// in plain words, where it lives, and its shortcut, so the bar teaches the
 /// faster way while being used.
 struct CommandBarView: View {
-    /// Where this copy is drawn: the island's own, or the bar's window, which
-    /// follows how the bar was presented.
-    var presentation: CommandBarPresentation? = nil
+    /// Where this copy is drawn: in the open island, or in the bar's window,
+    /// which looks the same hanging from the island and floating.
+    let presentation: CommandBarPresentation
 
     @ObservedObject private var service = CommandBarService.shared
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var uninstaller = AppUninstaller.shared
     @ObservedObject private var homebrew = HomebrewManager.shared
-    @Environment(\.colorScheme) private var colorScheme
     @FocusState private var searchFocused: Bool
     @State private var showHomebrewDetails = false
 
@@ -25,8 +24,8 @@ struct CommandBarView: View {
     /// the bar home. Dragging rides on AppKit's own window dragging — the
     /// same machinery a title bar uses — rather than a SwiftUI gesture, whose
     /// translation is read in a coordinate space that moves with the window
-    /// and jitters under its own feet.
-    private struct DragHandle: NSViewRepresentable {
+    /// and jitters under its own feet. On the island the bar is pulled off it.
+    struct DragHandle: NSViewRepresentable {
         func makeNSView(context: Context) -> HandleView { HandleView() }
         func updateNSView(_ view: HandleView, context: Context) {}
 
@@ -42,6 +41,10 @@ struct CommandBarView: View {
             override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
             override func mouseDown(with event: NSEvent) {
+                if let window, CommandBarService.shared.presentation != .window {
+                    CommandBarService.shared.pullBar(in: window)
+                    return
+                }
                 if event.clickCount == 2 {
                     CommandBarService.shared.resetPanelPosition()
                     return
@@ -80,27 +83,31 @@ struct CommandBarView: View {
     }
 
     private var text: CommandBarFeatureStrings { FeatureStrings.commandBar(l10n.language) }
-    private var shownAs: CommandBarPresentation { presentation ?? service.presentation }
-    private var metrics: CommandBarMetrics { CommandBarMetrics(shownAs) }
-    /// Out of the island the bar is dark like it.
-    private var presentationScheme: ColorScheme { shownAs == .window ? colorScheme : .dark }
+    private var metrics: CommandBarMetrics { CommandBarMetrics(presentation) }
     /// Where the field's symbol, the rows' icons and every card start.
     private var textInset: CGFloat { metrics.inset + CommandBarMetrics.rowPadding }
 
     var body: some View {
         CommandBarWindowLayout { content }
-            .frame(width: presentation == .island ? nil : metrics.width)
-            .background { dragHandle }
+            // The island has a handle of its own, as large as it is.
+            .background { if presentation != .island { DragHandle().accessibilityHidden(true) } }
             .background {
-                if shownAs != .island {
-                    CommandBarBackdrop(cornerRadius: metrics.radius, hangsFromIsland: shownAs == .droplet)
+                if presentation != .island {
+                    CommandBarBackdrop(cornerRadius: metrics.radius)
+                    // The window server leaves the glass out of its own hit
+                    // test, as it does the island's, and a click beside the
+                    // rows reached the window behind. A fill too faint to see
+                    // keeps every click on the bar in this window.
+                    RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+                        .fill(Color.black.opacity(0.01))
                 }
             }
             // The island cuts it to its own shape, which takes a moment to
             // fold after a list that is already gone.
             .clipShape(RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
-                .inset(by: shownAs == .island ? -metrics.listCeiling : 0))
-            .environment(\.colorScheme, presentationScheme)
+                .inset(by: presentation == .island ? -metrics.listCeiling : 0))
+            // Dark like the island, wherever it is.
+            .environment(\.colorScheme, .dark)
             .onAppear {
                 focusSearch()
                 service.barDidAppear()
@@ -161,12 +168,6 @@ struct CommandBarView: View {
     /// would hand its own empty text back to the search.
     private var isShown: Bool {
         presentation == .island ? service.presentation == .island : service.presentation != .island
-    }
-
-    /// Only the bar's own window moves; the others belong to the island.
-    @ViewBuilder
-    private var dragHandle: some View {
-        if shownAs == .window { DragHandle().accessibilityHidden(true) }
     }
 
     private func focusSearch() {
@@ -347,7 +348,7 @@ struct CommandBarView: View {
             .padding(.bottom, 3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: CommandBarMetrics.headingHeight, alignment: .bottom)
-            .overlay { dragHandle }
+            .overlay { DragHandle().accessibilityHidden(true) }
             .accessibilityAddTraits(.isHeader)
     }
 

@@ -4,21 +4,24 @@
 import CoreGraphics
 import Foundation
 
-/// The bar's sizes, by where it shows. The list's height follows from its
+/// The bar's sizes, by where it shows. Its rows and its text are the same
+/// everywhere, and hanging from the island it is the bar that floats, so
+/// pulled off the island it stays what it was. The list's height follows from its
 /// rows alone, so the bar knows how tall it opens before anything is drawn.
 struct CommandBarMetrics: Equatable {
     /// The bar's width. Inside the island it takes the island's own instead.
     let width: CGFloat
     let fieldHeight: CGFloat
-    let fieldFontSize: CGFloat
-    let rowHeight: CGFloat
-    let iconSize: CGFloat
     let radius: CGFloat
     /// Between the bar's edge and a row's highlight. The island has margins
     /// of its own.
     let inset: CGFloat
     /// As tall as the list ever gets before it scrolls.
     let listCeiling: CGFloat
+
+    let fieldFontSize: CGFloat = 17
+    let rowHeight: CGFloat = 38
+    let iconSize: CGFloat = 24
 
     /// Between a row's highlight and its icon, which the field's symbol lines up with.
     static let rowPadding: CGFloat = 10
@@ -30,15 +33,10 @@ struct CommandBarMetrics: Equatable {
 
     init(_ presentation: CommandBarPresentation) {
         switch presentation {
-        case .window:
-            width = 640; fieldHeight = 58; fieldFontSize = 20; rowHeight = 40; iconSize = 26
-            radius = 26; inset = 8; listCeiling = 430
-        case .droplet:
-            width = 520; fieldHeight = 52; fieldFontSize = 17; rowHeight = 38; iconSize = 24
-            radius = 24; inset = 8; listCeiling = 342
+        case .window, .droplet:
+            width = 560; fieldHeight = 52; radius = 24; inset = 8; listCeiling = 382
         case .island:
-            width = 424; fieldHeight = 40; fieldFontSize = 16; rowHeight = 36; iconSize = 22
-            radius = 0; inset = 0; listCeiling = 306
+            width = 424; fieldHeight = 40; radius = 0; inset = 0; listCeiling = 322
         }
     }
 

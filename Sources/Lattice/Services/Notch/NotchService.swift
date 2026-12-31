@@ -1718,9 +1718,9 @@ final class NotchService: ObservableObject {
     /// The open island around the Command Bar: as wide as any other page, and
     /// as tall as the bar below the camera.
     var commandBarSurfaceSize: CGSize {
-        let bar = commandBarHeight ?? CommandBarMetrics(.island).fieldHeight
+        let field = CommandBarMetrics(.island).fieldHeight
         return CGSize(width: geometry.expandedWidth,
-                      height: min(geometry.screen.height - 48, geometry.safeContentTop + bar + NotchLayout.bottomInset))
+                      height: geometry.commandBarHeight(around: commandBarHeight ?? field, field: field))
     }
 
     /// A floating capsule's closed strips run from one round end to the
@@ -3871,6 +3871,7 @@ final class NotchService: ObservableObject {
         var presented = expanded ? expandedGeometry : geometry
         presented.surfaceShift = surfaceShift
         presented.surfaceLift = surfaceLift
+        if showingCommandBar { presented = presented.aroundCommandBar }
         applyShrinkingPageClipOverflow(to: size, transition: contentTransition, turnsHubPage: turnsHubPage)
         windowHost?.setContentRestingHeight(hoverCentredContentHeight)
         windowHost?.present(size: size, geometry: presented, animated: animated,
@@ -7083,16 +7084,15 @@ final class NotchService: ObservableObject {
 
 extension NotchService {
     /// Where a drop for the Command Bar leaves the closed island: its visible
-    /// shape on screen, a capsule without the margins it floats in, or nil
-    /// when the island cannot show one. The bar opens on the display the
-    /// pointer is on, so the island must be there.
-    func commandBarDropSource() -> CGRect? {
+    /// shape on screen, without its shoulders and the margins a capsule
+    /// floats in, or nil when the island cannot show one. The bar opens on
+    /// the display the pointer is on, so the island must be there.
+    func commandBarDropSource() -> CommandBarIsland? {
         guard acceptsSystemFeedback, !hiddenUntilHover, !fullscreenCompact, !expanded,
               panel?.isVisible == true, let frame = windowHost?.visibleFrame, !frame.isEmpty,
               // The top pixel row is the screen's too, where CGRect.contains says no.
               NSMouseInRect(NSEvent.mouseLocation, geometry.screen, false) else { return nil }
-        let gap = geometry.floatingGap ?? 0
-        return frame.insetBy(dx: 0, dy: min(gap, frame.height / 2 - 1))
+        return CommandBarIsland(closed: frame, geometry: geometry)
     }
 
     /// Hands over the island's panel with the keyboard in it, still closed, so
@@ -7125,6 +7125,14 @@ extension NotchService {
         installEventMonitors()
         syncVisibleConsumers()
         panel?.makeKey()
+    }
+
+    /// The bar inside the open island, on screen.
+    var commandBarFrame: CGRect? {
+        guard showingCommandBar, let island = windowHost?.visibleFrame else { return nil }
+        let width = geometry.contentWidth, top = island.maxY - geometry.commandBarTop
+        let height = min(max(0, top - island.minY), commandBarHeight ?? CommandBarMetrics(.island).fieldHeight)
+        return CGRect(x: island.midX - width / 2, y: top - height, width: width, height: height)
     }
 
     /// Puts `window` just under the island's, so what grows out of its edge

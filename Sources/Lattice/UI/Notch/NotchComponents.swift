@@ -948,7 +948,7 @@ struct NotchSurfaceBackground: View {
                 translucentOrBlack
             }
             if showsGlass || showsTranslucent {
-                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.45), location: 1)],
+                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(Self.rowsDimming(height: presentation.contourBottom)), location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: max(1, presentation.contourBottom))
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -961,6 +961,13 @@ struct NotchSurfaceBackground: View {
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// How dark the glass under the Command Bar still is at the lip. Around
+    /// the field alone it clears only a little: over so short a way the island
+    /// went from black to bright through the middle of its one line.
+    static func rowsDimming(height: CGFloat) -> Double {
+        0.8 - 0.35 * Double(min(1, max(0, (height - 110) / 190)))
     }
 
     /// The dimming over the glass, from the top of the island to its lip.

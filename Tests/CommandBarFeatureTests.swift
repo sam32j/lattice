@@ -3541,7 +3541,8 @@ enum CommandBarDropletContract {
                      "a key while the drop falls shows the bar before the field or its search takes the key")
         let shows = service.components(separatedBy: "CommandBarDroplet.shared.drop(from: island").dropFirst().first?
             .components(separatedBy: "\n            return\n").first ?? ""
-        suite.expect(shows.contains("panel.alphaValue = 1") && shows.contains("layer.add(appear, forKey: \"appear\")")
+        suite.expect(shows.contains("panel.alphaValue = 1") && shows.contains("Self.fadeIn(panel, over: fade)")
+                     && body(service, "private static func fadeIn(").contains("layer.add(appear, forKey: \"appear\")")
                      && !shows.contains("animator()"),
                      "the bar shows at once and fades in through Core Animation, not through main thread alpha steps")
         let revealed = shows.components(separatedBy: "panel.alphaValue = 1").dropFirst().first ?? ""

@@ -99,7 +99,8 @@ struct NotchView: View {
     }
 
     private var shape: NotchShape {
-        NotchShape.island(height: service.surfaceSize.height, geometry: service.geometry)
+        NotchShape.island(height: service.surfaceSize.height,
+                          geometry: service.showingCommandBar ? service.geometry.aroundCommandBar : service.geometry)
     }
 
     @ViewBuilder private var surface: some View {
@@ -300,14 +301,16 @@ struct NotchView: View {
     }
 
     /// The Command Bar in the open island: its field below the camera, its
-    /// list below the field, and the island as tall as the two.
+    /// list below the field, and the island as tall as the two. All around
+    /// them the island is the handle that pulls the bar out.
     private var commandBarPage: some View {
         CommandBarView(presentation: .island)
             .frame(width: service.geometry.contentWidth)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { service.updateCommandBarHeight($0) }
-            .padding(.top, service.geometry.safeContentTop)
+            .padding(.top, service.geometry.commandBarTop)
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+            .background { CommandBarView.DragHandle().accessibilityHidden(true) }
     }
 
     /// The open island names no page. Its top row holds the page's own

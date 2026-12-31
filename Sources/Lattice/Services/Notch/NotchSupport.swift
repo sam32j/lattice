@@ -480,6 +480,11 @@ enum NotchLayout {
         return (round + (open.top - round) * settled, round + (open.bottom - round) * settled, open.continuous * settled)
     }
     static let openingRadius: CGFloat = 64
+    static let openTopRadius: CGFloat = 38
+    /// All four corners around the Command Bar on a display whose camera is an
+    /// island of its own: a bare field is a pill like it, and the list opens
+    /// out of it with the corners it had.
+    static var commandBarRadius: CGFloat { surfaceRadius(height: .infinity) }
 
     /// The outline of such an island. It has the same elements at every size
     /// as the capsule's, so every frame of a resize blends.
@@ -576,7 +581,7 @@ enum NotchLayout {
     }
 
     /// A closed capsule is round at its ends; an open one keeps the island's corners.
-    static func capsuleRadius(height: CGFloat) -> CGFloat { min(max(0, height) / 2, 38) }
+    static func capsuleRadius(height: CGFloat) -> CGFloat { min(max(0, height) / 2, openTopRadius) }
 
     /// The bare capsule at rest is shorter than the gap between an
     /// activity's wings, closer to the phone's proportions.
@@ -2996,7 +3001,7 @@ struct NotchGeometry: Equatable {
     /// true half circles, as the system's pill does.
     var roundsEnds: Bool { cameraCapsule || besideSystemIsland != nil }
     /// The open island's top corners: as round as the capsule it opens from.
-    var openTopRadius: CGFloat { 38 }
+    var openTopRadius = NotchLayout.openTopRadius
     /// The camera's centre line below the island's top edge.
     var cameraCentreY: CGFloat? {
         physicalCamera.map { (screen.maxY - floatingDrop) - $0.midY }
@@ -3061,6 +3066,22 @@ struct NotchGeometry: Equatable {
     /// Below a camera, or below the space it would take. A capsule has
     /// neither, so what it shows keeps even margins inside it.
     var safeContentTop: CGFloat { floats ? NotchLayout.bottomInset : cameraHeight + 10 }
+    /// The island as the Command Bar opens in it: rounder where the camera is
+    /// an island of its own, and with its usual corners anywhere else.
+    var aroundCommandBar: NotchGeometry {
+        var around = self
+        if roundsEnds { around.openTopRadius = NotchLayout.commandBarRadius }
+        return around
+    }
+    /// Where the Command Bar starts. In a pill its field comes right up under
+    /// the camera, being half as tall again as its text, so that by itself it
+    /// stands in the middle.
+    var commandBarTop: CGFloat { cameraCapsule ? max(NotchLayout.bottomInset, cameraHeight - 3) : safeContentTop }
+    /// The island around a bar this tall, field and list.
+    func commandBarHeight(around bar: CGFloat, field: CGFloat) -> CGFloat {
+        let pill = cameraCapsule ? commandBarTop * 2 + field : 0
+        return min(screen.height - 48, max(pill, commandBarTop + bar + NotchLayout.bottomInset))
+    }
     /// The top row wraps the camera, a page's own controls on either side,
     /// when each side keeps its wing: 100 points, which the compact preset
     /// leaves, or the player's cover. Narrower layouts keep a full row below

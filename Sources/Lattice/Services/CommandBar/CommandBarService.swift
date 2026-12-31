@@ -224,9 +224,13 @@ final class CommandBarService: ObservableObject {
     /// The island's panel while the bar is open inside it.
     private weak var islandHost: NSPanel?
     /// Where the drop leaves the island, read as the bar takes the keyboard.
-    private var dropSource: CGRect?
+    private var dropSource: CommandBarIsland?
     /// What moves the window's lower edge as the list grows and shrinks.
     private let panelMotion = CommandBarPanelMotion()
+    /// What carries the bar as it is pulled off the island.
+    private let pull = CommandBarPull()
+    /// Where the bar was pulled from, while it floats for the rest of this opening.
+    private var home: CommandBarPresentation?
     /// Set while a new fit waits for its turn, so one turn fits once.
     private var refitting = false
     /// Keys typed before the field was drawn, kept in order for it.
@@ -414,6 +418,7 @@ final class CommandBarService: ObservableObject {
     private func claimKeyboard(with panel: NSPanel) {
         CommandBarDroplet.shared.cancel()
         dropSource = nil
+        home = nil
         let style = CommandBarPresentation.style()
         if style == .island, let host = NotchService.shared.claimCommandBarKeyboard() {
             islandHost = host
@@ -446,7 +451,7 @@ final class CommandBarService: ObservableObject {
         if presentation == .droplet, let island = dropSource {
             installMonitors(for: panel)
             guard !reopening else { focusField(in: panel); return }
-            hang(panel, below: island)
+            hang(panel, below: island.frame)
             focusField(in: panel)
             // Still unseen: what is typed while the drop falls lands in the field.
             CommandBarDroplet.shared.drop(from: island, into: panel.frame) {
@@ -463,23 +468,28 @@ final class CommandBarService: ObservableObject {
                 // once it shows, in case anything took it while the drop fell.
                 panel.makeKey()
                 self.focusField(in: panel)
-                guard fade > 0, let layer = panel.contentView?.layer else { return }
-                let appear = CABasicAnimation(keyPath: "opacity")
-                appear.fromValue = 0
-                appear.toValue = 1
-                appear.duration = fade
-                appear.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                layer.add(appear, forKey: "appear")
+                if fade > 0 { Self.fadeIn(panel, over: fade) }
             }
             return
         }
         presentation = .window
-        position(panel)
+        // Pulled off the island, it stays where it was put.
+        if home == nil { position(panel) }
         installMonitors(for: panel)
         if !reopening { panelMotion.open(panel) }
         panel.orderFrontRegardless()
         panel.makeKey()
         focusField(in: panel)
+    }
+
+    private static func fadeIn(_ panel: NSPanel, over length: TimeInterval) {
+        guard let layer = panel.contentView?.layer else { return }
+        let appear = CABasicAnimation(keyPath: "opacity")
+        appear.fromValue = 0
+        appear.toValue = 1
+        appear.duration = length
+        appear.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(appear, forKey: "appear")
     }
 
     /// The size the bar's window takes for what it shows now.
@@ -495,14 +505,17 @@ final class CommandBarService: ObservableObject {
 
     /// Below the island, centred on it, where the drop lands.
     private func hang(_ panel: NSPanel, below island: CGRect) {
+        panel.setFrame(hangingFrame(of: panel, below: island), display: true)
+    }
+
+    private func hangingFrame(of panel: NSPanel, below island: CGRect) -> NSRect {
         let size = fittingSize(of: panel)
         let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: island.midX, y: island.maxY - 1)) }?
             .visibleFrame ?? NSScreen.pointerVisibleFrame
         panelScreen = screen
         let x = min(max(island.midX - size.width / 2, screen.minX + 16), screen.maxX - 16 - size.width)
         let top = island.minY - CommandBarDropletMotion.landingGap
-        panel.setFrame(NSRect(x: x, y: max(screen.minY + 16, top - size.height), width: size.width, height: size.height),
-                       display: true)
+        return NSRect(x: x, y: max(screen.minY + 16, top - size.height), width: size.width, height: size.height)
     }
 
     /// The field takes the keyboard the moment the bar is ordered in, so the
@@ -574,6 +587,9 @@ final class CommandBarService: ObservableObject {
         restoreSuspendedInputSource()
         removeMonitors()
         panelMotion.stop()
+        pull.stop()
+        panel?.level = .floating
+        home = nil
         // A drop takes the bar's shape on the way back, so the window goes at
         // once. In its own window it fades away as the system's panels do.
         panel?.animationBehavior = dropped == nil ? .utilityWindow : .none
@@ -3241,7 +3257,7 @@ final class CommandBarService: ObservableObject {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let host = NSHostingController(rootView: CommandBarView())
+        let host = NSHostingController(rootView: CommandBarView(presentation: .window))
         // The window's height moves on its own; the bar draws from its top.
         host.sizingOptions = []
         panel.contentViewController = host
@@ -3285,12 +3301,10 @@ final class CommandBarService: ObservableObject {
         guard let panel else { return }
         let screen = panel.screen?.visibleFrame ?? panelScreen ?? NSScreen.pointerVisibleFrame
         panelScreen = screen
-        let draggedOffset = CGSize(
-            width: panel.frame.midX - screen.midX,
-            height: panel.frame.maxY - (screen.minY + screen.height * 0.72))
-        let origin = CommandBarPreferences.clampedPanelOrigin(
-            size: panel.frame.size, in: screen, offset: draggedOffset)
+        let origin = Self.reachableOrigin(of: panel.frame, in: screen)
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        // Pulled off the island it floats for now, and opens there again.
+        guard home == nil else { return }
         let offset = CGSize(width: panel.frame.midX - screen.midX,
                             height: panel.frame.maxY - (screen.minY + screen.height * 0.72))
         let encoded = CommandBarPreferences.encodePositionOffset(offset)
@@ -3301,9 +3315,115 @@ final class CommandBarService: ObservableObject {
         }
     }
 
+    /// The corner that brings a bar let go of at `frame` wholly onto `screen`.
+    private static func reachableOrigin(of frame: NSRect, in screen: NSRect) -> CGPoint {
+        CommandBarPreferences.clampedPanelOrigin(size: frame.size, in: screen, offset: CGSize(
+            width: frame.midX - screen.midX, height: frame.maxY - (screen.minY + screen.height * 0.72)))
+    }
+
+    /// Follows a press beside the controls of a bar the island holds.
+    func pullBar(in window: NSWindow) {
+        guard presentation != .window else { return }
+        // Brought in unseen at the press, the bar is ready the moment it comes off.
+        if presentation == .island, let panel, let frame = frameInIsland {
+            panelMotion.stop()
+            panel.animationBehavior = .none
+            panel.alphaValue = 0
+            panel.setFrame(frame, display: true)
+            panel.orderFrontRegardless()
+        }
+        pull.follow(in: window, hanging: presentation == .droplet ? panel : nil) { [self] start in
+            letGo(heldAt: start)
+        } dropped: { [self] in
+            finishPull()
+        }
+        if presentation == .island { panel?.orderOut(nil) }
+    }
+
+    /// The bar's window laid over the bar in the open island, row on row.
+    private var frameInIsland: NSRect? {
+        guard let bar = NotchService.shared.commandBarFrame else { return nil }
+        let metrics = CommandBarMetrics(.window)
+        let lift = (metrics.fieldHeight - CommandBarMetrics(.island).fieldHeight) / 2
+        return NSRect(x: bar.minX - metrics.inset, y: bar.minY,
+                      width: bar.width + metrics.inset * 2, height: bar.height + lift)
+    }
+
+    /// The bar comes off the island as the window it floats in, with all it
+    /// shows. Out of the open island it starts as large as it was in there
+    /// and opens to its own size in the hand, while the island folds behind it.
+    private func letGo(heldAt start: CGPoint) -> NSPanel? {
+        let inIsland = frameInIsland
+        guard let panel, presentation == .droplet || presentation == .island && inIsland != nil else { return nil }
+        let origin = presentation
+        home = origin
+        presentation = .window
+        panelScreen = NSScreen.pointerVisibleFrame
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        CommandBarDroplet.shared.cancel()
+        // Over the island it comes out of, until it is let go.
+        panel.level = NotchPanel.normalLevel
+        panel.hasShadow = true
+        guard origin == .island, let frame = inIsland else {
+            panel.orderFrontRegardless()
+            return panel
+        }
+        let caret = (islandHost?.firstResponder as? NSTextView)?.selectedRange()
+        let size = fittingSize(of: panel)
+        panel.setFrame(frame, display: true)
+        panel.alphaValue = 1
+        panel.orderFrontRegardless()
+        Self.fadeIn(panel, over: 0.08)
+        installMonitors(for: panel)
+        NotchService.shared.dismissCommandBar()
+        islandHost = nil
+        panel.makeKey()
+        if focusField(in: panel), let caret, let editor = panel.firstResponder as? NSTextView,
+           NSMaxRange(caret) <= (editor.string as NSString).length {
+            editor.setSelectedRange(caret)
+        }
+        panelMotion.grow(panel, to: size, around: (start.x - frame.minX) / frame.width)
+        pull.stretch()
+        return panel
+    }
+
+    /// Let go of, the bar stays there, or glides back onto the screen.
+    private func finishPull() {
+        guard let panel, panel.isVisible else { return }
+        let screen = panel.screen?.visibleFrame ?? panelScreen ?? NSScreen.pointerVisibleFrame
+        panelScreen = screen
+        var frame = pull.frame(at: fittingSize(of: panel))
+        frame.origin = Self.reachableOrigin(of: frame, in: screen)
+        pull.settle(panel, in: frame) { panel.level = .floating }
+    }
+
+    /// Puts a bar pulled off the island back on it.
+    private func returnToIsland() {
+        guard let panel, panel.isVisible, let home else { return }
+        if home == .island {
+            guard let host = NotchService.shared.claimCommandBarKeyboard() else { return }
+            let frame = panel.frame
+            self.home = nil
+            pull.stop()
+            panelMotion.stop()
+            islandHost = host
+            presentation = .island
+            panel.orderOut(nil)
+            CommandBarDroplet.shared.retract(from: frame)
+            present(panel, reopening: false)
+        } else if let island = NotchService.shared.commandBarDropSource() {
+            self.home = nil
+            dropSource = island
+            presentation = .droplet
+            pull.settle(panel, in: hangingFrame(of: panel, below: island.frame)) { panel.hasShadow = false }
+        }
+    }
+
     /// The way back: a double-click beside the bar's controls returns it to
-    /// the spot it opens on by default, sliding there.
+    /// the spot it opens on by default, sliding there, or to the island it
+    /// was pulled from.
     func resetPanelPosition() {
+        guard home == nil else { returnToIsland(); return }
         UserDefaults.standard.removeObject(forKey: DefaultsKey.commandBarPositionOffset)
         guard let panel, panel.isVisible, presentation == .window else { return }
         position(panel, animated: true)

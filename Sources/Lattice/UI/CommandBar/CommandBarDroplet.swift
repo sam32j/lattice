@@ -17,12 +17,12 @@ final class CommandBarDroplet {
     private let bead = CALayer()
     private var generation = 0
     /// Where the last drop fell from, for the bar to rise back there.
-    private var island: CGRect?
+    private var island: CommandBarIsland?
     /// A drop still on its way, before the bar shows.
     private var falling = false
     /// That drop's motion, where it plays and when it began, and what shows
     /// the bar, fading in over the seconds it is given.
-    private var fall: (motion: CommandBarDropletMotion, edge: CGFloat, centerX: CGFloat, begin: CFTimeInterval)?
+    private var fall: (motion: CommandBarDropletMotion, root: CommandBarIsland, begin: CFTimeInterval)?
     private var reveal: ((TimeInterval) -> Void)?
 
     private init() {
@@ -39,14 +39,14 @@ final class CommandBarDroplet {
     }
 
     /// How dense the drop is where the glass bar takes over from it, or it from the bar.
-    private static let landedOpacity: Float = 0.65
+    private static let landedOpacity: Float = 0.88
 
     private static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Lets the drop fall from `island` into the bar's frame `bar`, both on
     /// screen. `revealed` runs once it has opened into the bar, for the bar
     /// itself to take its place, fading in over the seconds it is given.
-    func drop(from island: CGRect, into bar: CGRect,
+    func drop(from island: CommandBarIsland, into bar: CGRect,
               revealed: @escaping (TimeInterval) -> Void) {
         cancel()
         self.island = island
@@ -54,16 +54,15 @@ final class CommandBarDroplet {
         let current = generation
         falling = true
         let field = Self.field(of: bar)
-        let area = Self.area(island: island, reaching: bar)
+        let area = Self.area(island: island.frame, reaching: bar)
         let local = Self.local(area)
-        let edge = CommandBarDropletMotion.rootDepth
-        let centerX = island.midX - area.minX
-        let motion = CommandBarDropletMotion.drop(edge: edge, centerX: centerX, bar: local(bar), field: local(field))
+        let root = CommandBarIsland(frame: local(island.frame), radius: island.radius)
+        let motion = CommandBarDropletMotion.drop(edge: root.frame.maxY, centerX: root.frame.midX, bar: local(bar), field: local(field))
         let begin = CACurrentMediaTime()
-        fall = (motion, edge, centerX, begin)
+        fall = (motion, root, begin)
         reveal = revealed
         prepare(in: area)
-        play(motion, edge: edge, centerX: centerX, begin: begin, completion: nil)
+        play(motion, from: root, begin: begin, completion: nil)
         // The bar takes over once the shape has all but arrived, and the
         // drop fades through the last of its swing on top of it.
         CATransaction.begin()
@@ -100,7 +99,7 @@ final class CommandBarDroplet {
         let now = CACurrentMediaTime()
         let length = CommandBarDropletMotion.hurriedReveal
         play(fall.motion.remainder(from: fall.motion.frameIndex(at: now - fall.begin), within: length),
-             edge: fall.edge, centerX: fall.centerX, begin: now, completion: nil)
+             from: fall.root, begin: now, completion: nil)
         reveal(length)
         fadeOut(current, from: density, duration: length)
         // On screen now, before the key's search runs on this turn of the main thread.
@@ -119,16 +118,15 @@ final class CommandBarDroplet {
         }
         let current = generation
         let field = Self.field(of: bar)
-        let area = Self.area(island: island, reaching: bar)
+        let area = Self.area(island: island.frame, reaching: bar)
         let local = Self.local(area)
-        let edge = CommandBarDropletMotion.rootDepth
-        let centerX = island.midX - area.minX
+        let root = CommandBarIsland(frame: local(island.frame), radius: island.radius)
         let fieldRect = local(field)
-        let motion = CommandBarDropletMotion.retract(edge: edge, centerX: centerX, bar: local(bar), field: fieldRect)
+        let motion = CommandBarDropletMotion.retract(edge: root.frame.maxY, centerX: root.frame.midX, bar: local(bar), field: fieldRect)
         prepare(in: area)
         // The bar was glass, and thickens into the island's black on its way.
         thicken(from: Self.landedOpacity, over: motion.duration / 2)
-        play(motion, edge: edge, centerX: centerX, begin: CACurrentMediaTime()) { [weak self] in
+        play(motion, from: root, begin: CACurrentMediaTime()) { [weak self] in
             guard let self, self.generation == current else { return }
             self.panel?.orderOut(nil)
         }
@@ -159,11 +157,37 @@ final class CommandBarDroplet {
         let now = CACurrentMediaTime()
         let back = fall.motion.rewound(from: fall.motion.frameIndex(at: now - fall.begin),
                                        within: CommandBarDropletMotion.rewindLength)
-        play(back, edge: fall.edge, centerX: fall.centerX, begin: now) { [weak self] in
+        play(back, from: fall.root, begin: now) { [weak self] in
             guard let self, self.generation == current else { return }
             self.panel?.orderOut(nil)
         }
         return true
+    }
+
+    // MARK: The bar pulled out of the island
+
+    /// Draws the liquid between `island` and a bar pulled out of it, both on
+    /// screen, in a window that holds it until its torn ends are gone.
+    func draw(_ tether: CommandBarTether, from island: CommandBarIsland, to bar: CGRect, between sides: ClosedRange<CGFloat>) {
+        let room = CommandBarTether.reach * 3
+        // As wide as the bar, whatever width the island is folding through.
+        let width = CommandBarMetrics(.droplet).width
+        let area = CGRect(x: (island.frame.midX - width / 2).rounded(), y: island.frame.minY - room,
+                          width: width, height: room + island.radius + CommandBarTether.depth)
+        if panel?.isVisible != true || panel?.frame.size != area.size {
+            cancel()
+            prepare(in: area)
+        } else if panel?.frame != area {
+            panel?.setFrame(area, display: false)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bead.bounds = .zero
+        neck.path = tether.path(from: CommandBarIsland(frame: Self.local(area)(island.frame), radius: island.radius),
+                                bar: area.maxY - bar.maxY,
+                                centerX: (sides.lowerBound + sides.upperBound) / 2 - area.minX,
+                                span: (sides.upperBound - sides.lowerBound) / 2)
+        CATransaction.commit()
     }
 
     // MARK: Drawing
@@ -234,7 +258,7 @@ final class CommandBarDroplet {
         NotchService.shared.orderBelowIsland(panel)
     }
 
-    private func play(_ motion: CommandBarDropletMotion, edge: CGFloat, centerX: CGFloat, begin: CFTimeInterval,
+    private func play(_ motion: CommandBarDropletMotion, from root: CommandBarIsland, begin: CFTimeInterval,
                       completion: (() -> Void)?) {
         guard let last = motion.frames.last, motion.duration > 0 else { completion?(); return }
         let times = motion.keyTimes.map { NSNumber(value: $0) }
@@ -252,7 +276,7 @@ final class CommandBarDroplet {
         CATransaction.setDisableActions(true)
         if let completion { CATransaction.setCompletionBlock(completion) }
         neck.add(animation("path", motion.frames.map {
-            CommandBarDropletMotion.neckPath($0, edge: edge, centerX: centerX)
+            CommandBarDropletMotion.neckPath($0, from: root)
         }), forKey: "drop")
         bead.add(animation("bounds", motion.frames.map { NSValue(rect: CGRect(origin: .zero, size: $0.bead.size)) }),
                  forKey: "dropBounds")
@@ -260,7 +284,7 @@ final class CommandBarDroplet {
                  forKey: "dropPosition")
         bead.add(animation("cornerRadius", motion.frames.map { NSNumber(value: Double($0.radius)) }), forKey: "dropRadius")
         // Where the last frame leaves everything, once the animations are gone.
-        neck.path = CommandBarDropletMotion.neckPath(last, edge: edge, centerX: centerX)
+        neck.path = CommandBarDropletMotion.neckPath(last, from: root)
         bead.bounds = CGRect(origin: .zero, size: last.bead.size)
         bead.position = CGPoint(x: last.bead.midX, y: last.bead.midY)
         bead.cornerRadius = last.radius

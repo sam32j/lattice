@@ -7,6 +7,7 @@ import QuartzCore
 /// Brings the bar's window in, whole, from a little under its size, and moves
 /// its lower edge as its list grows and shrinks, with the field above it
 /// staying where it is, one step per frame of the display the bar is on.
+/// Pulled out of the island it also widens there, around where it is held.
 final class CommandBarPanelMotion: NSObject {
     /// The size the bar arrives from, in thousandths, which the height's
     /// spring brings up to all of it as closely as it brings a height.
@@ -16,6 +17,9 @@ final class CommandBarPanelMotion: NSObject {
 
     private weak var panel: NSPanel?
     private var spring = CommandBarHeightSpring(0)
+    private var width = CommandBarHeightSpring(0)
+    /// The share of the bar's width that stays in place as it widens.
+    private var anchor: CGFloat = 0.5
     private var zoom = CommandBarHeightSpring(fullScale)
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
@@ -38,16 +42,32 @@ final class CommandBarPanelMotion: NSObject {
     }
 
     func resize(_ panel: NSPanel, to height: CGFloat) {
-        guard !Self.reducesMotion else { stop(); set(height, of: panel); return }
+        guard !Self.reducesMotion else { stop(); set(CGSize(width: panel.frame.width, height: height), of: panel); return }
         if link == nil {
-            guard abs(panel.frame.height - height) >= 1 else { set(height, of: panel); return }
+            guard abs(panel.frame.height - height) >= 1 else {
+                set(CGSize(width: panel.frame.width, height: height), of: panel)
+                return
+            }
             start(panel)
         }
         spring.aim(at: height)
     }
 
+    /// The bar out of the island takes the size it has in a window of its own.
+    func grow(_ panel: NSPanel, to size: CGSize, around anchor: CGFloat) {
+        stop()
+        self.anchor = anchor
+        guard !Self.reducesMotion else { set(size, of: panel); return }
+        start(panel)
+        width = CommandBarHeightSpring(panel.frame.width, duration: 0.34)
+        spring = CommandBarHeightSpring(panel.frame.height, duration: 0.34)
+        width.aim(at: size.width)
+        spring.aim(at: size.height)
+    }
+
     private func start(_ panel: NSPanel) {
         spring = CommandBarHeightSpring(panel.frame.height)
+        width = CommandBarHeightSpring(panel.frame.width)
         self.panel = panel
         last = 0
         let link = panel.displayLink(target: self, selector: #selector(step(_:)))
@@ -68,9 +88,10 @@ final class CommandBarPanelMotion: NSObject {
         // After a busy main thread the bar goes on from where it was.
         let time = last == 0 ? link.duration : min(link.targetTimestamp - last, 1.0 / 30)
         last = link.targetTimestamp
-        if !spring.isSettled {
+        if !spring.isSettled || !width.isSettled {
             spring.advance(by: time)
-            set(spring.value, of: panel)
+            width.advance(by: time)
+            set(CGSize(width: width.value, height: spring.value), of: panel)
         }
         if !zoom.isSettled {
             zoom.advance(by: time)
@@ -78,7 +99,7 @@ final class CommandBarPanelMotion: NSObject {
         }
         // The shadow is cast by what is drawn, so it grows along.
         panel.invalidateShadow()
-        if spring.isSettled, zoom.isSettled { stop() }
+        if spring.isSettled, width.isSettled, zoom.isSettled { stop() }
     }
 
     /// Draws the bar smaller around its middle, in a window that already has
@@ -95,10 +116,10 @@ final class CommandBarPanelMotion: NSObject {
         CATransaction.commit()
     }
 
-    private func set(_ height: CGFloat, of panel: NSPanel) {
+    private func set(_ size: CGSize, of panel: NSPanel) {
         var frame = panel.frame
-        frame.origin.y = frame.maxY - height
-        frame.size.height = height
+        frame.origin = CGPoint(x: frame.minX - (size.width - frame.width) * anchor, y: frame.maxY - size.height)
+        frame.size = size
         panel.setFrame(frame, display: true)
     }
 }
