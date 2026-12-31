@@ -82,6 +82,12 @@ enum NotchHoverTests {
             func reset() { performs = true; commandPending = false; accepts = true; sent = [] }
         }
     }
+    /// The banners whose originals are off the screen while the island shows them.
+    final class NotchNotificationService {
+        static let shared = NotchNotificationService()
+        var hidden = Set<UUID>()
+        func restoreNative(_ id: UUID) -> Bool { hidden.remove(id) != nil }
+    }
     /// The strip's track by title; the real snapshot also holds its cover and geometry.
     struct NotchCompactMusicSnapshot: Equatable {
         let title: String
@@ -1680,6 +1686,22 @@ enum NotchHoverTests {
             service.notice = notice
             service.scheduleNoticeDismissal(after: notice.event.duration)
             service.updateBounds()
+        }
+        // Menus growing under a banner can leave it no room to be read.
+        for (sideRoom, moved, held, returns) in [(200.0, true, false, false), (0, true, false, true),
+                                                 (0, false, false, false), (0, true, true, false)] {
+            let service = fixture(false)
+            service.geometry = NotchGeometry(screen: service.geometry.screen, safeAreaTop: 0, cameraWidth: 0,
+                                             menuBarHeight: 24, compactSideRoom: sideRoom, silhouette: .capsule)
+            let notice = banner(String(repeating: "A long message ", count: 12))
+            arrive(service, notice)
+            service.noticeExpanded = held
+            NotchNotificationService.shared.hidden = moved ? [notice.notificationID!] : []
+            service.returnUnreadableBanner()
+            expect((service.notice == nil) == returns
+                   && NotchNotificationService.shared.hidden.isEmpty == (returns || !moved),
+                   "a banner left without room goes back to macOS, unless it is open or macOS no longer has it")
+            NotchNotificationService.shared.hidden = []
         }
         for physical in [false, true] {
             let service = fixture(physical)

@@ -305,6 +305,14 @@ final class NotchNotificationService: ObservableObject {
         placeNative()
     }
 
+    /// The island has to let go of this banner, so its original comes back.
+    /// False when there is none to bring back, as one closed instead of moved.
+    func restoreNative(_ id: UUID) -> Bool {
+        guard shownIDs.remove(id) != nil else { return false }
+        placeNative()
+        return true
+    }
+
     /// Runs once the current pass is over, when the island has already taken
     /// or passed over every banner that just arrived.
     private func placeNative() {

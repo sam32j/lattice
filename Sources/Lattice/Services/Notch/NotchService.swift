@@ -4846,6 +4846,18 @@ final class NotchService: ObservableObject {
             refreshPresentation(animated: true, transitionContent: !fades || wasBare == isBare ? .none
                                 : isBare ? .dismiss : .reveal)
         } else { syncScreenEdgeClicks() }
+        returnUnreadableBanner()
+    }
+
+    /// A banner the menus or the system's island no longer leave room to read
+    /// goes back to macOS, which shows it whole.
+    private func returnUnreadableBanner() {
+        guard geometry.floats, noticeCanPresent, !noticeExpanded,
+              let id = notice?.notificationID, let content = notice?.notification,
+              !NotchCapsuleLayout.notificationFits(title: content.compactTitle, message: content.compactDetail,
+                                                   geometry: geometry),
+              NotchNotificationService.shared.restoreNative(id) else { return }
+        dismissNotice()
     }
 
     /// Only a laptop reports its lid, and only a laptop can lose its
@@ -4931,7 +4943,11 @@ final class NotchService: ObservableObject {
         let access = NotchQuickAccessEditing.presentationConfiguration(
             editing: expanded && selected == .hub && LatticeHubService.shared.isEditing)
         next.quickAccessBottomInset = access.hasBottom ? NotchQuickAccessLayout.gutter : 0
-        if next != geometry { menuSpaceGeneration += 1; geometry = next }
+        if next != geometry {
+            menuSpaceGeneration += 1
+            geometry = next
+            DispatchQueue.main.async { [weak self] in self?.returnUnreadableBanner() }
+        }
         // A new camera or bar, such as a notch fit being adjusted, measures the
         // menus again at once rather than leaving the wings off until the timer.
         if !sameMenuBar { readMenuSpace() }

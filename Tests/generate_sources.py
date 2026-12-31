@@ -1941,7 +1941,7 @@ def main():
               "    private func missionControlDidRestore()",
               "    func resumeDeferredCaptureIfReady()",
               "    private var holdsNotification:", "    private func holdNotification(",
-              "    private func syncNoticeWithPreferences(",
+              "    private func syncNoticeWithPreferences(", "    private func returnUnreadableBanner()",
               "    private func releaseNotification(", "    private func scheduleNoticeDismissal(",
               "    private func dismissNotice(", "    private func endDeparture(", "    private var noticeCanPresent:",
               "    private func syncHiddenHoverMonitoring(", "    private func removeHiddenHoverMonitors(",
@@ -2007,6 +2007,7 @@ def main():
           + declaration(notch, "    private func capsuleNoticeSize(").replace("private func", "func", 1)
           + "}\nextension NotchScreenEdgeClickTests {\nfinal class Service: State {\n"
           + "func open(_ module: NotchModule? = nil) { openings += 1; opened = module; expanded = true; syncScreenEdgeClicks() }\n"
+          + "func returnUnreadableBanner() {}\n"
           + "func openAccessoryNotice() { open(.hub) }\nfunc openCleanedLinkNotice() { cleanedLinkOpenings += 1; open(.hub) }\n"
           + "func refreshPresentation(animated: Bool, transitionContent: NotchContentTransition = .none) { syncScreenEdgeClicks() }\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
@@ -2106,6 +2107,7 @@ def main():
               .replace("NotchSupport.coversMenus()", "UserDefaults.standard.coversMenus")
               .replace("        noteTimerActivityStart()\n", "")
           + declaration(notch, "    private func applyMenuSpace(").replace("private func", "func", 1)
+          + "func returnUnreadableBanner() {}\n"
           + declaration(notch, "    func presentCapture(")
               .replace("content: AnyView, actions: AnyView? = nil", "content: Bool, actions: Bool? = nil")
               .replace("NotchSupport.routesCapturePreviews()", "routesCaptures")
