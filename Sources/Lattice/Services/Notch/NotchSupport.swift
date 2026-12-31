@@ -1497,10 +1497,38 @@ enum NotchCapsuleLayout {
         return (nil, false)
     }
 
-    /// Whether a message has room for any of its words. Its mark alone, in
-    /// the middle, says more than a mark pushed aside by words cut to nothing.
-    static func messageShowsText(room: CGFloat) -> Bool { room >= symbolWidth + spacing + minimumMessageWidth }
-    static let minimumMessageWidth: CGFloat = 16
+    /// Which of a message's words `room` leaves beside a mark `mark` wide.
+    /// Each shows whole or with enough of it to read; the detail goes first,
+    /// then the title. The mark alone, in the middle, says more than a mark
+    /// pushed aside by words cut to nothing.
+    static func wordsShown(title: String, detail: String, mark: CGFloat = symbolWidth, room: CGFloat)
+        -> (title: Bool, detail: Bool) {
+        // Measured widths come back from a rounded surface.
+        let room = room - mark - spacing + 0.01
+        let titleWidth = width(title, font: titleFont), detailWidth = width(detail, font: detailFont)
+        // A reading on its own, as a charge, shrinks before it is cut.
+        guard titleWidth > 0 else {
+            return (false, detailWidth > 0 && room >= min(detailWidth * minimumReadingScale, minimumTextWidth))
+        }
+        return (room >= min(titleWidth, minimumTextWidth),
+                detailWidth > 0 && room >= titleWidth + groupSpacing + min(detailWidth, minimumTextWidth))
+    }
+    /// The least of a longer text worth showing, about six characters.
+    static let minimumTextWidth: CGFloat = 40
+    static let minimumReadingScale: CGFloat = 0.6
+
+    /// Whether a mirrored banner has room for its sender and enough of its
+    /// message to read. Without it the island leaves the banner to macOS,
+    /// which shows it whole, rather than hiding it behind a few letters.
+    static func notificationFits(title: String, message: String, geometry: NotchGeometry) -> Bool {
+        func needed(_ text: String, _ font: NSFont) -> CGFloat { min(width(text, font: font), minimumBannerText) }
+        let messageWidth = needed(message, detailFont)
+        return contentRoom(width: availableWidth(geometry).rounded(.down), geometry: geometry) + 0.01
+            >= notificationIconSide(geometry) + spacing + needed(title, titleFont)
+                + (messageWidth > 0 ? groupSpacing + messageWidth : 0)
+    }
+    static let minimumBannerText: CGFloat = 90
+
     /// Whether a notice's one word fits whole, at most a little smaller.
     /// Shrunk further it is hard to read, and cut short it says nothing its
     /// mark does not, so then the mark stands alone in the bare capsule.
@@ -1537,6 +1565,11 @@ enum NotchCapsuleLayout {
     static func calendarTitle(_ countdown: NotchCalendarCountdown, language: AppLanguage) -> String {
         let title = countdown.event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? FeatureStrings.notchCalendar(language).untitled : title
+    }
+
+    /// The room a strip of one kind can have at most.
+    static func contentRoom(maximum: CGFloat, geometry: NotchGeometry) -> CGFloat {
+        min(maximum - endPadding * 2, contentRoom(width: availableWidth(geometry).rounded(.down), geometry: geometry))
     }
 
     /// The row a notice reads in: its mark, its title and its detail, or a

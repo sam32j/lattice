@@ -1922,6 +1922,21 @@ enum NotchHoverTests {
         expect(reading.show(full) && reading.noticeFitsInPlace, "a new reading of the same level eases to its width in place")
         expect(reading.show(bright) && !reading.noticeFitsInPlace, "another kind of notice replaces it the usual way")
 
+        // A floating capsule squeezed by the menus leaves a message to macOS,
+        // whose own banner only leaves once the island has taken it.
+        let crowded = fixture(false)
+        crowded.geometry = NotchGeometry(screen: CGRect(x: -1920, y: 900, width: 1920, height: 1080),
+                                         safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24, compactSideRoom: 8,
+                                         silhouette: .capsule)
+        let message = banner("A message much longer than the room beside the menus")
+        expect(crowded.geometry.floats && !crowded.show(message) && crowded.notice == nil,
+               "a capsule too short for a message leaves it to macOS")
+        expect(crowded.show(volume) && !crowded.show(message) && crowded.notice?.event == .volume,
+               "and keeps what it was showing")
+        crowded.dismissNotice()
+        crowded.geometry.compactSideRoom = 300
+        expect(crowded.show(message), "with room to read it the capsule shows the message")
+
         // A burst keeps the banner's width, so the island does not resize
         // with each message and a banner held near its end stays in reach.
         let wide = banner(String(repeating: "A long message in a busy chat ", count: 8))

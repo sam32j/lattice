@@ -1742,7 +1742,9 @@ final class NotchService: ObservableObject {
     private func capsuleNoticeSize(_ notice: NotchNotice) -> CGSize {
         var size = capsuleNoticeSurface(notice)
         guard notice.notification != nil else { return size }
-        if notice.minimumWings != .zero { size.width = max(size.width, bannerCapsuleWidth) }
+        if notice.minimumWings != .zero {
+            size.width = max(size.width, min(bannerCapsuleWidth, NotchCapsuleLayout.availableWidth(geometry).rounded(.down)))
+        }
         bannerCapsuleWidth = size.width
         return size
     }
@@ -1763,14 +1765,21 @@ final class NotchService: ObservableObject {
                 return layout.surface(content: layout.choicesContent(notice.choices, room: room),
                                       maximum: layout.Maximum.notice, geometry: geometry)
             }
-            let room = layout.contentRoom(width: layout.availableWidth(geometry), geometry: geometry)
-            return layout.surface(content: notice.isSingleWord && !layout.wordFits(notice.detail, room: room)
-                                    ? layout.symbolWidth
-                                    : layout.noticeContent(title: notice.title, detail: notice.detail,
-                                                           level: notice.level != nil),
+            let room = layout.contentRoom(maximum: layout.Maximum.notice, geometry: geometry)
+            // The capsule takes no room for words it does not show.
+            let shown = notice.level != nil ? (title: true, detail: true)
+                : notice.isSingleWord ? (title: false, detail: layout.wordFits(notice.detail, room: room))
+                : layout.wordsShown(title: notice.title, detail: notice.detail, room: room)
+            return layout.surface(content: layout.noticeContent(title: shown.title ? notice.title : "",
+                                                                detail: shown.detail ? notice.detail : "",
+                                                                level: notice.level != nil),
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
-        return layout.surface(content: layout.notificationContent(title: content.compactTitle, message: content.compactDetail,
+        let shown = layout.wordsShown(title: content.compactTitle, detail: content.compactDetail,
+                                      mark: layout.notificationIconSide(geometry),
+                                      room: layout.contentRoom(maximum: layout.Maximum.notification, geometry: geometry))
+        return layout.surface(content: layout.notificationContent(title: shown.title ? content.compactTitle : "",
+                                                                 message: shown.detail ? content.compactDetail : "",
                                                                  geometry: geometry),
                               maximum: layout.Maximum.notification, geometry: geometry)
     }
@@ -3339,14 +3348,19 @@ final class NotchService: ObservableObject {
     func show(_ incoming: NotchNotice) -> Bool {
         guard acceptsIndicators, NotchSupport.routes(incoming.event),
               NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded) else { return false }
+        let keepsPreview = noticeExpanded && incoming.notificationID != nil
+            && windowHost?.containsHover(NSEvent.mouseLocation) == true
+        // Beside long menus or the system's own island a floating capsule can
+        // be too short for a message. It stays with macOS, in its own banner.
+        if geometry.floats, !keepsPreview, let content = incoming.notification,
+           !NotchCapsuleLayout.notificationFits(title: content.compactTitle, message: content.compactDetail,
+                                                geometry: geometry) { return false }
         noticeWork?.cancel(); noticeWork = nil
         var incoming = incoming
         if incoming.notification != nil, let shown = notice, shown.notification != nil, noticeCanPresent, !noticeExpanded {
             incoming.minimumWings = shown.wings(in: geometry)
         }
         incoming.coveredWings = notice == nil ? activityWings : notice?.coveredWings
-        let keepsPreview = noticeExpanded && incoming.notificationID != nil
-            && windowHost?.containsHover(NSEvent.mouseLocation) == true
         // Slider and key bursts only replace the displayed value. They never
         // restart a window resize or enqueue another layout animation.
         let isMusicTrackNotice = incoming.event == .track && compactActivity == .music
