@@ -24,6 +24,9 @@ struct NotchNotice: Equatable {
     /// A banner that replaces one still on screen keeps at least its wings,
     /// so a burst of messages does not resize the island with each one.
     var minimumWings = NotchNoticeWings.zero
+    /// The sides of the live activity it shows over beside a camera, read once
+    /// as it arrives so its width holds still while it shows.
+    var coveredWings: NotchNoticeWings? = nil
     /// Actual battery percentage (0–100) for `.battery` and `.accessory` notices.
     var batteryPercent: Int? = nil
     /// Whether the Mac battery is plugged in / charging for `.battery` notices.
@@ -71,9 +74,27 @@ struct NotchNotice: Equatable {
         return geometry.noticeWings(preferredWings)
     }
 
+    /// The sides its content asks for. Over a live activity a short notice
+    /// grows both of the activity's sides alike instead, and only as far as it
+    /// needs: fitted to its own content, the whole island seemed to slip
+    /// sideways each time one came and went.
+    var preferredWings: NotchNoticeWings {
+        let fitted = contentWings
+        guard let coveredWings, holdsActivityCentre else { return fitted }
+        let growth = max(0, fitted.leading - coveredWings.leading, fitted.trailing - coveredWings.trailing)
+        return NotchNoticeWings(leading: coveredWings.leading + growth, trailing: coveredWings.trailing + growth)
+    }
+
+    /// A mark with a word, a reading or an input source beside it. A long name
+    /// or a message keeps its own sides, which would leave a wide empty band.
+    private var holdsActivityCentre: Bool {
+        level == nil && notification == nil && event != .track && event != .accessory
+            && (title.isEmpty || !choices.isEmpty)
+    }
+
     /// Each side as wide as what it shows, so neither ends in a band of
     /// empty black: the island reaches further toward its wider side.
-    var preferredWings: NotchNoticeWings {
+    private var contentWings: NotchNoticeWings {
         if let notification {
             let fitted = NotchNotificationBannerLayout.wings(for: notification)
             return NotchNoticeWings(leading: max(minimumWings.leading, fitted.leading),
@@ -1618,6 +1639,19 @@ final class NotchService: ObservableObject {
                                                       reading: NotchCalendarSupport.currentReading(countdown))
         guard trailing < leading else { return nil }
         return NotchNoticeWings(leading: leading, trailing: trailing)
+    }
+
+    /// The sides of the activity showing beside a camera, with the muted
+    /// microphone's place on its right. A song's name comes and goes with the
+    /// pointer, so the music strip counts without it.
+    var activityWings: NotchNoticeWings? {
+        guard !geometry.floats, !fullscreenCompact, compactActivity != nil else { return nil }
+        let strip = compactActivityGeometry
+        let wing = strip.compactActivityWingWidth
+        guard wing > 0, !strip.compactActivityUsesFooter else { return nil }
+        var wings = watchStripWings ?? calendarStripWings ?? NotchNoticeWings(leading: wing, trailing: wing)
+        wings.trailing += persistentMicMuteExtraWidth
+        return wings
     }
 
     /// How far the island's centre sits right of the camera's. Only a closed
@@ -3351,6 +3385,7 @@ final class NotchService: ObservableObject {
         if incoming.notification != nil, let shown = notice, shown.notification != nil, noticeCanPresent, !noticeExpanded {
             incoming.minimumWings = shown.wings(in: geometry)
         }
+        incoming.coveredWings = notice == nil ? activityWings : notice?.coveredWings
         let keepsPreview = noticeExpanded && incoming.notificationID != nil
             && windowHost?.containsHover(NSEvent.mouseLocation) == true
         // Slider and key bursts only replace the displayed value. They never

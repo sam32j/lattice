@@ -1950,7 +1950,7 @@ def main():
         "    private func musicStripHolds(", "    var compactActivity:",
         "    var compactActivityGeometry:", "    private func compactGeometry(", "    private func activityGeometry(", "    var compactActivities:",
         "    private func measuring<", "    private func readCompactActivities()", "    var compactCompanion:",
-        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var surfaceShift:", "    func collapse(",
+        "    var surfaceSize:", "    private var hoverRestingSurface:", "    private var besideHoverRestingSize:", "    private var hoverLeanShift:", "    var noticeGeometry:", "    private var closedRestingSurface:", "    var restingStripGeometry:", "    var activityWings:", "    var surfaceShift:", "    func collapse(",
         "    private func detachCaptureIfClosingOnCollapse(",
         "    private func syncVisibleConsumers("])
     for call in ["NotchSupport.watchesMusicActivity", "NotchSupport.idleContent"]:

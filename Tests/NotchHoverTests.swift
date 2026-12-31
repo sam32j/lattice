@@ -142,6 +142,7 @@ enum NotchHoverTests {
         var capsuleMusicRefreshes = 0
         func refreshCapsuleMusic() { capsuleMusicRefreshes += 1 }
         var compactActivity: NotchCompactActivity?
+        var activityWings: NotchNoticeWings?
         var compactActivities: [NotchCompactActivity] = []
         var activityMenus = 0
         func showActivityMenu(with event: NSEvent?) { if !compactActivities.isEmpty { activityMenus += 1 } }
@@ -1788,6 +1789,19 @@ enum NotchHoverTests {
             expect(island.notice == nil && island.hiddenUntilHover, "and waits out of sight again after \(event)")
         }
 
+        // A notice reads the activity's sides as it arrives, and one that
+        // replaces it keeps them, whatever the activity does meanwhile.
+        let covering = fixture(false)
+        let sides = NotchNoticeWings(leading: 55, trailing: 55)
+        covering.activityWings = sides
+        expect(covering.show(NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: "doc.on.clipboard"))
+               && covering.notice?.coveredWings == sides, "a notice takes the sides of the activity it covers")
+        covering.activityWings = nil
+        expect(covering.show(NotchNotice(event: .clipboard, title: "", detail: "Cleaned", symbol: "link"))
+               && covering.notice?.coveredWings == sides, "a notice replacing another keeps the sides it covered")
+        covering.dismissNotice()
+        expect(covering.show(NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: "doc.on.clipboard"))
+               && covering.notice?.coveredWings == nil, "with no activity a notice keeps its own sides")
 
         // Notification replacement and preference changes run the production handlers.
         let exitRace = fixture(false)

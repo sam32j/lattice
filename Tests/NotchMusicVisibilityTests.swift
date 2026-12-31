@@ -409,7 +409,41 @@ enum NotchMusicVisibilityTests {
         naming.notice = notice
         suite.expect(naming.surfaceShift == naming.geometry.noticeShift(notice.wings(in: naming.geometry)),
                      "a notice over the strip keeps its own sides")
+        // A short notice grows the activity's sides alike, so the island's
+        // centre stays put as it comes and goes, and neither side draws in.
+        suite.expect(naming.activityWings == NotchNoticeWings(leading: musicWing, trailing: musicWing),
+                     "a song's name, which follows the pointer, is not part of the strip a notice covers")
+        var copied = NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: "doc.on.clipboard")
+        let alone = copied.preferredWings
+        suite.expect(alone.trailing > alone.leading, "precondition: a copy alone reaches further toward its word")
+        naming.namedMusicWings = nil
         naming.notice = nil
+        naming.persistentMicMuteExtraWidth = 24
+        naming.persistentMicMuteShift = 12
+        for activity in [nil, NotchNoticeWings(leading: 38, trailing: 60), NotchNoticeWings(leading: 72, trailing: 46)] {
+            naming.watchStripWings = activity
+            let strip = naming.surfaceSize, shift = naming.surfaceShift
+            copied.coveredWings = naming.activityWings
+            naming.notice = copied
+            suite.expect(naming.surfaceShift == shift && naming.surfaceSize.width >= strip.width,
+                         "a copy over an activity keeps the island's centre and never narrows it")
+            let wings = copied.preferredWings
+            suite.expect(wings.leading >= alone.leading && wings.trailing >= alone.trailing
+                         && (naming.surfaceSize.width == strip.width || wings.leading == alone.leading
+                             || wings.trailing == alone.trailing),
+                         "a copy over an activity fits its word and grows no further than it needs")
+            naming.notice = nil
+        }
+        naming.watchStripWings = nil
+        naming.persistentMicMuteExtraWidth = 0
+        naming.persistentMicMuteShift = 0
+        for kept in [notice, NotchNotice(event: .download, title: "Completed", detail: "Archive.zip", symbol: "arrow.down"),
+                     NotchNotice(event: .volume, title: "Volume", detail: "50%", symbol: "speaker.wave.2", level: 0.5)] {
+            var covering = kept
+            covering.coveredWings = NotchNoticeWings(leading: 90, trailing: 50)
+            suite.expect(covering.preferredWings == kept.preferredWings,
+                         "names, messages and levels keep the sides their content asks for")
+        }
         naming.expanded = true
         suite.expect(naming.surfaceShift == 0, "the open island stays on the camera's centre")
         naming.expanded = false
