@@ -161,10 +161,19 @@ final class LatticeHubService: ObservableObject {
                                             fallback: .quickLauncherDefault)
         shortcutRegistrationFailed = !hotkey.sync(enabled: enabled, shortcut: shortcut,
                                                   storageKey: DefaultsKey.quickLauncherShortcut)
+        setHoldsKeys(!shortcutRegistrationFailed)
+    }
+
+    /// The island's own shortcut stands in while this one has no keys.
+    private func setHoldsKeys(_ holds: Bool) {
+        guard GlobalShortcutRole.openLatticeHoldsKeys != holds else { return }
+        GlobalShortcutRole.openLatticeHoldsKeys = holds
+        if NotchSupport.isEnabled() { NotchService.shared.syncShortcut() }
     }
 
     func suspend() {
         hotkey.unregister()
+        setHoldsKeys(false)
         hide()
     }
 

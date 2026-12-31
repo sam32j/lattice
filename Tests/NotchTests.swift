@@ -1658,6 +1658,9 @@ enum NotchTests {
         suite.expect(!holds(), "the island shortcut lets its key go while Open Lattice opens the island")
         suite.expect(defaults.bool(forKey: DefaultsKey.notchShortcutEnabled),
                "an island shortcut that stands down stays saved")
+        GlobalShortcutRole.openLatticeHoldsKeys = false
+        suite.expect(holds(), "the island shortcut keeps working while another app owns Open Lattice's keys")
+        GlobalShortcutRole.openLatticeHoldsKeys = true
         suite.expect(!GlobalShortcutRole.activeRoles(isOn: { _ in true },
                                                      isReplaced: { $0.isReplacedByOpenLattice(in: defaults) })
                 .contains(.notch),

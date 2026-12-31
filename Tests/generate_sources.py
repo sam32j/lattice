@@ -2211,7 +2211,7 @@ def main():
           # The press handler the initializer installs, run on demand.
           + declaration(notch, "    private init() {").replace("    private init()", "    func installHotkey()", 1)
           + declaration(notch, "    func toggleFromShortcut()") + toggle[0]
-          + declaration(notch, "    private func syncShortcut()").replace("private func", "func", 1)
+          + declaration(notch, "    func syncShortcut()")
               .replace("NotchSupport.holdsShortcut()", "NotchSupport.holdsShortcut(in: ReviewDefaults.current)")
           + "}\n}\n")
     write("FileCacheDropRouting.swift", "import AppKit\nimport SwiftUI\n\nextension FileCacheDropRoutingContract {\n"

@@ -2021,7 +2021,7 @@ final class NotchService: ObservableObject {
     /// `open` already refuses while the island is suspended. Any defaults write
     /// syncs again, so it also waits while another shortcut field is recording,
     /// as the window layout keys do.
-    private func syncShortcut() {
+    func syncShortcut() {
         let shortcut = GlobalShortcut.saved(for: DefaultsKey.notchShortcut, fallback: .notchDefault)
         let failed = !hotkey.sync(enabled: NotchSupport.holdsShortcut() && !ShortcutCapture.isCapturing,
                                   shortcut: shortcut, storageKey: DefaultsKey.notchShortcut)

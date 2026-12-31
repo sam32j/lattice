@@ -405,6 +405,7 @@ private struct IslandShortcutRow: View {
     let title: String
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var notch = NotchService.shared
+    @ObservedObject private var launcher = LatticeHubService.shared
     /// The Lattice shortcut and where Lattice opens are set on other pages.
     @ObservedObject private var shortcutChanges = ShortcutSettingsObserver.shared
 
