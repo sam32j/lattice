@@ -620,10 +620,7 @@ struct ProcessManagerHUDHeader: View {
     var body: some View {
         let strings = FeatureStrings.processManagerList(l10n.language)
         HStack(spacing: 9) {
-            Image(systemName: AppFeature.killProcess.symbolName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
+            GlassIcon(symbol: AppFeature.killProcess.symbolName, size: 22)
             Text(FeatureStrings.processManager(l10n.language).pageTitle)
                 .font(.system(size: 13, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)

@@ -349,10 +349,6 @@ struct RadialMenuItem: Codable, Identifiable, Equatable {
         case .submenu: return "ellipsis.circle"
         }
     }
-
-    var effectiveSymbolName: String {
-        symbolName.isEmpty ? defaultSymbolName : symbolName
-    }
 }
 
 /// Quick toggle actions a slice can trigger. Raw values persist inside the

@@ -20,9 +20,8 @@ struct CleaningOverlayView: View {
 
     private var fullBlackoutContent: some View {
         VStack(spacing: 18) {
-            Image(systemName: "keyboard")
-                .font(.system(size: 48, weight: .regular))
-                .foregroundStyle(.white)
+            GlassIcon(symbol: "keyboard", size: 72)
+                .environment(\.colorScheme, .dark)
 
             Text(l10n.s.cleaningOverlayTitle)
                 .font(.system(size: 23, weight: .semibold))

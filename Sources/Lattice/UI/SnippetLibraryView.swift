@@ -89,9 +89,7 @@ struct SnippetLibraryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: "text.badge.plus")
-                .font(.system(size: 28))
-                .foregroundStyle(.secondary)
+            GlassIcon(symbol: "text.badge.plus", size: 38)
             Text(library.snippets.isEmpty ? text.emptyList : text.libraryEmpty)
                 .font(.callout)
                 .foregroundStyle(.secondary)

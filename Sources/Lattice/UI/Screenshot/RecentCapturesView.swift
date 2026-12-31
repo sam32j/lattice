@@ -59,7 +59,7 @@ struct RecentCapturesView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(text.title, systemImage: "photo.stack")
+            Label { Text(text.title) } icon: { GlassIcon(symbol: "photo.stack", size: 18) }
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
@@ -686,6 +686,7 @@ struct CaptureDeleteConfirmationButton: View {
     let action: () -> Void
     @Environment(\.notchRoundControls) private var roundControls
     @Environment(\.notchForeground) private var foreground
+    @Environment(\.notchHeaderIcons) private var drawsIcons
     @State private var armed = false
     @State private var hovered = false
     @State private var armedAt: Date?
@@ -795,10 +796,16 @@ struct CaptureDeleteConfirmationButton: View {
             resetConfirmation()
             action()
         } label: {
-            Image(systemName: armed ? "checkmark" : "trash")
-                .font(font)
-                .foregroundStyle(iconColor)
-                .contentTransition(.symbolEffect(.replace))
+            Group {
+                if drawsIcons, presentation == .control, !armed {
+                    GlassIcon(symbol: "trash", size: GlassIcon.headerSize)
+                } else {
+                    Image(systemName: armed ? "checkmark" : "trash")
+                        .font(font)
+                        .foregroundStyle(iconColor)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
                 .frame(width: width, height: height)
                 .background(backdrop, in: shape)
                 .overlay {

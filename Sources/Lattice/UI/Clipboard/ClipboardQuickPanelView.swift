@@ -273,9 +273,7 @@ struct ClipboardQuickPanelView: View {
 
     private func emptyState(_ message: String) -> some View {
         VStack(spacing: 10) {
-            Image(systemName: "doc.on.clipboard")
-                .font(.system(size: 27, weight: .light))
-                .foregroundStyle(.tertiary)
+            GlassIcon(symbol: "doc.on.clipboard", size: 38)
             Text(message)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)

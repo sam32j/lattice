@@ -76,9 +76,7 @@ struct CleanerView: View {
         @State private var pulse = false
 
         var body: some View {
-            LatticeSymbol(LatticeSymbol.cleanerSymbol)
-                .font(.system(size: size, weight: .light))
-                .foregroundStyle(.secondary)
+            GlassIcon(symbol: GlassIcon.cleaner, size: size * 1.4)
                 .opacity(animating && pulse ? 0.45 : 1)
                 .animation(animating ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .default,
                            value: pulse)
@@ -223,7 +221,7 @@ struct CleanerView: View {
     private var screenshotsCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: "camera.viewfinder").foregroundStyle(.secondary)
+                GlassIcon(symbol: "camera.viewfinder", size: 18)
                 Text(l10n.s.cleanerCatScreenshots)
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
@@ -348,7 +346,7 @@ struct CleanerView: View {
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .frame(width: 9)
-                        Image(systemName: "clock").foregroundStyle(.secondary)
+                        GlassIcon(symbol: "clock", size: 18)
                         Text(l10n.s.cleanerScheduleTitle)
                             .font(.system(size: 12, weight: .medium))
                         Spacer()
@@ -392,7 +390,7 @@ struct CleanerView: View {
     private var fullScheduleCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "clock").foregroundStyle(.secondary)
+                GlassIcon(symbol: "clock", size: 18)
                 Text(l10n.s.cleanerScheduleTitle)
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
@@ -686,10 +684,7 @@ struct CleanerView: View {
         } label: {
             HStack(spacing: 10) {
                 Toggle("", isOn: groupBinding(group)).labelsHidden().toggleStyle(.checkbox)
-                Image(systemName: group.icon)
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
+                GlassIcon(symbol: group.icon, size: 22)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title(for: group)).font(.system(size: 13, weight: .medium))
                     Text(caption(for: group))
@@ -820,8 +815,7 @@ struct PanelCleanerView: View {
         VStack(alignment: .leading, spacing: 10) {
             if showHeader {
                 HStack(spacing: 8) {
-                    LatticeSymbol(LatticeSymbol.cleanerSymbol)
-                        .font(.system(size: 13, weight: .semibold))
+                    GlassIcon(symbol: GlassIcon.cleaner, size: 18)
                     Text(l10n.s.cleanerName)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer()

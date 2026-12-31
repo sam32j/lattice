@@ -277,9 +277,7 @@ extension PanelHomebrewView {
             }
         } else if installed.isEmpty && online.isEmpty {
             islandStateCard {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(.white.opacity(0.45))
+                GlassIcon(symbol: "magnifyingglass", size: 28)
                 Text(String(format: strings.noOnlineFormat, trimmedQuery))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.65))
@@ -415,9 +413,7 @@ extension PanelHomebrewView {
 
     private var islandMissingState: some View {
         islandStateCard {
-            Image(systemName: "shippingbox")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(.white.opacity(0.55))
+            GlassIcon(symbol: "shippingbox", size: 34)
             Text(s.homebrewMissingTitle)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
@@ -890,9 +886,7 @@ extension PanelHomebrewView {
 
     private var hubMissingState: some View {
         VStack(spacing: 10) {
-            Image(systemName: "shippingbox")
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.secondary)
+            GlassIcon(symbol: "shippingbox", size: 40)
             Text(s.homebrewMissingTitle)
                 .font(.system(size: 13, weight: .semibold))
             Text(s.homebrewMissingBody)

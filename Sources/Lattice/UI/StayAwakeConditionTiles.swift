@@ -56,9 +56,7 @@ struct StayAwakeConditionTiles: View {
         } label: {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    Image(systemName: icon)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    GlassIcon(symbol: icon, size: 24, selected: selected)
                     Spacer(minLength: 4)
                     if selected {
                         Image(systemName: "checkmark.circle.fill")

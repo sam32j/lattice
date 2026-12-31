@@ -366,9 +366,7 @@ struct RadialChipFace: View {
                     .interpolation(.high)
                     .frame(width: iconSize, height: iconSize)
             } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: symbolSize, weight: .semibold))
-                    .foregroundStyle(symbolStyle)
+                glassIcon("music.note")
             }
         } else if item.symbolName.isEmpty, let customImage = RadialMenuIconStore.customIcon(for: item) {
             Image(nsImage: customImage)
@@ -380,11 +378,19 @@ struct RadialChipFace: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: iconSize, height: iconSize)
-        } else {
-            LatticeSymbol(item.effectiveSymbolName)
+        } else if !item.symbolName.isEmpty {
+            // Picked by hand, from every symbol the system has.
+            Image(systemName: item.symbolName)
                 .font(.system(size: symbolSize, weight: .semibold))
                 .foregroundStyle(symbolStyle)
+        } else {
+            glassIcon(item.defaultSymbolName)
         }
+    }
+
+    private func glassIcon(_ name: String) -> some View {
+        GlassIcon(symbol: name, size: size * 28 / 52,
+                  tint: highlighted ? profileColor.foreground(for: colorScheme) : nil)
     }
 }
 

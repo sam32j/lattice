@@ -180,9 +180,15 @@ struct CommandBarView: View {
         HStack(spacing: 10) {
             // It stands over the rows' icons, and turns into the category the
             // list is narrowed to.
-            Image(systemName: service.activeCategory?.symbolName ?? "magnifyingglass")
-                .font(.system(size: metrics.fieldFontSize - 2, weight: .medium))
-                .foregroundStyle(.secondary)
+            Group {
+                if let category = service.activeCategory {
+                    GlassIcon(symbol: category.symbolName, size: metrics.fieldFontSize + 6)
+                } else {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: metrics.fieldFontSize - 2, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
                 .frame(width: metrics.iconSize, height: metrics.iconSize)
                 .allowsHitTesting(false)
             if let title = fieldToken {
@@ -279,8 +285,7 @@ struct CommandBarView: View {
             service.setCategory(isActive ? nil : source)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: source.symbolName)
-                    .font(.system(size: 12.5, weight: .medium))
+                GlassIcon(symbol: source.symbolName, size: 18, selected: isActive)
                 if isActive {
                     Text(title)
                         .font(.system(size: 12, weight: .medium))
@@ -484,14 +489,6 @@ struct CommandBarView: View {
     private func iconView(_ entry: CommandBarEntry) -> some View {
         iconContent(entry)
             .frame(width: metrics.iconSize, height: metrics.iconSize)
-            .background {
-                // An app or file icon already has its own shape and padding,
-                // so a plate behind it reads as a second frame.
-                if entry.usesPlateIcon {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(entry.isActive ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.08))
-                }
-            }
             .overlay(alignment: .topTrailing) {
                 if entry.isActive {
                     let statusColor: Color = if case .warning = entry.trouble { .orange } else { .green }
@@ -507,9 +504,7 @@ struct CommandBarView: View {
     private func iconContent(_ entry: CommandBarEntry) -> some View {
         switch entry.icon {
         case .symbol(let name):
-            LatticeSymbol(name)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(entry.isActive ? Color.accentColor : Color.primary.opacity(0.85))
+            GlassIcon(symbol: name, size: metrics.iconSize, selected: entry.isActive)
         case .appIcon(let path), .filePath(let path):
             Image(nsImage: CommandBarIconCache.icon(forPath: path))
                 .resizable()

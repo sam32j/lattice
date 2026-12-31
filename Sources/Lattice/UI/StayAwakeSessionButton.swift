@@ -17,7 +17,7 @@ struct StayAwakeSessionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let symbol { Image(systemName: symbol).frame(width: 16) }
+                if let symbol { GlassIcon(symbol: symbol, size: 18, selected: selected) }
                 Text(title).lineLimit(1).minimumScaleFactor(0.75)
                 if symbol != nil { Spacer(minLength: 0) }
             }

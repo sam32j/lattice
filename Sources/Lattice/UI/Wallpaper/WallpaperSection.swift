@@ -150,8 +150,7 @@ struct WallpaperSection: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "photo.tv")
-                .font(.system(size: 13, weight: .semibold))
+            GlassIcon(symbol: "photo.tv", size: 18)
             Text(text.pageTitle)
                 .font(.system(size: 13, weight: .semibold))
             Spacer()
@@ -345,10 +344,7 @@ struct WallpaperSection: View {
 
     private var hudEmptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: emptySymbol)
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            GlassIcon(symbol: emptySymbol, size: 42)
             Text(emptyMessage)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)

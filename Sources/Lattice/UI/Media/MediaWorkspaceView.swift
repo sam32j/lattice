@@ -315,7 +315,7 @@ struct MediaWorkspaceView: View {
     private var header: some View {
         if showHeader {
             HStack(spacing: 9) {
-                Label { Text(l10n.s.mediaName) } icon: { LatticeSymbol(LatticeSymbol.mediaSymbol) }
+                Label { Text(l10n.s.mediaName) } icon: { GlassIcon(symbol: GlassIcon.media, size: compact ? 18 : 24) }
                     .font(.system(size: compact ? 12 : 16, weight: .semibold))
                 Spacer(minLength: 0)
                 Text(l10n.s.mediaLocalNote)
@@ -368,8 +368,7 @@ struct MediaWorkspaceView: View {
                 chooseInput()
             } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: selectedTool == .textExtractor ? "doc.text.viewfinder" : "doc.badge.plus")
-                        .font(.system(size: 16, weight: .semibold))
+                    GlassIcon(symbol: selectedTool == .textExtractor ? "doc.text.viewfinder" : "doc.badge.plus", size: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(inputTitle)
                             .font(.system(size: compact ? 11.5 : 12.5, weight: .semibold))
