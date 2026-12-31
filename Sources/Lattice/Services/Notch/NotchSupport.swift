@@ -1571,9 +1571,15 @@ enum NotchCapsuleLayout {
     /// them, or, where that has no room, as the widest title alone. A name
     /// cut short says less than the code beside it.
     static func choicesContent(_ choices: [NotchNotice.Words], room: CGFloat) -> CGFloat {
+        guard choicesShowTitle(choices, room: room) else { return symbolWidth }
         let titles = symbolWidth + spacing + choicesTitleWidth(choices)
         let names = choices.map { width($0.detail, font: detailFont) }.max() ?? 0
         return choicesShowDetail(choices, room: room) && names > 0 ? titles + groupSpacing + names : titles
+    }
+
+    /// Whether the widest title fits beside the mark, which stands alone otherwise.
+    static func choicesShowTitle(_ choices: [NotchNotice.Words], room: CGFloat) -> Bool {
+        symbolWidth + spacing + choicesTitleWidth(choices) <= choicesRoom(room)
     }
 
     /// Whether every one of them has room for its name, beside the widest title.

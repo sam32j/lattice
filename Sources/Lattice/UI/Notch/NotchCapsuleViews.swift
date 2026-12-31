@@ -175,7 +175,7 @@ struct NotchCapsuleNoticeView: View {
             : CapsuleLayout.choicesShowDetail(notice.choices, room: room)
         return HStack(spacing: CapsuleLayout.spacing) {
             mark
-            if !notice.title.isEmpty {
+            if !notice.title.isEmpty, CapsuleLayout.choicesShowTitle(notice.choices, room: room) {
                 Text(notice.title).capsuleTitle().fixedSize().modifier(NotchCopyNoticeFade(notice: notice))
                     .frame(width: CapsuleLayout.choicesTitleWidth(notice.choices), alignment: .leading)
             }

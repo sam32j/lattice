@@ -302,6 +302,10 @@ enum NotchCapsuleTests {
                      && Layout.choicesContent(sources, room: widest - 1)
                         == Layout.symbolWidth + Layout.spacing + Layout.choicesTitleWidth(sources),
                      "beside long menus every source shows its code alone, never a name cut short")
+        let circle = Layout.contentRoom(width: crowded.stripBodyHeight, geometry: crowded)
+        suite.expect(!Layout.choicesShowTitle(sources, room: circle)
+                     && Layout.choicesContent(sources, room: circle) == Layout.symbolWidth,
+                     "in the bare circle the keyboard mark stands alone, never a code cut by its edge")
     }
 
     private static func calendarLeadContracts(_ suite: TestSuite) {
