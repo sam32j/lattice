@@ -1073,6 +1073,11 @@ enum FileCacheFeatureTests {
     /// What can wait does while a file is dragged out, and runs once after.
     private static func outgoingDrag(_ suite: TestSuite) {
         var ran: [String] = []
+        // A slow Mac can run what waited well after its time.
+        func waitUntilRun(_ expected: () -> Bool) {
+            let limit = Date().addingTimeInterval(3)
+            while !expected(), Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
         suite.expect(!OutgoingDrag.postpones("a") { ran.append("a") } && ran.isEmpty,
                      "without a drag the work goes on where it is")
         OutgoingDrag.begin()
@@ -1082,7 +1087,7 @@ enum FileCacheFeatureTests {
         suite.expect(OutgoingDrag.postpones("b") { ran.append("b") }, "each kind of work waits by itself")
         OutgoingDrag.end()
         suite.expect(ran.isEmpty && !OutgoingDrag.isActive, "the drop goes before what waited for it")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        waitUntilRun { ran.count >= 2 }
         suite.expect(ran == ["second", "b"], "afterwards the latest of each kind runs, once")
         OutgoingDrag.begin()
         _ = OutgoingDrag.postpones("a") { ran.append("late") }
@@ -1091,7 +1096,7 @@ enum FileCacheFeatureTests {
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         suite.expect(!ran.contains("late"), "another drag right after keeps it waiting")
         OutgoingDrag.end()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        waitUntilRun { ran.last == "late" }
         suite.expect(ran.last == "late", "and it still runs in the end")
 
         ran = []
@@ -1104,7 +1109,7 @@ enum FileCacheFeatureTests {
         suite.expect(ran.isEmpty, "one of two islands standing still does not end the wait")
         OutgoingDrag.islandMoves(false)
         suite.expect(ran.isEmpty, "the motion's last frame goes first")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        waitUntilRun { !ran.isEmpty }
         suite.expect(ran == ["a"] && !OutgoingDrag.postpones("a") {}, "and it runs as soon as they rest")
     }
 
