@@ -11,7 +11,6 @@ struct DiskExclusionStrings {
     let addButton: String
     let removeButton: String
     let emptyTitle: String
-    let emptyDescription: String
     let caption: String
     /// The settings row that opens the list: what it keeps, not the action.
     let rowTitle: String
@@ -48,7 +47,6 @@ extension DiskExclusionStrings {
         addButton: "Add",
         removeButton: "Remove",
         emptyTitle: "No Disks Available",
-        emptyDescription: "Connect an external disk to exclude it from being ejected.",
         caption: "Disks in this list are never unmounted when using Eject all disks.",
         rowTitle: "Disks to keep mounted"
     )
@@ -61,7 +59,6 @@ extension DiskExclusionStrings {
         addButton: "Adicionar",
         removeButton: "Remover",
         emptyTitle: "Nenhum disco disponível",
-        emptyDescription: "Conecte um disco externo para excluí-lo da ejeção.",
         caption: "Os discos nesta lista nunca são desmontados ao ejetar todos os discos.",
         rowTitle: "Discos que permanecem montados"
     )
@@ -74,7 +71,6 @@ extension DiskExclusionStrings {
         addButton: "Ekle",
         removeButton: "Kaldır",
         emptyTitle: "Kullanılabilir Disk Yok",
-        emptyDescription: "Çıkarılmasını önlemek için harici bir disk bağlayın.",
         caption: "Bu listedeki sürücüler Tüm diskleri çıkar kullanılırken hiçbir zaman çıkarılmaz.",
         rowTitle: "Bağlı kalacak diskler"
     )
@@ -87,7 +83,6 @@ extension DiskExclusionStrings {
         addButton: "Добавить",
         removeButton: "Удалить",
         emptyTitle: "Нет доступных дисков",
-        emptyDescription: "Подключите внешний диск, чтобы исключить его из извлечения.",
         caption: "Диски из этого списка никогда не извлекаются при действии «Извлечь все диски».",
         rowTitle: "Диски, которые не извлекаются"
     )
@@ -100,7 +95,6 @@ extension DiskExclusionStrings {
         addButton: "Añadir",
         removeButton: "Quitar",
         emptyTitle: "No hay discos disponibles",
-        emptyDescription: "Conecta un disco externo para excluirlo de la expulsión.",
         caption: "Los discos de esta lista nunca se expulsan al expulsar todos los discos.",
         rowTitle: "Discos que se mantienen montados"
     )
@@ -113,7 +107,6 @@ extension DiskExclusionStrings {
         addButton: "Pridať",
         removeButton: "Odstrániť",
         emptyTitle: "Žiadne dostupné disky",
-        emptyDescription: "Pripojte externý disk a vylúčte ho z vysunutia.",
         caption: "Disky v tomto zozname sa nikdy neodpoja pri použití Vysunúť všetky disky.",
         rowTitle: "Disky, ktoré zostanú pripojené"
     )
@@ -126,7 +119,6 @@ extension DiskExclusionStrings {
         addButton: "Hinzufügen",
         removeButton: "Entfernen",
         emptyTitle: "Keine Volumes verfügbar",
-        emptyDescription: "Schließe ein externes Laufwerk an, um es vom Auswerfen auszuschließen.",
         caption: "Laufwerke in dieser Liste werden beim Auswerfen aller Festplatten niemals ausgeworfen.",
         rowTitle: "Festplatten, die verbunden bleiben"
     )
@@ -139,7 +131,6 @@ extension DiskExclusionStrings {
         addButton: "Ajouter",
         removeButton: "Retirer",
         emptyTitle: "Aucun disque disponible",
-        emptyDescription: "Connectez un disque externe pour l’exclure de l’éjection.",
         caption: "Les disques de cette liste ne sont jamais éjectés lors de l’éjection de tous les disques.",
         rowTitle: "Disques à garder montés"
     )
@@ -152,7 +143,6 @@ extension DiskExclusionStrings {
         addButton: "Aggiungi",
         removeButton: "Rimuovi",
         emptyTitle: "Nessun disco disponibile",
-        emptyDescription: "Collega un disco esterno per escluderlo dall’espulsione.",
         caption: "I dischi in questo elenco non vengono mai espulsi quando si espellono tutti i dischi.",
         rowTitle: "Dischi da mantenere montati"
     )
@@ -165,7 +155,6 @@ extension DiskExclusionStrings {
         addButton: "追加",
         removeButton: "削除",
         emptyTitle: "利用可能なディスクがありません",
-        emptyDescription: "取り出しから除外する外部ディスクを接続してください。",
         caption: "このリストにあるドライブは「すべてのディスクを取り出す」を実行しても取り出されません。",
         rowTitle: "マウントしたままにするディスク"
     )
@@ -178,7 +167,6 @@ extension DiskExclusionStrings {
         addButton: "추가",
         removeButton: "제거",
         emptyTitle: "사용 가능한 디스크 없음",
-        emptyDescription: "추출에서 제외할 외장 디스크를 연결하십시오.",
         caption: "이 목록에 있는 드라이브는 모든 디스크 추출 시 추출되지 않습니다.",
         rowTitle: "마운트 상태로 유지할 디스크"
     )
@@ -191,7 +179,6 @@ extension DiskExclusionStrings {
         addButton: "添加",
         removeButton: "移除",
         emptyTitle: "无可用磁盘",
-        emptyDescription: "连接外部磁盘以将其排除在推出操作之外。",
         caption: "使用“推出所有磁盘”时，此列表中的驱动器绝不会被推出。",
         rowTitle: "保持装载的磁盘"
     )
@@ -204,7 +191,6 @@ extension DiskExclusionStrings {
         addButton: "加入",
         removeButton: "移除",
         emptyTitle: "無可用磁碟",
-        emptyDescription: "連接外接磁碟以將其排除在退出操作之外。",
         caption: "使用「退出所有磁碟」時，此列表中的磁碟機絕不會被退出。",
         rowTitle: "保持裝載的磁碟"
     )
@@ -217,7 +203,6 @@ extension DiskExclusionStrings {
         addButton: "加入",
         removeButton: "移除",
         emptyTitle: "無可用磁碟",
-        emptyDescription: "連接外置磁碟以將其排除在退出操作之外。",
         caption: "使用「推出所有磁碟」時，此清單中的磁碟機絕不會被推出。",
         rowTitle: "保持裝載的磁碟"
     )
@@ -230,7 +215,6 @@ extension DiskExclusionStrings {
         addButton: "Додати",
         removeButton: "Видалити",
         emptyTitle: "Немає доступних дисків",
-        emptyDescription: "Підключіть зовнішній диск, щоб виключити його з виймання.",
         caption: "Диски з цього списку ніколи не демонтуються при використанні «Вийняти всі диски».",
         rowTitle: "Диски, які не вилучаються"
     )

@@ -7,7 +7,6 @@ import Foundation
 struct CameraPreviewFeatureStrings {
     let pageTitle: String
     let hubDescription: String
-    let panelCaption: String
     let cameraMenuLabel: String
     let deniedMessage: String
     let noCameraMessage: String
@@ -42,7 +41,6 @@ extension CameraPreviewFeatureStrings {
     static let enUS = CameraPreviewFeatureStrings(
         pageTitle: "Camera Preview",
         hubDescription: "Opens a floating preview of your camera",
-        panelCaption: "Check how you look before a call",
         cameraMenuLabel: "Camera",
         deniedMessage: "Camera access for Lattice is turned off in System Settings.",
         noCameraMessage: "No camera detected",
@@ -54,7 +52,6 @@ extension CameraPreviewFeatureStrings {
     static let ptBR = CameraPreviewFeatureStrings(
         pageTitle: "Prévia da câmera",
         hubDescription: "Abre uma prévia flutuante da sua câmera",
-        panelCaption: "Veja como você está antes de uma chamada",
         cameraMenuLabel: "Câmera",
         deniedMessage: "O acesso à câmera para o Lattice está desativado nos Ajustes do Sistema.",
         noCameraMessage: "Nenhuma câmera detectada",
@@ -66,7 +63,6 @@ extension CameraPreviewFeatureStrings {
     static let tr = CameraPreviewFeatureStrings(
         pageTitle: "Kamera önizlemesi",
         hubDescription: "Kameranızın yüzen bir önizlemesini açar",
-        panelCaption: "Aramadan önce nasıl göründüğünüzü kontrol edin",
         cameraMenuLabel: "Kamera",
         deniedMessage: "Lattice için kamera erişimi Sistem Ayarları’nda kapalı.",
         noCameraMessage: "Kamera bulunamadı",
@@ -78,7 +74,6 @@ extension CameraPreviewFeatureStrings {
     static let ru = CameraPreviewFeatureStrings(
         pageTitle: "Предпросмотр камеры",
         hubDescription: "Открывает плавающий предпросмотр камеры",
-        panelCaption: "Проверьте, как вы выглядите, перед звонком",
         cameraMenuLabel: "Камера",
         deniedMessage: "Доступ к камере для Lattice отключен в Системных настройках.",
         noCameraMessage: "Камера не обнаружена",
@@ -90,7 +85,6 @@ extension CameraPreviewFeatureStrings {
     static let es = CameraPreviewFeatureStrings(
         pageTitle: "Vista previa de la cámara",
         hubDescription: "Abre una vista previa flotante de tu cámara",
-        panelCaption: "Mira cómo te ves antes de una llamada",
         cameraMenuLabel: "Cámara",
         deniedMessage: "El acceso a la cámara para Lattice está desactivado en Ajustes del Sistema.",
         noCameraMessage: "No se detectó ninguna cámara",
@@ -102,7 +96,6 @@ extension CameraPreviewFeatureStrings {
     static let sk = CameraPreviewFeatureStrings(
         pageTitle: "Náhľad kamery",
         hubDescription: "Otvorí plávajúci náhľad vašej kamery",
-        panelCaption: "Pred hovorom si skontrolujte, ako vyzeráte",
         cameraMenuLabel: "Kamera",
         deniedMessage: "Prístup ku kamere pre Lattice je v Systémových nastaveniach vypnutý.",
         noCameraMessage: "Kamera nebola zistená",
@@ -114,7 +107,6 @@ extension CameraPreviewFeatureStrings {
     static let de = CameraPreviewFeatureStrings(
         pageTitle: "Kameravorschau",
         hubDescription: "Öffnet eine schwebende Vorschau deiner Kamera",
-        panelCaption: "Prüfe vor einem Anruf, wie du aussiehst",
         cameraMenuLabel: "Kamera",
         deniedMessage: "Der Kamerazugriff für Lattice ist in den Systemeinstellungen deaktiviert.",
         noCameraMessage: "Keine Kamera gefunden",
@@ -126,7 +118,6 @@ extension CameraPreviewFeatureStrings {
     static let fr = CameraPreviewFeatureStrings(
         pageTitle: "Aperçu de la caméra",
         hubDescription: "Ouvre un aperçu flottant de votre caméra",
-        panelCaption: "Vérifiez votre apparence avant un appel",
         cameraMenuLabel: "Caméra",
         deniedMessage: "L’accès à la caméra pour Lattice est désactivé dans Réglages Système.",
         noCameraMessage: "Aucune caméra détectée",
@@ -138,7 +129,6 @@ extension CameraPreviewFeatureStrings {
     static let it = CameraPreviewFeatureStrings(
         pageTitle: "Anteprima della fotocamera",
         hubDescription: "Apre un’anteprima fluttuante della tua fotocamera",
-        panelCaption: "Controlla il tuo aspetto prima di una chiamata",
         cameraMenuLabel: "Fotocamera",
         deniedMessage: "L’accesso alla fotocamera per Lattice è disattivato in Impostazioni di Sistema.",
         noCameraMessage: "Nessuna fotocamera rilevata",
@@ -150,7 +140,6 @@ extension CameraPreviewFeatureStrings {
     static let ja = CameraPreviewFeatureStrings(
         pageTitle: "カメラプレビュー",
         hubDescription: "カメラのフローティングプレビューを開きます",
-        panelCaption: "通話の前に写り方を確認できます",
         cameraMenuLabel: "カメラ",
         deniedMessage: "システム設定でLatticeのカメラへのアクセスがオフになっています。",
         noCameraMessage: "カメラが見つかりません",
@@ -162,7 +151,6 @@ extension CameraPreviewFeatureStrings {
     static let ko = CameraPreviewFeatureStrings(
         pageTitle: "카메라 미리보기",
         hubDescription: "카메라 미리보기를 떠 있는 창으로 엽니다",
-        panelCaption: "통화 전에 내 모습을 확인하세요",
         cameraMenuLabel: "카메라",
         deniedMessage: "시스템 설정에서 Lattice의 카메라 접근이 꺼져 있습니다.",
         noCameraMessage: "카메라를 찾을 수 없습니다",
@@ -174,7 +162,6 @@ extension CameraPreviewFeatureStrings {
     static let zhHans = CameraPreviewFeatureStrings(
         pageTitle: "相机预览",
         hubDescription: "打开浮动的相机预览",
-        panelCaption: "通话前看看自己的状态",
         cameraMenuLabel: "相机",
         deniedMessage: "Lattice 的相机访问权限已在系统设置中关闭。",
         noCameraMessage: "未检测到相机",
@@ -186,7 +173,6 @@ extension CameraPreviewFeatureStrings {
     static let zhTW = CameraPreviewFeatureStrings(
         pageTitle: "相機預覽",
         hubDescription: "打開浮動的相機預覽",
-        panelCaption: "通話前看看自己的狀態",
         cameraMenuLabel: "相機",
         deniedMessage: "Lattice 的相機取用權限已在系統設定中關閉。",
         noCameraMessage: "未偵測到相機",
@@ -198,7 +184,6 @@ extension CameraPreviewFeatureStrings {
     static let zhHK = CameraPreviewFeatureStrings(
         pageTitle: "相機預覽",
         hubDescription: "開啟浮動的相機預覽",
-        panelCaption: "通話前看看自己的狀態",
         cameraMenuLabel: "相機",
         deniedMessage: "Lattice 的相機取用權限已在系統設定中關閉。",
         noCameraMessage: "未偵測到相機",
@@ -210,7 +195,6 @@ extension CameraPreviewFeatureStrings {
     static let uk = CameraPreviewFeatureStrings(
         pageTitle: "Попередній перегляд камери",
         hubDescription: "Відкриває плаваючий попередній перегляд камери",
-        panelCaption: "Перевірте, як ви виглядаєте перед дзвінком",
         cameraMenuLabel: "Камера",
         deniedMessage: "Доступ до камери для Lattice вимкнено в Системних параметрах.",
         noCameraMessage: "Камеру не виявлено",

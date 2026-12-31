@@ -5,7 +5,6 @@ import Foundation
 
 struct RecentCaptureStrings {
     let title: String
-    let allCaptures: String
     let close: String
     let empty: String
     let screenshot: String
@@ -61,7 +60,6 @@ extension FeatureStrings {
 extension RecentCaptureStrings {
     static let enUS = RecentCaptureStrings(
         title: "Recent captures",
-        allCaptures: "All Captures",
         close: "Close",
         empty: "No recent activity",
         screenshot: "Screenshot",
@@ -74,7 +72,6 @@ extension RecentCaptureStrings {
 
     static let ptBR = RecentCaptureStrings(
         title: "Capturas recentes",
-        allCaptures: "Todas as capturas",
         close: "Fechar",
         empty: "Nenhuma atividade recente",
         screenshot: "Captura de tela",
@@ -87,7 +84,6 @@ extension RecentCaptureStrings {
 
     static let tr = RecentCaptureStrings(
         title: "Son yakalamalar",
-        allCaptures: "Tüm yakalamalar",
         close: "Kapat",
         empty: "Son etkinlik yok",
         screenshot: "Ekran görüntüsü",
@@ -100,7 +96,6 @@ extension RecentCaptureStrings {
 
     static let ru = RecentCaptureStrings(
         title: "Недавние снимки",
-        allCaptures: "Все снимки",
         close: "Закрыть",
         empty: "Нет недавней активности",
         screenshot: "Снимок экрана",
@@ -113,7 +108,6 @@ extension RecentCaptureStrings {
 
     static let es = RecentCaptureStrings(
         title: "Capturas recientes",
-        allCaptures: "Todas las capturas",
         close: "Cerrar",
         empty: "Sin actividad reciente",
         screenshot: "Captura de pantalla",
@@ -126,7 +120,6 @@ extension RecentCaptureStrings {
 
     static let sk = RecentCaptureStrings(
         title: "Nedávne zábery",
-        allCaptures: "Všetky zábery",
         close: "Zavrieť",
         empty: "Žiadna nedávna aktivita",
         screenshot: "Snímka obrazovky",
@@ -139,7 +132,6 @@ extension RecentCaptureStrings {
 
     static let de = RecentCaptureStrings(
         title: "Letzte Aufnahmen",
-        allCaptures: "Alle Aufnahmen",
         close: "Schließen",
         empty: "Keine aktuellen Aktivitäten",
         screenshot: "Bildschirmfoto",
@@ -152,7 +144,6 @@ extension RecentCaptureStrings {
 
     static let fr = RecentCaptureStrings(
         title: "Captures récentes",
-        allCaptures: "Toutes les captures",
         close: "Fermer",
         empty: "Aucune activité récente",
         screenshot: "Capture d’écran",
@@ -165,7 +156,6 @@ extension RecentCaptureStrings {
 
     static let it = RecentCaptureStrings(
         title: "Catture recenti",
-        allCaptures: "Tutte le catture",
         close: "Chiudi",
         empty: "Nessuna attività recente",
         screenshot: "Schermata",
@@ -178,7 +168,6 @@ extension RecentCaptureStrings {
 
     static let ja = RecentCaptureStrings(
         title: "最近のキャプチャ",
-        allCaptures: "すべてのキャプチャ",
         close: "閉じる",
         empty: "最近のアクティビティはありません",
         screenshot: "スクリーンショット",
@@ -191,7 +180,6 @@ extension RecentCaptureStrings {
 
     static let ko = RecentCaptureStrings(
         title: "최근 캡처",
-        allCaptures: "모든 캡처",
         close: "닫기",
         empty: "최근 활동 없음",
         screenshot: "스크린샷",
@@ -204,7 +192,6 @@ extension RecentCaptureStrings {
 
     static let zhHans = RecentCaptureStrings(
         title: "最近捕捉",
-        allCaptures: "所有截图",
         close: "关闭",
         empty: "暂无最近活动",
         screenshot: "截图",
@@ -217,7 +204,6 @@ extension RecentCaptureStrings {
 
     static let zhTW = RecentCaptureStrings(
         title: "最近擷取",
-        allCaptures: "所有擷取",
         close: "關閉",
         empty: "沒有最近活動",
         screenshot: "截圖",
@@ -230,7 +216,6 @@ extension RecentCaptureStrings {
 
     static let zhHK = RecentCaptureStrings(
         title: "最近擷取",
-        allCaptures: "所有擷取",
         close: "關閉",
         empty: "沒有最近活動",
         screenshot: "截圖",
@@ -242,7 +227,6 @@ extension RecentCaptureStrings {
     )
     static let uk = RecentCaptureStrings(
         title: "Недавні знімки",
-        allCaptures: "Усі знімки",
         close: "Закрити",
         empty: "Немає нещодавньої активності",
         screenshot: "Знімок екрана",

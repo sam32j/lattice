@@ -6,9 +6,7 @@ import Foundation
 struct SuperKeyStrings {
     let pageTitle: String
     let hubDescription: String
-    let enableToggle: String
     let enableCaption: String
-    let sourceKey: String
     let capsLockKey: String
     let rightKeyFormat: String
     let holdHint: String
@@ -17,8 +15,6 @@ struct SuperKeyStrings {
     let soloNothing: String
     let soloCapsLock: String
     let soloEscape: String
-    let panelCaptionFormat: String
-    let manageButton: String
     let soloInputSource: String
     let mappingForeignMapping: String
     let mappingSystemRefused: String
@@ -66,9 +62,7 @@ extension SuperKeyStrings {
     static let enUS = SuperKeyStrings(
         pageTitle: "Super Key",
         hubDescription: "Turns one key into the modifier combination you choose.",
-        enableToggle: "Use this key as the super key",
         enableCaption: "Hold your chosen key to send a combination of modifier keys.",
-        sourceKey: "Key to hold",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Right %@",
         holdHint: "Hold",
@@ -77,8 +71,6 @@ extension SuperKeyStrings {
         soloNothing: "Do nothing",
         soloCapsLock: "Turn capitals on and off",
         soloEscape: "Press Escape",
-        panelCaptionFormat: "%1$@ holds %2$@.",
-        manageButton: "Set up…",
         soloInputSource: "Switch input source; hold for Caps Lock",
         mappingForeignMapping: "Another app’s key mapping uses the selected key. Remove it in that app: quitting it is not enough.",
         mappingSystemRefused: "macOS refused the key mapping. Reconnect the keyboard or restart the Mac, then switch this on again.",
@@ -88,9 +80,7 @@ extension SuperKeyStrings {
     static let ptBR = SuperKeyStrings(
         pageTitle: "Tecla super",
         hubDescription: "Transforma uma tecla na combinação de modificadores que você escolher.",
-        enableToggle: "Usar esta tecla como tecla super",
         enableCaption: "Segure a tecla escolhida para enviar uma combinação de teclas modificadoras.",
-        sourceKey: "Tecla para segurar",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Direita %@",
         holdHint: "Segure",
@@ -99,8 +89,6 @@ extension SuperKeyStrings {
         soloNothing: "Nada",
         soloCapsLock: "Liga e desliga as maiúsculas",
         soloEscape: "Aperta Escape",
-        panelCaptionFormat: "%1$@ segura %2$@.",
-        manageButton: "Configurar…",
         soloInputSource: "Trocar fonte de entrada; segure para Caps Lock",
         mappingForeignMapping: "O mapeamento de outro app usa a tecla selecionada. Remova-o naquele app: sair dele não basta.",
         mappingSystemRefused: "O macOS recusou o mapeamento de teclas. Reconecte o teclado ou reinicie o Mac e ligue isto de novo.",
@@ -110,9 +98,7 @@ extension SuperKeyStrings {
     static let tr = SuperKeyStrings(
         pageTitle: "Süper tuş",
         hubDescription: "Bir tuşu seçtiğiniz değiştirici tuş birleşimine dönüştürür.",
-        enableToggle: "Bu tuşu süper tuş olarak kullan",
         enableCaption: "Değiştirici tuş kombinasyonu göndermek için seçtiğiniz tuşu basılı tutun.",
-        sourceKey: "Basılı tutulacak tuş",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Sağ %@",
         holdHint: "Basılı tutun",
@@ -121,8 +107,6 @@ extension SuperKeyStrings {
         soloNothing: "Hiçbir şey",
         soloCapsLock: "Büyük harfi açar kapatır",
         soloEscape: "Escape tuşuna basar",
-        panelCaptionFormat: "%1$@ %2$@ tuşlarını basılı tutar.",
-        manageButton: "Ayarla…",
         soloInputSource: "Giriş kaynağını değiştir; Caps Lock için basılı tut",
         mappingForeignMapping: "Başka bir uygulamanın tuş eşlemesi seçili tuşu kullanıyor. Eşlemeyi o uygulamada kaldırın: çıkmak yetmez.",
         mappingSystemRefused: "macOS tuş eşlemesini kabul etmedi. Klavyeyi yeniden bağlayın veya Mac’i yeniden başlatın, sonra bunu tekrar açın.",
@@ -132,9 +116,7 @@ extension SuperKeyStrings {
     static let ru = SuperKeyStrings(
         pageTitle: "Суперклавиша",
         hubDescription: "Превращает одну клавишу в выбранное сочетание клавиш-модификаторов.",
-        enableToggle: "Использовать эту клавишу как суперклавишу",
         enableCaption: "Удерживайте выбранную клавишу для отправки сочетания клавиш-модификаторов.",
-        sourceKey: "Клавиша для удержания",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Правая %@",
         holdHint: "Удерживайте",
@@ -143,8 +125,6 @@ extension SuperKeyStrings {
         soloNothing: "Ничего",
         soloCapsLock: "Включает и выключает заглавные",
         soloEscape: "Нажимает Escape",
-        panelCaptionFormat: "%1$@ удерживает %2$@.",
-        manageButton: "Настроить…",
         soloInputSource: "Сменить источник ввода; удерживать для Caps Lock",
         mappingForeignMapping: "Другая программа переназначила выбранную клавишу. Удалите назначение в той программе: завершить её недостаточно.",
         mappingSystemRefused: "macOS отклонил переназначение клавиш. Переподключите клавиатуру или перезапустите Mac и включите это снова.",
@@ -154,9 +134,7 @@ extension SuperKeyStrings {
     static let es = SuperKeyStrings(
         pageTitle: "Tecla súper",
         hubDescription: "Convierte una tecla en la combinación de modificadores que elijas.",
-        enableToggle: "Usar esta tecla como tecla súper",
         enableCaption: "Mantén pulsada la tecla elegida para enviar una combinación de teclas de modificación.",
-        sourceKey: "Tecla que mantener pulsada",
         capsLockKey: "Bloq Mayús",
         rightKeyFormat: "Derecha %@",
         holdHint: "Mantén",
@@ -165,8 +143,6 @@ extension SuperKeyStrings {
         soloNothing: "Nada",
         soloCapsLock: "Activa y desactiva las mayúsculas",
         soloEscape: "Pulsa Escape",
-        panelCaptionFormat: "%1$@ mantiene %2$@.",
-        manageButton: "Configurar…",
         soloInputSource: "Cambiar fuente de entrada; mantener para Bloq Mayús",
         mappingForeignMapping: "La reasignación de otra app usa la tecla seleccionada. Elimínala en esa app: salir de ella no basta.",
         mappingSystemRefused: "macOS rechazó la reasignación de teclas. Vuelve a conectar el teclado o reinicia el Mac y activa esto de nuevo.",
@@ -176,9 +152,7 @@ extension SuperKeyStrings {
     static let sk = SuperKeyStrings(
         pageTitle: "Super kláves",
         hubDescription: "Zmení jeden kláves na kombináciu modifikátorov, ktorú si vyberiete.",
-        enableToggle: "Použiť tento kláves ako super kláves",
         enableCaption: "Podržaním vybraného klávesu odošlete kombináciu modifikátorov.",
-        sourceKey: "Kláves na podržanie",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Pravý %@",
         holdHint: "Podržte",
@@ -187,8 +161,6 @@ extension SuperKeyStrings {
         soloNothing: "Nič",
         soloCapsLock: "Zapne a vypne veľké písmená",
         soloEscape: "Stlačí Escape",
-        panelCaptionFormat: "%1$@ podrží %2$@.",
-        manageButton: "Nastaviť…",
         soloInputSource: "Prepne zdroj vstupu; podržaním aktivujete Caps Lock",
         mappingForeignMapping: "Mapovanie klávesov inej aplikácie používa vybraný kláves. Odstráňte ho v tejto aplikácii: samotné ukončenie nestačí.",
         mappingSystemRefused: "macOS odmietol mapovanie klávesov. Znova pripojte klávesnicu alebo reštartujte Mac a potom to znova zapnite.",
@@ -198,9 +170,7 @@ extension SuperKeyStrings {
     static let de = SuperKeyStrings(
         pageTitle: "Supertaste",
         hubDescription: "Macht eine Taste zu deiner gewählten Sondertastenkombination.",
-        enableToggle: "Diese Taste als Supertaste verwenden",
         enableCaption: "Halte deine gewählte Taste gedrückt, um eine Sondertastenkombination zu senden.",
-        sourceKey: "Zu haltende Taste",
         capsLockKey: "Feststelltaste",
         rightKeyFormat: "Rechte %@",
         holdHint: "Halten",
@@ -209,8 +179,6 @@ extension SuperKeyStrings {
         soloNothing: "Nichts",
         soloCapsLock: "Großbuchstaben ein und aus",
         soloEscape: "Drückt Escape",
-        panelCaptionFormat: "%1$@ hält %2$@.",
-        manageButton: "Einrichten…",
         soloInputSource: "Eingabequelle wechseln; für Feststelltaste halten",
         mappingForeignMapping: "Die Tastenbelegung einer anderen App verwendet die ausgewählte Taste. Entferne sie in dieser App: Beenden reicht nicht.",
         mappingSystemRefused: "macOS hat die Tastenbelegung abgelehnt. Schließe die Tastatur neu an oder starte den Mac neu und schalte dies wieder ein.",
@@ -220,9 +188,7 @@ extension SuperKeyStrings {
     static let fr = SuperKeyStrings(
         pageTitle: "Touche super",
         hubDescription: "Transforme une touche en la combinaison de modificateurs de votre choix.",
-        enableToggle: "Utiliser cette touche comme touche Super",
         enableCaption: "Maintenez la touche choisie pour envoyer une combinaison de touches de modification.",
-        sourceKey: "Touche à maintenir",
         capsLockKey: "Verr. Maj",
         rightKeyFormat: "%@ droite",
         holdHint: "Maintenez",
@@ -231,8 +197,6 @@ extension SuperKeyStrings {
         soloNothing: "Rien",
         soloCapsLock: "Active et désactive les majuscules",
         soloEscape: "Appuie sur Échap",
-        panelCaptionFormat: "%1$@ maintient %2$@.",
-        manageButton: "Configurer…",
         soloInputSource: "Changer de source d’entrée\u{00A0}; maintenir pour Verr. Maj",
         mappingForeignMapping: "Le remappage d’une autre app utilise la touche sélectionnée. Supprimez-le dans cette app\u{00A0}: la quitter ne suffit pas.",
         mappingSystemRefused: "macOS a refusé le remappage. Rebranchez le clavier ou redémarrez le Mac, puis réactivez ceci.",
@@ -242,9 +206,7 @@ extension SuperKeyStrings {
     static let it = SuperKeyStrings(
         pageTitle: "Tasto super",
         hubDescription: "Trasforma un tasto nella combinazione di modificatori che scegli.",
-        enableToggle: "Usa questo tasto come tasto Super",
         enableCaption: "Tieni premuto il tasto scelto per inviare una combinazione di tasti modificatori.",
-        sourceKey: "Tasto da tenere premuto",
         capsLockKey: "Blocco Maiuscole",
         rightKeyFormat: "%@ destro",
         holdHint: "Tieni premuto",
@@ -253,8 +215,6 @@ extension SuperKeyStrings {
         soloNothing: "Niente",
         soloCapsLock: "Attiva e disattiva le maiuscole",
         soloEscape: "Preme Escape",
-        panelCaptionFormat: "%1$@ tiene premuti %2$@.",
-        manageButton: "Configura…",
         soloInputSource: "Cambia sorgente di input; tieni premuto per Blocco Maiuscole",
         mappingForeignMapping: "La rimappatura di un’altra app usa il tasto selezionato. Rimuovila in quell’app: chiuderla non basta.",
         mappingSystemRefused: "macOS ha rifiutato la rimappatura. Ricollega la tastiera o riavvia il Mac, poi riattiva questa funzione.",
@@ -264,9 +224,7 @@ extension SuperKeyStrings {
     static let ja = SuperKeyStrings(
         pageTitle: "スーパーキー",
         hubDescription: "1つのキーを選んだ修飾キーの組み合わせに変えます。",
-        enableToggle: "このキーをスーパーキーとして使う",
         enableCaption: "選択したキーを長押しして修飾キーの組み合わせを送信します。",
-        sourceKey: "長押しするキー",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "右%@",
         holdHint: "押したまま",
@@ -275,8 +233,6 @@ extension SuperKeyStrings {
         soloNothing: "何もしない",
         soloCapsLock: "大文字を切り替える",
         soloEscape: "Escape を押す",
-        panelCaptionFormat: "%1$@ が %2$@ を押した状態にします。",
-        manageButton: "設定…",
         soloInputSource: "入力ソースを切り替え（長押しで Caps Lock）",
         mappingForeignMapping: "他のアプリのキー割り当てが選択したキーを使っています。そのアプリで割り当てを削除してください。終了するだけでは残ります。",
         mappingSystemRefused: "macOS がキー割り当てを受け付けませんでした。キーボードを接続し直すか Mac を再起動してから、もう一度オンにしてください。",
@@ -286,9 +242,7 @@ extension SuperKeyStrings {
     static let ko = SuperKeyStrings(
         pageTitle: "슈퍼 키",
         hubDescription: "키 하나를 선택한 조합 키 묶음으로 바꿉니다.",
-        enableToggle: "이 키를 슈퍼 키로 사용",
         enableCaption: "선택한 키를 길게 눌러 보조 키 조합을 전송합니다.",
-        sourceKey: "길게 누를 키",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "오른쪽 %@",
         holdHint: "누른 채로",
@@ -297,8 +251,6 @@ extension SuperKeyStrings {
         soloNothing: "아무 동작 없음",
         soloCapsLock: "대문자 켜고 끄기",
         soloEscape: "Escape 누르기",
-        panelCaptionFormat: "%1$@이(가) %2$@를 누른 상태로 만듭니다.",
-        manageButton: "설정…",
         soloInputSource: "입력 소스 전환(길게 눌러 Caps Lock)",
         mappingForeignMapping: "다른 앱의 키 매핑이 선택한 키를 사용하고 있습니다. 그 앱에서 매핑을 지우세요. 종료만으로는 사라지지 않습니다.",
         mappingSystemRefused: "macOS가 키 매핑을 거부했습니다. 키보드를 다시 연결하거나 Mac을 재시동한 뒤 이 기능을 켜세요.",
@@ -308,9 +260,7 @@ extension SuperKeyStrings {
     static let zhHans = SuperKeyStrings(
         pageTitle: "超级键",
         hubDescription: "把一个按键变成你选择的修饰键组合。",
-        enableToggle: "将此键用作超级键",
         enableCaption: "按住你选择的按键以发送修饰键组合。",
-        sourceKey: "要按住的按键",
         capsLockKey: "大写锁定",
         rightKeyFormat: "右侧%@",
         holdHint: "按住",
@@ -319,8 +269,6 @@ extension SuperKeyStrings {
         soloNothing: "什么都不做",
         soloCapsLock: "开关大写",
         soloEscape: "按下 Escape",
-        panelCaptionFormat: "%1$@会按住 %2$@。",
-        manageButton: "设置…",
         soloInputSource: "切换输入法；长按开关大写锁定",
         mappingForeignMapping: "另一个应用的按键映射使用了所选按键。请在那个应用里删除映射：仅退出它并不够。",
         mappingSystemRefused: "macOS 拒绝了按键映射。请重新连接键盘或重启 Mac，然后重新打开此功能。",
@@ -330,9 +278,7 @@ extension SuperKeyStrings {
     static let zhTW = SuperKeyStrings(
         pageTitle: "超級鍵",
         hubDescription: "把一個按鍵變成你選擇的修飾鍵組合。",
-        enableToggle: "將此鍵用作 Super 鍵",
         enableCaption: "按住你選擇的按鍵以傳送修飾鍵組合。",
-        sourceKey: "要按住的按鍵",
         capsLockKey: "大寫鎖定",
         rightKeyFormat: "右側%@",
         holdHint: "按住",
@@ -341,8 +287,6 @@ extension SuperKeyStrings {
         soloNothing: "什麼都不做",
         soloCapsLock: "開關大寫",
         soloEscape: "按下 Escape",
-        panelCaptionFormat: "%1$@會按住 %2$@。",
-        manageButton: "設定…",
         soloInputSource: "切換輸入法；長按切換大寫鎖定",
         mappingForeignMapping: "另一個應用程式的按鍵對應使用了所選按鍵。請在那個應用程式裡移除對應：只結束它並不夠。",
         mappingSystemRefused: "macOS 拒絕了按鍵對應。請重新連接鍵盤或重新啟動 Mac，然後重新開啟此功能。",
@@ -352,9 +296,7 @@ extension SuperKeyStrings {
     static let zhHK = SuperKeyStrings(
         pageTitle: "超級鍵",
         hubDescription: "將一個按鍵變成你揀嘅修飾鍵組合。",
-        enableToggle: "將此鍵用作 Super 鍵",
         enableCaption: "按住你揀嘅按鍵以傳送修飾鍵組合。",
-        sourceKey: "要按住嘅按鍵",
         capsLockKey: "大寫鎖定",
         rightKeyFormat: "右側%@",
         holdHint: "按住",
@@ -363,8 +305,6 @@ extension SuperKeyStrings {
         soloNothing: "咩都唔做",
         soloCapsLock: "開關大寫",
         soloEscape: "撳 Escape",
-        panelCaptionFormat: "%1$@會按住 %2$@。",
-        manageButton: "設定…",
         soloInputSource: "切換輸入法；長撳切換大寫鎖定",
         mappingForeignMapping: "另一個應用程式嘅按鍵對應用咗所選按鍵。請喺嗰個應用程式度移除對應：淨係結束佢唔夠。",
         mappingSystemRefused: "macOS 拒絕咗按鍵對應。請重新接駁鍵盤或者重新啟動 Mac，然後重新開啟呢個功能。",
@@ -373,9 +313,7 @@ extension SuperKeyStrings {
     static let uk = SuperKeyStrings(
         pageTitle: "Супер-клавіша",
         hubDescription: "Перетворює одну клавішу на обране вами поєднання модифікаторів.",
-        enableToggle: "Використовувати цю клавішу як супер-клавішу",
         enableCaption: "Утримуйте обрану клавішу, щоб надіслати комбінацію клавіш-модифікаторів.",
-        sourceKey: "Клавіша для утримання",
         capsLockKey: "Caps Lock",
         rightKeyFormat: "Правий %@",
         holdHint: "Утримати",
@@ -384,8 +322,6 @@ extension SuperKeyStrings {
         soloNothing: "Нічого",
         soloCapsLock: "Вмикати й вимикати Caps Lock",
         soloEscape: "Натискати Escape",
-        panelCaptionFormat: "%1$@ утримує %2$@.",
-        manageButton: "Налаштувати…",
         soloInputSource: "Перемикати джерело вводу; утримувати для Caps Lock",
         mappingForeignMapping: "Прив’язка клавіш іншої програми використовує обрану клавішу. Видаліть її у тій програмі: просто закрити її недостатньо.",
         mappingSystemRefused: "macOS відхилила прив’язку клавіш. Перепідключіть клавіатуру або перезавантажте Mac, потім увімкніть знову.",

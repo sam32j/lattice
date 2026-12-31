@@ -24,8 +24,6 @@ enum VideoDownloaderLocalizationTests {
             suite.expect(!s.urlPlaceholder.isEmpty, "\(lang.rawValue): urlPlaceholder is non-empty")
             suite.expect(!s.search.isEmpty, "\(lang.rawValue): search is non-empty")
             suite.expect(!s.clear.isEmpty, "\(lang.rawValue): clear is non-empty")
-            suite.expect(!s.paste.isEmpty, "\(lang.rawValue): paste is non-empty")
-            suite.expect(!s.pasteClipboardURL.isEmpty, "\(lang.rawValue): pasteClipboardURL is non-empty")
             suite.expect(!s.searchClipboardURL.isEmpty, "\(lang.rawValue): searchClipboardURL is non-empty")
 
             // Preview & Options
@@ -43,7 +41,6 @@ enum VideoDownloaderLocalizationTests {
             suite.expect(!s.paused.isEmpty, "\(lang.rawValue): paused is non-empty")
             suite.expect(!s.downloadComplete.isEmpty, "\(lang.rawValue): downloadComplete is non-empty")
             suite.expect(!s.downloadFailed.isEmpty, "\(lang.rawValue): downloadFailed is non-empty")
-            suite.expect(!s.downloadAgain.isEmpty, "\(lang.rawValue): downloadAgain is non-empty")
             suite.expect(!s.finishingVideo.isEmpty, "\(lang.rawValue): finishingVideo is non-empty")
             suite.expect(!s.pause.isEmpty, "\(lang.rawValue): pause is non-empty")
             suite.expect(!s.resume.isEmpty, "\(lang.rawValue): resume is non-empty")
@@ -58,14 +55,11 @@ enum VideoDownloaderLocalizationTests {
 
             // Error notices & warnings
             suite.expect(!s.fetchFailedNotice.isEmpty, "\(lang.rawValue): fetchFailedNotice is non-empty")
-            suite.expect(!s.featureDisabledNotice.isEmpty, "\(lang.rawValue): featureDisabledNotice is non-empty")
             suite.expect(!s.invalidURL.isEmpty, "\(lang.rawValue): invalidURL is non-empty")
             suite.expect(!s.unsupportedMetadata.isEmpty, "\(lang.rawValue): unsupportedMetadata is non-empty")
             suite.expect(!s.missingTools.isEmpty, "\(lang.rawValue): missingTools is non-empty")
             suite.expect(!s.invalidOutput.isEmpty, "\(lang.rawValue): invalidOutput is non-empty")
             suite.expect(!s.timedOut.isEmpty, "\(lang.rawValue): timedOut is non-empty")
-            suite.expect(!s.denoRequired.isEmpty, "\(lang.rawValue): denoRequired is non-empty")
-            suite.expect(!s.singleVideoOnlyNotice.isEmpty, "\(lang.rawValue): singleVideoOnlyNotice is non-empty")
             suite.expect(!s.loginRequiredNotice.isEmpty, "\(lang.rawValue): loginRequiredNotice is non-empty")
             suite.expect(!s.noAccessNotice.isEmpty, "\(lang.rawValue): noAccessNotice is non-empty")
             suite.expect(!s.browserAccessNotice.isEmpty, "\(lang.rawValue): browserAccessNotice is non-empty")
@@ -78,20 +72,10 @@ enum VideoDownloaderLocalizationTests {
             suite.expect(!s.downloadRequiredTitle.isEmpty, "\(lang.rawValue): downloadRequiredTitle is non-empty")
             suite.expect(!s.downloadRequiredBody.isEmpty, "\(lang.rawValue): downloadRequiredBody is non-empty")
             suite.expect(!s.continueAction.isEmpty, "\(lang.rawValue): continueAction is non-empty")
-            suite.expect(!s.installComponentsTitle.isEmpty, "\(lang.rawValue): installComponentsTitle is non-empty")
-            suite.expect(!s.installComponentsSubtitle.isEmpty, "\(lang.rawValue): installComponentsSubtitle is non-empty")
             suite.expect(!s.keepOff.isEmpty, "\(lang.rawValue): keepOff is non-empty")
-            suite.expect(!s.install.isEmpty, "\(lang.rawValue): install is non-empty")
             suite.expect(!s.installationFailed.isEmpty, "\(lang.rawValue): installationFailed is non-empty")
             suite.expect(!s.gettingReady.isEmpty, "\(lang.rawValue): gettingReady is non-empty")
-            suite.expect(!s.gettingReadySubtitle.isEmpty, "\(lang.rawValue): gettingReadySubtitle is non-empty")
-            suite.expect(!s.repairTitle.isEmpty, "\(lang.rawValue): repairTitle is non-empty")
-            suite.expect(!s.repairSubtitle.isEmpty, "\(lang.rawValue): repairSubtitle is non-empty")
             suite.expect(!s.repairAction.isEmpty, "\(lang.rawValue): repairAction is non-empty")
-            suite.expect(!s.technicalDetails.isEmpty, "\(lang.rawValue): technicalDetails is non-empty")
-            suite.expect(!s.advanced.isEmpty, "\(lang.rawValue): advanced is non-empty")
-            suite.expect(!s.useSystemTools.isEmpty, "\(lang.rawValue): useSystemTools is non-empty")
-            suite.expect(!s.checkUpdates.isEmpty, "\(lang.rawValue): checkUpdates is non-empty")
 
             // Browser session child setting & dialog
             suite.expect(!s.browserSessionTitle.isEmpty, "\(lang.rawValue): browserSessionTitle is non-empty")

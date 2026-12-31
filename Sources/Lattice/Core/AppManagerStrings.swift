@@ -8,7 +8,6 @@ import Foundation
 /// per language.
 struct AppManagerStrings {
     let title: String
-    let hubDescription: String
     let emptyDescription: String
     let tabInstaller: String
     let tabUpdates: String
@@ -47,7 +46,6 @@ extension FeatureStrings {
 extension AppManagerStrings {
     static let enUS = AppManagerStrings(
         title: "App Manager",
-        hubDescription: "Install, update and remove apps, and manage Homebrew.",
         emptyDescription: "Install, update, and uninstall apps, and manage Homebrew.",
         tabInstaller: "App Installer",
         tabUpdates: "App Updates",
@@ -62,7 +60,6 @@ extension AppManagerStrings {
 
     static let ptBR = AppManagerStrings(
         title: "Gerenciador de Apps",
-        hubDescription: "Instale, atualize e remova apps e gerencie o Homebrew.",
         emptyDescription: "Instale, atualize e desinstale apps, e gerencie o Homebrew.",
         tabInstaller: "Instalador de Apps",
         tabUpdates: "Atualizações de Apps",
@@ -77,7 +74,6 @@ extension AppManagerStrings {
 
     static let tr = AppManagerStrings(
         title: "Uygulama Yöneticisi",
-        hubDescription: "Uygulamaları yükleyin, güncelleyin, kaldırın ve Homebrew’u yönetin.",
         emptyDescription: "Uygulamaları yükleyin, güncelleyin, kaldırın ve Homebrew’u yönetin.",
         tabInstaller: "Uygulama Yükleyici",
         tabUpdates: "Uygulama Güncellemeleri",
@@ -92,7 +88,6 @@ extension AppManagerStrings {
 
     static let ru = AppManagerStrings(
         title: "Менеджер приложений",
-        hubDescription: "Устанавливайте, обновляйте и удаляйте приложения, управляйте Homebrew.",
         emptyDescription: "Устанавливайте, обновляйте и удаляйте приложения, и управляйте Homebrew.",
         tabInstaller: "Установщик",
         tabUpdates: "Обновления",
@@ -107,7 +102,6 @@ extension AppManagerStrings {
 
     static let es = AppManagerStrings(
         title: "Gestor de apps",
-        hubDescription: "Instala, actualiza y elimina apps, y gestiona Homebrew.",
         emptyDescription: "Instala, actualiza y desinstala apps, y gestiona Homebrew.",
         tabInstaller: "Instalador de apps",
         tabUpdates: "Actualizaciones de apps",
@@ -122,7 +116,6 @@ extension AppManagerStrings {
 
     static let sk = AppManagerStrings(
         title: "Správca aplikácií",
-        hubDescription: "Inštalujte, aktualizujte a odstraňujte aplikácie a spravujte Homebrew.",
         emptyDescription: "Inštalujte, aktualizujte a odinštalujte aplikácie a spravujte Homebrew.",
         tabInstaller: "Inštalátor aplikácií",
         tabUpdates: "Aktualizácie aplikácií",
@@ -137,7 +130,6 @@ extension AppManagerStrings {
 
     static let de = AppManagerStrings(
         title: "App-Verwaltung",
-        hubDescription: "Apps installieren, aktualisieren und entfernen sowie Homebrew verwalten.",
         emptyDescription: "Apps installieren, aktualisieren, deinstallieren und Homebrew verwalten.",
         tabInstaller: "App-Installer",
         tabUpdates: "App-Updates",
@@ -152,7 +144,6 @@ extension AppManagerStrings {
 
     static let fr = AppManagerStrings(
         title: "Gestionnaire d’apps",
-        hubDescription: "Installez, mettez à jour et supprimez des apps, et gérez Homebrew.",
         emptyDescription: "Installez, mettez à jour et désinstallez des apps, et gérez Homebrew.",
         tabInstaller: "Installation d’apps",
         tabUpdates: "Mises à jour d’apps",
@@ -167,7 +158,6 @@ extension AppManagerStrings {
 
     static let it = AppManagerStrings(
         title: "Gestione app",
-        hubDescription: "Installa, aggiorna e rimuovi app e gestisci Homebrew.",
         emptyDescription: "Installa, aggiorna e disinstalla app, e gestisci Homebrew.",
         tabInstaller: "Installazione app",
         tabUpdates: "Aggiornamenti app",
@@ -182,7 +172,6 @@ extension AppManagerStrings {
 
     static let ja = AppManagerStrings(
         title: "アプリマネージャ",
-        hubDescription: "アプリのインストール、アップデート、削除とHomebrewの管理を行います。",
         emptyDescription: "アプリのインストール・アップデート・削除とHomebrew管理を1か所で。",
         tabInstaller: "アプリインストーラ",
         tabUpdates: "アプリアップデート",
@@ -197,7 +186,6 @@ extension AppManagerStrings {
 
     static let ko = AppManagerStrings(
         title: "앱 관리자",
-        hubDescription: "앱을 설치, 업데이트, 제거하고 Homebrew를 관리합니다.",
         emptyDescription: "앱 설치·업데이트·제거와 Homebrew 관리를 한곳에서.",
         tabInstaller: "앱 설치",
         tabUpdates: "앱 업데이트",
@@ -212,7 +200,6 @@ extension AppManagerStrings {
 
     static let zhHans = AppManagerStrings(
         title: "应用管理器",
-        hubDescription: "安装、更新和移除应用，并管理 Homebrew。",
         emptyDescription: "一站式安装、更新、卸载应用并管理 Homebrew。",
         tabInstaller: "应用安装器",
         tabUpdates: "应用更新",
@@ -227,7 +214,6 @@ extension AppManagerStrings {
 
     static let zhTW = AppManagerStrings(
         title: "應用程式管理器",
-        hubDescription: "安裝、更新和移除應用程式，並管理 Homebrew。",
         emptyDescription: "一站式安裝、更新、解除安裝應用程式並管理 Homebrew。",
         tabInstaller: "應用程式安裝器",
         tabUpdates: "應用程式更新",
@@ -242,7 +228,6 @@ extension AppManagerStrings {
 
     static let zhHK = AppManagerStrings(
         title: "應用程式管理器",
-        hubDescription: "安裝、更新和移除應用程式，並管理 Homebrew。",
         emptyDescription: "一站式安裝、更新、解除安裝應用程式並管理 Homebrew。",
         tabInstaller: "應用程式安裝器",
         tabUpdates: "應用程式更新",
@@ -257,7 +242,6 @@ extension AppManagerStrings {
 
     static let uk = AppManagerStrings(
         title: "Менеджер програм",
-        hubDescription: "Встановлюйте, оновлюйте й видаляйте програми та керуйте Homebrew.",
         emptyDescription: "Встановлюйте, оновлюйте й видаляйте програми та керуйте Homebrew.",
         tabInstaller: "Встановлення",
         tabUpdates: "Оновлення",

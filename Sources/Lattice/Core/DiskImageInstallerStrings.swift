@@ -4,12 +4,9 @@
 import Foundation
 
 struct DiskImageInstallerStrings {
-    let title: String
     let hubDescription: String
-    let useUserApplications: String
     let applicationsFolder: String
     let userApplicationsFolder: String
-    let promptBodyFormat: String
     let installButton: String
     let installedTitle: String
     let installedBodyFormat: String
@@ -47,12 +44,9 @@ extension FeatureStrings {
 
 extension DiskImageInstallerStrings {
     static let enUS = DiskImageInstallerStrings(
-        title: "Disk image installer",
         hubDescription: "Install the single app inside a disk image and clean up the download",
-        useUserApplications: "Install in the Applications folder inside your home folder",
         applicationsFolder: "the Applications folder",
         userApplicationsFolder: "the Applications folder inside your home folder",
-        promptBodyFormat: "%@ will be copied to %@ and the disk image ejected.",
         installButton: "Install",
         installedTitle: "App installed",
         installedBodyFormat: "%@ is ready in %@. The disk image was ejected and its download moved to Trash.",
@@ -67,12 +61,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let ptBR = DiskImageInstallerStrings(
-        title: "Instalador de imagens de disco",
         hubDescription: "Instale o único app de uma imagem de disco e limpe o download",
-        useUserApplications: "Instalar na pasta Aplicativos dentro da sua pasta pessoal",
         applicationsFolder: "pasta Aplicativos",
         userApplicationsFolder: "pasta Aplicativos dentro da sua pasta pessoal",
-        promptBodyFormat: "%@ será copiado para a %@ e a imagem de disco será ejetada.",
         installButton: "Instalar",
         installedTitle: "App instalado",
         installedBodyFormat: "%@ está pronto na %@. A imagem de disco foi ejetada e o download foi para o Lixo.",
@@ -87,12 +78,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let tr = DiskImageInstallerStrings(
-        title: "Disk görüntüsü yükleyicisi",
         hubDescription: "Disk görüntüsündeki tek uygulamayı yükle ve indirilen dosyayı temizle",
-        useUserApplications: "Ev klasörünüzdeki Uygulamalar klasörüne yükle",
         applicationsFolder: "Uygulamalar klasörü",
         userApplicationsFolder: "ev klasörünüzdeki Uygulamalar klasörü",
-        promptBodyFormat: "%@, %@ konumuna kopyalanacak ve disk görüntüsü çıkarılacak.",
         installButton: "Yükle",
         installedTitle: "Uygulama yüklendi",
         installedBodyFormat: "%@, %@ konumunda hazır. Disk görüntüsü çıkarıldı ve indirilen dosya Çöp Sepeti’ne taşındı.",
@@ -107,12 +95,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let ru = DiskImageInstallerStrings(
-        title: "Установка из образа диска",
         hubDescription: "Установите единственное приложение из образа диска и удалите загрузку",
-        useUserApplications: "Установить в папку «Программы» внутри домашней папки",
         applicationsFolder: "папке «Программы»",
         userApplicationsFolder: "папке «Программы» внутри домашней папки",
-        promptBodyFormat: "%@ будет установлено в %@, а образ диска извлечён.",
         installButton: "Установить",
         installedTitle: "Приложение установлено",
         installedBodyFormat: "%@ готово в %@. Образ диска извлечён, а загрузка перемещена в Корзину.",
@@ -127,12 +112,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let es = DiskImageInstallerStrings(
-        title: "Instalador de imágenes de disco",
         hubDescription: "Instala la única app de una imagen de disco y limpia la descarga",
-        useUserApplications: "Instalar en la carpeta Aplicaciones dentro de tu carpeta de inicio",
         applicationsFolder: "la carpeta Aplicaciones",
         userApplicationsFolder: "la carpeta Aplicaciones dentro de tu carpeta de inicio",
-        promptBodyFormat: "%@ se copiará en %@ y se expulsará la imagen de disco.",
         installButton: "Instalar",
         installedTitle: "App instalada",
         installedBodyFormat: "%@ está lista en %@. La imagen de disco se expulsó y la descarga se movió a la Papelera.",
@@ -147,12 +129,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let sk = DiskImageInstallerStrings(
-        title: "Inštalátor obrazu disku",
         hubDescription: "Nainštaluje jedinú aplikáciu z obrazu disku a upratá stiahnutý súbor",
-        useUserApplications: "Nainštalovať do priečinka Aplikácie vo vašom domovskom priečinku",
         applicationsFolder: "priečinka Aplikácie",
         userApplicationsFolder: "priečinka Aplikácie vo vašom domovskom priečinku",
-        promptBodyFormat: "Aplikácia %@ sa skopíruje do %@ a obraz disku sa vysunie.",
         installButton: "Nainštalovať",
         installedTitle: "Aplikácia nainštalovaná",
         installedBodyFormat: "Aplikácia %@ bola nainštalovaná do %@. Obraz disku bol vysunutý a stiahnutý súbor presunutý do Koša.",
@@ -167,12 +146,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let de = DiskImageInstallerStrings(
-        title: "Disk-Image-Installer",
         hubDescription: "Installiere die einzige App in einem Disk-Image und räume den Download auf",
-        useUserApplications: "Im Ordner Programme in deinem Benutzerordner installieren",
         applicationsFolder: "den Ordner Programme",
         userApplicationsFolder: "den Ordner Programme in deinem Benutzerordner",
-        promptBodyFormat: "%@ wird in %@ kopiert und das Disk-Image ausgeworfen.",
         installButton: "Installieren",
         installedTitle: "App installiert",
         installedBodyFormat: "%@ wurde in %@ installiert. Das Disk-Image wurde ausgeworfen und der Download in den Papierkorb gelegt.",
@@ -187,12 +163,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let fr = DiskImageInstallerStrings(
-        title: "Installation depuis une image disque",
         hubDescription: "Installez l’unique app d’une image disque et nettoyez le téléchargement",
-        useUserApplications: "Installer dans le dossier Applications de votre dossier personnel",
         applicationsFolder: "le dossier Applications",
         userApplicationsFolder: "le dossier Applications de votre dossier personnel",
-        promptBodyFormat: "%@ sera copiée dans %@ et l’image disque éjectée.",
         installButton: "Installer",
         installedTitle: "App installée",
         installedBodyFormat: "%@ est prête dans %@. L’image disque a été éjectée et le téléchargement placé dans la Corbeille.",
@@ -207,12 +180,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let it = DiskImageInstallerStrings(
-        title: "Installazione da immagine disco",
         hubDescription: "Installa l’unica app di un’immagine disco e ripulisci il download",
-        useUserApplications: "Installa nella cartella Applicazioni dentro la tua cartella Inizio",
         applicationsFolder: "cartella Applicazioni",
         userApplicationsFolder: "cartella Applicazioni dentro la tua cartella Inizio",
-        promptBodyFormat: "%@ verrà copiata nella %@ e l’immagine disco espulsa.",
         installButton: "Installa",
         installedTitle: "App installata",
         installedBodyFormat: "%@ è pronta nella %@. L’immagine disco è stata espulsa e il download spostato nel Cestino.",
@@ -227,12 +197,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let ja = DiskImageInstallerStrings(
-        title: "ディスクイメージからインストール",
         hubDescription: "ディスクイメージ内の1つのアプリをインストールし、ダウンロードを片付けます",
-        useUserApplications: "ホームフォルダ内のアプリケーションフォルダにインストール",
         applicationsFolder: "アプリケーションフォルダ",
         userApplicationsFolder: "ホームフォルダ内のアプリケーションフォルダ",
-        promptBodyFormat: "%@を%@にコピーし、ディスクイメージを取り出します。",
         installButton: "インストール",
         installedTitle: "アプリをインストールしました",
         installedBodyFormat: "%@を%@にインストールしました。ディスクイメージを取り出し、ダウンロードをゴミ箱に移動しました。",
@@ -247,12 +214,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let ko = DiskImageInstallerStrings(
-        title: "디스크 이미지 설치",
         hubDescription: "디스크 이미지 안의 단일 앱을 설치하고 다운로드를 정리합니다",
-        useUserApplications: "홈 폴더 안의 응용 프로그램 폴더에 설치",
         applicationsFolder: "응용 프로그램 폴더",
         userApplicationsFolder: "홈 폴더 안의 응용 프로그램 폴더",
-        promptBodyFormat: "%@을(를) %@에 복사하고 디스크 이미지를 추출합니다.",
         installButton: "설치",
         installedTitle: "앱 설치 완료",
         installedBodyFormat: "%@이(가) %@에 준비되었습니다. 디스크 이미지를 추출하고 다운로드를 휴지통으로 이동했습니다.",
@@ -267,12 +231,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let zhHans = DiskImageInstallerStrings(
-        title: "磁盘映像安装器",
         hubDescription: "安装磁盘映像中的唯一应用，并清理下载文件",
-        useUserApplications: "安装到个人文件夹内的“应用程序”文件夹",
         applicationsFolder: "“应用程序”文件夹",
         userApplicationsFolder: "个人文件夹内的“应用程序”文件夹",
-        promptBodyFormat: "%@ 将拷贝到%@，随后会推出磁盘映像。",
         installButton: "安装",
         installedTitle: "应用已安装",
         installedBodyFormat: "%@ 已在%@中就绪。磁盘映像已推出，下载文件已移到废纸篓。",
@@ -287,12 +248,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let zhTW = DiskImageInstallerStrings(
-        title: "磁碟映像檔安裝器",
         hubDescription: "安裝磁碟映像檔中的單一應用程式，並清理下載檔案",
-        useUserApplications: "安裝到個人檔案夾內的「應用程式」檔案夾",
         applicationsFolder: "「應用程式」檔案夾",
         userApplicationsFolder: "個人檔案夾內的「應用程式」檔案夾",
-        promptBodyFormat: "%@ 將複製到%@，接著會退出磁碟映像檔。",
         installButton: "安裝",
         installedTitle: "應用程式已安裝",
         installedBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已移到垃圾桶。",
@@ -307,12 +265,9 @@ extension DiskImageInstallerStrings {
     )
 
     static let zhHK = DiskImageInstallerStrings(
-        title: "磁碟映像檔安裝器",
         hubDescription: "安裝磁碟映像檔中的單一應用程式，並清理下載檔案",
-        useUserApplications: "安裝到個人資料夾內的「應用程式」資料夾",
         applicationsFolder: "「應用程式」資料夾",
         userApplicationsFolder: "個人資料夾內的「應用程式」資料夾",
-        promptBodyFormat: "%@ 將複製到%@，之後會退出磁碟映像檔。",
         installButton: "安裝",
         installedTitle: "應用程式已安裝",
         installedBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已移到垃圾桶。",
@@ -326,12 +281,9 @@ extension DiskImageInstallerStrings {
         installingFormat: "正在安裝 %@…"
     )
     static let uk = DiskImageInstallerStrings(
-        title: "Інсталятор образів диска",
         hubDescription: "Встановлює окрему програму з образу диска та очищає завантаження",
-        useUserApplications: "Встановити в папку «Програми» у вашій домашній папці",
         applicationsFolder: "папці «Програми»",
         userApplicationsFolder: "папці «Програми» у вашій домашній папці",
-        promptBodyFormat: "%@ буде встановлено в %@, а образ диска вийнято.",
         installButton: "Встановити",
         installedTitle: "Програму встановлено",
         installedBodyFormat: "%@ встановлено в %@. Образ диска вийнято, а завантаження переміщено в Смітник.",

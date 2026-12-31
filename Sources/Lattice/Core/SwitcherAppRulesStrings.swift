@@ -154,7 +154,6 @@ struct SwitcherSettingsCopy {
 
 struct SwitcherAppRulesStrings {
     let listTitle: String
-    let addButton: String
     let removeButton: String
     let caption: String
 }
@@ -184,105 +183,90 @@ extension FeatureStrings {
 extension SwitcherAppRulesStrings {
     static let enUS = SwitcherAppRulesStrings(
         listTitle: "Hide in switcher",
-        addButton: "Add an app…",
         removeButton: "Remove",
         caption: "Apps in this list never appear in the switcher."
     )
 
     static let ptBR = SwitcherAppRulesStrings(
         listTitle: "Ocultar no alternador",
-        addButton: "Adicionar app…",
         removeButton: "Remover",
         caption: "Os apps desta lista nunca aparecem no alternador."
     )
 
     static let tr = SwitcherAppRulesStrings(
         listTitle: "Değiştiricide gizle",
-        addButton: "Uygulama ekle…",
         removeButton: "Kaldır",
         caption: "Bu listedeki uygulamalar değiştiricide hiç görünmez."
     )
 
     static let ru = SwitcherAppRulesStrings(
         listTitle: "Скрывать в переключателе",
-        addButton: "Добавить приложение…",
         removeButton: "Удалить",
         caption: "Приложения из этого списка никогда не появляются в переключателе."
     )
 
     static let es = SwitcherAppRulesStrings(
         listTitle: "Ocultar en el selector",
-        addButton: "Añadir app…",
         removeButton: "Quitar",
         caption: "Las apps de esta lista nunca aparecen en el selector."
     )
 
     static let sk = SwitcherAppRulesStrings(
         listTitle: "Skryť v prepínači",
-        addButton: "Pridať aplikáciu…",
         removeButton: "Odstrániť",
         caption: "Aplikácie z tohto zoznamu sa v prepínači nikdy nezobrazia."
     )
 
     static let de = SwitcherAppRulesStrings(
         listTitle: "Im Umschalter ausblenden",
-        addButton: "App hinzufügen…",
         removeButton: "Entfernen",
         caption: "Apps in dieser Liste erscheinen nie im Umschalter."
     )
 
     static let fr = SwitcherAppRulesStrings(
         listTitle: "Masquer dans le sélecteur",
-        addButton: "Ajouter une app…",
         removeButton: "Retirer",
         caption: "Les apps de cette liste n’apparaissent jamais dans le sélecteur."
     )
 
     static let it = SwitcherAppRulesStrings(
         listTitle: "Nascondi nel selettore",
-        addButton: "Aggiungi app…",
         removeButton: "Rimuovi",
         caption: "Le app in questo elenco non compaiono mai nel selettore."
     )
 
     static let ja = SwitcherAppRulesStrings(
         listTitle: "スイッチャーで非表示",
-        addButton: "アプリを追加…",
         removeButton: "削除",
         caption: "このリストのアプリはスイッチャーに表示されません。"
     )
 
     static let ko = SwitcherAppRulesStrings(
         listTitle: "전환기에서 가리기",
-        addButton: "앱 추가…",
         removeButton: "제거",
         caption: "이 목록의 앱은 전환기에 표시되지 않습니다."
     )
 
     static let zhHans = SwitcherAppRulesStrings(
         listTitle: "在切换器中隐藏",
-        addButton: "添加应用…",
         removeButton: "移除",
         caption: "此列表中的应用不会出现在切换器中。"
     )
 
     static let zhTW = SwitcherAppRulesStrings(
         listTitle: "在切換器中隱藏",
-        addButton: "加入應用程式…",
         removeButton: "移除",
         caption: "此列表中的應用程式不會出現在切換器中。"
     )
 
     static let zhHK = SwitcherAppRulesStrings(
         listTitle: "在切換器中隱藏",
-        addButton: "加入應用程式…",
         removeButton: "移除",
         caption: "此列表中的應用程式不會在切換器中出現。"
     )
 
     static let uk = SwitcherAppRulesStrings(
         listTitle: "Приховувати в перемикачі",
-        addButton: "Додати програму…",
         removeButton: "Видалити",
         caption: "Програми з цього списку ніколи не з’являються в перемикачі."
     )

@@ -4,9 +4,7 @@
 import Foundation
 
 struct WindowPreviewExclusionStrings {
-    let sectionTitle: String
     let listTitle: String
-    let addButton: String
     let removeButton: String
 }
 
@@ -34,107 +32,77 @@ extension FeatureStrings {
 
 extension WindowPreviewExclusionStrings {
     static let enUS = WindowPreviewExclusionStrings(
-        sectionTitle: "Window thumbnails",
         listTitle: "Pause for these apps",
-        addButton: "Add an app…",
         removeButton: "Remove"
     )
 
     static let ptBR = WindowPreviewExclusionStrings(
-        sectionTitle: "Miniaturas das janelas",
         listTitle: "Pausar para estes apps",
-        addButton: "Adicionar app…",
         removeButton: "Remover"
     )
 
     static let tr = WindowPreviewExclusionStrings(
-        sectionTitle: "Pencere küçük resimleri",
         listTitle: "Bu uygulamalar için duraklat",
-        addButton: "Uygulama ekle…",
         removeButton: "Kaldır"
     )
 
     static let ru = WindowPreviewExclusionStrings(
-        sectionTitle: "Миниатюры окон",
         listTitle: "Приостанавливать для этих приложений",
-        addButton: "Добавить приложение…",
         removeButton: "Удалить"
     )
 
     static let es = WindowPreviewExclusionStrings(
-        sectionTitle: "Miniaturas de ventanas",
         listTitle: "Pausar para estas apps",
-        addButton: "Añadir app…",
         removeButton: "Quitar"
     )
 
     static let sk = WindowPreviewExclusionStrings(
-        sectionTitle: "Miniatúry okien",
         listTitle: "Pozastaviť pre tieto aplikácie",
-        addButton: "Pridať aplikáciu…",
         removeButton: "Odstrániť"
     )
 
     static let de = WindowPreviewExclusionStrings(
-        sectionTitle: "Fenstervorschauen",
         listTitle: "Für diese Apps pausieren",
-        addButton: "App hinzufügen…",
         removeButton: "Entfernen"
     )
 
     static let fr = WindowPreviewExclusionStrings(
-        sectionTitle: "Aperçus des fenêtres",
         listTitle: "Mettre en pause pour ces apps",
-        addButton: "Ajouter une app…",
         removeButton: "Retirer"
     )
 
     static let it = WindowPreviewExclusionStrings(
-        sectionTitle: "Anteprime delle finestre",
         listTitle: "Metti in pausa per queste app",
-        addButton: "Aggiungi app…",
         removeButton: "Rimuovi"
     )
 
     static let ja = WindowPreviewExclusionStrings(
-        sectionTitle: "ウインドウのサムネイル",
         listTitle: "これらのアプリに対して一時停止",
-        addButton: "アプリを追加…",
         removeButton: "削除"
     )
 
     static let ko = WindowPreviewExclusionStrings(
-        sectionTitle: "창 미리보기",
         listTitle: "다음 앱에 대해 일시 정지",
-        addButton: "앱 추가…",
         removeButton: "제거"
     )
 
     static let zhHans = WindowPreviewExclusionStrings(
-        sectionTitle: "窗口缩略图",
         listTitle: "对这些应用暂停",
-        addButton: "添加应用…",
         removeButton: "移除"
     )
 
     static let zhTW = WindowPreviewExclusionStrings(
-        sectionTitle: "視窗縮圖",
         listTitle: "對這些應用程式暫停",
-        addButton: "加入應用程式…",
         removeButton: "移除"
     )
 
     static let zhHK = WindowPreviewExclusionStrings(
-        sectionTitle: "視窗縮圖",
         listTitle: "對這些應用程式暫停",
-        addButton: "加入應用程式…",
         removeButton: "移除"
     )
 
     static let uk = WindowPreviewExclusionStrings(
-        sectionTitle: "Мініатюри вікон",
         listTitle: "Пауза для цих програм",
-        addButton: "Додати програму…",
         removeButton: "Видалити"
     )
 }

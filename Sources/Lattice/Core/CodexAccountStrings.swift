@@ -5,11 +5,9 @@ import Foundation
 
 /// The Codex accounts the AI page gives limits cards of their own.
 struct CodexAccountStrings {
-    let title: String
     let accountName: String
     let renameMenu: String
     let removeFromList: String
-    let find: String
     let add: String
     let check: String
     let fallback: String
@@ -33,10 +31,8 @@ extension FeatureStrings {
     static func codexAccounts(_ language: AppLanguage) -> CodexAccountStrings {
         switch language {
         case .enUS: return CodexAccountStrings(
-            title: "Codex accounts",
             accountName: "Account name",
             renameMenu: "Rename…", removeFromList: "Remove from List",
-            find: "Find local accounts",
             add: "Add folder…",
             check: "Check usage",
             fallback: "With no accounts added, Codex usage comes from its local sessions.",
@@ -51,10 +47,8 @@ extension FeatureStrings {
             failed: "Could not check usage. Try again.",
             sheetSubtitle: "Each Codex folder you turn on gets its own usage card.", noneFound: "No Codex folders on this Mac", off: "Off")
         case .ptBR: return CodexAccountStrings(
-            title: "Contas do Codex",
             accountName: "Nome da conta",
             renameMenu: "Renomear…", removeFromList: "Remover da lista",
-            find: "Buscar contas locais",
             add: "Adicionar pasta…",
             check: "Verificar uso",
             fallback: "Sem contas adicionadas, o uso do Codex vem das sessões locais.",
@@ -69,10 +63,8 @@ extension FeatureStrings {
             failed: "Não foi possível verificar o uso. Tente de novo.",
             sheetSubtitle: "Cada pasta do Codex ativada ganha o próprio cartão de uso.", noneFound: "Nenhuma pasta do Codex neste Mac", off: "Desativada")
         case .tr: return CodexAccountStrings(
-            title: "Codex hesapları",
             accountName: "Hesap adı",
             renameMenu: "Yeniden adlandır…", removeFromList: "Listeden kaldır",
-            find: "Yerel hesapları bul",
             add: "Klasör ekle…",
             check: "Kullanımı denetle",
             fallback: "Hesap eklenmediğinde Codex kullanımı yerel oturumlarından gelir.",
@@ -87,10 +79,8 @@ extension FeatureStrings {
             failed: "Kullanım denetlenemedi. Yeniden deneyin.",
             sheetSubtitle: "Açtığınız her Codex klasörü kendi kullanım kartını alır.", noneFound: "Bu Mac’te Codex klasörü yok", off: "Kapalı")
         case .ru: return CodexAccountStrings(
-            title: "Аккаунты Codex",
             accountName: "Название аккаунта",
             renameMenu: "Переименовать…", removeFromList: "Удалить из списка",
-            find: "Найти локальные аккаунты",
             add: "Добавить папку…",
             check: "Проверить использование",
             fallback: "Без добавленных аккаунтов использование Codex берётся из локальных сеансов.",
@@ -105,10 +95,8 @@ extension FeatureStrings {
             failed: "Не удалось проверить использование. Попробуйте ещё раз.",
             sheetSubtitle: "Каждая включённая папка Codex получает свою карточку использования.", noneFound: "Папок Codex на этом Mac нет", off: "Выкл.")
         case .es: return CodexAccountStrings(
-            title: "Cuentas de Codex",
             accountName: "Nombre de la cuenta",
             renameMenu: "Renombrar…", removeFromList: "Quitar de la lista",
-            find: "Buscar cuentas locales",
             add: "Añadir carpeta…",
             check: "Comprobar uso",
             fallback: "Sin cuentas añadidas, el uso de Codex procede de sus sesiones locales.",
@@ -123,10 +111,8 @@ extension FeatureStrings {
             failed: "No se pudo comprobar el uso. Inténtelo de nuevo.",
             sheetSubtitle: "Cada carpeta de Codex activada tiene su propia tarjeta de uso.", noneFound: "No hay carpetas de Codex en este Mac", off: "Desactivada")
         case .sk: return CodexAccountStrings(
-            title: "Účty Codex",
             accountName: "Názov účtu",
             renameMenu: "Premenovať…", removeFromList: "Odstrániť zo zoznamu",
-            find: "Nájsť miestne účty",
             add: "Pridať priečinok…",
             check: "Skontrolovať využitie",
             fallback: "Bez pridaných účtov pochádza využitie Codex z jeho miestnych relácií.",
@@ -141,10 +127,8 @@ extension FeatureStrings {
             failed: "Využitie sa nepodarilo skontrolovať. Skúste to znova.",
             sheetSubtitle: "Každý zapnutý priečinok Codex dostane vlastnú kartu využitia.", noneFound: "Na tomto Macu nie sú priečinky Codex", off: "Vypnuté")
         case .de: return CodexAccountStrings(
-            title: "Codex-Konten",
             accountName: "Kontoname",
             renameMenu: "Umbenennen…", removeFromList: "Aus Liste entfernen",
-            find: "Lokale Konten suchen",
             add: "Ordner hinzufügen…",
             check: "Nutzung prüfen",
             fallback: "Ohne hinzugefügte Konten stammt die Codex-Nutzung aus den lokalen Sitzungen.",
@@ -159,10 +143,8 @@ extension FeatureStrings {
             failed: "Nutzung konnte nicht geprüft werden. Erneut versuchen.",
             sheetSubtitle: "Jeder aktivierte Codex-Ordner erhält eine eigene Nutzungskarte.", noneFound: "Keine Codex-Ordner auf diesem Mac", off: "Aus")
         case .fr: return CodexAccountStrings(
-            title: "Comptes Codex",
             accountName: "Nom du compte",
             renameMenu: "Renommer…", removeFromList: "Retirer de la liste",
-            find: "Chercher les comptes locaux",
             add: "Ajouter un dossier…",
             check: "Vérifier l’utilisation",
             fallback: "Sans compte ajouté, l’utilisation de Codex provient de ses sessions locales.",
@@ -177,10 +159,8 @@ extension FeatureStrings {
             failed: "Impossible de vérifier l’utilisation. Réessayez.",
             sheetSubtitle: "Chaque dossier Codex activé a sa propre carte d’utilisation.", noneFound: "Aucun dossier Codex sur ce Mac", off: "Désactivé")
         case .it: return CodexAccountStrings(
-            title: "Account Codex",
             accountName: "Nome account",
             renameMenu: "Rinomina…", removeFromList: "Rimuovi dall’elenco",
-            find: "Trova account locali",
             add: "Aggiungi cartella…",
             check: "Controlla utilizzo",
             fallback: "Senza account aggiunti, l’utilizzo di Codex proviene dalle sessioni locali.",
@@ -195,10 +175,8 @@ extension FeatureStrings {
             failed: "Impossibile controllare l’utilizzo. Riprovi.",
             sheetSubtitle: "Ogni cartella Codex attivata ha la propria scheda di utilizzo.", noneFound: "Nessuna cartella Codex su questo Mac", off: "Disattivata")
         case .ja: return CodexAccountStrings(
-            title: "Codexアカウント",
             accountName: "アカウント名",
             renameMenu: "名前を変更…", removeFromList: "リストから削除",
-            find: "ローカルのアカウントを検索",
             add: "フォルダを追加…",
             check: "使用状況を確認",
             fallback: "アカウントを追加しない場合、Codexの使用状況はローカルのセッションから取得します。",
@@ -213,10 +191,8 @@ extension FeatureStrings {
             failed: "使用状況を確認できませんでした。もう一度お試しください。",
             sheetSubtitle: "オンにしたCodexフォルダごとに使用状況カードが表示されます。", noneFound: "このMacにCodexフォルダがありません", off: "オフ")
         case .ko: return CodexAccountStrings(
-            title: "Codex 계정",
             accountName: "계정 이름",
             renameMenu: "이름 변경…", removeFromList: "목록에서 제거",
-            find: "로컬 계정 찾기",
             add: "폴더 추가…",
             check: "사용량 확인",
             fallback: "계정을 추가하지 않으면 Codex 사용량은 로컬 세션에서 가져옵니다.",
@@ -231,10 +207,8 @@ extension FeatureStrings {
             failed: "사용량을 확인하지 못했습니다. 다시 시도하세요.",
             sheetSubtitle: "켠 Codex 폴더마다 사용량 카드가 따로 표시됩니다.", noneFound: "이 Mac에 Codex 폴더가 없음", off: "끔")
         case .uk: return CodexAccountStrings(
-            title: "Облікові записи Codex",
             accountName: "Назва облікового запису",
             renameMenu: "Перейменувати…", removeFromList: "Вилучити зі списку",
-            find: "Знайти локальні облікові записи",
             add: "Додати папку…",
             check: "Перевірити використання",
             fallback: "Без доданих облікових записів використання Codex береться з локальних сеансів.",
@@ -249,10 +223,8 @@ extension FeatureStrings {
             failed: "Не вдалося перевірити використання. Спробуйте ще раз.",
             sheetSubtitle: "Кожна ввімкнена папка Codex отримує власну картку використання.", noneFound: "На цьому Mac немає папок Codex", off: "Вимк.")
         case .zhHans: return CodexAccountStrings(
-            title: "Codex 账户",
             accountName: "账户名称",
             renameMenu: "重命名…", removeFromList: "从列表中移除",
-            find: "查找本地账户",
             add: "添加文件夹…",
             check: "检查用量",
             fallback: "未添加账户时，Codex 用量来自其本地会话。",
@@ -267,10 +239,8 @@ extension FeatureStrings {
             failed: "无法检查用量，请重试。",
             sheetSubtitle: "每个开启的 Codex 文件夹都有自己的用量卡片。", noneFound: "这台 Mac 上没有 Codex 文件夹", off: "关闭")
         case .zhTW: return CodexAccountStrings(
-            title: "Codex 帳號",
             accountName: "帳號名稱",
             renameMenu: "重新命名…", removeFromList: "從列表中移除",
-            find: "尋找本機帳號",
             add: "加入資料夾…",
             check: "檢查用量",
             fallback: "未加入帳號時，Codex 用量來自其本機工作階段。",
@@ -285,10 +255,8 @@ extension FeatureStrings {
             failed: "無法檢查用量，請再試一次。",
             sheetSubtitle: "每個開啟的 Codex 資料夾都有自己的用量卡片。", noneFound: "這部 Mac 上沒有 Codex 資料夾", off: "關閉")
         case .zhHK: return CodexAccountStrings(
-            title: "Codex 帳戶",
             accountName: "帳戶名稱",
             renameMenu: "重新命名…", removeFromList: "從列表中移除",
-            find: "尋找本機帳戶",
             add: "加入資料夾…",
             check: "檢查用量",
             fallback: "未加入帳戶時，Codex 用量來自其本機工作階段。",

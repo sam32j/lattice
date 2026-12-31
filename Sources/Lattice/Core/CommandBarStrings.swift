@@ -9,7 +9,6 @@ import Foundation
 struct CommandBarFeatureStrings {
     let pageTitle: String
     let hubDescription: String
-    let panelCaption: String
     let settingsCaption: String
     let openButton: String
     let searchPlaceholder: String
@@ -201,7 +200,6 @@ extension CommandBarFeatureStrings {
     static let enUS = CommandBarFeatureStrings(
         pageTitle: "Command Bar",
         hubDescription: "One field that finds and runs everything the app does",
-        panelCaption: "Type to find and run anything",
         settingsCaption: "One shortcut opens a field over whatever you are doing. Type a few letters, press Return and it happens. Nothing you type is saved.",
         openButton: "Open the bar now",
         searchPlaceholder: "Type what you want to do",
@@ -369,7 +367,6 @@ extension CommandBarFeatureStrings {
     static let ptBR = CommandBarFeatureStrings(
         pageTitle: "Barra de comando",
         hubDescription: "Um campo que acha e executa tudo que o app faz",
-        panelCaption: "Digite para achar e executar qualquer coisa",
         settingsCaption: "Um atalho abre um campo por cima do que você estiver fazendo. Digite umas letras, aperte Return e pronto. Nada do que você digita fica salvo.",
         openButton: "Abrir a barra agora",
         searchPlaceholder: "Digite o que você quer fazer",
@@ -537,7 +534,6 @@ extension CommandBarFeatureStrings {
     static let tr = CommandBarFeatureStrings(
         pageTitle: "Komut çubuğu",
         hubDescription: "Uygulamanın yaptığı her şeyi bulup çalıştıran tek alan",
-        panelCaption: "Yazın, bulun ve çalıştırın",
         settingsCaption: "Tek bir kısayol, yaptığınız işin üstünde bir alan açar. Birkaç harf yazın, Return’e basın ve iş biter. Yazdıklarınız kaydedilmez.",
         openButton: "Çubuğu şimdi aç",
         searchPlaceholder: "Ne yapmak istediğinizi yazın",
@@ -705,7 +701,6 @@ extension CommandBarFeatureStrings {
     static let ru = CommandBarFeatureStrings(
         pageTitle: "Командная панель",
         hubDescription: "Одно поле, которое находит и запускает всё в приложении",
-        panelCaption: "Введите, чтобы найти и запустить что угодно",
         settingsCaption: "Одно сочетание клавиш открывает поле поверх того, чем вы заняты. Наберите пару букв, нажмите Return, и готово. Введённое нигде не сохраняется.",
         openButton: "Открыть панель сейчас",
         searchPlaceholder: "Наберите, что нужно сделать",
@@ -873,7 +868,6 @@ extension CommandBarFeatureStrings {
     static let es = CommandBarFeatureStrings(
         pageTitle: "Barra de comandos",
         hubDescription: "Un campo que encuentra y ejecuta todo lo que hace la app",
-        panelCaption: "Escribe para encontrar y ejecutar lo que sea",
         settingsCaption: "Un atajo abre un campo sobre lo que estés haciendo. Escribe unas letras, pulsa Retorno y listo. Nada de lo que escribes se guarda.",
         openButton: "Abrir la barra ahora",
         searchPlaceholder: "Escribe lo que quieres hacer",
@@ -1041,7 +1035,6 @@ extension CommandBarFeatureStrings {
     static let sk = CommandBarFeatureStrings(
         pageTitle: "Príkazová lišta",
         hubDescription: "Jedno pole, ktoré nájde a spustí všetko, čo aplikácia dokáže",
-        panelCaption: "Písaním nájdete a spustíte čokoľvek",
         settingsCaption: "Jedna skratka otvorí pole nad tým, čo práve robíte. Napíšte pár písmen, stlačte Return a stane sa to. Nič z toho, čo napíšete, sa neukladá.",
         openButton: "Otvoriť lištu teraz",
         searchPlaceholder: "Napíšte, čo chcete urobiť",
@@ -1209,7 +1202,6 @@ extension CommandBarFeatureStrings {
     static let de = CommandBarFeatureStrings(
         pageTitle: "Befehlsleiste",
         hubDescription: "Ein Feld, das alles findet und ausführt, was die App kann",
-        panelCaption: "Tippen, finden, ausführen",
         settingsCaption: "Ein Kurzbefehl öffnet ein Feld über dem, was du gerade tust. Ein paar Buchstaben tippen, Return drücken, fertig. Nichts von dem, was du tippst, wird gespeichert.",
         openButton: "Leiste jetzt öffnen",
         searchPlaceholder: "Tippe, was du tun möchtest",
@@ -1377,7 +1369,6 @@ extension CommandBarFeatureStrings {
     static let fr = CommandBarFeatureStrings(
         pageTitle: "Barre de commande",
         hubDescription: "Un champ qui trouve et lance tout ce que fait l’app",
-        panelCaption: "Tapez pour trouver et lancer ce que vous voulez",
         settingsCaption: "Un raccourci ouvre un champ par-dessus ce que vous faites. Tapez quelques lettres, appuyez sur Retour, c’est fait. Rien de ce que vous tapez n’est enregistré.",
         openButton: "Ouvrir la barre maintenant",
         searchPlaceholder: "Tapez ce que vous voulez faire",
@@ -1545,7 +1536,6 @@ extension CommandBarFeatureStrings {
     static let it = CommandBarFeatureStrings(
         pageTitle: "Barra dei comandi",
         hubDescription: "Un campo che trova ed esegue tutto ciò che fa l’app",
-        panelCaption: "Scrivi per trovare ed eseguire qualsiasi cosa",
         settingsCaption: "Una scorciatoia apre un campo sopra quello che stai facendo. Scrivi qualche lettera, premi Invio e via. Niente di ciò che scrivi viene salvato.",
         openButton: "Apri la barra adesso",
         searchPlaceholder: "Scrivi cosa vuoi fare",
@@ -1713,7 +1703,6 @@ extension CommandBarFeatureStrings {
     static let ja = CommandBarFeatureStrings(
         pageTitle: "コマンドバー",
         hubDescription: "アプリのすべての機能を見つけて実行できる入力欄",
-        panelCaption: "入力するだけで見つけて実行",
         settingsCaption: "ショートカットひとつで、作業中の画面の上に入力欄が開きます。数文字入力して Return を押すだけ。入力した内容は保存されません。",
         openButton: "今すぐバーを開く",
         searchPlaceholder: "やりたいことを入力",
@@ -1881,7 +1870,6 @@ extension CommandBarFeatureStrings {
     static let ko = CommandBarFeatureStrings(
         pageTitle: "명령 막대",
         hubDescription: "앱의 모든 기능을 찾아서 실행하는 하나의 입력란",
-        panelCaption: "입력해서 찾고 바로 실행",
         settingsCaption: "단축키 하나로 지금 하던 작업 위에 입력란이 열립니다. 몇 글자 입력하고 Return을 누르면 끝. 입력한 내용은 저장되지 않습니다.",
         openButton: "지금 막대 열기",
         searchPlaceholder: "하고 싶은 일을 입력",
@@ -2049,7 +2037,6 @@ extension CommandBarFeatureStrings {
     static let uk = CommandBarFeatureStrings(
         pageTitle: "Панель команд",
         hubDescription: "Поле введення, щоб знайти та виконати всі функції програми",
-        panelCaption: "Введіть, щоб знайти та виконати будь-яку функцію",
         settingsCaption: "Одне клавіатурне скорочення відкриває поле введення на поточному екрані. Введіть кілька літер, натисніть Return, і готово. Введене не зберігається.",
         openButton: "Відкрити панель команд зараз",
         searchPlaceholder: "Введіть, що хочете зробити",
@@ -2217,7 +2204,6 @@ extension CommandBarFeatureStrings {
     static let zhHans = CommandBarFeatureStrings(
         pageTitle: "命令栏",
         hubDescription: "一个输入框，找到并执行应用的所有功能",
-        panelCaption: "输入即可找到并执行任何功能",
         settingsCaption: "一个快捷键就能在当前屏幕上打开输入框。输入几个字母，按下 Return 即可完成。输入的内容不会保存。",
         openButton: "立即打开命令栏",
         searchPlaceholder: "输入你想做的事",
@@ -2385,7 +2371,6 @@ extension CommandBarFeatureStrings {
     static let zhTW = CommandBarFeatureStrings(
         pageTitle: "指令列",
         hubDescription: "一個輸入欄位，找到並執行應用程式的所有功能",
-        panelCaption: "輸入即可找到並執行任何功能",
         settingsCaption: "一個快速鍵就能在目前畫面上打開輸入欄位。輸入幾個字母，按下 Return 就完成。輸入的內容不會儲存。",
         openButton: "立即打開指令列",
         searchPlaceholder: "輸入你想做的事",
@@ -2553,7 +2538,6 @@ extension CommandBarFeatureStrings {
     static let zhHK = CommandBarFeatureStrings(
         pageTitle: "指令列",
         hubDescription: "一個輸入欄位，找到並執行應用程式的所有功能",
-        panelCaption: "輸入即可找到並執行任何功能",
         settingsCaption: "一個快捷鍵就能在目前螢幕上打開輸入欄位。輸入幾個字母，按下 Return 就完成。輸入的內容不會儲存。",
         openButton: "立即打開指令列",
         searchPlaceholder: "輸入你想做的事",

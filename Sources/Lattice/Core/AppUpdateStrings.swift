@@ -6,43 +6,24 @@ import Foundation
 struct AppUpdateStrings {
     let pageTitle: String
     let hubDescription: String
-    let caption: String
-    let panelCaption: String
     let checkNow: String
     let checking: String
     let lastCheckFormat: String
     let neverChecked: String
     let upToDate: String
     let partialUpToDate: String
-    let coverageNote: String
-    let selectAll: String
-    let clearSelection: String
-    let updateSelectedFormat: String
     let updateOne: String
-    let openAppStore: String
     let appStoreBadge: String
-    let storeHint: String
     let frequencyLabel: String
     let frequencyOff: String
     let frequencyDaily: String
     let frequencyWeekly: String
-    let nextCheckFormat: String
     let notifyToggle: String
-    let includeStoreToggle: String
-    let includeStoreCaption: String
-    let packageMissing: String
     let notificationBodyFormat: String
     /// Used when exactly one app is waiting, so the note never reads "1 apps".
     let notificationBodyOne: String
-    let showInPanel: String
     let homebrewBadge: String
     let sourcesTitle: String
-    let includeHomebrewToggle: String
-    let onlineBadge: String
-    let openApp: String
-    let openAppHint: String
-    let includeOnlineToggle: String
-    let includeOnlineCaption: String
     let incompleteCheck: String
     let oneUpdateAvailable: String
     let updatesAvailableFormat: String
@@ -51,18 +32,10 @@ struct AppUpdateStrings {
     let updatesAvailableShort: String
     let openAppUpdates: String
     let totalAppsFormat: String
-    /// The Hub and island's one-line note; it opens the settings page, which lists them.
-    let someAppsUnchecked: String
     let onlineUnavailable: String
     let skipVersionFormat: String
     let excludeApp: String
-    let rulesTitle: String
-    let addException: String
-    let skippedVersionFormat: String
-    let excludedApp: String
     let removeRule: String
-    let rulesHint: String
-    let noVisibleUpdates: String
     let uncomparableVersions: String
     let uncomparableVersionsNote: String
     let noSourcesSelected: String
@@ -73,7 +46,6 @@ struct AppUpdateStrings {
     let checkFailed: String
     let retryHint: String
     let checkedRelativeFormat: String
-    let availableUpdatesTitle: String
     let appCountFormat: String
     let updatePreferences: String
     let applicationChannel: String
@@ -93,7 +65,6 @@ struct AppUpdateStrings {
     let updateAppFormat: String
     let openToUpdateAppFormat: String
     let retry: String
-    let checkedAppsFormat: String
 }
 extension FeatureStrings {
     static func appUpdates(_ language: AppLanguage) -> AppUpdateStrings {

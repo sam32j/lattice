@@ -7,12 +7,9 @@ import Foundation
 struct ScreenshotFeatureStrings {
     let pageTitle: String
     let hubDescription: String
-    let captureButton: String
-    let panelCaption: String
     let fileNamePrefix: String
     let hintDrag: String
     let hintClick: String
-    let hintFullScreen: String
     let captureBehaviorSection: String
     let afterCaptureSection: String
     let afterCaptureCopy: String
@@ -28,10 +25,6 @@ struct ScreenshotFeatureStrings {
     let zoomMaximum: String
     let hidePointerToggle: String
     let freezeToggle: String
-    let folderLabel: String
-    let folderChoose: String
-    let fileNumberNextFormat: String
-    let delaySecondsFormat: String
     let downscaleToggle: String
     let editorTitle: String
     let toolShortcutsTitle: String
@@ -54,7 +47,6 @@ struct ScreenshotFeatureStrings {
     let toolPixelate: String
     let toolRedact: String
     let toolCrop: String
-    let textPlaceholder: String
     let cropApply: String
     let cancel: String
     let colorLabel: String
@@ -101,7 +93,6 @@ struct ScreenshotFeatureStrings {
     let scrollingCaptureTooLongHUD: String
     let editLastCapture: String
     let lastCaptureMissing: String
-    let fullScreenCaptureButton: String
     let fullScreenShortcutTitle: String
     let bringForward: String
     let sendBackward: String
@@ -217,12 +208,9 @@ extension ScreenshotFeatureStrings {
     static let enUS = ScreenshotFeatureStrings(
         pageTitle: "Screenshot",
         hubDescription: "Captures an area, window or screen and annotates it",
-        captureButton: "Capture now",
-        panelCaption: "Capture an area, window or the whole screen",
         fileNamePrefix: "Screenshot",
         hintDrag: "Drag to select",
         hintClick: "Click to capture window",
-        hintFullScreen: "F captures the whole screen",
         captureBehaviorSection: "Capture behavior",
         afterCaptureSection: "After capture",
         afterCaptureCopy: "Copy screenshot to clipboard",
@@ -238,10 +226,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Maximum",
         hidePointerToggle: "Hide pointer",
         freezeToggle: "Freeze screen while selecting",
-        folderLabel: "Save to",
-        folderChoose: "Choose…",
-        fileNumberNextFormat: "Next: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Scale Retina screenshots to 1x",
         editorTitle: "Screenshot",
         toolShortcutsTitle: "Editor tools shortcuts",
@@ -264,7 +248,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixelate",
         toolRedact: "Solid block",
         toolCrop: "Crop",
-        textPlaceholder: "Text",
         cropApply: "Crop",
         cancel: "Cancel",
         colorLabel: "Color",
@@ -311,7 +294,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Capture stopped at the safe limit",
         editLastCapture: "Edit latest screenshot",
         lastCaptureMissing: "Take a screenshot first",
-        fullScreenCaptureButton: "Full screen",
         fullScreenShortcutTitle: "Capture the whole screen",
         bringForward: "Bring forward",
         sendBackward: "Send backward",
@@ -377,12 +359,9 @@ extension ScreenshotFeatureStrings {
     static let ptBR = ScreenshotFeatureStrings(
         pageTitle: "Captura de tela",
         hubDescription: "Captura uma área, janela ou tela e permite anotar",
-        captureButton: "Capturar agora",
-        panelCaption: "Capture uma área, uma janela ou a tela inteira",
         fileNamePrefix: "Captura de Tela",
         hintDrag: "Arraste para selecionar uma área",
         hintClick: "Clique numa janela para capturá-la",
-        hintFullScreen: "F captura a tela inteira",
         captureBehaviorSection: "Comportamento da captura",
         afterCaptureSection: "Após a captura",
         afterCaptureCopy: "Copiar captura para a área de transferência",
@@ -398,10 +377,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Máximo",
         hidePointerToggle: "Ocultar cursor",
         freezeToggle: "Congelar a tela durante a seleção",
-        folderLabel: "Salvar em",
-        folderChoose: "Escolher…",
-        fileNumberNextFormat: "Próximo: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Redimensionar capturas Retina para 1x",
         editorTitle: "Captura de tela",
         toolShortcutsTitle: "Atalhos das ferramentas do editor",
@@ -424,7 +399,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixelizar",
         toolRedact: "Bloco sólido",
         toolCrop: "Recortar",
-        textPlaceholder: "Texto",
         cropApply: "Recortar",
         cancel: "Cancelar",
         colorLabel: "Cor",
@@ -471,7 +445,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "A captura parou no limite seguro",
         editLastCapture: "Editar a captura mais recente",
         lastCaptureMissing: "Faça uma captura de tela primeiro",
-        fullScreenCaptureButton: "Tela inteira",
         fullScreenShortcutTitle: "Capturar a tela inteira",
         bringForward: "Trazer para frente",
         sendBackward: "Enviar para trás",
@@ -537,12 +510,9 @@ extension ScreenshotFeatureStrings {
     static let tr = ScreenshotFeatureStrings(
         pageTitle: "Ekran görüntüsü",
         hubDescription: "Bir alanı, pencereyi veya ekranı yakalar ve işaretlemenizi sağlar",
-        captureButton: "Şimdi yakala",
-        panelCaption: "Bir alanı, bir pencereyi veya tüm ekranı yakalayın",
         fileNamePrefix: "Ekran Görüntüsü",
         hintDrag: "Bir alan seçmek için sürükleyin",
         hintClick: "Yakalamak için bir pencereye tıklayın",
-        hintFullScreen: "F tüm ekranı yakalar",
         captureBehaviorSection: "Yakalama davranışı",
         afterCaptureSection: "Yakaladıktan sonra",
         afterCaptureCopy: "Ekran görüntüsünü panoya kopyala",
@@ -558,10 +528,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "En yüksek",
         hidePointerToggle: "İşaretçiyi gizle",
         freezeToggle: "Seçim sırasında ekranı dondur",
-        folderLabel: "Kayıt yeri",
-        folderChoose: "Seç…",
-        fileNumberNextFormat: "Sıradaki: %d",
-        delaySecondsFormat: "%d sn",
         downscaleToggle: "Retina ekran görüntülerini 1x boyutuna ölçekle",
         editorTitle: "Ekran görüntüsü",
         toolShortcutsTitle: "Düzenleyici araçları kısayolları",
@@ -584,7 +550,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pikselleştir",
         toolRedact: "Düz blok",
         toolCrop: "Kırp",
-        textPlaceholder: "Metin",
         cropApply: "Kırp",
         cancel: "Vazgeç",
         colorLabel: "Renk",
@@ -631,7 +596,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Yakalama güvenli sınırda durdu",
         editLastCapture: "Son ekran görüntüsünü düzenle",
         lastCaptureMissing: "Önce bir ekran görüntüsü alın",
-        fullScreenCaptureButton: "Tüm ekran",
         fullScreenShortcutTitle: "Tüm ekranı yakala",
         bringForward: "Öne getir",
         sendBackward: "Arkaya gönder",
@@ -697,12 +661,9 @@ extension ScreenshotFeatureStrings {
     static let ru = ScreenshotFeatureStrings(
         pageTitle: "Снимок экрана",
         hubDescription: "Снимает область, окно или экран и позволяет делать пометки",
-        captureButton: "Снять сейчас",
-        panelCaption: "Снимите область, окно или весь экран",
         fileNamePrefix: "Снимок экрана",
         hintDrag: "Потяните, чтобы выделить область",
         hintClick: "Нажмите на окно, чтобы снять его",
-        hintFullScreen: "F снимает весь экран",
         captureBehaviorSection: "Поведение захвата",
         afterCaptureSection: "После снимка",
         afterCaptureCopy: "Копировать снимок в буфер обмена",
@@ -718,10 +679,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Максимум",
         hidePointerToggle: "Скрывать указатель",
         freezeToggle: "Замораживать экран при выделении",
-        folderLabel: "Сохранять в",
-        folderChoose: "Выбрать…",
-        fileNumberNextFormat: "Следующий: %d",
-        delaySecondsFormat: "%d с",
         downscaleToggle: "Масштабировать снимки Retina до 1x",
         editorTitle: "Снимок экрана",
         toolShortcutsTitle: "Сочетания клавиш инструментов редактора",
@@ -744,7 +701,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Пикселизация",
         toolRedact: "Плашка",
         toolCrop: "Обрезать",
-        textPlaceholder: "Текст",
         cropApply: "Обрезать",
         cancel: "Отменить",
         colorLabel: "Цвет",
@@ -791,7 +747,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Съёмка остановлена на безопасном пределе",
         editLastCapture: "Редактировать последний снимок",
         lastCaptureMissing: "Сначала сделайте снимок экрана",
-        fullScreenCaptureButton: "Весь экран",
         fullScreenShortcutTitle: "Снять весь экран",
         bringForward: "На передний план",
         sendBackward: "На задний план",
@@ -857,12 +812,9 @@ extension ScreenshotFeatureStrings {
     static let es = ScreenshotFeatureStrings(
         pageTitle: "Captura de pantalla",
         hubDescription: "Captura un área, ventana o pantalla y permite anotarla",
-        captureButton: "Capturar ahora",
-        panelCaption: "Captura un área, una ventana o toda la pantalla",
         fileNamePrefix: "Captura de pantalla",
         hintDrag: "Arrastra para seleccionar un área",
         hintClick: "Haz clic en una ventana para capturarla",
-        hintFullScreen: "F captura toda la pantalla",
         captureBehaviorSection: "Comportamiento de captura",
         afterCaptureSection: "Después de la captura",
         afterCaptureCopy: "Copiar captura al portapapeles",
@@ -878,10 +830,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Máximo",
         hidePointerToggle: "Ocultar puntero",
         freezeToggle: "Congelar la pantalla durante la selección",
-        folderLabel: "Guardar en",
-        folderChoose: "Elegir…",
-        fileNumberNextFormat: "Siguiente: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Escalar capturas Retina a 1x",
         editorTitle: "Captura de pantalla",
         toolShortcutsTitle: "Atajos de herramientas del editor",
@@ -904,7 +852,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixelar",
         toolRedact: "Bloque sólido",
         toolCrop: "Recortar",
-        textPlaceholder: "Texto",
         cropApply: "Recortar",
         cancel: "Cancelar",
         colorLabel: "Color",
@@ -951,7 +898,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "La captura se detuvo en el límite seguro",
         editLastCapture: "Editar la captura más reciente",
         lastCaptureMissing: "Haz una captura de pantalla primero",
-        fullScreenCaptureButton: "Pantalla completa",
         fullScreenShortcutTitle: "Capturar toda la pantalla",
         bringForward: "Traer adelante",
         sendBackward: "Enviar atrás",
@@ -1017,12 +963,9 @@ extension ScreenshotFeatureStrings {
     static let sk = ScreenshotFeatureStrings(
         pageTitle: "Snímka obrazovky",
         hubDescription: "Zachytí oblasť, okno alebo obrazovku a umožní k nej pridať poznámky",
-        captureButton: "Zachytiť teraz",
-        panelCaption: "Zachyťte oblasť, okno alebo celú obrazovku",
         fileNamePrefix: "Snímka obrazovky",
         hintDrag: "Potiahnutím vyberte oblasť",
         hintClick: "Kliknutím na okno ho zachytíte",
-        hintFullScreen: "F zachytí celú obrazovku",
         captureBehaviorSection: "Správanie pri snímaní",
         afterCaptureSection: "Po zachytení",
         afterCaptureCopy: "Kopírovať snímku do schránky",
@@ -1038,10 +981,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Maximum",
         hidePointerToggle: "Skryť ukazovateľ",
         freezeToggle: "Zmraziť obrazovku počas výberu",
-        folderLabel: "Uložiť do",
-        folderChoose: "Vybrať…",
-        fileNumberNextFormat: "Ďalšie: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Zmeniť mierku snímok Retina na 1x",
         editorTitle: "Snímka obrazovky",
         toolShortcutsTitle: "Skratky nástrojov editora",
@@ -1064,7 +1003,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixelizovať",
         toolRedact: "Plný blok",
         toolCrop: "Orezať",
-        textPlaceholder: "Text",
         cropApply: "Orezať",
         cancel: "Zrušiť",
         colorLabel: "Farba",
@@ -1111,7 +1049,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Zachytenie sa zastavilo na bezpečnom limite",
         editLastCapture: "Upraviť poslednú snímku obrazovky",
         lastCaptureMissing: "Najprv urobte snímku obrazovky",
-        fullScreenCaptureButton: "Celá obrazovka",
         fullScreenShortcutTitle: "Zachytiť celú obrazovku",
         bringForward: "Presunúť dopredu",
         sendBackward: "Presunúť dozadu",
@@ -1177,12 +1114,9 @@ extension ScreenshotFeatureStrings {
     static let de = ScreenshotFeatureStrings(
         pageTitle: "Bildschirmfoto",
         hubDescription: "Nimmt einen Bereich, ein Fenster oder den Bildschirm auf und erlaubt Anmerkungen",
-        captureButton: "Jetzt aufnehmen",
-        panelCaption: "Einen Bereich, ein Fenster oder den ganzen Bildschirm aufnehmen",
         fileNamePrefix: "Bildschirmfoto",
         hintDrag: "Ziehen, um einen Bereich auszuwählen",
         hintClick: "Auf ein Fenster klicken, um es aufzunehmen",
-        hintFullScreen: "F nimmt den ganzen Bildschirm auf",
         captureBehaviorSection: "Aufnahmeverhalten",
         afterCaptureSection: "Nach der Aufnahme",
         afterCaptureCopy: "Screenshot in die Zwischenablage kopieren",
@@ -1198,10 +1132,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Maximum",
         hidePointerToggle: "Zeiger ausblenden",
         freezeToggle: "Bildschirm während der Auswahl einfrieren",
-        folderLabel: "Sichern unter",
-        folderChoose: "Auswählen…",
-        fileNumberNextFormat: "Nächste: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Retina-Screenshots auf 1x skalieren",
         editorTitle: "Bildschirmfoto",
         toolShortcutsTitle: "Kurzbefehle für Editorwerkzeuge",
@@ -1224,7 +1154,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Verpixeln",
         toolRedact: "Farbblock",
         toolCrop: "Zuschneiden",
-        textPlaceholder: "Text",
         cropApply: "Zuschneiden",
         cancel: "Abbrechen",
         colorLabel: "Farbe",
@@ -1271,7 +1200,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Die Aufnahme wurde am sicheren Limit beendet",
         editLastCapture: "Letztes Bildschirmfoto bearbeiten",
         lastCaptureMissing: "Nimm zuerst ein Bildschirmfoto auf",
-        fullScreenCaptureButton: "Ganzer Bildschirm",
         fullScreenShortcutTitle: "Gesamten Bildschirm aufnehmen",
         bringForward: "Nach vorne holen",
         sendBackward: "Nach hinten schicken",
@@ -1337,12 +1265,9 @@ extension ScreenshotFeatureStrings {
     static let fr = ScreenshotFeatureStrings(
         pageTitle: "Capture d’écran",
         hubDescription: "Capture une zone, une fenêtre ou l’écran et permet de l’annoter",
-        captureButton: "Capturer maintenant",
-        panelCaption: "Capturez une zone, une fenêtre ou tout l’écran",
         fileNamePrefix: "Capture d’écran",
         hintDrag: "Faites glisser pour sélectionner une zone",
         hintClick: "Cliquez sur une fenêtre pour la capturer",
-        hintFullScreen: "F capture tout l’écran",
         captureBehaviorSection: "Comportement de capture",
         afterCaptureSection: "Après la capture",
         afterCaptureCopy: "Copier la capture dans le presse-papiers",
@@ -1358,10 +1283,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Maximum",
         hidePointerToggle: "Masquer le pointeur",
         freezeToggle: "Figer l’écran pendant la sélection",
-        folderLabel: "Enregistrer dans",
-        folderChoose: "Choisir…",
-        fileNumberNextFormat: "Suivant\u{00A0}: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Réduire les captures Retina à 1x",
         editorTitle: "Capture d’écran",
         toolShortcutsTitle: "Raccourcis des outils de l’éditeur",
@@ -1384,7 +1305,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixelliser",
         toolRedact: "Bloc plein",
         toolCrop: "Rogner",
-        textPlaceholder: "Texte",
         cropApply: "Rogner",
         cancel: "Annuler",
         colorLabel: "Couleur",
@@ -1431,7 +1351,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "La capture s’est arrêtée à la limite sûre",
         editLastCapture: "Modifier la dernière capture",
         lastCaptureMissing: "Prenez d’abord une capture d’écran",
-        fullScreenCaptureButton: "Écran entier",
         fullScreenShortcutTitle: "Capturer tout l’écran",
         bringForward: "Avancer",
         sendBackward: "Reculer",
@@ -1497,12 +1416,9 @@ extension ScreenshotFeatureStrings {
     static let it = ScreenshotFeatureStrings(
         pageTitle: "Istantanea schermo",
         hubDescription: "Cattura un’area, una finestra o lo schermo e permette di annotarla",
-        captureButton: "Cattura ora",
-        panelCaption: "Cattura un’area, una finestra o l’intero schermo",
         fileNamePrefix: "Istantanea",
         hintDrag: "Trascina per selezionare un’area",
         hintClick: "Fai clic su una finestra per catturarla",
-        hintFullScreen: "F cattura l’intero schermo",
         captureBehaviorSection: "Comportamento di cattura",
         afterCaptureSection: "Dopo l’acquisizione",
         afterCaptureCopy: "Copia la schermata negli appunti",
@@ -1518,10 +1434,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Massimo",
         hidePointerToggle: "Nascondi puntatore",
         freezeToggle: "Congela lo schermo durante la selezione",
-        folderLabel: "Salva in",
-        folderChoose: "Scegli…",
-        fileNumberNextFormat: "Prossimo: %d",
-        delaySecondsFormat: "%d s",
         downscaleToggle: "Ridimensiona gli screenshot Retina a 1x",
         editorTitle: "Istantanea schermo",
         toolShortcutsTitle: "Scorciatoie degli strumenti dell’editor",
@@ -1544,7 +1456,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Pixella",
         toolRedact: "Blocco pieno",
         toolCrop: "Ritaglia",
-        textPlaceholder: "Testo",
         cropApply: "Ritaglia",
         cancel: "Annulla",
         colorLabel: "Colore",
@@ -1591,7 +1502,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "La cattura si è fermata al limite sicuro",
         editLastCapture: "Modifica l’ultima cattura",
         lastCaptureMissing: "Prima acquisisci un’istantanea",
-        fullScreenCaptureButton: "Schermo intero",
         fullScreenShortcutTitle: "Acquisisci l’intero schermo",
         bringForward: "Porta avanti",
         sendBackward: "Porta indietro",
@@ -1657,12 +1567,9 @@ extension ScreenshotFeatureStrings {
     static let ja = ScreenshotFeatureStrings(
         pageTitle: "スクリーンショット",
         hubDescription: "範囲やウインドウ、画面全体を撮影して注釈を付けられます",
-        captureButton: "今すぐ撮影",
-        panelCaption: "範囲、ウインドウ、画面全体を撮影します",
         fileNamePrefix: "スクリーンショット",
         hintDrag: "ドラッグで範囲を選択",
         hintClick: "ウインドウをクリックで撮影",
-        hintFullScreen: "Fで画面全体を撮影",
         captureBehaviorSection: "キャプチャの動作",
         afterCaptureSection: "撮影後",
         afterCaptureCopy: "スクリーンショットをクリップボードにコピー",
@@ -1678,10 +1585,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "最大",
         hidePointerToggle: "ポインタを非表示",
         freezeToggle: "選択中は画面を静止させる",
-        folderLabel: "保存先",
-        folderChoose: "選択…",
-        fileNumberNextFormat: "次の番号: %d",
-        delaySecondsFormat: "%d 秒",
         downscaleToggle: "Retinaスクリーンショットを1xに縮小",
         editorTitle: "スクリーンショット",
         toolShortcutsTitle: "エディターツールのショートカット",
@@ -1704,7 +1607,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "モザイク",
         toolRedact: "塗りつぶし",
         toolCrop: "トリミング",
-        textPlaceholder: "テキスト",
         cropApply: "トリミング",
         cancel: "キャンセル",
         colorLabel: "カラー",
@@ -1751,7 +1653,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "安全な上限で撮影を停止しました",
         editLastCapture: "最新のスクリーンショットを編集",
         lastCaptureMissing: "先にスクリーンショットを撮影してください",
-        fullScreenCaptureButton: "画面全体",
         fullScreenShortcutTitle: "画面全体をキャプチャ",
         bringForward: "前面へ移動",
         sendBackward: "背面へ移動",
@@ -1817,12 +1718,9 @@ extension ScreenshotFeatureStrings {
     static let ko = ScreenshotFeatureStrings(
         pageTitle: "스크린샷",
         hubDescription: "영역, 윈도우 또는 화면을 캡처하고 주석을 남길 수 있습니다",
-        captureButton: "지금 캡처",
-        panelCaption: "영역, 윈도우 또는 전체 화면을 캡처합니다",
         fileNamePrefix: "스크린샷",
         hintDrag: "드래그하여 영역 선택",
         hintClick: "윈도우를 클릭하면 캡처됩니다",
-        hintFullScreen: "F 키로 전체 화면 캡처",
         captureBehaviorSection: "캡처 동작",
         afterCaptureSection: "캡처 후",
         afterCaptureCopy: "스크린샷을 클립보드에 복사",
@@ -1838,10 +1736,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "최대",
         hidePointerToggle: "포인터 숨기기",
         freezeToggle: "선택하는 동안 화면 정지",
-        folderLabel: "저장 위치",
-        folderChoose: "선택…",
-        fileNumberNextFormat: "다음 번호: %d",
-        delaySecondsFormat: "%d초",
         downscaleToggle: "Retina 스크린샷을 1x로 축소",
         editorTitle: "스크린샷",
         toolShortcutsTitle: "편집 도구 단축키",
@@ -1864,7 +1758,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "픽셀화",
         toolRedact: "단색 블록",
         toolCrop: "자르기",
-        textPlaceholder: "텍스트",
         cropApply: "자르기",
         cancel: "취소",
         colorLabel: "색상",
@@ -1911,7 +1804,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "안전한 한도에서 캡처를 멈췄습니다",
         editLastCapture: "최근 스크린샷 편집",
         lastCaptureMissing: "먼저 스크린샷을 캡처하세요",
-        fullScreenCaptureButton: "전체 화면",
         fullScreenShortcutTitle: "전체 화면 캡처",
         bringForward: "앞으로 가져오기",
         sendBackward: "뒤로 보내기",
@@ -1977,12 +1869,9 @@ extension ScreenshotFeatureStrings {
     static let zhHans = ScreenshotFeatureStrings(
         pageTitle: "截屏",
         hubDescription: "截取区域、窗口或整个屏幕并添加标注",
-        captureButton: "立即截取",
-        panelCaption: "截取区域、窗口或整个屏幕",
         fileNamePrefix: "截屏",
         hintDrag: "拖动以选择区域",
         hintClick: "点按窗口即可截取",
-        hintFullScreen: "按 F 截取整个屏幕",
         captureBehaviorSection: "截屏行为",
         afterCaptureSection: "截屏后",
         afterCaptureCopy: "将截屏复制到剪贴板",
@@ -1998,10 +1887,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "最大",
         hidePointerToggle: "隐藏指针",
         freezeToggle: "选择时冻结屏幕",
-        folderLabel: "存储位置",
-        folderChoose: "选择…",
-        fileNumberNextFormat: "下一个：%d",
-        delaySecondsFormat: "%d 秒",
         downscaleToggle: "将 Retina 截图缩放至 1x",
         editorTitle: "截屏",
         toolShortcutsTitle: "编辑工具快捷键",
@@ -2024,7 +1909,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "像素化",
         toolRedact: "色块",
         toolCrop: "裁剪",
-        textPlaceholder: "文本",
         cropApply: "裁剪",
         cancel: "取消",
         colorLabel: "颜色",
@@ -2071,7 +1955,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "截图已在安全上限处停止",
         editLastCapture: "编辑最新截屏",
         lastCaptureMissing: "请先截取一张屏幕图像",
-        fullScreenCaptureButton: "整个屏幕",
         fullScreenShortcutTitle: "捕捉整个屏幕",
         bringForward: "上移一层",
         sendBackward: "下移一层",
@@ -2137,12 +2020,9 @@ extension ScreenshotFeatureStrings {
     static let zhTW = ScreenshotFeatureStrings(
         pageTitle: "截圖",
         hubDescription: "擷取區域、視窗或整個螢幕並加上標註",
-        captureButton: "立即擷取",
-        panelCaption: "擷取區域、視窗或整個螢幕",
         fileNamePrefix: "截圖",
         hintDrag: "拖移以選取區域",
         hintClick: "按一下視窗即可擷取",
-        hintFullScreen: "按 F 擷取整個螢幕",
         captureBehaviorSection: "擷取行為",
         afterCaptureSection: "擷取後",
         afterCaptureCopy: "將截圖複製到剪貼簿",
@@ -2158,10 +2038,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "最大",
         hidePointerToggle: "隱藏指標",
         freezeToggle: "選取時凍結螢幕",
-        folderLabel: "儲存位置",
-        folderChoose: "選擇…",
-        fileNumberNextFormat: "下一個：%d",
-        delaySecondsFormat: "%d 秒",
         downscaleToggle: "將 Retina 截圖縮放至 1x",
         editorTitle: "截圖",
         toolShortcutsTitle: "編輯工具快捷鍵",
@@ -2184,7 +2060,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "像素化",
         toolRedact: "色塊",
         toolCrop: "裁切",
-        textPlaceholder: "文字",
         cropApply: "裁切",
         cancel: "取消",
         colorLabel: "顏色",
@@ -2231,7 +2106,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "截圖已在安全上限停止",
         editLastCapture: "編輯最新截圖",
         lastCaptureMissing: "請先擷取一張截圖",
-        fullScreenCaptureButton: "整個螢幕",
         fullScreenShortcutTitle: "擷取整個螢幕",
         bringForward: "上移一層",
         sendBackward: "下移一層",
@@ -2297,12 +2171,9 @@ extension ScreenshotFeatureStrings {
     static let zhHK = ScreenshotFeatureStrings(
         pageTitle: "截圖",
         hubDescription: "擷取範圍、視窗或整個螢幕並加上標註",
-        captureButton: "立即擷取",
-        panelCaption: "擷取範圍、視窗或整個螢幕",
         fileNamePrefix: "截圖",
         hintDrag: "拖移以選取範圍",
         hintClick: "按一下視窗即可擷取",
-        hintFullScreen: "按 F 擷取整個螢幕",
         captureBehaviorSection: "擷取行為",
         afterCaptureSection: "擷取後",
         afterCaptureCopy: "複製截圖到剪貼簿",
@@ -2318,10 +2189,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "最大",
         hidePointerToggle: "隱藏指標",
         freezeToggle: "選取時凍結螢幕",
-        folderLabel: "儲存位置",
-        folderChoose: "選擇…",
-        fileNumberNextFormat: "下一個：%d",
-        delaySecondsFormat: "%d 秒",
         downscaleToggle: "將 Retina 截圖縮放至 1x",
         editorTitle: "截圖",
         toolShortcutsTitle: "編輯工具快捷鍵",
@@ -2344,7 +2211,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "像素化",
         toolRedact: "色塊",
         toolCrop: "裁切",
-        textPlaceholder: "文字",
         cropApply: "裁切",
         cancel: "取消",
         colorLabel: "顏色",
@@ -2391,7 +2257,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "截圖已喺安全上限停止",
         editLastCapture: "編輯最新截圖",
         lastCaptureMissing: "請先擷取一張截圖",
-        fullScreenCaptureButton: "整個螢幕",
         fullScreenShortcutTitle: "擷取整個螢幕",
         bringForward: "上移一層",
         sendBackward: "下移一層",
@@ -2456,12 +2321,9 @@ extension ScreenshotFeatureStrings {
     static let uk = ScreenshotFeatureStrings(
         pageTitle: "Знімок екрана",
         hubDescription: "Захоплює область, вікно або екран та анотує його",
-        captureButton: "Захопити зараз",
-        panelCaption: "Захопіть область, вікно або весь екран",
         fileNamePrefix: "Знімок екрана",
         hintDrag: "Перетягніть, щоб вибрати область",
         hintClick: "Натисніть на вікно, щоб захопити його",
-        hintFullScreen: "F захоплює весь екран",
         captureBehaviorSection: "Поведінка захоплення",
         afterCaptureSection: "Після знімка",
         afterCaptureCopy: "Копіювати знімок до буфера обміну",
@@ -2477,10 +2339,6 @@ extension ScreenshotFeatureStrings {
         zoomMaximum: "Максимум",
         hidePointerToggle: "Приховати вказівник",
         freezeToggle: "Заморозити екран під час вибору",
-        folderLabel: "Зберегти в",
-        folderChoose: "Вибрати…",
-        fileNumberNextFormat: "Далі: %d",
-        delaySecondsFormat: "%d с",
         downscaleToggle: "Масштабувати знімки Retina до 1x",
         editorTitle: "Знімок екрана",
         toolShortcutsTitle: "Швидкі клавіші інструментів редактора",
@@ -2503,7 +2361,6 @@ extension ScreenshotFeatureStrings {
         toolPixelate: "Пікселізація",
         toolRedact: "Суцільний блок",
         toolCrop: "Обрізати",
-        textPlaceholder: "Текст",
         cropApply: "Обрізати",
         cancel: "Скасувати",
         colorLabel: "Колір",
@@ -2550,7 +2407,6 @@ extension ScreenshotFeatureStrings {
         scrollingCaptureTooLongHUD: "Захоплення зупинено на безпечному ліміті",
         editLastCapture: "Редагувати останній знімок",
         lastCaptureMissing: "Спочатку зробіть знімок екрана",
-        fullScreenCaptureButton: "Весь екран",
         fullScreenShortcutTitle: "Захопити весь екран",
         bringForward: "На передній план",
         sendBackward: "На задній план",
@@ -2638,7 +2494,6 @@ extension ScreenshotFeatureStrings {
 // These are intentionally separate from the screenshot editor's document
 // deletion labels: a Recent Captures deletion also updates the local index.
 struct CapturePreviewNoticeStrings {
-    let screenshotTitle: String
     let screenshotFailureTitle: String
     let screenshotFailureMessage: String
     let quickLink: String
@@ -2667,91 +2522,76 @@ struct CapturePreviewNoticeStrings {
     static func localized(_ language: AppLanguage) -> Self {
         switch language {
         case .enUS: return Self(
-            screenshotTitle: "Delete screenshot?",
             screenshotFailureTitle: "Couldn’t delete screenshot",
             screenshotFailureMessage: "The stored screenshot could not be removed. Try again.",
             quickLink: "Quick Link", copyQuickLink: "Copy Quick Link"
         )
         case .ptBR: return Self(
-            screenshotTitle: "Excluir captura de tela?",
             screenshotFailureTitle: "Não foi possível excluir a captura",
             screenshotFailureMessage: "Não foi possível remover a captura salva. Tente novamente.",
             quickLink: "Link rápido", copyQuickLink: "Copiar link rápido"
         )
         case .es: return Self(
-            screenshotTitle: "¿Eliminar captura de pantalla?",
             screenshotFailureTitle: "No se pudo eliminar la captura",
             screenshotFailureMessage: "No se pudo quitar la captura guardada. Inténtalo de nuevo.",
             quickLink: "Enlace rápido", copyQuickLink: "Copiar enlace rápido"
         )
         case .sk: return Self(
-            screenshotTitle: "Odstrániť snímku obrazovky?",
             screenshotFailureTitle: "Snímku sa nepodarilo odstrániť",
             screenshotFailureMessage: "Uloženú snímku sa nepodarilo odstrániť. Skúste to znova.",
             quickLink: "Rýchly odkaz", copyQuickLink: "Kopírovať rýchly odkaz"
         )
         case .de: return Self(
-            screenshotTitle: "Screenshot löschen?",
             screenshotFailureTitle: "Screenshot konnte nicht gelöscht werden",
             screenshotFailureMessage: "Der gespeicherte Screenshot konnte nicht entfernt werden. Erneut versuchen.",
             quickLink: "Schnelllink", copyQuickLink: "Schnelllink kopieren"
         )
         case .fr: return Self(
-            screenshotTitle: "Supprimer la capture d’écran ?",
             screenshotFailureTitle: "Impossible de supprimer la capture",
             screenshotFailureMessage: "La capture enregistrée n’a pas pu être supprimée. Réessayez.",
             quickLink: "Lien rapide", copyQuickLink: "Copier le lien rapide"
         )
         case .it: return Self(
-            screenshotTitle: "Eliminare lo screenshot?",
             screenshotFailureTitle: "Impossibile eliminare lo screenshot",
             screenshotFailureMessage: "Impossibile rimuovere lo screenshot salvato. Riprova.",
             quickLink: "Link rapido", copyQuickLink: "Copia link rapido"
         )
         case .ru: return Self(
-            screenshotTitle: "Удалить снимок экрана?",
             screenshotFailureTitle: "Не удалось удалить снимок",
             screenshotFailureMessage: "Не удалось удалить сохранённый снимок. Повторите попытку.",
             quickLink: "Быстрая ссылка", copyQuickLink: "Скопировать быструю ссылку"
         )
         case .tr: return Self(
-            screenshotTitle: "Ekran görüntüsü silinsin mi?",
             screenshotFailureTitle: "Ekran görüntüsü silinemedi",
             screenshotFailureMessage: "Kaydedilen ekran görüntüsü kaldırılamadı. Tekrar deneyin.",
             quickLink: "Hızlı Bağlantı", copyQuickLink: "Hızlı Bağlantıyı Kopyala"
         )
         case .ja: return Self(
-            screenshotTitle: "スクリーンショットを削除しますか？",
             screenshotFailureTitle: "スクリーンショットを削除できませんでした",
             screenshotFailureMessage: "保存したスクリーンショットを削除できませんでした。もう一度お試しください。",
             quickLink: "クイックリンク", copyQuickLink: "クイックリンクをコピー"
         )
         case .ko: return Self(
-            screenshotTitle: "스크린샷을 삭제할까요?",
             screenshotFailureTitle: "스크린샷을 삭제할 수 없음",
             screenshotFailureMessage: "저장된 스크린샷을 삭제하지 못했습니다. 다시 시도하세요.",
             quickLink: "빠른 링크", copyQuickLink: "빠른 링크 복사"
         )
         case .zhHans: return Self(
-            screenshotTitle: "删除截图？",
             screenshotFailureTitle: "无法删除截图",
             screenshotFailureMessage: "无法移除已保存的截图，请重试。",
             quickLink: "快速链接", copyQuickLink: "复制快速链接"
         )
         case .zhTW: return Self(
-            screenshotTitle: "刪除截圖？",
             screenshotFailureTitle: "無法刪除截圖",
             screenshotFailureMessage: "無法移除已儲存的截圖，請再試一次。",
             quickLink: "快速連結", copyQuickLink: "複製快速連結"
         )
         case .zhHK: return Self(
-            screenshotTitle: "刪除截圖？",
             screenshotFailureTitle: "無法刪除截圖",
             screenshotFailureMessage: "無法移除已儲存的截圖，請再試一次。",
             quickLink: "快速連結", copyQuickLink: "複製快速連結"
         )
         case .uk: return Self(
-            screenshotTitle: "Видалити знімок екрана?",
             screenshotFailureTitle: "Не вдалося видалити знімок",
             screenshotFailureMessage: "Не вдалося видалити збережений знімок. Спробуйте ще раз.",
             quickLink: "Швидке посилання", copyQuickLink: "Копіювати швидке посилання"

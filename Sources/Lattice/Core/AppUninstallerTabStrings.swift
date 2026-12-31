@@ -42,7 +42,6 @@ struct AppUninstallerTabStrings {
     let grant: String
     let openTrash: String
     let done: String
-    let close: String
     let uninstallButton: String
     let openUninstaller: String
 }
@@ -108,7 +107,6 @@ extension AppUninstallerTabStrings {
         grant: "Grant",
         openTrash: "Open Trash",
         done: "Done",
-        close: "Close",
         uninstallButton: "Uninstall…",
         openUninstaller: "Open Uninstaller")
 
@@ -150,7 +148,6 @@ extension AppUninstallerTabStrings {
         grant: "Conceder",
         openTrash: "Abrir Lixo",
         done: "OK",
-        close: "Fechar",
         uninstallButton: "Desinstalar…",
         openUninstaller: "Abrir desinstalador")
 
@@ -192,7 +189,6 @@ extension AppUninstallerTabStrings {
         grant: "Ver",
         openTrash: "Çöp Sepeti’ni Aç",
         done: "Bitti",
-        close: "Kapat",
         uninstallButton: "Kaldır…",
         openUninstaller: "Kaldırıcıyı Aç")
 
@@ -234,7 +230,6 @@ extension AppUninstallerTabStrings {
         grant: "Предоставить",
         openTrash: "Открыть Корзину",
         done: "Готово",
-        close: "Закрыть",
         uninstallButton: "Удалить…",
         openUninstaller: "Открыть деинсталлятор")
 
@@ -276,7 +271,6 @@ extension AppUninstallerTabStrings {
         grant: "Conceder",
         openTrash: "Abrir Papelera",
         done: "Listo",
-        close: "Cerrar",
         uninstallButton: "Desinstalar…",
         openUninstaller: "Abrir desinstalador")
 
@@ -318,7 +312,6 @@ extension AppUninstallerTabStrings {
         grant: "Povoliť",
         openTrash: "Otvoriť Kôš",
         done: "Hotovo",
-        close: "Zavrieť",
         uninstallButton: "Odinštalovať…",
         openUninstaller: "Otvoriť odinštalátor")
 
@@ -360,7 +353,6 @@ extension AppUninstallerTabStrings {
         grant: "Erlauben",
         openTrash: "Papierkorb öffnen",
         done: "Fertig",
-        close: "Schließen",
         uninstallButton: "Deinstallieren …",
         openUninstaller: "Deinstaller öffnen")
 
@@ -402,7 +394,6 @@ extension AppUninstallerTabStrings {
         grant: "Accorder",
         openTrash: "Ouvrir la corbeille",
         done: "Terminé",
-        close: "Fermer",
         uninstallButton: "Désinstaller…",
         openUninstaller: "Ouvrir le désinstalleur")
 
@@ -444,7 +435,6 @@ extension AppUninstallerTabStrings {
         grant: "Concedi",
         openTrash: "Apri Cestino",
         done: "Fine",
-        close: "Chiudi",
         uninstallButton: "Disinstalla…",
         openUninstaller: "Apri disinstallatore")
 
@@ -486,7 +476,6 @@ extension AppUninstallerTabStrings {
         grant: "許可",
         openTrash: "ゴミ箱を開く",
         done: "完了",
-        close: "閉じる",
         uninstallButton: "アンインストール…",
         openUninstaller: "アンインストーラを開く")
 
@@ -528,7 +517,6 @@ extension AppUninstallerTabStrings {
         grant: "허용",
         openTrash: "휴지통 열기",
         done: "완료",
-        close: "닫기",
         uninstallButton: "제거…",
         openUninstaller: "제거기 열기")
 
@@ -570,7 +558,6 @@ extension AppUninstallerTabStrings {
         grant: "授予",
         openTrash: "打开废纸篓",
         done: "完成",
-        close: "关闭",
         uninstallButton: "卸载…",
         openUninstaller: "打开卸载器")
 
@@ -612,7 +599,6 @@ extension AppUninstallerTabStrings {
         grant: "授予",
         openTrash: "打開垃圾桶",
         done: "完成",
-        close: "關閉",
         uninstallButton: "解除安裝⋯",
         openUninstaller: "開啟解除安裝器")
 
@@ -654,7 +640,6 @@ extension AppUninstallerTabStrings {
         grant: "授予",
         openTrash: "打開垃圾桶",
         done: "完成",
-        close: "關閉",
         uninstallButton: "解除安裝⋯",
         openUninstaller: "開啟解除安裝器")
 
@@ -696,7 +681,6 @@ extension AppUninstallerTabStrings {
         grant: "Надати",
         openTrash: "Відкрити Смітник",
         done: "Готово",
-        close: "Закрити",
         uninstallButton: "Видалити…",
         openUninstaller: "Відкрити деінсталятор")
 }

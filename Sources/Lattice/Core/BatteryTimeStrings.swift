@@ -5,7 +5,6 @@ import Foundation
 
 struct BatteryTimeFeatureStrings {
     let title: String
-    let calculating: String
 }
 
 extension FeatureStrings {
@@ -32,76 +31,61 @@ extension FeatureStrings {
 
 extension BatteryTimeFeatureStrings {
     static let enUS = BatteryTimeFeatureStrings(
-        title: "Battery time remaining",
-        calculating: "Calculating…"
+        title: "Battery time remaining"
     )
 
     static let ptBR = BatteryTimeFeatureStrings(
-        title: "Tempo restante da bateria",
-        calculating: "Calculando…"
+        title: "Tempo restante da bateria"
     )
 
     static let tr = BatteryTimeFeatureStrings(
-        title: "Kalan pil süresi",
-        calculating: "Hesaplanıyor…"
+        title: "Kalan pil süresi"
     )
 
     static let ru = BatteryTimeFeatureStrings(
-        title: "Оставшееся время работы",
-        calculating: "Расчёт…"
+        title: "Оставшееся время работы"
     )
 
     static let es = BatteryTimeFeatureStrings(
-        title: "Tiempo restante de batería",
-        calculating: "Calculando…"
+        title: "Tiempo restante de batería"
     )
 
     static let sk = BatteryTimeFeatureStrings(
-        title: "Zostávajúci čas batérie",
-        calculating: "Počíta sa…"
+        title: "Zostávajúci čas batérie"
     )
 
     static let de = BatteryTimeFeatureStrings(
-        title: "Verbleibende Batterielaufzeit",
-        calculating: "Wird berechnet…"
+        title: "Verbleibende Batterielaufzeit"
     )
 
     static let fr = BatteryTimeFeatureStrings(
-        title: "Autonomie restante",
-        calculating: "Calcul…"
+        title: "Autonomie restante"
     )
 
     static let it = BatteryTimeFeatureStrings(
-        title: "Autonomia residua",
-        calculating: "Calcolo…"
+        title: "Autonomia residua"
     )
 
     static let ja = BatteryTimeFeatureStrings(
-        title: "バッテリー残り時間",
-        calculating: "計算中…"
+        title: "バッテリー残り時間"
     )
 
     static let ko = BatteryTimeFeatureStrings(
-        title: "남은 배터리 시간",
-        calculating: "계산 중…"
+        title: "남은 배터리 시간"
     )
 
     static let zhHans = BatteryTimeFeatureStrings(
-        title: "电池剩余时间",
-        calculating: "正在计算…"
+        title: "电池剩余时间"
     )
 
     static let zhTW = BatteryTimeFeatureStrings(
-        title: "電池剩餘時間",
-        calculating: "正在計算…"
+        title: "電池剩餘時間"
     )
 
     static let zhHK = BatteryTimeFeatureStrings(
-        title: "電池剩餘時間",
-        calculating: "正在計算…"
+        title: "電池剩餘時間"
     )
     static let uk = BatteryTimeFeatureStrings(
-        title: "Залишок часу роботи від акумулятора",
-        calculating: "Обчислення…"
+        title: "Залишок часу роботи від акумулятора"
     )
 }

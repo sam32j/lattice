@@ -569,7 +569,6 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/GeneralSettingsStrings.swift
         Sources/Lattice/Core/SettingsPageStrings.swift
         Sources/Lattice/Core/BatteryTimeStrings.swift
-        Sources/Lattice/Core/CPUCoreStrings.swift
         Sources/Lattice/Core/StayAwakeAutomationStrings.swift
         Sources/Lattice/Core/StayAwakeSettingsStrings.swift
         Sources/Lattice/Core/SystemMonitorSettingsStrings.swift

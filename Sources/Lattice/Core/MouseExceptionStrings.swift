@@ -5,7 +5,6 @@ import Foundation
 
 struct MouseExceptionStrings {
     let listTitle: String
-    let addButton: String
     let removeButton: String
     let captionNavigation: String
     let captionButtonShortcuts: String
@@ -50,7 +49,6 @@ extension FeatureStrings {
 extension MouseExceptionStrings {
     static let enUS = MouseExceptionStrings(
         listTitle: "Disable in these apps",
-        addButton: "Add an app…",
         removeButton: "Remove",
         captionNavigation: "Side buttons will keep their default behavior",
         captionButtonShortcuts: "Your extra mouse buttons stay quiet in these apps, and the press reaches them instead.",
@@ -62,7 +60,6 @@ extension MouseExceptionStrings {
 
     static let ptBR = MouseExceptionStrings(
         listTitle: "Apps para não mexer",
-        addButton: "Adicionar app…",
         removeButton: "Remover",
         captionNavigation: "Nestes apps os botões laterais continuam fazendo o que eles já fazem.",
         captionButtonShortcuts: "Nestes apps seus botões extras ficam quietos e o clique chega no app.",
@@ -74,7 +71,6 @@ extension MouseExceptionStrings {
 
     static let tr = MouseExceptionStrings(
         listTitle: "Dokunulmayacak uygulamalar",
-        addButton: "Uygulama ekle…",
         removeButton: "Kaldır",
         captionNavigation: "Bu uygulamalarda yan düğmeler zaten yaptıkları işi yapmayı sürdürür.",
         captionButtonShortcuts: "Bu uygulamalarda ekstra düğmeleriniz sessiz kalır ve basma uygulamaya ulaşır.",
@@ -86,7 +82,6 @@ extension MouseExceptionStrings {
 
     static let ru = MouseExceptionStrings(
         listTitle: "Приложения без вмешательства",
-        addButton: "Добавить приложение…",
         removeButton: "Удалить",
         captionNavigation: "В этих приложениях боковые кнопки продолжают делать то, что уже делают.",
         captionButtonShortcuts: "В этих приложениях ваши дополнительные кнопки молчат, а нажатие доходит до приложения.",
@@ -98,7 +93,6 @@ extension MouseExceptionStrings {
 
     static let es = MouseExceptionStrings(
         listTitle: "Apps que no se tocan",
-        addButton: "Añadir app…",
         removeButton: "Quitar",
         captionNavigation: "En estas apps los botones laterales siguen haciendo lo que ya hacen.",
         captionButtonShortcuts: "En estas apps tus botones extra se quedan callados y la pulsación llega a la app.",
@@ -110,7 +104,6 @@ extension MouseExceptionStrings {
 
     static let sk = MouseExceptionStrings(
         listTitle: "Apky, do ktorých nezasahovať",
-        addButton: "Pridať aplikáciu…",
         removeButton: "Odstrániť",
         captionNavigation: "Bočné tlačidlá v týchto aplikáciách naďalej robia to, čo s nimi aplikácia už robí.",
         captionButtonShortcuts: "Vaše ďalšie tlačidlá myši v týchto aplikáciách mlčia a stlačenie namiesto toho dostane aplikácia.",
@@ -122,7 +115,6 @@ extension MouseExceptionStrings {
 
     static let de = MouseExceptionStrings(
         listTitle: "Apps, die unberührt bleiben",
-        addButton: "App hinzufügen…",
         removeButton: "Entfernen",
         captionNavigation: "In diesen Apps tun die Seitentasten weiter, was sie dort schon tun.",
         captionButtonShortcuts: "In diesen Apps bleiben deine Zusatztasten still und der Druck erreicht die App.",
@@ -134,7 +126,6 @@ extension MouseExceptionStrings {
 
     static let fr = MouseExceptionStrings(
         listTitle: "Apps à ne pas toucher",
-        addButton: "Ajouter une app…",
         removeButton: "Retirer",
         captionNavigation: "Dans ces apps les boutons latéraux continuent de faire ce qu’ils y font déjà.",
         captionButtonShortcuts: "Dans ces apps vos boutons supplémentaires se taisent et l’appui atteint l’app.",
@@ -146,7 +137,6 @@ extension MouseExceptionStrings {
 
     static let it = MouseExceptionStrings(
         listTitle: "App da non toccare",
-        addButton: "Aggiungi app…",
         removeButton: "Rimuovi",
         captionNavigation: "In queste app i pulsanti laterali continuano a fare quello che già fanno.",
         captionButtonShortcuts: "In queste app i tuoi pulsanti extra restano zitti e la pressione arriva all’app.",
@@ -158,7 +148,6 @@ extension MouseExceptionStrings {
 
     static let ja = MouseExceptionStrings(
         listTitle: "そのままにするアプリ",
-        addButton: "アプリを追加…",
         removeButton: "削除",
         captionNavigation: "これらのアプリでは横のボタンが元々の働きを続けます。",
         captionButtonShortcuts: "これらのアプリでは拡張ボタンが働かず、押した操作がアプリに届きます。",
@@ -170,7 +159,6 @@ extension MouseExceptionStrings {
 
     static let ko = MouseExceptionStrings(
         listTitle: "건드리지 않을 앱",
-        addButton: "앱 추가…",
         removeButton: "제거",
         captionNavigation: "이 앱들에서는 측면 버튼이 원래 하던 일을 계속합니다.",
         captionButtonShortcuts: "이 앱들에서는 추가 버튼이 조용히 있고 누름이 앱에 전달됩니다.",
@@ -182,7 +170,6 @@ extension MouseExceptionStrings {
 
     static let zhHans = MouseExceptionStrings(
         listTitle: "不干预的应用",
-        addButton: "添加应用…",
         removeButton: "移除",
         captionNavigation: "在这些应用里侧键继续做它们本来做的事。",
         captionButtonShortcuts: "在这些应用里额外按键保持安静，按下会传给应用。",
@@ -194,7 +181,6 @@ extension MouseExceptionStrings {
 
     static let zhTW = MouseExceptionStrings(
         listTitle: "不干預的應用程式",
-        addButton: "加入應用程式…",
         removeButton: "移除",
         captionNavigation: "在這些應用程式裡側鍵繼續做它們原本做的事。",
         captionButtonShortcuts: "在這些應用程式裡額外按鍵保持安靜，按下會傳給應用程式。",
@@ -206,7 +192,6 @@ extension MouseExceptionStrings {
 
     static let zhHK = MouseExceptionStrings(
         listTitle: "不干預的應用程式",
-        addButton: "加入應用程式…",
         removeButton: "移除",
         captionNavigation: "在這些應用程式裡側鍵繼續做它們原本做的事。",
         captionButtonShortcuts: "在這些應用程式裡額外按鍵保持安靜，按下會傳給應用程式。",
@@ -217,7 +202,6 @@ extension MouseExceptionStrings {
     )
     static let uk = MouseExceptionStrings(
         listTitle: "Програми, яких не чіпати",
-        addButton: "Додати програму…",
         removeButton: "Видалити",
         captionNavigation: "Бокові кнопки продовжують робити те, що ці програми вже з ними роблять.",
         captionButtonShortcuts: "Ваші додаткові кнопки миші мовчать у цих програмах, а натискання доходить до них.",

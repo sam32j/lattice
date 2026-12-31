@@ -123,40 +123,31 @@ enum FeatureStrings {
 }
 
 struct MixerFeatureStrings {
-    let hideInactiveApps: String
     let pin: String
     let unpin: String
-    let moveUp: String
-    let moveDown: String
-    let actions: String
 
-    static let enUS = MixerFeatureStrings(hideInactiveApps: "Hide inactive apps", pin: "Pin to Top", unpin: "Unpin", moveUp: "Move Up", moveDown: "Move Down", actions: "Actions")
-    static let ptBR = MixerFeatureStrings(hideInactiveApps: "Ocultar apps inativos", pin: "Fixar no topo", unpin: "Desafixar", moveUp: "Mover para cima", moveDown: "Mover para baixo", actions: "Ações")
-    static let tr = MixerFeatureStrings(hideInactiveApps: "Etkin olmayan uygulamaları gizle", pin: "En üste sabitle", unpin: "Sabitlemeyi kaldır", moveUp: "Yukarı taşı", moveDown: "Aşağı taşı", actions: "Eylemler")
-    static let ru = MixerFeatureStrings(hideInactiveApps: "Скрывать неактивные приложения", pin: "Закрепить сверху", unpin: "Открепить", moveUp: "Переместить вверх", moveDown: "Переместить вниз", actions: "Действия")
-    static let es = MixerFeatureStrings(hideInactiveApps: "Ocultar apps inactivas", pin: "Fijar arriba", unpin: "Desfijar", moveUp: "Mover hacia arriba", moveDown: "Mover hacia abajo", actions: "Acciones")
-    static let sk = MixerFeatureStrings(hideInactiveApps: "Skryť neaktívne aplikácie", pin: "Pripnúť navrch", unpin: "Odopnúť", moveUp: "Presunúť nahor", moveDown: "Presunúť nadol", actions: "Akcie")
-    static let de = MixerFeatureStrings(hideInactiveApps: "Inaktive Apps ausblenden", pin: "Oben anheften", unpin: "Loslösen", moveUp: "Nach oben bewegen", moveDown: "Nach unten bewegen", actions: "Aktionen")
-    static let fr = MixerFeatureStrings(hideInactiveApps: "Masquer les apps inactives", pin: "Épingler en haut", unpin: "Désépingler", moveUp: "Déplacer vers le haut", moveDown: "Déplacer vers le bas", actions: "Actions")
-    static let it = MixerFeatureStrings(hideInactiveApps: "Nascondi le app inattive", pin: "Fissa in alto", unpin: "Rimuovi fissaggio", moveUp: "Sposta su", moveDown: "Sposta giù", actions: "Azioni")
-    static let ja = MixerFeatureStrings(hideInactiveApps: "非アクティブなアプリを隠す", pin: "一番上に固定", unpin: "固定を解除", moveUp: "上に移動", moveDown: "下に移動", actions: "アクション")
-    static let ko = MixerFeatureStrings(hideInactiveApps: "비활성 앱 숨기기", pin: "맨 위에 고정", unpin: "고정 해제", moveUp: "위로 이동", moveDown: "아래로 이동", actions: "동작")
-    static let zhHans = MixerFeatureStrings(hideInactiveApps: "隐藏不活跃的应用", pin: "置顶", unpin: "取消置顶", moveUp: "上移", moveDown: "下移", actions: "操作")
-    static let zhTW = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的應用程式", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", actions: "動作")
-    static let zhHK = MixerFeatureStrings(hideInactiveApps: "隱藏非活躍的應用程式", pin: "置頂", unpin: "取消置頂", moveUp: "上移", moveDown: "下移", actions: "動作")
+    static let enUS = MixerFeatureStrings(pin: "Pin to Top", unpin: "Unpin")
+    static let ptBR = MixerFeatureStrings(pin: "Fixar no topo", unpin: "Desafixar")
+    static let tr = MixerFeatureStrings(pin: "En üste sabitle", unpin: "Sabitlemeyi kaldır")
+    static let ru = MixerFeatureStrings(pin: "Закрепить сверху", unpin: "Открепить")
+    static let es = MixerFeatureStrings(pin: "Fijar arriba", unpin: "Desfijar")
+    static let sk = MixerFeatureStrings(pin: "Pripnúť navrch", unpin: "Odopnúť")
+    static let de = MixerFeatureStrings(pin: "Oben anheften", unpin: "Loslösen")
+    static let fr = MixerFeatureStrings(pin: "Épingler en haut", unpin: "Désépingler")
+    static let it = MixerFeatureStrings(pin: "Fissa in alto", unpin: "Rimuovi fissaggio")
+    static let ja = MixerFeatureStrings(pin: "一番上に固定", unpin: "固定を解除")
+    static let ko = MixerFeatureStrings(pin: "맨 위에 고정", unpin: "고정 해제")
+    static let zhHans = MixerFeatureStrings(pin: "置顶", unpin: "取消置顶")
+    static let zhTW = MixerFeatureStrings(pin: "置頂", unpin: "取消置頂")
+    static let zhHK = MixerFeatureStrings(pin: "置頂", unpin: "取消置頂")
 }
 
 extension SettingsCategoryStrings {
     static let ko = SettingsCategoryStrings(
         interface: "인터페이스",
         windowsDock: "데스크탑 & 화면",
-        audio: "오디오",
         energyDisplay: "기기 제어",
-        mouseKeyboard: "마우스 & 키보드",
-        clipboardFiles: "클립보드 & 파일",
-        system: "시스템",
-        lattice: "Lattice",
-        utilities: "유틸리티"
+        lattice: "Lattice"
     )
 }
 
@@ -164,12 +155,10 @@ extension ClipboardFeatureStrings {
     static let ko = ClipboardFeatureStrings(
         title: "클립보드",
         enable: "클립보드 기록 저장",
-        caption: "복사한 텍스트를 저장하여 나중에 다시 사용할 수 있습니다. 모든 항목은 로컬에 보관되며 언제든 지울 수 있습니다.",
         skipSensitive: "민감해 보이는 텍스트 건너뛰기",
         skipSensitiveCaption: "암호나 토큰처럼 보이는 일반 텍스트도 건너뛸 수 있습니다. 원본 앱이 기밀로 표시한 콘텐츠는 항상 제외됩니다.",
         limit: "제한",
         limitUnlimited: "무제한",
-        showInPanel: "패널에 표시",
         shortcut: "기록 단축키",
         shortcutCaption: "검색, 고정 항목 및 이전 앱에 붙여넣기 위한 ⌘1~⌘9 단축키가 있는 빠른 윈도우를 엽니다.",
         clickRowShortcut: "행 클릭",
@@ -193,7 +182,6 @@ extension ClipboardFeatureStrings {
         moveUp: "위로 이동",
         moveDown: "아래로 이동",
         noResults: "결과 없음",
-        active: "새 텍스트 저장 중",
         includeImagesFiles: "복사한 이미지와 파일도 저장",
         includeImagesFilesCaption: "이미지는 기록에 추가되고 파일은 위치 링크로 저장됩니다. 텍스트 항목처럼 고정하고 붙여넣을 수 있습니다.",
         imageEntryLabel: "이미지",
@@ -225,31 +213,17 @@ extension ClipboardFeatureStrings {
 extension WindowLayoutFeatureStrings {
     static let ko = WindowLayoutFeatureStrings(
         title: "윈도우 관리",
-        enable: "윈도우 배치 활성화",
-        caption: "윈도우를 화면 구역에 배치하거나 트랙패드 또는 마우스로 이동하고 크기를 조절합니다.",
-        showInPanel: "유틸리티 메뉴에 표시",
         gestureSection: "윈도우 배치",
         gestureEnable: "드래그로 윈도우 이동 및 크기 조절",
         gestureCaption: "트랙패드 또는 마우스에서 표시된 보조 키를 누른 채 윈도우 안의 아무 곳이나 드래그합니다.",
         gestureModifiers: "이동 키",
         gestureMove: "드래그하여 이동",
         gestureResize: "드래그하여 크기 조절",
-        gestureResizeHint: "시작 위치가 가장 가까운 가장자리나 모서리를 선택합니다. 마우스에서는 오른쪽 버튼 드래그도 크기를 조절합니다.",
         gestureRaiseWindow: "드래그한 윈도우를 앞으로 가져오기",
         shortcuts: "단축키",
-        permissionCaption: "손쉬운 사용 권한은 윈도우를 이동하고 크기를 조절하는 데만 사용합니다.",
-        noWindow: "활성 윈도우를 찾을 수 없습니다.",
-        failed: "이 윈도우를 이동할 수 없습니다.",
-        done: "윈도우를 정렬했습니다.",
-        restored: "윈도우를 복원했습니다.",
-        noRestore: "복원할 이전 정렬이 없습니다.",
-        target: "활성 윈도우",
         halves: "화면 분할",
         thirds: "3등분",
-        quarterRows: "가로 4등분",
-        quarterColumns: "세로 4등분",
         sixths: "격자",
-        corners: "모서리",
         other: "크기 조정 및 동작",
         moving: "다중 디스플레이",
         leftHalf: "왼쪽",
@@ -292,12 +266,9 @@ extension WindowLayoutFeatureStrings {
         restore: "복원",
         fullScreen: "전체 화면",
         previousDisplay: "창을 이전 디스플레이로 이동",
-        edgeSnapEnable: "화면 가장자리에 윈도우 맞추기",
         edgeSnapSection: "윈도우를 드래그하여 맞춤",
         edgeSnapCaption: "윈도우를 화면 가장자리나 모서리로 드래그하여 제자리에 맞춥니다.",
         edgeSnapSystemConflict: "macOS 윈도우 타일링이 같은 가장자리를 사용합니다. Lattice의 윈도우 맞춤을 사용하려면 데스크탑 및 Dock에서 끄세요.",
-        edgeSnapOpenSystemSettings: "데스크탑 및 Dock 열기",
-        edgeSnapWaitingForSystem: "Lattice에서 켜졌습니다. macOS 타일링을 끄면 바로 작동합니다.",
         windowGap: "윈도우 사이 여백",
         screenGap: "화면 가장자리 여백",
         gapNone: "없음",
@@ -346,184 +317,109 @@ extension MonitorAlertFeatureStrings {
 struct SettingsCategoryStrings {
     let interface: String
     let windowsDock: String
-    let audio: String
     let energyDisplay: String
-    let mouseKeyboard: String
-    let clipboardFiles: String
-    let system: String
     let lattice: String
-    let utilities: String
 
-    var sound: String { audio }
-    var files: String { clipboardFiles }
-    var appManagement: String { system }
 
     static let enUS = SettingsCategoryStrings(
         interface: "Interface",
         windowsDock: "Desktop & Screen",
-        audio: "Audio",
         energyDisplay: "Device Controls",
-        mouseKeyboard: "Mouse & Keyboard",
-        clipboardFiles: "Clipboard & Files",
-        system: "System",
-        lattice: "Lattice",
-        utilities: "Utilities"
+        lattice: "Lattice"
     )
 
     static let ptBR = SettingsCategoryStrings(
         interface: "Interface",
         windowsDock: "Mesa & Tela",
-        audio: "Áudio",
         energyDisplay: "Controles do Dispositivo",
-        mouseKeyboard: "Mouse & Teclado",
-        clipboardFiles: "Área de Transferência & Arquivos",
-        system: "Sistema",
-        lattice: "Lattice",
-        utilities: "Utilitários"
+        lattice: "Lattice"
     )
 
     static let tr = SettingsCategoryStrings(
         interface: "Arayüz",
         windowsDock: "Masaüstü & Ekran",
-        audio: "Ses",
         energyDisplay: "Aygıt Denetimleri",
-        mouseKeyboard: "Fare & Klavye",
-        clipboardFiles: "Pano & Dosyalar",
-        system: "Sistem",
-        lattice: "Lattice",
-        utilities: "Araçlar"
+        lattice: "Lattice"
     )
 
     static let ru = SettingsCategoryStrings(
         interface: "Интерфейс",
         windowsDock: "Рабочий стол & экран",
-        audio: "Аудио",
         energyDisplay: "Управление устройствами",
-        mouseKeyboard: "Мышь & клавиатура",
-        clipboardFiles: "Буфер обмена & файлы",
-        system: "Система",
-        lattice: "Lattice",
-        utilities: "Утилиты"
+        lattice: "Lattice"
     )
 
     static let es = SettingsCategoryStrings(
         interface: "Interfaz",
         windowsDock: "Escritorio & pantalla",
-        audio: "Audio",
         energyDisplay: "Controles del dispositivo",
-        mouseKeyboard: "Ratón & teclado",
-        clipboardFiles: "Portapapeles & archivos",
-        system: "Sistema",
-        lattice: "Lattice",
-        utilities: "Utilidades"
+        lattice: "Lattice"
     )
 
     static let sk = SettingsCategoryStrings(
         interface: "Rozhranie",
         windowsDock: "Plocha & obrazovka",
-        audio: "Audio",
         energyDisplay: "Ovládanie zariadení",
-        mouseKeyboard: "Myš & klávesnica",
-        clipboardFiles: "Schránka & súbory",
-        system: "Systém",
-        lattice: "Lattice",
-        utilities: "Pomôcky"
+        lattice: "Lattice"
     )
 
     static let de = SettingsCategoryStrings(
         interface: "Bedienoberfläche",
         windowsDock: "Schreibtisch & Bildschirm",
-        audio: "Audio",
         energyDisplay: "Gerätesteuerung",
-        mouseKeyboard: "Maus & Tastatur",
-        clipboardFiles: "Zwischenablage & Dateien",
-        system: "System",
-        lattice: "Lattice",
-        utilities: "Dienstprogramme"
+        lattice: "Lattice"
     )
 
     static let fr = SettingsCategoryStrings(
         interface: "Interface",
         windowsDock: "Bureau & écran",
-        audio: "Audio",
         energyDisplay: "Contrôles de l’appareil",
-        mouseKeyboard: "Souris & clavier",
-        clipboardFiles: "Presse-papiers & fichiers",
-        system: "Système",
-        lattice: "Lattice",
-        utilities: "Utilitaires"
+        lattice: "Lattice"
     )
 
     static let it = SettingsCategoryStrings(
         interface: "Interfaccia",
         windowsDock: "Scrivania & schermo",
-        audio: "Audio",
         energyDisplay: "Controlli del dispositivo",
-        mouseKeyboard: "Mouse & tastiera",
-        clipboardFiles: "Appunti & file",
-        system: "Sistema",
-        lattice: "Lattice",
-        utilities: "Utilità"
+        lattice: "Lattice"
     )
 
     static let ja = SettingsCategoryStrings(
         interface: "インターフェイス",
         windowsDock: "デスクトップ & 画面",
-        audio: "オーディオ",
         energyDisplay: "デバイスコントロール",
-        mouseKeyboard: "マウス & キーボード",
-        clipboardFiles: "クリップボード & ファイル",
-        system: "システム",
-        lattice: "Lattice",
-        utilities: "ユーティリティ"
+        lattice: "Lattice"
     )
 
     static let zhHans = SettingsCategoryStrings(
         interface: "界面",
         windowsDock: "桌面 & 屏幕",
-        audio: "音频",
         energyDisplay: "设备控制",
-        mouseKeyboard: "鼠标 & 键盘",
-        clipboardFiles: "剪贴板 & 文件",
-        system: "系统",
-        lattice: "Lattice",
-        utilities: "实用工具"
+        lattice: "Lattice"
     )
 
     static let zhTW = SettingsCategoryStrings(
         interface: "介面",
         windowsDock: "桌面 & 螢幕",
-        audio: "音訊",
         energyDisplay: "裝置控制",
-        mouseKeyboard: "滑鼠 & 鍵盤",
-        clipboardFiles: "剪貼簿 & 檔案",
-        system: "系統",
-        lattice: "Lattice",
-        utilities: "工具程式"
+        lattice: "Lattice"
     )
 
     static let zhHK = SettingsCategoryStrings(
         interface: "介面",
         windowsDock: "桌面 & 螢幕",
-        audio: "音訊",
         energyDisplay: "裝置控制",
-        mouseKeyboard: "滑鼠 & 鍵盤",
-        clipboardFiles: "剪貼簿 & 檔案",
-        system: "系統",
-        lattice: "Lattice",
-        utilities: "工具"
+        lattice: "Lattice"
     )
 }
 
 struct ClipboardFeatureStrings {
     let title: String
     let enable: String
-    let caption: String
     let skipSensitive: String
     let skipSensitiveCaption: String
     let limit: String
     let limitUnlimited: String
-    let showInPanel: String
     let shortcut: String
     let shortcutCaption: String
     let clickRowShortcut: String
@@ -547,7 +443,6 @@ struct ClipboardFeatureStrings {
     let moveUp: String
     let moveDown: String
     let noResults: String
-    let active: String
     let includeImagesFiles: String
     let includeImagesFilesCaption: String
     let imageEntryLabel: String
@@ -577,12 +472,10 @@ struct ClipboardFeatureStrings {
     static let enUS = ClipboardFeatureStrings(
         title: "Clipboard History",
         enable: "Enable Clipboard History",
-        caption: "Stores copied text so you can reuse it later. Everything stays local and can be cleared anytime.",
         skipSensitive: "Skip text that looks sensitive",
         skipSensitiveCaption: "May skip ordinary text that resembles passwords or tokens. Content marked as confidential by its source app is always excluded.",
         limit: "Limit",
         limitUnlimited: "Unlimited",
-        showInPanel: "Show in panel",
         shortcut: "History shortcut",
         shortcutCaption: "Opens a quick window with search, pinned items and ⌘1 to ⌘9 shortcuts for pasting into the previous app.",
         clickRowShortcut: "Click row",
@@ -606,7 +499,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Move up",
         moveDown: "Move down",
         noResults: "No results",
-        active: "Saving new text",
         includeImagesFiles: "Also save copied images and files",
         includeImagesFilesCaption: "Images join the history and files are remembered as links to their location. Pin and paste them like any text item.",
         imageEntryLabel: "Image",
@@ -637,12 +529,10 @@ struct ClipboardFeatureStrings {
     static let ptBR = ClipboardFeatureStrings(
         title: "Clipboard",
         enable: "Guardar histórico de clipboard",
-        caption: "Guarda textos copiados para reutilizar depois. Tudo fica local e pode ser apagado a qualquer momento.",
         skipSensitive: "Ignorar textos com aparência sensível",
         skipSensitiveCaption: "Pode ignorar textos comuns que pareçam senhas ou tokens. Conteúdo marcado como confidencial pelo aplicativo de origem nunca é salvo.",
         limit: "Limite",
         limitUnlimited: "Ilimitado",
-        showInPanel: "Mostrar no painel",
         shortcut: "Atalho do histórico",
         shortcutCaption: "Abre uma janela rápida com busca, favoritos e atalhos ⌘1 a ⌘9 para colar no app anterior.",
         clickRowShortcut: "Clique na linha",
@@ -666,7 +556,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Mover para cima",
         moveDown: "Mover para baixo",
         noResults: "Nenhum resultado",
-        active: "Guardando novos textos",
         includeImagesFiles: "Guardar também imagens e arquivos copiados",
         includeImagesFilesCaption: "Imagens entram no histórico e arquivos são lembrados como links para o local deles. Fixe e cole como qualquer texto.",
         imageEntryLabel: "Imagem",
@@ -697,12 +586,10 @@ struct ClipboardFeatureStrings {
     static let tr = ClipboardFeatureStrings(
         title: "Pano",
         enable: "Pano geçmişini kaydet",
-        caption: "Kopyalanan metinleri daha sonra yeniden kullanabilmen için saklar. Her şey yerel kalır ve istediğin zaman temizlenebilir.",
         skipSensitive: "Hassas görünen metinleri atla",
         skipSensitiveCaption: "Parola veya token gibi görünen normal metinleri de atlayabilir. Kaynak uygulamanın gizli olarak işaretlediği içerik her zaman hariç tutulur.",
         limit: "Sınır",
         limitUnlimited: "Sınırsız",
-        showInPanel: "Panelde göster",
         shortcut: "Geçmiş kısayolu",
         shortcutCaption: "Arama, sabitlenmiş öğeler ve önceki uygulamaya yapıştırmak için ⌘1 - ⌘9 kısayolları olan hızlı bir pencere açar.",
         clickRowShortcut: "Satıra tıkla",
@@ -726,7 +613,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Yukarı taşı",
         moveDown: "Aşağı taşı",
         noResults: "Sonuç yok",
-        active: "Yeni metinler kaydediliyor",
         includeImagesFiles: "Kopyalanan görselleri ve dosyaları da kaydet",
         includeImagesFilesCaption: "Görseller geçmişe eklenir, dosyalar konumlarına bağlantı olarak hatırlanır. Metin gibi sabitle ve yapıştır.",
         imageEntryLabel: "Görsel",
@@ -757,12 +643,10 @@ struct ClipboardFeatureStrings {
     static let ru = ClipboardFeatureStrings(
         title: "Буфер обмена",
         enable: "Сохранять историю буфера обмена",
-        caption: "Сохраняет скопированный текст, чтобы вы могли использовать его позже. Всё остаётся локально и может быть очищено в любой момент.",
         skipSensitive: "Пропускать текст, похожий на конфиденциальный",
         skipSensitiveCaption: "Может пропускать обычный текст, похожий на пароли или токены. Содержимое, отмеченное исходным приложением как конфиденциальное, всегда исключается.",
         limit: "Лимит",
         limitUnlimited: "Без ограничений",
-        showInPanel: "Показывать в панели",
         shortcut: "Горячая клавиша истории",
         shortcutCaption: "Открывает быстрое окно с поиском, закреплёнными элементами и сочетаниями ⌘1–⌘9 для вставки в предыдущее приложение.",
         clickRowShortcut: "Щелчок по строке",
@@ -786,7 +670,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Вверх",
         moveDown: "Вниз",
         noResults: "Ничего не найдено",
-        active: "Сохраняет новые элементы",
         includeImagesFiles: "Сохранять также изображения и файлы",
         includeImagesFilesCaption: "Изображения попадают в историю, а файлы запоминаются как ссылки на их расположение. Закрепляйте и вставляйте их как текст.",
         imageEntryLabel: "Изображение",
@@ -817,12 +700,10 @@ struct ClipboardFeatureStrings {
     static let es = ClipboardFeatureStrings(
         title: "Portapapeles",
         enable: "Guardar historial del portapapeles",
-        caption: "Guarda el texto copiado para reutilizarlo después. Todo queda local y se puede borrar cuando quieras.",
         skipSensitive: "Omitir texto que parezca sensible",
         skipSensitiveCaption: "Puede omitir texto normal que parezca una contraseña o un token. El contenido marcado como confidencial por la app de origen siempre se excluye.",
         limit: "Límite",
         limitUnlimited: "Ilimitado",
-        showInPanel: "Mostrar en el panel",
         shortcut: "Atajo del historial",
         shortcutCaption: "Abre una ventana rápida con búsqueda, elementos fijados y atajos ⌘1 a ⌘9 para pegar en la app anterior.",
         clickRowShortcut: "Clic en fila",
@@ -846,7 +727,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Subir",
         moveDown: "Bajar",
         noResults: "Sin resultados",
-        active: "Guardando nuevo texto",
         includeImagesFiles: "Guardar también imágenes y archivos copiados",
         includeImagesFilesCaption: "Las imágenes entran en el historial y los archivos se recuerdan como enlaces a su ubicación. Fíjalos y pégalos como cualquier texto.",
         imageEntryLabel: "Imagen",
@@ -877,12 +757,10 @@ struct ClipboardFeatureStrings {
     static let sk = ClipboardFeatureStrings(
         title: "Schránka",
         enable: "Ukladať históriu schránky",
-        caption: "Ukladá skopírovaný text, aby ste ho mohli neskôr znova použiť. Všetko zostáva lokálne a môžete to kedykoľvek vymazať.",
         skipSensitive: "Preskočiť text, ktorý vyzerá citlivo",
         skipSensitiveCaption: "Môže preskočiť aj bežný text, ktorý pripomína heslá alebo tokeny. Obsah označený zdrojovou aplikáciou ako dôverný sa vždy vylúči.",
         limit: "Limit",
         limitUnlimited: "Bez obmedzenia",
-        showInPanel: "Zobraziť v paneli",
         shortcut: "Skratka histórie",
         shortcutCaption: "Otvorí rýchle okno s vyhľadávaním, pripnutými položkami a skratkami ⌘1 až ⌘9 na prilepenie do predchádzajúcej aplikácie.",
         clickRowShortcut: "Kliknutie na riadok",
@@ -906,7 +784,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Presunúť nahor",
         moveDown: "Presunúť nadol",
         noResults: "Žiadne výsledky",
-        active: "Ukladá sa nový text",
         includeImagesFiles: "Ukladať aj skopírované obrázky a súbory",
         includeImagesFilesCaption: "Obrázky sa pridajú do histórie a súbory sa zapamätajú ako odkazy na ich umiestnenie. Pripínajte a prilepujte ich ako hocijaký text.",
         imageEntryLabel: "Obrázok",
@@ -937,12 +814,10 @@ struct ClipboardFeatureStrings {
     static let de = ClipboardFeatureStrings(
         title: "Zwischenablage",
         enable: "Zwischenablageverlauf speichern",
-        caption: "Speichert kopierten Text, damit du ihn später wiederverwenden kannst. Alles bleibt lokal und kann jederzeit gelöscht werden.",
         skipSensitive: "Text überspringen, der sensibel wirkt",
         skipSensitiveCaption: "Kann auch normalen Text überspringen, der wie Passwörter oder Tokens aussieht. Von der Quell-App als vertraulich markierte Inhalte werden immer ausgeschlossen.",
         limit: "Limit",
         limitUnlimited: "Unbegrenzt",
-        showInPanel: "Im Panel anzeigen",
         shortcut: "Verlaufskürzel",
         shortcutCaption: "Öffnet ein Schnellfenster mit Suche, angehefteten Einträgen und ⌘1 bis ⌘9 zum Einfügen in die vorherige App.",
         clickRowShortcut: "Zeile klicken",
@@ -966,7 +841,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Nach oben",
         moveDown: "Nach unten",
         noResults: "Keine Ergebnisse",
-        active: "Speichert neuen Text",
         includeImagesFiles: "Auch kopierte Bilder und Dateien speichern",
         includeImagesFilesCaption: "Bilder wandern in den Verlauf, Dateien werden als Verweise auf ihren Ort gemerkt. Anheften und Einsetzen wie bei Text.",
         imageEntryLabel: "Bild",
@@ -997,12 +871,10 @@ struct ClipboardFeatureStrings {
     static let fr = ClipboardFeatureStrings(
         title: "Presse-papiers",
         enable: "Enregistrer l’historique du presse-papiers",
-        caption: "Enregistre le texte copié pour le réutiliser plus tard. Tout reste local et peut être effacé à tout moment.",
         skipSensitive: "Ignorer le texte qui semble sensible",
         skipSensitiveCaption: "Peut ignorer du texte ordinaire ressemblant à des mots de passe ou à des jetons. Le contenu marqué comme confidentiel par l’app source est toujours exclu.",
         limit: "Limite",
         limitUnlimited: "Illimité",
-        showInPanel: "Afficher dans le panneau",
         shortcut: "Raccourci de l’historique",
         shortcutCaption: "Ouvre une fenêtre rapide avec recherche, éléments épinglés et raccourcis ⌘1 à ⌘9 pour coller dans l’app précédente.",
         clickRowShortcut: "Cliquer la ligne",
@@ -1026,7 +898,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Monter",
         moveDown: "Descendre",
         noResults: "Aucun résultat",
-        active: "Enregistre le nouveau texte",
         includeImagesFiles: "Enregistrer aussi les images et fichiers copiés",
         includeImagesFilesCaption: "Les images rejoignent l’historique et les fichiers sont mémorisés comme des liens vers leur emplacement. Épinglez-les et collez-les comme du texte.",
         imageEntryLabel: "Image",
@@ -1057,12 +928,10 @@ struct ClipboardFeatureStrings {
     static let it = ClipboardFeatureStrings(
         title: "Appunti",
         enable: "Salva cronologia degli appunti",
-        caption: "Salva il testo copiato per riutilizzarlo in seguito. Tutto resta locale e può essere cancellato in qualsiasi momento.",
         skipSensitive: "Ignora testo che sembra sensibile",
         skipSensitiveCaption: "Può ignorare anche testo normale che sembra una password o un token. I contenuti contrassegnati come riservati dall’app di origine vengono sempre esclusi.",
         limit: "Limite",
         limitUnlimited: "Illimitato",
-        showInPanel: "Mostra nel pannello",
         shortcut: "Scorciatoia cronologia",
         shortcutCaption: "Apre una finestra rapida con ricerca, elementi fissati e scorciatoie ⌘1 a ⌘9 per incollare nell’app precedente.",
         clickRowShortcut: "Clic sulla riga",
@@ -1086,7 +955,6 @@ struct ClipboardFeatureStrings {
         moveUp: "Sposta su",
         moveDown: "Sposta giù",
         noResults: "Nessun risultato",
-        active: "Salvataggio nuovo testo",
         includeImagesFiles: "Salva anche immagini e file copiati",
         includeImagesFilesCaption: "Le immagini entrano nella cronologia e i file vengono ricordati come collegamenti alla loro posizione. Fissali e incollali come qualsiasi testo.",
         imageEntryLabel: "Immagine",
@@ -1117,12 +985,10 @@ struct ClipboardFeatureStrings {
     static let ja = ClipboardFeatureStrings(
         title: "クリップボード",
         enable: "クリップボード履歴を保存",
-        caption: "コピーしたテキストを保存して、あとで再利用できます。すべてローカルに保存され、いつでも削除できます。",
         skipSensitive: "機密らしいテキストを無視",
         skipSensitiveCaption: "パスワードやトークンに似た通常のテキストも除外される場合があります。コピー元のアプリが機密として指定した内容は常に除外されます。",
         limit: "上限",
         limitUnlimited: "無制限",
-        showInPanel: "パネルに表示",
         shortcut: "履歴ショートカット",
         shortcutCaption: "検索、固定項目、前のアプリへ貼り付ける ⌘1 から ⌘9 のショートカットを備えたクイックウインドウを開きます。",
         clickRowShortcut: "行をクリック",
@@ -1146,7 +1012,6 @@ struct ClipboardFeatureStrings {
         moveUp: "上へ移動",
         moveDown: "下へ移動",
         noResults: "結果なし",
-        active: "新しいテキストを保存中",
         includeImagesFiles: "コピーした画像やファイルも保存",
         includeImagesFilesCaption: "画像は履歴に入り、ファイルは場所へのリンクとして記憶されます。テキストと同じようにピン留めやペーストができます。",
         imageEntryLabel: "画像",
@@ -1177,12 +1042,10 @@ struct ClipboardFeatureStrings {
     static let zhHans = ClipboardFeatureStrings(
         title: "剪贴板",
         enable: "保存剪贴板历史",
-        caption: "保存拷贝过的文本，方便之后再次使用。所有内容都保存在本机，可随时清除。",
         skipSensitive: "跳过疑似敏感文本",
         skipSensitiveCaption: "可能会跳过看起来像密码或令牌的普通文本。来源应用标记为机密的内容始终不会保存。",
         limit: "数量上限",
         limitUnlimited: "无限制",
-        showInPanel: "在面板中显示",
         shortcut: "历史快捷键",
         shortcutCaption: "打开快速窗口，支持搜索、固定项目，以及用 ⌘1 到 ⌘9 粘贴到上一个应用。",
         clickRowShortcut: "点击整行",
@@ -1206,7 +1069,6 @@ struct ClipboardFeatureStrings {
         moveUp: "上移",
         moveDown: "下移",
         noResults: "没有结果",
-        active: "正在保存新文本",
         includeImagesFiles: "同时保存拷贝的图片和文件",
         includeImagesFilesCaption: "图片会进入历史记录，文件会以其位置链接的形式被记住。可以像文本一样固定和粘贴。",
         imageEntryLabel: "图片",
@@ -1237,12 +1099,10 @@ struct ClipboardFeatureStrings {
     static let zhTW = ClipboardFeatureStrings(
         title: "剪貼簿",
         enable: "儲存剪貼簿紀錄",
-        caption: "儲存複製過的文字，方便之後再次使用。所有內容都會儲存在這台裝置上，並可隨時清除。",
         skipSensitive: "略過可能含有敏感資料的文字",
         skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源應用程式標記為機密的內容一律不會儲存。",
         limit: "數量上限",
         limitUnlimited: "無限制",
-        showInPanel: "在面板中顯示",
         shortcut: "剪貼簿紀錄快速鍵",
         shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 到 ⌘9 貼到上一個應用程式。",
         clickRowShortcut: "點選整列",
@@ -1266,7 +1126,6 @@ struct ClipboardFeatureStrings {
         moveUp: "上移",
         moveDown: "下移",
         noResults: "沒有結果",
-        active: "正在儲存新文字",
         includeImagesFiles: "同時保存拷貝的圖片和檔案",
         includeImagesFilesCaption: "圖片會進入歷史記錄，檔案會以其位置連結的形式被記住。可以像文字一樣固定和貼上。",
         imageEntryLabel: "圖片",
@@ -1297,12 +1156,10 @@ struct ClipboardFeatureStrings {
     static let zhHK = ClipboardFeatureStrings(
         title: "剪貼簿",
         enable: "儲存剪貼簿記錄",
-        caption: "儲存複製過的文字，方便之後再次使用。所有內容都會儲存在此裝置上，並可隨時清除。",
         skipSensitive: "略過可能含有敏感資料的文字",
         skipSensitiveCaption: "可能會略過看起來像密碼或權杖的一般文字。來源應用程式標記為機密的內容一律不會儲存。",
         limit: "數量上限",
         limitUnlimited: "無限制",
-        showInPanel: "在面板中顯示",
         shortcut: "剪貼簿記錄快捷鍵",
         shortcutCaption: "開啟快速視窗，可搜尋、釘選項目，並使用 ⌘1 至 ⌘9 貼到上一個應用程式。",
         clickRowShortcut: "按一下整列",
@@ -1326,7 +1183,6 @@ struct ClipboardFeatureStrings {
         moveUp: "上移",
         moveDown: "下移",
         noResults: "沒有結果",
-        active: "正在儲存新文字",
         includeImagesFiles: "同時儲存拷貝的圖片和檔案",
         includeImagesFilesCaption: "圖片會加入歷史記錄，檔案會以其位置連結的形式被記住。可以像文字一樣固定和貼上。",
         imageEntryLabel: "圖片",
@@ -1357,31 +1213,17 @@ struct ClipboardFeatureStrings {
 
 struct WindowLayoutFeatureStrings {
     let title: String
-    let enable: String
-    let caption: String
-    let showInPanel: String
     let gestureSection: String
     let gestureEnable: String
     let gestureCaption: String
     let gestureModifiers: String
     let gestureMove: String
     let gestureResize: String
-    let gestureResizeHint: String
     let gestureRaiseWindow: String
     let shortcuts: String
-    let permissionCaption: String
-    let noWindow: String
-    let failed: String
-    let done: String
-    let restored: String
-    let noRestore: String
-    let target: String
     let halves: String
     let thirds: String
-    let quarterRows: String
-    let quarterColumns: String
     let sixths: String
-    let corners: String
     let other: String
     let moving: String
     let leftHalf: String
@@ -1424,12 +1266,9 @@ struct WindowLayoutFeatureStrings {
     let restore: String
     let fullScreen: String
     let previousDisplay: String
-    let edgeSnapEnable: String
     let edgeSnapSection: String
     let edgeSnapCaption: String
     let edgeSnapSystemConflict: String
-    let edgeSnapOpenSystemSettings: String
-    let edgeSnapWaitingForSystem: String
     let windowGap: String
     let screenGap: String
     let gapNone: String
@@ -1569,31 +1408,17 @@ struct WindowLayoutFeatureStrings {
 
     static let enUS = WindowLayoutFeatureStrings(
         title: "Window Management",
-        enable: "Enable Window Arrangement",
-        caption: "Arrange windows into screen sections or move and resize them with a trackpad or mouse.",
-        showInPanel: "Show control in utilities menu",
         gestureSection: "Window Arrangement",
         gestureEnable: "Drag Windows to Move and Resize",
         gestureCaption: "On a trackpad or mouse, hold the shown modifier keys and drag anywhere inside a window.",
         gestureModifiers: "Modifier keys to move",
         gestureMove: "Drag to move",
         gestureResize: "Drag to resize",
-        gestureResizeHint: "The starting point chooses the nearest edge or corner. On a mouse, right-button drag also resizes.",
         gestureRaiseWindow: "Bring the dragged window to front",
         shortcuts: "Shortcuts",
-        permissionCaption: "Uses Accessibility only to move and resize windows.",
-        noWindow: "No active window found.",
-        failed: "Could not move this window.",
-        done: "Window arranged.",
-        restored: "Window restored.",
-        noRestore: "No previous layout to restore.",
-        target: "Active window",
         halves: "Splits",
         thirds: "Thirds",
-        quarterRows: "Quarter rows",
-        quarterColumns: "Quarter columns",
         sixths: "Grids",
-        corners: "Corners",
         other: "Sizing & Action",
         moving: "Multi Display",
         leftHalf: "Left",
@@ -1636,12 +1461,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Restore",
         fullScreen: "Full Screen",
         previousDisplay: "Move window to previous display",
-        edgeSnapEnable: "Snap windows at screen edges",
         edgeSnapSection: "Drag windows to snap",
         edgeSnapCaption: "Drag a window to a screen edge or corner to snap it into place.",
         edgeSnapSystemConflict: "macOS tiling uses the same edges. Turn it off in Desktop & Dock to use Lattice’s window snapping.",
-        edgeSnapOpenSystemSettings: "Open Desktop & Dock",
-        edgeSnapWaitingForSystem: "Enabled in Lattice. It starts working as soon as macOS tiling is off.",
         windowGap: "Margin between windows",
         screenGap: "Screen edge margin",
         gapNone: "None",
@@ -1654,31 +1476,17 @@ struct WindowLayoutFeatureStrings {
 
     static let ptBR = WindowLayoutFeatureStrings(
         title: "Gerenciamento de Janelas",
-        enable: "Ativar Organização de Janelas",
-        caption: "Organize janelas em áreas da tela ou mova e redimensione com o trackpad ou mouse.",
-        showInPanel: "Mostrar no menu de utilitários",
         gestureSection: "Organização de janelas",
         gestureEnable: "Mover e redimensionar por arraste",
         gestureCaption: "No trackpad ou mouse, segure as teclas indicadas e arraste em qualquer ponto da janela.",
         gestureModifiers: "Teclas para mover",
         gestureMove: "Arraste para mover",
         gestureResize: "Arraste para redimensionar",
-        gestureResizeHint: "O ponto inicial escolhe a borda ou o canto. No mouse, o botão direito também redimensiona.",
         gestureRaiseWindow: "Trazer a janela arrastada para a frente",
         shortcuts: "Atalhos",
-        permissionCaption: "Usa Acessibilidade apenas para mover e redimensionar janelas.",
-        noWindow: "Nenhuma janela ativa encontrada.",
-        failed: "Não foi possível mover esta janela.",
-        done: "Janela organizada.",
-        restored: "Janela restaurada.",
-        noRestore: "Nenhum layout anterior para restaurar.",
-        target: "Janela ativa",
         halves: "Divisões",
         thirds: "Terços",
-        quarterRows: "Linhas de 1/4",
-        quarterColumns: "Colunas de 1/4",
         sixths: "Grades",
-        corners: "Cantos",
         other: "Redimensionamento e ações",
         moving: "Múltiplos monitores",
         leftHalf: "Esquerda",
@@ -1721,12 +1529,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Restaurar",
         fullScreen: "Tela cheia",
         previousDisplay: "Mover janela para o display anterior",
-        edgeSnapEnable: "Encaixar janelas nas bordas da tela",
         edgeSnapSection: "Arrastar janelas para ajustar",
         edgeSnapCaption: "Arraste uma janela até uma borda ou canto da tela para ajustá-la no lugar.",
         edgeSnapSystemConflict: "O encaixe do macOS usa as mesmas bordas. Desligue-o em Mesa e Dock para usar o encaixe de janelas do Lattice.",
-        edgeSnapOpenSystemSettings: "Abrir Mesa e Dock",
-        edgeSnapWaitingForSystem: "Ativado no Lattice. Começa a funcionar assim que o encaixe do macOS for desligado.",
         windowGap: "Margem entre janelas",
         screenGap: "Margem da borda da tela",
         gapNone: "Nenhum",
@@ -1739,31 +1544,17 @@ struct WindowLayoutFeatureStrings {
 
     static let tr = WindowLayoutFeatureStrings(
         title: "Pencere Yönetimi",
-        enable: "Pencere Düzenlemeyi Etkinleştir",
-        caption: "Pencereleri ekran bölümlerine yerleştirin veya izleme dörtgeni ya da fareyle taşıyıp yeniden boyutlandırın.",
-        showInPanel: "İzlenceler menüsünde göster",
         gestureSection: "Pencere Düzenleme",
         gestureEnable: "Sürükleyerek taşı ve boyutlandır",
         gestureCaption: "İzleme dörtgeni veya farede gösterilen değiştirici tuşları basılı tutup pencerenin herhangi bir yerinden sürükleyin.",
         gestureModifiers: "Taşıma tuşları",
         gestureMove: "Taşımak için sürükleyin",
         gestureResize: "Boyutlandırmak için sürükleyin",
-        gestureResizeHint: "Başlangıç noktası en yakın kenarı veya köşeyi seçer. Farede sağ düğmeyle sürüklemek de boyutlandırır.",
         gestureRaiseWindow: "Sürüklenen pencereyi öne getir",
         shortcuts: "Kısayollar",
-        permissionCaption: "Erişilebilirliği yalnızca pencereleri taşımak ve yeniden boyutlandırmak için kullanır.",
-        noWindow: "Etkin pencere bulunamadı.",
-        failed: "Bu pencere taşınamadı.",
-        done: "Pencere yerleştirildi.",
-        restored: "Pencere geri yüklendi.",
-        noRestore: "Geri yüklenecek önceki yerleşim yok.",
-        target: "Etkin pencere",
         halves: "Bölmeler",
         thirds: "Üçlüler",
-        quarterRows: "Çeyrek satırlar",
-        quarterColumns: "Çeyrek sütunlar",
         sixths: "Izgaralar",
-        corners: "Köşeler",
         other: "Boyutlandırma ve Eylemler",
         moving: "Çoklu Ekran",
         leftHalf: "Sol",
@@ -1806,12 +1597,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Geri yükle",
         fullScreen: "Tam ekran",
         previousDisplay: "Pencereyi önceki ekrana taşı",
-        edgeSnapEnable: "Pencereleri ekran kenarlarına yerleştir",
         edgeSnapSection: "Tutturmak için pencereleri sürükle",
         edgeSnapCaption: "Bir pencereyi yerine tutturmak için ekran kenarına veya köşesine sürükleyin.",
         edgeSnapSystemConflict: "macOS pencere döşeme aynı kenarları kullanıyor. Lattice’ın pencere yerleştirmesini kullanmak için Masaüstü ve Dock’ta kapatın.",
-        edgeSnapOpenSystemSettings: "Masaüstü ve Dock’u Aç",
-        edgeSnapWaitingForSystem: "Lattice’ta açık. macOS döşemesi kapanınca çalışmaya başlar.",
         windowGap: "Pencereler arası kenar boşluğu",
         screenGap: "Ekran kenarı boşluğu",
         gapNone: "Yok",
@@ -1824,31 +1612,17 @@ struct WindowLayoutFeatureStrings {
 
     static let ru = WindowLayoutFeatureStrings(
         title: "Управление окнами",
-        enable: "Включить расположение окон",
-        caption: "Размещайте окна по областям экрана или перемещайте и меняйте их размер трекпадом или мышью.",
-        showInPanel: "Показывать в меню утилит",
         gestureSection: "Расположение окон",
         gestureEnable: "Перемещать и менять размер перетаскиванием",
         gestureCaption: "На трекпаде или мыши удерживайте показанные клавиши и тяните из любой точки окна.",
         gestureModifiers: "Клавиши для перемещения",
         gestureMove: "Перетащите для перемещения",
         gestureResize: "Перетащите для изменения размера",
-        gestureResizeHint: "Начальная точка выбирает ближайшую сторону или угол. На мыши размер также меняется перетаскиванием правой кнопкой.",
         gestureRaiseWindow: "Выводить перетаскиваемое окно вперёд",
         shortcuts: "Горячие клавиши",
-        permissionCaption: "Использует Универсальный доступ только для перемещения и изменения размера окон.",
-        noWindow: "Активное окно не найдено.",
-        failed: "Не удалось переместить это окно.",
-        done: "Окно размещено.",
-        restored: "Окно восстановлено.",
-        noRestore: "Нет предыдущей раскладки для восстановления.",
-        target: "Активное окно",
         halves: "Разделение",
         thirds: "Трети",
-        quarterRows: "Строки по 1/4",
-        quarterColumns: "Столбцы по 1/4",
         sixths: "Сетки",
-        corners: "Углы",
         other: "Размер и действия",
         moving: "Несколько экранов",
         leftHalf: "Левая половина",
@@ -1891,12 +1665,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Восстановить",
         fullScreen: "Во весь экран",
         previousDisplay: "Переместить окно на предыдущий дисплей",
-        edgeSnapEnable: "Привязывать окна к краям экрана",
         edgeSnapSection: "Перетаскивать окна для привязки",
         edgeSnapCaption: "Перетащите окно к краю или углу экрана, чтобы закрепить его на месте.",
         edgeSnapSystemConflict: "Размещение окон macOS использует те же края. Отключите его в разделе «Рабочий стол и Dock», чтобы использовать привязку окон Lattice.",
-        edgeSnapOpenSystemSettings: "Открыть «Рабочий стол и Dock»",
-        edgeSnapWaitingForSystem: "Включено в Lattice. Заработает сразу после отключения размещения окон macOS.",
         windowGap: "Отступ между окнами",
         screenGap: "Отступ от края экрана",
         gapNone: "Нет",
@@ -1909,31 +1680,17 @@ struct WindowLayoutFeatureStrings {
 
     static let es = WindowLayoutFeatureStrings(
         title: "Gestión de ventanas",
-        enable: "Activar disposición de ventanas",
-        caption: "Organiza ventanas en zonas de la pantalla o muévelas y cambia su tamaño con el trackpad o el ratón.",
-        showInPanel: "Mostrar en el menú de utilidades",
         gestureSection: "Disposición de ventanas",
         gestureEnable: "Mover y cambiar tamaño al arrastrar",
         gestureCaption: "En el trackpad o el ratón, mantén las teclas indicadas y arrastra desde cualquier punto de una ventana.",
         gestureModifiers: "Teclas para mover",
         gestureMove: "Arrastra para mover",
         gestureResize: "Arrastra para cambiar el tamaño",
-        gestureResizeHint: "El punto inicial elige el borde o la esquina. Con ratón, arrastrar con el botón derecho también cambia el tamaño.",
         gestureRaiseWindow: "Traer al frente la ventana arrastrada",
         shortcuts: "Atajos",
-        permissionCaption: "Usa Accesibilidad solo para mover y cambiar el tamaño de las ventanas.",
-        noWindow: "No se encontró una ventana activa.",
-        failed: "No se pudo mover esta ventana.",
-        done: "Ventana organizada.",
-        restored: "Ventana restaurada.",
-        noRestore: "No hay un diseño anterior para restaurar.",
-        target: "Ventana activa",
         halves: "Divisiones",
         thirds: "Tercios",
-        quarterRows: "Filas de 1/4",
-        quarterColumns: "Columnas de 1/4",
         sixths: "Cuadrículas",
-        corners: "Esquinas",
         other: "Tamaño y acciones",
         moving: "Pantallas múltiples",
         leftHalf: "Izquierda",
@@ -1976,12 +1733,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Restaurar",
         fullScreen: "Pantalla completa",
         previousDisplay: "Mover ventana a la pantalla anterior",
-        edgeSnapEnable: "Ajustar ventanas a los bordes de la pantalla",
         edgeSnapSection: "Arrastrar ventanas para ajustar",
         edgeSnapCaption: "Arrastra una ventana a un borde o esquina de la pantalla para encajarla en su sitio.",
         edgeSnapSystemConflict: "El ajuste de ventanas de macOS usa los mismos bordes. Desactívalo en Escritorio y Dock para usar el ajuste de ventanas de Lattice.",
-        edgeSnapOpenSystemSettings: "Abrir Escritorio y Dock",
-        edgeSnapWaitingForSystem: "Activado en Lattice. Funcionará en cuanto se desactive el ajuste de ventanas de macOS.",
         windowGap: "Margen entre ventanas",
         screenGap: "Margen del borde de la pantalla",
         gapNone: "Ninguno",
@@ -1994,31 +1748,17 @@ struct WindowLayoutFeatureStrings {
 
     static let sk = WindowLayoutFeatureStrings(
         title: "Správa okien",
-        enable: "Povoliť usporiadanie okien",
-        caption: "Usporiadajte okná do oblastí obrazovky alebo ich presúvajte a meňte im veľkosť trackpadom či myšou.",
-        showInPanel: "Zobraziť v menu utilít",
         gestureSection: "Usporiadanie okien",
         gestureEnable: "Presúvať a meniť veľkosť ťahaním",
         gestureCaption: "Na trackpade alebo myši podržte zobrazené klávesy a ťahajte kdekoľvek vnútri okna.",
         gestureModifiers: "Klávesy na presun",
         gestureMove: "Ťahaním presuniete",
         gestureResize: "Ťahaním zmeníte veľkosť",
-        gestureResizeHint: "Počiatočný bod určí najbližší okraj alebo roh. Na myši veľkosť zmení aj ťahanie pravým tlačidlom.",
         gestureRaiseWindow: "Presunúť ťahané okno dopredu",
         shortcuts: "Skratky",
-        permissionCaption: "Prístupnosť sa používa iba na presúvanie a zmenu veľkosti okien.",
-        noWindow: "Nenašlo sa žiadne aktívne okno.",
-        failed: "Toto okno sa nepodarilo presunúť.",
-        done: "Okno usporiadané.",
-        restored: "Okno obnovené.",
-        noRestore: "Žiadne predchádzajúce rozloženie na obnovenie.",
-        target: "Aktívne okno",
         halves: "Rozdelenia",
         thirds: "Tretiny",
-        quarterRows: "Štvrtinové riadky",
-        quarterColumns: "Štvrtinové stĺpce",
         sixths: "Mriežky",
-        corners: "Rohy",
         other: "Zmena veľkosti a akcie",
         moving: "Viacero displejov",
         leftHalf: "Vľavo",
@@ -2061,12 +1801,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Obnoviť",
         fullScreen: "Celá obrazovka",
         previousDisplay: "Presunúť okno na predchádzajúci displej",
-        edgeSnapEnable: "Priťahovať okná k okrajom obrazovky",
         edgeSnapSection: "Prichytiť okná potiahnutím",
         edgeSnapCaption: "Potiahnite okno k okraju alebo rohu obrazovky, aby zapadlo na miesto.",
         edgeSnapSystemConflict: "Dlaždicovanie okien macOS používa rovnaké okraje. Vypnite ho v Ploche a Docku, aby ste mohli používať prichytávanie okien v Lattice.",
-        edgeSnapOpenSystemSettings: "Otvoriť Plochu a Dock",
-        edgeSnapWaitingForSystem: "Zapnuté vo Lattice. Začne fungovať hneď po vypnutí dlaždicovania v macOS.",
         windowGap: "Okraj medzi oknami",
         screenGap: "Okraj obrazovky",
         gapNone: "Žiadna",
@@ -2079,31 +1816,17 @@ struct WindowLayoutFeatureStrings {
 
     static let de = WindowLayoutFeatureStrings(
         title: "Fensterverwaltung",
-        enable: "Fensteranordnung aktivieren",
-        caption: "Ordne Fenster in Bildschirmbereiche ein oder verschiebe und skaliere sie mit Trackpad oder Maus.",
-        showInPanel: "Im Dienstprogramme-Menü anzeigen",
         gestureSection: "Fensteranordnung",
         gestureEnable: "Durch Ziehen verschieben und skalieren",
         gestureCaption: "Halte auf Trackpad oder Maus die angezeigten Sondertasten und ziehe an einer beliebigen Stelle im Fenster.",
         gestureModifiers: "Tasten zum Verschieben",
         gestureMove: "Zum Verschieben ziehen",
         gestureResize: "Zum Skalieren ziehen",
-        gestureResizeHint: "Der Startpunkt wählt die nächste Kante oder Ecke. Mit der Maus skaliert auch Ziehen mit der rechten Taste.",
         gestureRaiseWindow: "Gezogenes Fenster nach vorne bringen",
         shortcuts: "Kurzbefehle",
-        permissionCaption: "Nutzt Bedienungshilfen nur zum Verschieben und Skalieren von Fenstern.",
-        noWindow: "Kein aktives Fenster gefunden.",
-        failed: "Dieses Fenster konnte nicht bewegt werden.",
-        done: "Fenster arrangiert.",
-        restored: "Fenster wiederhergestellt.",
-        noRestore: "Kein vorheriges Layout zum Wiederherstellen.",
-        target: "Aktives Fenster",
         halves: "Splits",
         thirds: "Drittel",
-        quarterRows: "Viertelzeilen",
-        quarterColumns: "Viertelspalten",
         sixths: "Raster",
-        corners: "Ecken",
         other: "Größe & Aktionen",
         moving: "Mehrere Monitore",
         leftHalf: "Links",
@@ -2146,12 +1869,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Wiederherstellen",
         fullScreen: "Vollbild",
         previousDisplay: "Fenster auf vorheriges Display bewegen",
-        edgeSnapEnable: "Fenster an Bildschirmrändern einrasten",
         edgeSnapSection: "Fenster zum Einrasten ziehen",
         edgeSnapCaption: "Ziehe ein Fenster an einen Bildschirmrand oder in eine Ecke, um es einzurasten.",
         edgeSnapSystemConflict: "Die Fensteranordnung von macOS nutzt dieselben Ränder. Deaktiviere sie unter Schreibtisch & Dock, um das Einrasten von Lattice zu verwenden.",
-        edgeSnapOpenSystemSettings: "Schreibtisch & Dock öffnen",
-        edgeSnapWaitingForSystem: "In Lattice aktiviert. Es funktioniert, sobald die Fensteranordnung von macOS aus ist.",
         windowGap: "Rand zwischen Fenstern",
         screenGap: "Bildschirmrand-Abstand",
         gapNone: "Kein",
@@ -2164,31 +1884,17 @@ struct WindowLayoutFeatureStrings {
 
     static let fr = WindowLayoutFeatureStrings(
         title: "Gestion des fenêtres",
-        enable: "Activer la disposition des fenêtres",
-        caption: "Organisez les fenêtres dans des zones de l’écran ou déplacez-les et redimensionnez-les au trackpad ou à la souris.",
-        showInPanel: "Afficher dans le menu des utilitaires",
         gestureSection: "Disposition des fenêtres",
         gestureEnable: "Déplacer et redimensionner par glissement",
         gestureCaption: "Au trackpad ou à la souris, maintenez les touches indiquées et faites glisser depuis n’importe quel point d’une fenêtre.",
         gestureModifiers: "Touches pour déplacer",
         gestureMove: "Faites glisser pour déplacer",
         gestureResize: "Faites glisser pour redimensionner",
-        gestureResizeHint: "Le point de départ choisit le bord ou le coin. À la souris, le glissement avec le bouton droit redimensionne aussi.",
         gestureRaiseWindow: "Placer la fenêtre déplacée au premier plan",
         shortcuts: "Raccourcis",
-        permissionCaption: "Utilise Accessibilité uniquement pour déplacer et redimensionner les fenêtres.",
-        noWindow: "Aucune fenêtre active trouvée.",
-        failed: "Impossible de déplacer cette fenêtre.",
-        done: "Fenêtre organisée.",
-        restored: "Fenêtre restaurée.",
-        noRestore: "Aucune disposition précédente à restaurer.",
-        target: "Fenêtre active",
         halves: "Partages",
         thirds: "Tiers",
-        quarterRows: "Rangées de 1/4",
-        quarterColumns: "Colonnes de 1/4",
         sixths: "Grilles",
-        corners: "Coins",
         other: "Redimensionnement et actions",
         moving: "Multi-écrans",
         leftHalf: "Gauche",
@@ -2231,12 +1937,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Restaurer",
         fullScreen: "Plein écran",
         previousDisplay: "Déplacer la fenêtre vers l’écran précédent",
-        edgeSnapEnable: "Ancrer les fenêtres aux bords de l’écran",
         edgeSnapSection: "Faire glisser les fenêtres pour les ancrer",
         edgeSnapCaption: "Faites glisser une fenêtre vers un bord ou un coin de l’écran pour la mettre en place.",
         edgeSnapSystemConflict: "Le placement des fenêtres de macOS utilise les mêmes bords. Désactivez-le dans Bureau et Dock pour utiliser l’ancrage des fenêtres de Lattice.",
-        edgeSnapOpenSystemSettings: "Ouvrir Bureau et Dock",
-        edgeSnapWaitingForSystem: "Activé dans Lattice. Il fonctionnera dès que le placement des fenêtres de macOS sera désactivé.",
         windowGap: "Marge entre les fenêtres",
         screenGap: "Marge du bord de l’écran",
         gapNone: "Aucun",
@@ -2249,31 +1952,17 @@ struct WindowLayoutFeatureStrings {
 
     static let it = WindowLayoutFeatureStrings(
         title: "Gestione finestre",
-        enable: "Abilita disposizione finestre",
-        caption: "Disponi le finestre nelle aree dello schermo oppure spostale e ridimensionale con trackpad o mouse.",
-        showInPanel: "Mostra nel menu delle utility",
         gestureSection: "Disposizione finestre",
         gestureEnable: "Sposta e ridimensiona trascinando",
         gestureCaption: "Sul trackpad o con il mouse, tieni premuti i tasti indicati e trascina da qualsiasi punto della finestra.",
         gestureModifiers: "Tasti per spostare",
         gestureMove: "Trascina per spostare",
         gestureResize: "Trascina per ridimensionare",
-        gestureResizeHint: "Il punto iniziale sceglie il bordo o l’angolo. Con il mouse, anche il trascinamento destro ridimensiona.",
         gestureRaiseWindow: "Porta in primo piano la finestra trascinata",
         shortcuts: "Scorciatoie",
-        permissionCaption: "Usa Accessibilità solo per spostare e ridimensionare le finestre.",
-        noWindow: "Nessuna finestra attiva trovata.",
-        failed: "Impossibile spostare questa finestra.",
-        done: "Finestra organizzata.",
-        restored: "Finestra ripristinata.",
-        noRestore: "Nessun layout precedente da ripristinare.",
-        target: "Finestra attiva",
         halves: "Divisioni",
         thirds: "Terzi",
-        quarterRows: "Righe da 1/4",
-        quarterColumns: "Colonne da 1/4",
         sixths: "Griglie",
-        corners: "Angoli",
         other: "Dimensionamento e azioni",
         moving: "Schermi multipli",
         leftHalf: "Sinistra",
@@ -2316,12 +2005,9 @@ struct WindowLayoutFeatureStrings {
         restore: "Ripristina",
         fullScreen: "Schermo intero",
         previousDisplay: "Sposta finestra sul display precedente",
-        edgeSnapEnable: "Allinea le finestre ai bordi dello schermo",
         edgeSnapSection: "Trascina le finestre per agganciarle",
         edgeSnapCaption: "Trascina una finestra verso un bordo o un angolo dello schermo per posizionarla.",
         edgeSnapSystemConflict: "L’affiancamento di macOS usa gli stessi bordi. Disattivalo in Scrivania e Dock per usare l’allineamento delle finestre di Lattice.",
-        edgeSnapOpenSystemSettings: "Apri Scrivania e Dock",
-        edgeSnapWaitingForSystem: "Attivato in Lattice. Funzionerà appena l’affiancamento di macOS sarà disattivato.",
         windowGap: "Margine tra le finestre",
         screenGap: "Margine del bordo dello schermo",
         gapNone: "Nessuno",
@@ -2334,31 +2020,17 @@ struct WindowLayoutFeatureStrings {
 
     static let ja = WindowLayoutFeatureStrings(
         title: "ウインドウ管理",
-        enable: "ウインドウ配置を有効にする",
-        caption: "ウインドウを画面の領域に配置したり、トラックパッドやマウスで移動やサイズ変更ができます。",
-        showInPanel: "ユーティリティメニューに表示",
         gestureSection: "ウインドウ配置",
         gestureEnable: "ドラッグで移動とサイズ変更",
         gestureCaption: "トラックパッドまたはマウスで表示された修飾キーを押し、ウインドウ内の任意の場所からドラッグします。",
         gestureModifiers: "移動用キー",
         gestureMove: "ドラッグして移動",
         gestureResize: "ドラッグしてサイズ変更",
-        gestureResizeHint: "開始位置に最も近い辺または角が選ばれます。マウスでは右ボタンのドラッグでもサイズ変更できます。",
         gestureRaiseWindow: "ドラッグしたウインドウを手前に表示",
         shortcuts: "ショートカット",
-        permissionCaption: "アクセシビリティはウインドウの移動とサイズ変更にのみ使用します。",
-        noWindow: "アクティブなウインドウが見つかりません。",
-        failed: "このウインドウを移動できませんでした。",
-        done: "ウインドウを配置しました。",
-        restored: "ウインドウを復元しました。",
-        noRestore: "復元できる前回の配置はありません。",
-        target: "アクティブなウインドウ",
         halves: "分割",
         thirds: "3分割",
-        quarterRows: "横4分割",
-        quarterColumns: "縦4分割",
         sixths: "グリッド",
-        corners: "四隅",
         other: "サイズ変更とアクション",
         moving: "マルチディスプレイ",
         leftHalf: "左",
@@ -2401,12 +2073,9 @@ struct WindowLayoutFeatureStrings {
         restore: "復元",
         fullScreen: "フルスクリーン",
         previousDisplay: "ウインドウを前のディスプレイに移動",
-        edgeSnapEnable: "画面の端にウインドウをスナップ",
         edgeSnapSection: "ウインドウをドラッグしてスナップ",
         edgeSnapCaption: "ウインドウを画面の端や角にドラッグして配置します。",
         edgeSnapSystemConflict: "macOSのウインドウのタイル表示が同じ画面端を使用しています。Latticeのウインドウスナップを使うには「デスクトップとDock」でオフにしてください。",
-        edgeSnapOpenSystemSettings: "デスクトップとDockを開く",
-        edgeSnapWaitingForSystem: "Latticeでオンになっています。macOSのタイル表示をオフにすると動作します。",
         windowGap: "ウインドウ間の余白",
         screenGap: "画面端の余白",
         gapNone: "なし",
@@ -2419,31 +2088,17 @@ struct WindowLayoutFeatureStrings {
 
     static let zhHans = WindowLayoutFeatureStrings(
         title: "窗口管理",
-        enable: "启用窗口排列",
-        caption: "将窗口排列到屏幕区域，或用触控板或鼠标移动和调整大小。",
-        showInPanel: "在实用工具菜单中显示",
         gestureSection: "窗口排列",
         gestureEnable: "拖动窗口以移动和调整大小",
         gestureCaption: "在触控板或鼠标上按住显示的修饰键，从窗口内任意位置拖动。",
         gestureModifiers: "移动按键",
         gestureMove: "拖动以移动",
         gestureResize: "拖动以调整大小",
-        gestureResizeHint: "起点决定最近的边缘或角落。使用鼠标时，按住右键拖动也可调整大小。",
         gestureRaiseWindow: "将拖动的窗口置于最前",
         shortcuts: "快捷键",
-        permissionCaption: "辅助功能权限仅用于移动窗口和调整窗口大小。",
-        noWindow: "未找到当前窗口。",
-        failed: "无法移动此窗口。",
-        done: "窗口已整理。",
-        restored: "窗口已恢复。",
-        noRestore: "没有可恢复的上一个布局。",
-        target: "当前窗口",
         halves: "分屏",
         thirds: "三分屏",
-        quarterRows: "横向四分屏",
-        quarterColumns: "纵向四分屏",
         sixths: "网格",
-        corners: "角落",
         other: "大小调整与操作",
         moving: "多显示器",
         leftHalf: "左半屏",
@@ -2486,12 +2141,9 @@ struct WindowLayoutFeatureStrings {
         restore: "恢复",
         fullScreen: "全屏幕",
         previousDisplay: "将窗口移到上一台显示器",
-        edgeSnapEnable: "将窗口贴靠到屏幕边缘",
         edgeSnapSection: "拖移窗口以贴靠",
         edgeSnapCaption: "将窗口拖移到屏幕边缘或角落以贴靠就位。",
         edgeSnapSystemConflict: "macOS 窗口平铺使用相同的屏幕边缘。请在“桌面与程序坞”中关闭它，以使用 Lattice 的窗口贴靠。",
-        edgeSnapOpenSystemSettings: "打开桌面与程序坞",
-        edgeSnapWaitingForSystem: "已在 Lattice 中开启。关闭 macOS 窗口平铺后即可使用。",
         windowGap: "窗口间距",
         screenGap: "屏幕边缘间距",
         gapNone: "无",
@@ -2504,31 +2156,17 @@ struct WindowLayoutFeatureStrings {
 
     static let zhTW = WindowLayoutFeatureStrings(
         title: "視窗管理",
-        enable: "啟用視窗排列",
-        caption: "將視窗排列到螢幕區域，或用觸控板或滑鼠移動及調整大小。",
-        showInPanel: "在工具程式選單中顯示",
         gestureSection: "視窗排列",
         gestureEnable: "拖移以移動及調整大小",
         gestureCaption: "在觸控板或滑鼠上按住顯示的輔助鍵，從視窗內任何位置拖移。",
         gestureModifiers: "移動按鍵",
         gestureMove: "拖移以移動",
         gestureResize: "拖移以調整大小",
-        gestureResizeHint: "起點會選擇最近的邊緣或角落。使用滑鼠時，按住右鍵拖移也可調整大小。",
         gestureRaiseWindow: "將拖移的視窗帶到最前方",
         shortcuts: "快速鍵",
-        permissionCaption: "輔助使用權限只用於移動視窗及調整大小。",
-        noWindow: "找不到目前視窗。",
-        failed: "無法移動此視窗。",
-        done: "視窗已整理。",
-        restored: "視窗已還原。",
-        noRestore: "沒有可還原的上一個排列方式。",
-        target: "目前視窗",
         halves: "分屏",
         thirds: "三等分",
-        quarterRows: "橫向四等分",
-        quarterColumns: "縱向四等分",
         sixths: "網格",
-        corners: "角落",
         other: "大小調整與操作",
         moving: "多顯示器",
         leftHalf: "左半邊",
@@ -2571,12 +2209,9 @@ struct WindowLayoutFeatureStrings {
         restore: "還原",
         fullScreen: "全螢幕",
         previousDisplay: "將視窗移至上一台顯示器",
-        edgeSnapEnable: "將視窗貼齊螢幕邊緣",
         edgeSnapSection: "拖移視窗以貼齊",
         edgeSnapCaption: "將視窗拖移到螢幕邊緣或角落以貼齊定位。",
         edgeSnapSystemConflict: "macOS 視窗並排使用相同的螢幕邊緣。請在「桌面與 Dock」關閉它，以使用 Lattice 的視窗貼齊。",
-        edgeSnapOpenSystemSettings: "開啟桌面與 Dock",
-        edgeSnapWaitingForSystem: "已在 Lattice 中開啟。關閉 macOS 視窗並排後即可使用。",
         windowGap: "視窗間距",
         screenGap: "螢幕邊緣間距",
         gapNone: "無",
@@ -2589,31 +2224,17 @@ struct WindowLayoutFeatureStrings {
 
     static let zhHK = WindowLayoutFeatureStrings(
         title: "視窗管理",
-        enable: "啟用視窗排列",
-        caption: "將視窗排列到螢幕區域，或用觸控板或滑鼠移動及調整大小。",
-        showInPanel: "在工具程式選單中顯示",
         gestureSection: "視窗排列",
         gestureEnable: "拖動以移動及調整大小",
         gestureCaption: "在觸控板或滑鼠上按住顯示的輔助鍵，從視窗內任何位置拖動。",
         gestureModifiers: "移動按鍵",
         gestureMove: "拖動以移動",
         gestureResize: "拖動以調整大小",
-        gestureResizeHint: "起點會選擇最近的邊緣或角落。使用滑鼠時，按住右鍵拖動也可調整大小。",
         gestureRaiseWindow: "將拖動的視窗帶到最前方",
         shortcuts: "快捷鍵",
-        permissionCaption: "輔助使用權限只用於移動視窗及調整大小。",
-        noWindow: "找不到目前視窗。",
-        failed: "無法移動此視窗。",
-        done: "視窗已整理。",
-        restored: "視窗已還原。",
-        noRestore: "沒有可還原的上一個排列方式。",
-        target: "目前視窗",
         halves: "分屏",
         thirds: "三等分",
-        quarterRows: "橫向四等分",
-        quarterColumns: "縱向四等分",
         sixths: "網格",
-        corners: "角落",
         other: "大小調整與操作",
         moving: "多顯示器",
         leftHalf: "左半邊",
@@ -2656,12 +2277,9 @@ struct WindowLayoutFeatureStrings {
         restore: "還原",
         fullScreen: "全螢幕",
         previousDisplay: "將視窗移至上一部顯示器",
-        edgeSnapEnable: "將視窗貼齊螢幕邊緣",
         edgeSnapSection: "拖移視窗以貼齊",
         edgeSnapCaption: "將視窗拖移到螢幕邊緣或角落以貼齊定位。",
         edgeSnapSystemConflict: "macOS 視窗並排使用相同的螢幕邊緣。請在「桌面與 Dock」關閉它，以使用 Lattice 嘅視窗貼齊。",
-        edgeSnapOpenSystemSettings: "開啟桌面與 Dock",
-        edgeSnapWaitingForSystem: "已在 Lattice 中開啟。關閉 macOS 視窗並排後即可使用。",
         windowGap: "視窗間距",
         screenGap: "螢幕邊緣間距",
         gapNone: "無",
@@ -3125,13 +2743,8 @@ extension SettingsCategoryStrings {
     static let uk = SettingsCategoryStrings(
         interface: "Інтерфейс",
         windowsDock: "Робочий стіл & екран",
-        audio: "Аудіо",
         energyDisplay: "Керування пристроями",
-        mouseKeyboard: "Миша & клавіатура",
-        clipboardFiles: "Буфер обміну & файли",
-        system: "Система",
-        lattice: "Lattice",
-        utilities: "Утиліти"
+        lattice: "Lattice"
     )
 }
 
@@ -3139,12 +2752,10 @@ extension ClipboardFeatureStrings {
     static let uk = ClipboardFeatureStrings(
         title: "Буфер обміну",
         enable: "Зберігати історію буфера обміну",
-        caption: "Зберігає скопійований текст, щоб ви могли використати його пізніше. Все залишається локальним і може бути очищене будь-коли.",
         skipSensitive: "Пропускати текст, схожий на конфіденційний",
         skipSensitiveCaption: "Може пропускати звичайний текст, схожий на паролі або токени. Вміст, позначений вихідною програмою як конфіденційний, завжди виключається.",
         limit: "Ліміт",
         limitUnlimited: "Без обмежень",
-        showInPanel: "Показати в панелі",
         shortcut: "Клавіатурне скорочення історії",
         shortcutCaption: "Відкриває швидке вікно з пошуком, закріпленими елементами та клавіатурними скороченнями ⌘1–⌘9 для вставки в попередню програму.",
         clickRowShortcut: "Натисніть рядок",
@@ -3168,7 +2779,6 @@ extension ClipboardFeatureStrings {
         moveUp: "Вгору",
         moveDown: "Вниз",
         noResults: "Немає результатів",
-        active: "Збереження нового тексту",
         includeImagesFiles: "Також зберігати скопійовані зображення та файли",
         includeImagesFilesCaption: "Зображення потрапляють в історію, а файли запам’ятовуються як посилання на їхнє розташування. Закріплюйте та вставляйте їх як будь-який текстовий елемент.",
         imageEntryLabel: "Зображення",
@@ -3200,31 +2810,17 @@ extension ClipboardFeatureStrings {
 extension WindowLayoutFeatureStrings {
     static let uk = WindowLayoutFeatureStrings(
         title: "Керування вікнами",
-        enable: "Увімкнути розташування вікон",
-        caption: "Розставляйте вікна у розділи екрана або переміщуйте та змінюйте їхній розмір трекпедом або мишею.",
-        showInPanel: "Показати в меню утиліт",
         gestureSection: "Розташування вікон",
         gestureEnable: "Переміщення та зміна розміру перетягуванням",
         gestureCaption: "На трекпеді або миші утримуйте показані клавіші-модифікатори та перетягуйте в будь-якому місці всередині вікна.",
         gestureModifiers: "Клавіші для переміщення",
         gestureMove: "Перетягніть для переміщення",
         gestureResize: "Перетягніть для зміни розміру",
-        gestureResizeHint: "Стартова точка обирає найближчий край або кут. На миші перетягування правою кнопкою також змінює розмір.",
         gestureRaiseWindow: "Винести перетягуване вікно на передній план",
         shortcuts: "Клавіатурні скорочення",
-        permissionCaption: "Використовує дозвіл «Доступність» лише для переміщення та зміни розміру вікон.",
-        noWindow: "Активне вікно не знайдено.",
-        failed: "Не вдалося перемістити це вікно.",
-        done: "Вікно розташоване.",
-        restored: "Вікно відновлено.",
-        noRestore: "Немає попередньої розкладки для відновлення.",
-        target: "Активне вікно",
         halves: "Розділення",
         thirds: "Третини",
-        quarterRows: "Ряди по чверті",
-        quarterColumns: "Стовпці по чверті",
         sixths: "Сітки",
-        corners: "Кути",
         other: "Розмір та дії",
         moving: "Кілька екранів",
         leftHalf: "Ліворуч",
@@ -3267,12 +2863,9 @@ extension WindowLayoutFeatureStrings {
         restore: "Відновити",
         fullScreen: "На весь екран",
         previousDisplay: "Перемістити вікно на попередній дисплей",
-        edgeSnapEnable: "Прилипати вікнами до країв екрана",
         edgeSnapSection: "Перетягувати вікна для прилипання",
         edgeSnapCaption: "Перетягніть вікно до краю або кута екрана, щоб закріпити його на місці.",
         edgeSnapSystemConflict: "Мозаїка вікон macOS використовує ті самі краї. Вимкніть її в розділі «Робочий стіл і Dock», щоб використовувати прив’язку вікон Lattice.",
-        edgeSnapOpenSystemSettings: "Відкрити «Робочий стіл і Dock»",
-        edgeSnapWaitingForSystem: "Увімкнено в Lattice. Почне працювати, щойно мозаїку macOS буде вимкнено.",
         windowGap: "Відступ між вікнами",
         screenGap: "Відступ від краю екрана",
         gapNone: "Немає",
@@ -3320,11 +2913,6 @@ extension MonitorAlertFeatureStrings {
 
 extension MixerFeatureStrings {
     static let uk = MixerFeatureStrings(
-        hideInactiveApps: "Приховувати неактивні програми",
         pin: "Закріпити вгорі",
-        unpin: "Відкріпити",
-        moveUp: "Вгору",
-        moveDown: "Вниз",
-        actions: "Дії"
-    )
+        unpin: "Відкріпити")
 }

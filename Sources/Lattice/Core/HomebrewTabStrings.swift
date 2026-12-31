@@ -7,7 +7,6 @@ import Foundation
 struct HomebrewTabStrings {
     let packageUpdatesFormat: String
     let upToDate: String
-    let summaryFormat: String
     let versionFormat: String
     let searchAll: String
     let searchCasks: String
@@ -80,7 +79,6 @@ extension HomebrewTabStrings {
     static let enUS = HomebrewTabStrings(
         packageUpdatesFormat: "%d updates available",
         upToDate: "All packages are up to date",
-        summaryFormat: "%1$d installed · %2$d casks · %3$d formulas",
         versionFormat: "Homebrew %@",
         searchAll: "Search Homebrew",
         searchCasks: "Search Casks",
@@ -129,7 +127,6 @@ extension HomebrewTabStrings {
     static let ptBR = HomebrewTabStrings(
         packageUpdatesFormat: "%d atualizações disponíveis",
         upToDate: "Todos os pacotes estão atualizados",
-        summaryFormat: "%1$d instalados · %2$d casks · %3$d fórmulas",
         versionFormat: "Homebrew %@",
         searchAll: "Buscar no Homebrew",
         searchCasks: "Buscar casks",
@@ -178,7 +175,6 @@ extension HomebrewTabStrings {
     static let tr = HomebrewTabStrings(
         packageUpdatesFormat: "%d güncelleme var",
         upToDate: "Tüm paketler güncel",
-        summaryFormat: "%1$d yüklü · %2$d cask · %3$d formül",
         versionFormat: "Homebrew %@",
         searchAll: "Homebrew’da ara",
         searchCasks: "Cask’lerde ara",
@@ -227,7 +223,6 @@ extension HomebrewTabStrings {
     static let ru = HomebrewTabStrings(
         packageUpdatesFormat: "Доступно обновлений: %d",
         upToDate: "Все пакеты обновлены",
-        summaryFormat: "Установлено: %1$d · cask: %2$d · формул: %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "Поиск в Homebrew",
         searchCasks: "Поиск cask",
@@ -276,7 +271,6 @@ extension HomebrewTabStrings {
     static let es = HomebrewTabStrings(
         packageUpdatesFormat: "%d actualizaciones disponibles",
         upToDate: "Todos los paquetes están al día",
-        summaryFormat: "%1$d instalados · %2$d casks · %3$d fórmulas",
         versionFormat: "Homebrew %@",
         searchAll: "Buscar en Homebrew",
         searchCasks: "Buscar casks",
@@ -325,7 +319,6 @@ extension HomebrewTabStrings {
     static let sk = HomebrewTabStrings(
         packageUpdatesFormat: "Dostupné aktualizácie: %d",
         upToDate: "Všetky balíky sú aktuálne",
-        summaryFormat: "Nainštalované: %1$d · casky: %2$d · receptúry: %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "Hľadať v Homebrew",
         searchCasks: "Hľadať casky",
@@ -374,7 +367,6 @@ extension HomebrewTabStrings {
     static let de = HomebrewTabStrings(
         packageUpdatesFormat: "%d Updates verfügbar",
         upToDate: "Alle Pakete sind aktuell",
-        summaryFormat: "%1$d installiert · %2$d Casks · %3$d Formeln",
         versionFormat: "Homebrew %@",
         searchAll: "Homebrew durchsuchen",
         searchCasks: "Casks durchsuchen",
@@ -423,7 +415,6 @@ extension HomebrewTabStrings {
     static let fr = HomebrewTabStrings(
         packageUpdatesFormat: "%d mises à jour disponibles",
         upToDate: "Tous les paquets sont à jour",
-        summaryFormat: "%1$d installés · %2$d casks · %3$d formules",
         versionFormat: "Homebrew %@",
         searchAll: "Rechercher dans Homebrew",
         searchCasks: "Rechercher des casks",
@@ -472,7 +463,6 @@ extension HomebrewTabStrings {
     static let it = HomebrewTabStrings(
         packageUpdatesFormat: "%d aggiornamenti disponibili",
         upToDate: "Tutti i pacchetti sono aggiornati",
-        summaryFormat: "%1$d installati · %2$d cask · %3$d formule",
         versionFormat: "Homebrew %@",
         searchAll: "Cerca in Homebrew",
         searchCasks: "Cerca cask",
@@ -521,7 +511,6 @@ extension HomebrewTabStrings {
     static let ja = HomebrewTabStrings(
         packageUpdatesFormat: "%d件のアップデートがあります",
         upToDate: "すべてのパッケージが最新です",
-        summaryFormat: "インストール済み%1$d · cask %2$d · formula %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "Homebrewを検索",
         searchCasks: "Caskを検索",
@@ -570,7 +559,6 @@ extension HomebrewTabStrings {
     static let ko = HomebrewTabStrings(
         packageUpdatesFormat: "업데이트 %d개 있음",
         upToDate: "모든 패키지가 최신 상태입니다",
-        summaryFormat: "설치됨 %1$d · cask %2$d · formula %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "Homebrew 검색",
         searchCasks: "Cask 검색",
@@ -619,7 +607,6 @@ extension HomebrewTabStrings {
     static let zhHans = HomebrewTabStrings(
         packageUpdatesFormat: "有 %d 个可用更新",
         upToDate: "所有软件包均为最新",
-        summaryFormat: "已安装 %1$d · cask %2$d · formula %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "搜索 Homebrew",
         searchCasks: "搜索 Cask",
@@ -668,7 +655,6 @@ extension HomebrewTabStrings {
     static let zhTW = HomebrewTabStrings(
         packageUpdatesFormat: "有 %d 個可用更新",
         upToDate: "所有套件皆為最新",
-        summaryFormat: "已安裝 %1$d · cask %2$d · formula %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "搜尋 Homebrew",
         searchCasks: "搜尋 Cask",
@@ -717,7 +703,6 @@ extension HomebrewTabStrings {
     static let zhHK = HomebrewTabStrings(
         packageUpdatesFormat: "有 %d 個可用更新",
         upToDate: "所有套件皆為最新",
-        summaryFormat: "已安裝 %1$d · cask %2$d · formula %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "搜尋 Homebrew",
         searchCasks: "搜尋 Cask",
@@ -766,7 +751,6 @@ extension HomebrewTabStrings {
     static let uk = HomebrewTabStrings(
         packageUpdatesFormat: "Доступно оновлень: %d",
         upToDate: "Усі пакети оновлено",
-        summaryFormat: "Встановлено: %1$d · cask: %2$d · формул: %3$d",
         versionFormat: "Homebrew %@",
         searchAll: "Пошук у Homebrew",
         searchCasks: "Пошук cask",

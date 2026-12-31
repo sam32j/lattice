@@ -205,11 +205,7 @@ struct Strings {
     let hours2: String
     let hours4: String
     let hours8: String
-    let indefinitely: String
     let indefinite: String
-
-    // MARK: Panel — header & footer
-    let panelQuit: String
 
     // MARK: Panel — keep awake card
     let stayAwakeTitle: String
@@ -217,15 +213,11 @@ struct Strings {
     let keepAwakeUntilDisabled: String
 
     // MARK: Panel — system monitor
-    let temperatures: String
     let cpuLabel: String
     let gpuLabel: String
     let batteryLabel: String
     let memorySection: String
     let memoryPressure: String
-    let memorySwapUsed: String
-    let memoryCompressed: String
-    let memoryCachedFiles: String
     let pressureNormal: String
     let pressureWarning: String
     let pressureCritical: String
@@ -312,17 +304,9 @@ struct Strings {
     // MARK: Settings — switcher
     let switcherSection: String
     let switcherNoWindows: String
-    let switcherIconRowMode: String
-    let switcherIconRowModeCaption: String
-    let switcherSimpleModeCaption: String
-    let switcherShortcutHintApps: String
-    let switcherShortcutHintWindows: String
     let switcherAppearanceDelay: String
-    let switcherAppearanceDelayCaption: String
-    let switcherInstantSelection: String
     let switcherIgnoreHoverSelection: String
     let switcherMergeTabs: String
-    let switcherMergeTabsCaption: String
     let switcherWindowlessApps: String
     let switcherWindowlessAppsFinder: String
     let switcherNoOpenWindow: String
@@ -333,7 +317,6 @@ struct Strings {
     let dockPreviewCurrentSpaceOnlyInfo: String
     let dockPreviewBackgroundOpacity: String
     let dockPreviewBackgroundOpacityCaption: String
-    let dockPreviewBackgroundOpacityGlassCaption: String
     let dockPreviewOpenDelay: String
     let dockPreviewOpenDelayCaption: String
     let dockPreviewDelayDefault: String
@@ -343,8 +326,6 @@ struct Strings {
     let dockPreviewKeepDockVisibleCaption: String
     let dockPreviewOrderByCreation: String
     let dockPreviewOrderByCreationCaption: String
-    let dockClickMinimize: String
-    let dockClickCycleWindows: String
     let dockPreviewDockUnavailable: String
     let dockPreviewOpenWindow: String
     let dockPreviewCloseWindow: String
@@ -441,16 +422,9 @@ struct Strings {
     let homebrewCancelOperation: String
     let homebrewClearLog: String
     let homebrewHomepage: String
-    let homebrewPopularityFormat: String
     let homebrewInstalledBadge: String
-    let homebrewConfirmInstallBodyFormat: String
     let homebrewConfirmUninstallTitle: String
     let homebrewConfirmUninstallBodyFormat: String
-    let homebrewConfirmUpgradeBodyFormat: String
-    let homebrewConfirmUpgradeAllTitle: String
-    let homebrewConfirmUpgradeAllBody: String
-    let homebrewConfirmUpdateHomebrewTitle: String
-    let homebrewConfirmUpdateHomebrewBody: String
     let homebrewTerminalFallback: String
     let homebrewLoading: String
     let homebrewOperationInstallFormat: String
@@ -696,7 +670,6 @@ struct Strings {
 
     // MARK: Panel — network
     let networkSection: String
-    let networkApps: String
     let networkAppsIdle: String
 
     // MARK: Panel — disk
@@ -704,8 +677,6 @@ struct Strings {
     let diskMenuBarUsedPercentage: String
     let diskMenuBarAvailableSpace: String
     let diskMenuBarUsedSpace: String
-    let diskAvailable: String
-    let diskPurgeable: String
     let diskStorageSettings: String
     let diskNoDisks: String
 
@@ -715,7 +686,6 @@ struct Strings {
     let powerOnBattery: String
     let powerPluggedIn: String
     let powerUnavailable: String
-    let powerAdapterMaxFormat: String   // + rated watts, e.g. "30 W max"
     let monitorShowGPU: String
     let monitorShowCPUTemperature: String
     let monitorShowGPUTemperature: String
@@ -729,8 +699,6 @@ struct Strings {
     let menuBarSpacingCompact: String
     let monitorMemoryPressureDot: String
     // MARK: System uptime, battery health, speed test
-    let systemUptime: String
-    let powerCycles: String
     let speedTestRun: String
 
     // MARK: Per-item panel config
@@ -753,7 +721,6 @@ struct Strings {
     let keyDebounceKeyLabel: String
     let keyDebounceAddKey: String
     let keyDebounceRemoveKey: String
-    let cleaningPanelCaption: String
     let cleaningOverlayTitle: String
     let cleaningOverlaySubtitle: String
     let cleaningOverlayUnlock: String
@@ -766,12 +733,6 @@ struct Strings {
     let settingsSearchPlaceholder: String
     /// A quiet line under the donation button inviting a GitHub star instead.
     let doneButton: String
-    let homebrewOfficialIntroTitle: String
-    let homebrewOfficialIntroMessage: String
-    let homebrewOfficialIntroInstallLabel: String
-    let homebrewOfficialIntroMigrationTitle: String
-    let homebrewOfficialIntroMigrationMessage: String
-    let homebrewOfficialIntroCopyButton: String
 
     // MARK: Configurable shortcuts
     let shortcutRecording: String
@@ -779,7 +740,6 @@ struct Strings {
     let shortcutNone: String
     let shortcutClear: String
     let shortcutInvalid: String
-    let shortcutPressKeys: String
     let shortcutEscapeHint: String
     let shortcutDeleteHint: String
     let shortcutConflictFormat: String
@@ -845,23 +805,14 @@ struct Strings {
     let cleanerNotifOpenSettings: String
     let launchAtLoginNeedsApplications: String
     let launchAtLoginNeedsApproval: String
-    let ocrRemoveLineBreaksToggle: String
-    let ocrRemoveLineBreaksCaption: String
-    let ocrQRToggle: String
-    let ocrQRCaption: String
     let ocrQRCopied: String
     let qrResultTitle: String
     let qrResultCopy: String
     let qrResultOpen: String
     let switcherCurrentSpaceOnly: String
-    let switcherCurrentSpaceOnlyCaption: String
     let shelfFileMissing: String
     let previewSizeSmall: String
-    let mixerSoundEffectsOutputTitle: String
-    let mixerSoundEffectsOutputTooltip: String
     let monitorOpenActivityMonitor: String
-    let dockClickHide: String
-    let dockClickHideCaption: String
     let urlCleanerRemovedFormat: String            // + comma separated names
     let switcherSearchPlaceholder: String
     let invertVerticalScroll: String
@@ -887,7 +838,6 @@ struct Strings {
     let switcherScreenPlacementMenuBar: String
     let switcherScreenPlacementActiveWindow: String
     let switcherCurrentDisplayOnly: String
-    let switcherCurrentDisplayOnlyCaption: String
     let smoothScrollResponseLabel: String
     let smoothScrollCoastLabel: String
     let mouseAccelerationName: String
@@ -938,24 +888,18 @@ extension Strings {
         hours2: "2 horas",
         hours4: "4 horas",
         hours8: "8 horas",
-        indefinitely: "Indefinidamente",
         indefinite: "Indefinida",
 
-        panelQuit: "Sair",
 
         stayAwakeTitle: "Ficar acordado",
         keepAwakeEndsIn: "Termina em",
         keepAwakeUntilDisabled: "Ativo até você desativar",
 
-        temperatures: "Temperaturas",
         cpuLabel: "CPU",
         gpuLabel: "GPU",
         batteryLabel: "Bateria",
         memorySection: "Memória",
         memoryPressure: "Pressão",
-        memorySwapUsed: "Swap em uso",
-        memoryCompressed: "Comprimida",
-        memoryCachedFiles: "Arquivos em cache",
         pressureNormal: "Normal",
         pressureWarning: "Atenção",
         pressureCritical: "Crítico",
@@ -1032,17 +976,9 @@ extension Strings {
 
         switcherSection: "Alternador de apps",
         switcherNoWindows: "Nenhuma janela aberta",
-        switcherIconRowMode: "Mostrar %@ com ícones grandes",
-        switcherIconRowModeCaption: "Mostra um ícone por app com os previews das janelas do app acima.",
-        switcherSimpleModeCaption: "Mostra ícones de apps e títulos das janelas, sem previews nem captura da tela pelo alternador.",
-        switcherShortcutHintApps: "Apps",
-        switcherShortcutHintWindows: "Janelas",
         switcherAppearanceDelay: "Atraso ao segurar",
-        switcherAppearanceDelayCaption: "Quanto tempo o atalho precisa ficar pressionado antes de o alternador aparecer.",
-        switcherInstantSelection: "Seleção instantânea",
         switcherIgnoreHoverSelection: "Ignorar seleção ao passar o cursor",
         switcherMergeTabs: "Agrupar janelas por app",
-        switcherMergeTabsCaption: "Uma entrada por app em vez de uma por janela.",
         switcherWindowlessApps: "Ocultar apps sem janelas",
         switcherWindowlessAppsFinder: "Não ocultar o Finder",
         switcherNoOpenWindow: "Sem janela aberta",
@@ -1053,7 +989,6 @@ extension Strings {
         dockPreviewCurrentSpaceOnlyInfo: "Selecionar uma janela em outra mesa alterna automaticamente para ela.",
         dockPreviewBackgroundOpacity: "Fundo do painel",
         dockPreviewBackgroundOpacityCaption: "Diminua para ver mais do que está atrás do painel.",
-        dockPreviewBackgroundOpacityGlassCaption: "Com o Liquid Glass ligado, a transparência do painel é definida em Ajustes do Sistema > Aparência.",
         dockPreviewOpenDelay: "Atraso ao passar o mouse",
         dockPreviewOpenDelayCaption: "Atraso antes de exibir prévias ao apontar para um ícone.",
         dockPreviewDelayDefault: "Padrão",
@@ -1063,8 +998,6 @@ extension Strings {
         dockPreviewKeepDockVisibleCaption: "Impede que o Dock se oculte enquanto o preview está aberto.",
         dockPreviewOrderByCreation: "Mostrar janelas mais antigas primeiro",
         dockPreviewOrderByCreationCaption: "Listar janelas na ordem em que foram abertas, em vez de por atividade recente.",
-        dockClickMinimize: "Clicar no Dock minimiza",
-        dockClickCycleWindows: "Clicar no Dock alterna janelas",
         dockPreviewDockUnavailable: "Não foi possível ler os itens do Dock.",
         dockPreviewOpenWindow: "Abrir janela",
         dockPreviewCloseWindow: "Fechar janela",
@@ -1156,16 +1089,9 @@ extension Strings {
         homebrewCancelOperation: "Cancelar",
         homebrewClearLog: "Limpar log",
         homebrewHomepage: "Abrir site",
-        homebrewPopularityFormat: "%@ instalações em %@ dias",
         homebrewInstalledBadge: "Instalado",
-        homebrewConfirmInstallBodyFormat: "O Homebrew vai baixar e instalar %@. Dependências também podem ser instaladas.",
         homebrewConfirmUninstallTitle: "Desinstalar pelo Homebrew?",
         homebrewConfirmUninstallBodyFormat: "O Homebrew vai desinstalar %@. Arquivos de configuração podem permanecer no sistema.",
-        homebrewConfirmUpgradeBodyFormat: "O Homebrew vai baixar e aplicar a versão mais recente de %@. Dependências também podem ser atualizadas.",
-        homebrewConfirmUpgradeAllTitle: "Atualizar todos pelo Homebrew?",
-        homebrewConfirmUpgradeAllBody: "O Homebrew vai baixar e aplicar as versões mais recentes dos pacotes com atualização disponível. Dependências também podem ser atualizadas.",
-        homebrewConfirmUpdateHomebrewTitle: "Atualizar Homebrew?",
-        homebrewConfirmUpdateHomebrewBody: "O Homebrew vai buscar as informações mais recentes e depois recarregar seus pacotes.",
         homebrewTerminalFallback: "Esta operação precisa do seu terminal para pedir a senha de administrador. O Lattice não captura senhas.",
         homebrewLoading: "Carregando…",
         homebrewOperationInstallFormat: "Instalando %@",
@@ -1391,15 +1317,12 @@ extension Strings {
         betaFeatureWarning: "Beta. Você pode encontrar alguns bugs.",
 
         networkSection: "Rede",
-        networkApps: "Apps usando rede",
         networkAppsIdle: "Nenhum app usando rede agora",
 
         diskMenuBarStyleLabel: "Exibição do disco",
         diskMenuBarUsedPercentage: "Porcentagem usada",
         diskMenuBarAvailableSpace: "Espaço disponível",
         diskMenuBarUsedSpace: "Espaço usado",
-        diskAvailable: "disponível",
-        diskPurgeable: "purgável",
         diskStorageSettings: "Armazenamento",
         diskNoDisks: "Nenhum disco montado encontrado.",
 
@@ -1408,7 +1331,6 @@ extension Strings {
         powerOnBattery: "Na bateria",
         powerPluggedIn: "Na tomada",
         powerUnavailable: "Métricas de energia indisponíveis neste Mac",
-        powerAdapterMaxFormat: "%@ máx.",
         monitorShowGPU: "GPU",
         monitorShowCPUTemperature: "Temperatura da CPU",
         monitorShowGPUTemperature: "Temperatura da GPU",
@@ -1420,8 +1342,6 @@ extension Strings {
         menuBarSpacingStandard: "Padrão",
         menuBarSpacingCompact: "Compacto",
         monitorMemoryPressureDot: "Ponto de pressão",
-        systemUptime: "Ativo há",
-        powerCycles: "Ciclos",
         speedTestRun: "Testar velocidade",
 
         disclosureExpanded: "Expandido",
@@ -1442,7 +1362,6 @@ extension Strings {
         keyDebounceKeyLabel: "Tecla",
         keyDebounceAddKey: "Adicionar tecla",
         keyDebounceRemoveKey: "Remover tecla",
-        cleaningPanelCaption: "Bloqueia o teclado para limpar com segurança.",
         cleaningOverlayTitle: "Teclado bloqueado para limpeza",
         cleaningOverlaySubtitle: "Pressione Esc 5 vezes para desbloquear",
         cleaningOverlayUnlock: "Desbloquear",
@@ -1452,18 +1371,11 @@ extension Strings {
         shortcutsPageTitle: "Atalhos de teclado",
         settingsSearchPlaceholder: "Buscar ajustes",
         doneButton: "Concluir",
-        homebrewOfficialIntroTitle: "Agora no catálogo oficial do Homebrew",
-        homebrewOfficialIntroMessage: "O Lattice agora pode ser instalado direto do catálogo oficial do Homebrew.",
-        homebrewOfficialIntroInstallLabel: "Nova instalação",
-        homebrewOfficialIntroMigrationTitle: "Usava o tap antigo?",
-        homebrewOfficialIntroMigrationMessage: "Remova o tap uma vez. O app e seus ajustes continuam no lugar.",
-        homebrewOfficialIntroCopyButton: "Copiar comando",
         shortcutRecording: "Pressione o novo atalho",
         shortcutReset: "Redefinir",
         shortcutNone: "Nenhum",
         shortcutClear: "Remover atalho",
         shortcutInvalid: "Use pelo menos Control, Option ou Command junto com uma tecla.",
-        shortcutPressKeys: "Pressione",
         shortcutEscapeHint: "Esc cancela.",
         shortcutDeleteHint: "Delete remove.",
         shortcutConflictFormat: "Este atalho já está em uso por %@.",
@@ -1525,23 +1437,14 @@ extension Strings {
         cleanerNotifOpenSettings: "Abrir Ajustes de Notificações…",
         launchAtLoginNeedsApplications: "O app está rodando de um lugar que não permite abrir no login. Arraste o Lattice para a pasta Aplicativos, abra de lá e ligue de novo.",
         launchAtLoginNeedsApproval: "O item de login está registrado, mas o macOS ainda precisa da sua aprovação. Nos Ajustes do Sistema, permita que o Lattice abra no login e funcione em segundo plano.",
-        ocrRemoveLineBreaksToggle: "Remover quebras de linha",
-        ocrRemoveLineBreaksCaption: "Remove as quebras de linha para que o texto copiado seja colado como um único parágrafo.",
-        ocrQRToggle: "Ler QR codes",
-        ocrQRCaption: "Se a área tiver um QR code, o conteúdo dele aparece para copiar ou abrir.",
         ocrQRCopied: "QR code copiado",
         qrResultTitle: "QR code",
         qrResultCopy: "Copiar",
         qrResultOpen: "Abrir link",
         switcherCurrentSpaceOnly: "Mostrar apenas janelas da mesa atual",
-        switcherCurrentSpaceOnlyCaption: "Mostra as janelas da Mesa atual. Janelas em tela cheia de outras Mesas também aparecem enquanto “Mostrar janelas em tela cheia” estiver ativo.",
         shelfFileMissing: "O arquivo não existe mais",
         previewSizeSmall: "Pequeno",
-        mixerSoundEffectsOutputTitle: "Sons do sistema",
-        mixerSoundEffectsOutputTooltip: "Escolher onde alertas e efeitos sonoros tocam",
         monitorOpenActivityMonitor: "Abrir o Monitor de Atividade",
-        dockClickHide: "Clicar no Dock oculta o app",
-        dockClickHideCaption: "O app ativo é ocultado ao clicar no ícone dele no Dock. Clique de novo para trazê-lo de volta.",
         urlCleanerRemovedFormat: "Removidos %@",
         switcherSearchPlaceholder: "Buscar",
         invertVerticalScroll: "Inverter rolagem vertical",
@@ -1567,7 +1470,6 @@ extension Strings {
         switcherScreenPlacementMenuBar: "Tela principal",
         switcherScreenPlacementActiveWindow: "Tela com a janela ativa",
         switcherCurrentDisplayOnly: "Mostrar apenas janelas da tela atual",
-        switcherCurrentDisplayOnlyCaption: "Mostra apenas as janelas da tela sob o cursor. Se essa tela não tiver janelas, o alternador não abre.",
         smoothScrollResponseLabel: "Resposta",
         smoothScrollCoastLabel: "Inércia",
         mouseAccelerationName: "Desativar aceleração do ponteiro",
@@ -1619,24 +1521,18 @@ extension Strings {
         hours2: "2 hours",
         hours4: "4 hours",
         hours8: "8 hours",
-        indefinitely: "Indefinitely",
         indefinite: "Indefinite",
 
-        panelQuit: "Quit",
 
         stayAwakeTitle: "Stay Awake",
         keepAwakeEndsIn: "Ends in",
         keepAwakeUntilDisabled: "Active until you turn it off",
 
-        temperatures: "Temperatures",
         cpuLabel: "CPU",
         gpuLabel: "GPU",
         batteryLabel: "Battery",
         memorySection: "Memory",
         memoryPressure: "Pressure",
-        memorySwapUsed: "Swap used",
-        memoryCompressed: "Compressed",
-        memoryCachedFiles: "Cached files",
         pressureNormal: "Normal",
         pressureWarning: "Caution",
         pressureCritical: "Critical",
@@ -1713,17 +1609,9 @@ extension Strings {
 
         switcherSection: "App Switcher",
         switcherNoWindows: "No open windows",
-        switcherIconRowMode: "Show %@ with large icons",
-        switcherIconRowModeCaption: "Shows one icon per app with that app’s window previews above it.",
-        switcherSimpleModeCaption: "Shows app icons and window titles, without previews or screen capture by the switcher.",
-        switcherShortcutHintApps: "Apps",
-        switcherShortcutHintWindows: "Windows",
         switcherAppearanceDelay: "Hold delay",
-        switcherAppearanceDelayCaption: "How long the shortcut must be held before the switcher appears.",
-        switcherInstantSelection: "Instant selection",
         switcherIgnoreHoverSelection: "Ignore hover selection",
         switcherMergeTabs: "Group windows by app",
-        switcherMergeTabsCaption: "One entry per app instead of one per window.",
         switcherWindowlessApps: "Hide apps without windows",
         switcherWindowlessAppsFinder: "Don’t hide Finder",
         switcherNoOpenWindow: "No open window",
@@ -1734,7 +1622,6 @@ extension Strings {
         dockPreviewCurrentSpaceOnlyInfo: "Selecting a window on another desktop automatically switches to it.",
         dockPreviewBackgroundOpacity: "Panel background",
         dockPreviewBackgroundOpacityCaption: "Turn it down to see more of what sits behind the panel.",
-        dockPreviewBackgroundOpacityGlassCaption: "Liquid Glass is on, so the panel’s transparency is set in System Settings > Appearance.",
         dockPreviewOpenDelay: "Hover delay",
         dockPreviewOpenDelayCaption: "Delay before showing previews when pointing at an icon.",
         dockPreviewDelayDefault: "Default",
@@ -1744,8 +1631,6 @@ extension Strings {
         dockPreviewKeepDockVisibleCaption: "Prevents the Dock from hiding while previews are open.",
         dockPreviewOrderByCreation: "Show oldest windows first",
         dockPreviewOrderByCreationCaption: "List windows in the order they were opened rather than by recent activity.",
-        dockClickMinimize: "Click the dock tile to minimize",
-        dockClickCycleWindows: "Click the dock tile to cycle windows",
         dockPreviewDockUnavailable: "Could not read Dock items.",
         dockPreviewOpenWindow: "Open window",
         dockPreviewCloseWindow: "Close window",
@@ -1837,16 +1722,9 @@ extension Strings {
         homebrewCancelOperation: "Cancel",
         homebrewClearLog: "Clear log",
         homebrewHomepage: "Open website",
-        homebrewPopularityFormat: "%@ installs in %@ days",
         homebrewInstalledBadge: "Installed",
-        homebrewConfirmInstallBodyFormat: "Homebrew will download and install %@. Dependencies may also be installed.",
         homebrewConfirmUninstallTitle: "Uninstall with Homebrew?",
         homebrewConfirmUninstallBodyFormat: "Homebrew will uninstall %@. Configuration files may remain on the system.",
-        homebrewConfirmUpgradeBodyFormat: "Homebrew will download and apply the latest version of %@. Dependencies may also be updated.",
-        homebrewConfirmUpgradeAllTitle: "Update all with Homebrew?",
-        homebrewConfirmUpgradeAllBody: "Homebrew will download and apply the latest versions for packages with updates available. Dependencies may also be updated.",
-        homebrewConfirmUpdateHomebrewTitle: "Update Homebrew?",
-        homebrewConfirmUpdateHomebrewBody: "Homebrew will fetch the latest information and then reload your packages.",
         homebrewTerminalFallback: "This operation needs your terminal to ask for the administrator password. Lattice does not capture passwords.",
         homebrewLoading: "Loading…",
         homebrewOperationInstallFormat: "Installing %@",
@@ -2072,15 +1950,12 @@ extension Strings {
         betaFeatureWarning: "Beta. You may run into some bugs.",
 
         networkSection: "Network",
-        networkApps: "Apps using network",
         networkAppsIdle: "No apps using network now",
 
         diskMenuBarStyleLabel: "Disk display",
         diskMenuBarUsedPercentage: "Used percentage",
         diskMenuBarAvailableSpace: "Available space",
         diskMenuBarUsedSpace: "Used space",
-        diskAvailable: "available",
-        diskPurgeable: "purgeable",
         diskStorageSettings: "Storage",
         diskNoDisks: "No mounted disks found.",
 
@@ -2089,7 +1964,6 @@ extension Strings {
         powerOnBattery: "On battery",
         powerPluggedIn: "Plugged in",
         powerUnavailable: "Power metrics unavailable on this Mac",
-        powerAdapterMaxFormat: "%@ max",
         monitorShowGPU: "GPU",
         monitorShowCPUTemperature: "CPU temperature",
         monitorShowGPUTemperature: "GPU temperature",
@@ -2101,8 +1975,6 @@ extension Strings {
         menuBarSpacingStandard: "Standard",
         menuBarSpacingCompact: "Compact",
         monitorMemoryPressureDot: "Pressure dot",
-        systemUptime: "Up for",
-        powerCycles: "Cycles",
         speedTestRun: "Speed test",
 
         disclosureExpanded: "Expanded",
@@ -2123,7 +1995,6 @@ extension Strings {
         keyDebounceKeyLabel: "Key",
         keyDebounceAddKey: "Add key",
         keyDebounceRemoveKey: "Remove",
-        cleaningPanelCaption: "Locks the keyboard so you can clean safely.",
         cleaningOverlayTitle: "Keyboard locked for cleaning",
         cleaningOverlaySubtitle: "Press Escape 5 times to unlock",
         cleaningOverlayUnlock: "Unlock",
@@ -2133,18 +2004,11 @@ extension Strings {
         shortcutsPageTitle: "Keyboard Shortcuts",
         settingsSearchPlaceholder: "Search settings",
         doneButton: "Done",
-        homebrewOfficialIntroTitle: "Now in the official Homebrew catalog",
-        homebrewOfficialIntroMessage: "Lattice can now be installed directly from the official Homebrew catalog.",
-        homebrewOfficialIntroInstallLabel: "New installation",
-        homebrewOfficialIntroMigrationTitle: "Used the old tap?",
-        homebrewOfficialIntroMigrationMessage: "Remove the tap once. The app and your settings stay in place.",
-        homebrewOfficialIntroCopyButton: "Copy command",
         shortcutRecording: "Press the new shortcut",
         shortcutReset: "Reset",
         shortcutNone: "None",
         shortcutClear: "Remove shortcut",
         shortcutInvalid: "Use at least Control, Option or Command with a key.",
-        shortcutPressKeys: "Press keys",
         shortcutEscapeHint: "Escape cancels.",
         shortcutDeleteHint: "Delete clears.",
         shortcutConflictFormat: "This shortcut is already used by %@.",
@@ -2206,23 +2070,14 @@ extension Strings {
         cleanerNotifOpenSettings: "Open Notification Settings…",
         launchAtLoginNeedsApplications: "The app is running from a place that cannot open at login. Drag Lattice to the Applications folder, open it from there and turn this on again.",
         launchAtLoginNeedsApproval: "The login item is registered, but macOS still needs your approval. In System Settings, allow Lattice to open at login and to run in the background.",
-        ocrRemoveLineBreaksToggle: "Remove line breaks",
-        ocrRemoveLineBreaksCaption: "Removes line breaks so copied text pastes as one paragraph.",
-        ocrQRToggle: "Read QR codes",
-        ocrQRCaption: "If the area has a QR code, its content is shown to copy or open.",
         ocrQRCopied: "QR code copied",
         qrResultTitle: "QR code",
         qrResultCopy: "Copy",
         qrResultOpen: "Open link",
         switcherCurrentSpaceOnly: "Only show windows from current desktop",
-        switcherCurrentSpaceOnlyCaption: "Lists windows from the current desktop. Fullscreen windows from other desktops also appear while “Show fullscreen windows” is on.",
         shelfFileMissing: "The file no longer exists",
         previewSizeSmall: "Small",
-        mixerSoundEffectsOutputTitle: "System sounds",
-        mixerSoundEffectsOutputTooltip: "Choose where alerts and sound effects play",
         monitorOpenActivityMonitor: "Open Activity Monitor",
-        dockClickHide: "Click the dock tile to hide the app",
-        dockClickHideCaption: "The active app hides when you click its dock tile. Click again to bring it back.",
         urlCleanerRemovedFormat: "Removed %@",
         switcherSearchPlaceholder: "Search",
         invertVerticalScroll: "Invert vertical scrolling",
@@ -2248,7 +2103,6 @@ extension Strings {
         switcherScreenPlacementMenuBar: "Primary screen",
         switcherScreenPlacementActiveWindow: "Screen with active window",
         switcherCurrentDisplayOnly: "Only show windows from current display",
-        switcherCurrentDisplayOnlyCaption: "Lists only windows on the display under the pointer. If that display has no windows, the switcher does not open.",
         smoothScrollResponseLabel: "Response",
         smoothScrollCoastLabel: "Coast",
         mouseAccelerationName: "Disable pointer acceleration",

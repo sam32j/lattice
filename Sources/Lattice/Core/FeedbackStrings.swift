@@ -4,7 +4,6 @@
 import Foundation
 
 struct FeedbackStrings {
-    let sectionTitle: String
     let openButton: String
     let windowTitle: String
     let bugTitle: String
@@ -14,8 +13,6 @@ struct FeedbackStrings {
     let charactersFormat: String
     let includeDiagnostics: String
     let includeDiagnosticsCaption: String
-    let privacyNote: String
-    let sending: String
     let done: String
     let commandBug: String
     let commandFeature: String
@@ -161,7 +158,6 @@ extension FeatureStrings {
 
 extension FeedbackStrings {
     static let enUS = FeedbackStrings(
-        sectionTitle: "Feedback",
         openButton: "Send feedback",
         windowTitle: "Send feedback",
         bugTitle: "Bug",
@@ -171,8 +167,6 @@ extension FeedbackStrings {
         charactersFormat: "%d of 2000 characters",
         includeDiagnostics: "Include technical details",
         includeDiagnosticsCaption: "Adds only the technical details shown below. It does not include logs.",
-        privacyNote: "No name, account, email, device identifier, logs, screenshots, files or clipboard content are included. Your public IP is temporarily processed for abuse protection and is not attached to the feedback.",
-        sending: "Sending…",
         done: "Done",
         commandBug: "Report a bug",
         commandFeature: "Suggest a feature",
@@ -180,7 +174,6 @@ extension FeedbackStrings {
     )
 
     static let ptBR = FeedbackStrings(
-        sectionTitle: "Feedback",
         openButton: "Enviar feedback",
         windowTitle: "Enviar feedback",
         bugTitle: "Bug",
@@ -190,8 +183,6 @@ extension FeedbackStrings {
         charactersFormat: "%d de 2000 caracteres",
         includeDiagnostics: "Incluir dados técnicos",
         includeDiagnosticsCaption: "Adiciona somente os dados técnicos mostrados abaixo. Não inclui logs.",
-        privacyNote: "Não são incluídos nome, conta, e-mail, identificador do aparelho, logs, capturas, arquivos ou conteúdo da área de transferência. Seu IP público é processado temporariamente contra abuso e não é anexado ao feedback.",
-        sending: "Enviando…",
         done: "Concluído",
         commandBug: "Relatar um bug",
         commandFeature: "Sugerir um recurso",
@@ -199,7 +190,6 @@ extension FeedbackStrings {
     )
 
     static let tr = FeedbackStrings(
-        sectionTitle: "Geri bildirim",
         openButton: "Geri bildirim gönder",
         windowTitle: "Geri bildirim gönder",
         bugTitle: "Hata",
@@ -209,8 +199,6 @@ extension FeedbackStrings {
         charactersFormat: "2000 karakterden %d",
         includeDiagnostics: "Teknik ayrıntıları ekle",
         includeDiagnosticsCaption: "Yalnızca aşağıda gösterilen teknik ayrıntıları ekler. Günlükler eklenmez.",
-        privacyNote: "Ad, hesap, e-posta, aygıt kimliği, günlük, ekran görüntüsü, dosya veya pano içeriği eklenmez. Genel IP adresiniz kötüye kullanımı önlemek için geçici olarak işlenir ve geri bildirime eklenmez.",
-        sending: "Gönderiliyor…",
         done: "Bitti",
         commandBug: "Hata bildir",
         commandFeature: "Özellik öner",
@@ -218,7 +206,6 @@ extension FeedbackStrings {
     )
 
     static let ru = FeedbackStrings(
-        sectionTitle: "Обратная связь",
         openButton: "Отправить отзыв",
         windowTitle: "Отправить отзыв",
         bugTitle: "Ошибка",
@@ -228,8 +215,6 @@ extension FeedbackStrings {
         charactersFormat: "%d из 2000 символов",
         includeDiagnostics: "Добавить технические данные",
         includeDiagnosticsCaption: "Добавляет только технические данные, показанные ниже. Журналы не добавляются.",
-        privacyNote: "Имя, учётная запись, почта, идентификатор устройства, журналы, снимки, файлы и буфер обмена не добавляются. Публичный IP временно обрабатывается для защиты от злоупотреблений и не прикрепляется к отзыву.",
-        sending: "Отправка…",
         done: "Готово",
         commandBug: "Сообщить об ошибке",
         commandFeature: "Предложить функцию",
@@ -237,7 +222,6 @@ extension FeedbackStrings {
     )
 
     static let es = FeedbackStrings(
-        sectionTitle: "Comentarios",
         openButton: "Enviar comentarios",
         windowTitle: "Enviar comentarios",
         bugTitle: "Error",
@@ -247,8 +231,6 @@ extension FeedbackStrings {
         charactersFormat: "%d de 2000 caracteres",
         includeDiagnostics: "Incluir datos técnicos",
         includeDiagnosticsCaption: "Añade solo los datos técnicos mostrados abajo. No incluye registros.",
-        privacyNote: "No se incluyen nombre, cuenta, correo, identificador del dispositivo, registros, capturas, archivos ni portapapeles. Tu IP pública se procesa temporalmente contra abusos y no se adjunta al comentario.",
-        sending: "Enviando…",
         done: "Listo",
         commandBug: "Informar de un error",
         commandFeature: "Sugerir una función",
@@ -256,7 +238,6 @@ extension FeedbackStrings {
     )
 
     static let sk = FeedbackStrings(
-        sectionTitle: "Spätná väzba",
         openButton: "Poslať spätnú väzbu",
         windowTitle: "Poslať spätnú väzbu",
         bugTitle: "Chyba",
@@ -266,8 +247,6 @@ extension FeedbackStrings {
         charactersFormat: "%d z 2000 znakov",
         includeDiagnostics: "Zahrnúť technické detaily",
         includeDiagnosticsCaption: "Pridá iba technické detaily zobrazené nižšie. Neobsahuje záznamy.",
-        privacyNote: "Meno, účet, e-mail, identifikátor zariadenia, záznamy, snímky obrazovky, súbory ani obsah schránky sa neodosielajú. Vaša verejná IP adresa sa dočasne spracúva na ochranu pred zneužitím a k spätnej väzbe sa nepripája.",
-        sending: "Odosiela sa…",
         done: "Hotovo",
         commandBug: "Nahlásiť chybu",
         commandFeature: "Navrhnúť funkciu",
@@ -275,7 +254,6 @@ extension FeedbackStrings {
     )
 
     static let de = FeedbackStrings(
-        sectionTitle: "Feedback",
         openButton: "Feedback senden",
         windowTitle: "Feedback senden",
         bugTitle: "Fehler",
@@ -285,8 +263,6 @@ extension FeedbackStrings {
         charactersFormat: "%d von 2000 Zeichen",
         includeDiagnostics: "Technische Daten mitsenden",
         includeDiagnosticsCaption: "Fügt nur die unten gezeigten technischen Daten hinzu. Keine Protokolle.",
-        privacyNote: "Name, Konto, E-Mail, Gerätekennung, Protokolle, Bildschirmfotos, Dateien und Zwischenablage werden nicht mitgesendet. Die öffentliche IP wird kurzzeitig gegen Missbrauch verarbeitet und nicht ans Feedback angehängt.",
-        sending: "Wird gesendet…",
         done: "Fertig",
         commandBug: "Fehler melden",
         commandFeature: "Funktion vorschlagen",
@@ -294,7 +270,6 @@ extension FeedbackStrings {
     )
 
     static let fr = FeedbackStrings(
-        sectionTitle: "Avis",
         openButton: "Envoyer un avis",
         windowTitle: "Envoyer un avis",
         bugTitle: "Bug",
@@ -304,8 +279,6 @@ extension FeedbackStrings {
         charactersFormat: "%d caractères sur 2000",
         includeDiagnostics: "Inclure les données techniques",
         includeDiagnosticsCaption: "Ajoute uniquement les données techniques affichées ci-dessous. Aucun journal.",
-        privacyNote: "Aucun nom, compte, e-mail, identifiant d’appareil, journal, capture, fichier ou presse-papiers n’est inclus. Votre IP publique est traitée temporairement contre les abus et n’est pas jointe à l’avis.",
-        sending: "Envoi…",
         done: "Terminé",
         commandBug: "Signaler un bug",
         commandFeature: "Suggérer une fonction",
@@ -313,7 +286,6 @@ extension FeedbackStrings {
     )
 
     static let it = FeedbackStrings(
-        sectionTitle: "Feedback",
         openButton: "Invia feedback",
         windowTitle: "Invia feedback",
         bugTitle: "Bug",
@@ -323,8 +295,6 @@ extension FeedbackStrings {
         charactersFormat: "%d di 2000 caratteri",
         includeDiagnostics: "Includi dati tecnici",
         includeDiagnosticsCaption: "Aggiunge solo i dati tecnici mostrati sotto. Non include registri.",
-        privacyNote: "Non vengono inclusi nome, account, e-mail, identificatore del dispositivo, registri, schermate, file o appunti. L’IP pubblico viene elaborato temporaneamente contro gli abusi e non è allegato al feedback.",
-        sending: "Invio…",
         done: "Fine",
         commandBug: "Segnala un bug",
         commandFeature: "Suggerisci una funzione",
@@ -332,7 +302,6 @@ extension FeedbackStrings {
     )
 
     static let ja = FeedbackStrings(
-        sectionTitle: "フィードバック",
         openButton: "フィードバックを送信",
         windowTitle: "フィードバックを送信",
         bugTitle: "不具合",
@@ -342,8 +311,6 @@ extension FeedbackStrings {
         charactersFormat: "2000文字中%d文字",
         includeDiagnostics: "技術情報を含める",
         includeDiagnosticsCaption: "下に表示される技術情報だけを追加します。ログは含みません。",
-        privacyNote: "名前、アカウント、メール、端末識別子、ログ、画像、ファイル、クリップボードは含まれません。公開 IP は不正利用対策のため一時的に処理され、フィードバックには添付されません。",
-        sending: "送信中…",
         done: "完了",
         commandBug: "不具合を報告",
         commandFeature: "機能を提案",
@@ -351,7 +318,6 @@ extension FeedbackStrings {
     )
 
     static let ko = FeedbackStrings(
-        sectionTitle: "피드백",
         openButton: "피드백 보내기",
         windowTitle: "피드백 보내기",
         bugTitle: "버그",
@@ -361,8 +327,6 @@ extension FeedbackStrings {
         charactersFormat: "2000자 중 %d자",
         includeDiagnostics: "기술 정보 포함",
         includeDiagnosticsCaption: "아래에 표시된 기술 정보만 추가합니다. 로그는 포함하지 않습니다.",
-        privacyNote: "이름, 계정, 이메일, 기기 식별자, 로그, 스크린샷, 파일, 클립보드 내용은 포함되지 않습니다. 공개 IP는 악용 방지를 위해 잠시 처리되며 피드백에 첨부되지 않습니다.",
-        sending: "보내는 중…",
         done: "완료",
         commandBug: "버그 신고",
         commandFeature: "기능 제안",
@@ -370,7 +334,6 @@ extension FeedbackStrings {
     )
 
     static let zhHans = FeedbackStrings(
-        sectionTitle: "反馈",
         openButton: "发送反馈",
         windowTitle: "发送反馈",
         bugTitle: "错误",
@@ -380,8 +343,6 @@ extension FeedbackStrings {
         charactersFormat: "已输入 %d/2000 个字符",
         includeDiagnostics: "包含技术信息",
         includeDiagnosticsCaption: "仅添加下方显示的技术信息。不包含日志。",
-        privacyNote: "不会包含姓名、账户、邮箱、设备标识符、日志、截图、文件或剪贴板内容。公共 IP 仅为防止滥用而临时处理，不会附加到反馈。",
-        sending: "正在发送…",
         done: "完成",
         commandBug: "报告错误",
         commandFeature: "建议功能",
@@ -389,7 +350,6 @@ extension FeedbackStrings {
     )
 
     static let zhTW = FeedbackStrings(
-        sectionTitle: "意見回饋",
         openButton: "傳送意見",
         windowTitle: "傳送意見",
         bugTitle: "錯誤",
@@ -399,8 +359,6 @@ extension FeedbackStrings {
         charactersFormat: "已輸入 %d/2000 個字元",
         includeDiagnostics: "包含技術資訊",
         includeDiagnosticsCaption: "只加入下方顯示的技術資料。不包含記錄。",
-        privacyNote: "不會包含姓名、帳號、電郵、裝置識別碼、記錄、截圖、檔案或剪貼簿內容。公開 IP 只為防止濫用而暫時處理，不會附加到意見。",
-        sending: "正在傳送…",
         done: "完成",
         commandBug: "回報錯誤",
         commandFeature: "建議功能",
@@ -408,7 +366,6 @@ extension FeedbackStrings {
     )
 
     static let zhHK = FeedbackStrings(
-        sectionTitle: "意見回饋",
         openButton: "傳送意見",
         windowTitle: "傳送意見",
         bugTitle: "錯誤",
@@ -418,15 +375,12 @@ extension FeedbackStrings {
         charactersFormat: "已輸入 %d/2000 個字元",
         includeDiagnostics: "包含技術資料",
         includeDiagnosticsCaption: "只加入下方顯示的技術資料。不包含記錄。",
-        privacyNote: "不會包含姓名、帳戶、電郵、裝置識別碼、記錄、截圖、檔案或剪貼簿內容。公開 IP 只為防止濫用而暫時處理，不會附加到意見。",
-        sending: "正在傳送…",
         done: "完成",
         commandBug: "報告錯誤",
         commandFeature: "建議功能",
         commandSubtitle: "傳送意見"
     )
     static let uk = FeedbackStrings(
-        sectionTitle: "Відгук",
         openButton: "Надіслати відгук",
         windowTitle: "Надіслати відгук",
         bugTitle: "Помилка",
@@ -436,8 +390,6 @@ extension FeedbackStrings {
         charactersFormat: "%d з 2000 символів",
         includeDiagnostics: "Включити технічні деталі",
         includeDiagnosticsCaption: "Додає лише технічні деталі, показані нижче. Вони не включають журнали.",
-        privacyNote: "Не включає ім’я, обліковий запис, email, ідентифікатор пристрою, журнали, знімки екрана, файли чи вміст буфера обміну. Ваша публічна IP-адреса нетривало обробляється для захисту від зловживань і не прив’язується до відгуку.",
-        sending: "Надсилання…",
         done: "Готово",
         commandBug: "Повідомити про помилку",
         commandFeature: "Запропонувати функцію",
