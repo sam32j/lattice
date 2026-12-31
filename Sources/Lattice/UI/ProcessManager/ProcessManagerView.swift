@@ -426,9 +426,10 @@ struct ProcessManagerView: View {
     }
 }
 
-/// The scope button: the current scope's name and a chevron. Settings and the
-/// floating HUD offer Everything plus all four scopes; the Dynamic Island
-/// trims the list to actionable Apps triage and user/dev Ports.
+/// The scope button: the current scope's name and a chevron. Every surface
+/// offers All Processes and then its own scopes. The Dynamic Island only has
+/// room for Apps triage and user/dev Ports, so there All Processes opens the
+/// full list in Settings and the island keeps the scope it had.
 struct ProcessManagerScopeMenu: View {
     let surface: ProcessManagerSurface
     @ObservedObject private var l10n = L10n.shared
@@ -444,51 +445,31 @@ struct ProcessManagerScopeMenu: View {
     private var strings: ProcessManagerListStrings { FeatureStrings.processManagerList(l10n.language) }
     private var scope: ProcessManagerScope { surface.resolvedScope(rawValue: scopeRaw) }
 
-    private var islandSelection: Binding<String> {
-        Binding(get: { scope.rawValue }, set: { scopeRaw = $0 })
+    private var selection: Binding<ProcessManagerScope> {
+        Binding(get: { scope }, set: { picked in
+            if surface == .island, picked == .everything {
+                openFullList()
+            } else {
+                scopeRaw = picked.rawValue
+            }
+        })
+    }
+
+    private func openFullList() {
+        UserDefaults.standard.set(ProcessManagerScope.everything.rawValue,
+                                  forKey: ProcessManagerSurface.settings.scopeKey)
+        SettingsRouter.shared.request(FeatureSettingsDestination(.killProcess))
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 
     var body: some View {
-        let items = activity.visibleItems(service.items)
-        let ownPID = ProcessInfo.processInfo.processIdentifier
         Menu {
-            if surface == .island {
-                Picker(strings.scopeLabel, selection: islandSelection) {
-                    ForEach(ProcessManagerScope.islandScopes) { option in
-                        Text(strings.scopeName(option))
-                            .badge(ProcessManagerCatalog.islandCount(items, in: option,
-                                                                  notRespondingPIDs: activity.notResponding,
-                                                                  ownPID: ownPID))
-                            .tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } else {
-                Picker(strings.scopeLabel, selection: $scopeRaw) {
-                    Text(strings.scopeName(.everything))
-                        .badge(ProcessManagerCatalog.count(items, in: .everything))
-                        .tag(ProcessManagerScope.everything.rawValue)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                Divider()
-                Picker(strings.scopeLabel, selection: $scopeRaw) {
-                    ForEach(ProcessManagerScope.sectionScopes) { option in
-                        Text(strings.scopeName(option))
-                            .badge(ProcessManagerCatalog.count(items, in: option))
-                            .tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
+            picker([.everything])
+            Divider()
+            picker(surface == .island ? ProcessManagerScope.islandScopes : ProcessManagerScope.sectionScopes)
         } label: {
             // One text run, so the menu label keeps the chevron after the name.
-            // The Island is narrow: All Processes reads just "All" on the button.
-            let name = surface == .island && scope == .everything
-                ? strings.scopeEverythingShort : strings.scopeName(scope)
-            SearchFilterMenuLabel(title: name,
+            SearchFilterMenuLabel(title: strings.scopeName(scope),
                                   color: surface == .island ? Color.white.opacity(0.6) : Color.secondary,
                                   fillsField: surface != .island)
         }
@@ -500,6 +481,27 @@ struct ProcessManagerScopeMenu: View {
         .modifier(NotchRowMenuBackdrop())
         .accessibilityLabel(strings.scopeLabel)
         .accessibilityValue(strings.scopeName(scope))
+    }
+
+    private func picker(_ scopes: [ProcessManagerScope]) -> some View {
+        let items = activity.visibleItems(service.items)
+        return Picker(strings.scopeLabel, selection: selection) {
+            ForEach(scopes) { option in
+                Text(strings.scopeName(option))
+                    .badge(count(items, in: option))
+                    .tag(option)
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+
+    private func count(_ items: [ProcessManagerItem], in option: ProcessManagerScope) -> Int {
+        guard surface == .island, option != .everything else {
+            return ProcessManagerCatalog.count(items, in: option)
+        }
+        return ProcessManagerCatalog.islandCount(items, in: option, notRespondingPIDs: activity.notResponding,
+                                                 ownPID: ProcessInfo.processInfo.processIdentifier)
     }
 }
 

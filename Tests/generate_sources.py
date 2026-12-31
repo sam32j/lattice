@@ -1246,6 +1246,12 @@ def main():
                         "    func hasStoredApplicationState(",
                         "    func removeApplicationState("])
           + "}\n}\n")
+    write("ProcessManagerScopeChoice.swift", "import SwiftUI\n"
+          + "extension ProcessManagerScopeChoiceTests.Menu {\n"
+          + "".join(declaration("Sources/Lattice/UI/ProcessManager/ProcessManagerView.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    private var selection:", "    private func openFullList("])
+          + "}\n")
     dock = "Sources/Lattice/Services/DockPreview/DockPreviewService.swift"
     write("DockPreviewScroll.swift", "import AppKit\nimport SwiftUI\n"
           + "extension DockPreviewScrollTests {\n"

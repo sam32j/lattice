@@ -7,6 +7,7 @@ import Foundation
 /// redesigned Process Manager list.
 enum ProcessManagerCatalogTests {
     static func run(_ suite: TestSuite) {
+        ProcessManagerScopeChoiceTests.run(suite)
         let me: uid_t = 501
         let own: pid_t = 900
 
@@ -369,17 +370,83 @@ enum ProcessManagerCatalogTests {
         // New triage localization strings exist and are translated without em-dashes.
         for lang in AppLanguage.allCases {
             let strings = FeatureStrings.processManagerList(lang)
-            suite.expect(!strings.scopeAttention.isEmpty && !strings.openFullList.isEmpty && !strings.emptyIslandPorts.isEmpty
+            suite.expect(!strings.scopeAttention.isEmpty && !strings.emptyIslandPorts.isEmpty
                          && !strings.scopeAttention.contains("\u{2014}")
-                         && !strings.openFullList.contains("\u{2014}")
                          && !strings.emptyIslandPorts.contains("\u{2014}"),
                          "Island triage strings are present without em-dashes in \(lang)")
             if lang != .enUS {
                 suite.expect(strings.scopeAttention != ProcessManagerListStrings.enUS.scopeAttention
-                             && strings.openFullList != ProcessManagerListStrings.enUS.openFullList
                              && strings.emptyIslandPorts != ProcessManagerListStrings.enUS.emptyIslandPorts,
                              "Island triage strings are translated for \(lang)")
             }
         }
+    }
+}
+
+/// The scope menu's production choice, with Settings and preferences replaced.
+enum ProcessManagerScopeChoiceTests {
+    enum Surface {
+        case settings, hud, island
+        var scopeKey: String { "scope.\(self)" }
+    }
+    enum Preferences { static var standard: UserDefaults! }
+    struct Destination: Equatable {
+        let feature: AppFeature
+        init(_ feature: AppFeature) { self.feature = feature }
+    }
+    final class Router {
+        static let shared = Router()
+        var requests: [Destination] = []
+        func request(_ destination: Destination) { requests.append(destination) }
+    }
+    final class Delegate {
+        var openings = 0
+        func openSettingsWindow() { openings += 1 }
+    }
+    struct Application { let delegate: Any? }
+    final class Stored { var scope = ProcessManagerScope.ports.rawValue }
+    struct Menu {
+        typealias ProcessManagerSurface = Surface
+        typealias UserDefaults = Preferences
+        typealias SettingsRouter = Router
+        typealias FeatureSettingsDestination = Destination
+        typealias AppDelegate = Delegate
+        let surface: Surface
+        let appDelegate = Delegate()
+        var NSApp: Application { Application(delegate: appDelegate) }
+        private let stored = Stored()
+        var scopeRaw: String {
+            get { stored.scope }
+            nonmutating set { stored.scope = newValue }
+        }
+        var scope: ProcessManagerScope { ProcessManagerScope(rawValue: scopeRaw) ?? .everything }
+        init(_ surface: Surface) { self.surface = surface }
+    }
+
+    static func run(_ suite: TestSuite) {
+        let domain = "io.github.sam32j.lattice.tests.process-scope.\(UUID())"
+        Preferences.standard = UserDefaults(suiteName: domain)!
+        defer {
+            Preferences.standard.removePersistentDomain(forName: domain)
+            Preferences.standard = nil
+            Router.shared.requests = []
+        }
+        let settingsKey = Surface.settings.scopeKey
+        Preferences.standard.set(ProcessManagerScope.ports.rawValue, forKey: settingsKey)
+
+        let island = Menu(.island)
+        island.selection.wrappedValue = .apps
+        suite.expect(island.scope == .apps && island.appDelegate.openings == 0,
+                     "the island's own scopes stay in the island")
+        island.selection.wrappedValue = .everything
+        suite.expect(island.scope == .apps && island.appDelegate.openings == 1
+                     && Router.shared.requests == [Destination(.killProcess)]
+                     && Preferences.standard.string(forKey: settingsKey) == ProcessManagerScope.everything.rawValue,
+                     "All Processes in the island opens the full list in Settings and keeps the island's scope")
+
+        let hud = Menu(.hud)
+        hud.selection.wrappedValue = .everything
+        suite.expect(hud.scope == .everything && hud.appDelegate.openings == 0,
+                     "the floating panel shows All Processes itself")
     }
 }
