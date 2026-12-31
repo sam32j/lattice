@@ -1145,8 +1145,13 @@ enum NotchCompactActivity: String, Identifiable {
         }
     }
 
+    /// For menus, which only take system symbols.
     var symbol: String {
-        self == .keepAwake ? NotchControlItem.keepAwake.symbol : module.symbol
+        switch self {
+        case .keepAwake: return NotchControlItem.keepAwake.symbol
+        case .videoDownloader: return "play.rectangle"
+        default: return module.symbol
+        }
     }
 }
 
