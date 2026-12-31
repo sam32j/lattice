@@ -385,6 +385,11 @@ if (( TEST )); then
         Sources/Lattice/Core/DataPermissionsPageCopy.swift
         Sources/Lattice/UI/Settings/DataPermissionsStyle.swift
         Sources/Lattice/UI/Settings/DataPermissionsRow.swift
+        Sources/Lattice/UI/Icons/GlassIcon.swift
+        Sources/Lattice/UI/Icons/GlassIconDrawing.swift
+        Sources/Lattice/UI/Icons/GlassIconDrawing+Library.swift
+        Sources/Lattice/UI/Icons/GlassIconDrawing+Shapes.swift
+        Sources/Lattice/UI/Icons/GlassIconDrawing+States.swift
         Sources/Lattice/UI/Settings/SettingsExpansionAnimation.swift
         Sources/Lattice/Core/WindowLayoutShortcutEditor.swift
         Sources/Lattice/Core/WindowEdgeSnapRestoreStrings.swift
