@@ -30,7 +30,6 @@ struct NotchSystemView: View {
         if AppFeature.monitorPower.isAvailable {
             kinds.insert(PowerSampler.hasInternalBattery ? .battery : .power)
         }
-        if AppFeature.fanControl.isAvailable, !snapshot.fanSpeeds.isEmpty { kinds.insert(.fan) }
         return kinds
     }
 
@@ -40,11 +39,19 @@ struct NotchSystemView: View {
         AppFeature.connectedDevices.isAvailable && !snapshot.connectedDevices.isEmpty
     }
 
+    /// So do the fans: beside the uptime they never start a row of their own.
+    private static func showsFanChip(in snapshot: SystemSnapshot) -> Bool {
+        AppFeature.fanControl.isAvailable && !snapshot.fanSpeeds.isEmpty
+    }
+
+    private static func showsChips(in snapshot: SystemSnapshot) -> Bool {
+        showsDevicesChip(in: snapshot) || showsFanChip(in: snapshot)
+    }
+
     static func contentHeight(for snapshot: SystemSnapshot) -> CGFloat {
         let loading = isLoading(snapshot)
         let count = loading ? 6 : visibleKinds(in: snapshot).count
-        let hasDevices = !loading && showsDevicesChip(in: snapshot)
-        return SystemWidgetLayout.summaryHeight(tileCount: count, showsDevicesChip: hasDevices)
+        return SystemWidgetLayout.summaryHeight(tileCount: count, showsChips: !loading && showsChips(in: snapshot))
     }
 
     struct TileMetric: Identifiable {
@@ -191,20 +198,6 @@ struct NotchSystemView: View {
             ))
         }
 
-        // Optional fan speed if available and reported
-        if kinds.contains(.fan) {
-            let rpm = snapshot.fanSpeeds.first ?? 0
-            let strings = FeatureStrings.fanControl(l10n.language)
-            items.append(TileMetric(
-                kind: .fan,
-                title: strings.title,
-                short: "\(Int(rpm.rounded()))",
-                progress: min(1.0, rpm / 6000.0),
-                severity: rpm >= 5000 ? 1 : 0,
-                hint: nil
-            ))
-        }
-
         return items
     }
 
@@ -229,7 +222,7 @@ struct NotchSystemView: View {
         Group {
             if isLoading {
                 systemSkeletonView
-            } else if tiles.isEmpty && Self.showsDevicesChip(in: snapshot) {
+            } else if tiles.isEmpty && Self.showsChips(in: snapshot) {
                 summaryFooter(for: snapshot)
                     .padding(.horizontal, 10)
                     .padding(.vertical, SystemWidgetLayout.summaryTopInset)
@@ -297,19 +290,25 @@ struct NotchSystemView: View {
             .modifier(NotchTintedGlass(shape: Capsule(), tint: .black, tintOpacity: 0.55, interactive: false))
 
             if Self.showsDevicesChip(in: snapshot) {
-                devicesChip(count: snapshot.connectedDevices.count)
+                let strings = FeatureStrings.connectedDevices(l10n.language)
+                chip(symbol: "cable.connector", text: strings.formattedCount(snapshot.connectedDevices.count),
+                     help: strings.title) { select(.connectedDevices) }
+            }
+            if Self.showsFanChip(in: snapshot), let fastest = snapshot.fanSpeeds.max() {
+                let strings = FeatureStrings.fanControl(l10n.language)
+                chip(symbol: "fanblades", text: String(format: strings.rpmFormat, Int(fastest.rounded())),
+                     help: strings.title) { select(.fan) }
             }
         }
         .frame(height: SystemWidgetLayout.summaryFooterHeight, alignment: .center)
     }
 
-    private func devicesChip(count: Int) -> some View {
-        let strings = FeatureStrings.connectedDevices(l10n.language)
-        return Button { select(.connectedDevices) } label: {
+    private func chip(symbol: String, text: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: "cable.connector")
+                Image(systemName: symbol)
                     .font(.system(size: 10, weight: .semibold))
-                Text(strings.formattedCount(count))
+                Text(text)
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .lineLimit(1)
@@ -321,7 +320,7 @@ struct NotchSystemView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(strings.title)
+        .help(help)
     }
 
     private var systemSkeletonView: some View {

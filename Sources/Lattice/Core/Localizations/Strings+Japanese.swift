@@ -484,8 +484,6 @@ extension Strings {
         monitorShowMemory: "メモリ",
         monitorShowNetwork: "ネットワーク",
         monitorShowPowerLabel: "電源",
-        betaBadge: "BETA",
-        betaFeatureWarning: "ベータ版です。一部の不具合が残っている場合があります。",
 
         networkSection: "ネットワーク",
         networkApps: "通信中のアプリ",

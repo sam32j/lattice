@@ -485,8 +485,6 @@ extension Strings {
         monitorShowMemory: "메모리",
         monitorShowNetwork: "네트워크",
         monitorShowPowerLabel: "전원",
-        betaBadge: "BETA",
-        betaFeatureWarning: "베타 기능입니다. 일부 문제가 남아 있을 수 있습니다.",
 
         networkSection: "네트워크",
         networkApps: "네트워크를 사용하는 앱",

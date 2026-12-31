@@ -32,11 +32,11 @@ enum SystemWidgetLayout {
     static let summaryTopInset: CGFloat = 8
     static let summaryFooterHeight: CGFloat = 22
     static let summaryEmptyHeight: CGFloat = 100
-    static let summaryDevicesOnlyHeight: CGFloat = summaryTopInset + summaryFooterHeight + summaryTopInset
+    static let summaryChipsOnlyHeight: CGFloat = summaryTopInset + summaryFooterHeight + summaryTopInset
 
-    static func summaryHeight(tileCount: Int, showsDevicesChip: Bool = false) -> CGFloat {
+    static func summaryHeight(tileCount: Int, showsChips: Bool = false) -> CGFloat {
         guard tileCount > 0 else {
-            return showsDevicesChip ? summaryDevicesOnlyHeight : summaryEmptyHeight
+            return showsChips ? summaryChipsOnlyHeight : summaryEmptyHeight
         }
         let rows = (tileCount + 2) / 3
         return summaryTopInset + CGFloat(rows) * (summaryTileHeight + summarySpacing) + summaryFooterHeight

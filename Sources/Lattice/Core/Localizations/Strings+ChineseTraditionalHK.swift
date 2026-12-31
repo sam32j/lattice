@@ -485,8 +485,6 @@ extension Strings {
         monitorShowMemory: "記憶體",
         monitorShowNetwork: "網絡",
         monitorShowPowerLabel: "電源",
-        betaBadge: "BETA",
-        betaFeatureWarning: "測試版。你可能會遇到一些問題。",
 
         networkSection: "網絡",
         networkApps: "正使用網路的應用程式",

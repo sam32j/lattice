@@ -21,6 +21,7 @@ extension SettingsView {
             }
         case .monitor: MonitorSettings()
         case .monitorMenuBar: MonitorMenuBarSettings()
+        case .fanControl: FeatureActivationPage(feature: .fanControl, showsSwitch: false) { FanControlSettings() }
         case .quickStatus: QuickStatusSettings()
         case .agents: AgentsSettings()
         case .agentsDashboard: AgentsDashboardSettings()

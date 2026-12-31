@@ -9,6 +9,8 @@ struct FeatureActivationPage<Content: View>: View {
     var options: (() -> AnyView)? = nil
     /// A page control shown before the options button, such as Refresh.
     var accessory: (() -> AnyView)? = nil
+    /// Off for a subpage whose switch is with its parent page's modules.
+    var showsSwitch = true
     @State private var showingOptions = false
     @ViewBuilder var content: () -> Content
     @ObservedObject private var runtime = FeatureRuntime.shared
@@ -30,7 +32,7 @@ struct FeatureActivationPage<Content: View>: View {
             }
         }
         .toolbar {
-            activationToolbarItem
+            if showsSwitch { activationToolbarItem }
         }
         .onChange(of: feature.isAvailable) { _, enabled in
             if !enabled { showingOptions = false }

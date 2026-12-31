@@ -5,8 +5,9 @@ import AppKit
 import SwiftUI
 
 /// The System Monitor page. The main switch and the module switches sit in
-/// the title bar; the page itself links to the menu bar readings and holds
-/// what every surface shares: how often readings refresh, and the alerts.
+/// the title bar; the page itself links to the menu bar readings and to Fan
+/// Control, and holds what every surface shares: how often readings refresh,
+/// and the alerts.
 struct MonitorSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var features = FeatureRuntime.shared
@@ -72,6 +73,17 @@ struct MonitorSettings: View {
             .settingsSearchable(FeatureStrings.systemMonitorSettings(l10n.language).menuBarTitle,
                                 page: .monitorMenuBar)
             Divider()
+            if AppFeature.fanControl.isAvailable {
+                SettingsSubpageRow(symbol: AppFeature.fanControl.symbolName,
+                                   title: FeatureStrings.fanControl(l10n.language).title,
+                                   caption: FeatureStrings.fanControl(l10n.language).hubDescription) {
+                    SettingsRouter.shared.request(FeatureSettingsDestination(.fanControl))
+                }
+                .settingsSearchable(FeatureStrings.fanControl(l10n.language).title,
+                                    page: .fanControl, feature: .fanControl,
+                                    aliases: ["fan", "fans", "fan speed", "fan curve", "rpm", "cooling"])
+                Divider()
+            }
             SettingsRow(symbol: "gauge.with.dots.needle.67percent", title: strings.refreshTitle,
                         caption: refreshCaption) {
                 Picker(strings.refreshTitle, selection: $interval) {
@@ -99,7 +111,7 @@ struct MonitorSettings: View {
         .settingsSearchable(FeatureStrings.monitorAlerts(l10n.language).section,
                             anchor: .monitorAlerts,
                             aliases: ["cpu alert", "temperature", "memory alert", "disk alert", "battery alert"])
-        .settingsSearchAliases(["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"])
+        .settingsSearchAliases(["cpu", "gpu", "memory", "ram", "network", "disk", "power", "connected devices", "usb"])
     }
 
     /// A card header's icon tile and the gap after it, where its title starts.
@@ -148,13 +160,8 @@ enum MonitorModules {
         let defaults = UserDefaults.standard
         if on {
             let saved = Set(defaults.stringArray(forKey: DefaultsKey.monitorModulesBeforeOff) ?? [])
-            // Fan control is a beta, so it only comes back if it was on: the
-            // fallback, for nothing saved or nothing saved still supported,
-            // is every supported module but fan control.
-            let fallback = supported.filter { $0 != .fanControl }
             let remembered = supported.filter { saved.contains($0.rawValue) }
-            let restore = remembered.isEmpty ? fallback : remembered
-            FeatureRuntime.shared.setAvailable(restore.isEmpty ? supported : restore, true)
+            FeatureRuntime.shared.setAvailable(remembered.isEmpty ? supported : remembered, true)
         } else {
             let enabled = supported.filter(\.isAvailable)
             defaults.set(enabled.map(\.rawValue), forKey: DefaultsKey.monitorModulesBeforeOff)
@@ -217,7 +224,7 @@ private struct MonitorModulesMenu: View {
         let hub = FeatureStrings.catalog(l10n.language)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(MonitorModules.supported, id: \.self) { feature in
-                SettingsMenuToggleRow(title: title(feature, hub: hub), help: help(feature, hub: hub),
+                SettingsMenuToggleRow(title: feature.hubTitle(l10n.s, hub: hub), help: feature.hubDescription(hub),
                                       isOn: Binding(get: { feature.isAvailable }, set: { enabled in
                     FeatureRuntime.shared.setAvailable([feature], enabled)
                     settingsFinishAvailabilityChange()
@@ -226,15 +233,5 @@ private struct MonitorModulesMenu: View {
         }
         .padding(6)
         .frame(width: 320)
-    }
-
-    private func title(_ feature: AppFeature, hub: FeatureCatalogStrings) -> String {
-        let title = feature.hubTitle(l10n.s, hub: hub)
-        return feature.isBeta ? "\(title) (\(l10n.s.betaBadge))" : title
-    }
-
-    private func help(_ feature: AppFeature, hub: FeatureCatalogStrings) -> String {
-        let description = feature.hubDescription(hub)
-        return feature.isBeta ? "\(description) \(l10n.s.betaFeatureWarning)" : description
     }
 }

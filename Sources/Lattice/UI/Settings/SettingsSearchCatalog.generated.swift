@@ -75,6 +75,10 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.stayAwakeSettings(language).lidBatteryTitle, destination: FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLidBattery), feature: .keepAwake, shownWhen: nil, shownIf: .hasInternalBattery, aliases: [FeatureStrings.stayAwakeSettings(language).lidTitle, FeatureStrings.stayAwakeSettings(language).batteryTitle, "lid", "clamshell", "battery", "battery limit"]),
                 SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).showLiveActivity, destination: FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLiveActivity), feature: .keepAwake, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: [FeatureStrings.notchModernSettings(language).stayAwakeSession, "live activity", "stay awake"]),
             ]
+        case .fanControl:
+            return [
+                SettingsSearchEntry(title: FeatureStrings.fanControl(language).title, destination: FeatureSettingsDestination(.fanControl), feature: .fanControl, shownWhen: nil, shownIf: nil, aliases: ["fan", "fans", "fan speed", "fan curve", "rpm", "cooling"]),
+            ]
         case .general:
             return [
                 SettingsSearchEntry(title: s.launchAtLogin, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalLogin), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["startup", "start at login", "auto start", "login"]),
@@ -223,7 +227,7 @@ enum SettingsSearchCatalog {
         case .keyboard: return ["⌘Q", "⌘W", "debounce", "super key", "keyboard backlight"]
         case .killProcess: return ["process", "processes", "kill", "force kill", "force quit", "port", "ports", "kill port", "listening", "socket", "task manager", "activity monitor"]
         case .media: return ["PDF", "GIF", "PNG", "JPEG", "convert", "resize", "watermark", "rename", "profile", "fit", "fill", "crop", "compress"]
-        case .monitor: return ["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"]
+        case .monitor: return ["cpu", "gpu", "memory", "ram", "network", "disk", "power", "connected devices", "usb"]
         case .mouse: return ["scroll faster", "scroll speed", "debounce"]
         case .notch: return ["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]
         case .scratchpad: return ["notes", "quick notes", "memo", "markdown"]
