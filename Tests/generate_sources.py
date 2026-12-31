@@ -1166,7 +1166,7 @@ def main():
     write("CommandBarCompactHome.swift", "import Foundation\n"
           + "extension CommandBarFeatureTests.CompactHomeHost {\n"
           + "".join(declaration(bar, prefix).replace("    private func", "    func", 1)
-                    for prefix in ("    func setCategory(", "    private func peekHome("))
+                    for prefix in ("    func setCategory(", "    func enterCategory(", "    private func peekHome("))
           + "}\n")
     write("CommandBarRunScript.swift", "import Foundation\n"
           + "extension CommandBarFeatureTests.ScriptRunHost {\n"

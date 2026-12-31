@@ -907,6 +907,13 @@ final class CommandBarService: ObservableObject {
         refreshResults()
     }
 
+    /// A row that leads into a category. What was typed found the row, not
+    /// anything in the category, so the field starts over there.
+    func enterCategory(_ source: CommandBarSource) {
+        setCategory(source)
+        query = ""
+    }
+
     /// The down arrow on the bare field brings the suggestions up.
     /// Returns whether it did.
     private func peekHome() -> Bool {

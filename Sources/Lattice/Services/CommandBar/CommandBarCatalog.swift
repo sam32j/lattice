@@ -730,11 +730,7 @@ enum CommandBarCatalog {
                 // navigation entry has no business competing on habit.
                 countsUsage: false,
                 keepsBarOpen: true,
-                run: { _ in
-                    let service = CommandBarService.shared
-                    service.query = ""
-                    service.setCategory(.uninstallApps)
-                }))
+                run: { _ in CommandBarService.shared.enterCategory(.uninstallApps) }))
             entries.append(CommandBarEntry(
                 id: "uninstall.finder",
                 title: s.uninstallerCommandBarFinderTitle,
@@ -760,7 +756,7 @@ enum CommandBarCatalog {
             keywords: bar.kindEmoji,
             icon: .symbol("face.smiling"),
             keepsBarOpen: true,
-            run: { _ in CommandBarService.shared.setCategory(.emoji) }))
+            run: { _ in CommandBarService.shared.enterCategory(.emoji) }))
         if AppFeature.killProcess.isAvailable {
             let killStrings = FeatureStrings.processManager(language)
             entries.append(CommandBarEntry(
@@ -769,10 +765,7 @@ enum CommandBarCatalog {
                 subtitle: killStrings.browseSubtitle,
                 icon: .symbol("waveform.path.ecg"),
                 keepsBarOpen: true,
-                run: { _ in
-                    CommandBarService.shared.setCategory(.killProcess)
-                    CommandBarService.shared.query = ""
-                }))
+                run: { _ in CommandBarService.shared.enterCategory(.killProcess) }))
         }
         let feedback = FeatureStrings.feedback(language)
         entries.append(CommandBarEntry(

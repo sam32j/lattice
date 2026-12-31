@@ -947,6 +947,20 @@ enum CommandBarFeatureTests {
                 && !SettingsBackupSupport.valueLooksRight(DefaultsKey.commandBarCompactMode, "yes"),
                "compact mode travels with an exported setup, as a switch")
 
+        // MARK: Rows that lead into a category
+        for category in [CommandBarSource.emoji, .uninstallApps, .killProcess] {
+            let host = CompactHomeHost()
+            host.query = "emo"
+            host.enterCategory(category)
+            suite.expect(host.query.isEmpty && host.activeCategory == category && host.showsCategories,
+                   "a row that opens \(category) leaves behind what was typed to find the row")
+            host.query = "smile"
+            host.setCategory(.apps)
+            suite.expect(host.query == "smile", "a category chosen by its button narrows what is typed")
+        }
+        suite.expect(!commandBarCatalogLines.contains { isCodeLine($0) && $0.contains("setCategory(") },
+               "every result row enters its category the way that clears the field")
+
         // MARK: How tall the bar opens
         for metrics in [CommandBarPresentation.window, .droplet, .island].map(CommandBarMetrics.init) {
             suite.expect(metrics.height(answers: [], headings: 0) == metrics.fieldHeight,
