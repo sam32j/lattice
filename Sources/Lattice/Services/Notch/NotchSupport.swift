@@ -2936,7 +2936,9 @@ struct NotchGeometry: Equatable {
         merged.besideSystemIsland = system
         let centre = max(system.minX, camera?.minX ?? system.minX) + mergedSize.height / 2 + 3
         merged.surfaceShift = (min(system.midX, centre) - screen.midX).rounded()
-        merged.floatingDrop += (stripHeight - mergedSize.height) / 2
+        // A second hide can start from an already merged geometry.
+        merged.floatingDrop = screen.maxY - system.midY - mergedSize.height / 2
+        merged.surfaceLift = 0
         return merged
     }
     var mergedSize: CGSize {
@@ -3220,8 +3222,13 @@ struct NotchGeometry: Equatable {
     var musicWingWidth: CGFloat { max(0, (musicStrip.width - musicCameraGap) / 2) }
 
     /// Only a physical camera may need a footer. A simulated cutout and all
-    /// of its compact activity stay within the real menu bar's height.
-    var compactActivityUsesFooter: Bool { isNotched && allowsActivityFooter && musicWingWidth < 44 }
+    /// of its compact activity stay within the real menu bar's height. The
+    /// footer is as wide as the camera: under a notch it holds a row, under a
+    /// camera capsule only a stub with the row's first dot, so there the
+    /// activity waits for room as the others do.
+    var compactActivityUsesFooter: Bool {
+        isNotched && !cameraCapsule && allowsActivityFooter && musicWingWidth < 44
+    }
     var compactActivityContentHeight: CGFloat { compactActivityUsesFooter ? 32 : stripHeight }
     var compactActivityTopPadding: CGFloat { compactActivityUsesFooter ? stripHeight : 0 }
     var compactActivityHorizontalPadding: CGFloat { compactActivityUsesFooter ? 4 : 0 }
@@ -3545,11 +3552,15 @@ enum NotchMotion {
     static let growingHeight = Spring(duration: 0.47, bounce: 0.25)
     static let shrinkingWidth = Spring(duration: 0.30, bounce: 0)
     static let shrinkingHeight = Spring(duration: 0.30, bounce: 0)
+    /// A page closing into a strip draws up ahead of its sides, so it is a
+    /// wide pill by the time it is small. At one pace with them it ended as
+    /// a round drop hanging from the camera.
+    static let closingHeight = Spring(duration: 0.22, bounce: 0)
     /// An open page getting shorter (a long page to a shorter one) settles
     /// with a little give, as growing does, rather than stopping dead.
     static let shrinkingPageHeight = Spring(duration: 0.42, bounce: 0.2)
-    /// The shortest height that is still an open page, not the closed island
-    /// or a peek, which close without a swing.
+    /// The shortest height that is still an open page, not the closed island,
+    /// which closes without a swing.
     static let pageHeightFloor: CGFloat = 140
     /// A strip that stays on screen and only fits a new reading, as a level
     /// passing 99% or 9%, eases to its width without a swing, either way.
@@ -3573,6 +3584,7 @@ enum NotchMotion {
         if !width, to < from, to >= pageHeightFloor {
             return shrinkingPageHeight.limited(travel: from - to, limit: overshootLimit)
         }
+        if !width, to > 0, from > to * 2 { return closingHeight }
         let spring = to > from ? (width ? growingWidth : growingHeight) : (width ? shrinkingWidth : shrinkingHeight)
         return spring.limited(travel: abs(to - from), limit: overshootLimit)
     }
@@ -3961,6 +3973,14 @@ struct NotchMotionTimeline: Equatable {
         return moments.reduce(box(at: time)) { $0.union(box(at: $1)) }
     }
 
+    /// Everywhere the island goes from its beginning on, with room past where
+    /// it ends for as far as it can swing.
+    var span: CGRect {
+        let margin = NotchMotion.overshootLimit
+        return CGRect(x: -target.width / 2 - margin, y: 0, width: target.width + margin * 2, height: target.height + margin)
+            .union(box(at: begin))
+    }
+
     /// The island at `time`, no larger than it is within a frame or two of
     /// it: a drawing that reaches the screen a frame early or late still
     /// stays inside the island.
@@ -4066,19 +4086,16 @@ struct NotchMotionTimeline: Equatable {
 /// How open the glass lip is at each height of a resize. Glass closing into a
 /// black strip shuts over the first stretch, while the departing page fades:
 /// left open, the empty glass showed the windows beneath it through the whole
-/// collapse. Glass leaving a black strip opens over the first part of the
-/// travel: shut until the last stretch, the island grew almost to its full
-/// size as a solid black block, a black flash over a bright window. An opening
-/// that interrupts a close starts from the openness already on screen.
+/// collapse. Glass leaving a black strip is open from the start, under the
+/// shade that `NotchGlassShade` lays over it. An opening that interrupts a
+/// close starts from the openness already on screen.
 struct NotchGlassFade: Equatable {
     /// Where the lip is shut, and the height over which it opens from there.
     var solidHeight: CGFloat = 0
     var range: CGFloat = 1
 
     static let open = NotchGlassFade()
-    /// The shares of an opening's travel the island stays black for, while it
-    /// may still hang by the system's, and the glass then clears over.
-    static let openingHold: CGFloat = 0.12
+    /// The share of the travel over which a reversed close opens again.
     static let openingShare: CGFloat = 0.4
     static let closingStretch: CGFloat = 96
 
@@ -4087,24 +4104,13 @@ struct NotchGlassFade: Equatable {
         return min(1, max(0, (height - solidHeight) / range))
     }
 
-    /// The same fade for an opening still black at `height`: it is clear by
-    /// the height it was to be, or over half its range where little is left.
-    func late(from height: CGFloat, to end: CGFloat) -> NotchGlassFade {
-        guard height.isFinite, end.isFinite, height > solidHeight else { return self }
-        let left = max(range / 2, solidHeight + range - height)
-        return NotchGlassFade(solidHeight: height, range: max(1, min(left, end - height)))
-    }
-
     /// `current` is the openness on screen at `start`: zero while black.
     static func plan(from start: CGFloat, to end: CGFloat, endsInGlass: Bool, current: CGFloat) -> NotchGlassFade {
         guard start.isFinite, end.isFinite else { return .open }
         let current = min(1, max(0, current.isFinite ? current : 1))
         let travel = abs(end - start)
         if endsInGlass {
-            guard end > start, current < 1 else { return .open }
-            if current == 0 {
-                return NotchGlassFade(solidHeight: start + travel * openingHold, range: max(1, travel * openingShare))
-            }
+            guard end > start, current > 0, current < 1 else { return .open }
             let range = travel * openingShare / (1 - current)
             return NotchGlassFade(solidHeight: start - current * range, range: max(1, range))
         }
@@ -4114,6 +4120,52 @@ struct NotchGlassFade: Equatable {
         guard end < start, current > 0 else { return NotchGlassFade(solidHeight: max(start, end), range: 1) }
         let range = max(1, min(closingStretch, travel / 2))
         return NotchGlassFade(solidHeight: start - current * range, range: range)
+    }
+}
+
+/// How far down the dark over the glass reaches as the island resizes: black
+/// at the top, clear at its lower end. Settled, it ends at the island's lip.
+///
+/// An island opening out of its black strip has it laid out for its full size
+/// from the start, and only uncovers it as it grows: at the size of the strip
+/// everything in view is black. Cleared as the island grew instead, by the
+/// main thread, which builds the page meanwhile, the island stood black until
+/// that was done and then turned to glass all at once.
+struct NotchGlassShade: Equatable {
+    /// The share of the shade, from the top, that stays black.
+    static let pitchTop: CGFloat = 0.22
+    /// The share of an opening's travel after which the glass draws the
+    /// island's edge. It may still hang by the system's until then.
+    static let openingHold: CGFloat = 0.12
+
+    /// Where the shade ended with the island `start` tall. It ends at the lip
+    /// once the island is `end` tall.
+    var start: CGFloat
+    var bottom: CGFloat
+    var end: CGFloat
+
+    /// How clear the glass is at a share of the way down the shade.
+    static func clearing(at share: CGFloat) -> CGFloat {
+        pow(min(1, max(0, (share - pitchTop) / (1 - pitchTop))), 2.2)
+    }
+
+    /// A shade that has the island black at `start` and is in place at `end`.
+    static func opening(from start: CGFloat, to end: CGFloat) -> NotchGlassShade? {
+        guard start.isFinite, end.isFinite else { return nil }
+        return NotchGlassShade(start: start, bottom: max(end, start / pitchTop), end: end)
+    }
+
+    func bottom(atHeight height: CGFloat) -> CGFloat {
+        guard height.isFinite, start != end else { return end }
+        return bottom + (end - bottom) * min(1, max(0, (height - start) / (end - start)))
+    }
+
+    /// This shade for an island that heads for `end` instead, from `height`
+    /// on, or nil once it already ends at the lip.
+    func headed(from height: CGFloat, to end: CGFloat) -> NotchGlassShade? {
+        guard height.isFinite, end.isFinite else { return nil }
+        let bottom = bottom(atHeight: height)
+        return abs(bottom - height) < 0.5 ? nil : NotchGlassShade(start: height, bottom: bottom, end: end)
     }
 }
 

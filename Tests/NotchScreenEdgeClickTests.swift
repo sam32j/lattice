@@ -6,6 +6,7 @@ import AppKit
 /// Production routing and lifecycle with controlled event delivery, never posted input.
 enum NotchScreenEdgeClickTests {
     final class Panel { var isVisible = true; var ignoresMouseEvents = false }
+    enum NotchContentTransition { case none, reveal, dismiss }
     final class Host {
         var acceptsPoint = true, isConcealedForMissionControl = false, isAnimating = false
         func holdCollapsingContent() {}

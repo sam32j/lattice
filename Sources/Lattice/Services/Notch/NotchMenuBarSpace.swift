@@ -7,17 +7,28 @@ import ApplicationServices
 /// Geometry only: never reads menu titles, opens menus or requests permission.
 /// Run off-main. Missing geometry fails closed rather than covering a menu.
 enum NotchMenuBarSpace {
-    static func measure(pid: pid_t, geometry: NotchGeometry, primaryTop: CGFloat,
-                        ownWindow: Int, hasAccessibility: () -> Bool = AXIsProcessTrusted) -> CGFloat? {
-        guard hasAccessibility() else { return nil }
+    /// Where an app's menus sit, or nil when one could not be read. AppKit
+    /// answers for our own menus only on the main thread: asked from another,
+    /// as `measure` runs, every read of them fails.
+    static func menuFrames(pid: pid_t, reader: NotchMenuBarAXReader) -> [CGRect]? {
+        guard let menu = reader.element(AXUIElementCreateApplication(pid), kAXMenuBarAttribute),
+              let items = reader.children(menu), !items.isEmpty else { return nil }
+        return NotchMenuBarLayout.completeFrames(items, limit: 64, read: reader.frame)
+    }
+
+    /// What one reading found: the room there is, nil for none, or that the
+    /// bar could not be read, as for a moment while another app takes it over.
+    enum Reading: Equatable { case room(CGFloat?), unknown }
+
+    /// `ownMenus` are our own menus, read beforehand on the main thread while
+    /// Lattice owns the menu bar.
+    static func measure(pid: pid_t, geometry: NotchGeometry, primaryTop: CGFloat, ownWindow: Int,
+                        ownMenus: [CGRect]? = nil, hasAccessibility: () -> Bool = AXIsProcessTrusted) -> Reading {
+        guard hasAccessibility() else { return .room(nil) }
         let reader = NotchMenuBarAXReader(primaryTop: primaryTop)
-        let app = AXUIElementCreateApplication(pid)
-        guard let menu = reader.element(app, kAXMenuBarAttribute),
-              let items = reader.children(menu), !items.isEmpty,
-              let menuItems = NotchMenuBarLayout.completeFrames(items, limit: 64, read: reader.frame)
-        else { return nil }
+        guard let menuItems = pid == getpid() ? ownMenus : menuFrames(pid: pid, reader: reader) else { return .unknown }
         var statusItems: [CGRect] = []
-        guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else { return nil }
+        guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else { return .unknown }
         for window in windows {
             guard let number = window[kCGWindowNumber as String] as? Int, number != ownWindow,
                   let layer = window[kCGWindowLayer as String] as? Int,
@@ -38,14 +49,14 @@ enum NotchMenuBarSpace {
             requiresExtras: requiresExtras, extras: { bar in
                 NotchStatusItemOwners.shared.frames(reader: reader, modernBar: requiresExtras ? bar : nil)
             }),
-              reader.timeRemaining > 0 else { return nil }
+              reader.timeRemaining > 0 else { return .unknown }
         if let anchor = geometry.besideAnchor {
-            return NotchMenuBarLayout.besideRoom(screen: geometry.screen, anchor: anchor, cameraWidth: geometry.cameraWidth,
-                                                 barHeight: geometry.menuBarHeight, occupied: menuItems + measured)
+            return .room(NotchMenuBarLayout.besideRoom(screen: geometry.screen, anchor: anchor, cameraWidth: geometry.cameraWidth,
+                                                       barHeight: geometry.menuBarHeight, occupied: menuItems + measured))
         }
-        return NotchMenuBarLayout.measuredSideRoom(screen: geometry.screen, cameraWidth: geometry.cameraWidth,
-                                                   barHeight: geometry.menuBarHeight, menuItems: menuItems,
-                                                   statusItems: measured, physicalCamera: geometry.physicalCamera)
+        return .room(NotchMenuBarLayout.measuredSideRoom(screen: geometry.screen, cameraWidth: geometry.cameraWidth,
+                                                         barHeight: geometry.menuBarHeight, menuItems: menuItems,
+                                                         statusItems: measured, physicalCamera: geometry.physicalCamera))
     }
 }
 

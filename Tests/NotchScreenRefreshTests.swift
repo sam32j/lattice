@@ -152,6 +152,8 @@ enum NotchScreenRefreshContract {
         var coversMenus = false
         var menuSpaceTimer: Timer?
         var menuSpaceGeneration = 0
+        var menuSpaceRetry: DispatchWorkItem?
+        var menuSpaceWithdrawal: DispatchWorkItem?
         var screenRefreshWork: DispatchWorkItem?
         var preferenceSyncWork: DispatchWorkItem?
         var geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
@@ -361,7 +363,7 @@ enum NotchScreenRefreshContract {
         virtual.accessibilityGranted = false
         virtual.syncMenuSpaceMonitoring()
         suite.expect(virtual.menuSpaceTimer == nil && timer?.invalidated == true
-               && virtual.geometry.compactSideRoom == nil && virtual.presentations == 1,
+               && virtual.geometry.compactSideRoom == nil && virtual.appliedRooms.last == .some(nil),
                "revoking Accessibility stops polling and withdraws stale menu-space geometry")
         virtual.accessibilityGranted = true
         virtual.running = false
@@ -557,6 +559,8 @@ enum NotchScreenRefreshContract {
         noMenuBar.syncMenuSpaceMonitoring()
         suite.expect(noMenuBar.menuSpaceTimer == nil && noMenuBar.reads == 0 && noMenuBar.geometry.compactSideRoom != nil,
                "a display without a menu bar keeps the island at rest with nothing to measure or cover")
+        unreadMenuContracts(suite)
+        returningContentContracts(suite)
         pointerFollowContracts(suite)
         relocationContracts(suite)
 
@@ -571,9 +575,83 @@ enum NotchScreenRefreshContract {
             return
         }
         let reader = code[start.lowerBound..<end.lowerBound]
+        // AppKit answers for our own menus on the main thread only, so with
+        // Settings in front a background read would never find any room.
+        if let own = reader.range(of: "ownMenus = pid == getpid()"), let queue = reader.range(of: "menuSpaceQueue.async") {
+            suite.expect(own.lowerBound < queue.lowerBound && reader.contains("ownMenus: ownMenus"),
+                         "Lattice's own menus are read before the measurement leaves the main thread")
+        } else {
+            suite.expect(false, "Lattice's own menus are read on the main thread")
+        }
+        suite.expect(!reader.contains("applyMenuSpace(nil)") && reader.contains("endMenuSpaceWait()")
+                        && reader.components(separatedBy: "menuSpaceIsUnknown()").count == 5,
+                     "no owner, a slow read, its late answer and an unreadable bar all wait rather than hide the island")
         suite.expect(reader.contains("menuBarOwningApplication") && !reader.contains("frontmostApplication"),
                "the menu read measures the application whose menus are on the bar: an accessory app with focus "
                + "leaves the previous app's menus displayed, and its own menu geometry is never laid out")
+    }
+
+    /// For a moment while another app takes over the menu bar its menus cannot
+    /// be read. The island hid and came back on every such switch.
+    private static func unreadMenuContracts(_ suite: TestSuite) {
+        DispatchQueue.main = Scheduler()
+        let service = Service()
+        service.syncMenuSpaceMonitoring()
+        let reads = service.reads
+        service.menuSpaceIsUnknown()
+        suite.expect(service.appliedRooms.isEmpty && service.geometry.compactSideRoom == 64,
+                     "menus unread for a moment leave the island the room it had")
+        DispatchQueue.main.advance(0.11)
+        suite.expect(service.reads == reads + 1, "and are read again soon, not at the next regular reading")
+        for _ in 0..<4 { service.menuSpaceIsUnknown(); DispatchQueue.main.advance(0.11) }
+        suite.expect(service.appliedRooms.isEmpty, "each further try waits within the same limit")
+        service.menuSpaceIsUnknown()
+        DispatchQueue.main.advance(0.11)
+        suite.expect(service.appliedRooms.count == 1 && service.geometry.compactSideRoom == nil,
+                     "menus that stay unread still withdraw the room, however often they were tried")
+        suite.expect(DispatchQueue.main.pending == 0, "and nothing keeps asking after that")
+        service.menuSpaceIsUnknown()
+        suite.expect(DispatchQueue.main.pending == 0, "with no room to give up there is nothing to wait for")
+
+        let read = Service()
+        read.syncMenuSpaceMonitoring()
+        read.menuSpaceIsUnknown()
+        read.endMenuSpaceWait()
+        DispatchQueue.main.advance(1)
+        suite.expect(read.appliedRooms.isEmpty && read.geometry.compactSideRoom == 64,
+                     "menus read again in time keep the island where it is")
+        read.menuSpaceIsUnknown()
+        read.expanded = true
+        read.syncMenuSpaceMonitoring()
+        DispatchQueue.main.advance(1)
+        suite.expect(read.menuSpaceTimer == nil && read.appliedRooms.isEmpty,
+                     "an island opened meanwhile drops the wait with the monitoring")
+    }
+
+    /// A hide leaves the content out of sight, and the island called back
+    /// before it was done stood empty.
+    private static func returningContentContracts(_ suite: TestSuite) {
+        typealias Transition = NotchContentTransition
+        suite.expect(Transition.none.returning(fromHide: true, departed: true) == .reveal,
+                     "an island called back while it hides brings its content back")
+        suite.expect(Transition.none.returning(fromHide: false, departed: true) == .none,
+                     "content leaving for a notice or a song that ended is left to them")
+        suite.expect(Transition.none.returning(fromHide: true, departed: false) == .none,
+                     "content that never left is not shown again")
+        suite.expect(Transition.departingOpacity(drawn: 1, underStill: true) == 0,
+                     "the closed strip stays out of sight beneath the still of a closing page")
+        suite.expect(Transition.departingOpacity(drawn: 0.4, underStill: false) == 0.4,
+                     "content leaving on its own fades from what is on screen")
+        for kind in [Transition.reveal, .dismiss, .depart, .replace, .page, .afterMorph, .fitted] {
+            suite.expect(kind.returning(fromHide: true, departed: true) == kind, "a transition asked for is kept: \(kind)")
+        }
+        suite.expect(Transition.fitted.resolved(from: 113, to: 230) == .fitted
+                     && Transition.fitted.resolved(from: 0, to: 113) == .fitted,
+                     "words wait for an island still growing to them")
+        suite.expect(Transition.fitted.resolved(from: 230, to: 230) == .replace
+                     && Transition.fitted.resolved(from: 230, to: 113) == .replace
+                     && Transition.reveal.resolved(from: 230, to: 113) == .reveal,
+                     "words an island already has room for only fade over")
     }
 
     /// Following the pointer runs the shipped monitors, wait and move against

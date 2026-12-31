@@ -18,7 +18,30 @@ struct NotchFileDropActions {
 /// around it, fading out before the next content takes its place.
 /// `afterMorph` hides content while the pill morphs across the camera /
 /// system island and fades it in once the silhouette arrives in place.
-enum NotchContentTransition { case none, reveal, dismiss, depart, replace, page, afterMorph }
+/// `fitted` holds words back until the island is wide enough for them, so
+/// they are never seen cut by its sides.
+enum NotchContentTransition {
+    case none, reveal, dismiss, depart, replace, page, afterMorph, fitted
+
+    /// Words an island already has the room for only fade over.
+    func resolved(from drawn: CGFloat, to width: CGFloat) -> Self {
+        self == .fitted && width <= drawn + 1 ? .replace : self
+    }
+
+    /// A hide takes the content with it and leaves it out of sight. Called
+    /// back before it is done, by a request that asks nothing of the content,
+    /// the island would stand empty: that request brings it back as well.
+    func returning(fromHide hiding: Bool, departed: Bool) -> Self {
+        self == .none && hiding && departed ? .reveal : self
+    }
+
+    /// Where leaving content starts its fade. A still of it already fades on
+    /// top, and what lies underneath is by then the closed island's strip,
+    /// which must not show beside the closing page.
+    static func departingOpacity(drawn: Float, underStill: Bool) -> Float {
+        underStill ? 0 : drawn
+    }
+}
 
 /// The window reserves the transition's bounds once. Core Animation moves
 /// the silhouette independently of SwiftUI layout and the application run loop.
@@ -412,6 +435,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
 #endif
     }
 
+    /// Drops a still held for a close that turned out not to happen, before
+    /// it reaches the screen.
+    func releaseCollapsingContent() { canvas.clearDepartureSnapshot() }
+
     /// Freezes what can be pictured of the current page, its text and header
     /// but no Liquid Glass, over the hosting view before SwiftUI replaces it
     /// with another module or a tool's subpage. The Hub's own pages fade live
@@ -505,6 +532,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         pendingHoverFollow = nil
         canvas.setFloatingGap(geometry.silhouetteGap, roundEnds: geometry.roundsEnds,
                               lift: (geometry.cameraLift, geometry.cameraWidth), openTop: geometry.openTopRadius)
+        let requestedTransition = transitionContent
+        let transitionContent = requestedTransition.returning(fromHide: hidesWhenSettled && !hideWhenSettled,
+                                                              departed: canvas.departsContent)
+        let returnsContent = transitionContent != requestedTransition
         hidesWhenSettled = hideWhenSettled
         if relocationHidden { panel.holdsWave = !hideWhenSettled }
         if hideWhenSettled {
@@ -548,23 +579,25 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let changesFrame = revealing || relocationHidden || (hideWhenSettled && !canAnimate) || size != targetSize
             || frame != previousFrame || (!isAnimating && panel.frame != appliedFrame)
         targetUsesGlass = usesGlass
+        var leavesBlack = false
         if canvas.backdropPresentation.stripHeight != geometry.stripHeight {
             canvas.backdropPresentation.stripHeight = geometry.stripHeight
         }
         if canAnimate && changesFrame && (usesGlass || canvas.usesGlass) {
             // Glass closing into a black strip shuts as its page leaves, so the
             // empty shell never shows the windows beneath it; opening out of one
-            // lets the glass in from the start, so no large black shape shows.
+            // has the glass there from the start and uncovers it as it grows.
             let start = revealing
                 ? (geometry.isNotched ? geometry.cameraHeight : 0)
                 : canvas.visibleSize?.height ?? targetSize.height
-            canvas.backdropPresentation.planFade(from: start, to: size.height, endsInGlass: usesGlass)
+            leavesBlack = canvas.backdropPresentation.planFade(from: start, to: size.height, endsInGlass: usesGlass)
             canvas.updateCanvasBlack()
         }
         // A shape still moving keeps its glass until it settles, even when an
         // unanimated refresh lands meanwhile: a click in Settings closes the
         // island and the option it changes syncs preferences mid-close.
         canvas.setUsesGlass(usesGlass || (((canAnimate && changesFrame) || isAnimating) && canvas.usesGlass))
+        if leavesBlack { canvas.clearCanvasBlack() }
         guard changesFrame || transitionContent != .none else {
             currentGeometry = geometry
             configureQuickAccess()
@@ -583,7 +616,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // The motion starts from the island as the fingers left it, so the
         // layers it carries take the pull over in the same frame.
         quickAccessContainer?.endPull()
-        if canAnimate { canvas.transitionContent(revealing ? .reveal : transitionContent) }
+        if canAnimate, returnsContent, !revealing { canvas.returnContent() }
+        else if canAnimate {
+            let drawn = revealing ? 0 : (canvas.visibleSize ?? targetSize).width
+            canvas.transitionContent(transitionContent == .fitted ? transitionContent.resolved(from: drawn, to: size.width)
+                                     : revealing ? .reveal : transitionContent)
+        }
         else if animated && changesFrame && (revealing || transitionContent == .reveal || transitionContent == .page) {
             // Reduce Motion, or a panel that was ordered out, puts the island
             // at its new size at once. Shown at once, the page reached the
@@ -2987,6 +3025,7 @@ private final class NotchCanvas: NSView {
     var contentTopInWindow: CGPoint { host.convert(.zero, to: nil) }
 
     private static let motionKey = "notch.resize"
+    private static let blackKey = "notch.black"
     private static let pullKey = "notch.pull"
     private static let handoffKey = "notch.pull.handoff"
     private static let pullBlurName = "notchPull"
@@ -3231,7 +3270,6 @@ private final class NotchCanvas: NSView {
     }
     func stopMotion() {
         motionTimeline = nil
-        clearsLate = false
         glassLead = 0
         releaseGlassClip()
         silhouette.removeAnimation(forKey: Self.motionKey)
@@ -3488,12 +3526,24 @@ private final class NotchCanvas: NSView {
     /// fill gives way as the backdrop's resting black does.
     func updateCanvasBlack() {
         let alpha = usesGlass ? CGFloat(backdropPresentation.restingBlack) : 1
+        if !usesGlass, motionTimeline == nil { layer?.removeAnimation(forKey: Self.blackKey) }
         let color = NSColor.black.withAlphaComponent(alpha).cgColor
         guard layer?.backgroundColor != color else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.backgroundColor = color
         CATransaction.commit()
+    }
+
+    /// Lets the canvas's black go as the island opens into glass, once the
+    /// glass above it has had the time to reach the screen. The render server
+    /// does it, so it stays gradual whatever keeps the main thread busy.
+    func clearCanvasBlack() {
+        let clearing = CAKeyframeAnimation(keyPath: "backgroundColor")
+        clearing.values = [1, 1, 0].map { NSColor.black.withAlphaComponent($0).cgColor }
+        clearing.keyTimes = [0, 0.25, 1]
+        clearing.duration = 0.24
+        layer?.add(clearing, forKey: Self.blackKey)
     }
 
     /// SwiftUI draws the material a frame after it is told, while the mask
@@ -3541,13 +3591,10 @@ private final class NotchCanvas: NSView {
     private var glassDrawn: CFTimeInterval = 0
     /// Whether the glass, rather than the mask, draws the island's edge.
     private var glassTookOver = false
-    /// An island that opens stays black until its page is built. The mask
-    /// alone shapes it meanwhile, on the render server, whatever keeps the
-    /// main thread busy; glass is drawn here, and stood still for all of it.
-    var awaitsPage = false {
-        didSet { if awaitsPage != oldValue { clearsLate = oldValue } }
-    }
-    private var clearsLate = false
+    /// Until the page of an island that opens is built, the mask alone shapes
+    /// it, on the render server, whatever keeps the main thread busy: an edge
+    /// drawn here stood still for all of it.
+    var awaitsPage = false
     /// How far ahead of its moment glass that took over late is drawn. It
     /// keeps a frame inside the moving island, and taking over from the mask
     /// at speed, the island jumped back by that frame; it falls back instead.
@@ -3570,24 +3617,31 @@ private final class NotchCanvas: NSView {
             let box = timeline.reach(at: time, lead: Self.backdropLead, trail: Self.backdropTrail)
             return setBackdropContour(inCanvas(silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)))
         }
-        if awaitsPage, !glassTookOver, backdropPresentation.clearsFromBlack, backdropPresentation.openness == 0 {
-            releaseGlassClip()
-            return
+        // An island opening out of black uncovers glass laid out for all of
+        // its way, its rim out of sight past the mask.
+        let opens = backdropPresentation.opensFromBlack
+        if opens {
+            let box = timeline.box(at: time)
+            let path = inCanvas(silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY))
+            if awaitsPage || !backdropPresentation.showsOpeningGlass(at: path) {
+                glassTookOver = false
+                releaseGlassClip()
+                let span = timeline.span
+                return setBackdropContour(inCanvas(silhouettePath(for: span.size, offset: span.midX, verticalOffset: span.minY)),
+                                          lip: path)
+            }
+            backdropPresentation.takeOver()
         }
         // Glass clearing out of black takes over where the black was drawn by
         // the mask: still behind then, the island shrank back as it cleared.
-        glassMoment = backdropPresentation.clearsFromBlack && !glassTookOver ? time
+        glassMoment = (opens || backdropPresentation.clearsFromBlack) && !glassTookOver ? time
             : NotchMotionTimeline.glassMoment(after: glassMoment, drawnAt: glassDrawn, at: time,
                                               end: timeline.begin + motionLength)
-        if clearsLate { glassLead = NotchMotionTimeline.glassSlack }
+        if opens { glassLead = NotchMotionTimeline.glassSlack }
         else if glassLead > 0 { glassLead = max(0, glassLead - max(0, time - glassDrawn) / 8) }
         glassDrawn = time
         let box = timeline.within(at: glassMoment + glassLead)
         let path = silhouettePath(for: box.size, offset: box.midX, verticalOffset: box.minY)
-        if clearsLate {
-            clearsLate = false
-            if !glassTookOver { backdropPresentation.clearLate(from: inCanvas(path)) }
-        }
         guard backdropPresentation.showsOpeningGlass(at: inCanvas(path)) else {
             glassTookOver = false
             releaseGlassClip()
@@ -3698,12 +3752,11 @@ private final class NotchCanvas: NSView {
         return Path(path.copy(using: &offset) ?? path)
     }
 
-    private func setBackdropContour(_ path: CGPath) {
+    /// - Parameter lip: the island itself, where the material reaches past it.
+    private func setBackdropContour(_ path: CGPath, lip: CGPath? = nil) {
         let contour = backdropContour(path)
-        guard backdropPresentation.contour != contour else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { backdropPresentation.contour = contour }
+        let bounds = lip.map(backdropContour)?.boundingRect ?? contour.boundingRect
+        backdropPresentation.draw(contour, top: islandMinY?() ?? 0, lip: bounds.isNull ? 0 : bounds.maxY)
         updateCanvasBlack()
     }
 
@@ -4034,7 +4087,7 @@ private final class NotchCanvas: NSView {
             // Mask only the content pixels. A black overlay would obscure the
             // glass; alphaValue would remove the hosting view's AX/hit frame.
             let animation = CAKeyframeAnimation(keyPath: "opacity")
-            let start: Float = (kind == .dismiss || kind == .afterMorph || currentOpacity == 1) ? 0 : currentOpacity
+            let start: Float = (kind == .dismiss || kind == .afterMorph || kind == .fitted || currentOpacity == 1) ? 0 : currentOpacity
             // Give the silhouette a head start before revealing full-width
             // content; content arriving small and out of focus can show
             // sooner than sharp content could. Reversals continue from the
@@ -4044,9 +4097,11 @@ private final class NotchCanvas: NSView {
             // sharpens as the island grows, never an empty island it pops into.
             let keyTimes: [NSNumber] = kind == .afterMorph ? [0, 0.78, 1]
                 : kind == .dismiss ? [0, 0.65, 1]
+                : kind == .fitted ? [0, 0.55, 1]
                 : shapeSnaps ? [0, 0.25, 1] : [0, 0.06, 1]
             let duration: CFTimeInterval = kind == .afterMorph ? 0.62
                 : kind == .dismiss ? 0.40
+                : kind == .fitted ? 0.34
                 : shapeSnaps ? 0.2 : 0.55
             animation.values = [start, start, 1]
             animation.keyTimes = keyTimes
@@ -4056,7 +4111,9 @@ private final class NotchCanvas: NSView {
             if kind == .depart {
                 // Departing content shrinks with the shape and stays hidden
                 // until the view has swapped it out, however late that is.
-                animation.values = [currentOpacity, 0]
+                // Under the still of a closing page the view already shows the
+                // closed strip, which must not be seen inside the page's shape.
+                animation.values = [NotchContentTransition.departingOpacity(drawn: currentOpacity, underStill: departureSnapshot != nil), 0]
                 animation.keyTimes = [0, 1]
                 animation.duration = 0.16
                 animation.timingFunctions = [CAMediaTimingFunction(name: .easeIn)]
@@ -4071,7 +4128,7 @@ private final class NotchCanvas: NSView {
             if kind == .depart, let presentedArrival { holdArrival(presentedArrival) }
             // A fade is not motion; a shape that snaps into place brings no
             // blur or growth, and departing or post-morph content only fades.
-            if !shapeSnaps, kind != .depart, kind != .afterMorph {
+            if !shapeSnaps, kind != .depart, kind != .afterMorph, kind != .fitted {
                 beginArrival(opening: kind == .reveal, keyTimes: keyTimes, duration: duration,
                              resuming: start > 0 ? presentedArrival ?? (blur: 0, scale: 1) : nil)
             }
@@ -4084,8 +4141,7 @@ private final class NotchCanvas: NSView {
     /// Full screen paints the menu bar black, so the island's own edges are
     /// lost against it; the content they close over is what shows the motion.
     func departWithSnapshot(duration: CFTimeInterval, shrinks: Bool = false) {
-        departureSnapshot?.removeFromSuperlayer()
-        departureSnapshot = nil
+        clearDepartureSnapshot()
         // Drawn as it is on screen: a page still arriving OR currently pulled
         // keeps its blur, scale, transform and opacity rather than resetting
         // sharp/full-size for several frames before collapsing.
@@ -4166,6 +4222,11 @@ private final class NotchCanvas: NSView {
             snapshot.add(blur, forKey: "blur")
         }
         CATransaction.commit()
+    }
+
+    func clearDepartureSnapshot() {
+        departureSnapshot?.removeFromSuperlayer()
+        departureSnapshot = nil
     }
 
     private var departureSnapshot: CALayer?
@@ -4277,6 +4338,13 @@ private final class NotchCanvas: NSView {
         contentVisibility.removeAnimation(forKey: "notch.opacity")
         contentVisibility.add(animation, forKey: "notch.opacity")
         CATransaction.commit()
+    }
+
+    /// Content on its way out comes back from how it is drawn now. Not yet
+    /// begun to fade, it simply stays.
+    func returnContent() {
+        let opacity = contentVisibility.presentation()?.opacity ?? contentVisibility.opacity
+        if opacity < 1 { transitionContent(.reveal) } else { restoreContent() }
     }
 
     func restoreContent() {

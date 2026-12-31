@@ -40,7 +40,7 @@ enum NotchPresentationRefreshContract {
             }
         }
     }
-    enum NotchContentTransition { case none, reveal, depart, replace }
+    enum NotchContentTransition { case none, reveal, dismiss, depart, replace, fitted }
     final class LatticeHubService {
         static var shared = LatticeHubService()
         var isVisible = false
@@ -145,6 +145,10 @@ enum NotchPresentationRefreshContract {
         var onPresent: ((CGSize) -> Void)?
         var usesGlass = false
         var revealFromHidden = false
+        var animatedPresentation = false
+        var isAnimating = false, heldStills = 0
+        func holdCollapsingContent() { heldStills += 1 }
+        func releaseCollapsingContent() { heldStills -= 1 }
         var steady = false
         var transitions: [NotchContentTransition] = []
         var contentRestingHeight: CGFloat?
@@ -158,6 +162,7 @@ enum NotchPresentationRefreshContract {
             departsContent = transitionContent == .depart
             self.usesGlass = usesGlass
             self.revealFromHidden = revealFromHidden
+            animatedPresentation = animated
             onPresent?(size)
             targetSize = size
             currentGeometry = geometry
@@ -708,6 +713,24 @@ enum NotchPresentationRefreshContract {
                && contentSize == service.geometry.expandedSize(module: .captures)
                && service.windowHost?.targetSize == contentSize,
                "dismissing a pinned capture clears the preview size and restores the full recent-captures area")
+        let side = Service()
+        side.expanded = false
+        side.geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                      safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 35,
+                                      besideSystemIsland: CGRect(x: 697, y: 870, width: 46, height: 24))
+        side.applyMenuSpace(12)
+        side.applyMenuSpace(nil)
+        suite.expect(side.windowHost?.hideAnimations.last == true,
+                     "the side bubble animates into the system island when menus crowd it out")
+        side.applyMenuSpace(0)
+        suite.expect(side.panel?.isVisible == true && side.windowHost?.revealFromHidden == true,
+                     "even room for just the bare bubble animates it back out")
+        side.applyMenuSpace(nil)
+        // A real panel stays ordered in until the hide animation settles.
+        side.panel?.isVisible = true
+        side.applyMenuSpace(0)
+        suite.expect(side.windowHost?.hidesWhenSettled == false,
+                     "room returning mid-hide reverses the withdrawal even at unchanged size")
 
         let simulated = Service()
         simulated.expanded = false
@@ -727,6 +750,17 @@ enum NotchPresentationRefreshContract {
         let blocked = NotchMenuBarLayout.sideRoom(screen: simulated.geometry.screen, cameraWidth: simulated.geometry.cameraWidth,
                                                  barHeight: simulated.geometry.menuBarHeight, occupied: occupied)
         suite.expect(blocked == nil, "a real center collision is distinct from zero-width free wings")
+        simulated.applyMenuSpace(blocked)
+        suite.expect(simulated.windowHost?.hideAnimations.last == true,
+                     "the main island withdraws smoothly when menus reach the center")
+        simulated.applyMenuSpace(0)
+        suite.expect(simulated.windowHost?.animatedPresentation == true && simulated.windowHost?.revealFromHidden == true,
+                     "the main island animates back from the screen edge even without room for wings")
+        simulated.applyMenuSpace(blocked)
+        simulated.panel?.isVisible = true
+        simulated.applyMenuSpace(0)
+        suite.expect(simulated.windowHost?.hidesWhenSettled == false,
+                     "the main island reverses an unfinished hide when the center clears")
         simulated.applyMenuSpace(blocked)
         suite.expect(simulated.surfaceSize == bareSize && simulated.panel?.isVisible == false && !simulated.edgeClicksEnabled,
                "a center collision hides even an unchanged bare simulated cutout")
@@ -827,6 +861,20 @@ enum NotchPresentationRefreshContract {
                && physical.compactActivityGeometry.compactActivityWingWidth == 0
                && physical.windowHost?.targetSize.height == physical.geometry.menuBarHeight,
                "an active timer on a physical camera retracts its wings and stays at menu-bar height without a menu measurement")
+        physical.applyMenuSpace(120)
+        let wide = physical.surfaceSize.width
+        physical.applyMenuSpace(0)
+        suite.expect(physical.surfaceSize.width < wide && physical.windowHost?.animatedPresentation == true,
+                     "the main island animates its wings closed around the physical camera")
+        suite.expect(physical.windowHost?.heldStills == 1 && physical.windowHost?.transitions.last == .dismiss,
+                     "what the wings showed fades as they close instead of vanishing first")
+        physical.applyMenuSpace(120)
+        suite.expect(physical.surfaceSize.width == wide && physical.windowHost?.animatedPresentation == true
+                     && physical.windowHost?.transitions.last == .reveal,
+                     "the wings open again with their content as the room returns")
+        physical.applyMenuSpace(119)
+        suite.expect(physical.windowHost?.heldStills == 1 && physical.windowHost?.transitions.last != .dismiss,
+                     "wings that stay open never fade over a small change of room")
     }
 
     private static func compactMusicDepartureChecks(_ suite: TestSuite) {

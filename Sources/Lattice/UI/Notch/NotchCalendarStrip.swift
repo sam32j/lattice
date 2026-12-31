@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The next timed event, or the one under way, stays readable beside the
 /// camera and moves below a physical notch when the menu bar cannot spare
-/// two useful wings. Paired with another activity, that activity's mark
+/// two useful wings. A camera capsule is too narrow for that row, so there
+/// the event waits for room. Paired with another activity, that activity's mark
 /// takes the title's side and the event keeps its dot and clock.
 struct NotchCalendarStrip: View {
     @ObservedObject var service: NotchService
@@ -19,6 +20,10 @@ struct NotchCalendarStrip: View {
     private var geometry: NotchGeometry { displayGeometry ?? service.compactActivityGeometry }
     private var text: NotchCalendarStrings { FeatureStrings.notchCalendar(l10n.language) }
     private var usesFullRow: Bool { geometry.compactActivityUsesFooter || geometry.compactActivityWingWidth == 0 }
+    /// Without wings or a row below, all that is left is the camera itself.
+    private var behindCamera: Bool {
+        geometry.isNotched && !geometry.compactActivityUsesFooter && geometry.compactActivityWingWidth == 0
+    }
 
     var body: some View {
         // An event ending moves the countdown on, or clears it, before the
@@ -38,7 +43,9 @@ struct NotchCalendarStrip: View {
                                now: context.date)
                     } else {
                         Group {
-                            if usesFullRow {
+                            if behindCamera {
+                                Color.clear
+                            } else if usesFullRow {
                                 fullRow(countdown, title: displayTitle, remaining: remaining)
                             } else {
                                 wings(countdown, title: displayTitle, remaining: remaining)

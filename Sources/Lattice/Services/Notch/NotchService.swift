@@ -508,6 +508,10 @@ final class NotchService: ObservableObject {
     private var coverageSnapshot: Set<CGDirectDisplayID>?
     private var menuSpaceReading = false
     private var menuSpaceGeneration = 0
+    /// Pending while the menus cannot be read: the next try, and when the
+    /// room last measured is given up.
+    private var menuSpaceRetry: DispatchWorkItem?
+    private var menuSpaceWithdrawal: DispatchWorkItem?
     private var menuBarMeasurements = NotchMenuBarMeasurements()
     private var screenRefreshWork: DispatchWorkItem?
     private var preferenceSyncWork: DispatchWorkItem?
@@ -3800,9 +3804,12 @@ final class NotchService: ObservableObject {
                             transitionContent: contentTransition,
                             quickAccess: expanded && !showingCommandBar && !access.buttons.isEmpty
                                 ? access : nil,
-                            revealFromHidden: !hiddenInFullscreen
-                                && UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
-                                && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
+                            // Out of sight only while menus had its place, a
+                            // closed island comes back the way it left.
+                            revealFromHidden: !hiddenInFullscreen && (presented.besideSystemIsland != nil
+                                || (!open && !geometry.isNotched)
+                                || (UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
+                                    && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover))),
                             usesGlass: !fullscreenCompact && usesGlassSurface,
                             steady: fitsInPlace || entering == true || forceSteady,
                             keepHoverRoom: hoverEmphasized && geometry.cameraCapsule && !geometry.floats
@@ -4620,6 +4627,32 @@ final class NotchService: ObservableObject {
         menuSpaceTimer?.invalidate()
         menuSpaceTimer = nil
         menuSpaceGeneration += 1
+        endMenuSpaceWait()
+    }
+
+    private func endMenuSpaceWait() {
+        menuSpaceRetry?.cancel(); menuSpaceRetry = nil
+        menuSpaceWithdrawal?.cancel(); menuSpaceWithdrawal = nil
+    }
+
+    /// An app taking over the menu bar cannot be read for a moment. Giving the
+    /// room up at once hid the island and brought it back on every such
+    /// switch, so the last room stands while the menus are asked again.
+    private func menuSpaceIsUnknown() {
+        guard menuSpaceTimer != nil, geometry.compactSideRoom != nil else { return }
+        if menuSpaceWithdrawal == nil {
+            let withdrawal = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.endMenuSpaceWait()
+                self.applyMenuSpace(nil)
+            }
+            menuSpaceWithdrawal = withdrawal
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: withdrawal)
+        }
+        menuSpaceRetry?.cancel()
+        let retry = DispatchWorkItem { [weak self] in self?.readMenuSpace() }
+        menuSpaceRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: retry)
     }
 
     /// Displays that share Spaces show the menu bar on the main one only.
@@ -4647,10 +4680,7 @@ final class NotchService: ObservableObject {
         }
         guard AXIsProcessTrusted() else {
             stopMenuSpaceMonitoring()
-            if geometry.compactSideRoom != nil {
-                geometry.compactSideRoom = nil
-                refreshPresentation(animated: false)
-            }
+            applyMenuSpace(nil)
             return
         }
         // Hidden while idle it measures too: an activity needs the room to show.
@@ -4668,7 +4698,7 @@ final class NotchService: ObservableObject {
 
     private func invalidateMenuSpace() {
         menuSpaceGeneration += 1
-        // Keep a settled layout during a brief remeasurement; a slow read withdraws the old clearance.
+        // Keep a settled layout during a brief remeasurement; menus that stay unread withdraw it.
         readMenuSpace()
     }
 
@@ -4693,32 +4723,37 @@ final class NotchService: ObservableObject {
         // Settings has focus, the menu owner can briefly be nil.
         guard menuSpaceTimer != nil, !menuSpaceReading else { return }
         guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
-            ?? (NSApp.isActive ? getpid() : nil) else { applyMenuSpace(nil); return }
+            ?? (NSApp.isActive ? getpid() : nil) else { menuSpaceIsUnknown(); return }
         menuSpaceReading = true
         let generation = menuSpaceGeneration
         let geometry = geometry
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? geometry.screen.maxY
         let window = panel?.windowNumber ?? -1
+        let ownMenus = pid == getpid()
+            ? NotchMenuBarSpace.menuFrames(pid: pid, reader: NotchMenuBarAXReader(primaryTop: primaryTop)) : nil
         var timedOut = false
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.menuSpaceTimer != nil, self.menuSpaceReading else { return }
             timedOut = true
-            self.applyMenuSpace(nil)
+            self.menuSpaceIsUnknown()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: timeout)
         menuSpaceQueue.async { [weak self] in
-            let room = NotchMenuBarSpace.measure(pid: pid, geometry: geometry,
-                                                primaryTop: primaryTop, ownWindow: window)
+            let reading = NotchMenuBarSpace.measure(pid: pid, geometry: geometry,
+                                                    primaryTop: primaryTop, ownWindow: window, ownMenus: ownMenus)
             DispatchQueue.main.async {
                 timeout.cancel()
                 guard let self else { return }
                 self.menuSpaceReading = false
-                guard !timedOut, self.menuSpaceTimer != nil else { return }
+                guard self.menuSpaceTimer != nil else { return }
+                guard !timedOut else { self.menuSpaceIsUnknown(); return }
                 guard self.menuSpaceGeneration == generation,
                       (NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
                         ?? (NSApp.isActive ? getpid() : nil)) == pid else {
                     self.readMenuSpace(); return
                 }
+                guard case .room(let room) = reading else { self.menuSpaceIsUnknown(); return }
+                self.endMenuSpaceWait()
                 self.applyMenuSpace(room)
             }
         }
@@ -4727,11 +4762,22 @@ final class NotchService: ObservableObject {
     private func applyMenuSpace(_ room: CGFloat?) {
         guard geometry.compactSideRoom != room else { return }
         let previousSize = surfaceSize
-        let grows = (room ?? 0) > (geometry.compactSideRoom ?? 0)
+        let previousRoom = geometry.compactSideRoom
+        // An activity's wings come and go with their room. The view empties
+        // them in one frame, so what they showed leaves as a still while they
+        // close. Beside the system's island the whole bubble leaves instead.
+        let fades = geometry.besideSystemIsland == nil && !expanded && !hoverEmphasized
+        let wasBare = previousSize.width <= geometry.bareCutout.width + 1
+        let holds = fades && !wasBare && (room ?? 0) < (previousRoom ?? 0) && windowHost?.isAnimating == false
+        if holds { windowHost?.holdCollapsingContent() }
         geometry.compactSideRoom = room
-        // Losing a safe center must also hide an unchanged bare cutout.
-        if previousSize != surfaceSize || panel?.isVisible != true || room == nil {
-            refreshPresentation(animated: grows)
+        let isBare = surfaceSize.width <= geometry.bareCutout.width + 1
+        if holds, !isBare { windowHost?.releaseCollapsingContent() }
+        // A departing island is still visible until it settles. Reverse that
+        // motion even if the menus leave room for exactly the same bare shape.
+        if previousSize != surfaceSize || panel?.isVisible != true || room == nil || previousRoom == nil {
+            refreshPresentation(animated: true, transitionContent: !fades || wasBare == isBare ? .none
+                                : isBare ? .dismiss : .reveal)
         } else { syncScreenEdgeClicks() }
     }
 
@@ -5373,7 +5419,7 @@ final class NotchService: ObservableObject {
             observe(workspace, name) { [weak self] in
                 // The room is measured anew, not given up first: that took the
                 // activity off the island whenever any app opened or quit. A
-                // slow or unreadable bar still withdraws it.
+                // bar that stays slow or unreadable still withdraws it.
                 guard let self, self.menuSpaceTimer != nil else { return }
                 self.invalidateMenuSpace()
             }

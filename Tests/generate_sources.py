@@ -1994,7 +1994,7 @@ def main():
           + "}\nextension NotchScreenEdgeClickTests {\nfinal class Service: State {\n"
           + "func open(_ module: NotchModule? = nil) { openings += 1; opened = module; expanded = true; syncScreenEdgeClicks() }\n"
           + "func openAccessoryNotice() { open(.hub) }\n"
-          + "func refreshPresentation(animated: Bool) { syncScreenEdgeClicks() }\n"
+          + "func refreshPresentation(animated: Bool, transitionContent: NotchContentTransition = .none) { syncScreenEdgeClicks() }\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    var stripNotice:", "    private var noticeCanPresent:", "    var acceptsUserInteraction:",
               "    var acceptsSystemFeedback:", "    func activateNotice(",
@@ -2005,12 +2005,16 @@ def main():
               "    private func removeScreenEdgeClickMonitors("])
           .replace("NotchSupport.routes(selectedNotice.event)", "self.routesNotices")
           + "}\n}\n")
-    write("NotchScreenRefresh.swift", "import Foundation\n\nextension NotchScreenRefreshContract {\nfinal class Service: State {\n"
+    write("NotchScreenRefresh.swift", "import Foundation\n\nextension NotchScreenRefreshContract {\n"
+          + declaration("Sources/Lattice/Services/Notch/NotchWindowHost.swift", "enum NotchContentTransition {")
+          + "final class Service: State {\n"
           + declaration(notch, "    func schedulePreferenceSync()")
           + declaration(notch, "    private func screenParametersDidChange()").replace("private func", "func", 1)
           + declaration(notch, "    private func invalidateMenuSpace(").replace("private func", "func", 1)
           + declaration(notch, "    private func applicationDidActivate()").replace("private func", "func", 1)
           + declaration(notch, "    private func stopMenuSpaceMonitoring()")
+          + declaration(notch, "    private func endMenuSpaceWait()").replace("private func", "func", 1)
+          + declaration(notch, "    private func menuSpaceIsUnknown()").replace("private func", "func", 1)
           + declaration(notch, "    private func syncMenuSpaceMonitoring()").replace("private func", "func", 1)
               .replace("AXIsProcessTrusted()", "accessibilityGranted")
               .replace("NotchSupport.coversMenus()", "coversMenus")

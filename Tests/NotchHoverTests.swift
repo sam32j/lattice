@@ -68,7 +68,7 @@ enum NotchHoverTests {
         func setSteppedAside(_ aside: Bool) { steppedAside = aside }
         func whenSettled(_ action: @escaping () -> Void) { action() }
     }
-    enum NotchContentTransition { case none, reveal, dismiss, depart, replace }
+    enum NotchContentTransition { case none, reveal, dismiss, depart, replace, fitted }
     enum NotchMusicService {
         static let shared = Reader()
         final class Reader {
