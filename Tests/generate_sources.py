@@ -902,6 +902,7 @@ def main():
                         "    private func recordInterruption(", "    private func observeFailedHandoff(",
                         "    private func poll(", "    private func heartbeat(",
                         "    private func requestStatus(", "    private func connectionLost(",
+                        "    private func reloadApprovedHelper(",
                         "    private func beginRequest(", "    private func finishRequest("])
           + "}\n}\n")
     visualizer_entry = declaration("Sources/Lattice/Services/Notch/NotchService.swift", "    func syncWithPreferences()")

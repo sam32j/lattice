@@ -40,6 +40,7 @@ final class FanControlService: ObservableObject {
     private var requestGeneration = 0
     private var tickCount = 0
     private var registrationAttemptedVersion: String?
+    private var reloadedHelper = false
     private var observingWorkspace = false
     private var resumeAttempt: DispatchWorkItem?
     private var resumeFailures = 0
@@ -652,6 +653,7 @@ final class FanControlService: ObservableObject {
                 return
             }
             guard let response else { return }
+            self.reloadedHelper = false
             self.applyStatus(response)
             // Bootstrap unversioned registrations. A compatible reply can also
             // come from an older daemon awaiting replacement after recovery.
@@ -731,7 +733,18 @@ final class FanControlService: ObservableObject {
         if request == .prepareUnregister { isWorking = false; return }
         if hadActiveControl || request == .apply || request == .restore {
             observeFailedHandoff(nil)
+        } else {
+            reloadApprovedHelper()
         }
+    }
+
+    /// macOS can allow the helper without loading it, so nothing answers until
+    /// it is registered again. Tried once until a helper answers.
+    private func reloadApprovedHelper() {
+        guard accessState == .enabled, AppFeature.fanControl.isAvailable, !reloadedHelper else { return }
+        reloadedHelper = true
+        do { try Self.appService.register() }
+        catch { Self.log.error("Fan control helper could not be loaded again") }
     }
 
     private func heartbeat() {

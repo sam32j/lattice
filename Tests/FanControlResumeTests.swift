@@ -172,6 +172,7 @@ enum FanControlResumeContract {
         var recoveryPollInterval = 2
         var checkingUnregister = false
         var registrationAttemptedVersion: String?
+        var reloadedHelper = false
         var requestGeneration = 0
         var requestInFlight: FanControlRequest?
         var panelIsVisible = false
@@ -311,6 +312,31 @@ enum FanControlResumeContract {
         service.requestStatus()
         suite.expect(defaults.string(forKey: DefaultsKey.fanControlHelperVersion) == Service.helperVersion,
                      "a compatible status reply still initializes an unversioned registration")
+
+        for available in [true, false] {
+            reset(stored: nil)
+            Environment.available = available
+            func loseConnection() {
+                service.connection = Invalidating()
+                _ = service.beginRequest()
+                service.connectionLost(service.connection!)
+            }
+            service.accessState = .requiresApproval
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == 0, "a helper without approval is never loaded by itself")
+            service.accessState = .enabled
+            loseConnection()
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == (available ? 1 : 0)
+                            && service.error == .helperUnavailable,
+                         "an allowed helper that never answers is loaded again once, and only while fan control is on")
+            service.statusResponse = .success(.empty)
+            service.requestStatus()
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == (available ? 2 : 0),
+                         "an answer allows one more attempt")
+            Environment.available = true
+        }
 
         reset(recovery: true)
         defaults.values[DefaultsKey.fanControlHelperVersion] = Service.helperVersion
