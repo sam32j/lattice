@@ -4,385 +4,287 @@
 import AppKit
 import SwiftUI
 
+/// The Command Bar page: its switch, with how the bar opens under it, then
+/// what it searches, the person's quick links, and what they changed or
+/// the bar learned, once there is any.
 struct CommandBarSettings: View {
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var service = CommandBarService.shared
     @ObservedObject private var secureInput = SecureInputMonitor.shared
     @AppStorage(DefaultsKey.commandBarShortcutEnabled) private var shortcutEnabled = false
+    @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
+    @AppStorage(DefaultsKey.notchCommandBar) private var opensFromIsland = true
+    @AppStorage(DefaultsKey.notchCommandBarStyle) private var islandStyle = NotchCommandBarStyle.droplet.rawValue
     @AppStorage(DefaultsKey.commandBarCompactMode) private var compactMode = false
-    @AppStorage(DefaultsKey.commandBarEmojiSkinTone) private var emojiSkinTone = ""
     @AppStorage(DefaultsKey.commandBarASCIILayoutEnabled) private var asciiLayoutEnabled = false
     @AppStorage(DefaultsKey.commandBarDisabledSources) private var disabledSources = ""
+    @AppStorage(DefaultsKey.commandBarFileScopes) private var fileScopesRaw = ""
+    @AppStorage(DefaultsKey.commandBarLinks) private var linksData = Data()
     @AppStorage(DefaultsKey.commandBarAliases) private var aliasesRaw = ""
     @AppStorage(DefaultsKey.commandBarPins) private var pinsRaw = ""
     @AppStorage(DefaultsKey.commandBarHidden) private var hiddenRaw = ""
-    @AppStorage(DefaultsKey.commandBarLinks) private var linksData = Data()
     @AppStorage(DefaultsKey.commandBarRowShortcuts) private var rowShortcutsRaw = ""
-    @AppStorage(DefaultsKey.commandBarFileScopes) private var fileScopesRaw = ""
-    @AppStorage(DefaultsKey.commandBarFileIgnores) private var fileIgnoresRaw = ""
+    @AppStorage(DefaultsKey.commandBarUsage) private var usageRaw = ""
     @State private var editing: CommandBarLink?
-    @State private var ignoreDraft = ""
-    @State private var showsFileOptions = false
-    @State private var showsLayoutOptions = false
+    /// Whether this Mac types with something besides a Latin layout.
+    @State private var offersASCIILayout = false
 
     private var text: CommandBarFeatureStrings { FeatureStrings.commandBar(l10n.language) }
-    /// The snippet library already says "save", "delete" and "name" in every
-    /// language; saying them twice would only mean two things to keep.
-    private var common: SnippetFeatureStrings { FeatureStrings.snippets(l10n.language) }
-    private var editLabel: String { FeatureStrings.screenshot(l10n.language).editButton }
-
-    /// The examples do double duty: they say what the bar can do, which no
-    /// list of toggles ever manages to.
-    private var examples: [String] {
-        ["100 km to mi", "2+2*3", "brightness 40", "fire", "battery"].filter {
-            $0 != "battery" || PowerSampler.hasInternalBattery
-        }
-    }
+    private var isOn: Bool { features.isAvailable(.commandBar) }
+    private var hasIsland: Bool { islandEnabled && features.isAvailable(.notch) }
 
     var body: some View {
-        Form {
-            Section {
-                FeatureActivationControl(feature: .commandBar).toggleStyle(.switch)
-                // One choice, open it or recenter it, so one row. Neither
-                // carries an icon: a ⌘ glyph in front of "Open the bar now"
-                // reads as the shortcut that opens it, which it is not.
-                HStack(spacing: 10) {
-                    Button(text.openButton) {
-                        CommandBarService.shared.show()
-                    }
-                    Button(text.resetPositionButton) {
-                        CommandBarService.shared.resetPanelPosition()
-                    }
-                    .disabled(!service.hasCustomPosition)
+        let customized = isOn ? customized : []
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                openingCard
+                    .settingsSectionAnchor(.commandBarGeneral, cornerRadius: 16)
+                    .settingsSearchable(FeatureStrings.commandBar(l10n.language).pageTitle,
+                                        anchor: .commandBarGeneral, feature: .commandBar,
+                                        aliases: [FeatureStrings.commandBar(l10n.language).openAt,
+                                                  FeatureStrings.commandBar(l10n.language).compactMode,
+                                                  "launcher", "spotlight", "raycast", "dynamic island", "floating window",
+                                                  "ABC layout", "input source"])
+                if isOn {
+                    sourcesCard
+                        .settingsSectionAnchor(.commandBarSources, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.commandBar(l10n.language).sourcesTitle,
+                                            anchor: .commandBarSources, feature: .commandBar,
+                                            aliases: [FeatureStrings.commandBar(l10n.language).filesTitle,
+                                                      "sources", "folders", "emoji", "clipboard", "menus"])
+                    linksCard
+                        .settingsSectionAnchor(.commandBarLinks, cornerRadius: 16)
+                        .settingsSearchable(FeatureStrings.commandBar(l10n.language).linksTitle,
+                                            anchor: .commandBarLinks, feature: .commandBar,
+                                            aliases: ["quicklinks", "script", "bookmark", "web search"])
                 }
-                // One row for the whole explanation. As separate rows the form
-                // drew a divider between every sentence, cutting one paragraph
-                // about one feature into four cards that looked like settings.
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(text.positionCaption)
-                    Text(text.settingsCaption)
-                    Label(text.privacyNote, systemImage: "lock.laptopcomputer")
-                    HStack(spacing: 6) {
-                        Text(text.tryTheseLabel)
-                            .foregroundStyle(.tertiary)
-                        ForEach(examples, id: \.self) { example in
-                            Text(example)
-                                .font(.system(size: 10.5, design: .rounded))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                        }
-                    }
-                    .padding(.top, 2)
+                if isOn, hasLearned || !customized.isEmpty {
+                    customizedCard(customized)
+                        .transition(.settingsReveal)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                // No callback: the bar reads this on every open, and opening
-                // Settings has already hidden it, so the two can never be on
-                // screen with a stale value between them.
-                CommandBarIslandSettings()
-                Toggle(text.compactModeToggle, isOn: $compactMode)
-                Text(text.compactModeCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if CommandBarPreferences.isEnabled(.emoji, disabledRaw: disabledSources) {
-                    Picker(text.emojiSkinToneLabel, selection: $emojiSkinTone) {
-                        ForEach(CommandBarEmoji.SkinTone.allCases) { tone in
-                            Text(tone.swatch).tag(tone.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Text(text.emojiSkinToneCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ShortcutPreferenceRow(role: .commandBar, label: text.shortcutToggle) {
-                    CommandBarService.shared.syncWithPreferences()
-                }
-                if shortcutEnabled, service.shortcutRegistrationFailed {
-                    Text(l10n.s.shortcutUnavailable)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-                if secureInput.holder != .off {
-                    SecureInputRow()
-                }
-                DisclosureHeaderRow(isExpanded: $showsLayoutOptions) {
-                    Text(FeatureStrings.recorder(l10n.language).moreOptions)
-                    Spacer()
-                }
-                if showsLayoutOptions {
-                    // Like compact mode this needs no callback: the bar reads
-                    // the toggle on every open, so there is no live state to
-                    // sync.
-                    Toggle(text.asciiLayoutToggle, isOn: $asciiLayoutEnabled)
-                    Text(text.asciiLayoutCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(text.pageTitle)
             }
-            .settingsFormSectionAnchor(.commandBarGeneral)
-            .settingsSearchable(FeatureStrings.commandBar(l10n.language).pageTitle,
-                                anchor: .commandBarGeneral, feature: .commandBar,
-                                aliases: ["launcher", "spotlight", "raycast", "calculator", "emoji", "app alias", "sources", "compact mode"])
-
-            Section {
-                ForEach(CommandBarSource.allCases) { source in
-                    Toggle(isOn: binding(for: source)) {
-                        Label(title(for: source), systemImage: source.symbolName)
-                    }
-                    .disabled(source.isAlwaysOn)
-                }
-            } header: {
-                Text(text.sourcesTitle)
-            } footer: {
-                Text(text.sourcesCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Text(text.filesCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if fileScopes.isEmpty {
-                    Text(text.filesEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(fileScopes, id: \.self) { scope in
-                    HStack(spacing: 8) {
-                        Image(systemName: "folder")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 16)
-                        Text(scope)
-                            .font(.system(size: 12))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer()
-                        Button(text.removeButton) { removeFileScope(scope) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-                Button {
-                    addFileScope()
-                } label: {
-                    Label(text.filesAddFolder, systemImage: "plus")
-                }
-                DisclosureHeaderRow(isExpanded: $showsFileOptions) {
-                    Text(FeatureStrings.recorder(l10n.language).moreOptions)
-                    Spacer()
-                }
-                if showsFileOptions {
-                    Group {
-                        Text(text.filesIgnoreCaption)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        ForEach(fileIgnores, id: \.self) { pattern in
-                            HStack(spacing: 8) {
-                                Image(systemName: "eye.slash")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 16)
-                                Text(pattern)
-                                    .font(.system(size: 12))
-                                    .lineLimit(1)
-                                Spacer()
-                                Button(text.removeButton) { removeFileIgnore(pattern) }
-                                    .buttonStyle(.bordered)
-                                    .controlSize(.mini)
-                            }
-                        }
-                        HStack(spacing: 8) {
-                            TextField(text.filesIgnorePlaceholder, text: $ignoreDraft)
-                                .textFieldStyle(.roundedBorder)
-                                .onSubmit { addFileIgnore() }
-                            Button(text.filesIgnoreAdd) { addFileIgnore() }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .disabled(ignoreDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                    }
-                    .disclosureIndent()
-                }
-            } header: {
-                Text(text.filesTitle)
-            }
-
-            Section {
-                if links.isEmpty {
-                    Text(text.linksEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(links) { link in
-                    HStack(spacing: 8) {
-                        Image(systemName: link.kind.symbolName)
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 16)
-                        Text(link.name)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        Text(link.destination)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer()
-                        Button(editLabel) { editing = link }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                        Button(text.removeButton) { removeLink(link) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-                Button {
-                    editing = CommandBarLink()
-                } label: {
-                    Label(text.linkAddButton, systemImage: "plus")
-                }
-            } header: {
-                Text(text.linksTitle)
-            }
-
-            Section {
-                if boundRows.isEmpty {
-                    Text(text.rowShortcutsEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(boundRows, id: \.key) { entry in
-                    HStack {
-                        Text(entry.alias)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                        Text(entry.title)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer()
-                        // A combination another app already holds never fires,
-                        // and a row showing a dead key is worse than no key.
-                        if service.refusedRowShortcutKeys.contains(entry.key) {
-                            Text(l10n.s.shortcutUnavailable)
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        }
-                        Button(text.removeButton) { removeRowShortcut(entry.key) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-            } header: {
-                Text(text.rowShortcutsTitle)
-            }
-
-            Section {
-                if named.isEmpty {
-                    Text(text.namedEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(named, id: \.key) { entry in
-                    HStack {
-                        Text(entry.alias)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                        Text(entry.title)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer()
-                        Button(text.removeButton) { removeAlias(entry.key) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-            } header: {
-                Text(text.namedTitle)
-            }
-
-            Section {
-                if pinned.isEmpty {
-                    Text(text.pinnedEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(pinned, id: \.key) { entry in
-                    HStack {
-                        Text(entry.title)
-                            .font(.system(size: 12))
-                            .lineLimit(1)
-                        Spacer()
-                        Button(text.removeButton) { removePin(entry.key) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-            } header: {
-                Text(text.pinnedTitle)
-            }
-
-            Section {
-                if hidden.isEmpty {
-                    Text(text.hiddenEmpty)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(hidden, id: \.key) { entry in
-                    HStack {
-                        Text(entry.title)
-                            .font(.system(size: 12))
-                            .lineLimit(1)
-                        Spacer()
-                        Button(text.removeButton) { unhide(entry.key) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                    }
-                }
-                Button(text.forgetAllButton) {
-                    CommandBarService.shared.forgetLearnedRanking()
-                }
-            } header: {
-                Text(text.hiddenTitle)
-            }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding(22)
         }
-        .formStyle(.grouped)
+        .toggleStyle(.switch)
         .observesSecureInput()
+        .onAppear {
+            offersASCIILayout = InputSourceSelection.offersLatinLayout(InputSourceSelection.snapshots())
+        }
         .sheet(item: $editing) { link in
-            CommandBarLinkEditor(draft: link, text: text, common: common) { saved in
+            CommandBarLinkEditor(draft: link, isNew: !links.contains { $0.id == link.id }) { saved in
                 save(saved)
                 editing = nil
             } cancel: {
                 editing = nil
             }
         }
-        .settingsExpansionAnimation(value: [showsLayoutOptions, showsFileOptions,
-            CommandBarPreferences.isEnabled(.emoji, disabledRaw: disabledSources)])
+        .settingsExpansionAnimation(value: [isOn, hasIsland, shortcutEnabled && service.shortcutRegistrationFailed,
+                                            secureInput.holder != .off, searchesFiles, customized.isEmpty, hasLearned])
+        .settingsExpansionAnimation(value: [fileScopes.count, links.count, customized.count])
     }
 
-    // MARK: - The places the person saved
+    // MARK: Opening
+
+    private enum Place: Hashable {
+        case window, top, island
+    }
+
+    private var place: Binding<Place> {
+        Binding {
+            guard opensFromIsland else { return .window }
+            return islandStyle == NotchCommandBarStyle.island.rawValue ? .island : .top
+        } set: { place in
+            opensFromIsland = place != .window
+            guard place != .window else { return }
+            islandStyle = (place == .island ? NotchCommandBarStyle.island : .droplet).rawValue
+        }
+    }
+
+    private var openingCard: some View {
+        SettingsCard {
+            SettingsRow(symbol: AppFeature.commandBar.symbolName,
+                        title: SettingsOwnershipStrings.enable(text.pageTitle, l10n.language)) {
+                FeatureActivationControl(feature: .commandBar)
+                    .labelsHidden()
+            }
+            if isOn {
+                openingRows
+                    .padding(.leading, settingsRowTextInset)
+                    .transition(.settingsReveal)
+            }
+        }
+    }
+
+    private var openingRows: some View {
+        VStack(alignment: .leading, spacing: SettingsCard<EmptyView>.headerSpacing) {
+            CompactShortcutPreferenceRow(title: UtilitySettingsCopy.open(text.pageTitle, l10n.language),
+                                         role: .commandBar, enabledKey: DefaultsKey.commandBarShortcutEnabled) {
+                CommandBarService.shared.syncWithPreferences()
+            }
+            if shortcutEnabled, service.shortcutRegistrationFailed {
+                Text(l10n.s.shortcutUnavailable)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .transition(.settingsReveal)
+            }
+            if secureInput.holder != .off {
+                SecureInputRow()
+                    .transition(.settingsReveal)
+            }
+            // Only with the Dynamic Island is there a choice.
+            if hasIsland {
+                SettingsControlRow(title: text.openAt) {
+                    Picker(text.openAt, selection: place) {
+                        Text(CaptureInterfaceStrings.localized(l10n.language).dynamicIsland).tag(Place.island)
+                        Text(text.topOfScreen).tag(Place.top)
+                        Text(text.centerOfScreen).tag(Place.window)
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                .transition(.settingsReveal)
+            }
+            SettingsToggleRow(title: text.compactMode, isOn: $compactMode)
+            if offersASCIILayout || asciiLayoutEnabled {
+                SettingsToggleRow(title: text.englishKeyboard, isOn: $asciiLayoutEnabled)
+            }
+        }
+    }
+
+    // MARK: What it searches
+
+    private var disabled: Set<CommandBarSource> {
+        CommandBarPreferences.disabledSources(from: disabledSources)
+    }
+
+    /// Kinds whose feature is off have nothing to offer, so they have no tile.
+    private var groups: [CommandBarSourceGroup] {
+        CommandBarSourceGroup.allCases.filter {
+            switch $0 {
+            case .clipboard: return features.isAvailable(.clipboardHistory)
+            case .snippets: return features.isAvailable(.textSnippets)
+            default: return true
+            }
+        }
+    }
+
+    /// Files are looked for only in chosen folders, so the kind is on once
+    /// there is one.
+    private var searchesFiles: Bool {
+        CommandBarSourceGroup.files.isOn(disabled: disabled) && !fileScopes.isEmpty
+    }
+
+    private func isOn(_ group: CommandBarSourceGroup) -> Bool {
+        group == .files ? searchesFiles : group.isOn(disabled: disabled)
+    }
+
+    private func toggle(_ group: CommandBarSourceGroup) {
+        let on = !isOn(group)
+        if group == .files, on, fileScopes.isEmpty {
+            fileScopesRaw = CommandBarFileSearchSupport.encodeList([CommandBarFileSearchSupport.homeScope])
+        }
+        disabledSources = CommandBarPreferences.storageValue(for: group.setting(on, in: disabled))
+        CommandBarService.shared.syncWithPreferences()
+    }
+
+    private var sourcesCard: some View {
+        SettingsCard(title: text.sourcesTitle) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: groups.count > 6 ? 4 : 3),
+                      spacing: 8) {
+                ForEach(groups) { group in
+                    SettingsChoiceTile(title: title(for: group), symbol: symbol(for: group), selected: isOn(group)) {
+                        toggle(group)
+                    }
+                    .accessibilityAddTraits(.isToggle)
+                }
+            }
+            if searchesFiles {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(text.filesTitle)
+                        Spacer(minLength: 12)
+                        SettingsCardAddButton(title: text.filesAddFolder) { addFileScope() }
+                    }
+                    ForEach(fileScopes, id: \.self) { scope in
+                        let isHome = scope == CommandBarFileSearchSupport.homeScope
+                        listRow(symbol: isHome ? "house" : "folder",
+                                title: isHome ? FileManager.default.displayName(atPath: NSHomeDirectory()) : scope) {
+                            writeFileScopes(fileScopes.filter { $0 != scope })
+                        }
+                    }
+                }
+                .transition(.settingsReveal)
+            }
+        }
+    }
+
+    private func title(for group: CommandBarSourceGroup) -> String {
+        switch group {
+        case .apps: return text.sourceApps
+        case .menus: return text.sourceMenus
+        case .files: return text.sourceFiles
+        case .clipboard: return text.sourceClipboard
+        case .snippets: return text.sourceSnippets
+        case .emoji: return text.sourceEmoji
+        case .selection: return text.kindSelection
+        case .settings: return text.sourceSettingsPages
+        }
+    }
+
+    private func symbol(for group: CommandBarSourceGroup) -> String {
+        group.sources[0].symbolName
+    }
+
+    private var fileScopes: [String] {
+        CommandBarFileSearchSupport.decodeList(fileScopesRaw)
+    }
+
+    /// Stored with a tilde, so the list still points somewhere after the home
+    /// folder is renamed.
+    private func addFileScope() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        writeFileScopes(fileScopes + panel.urls.map { ($0.path as NSString).abbreviatingWithTildeInPath })
+    }
+
+    private func writeFileScopes(_ scopes: [String]) {
+        fileScopesRaw = CommandBarFileSearchSupport.encodeList(scopes)
+        CommandBarService.shared.syncWithPreferences()
+    }
+
+    // MARK: Quick links
 
     private var links: [CommandBarLink] { CommandBarLinks.decode(linksData) }
 
-    /// Apps keep theirs on the Shortcuts page.
-    private var boundRows: [NamedRow] {
-        CommandBarRowShortcuts.decode(rowShortcutsRaw)
-            .filter { CommandBarRowShortcuts.app(forKey: $0.key) == nil }
-            .map { NamedRow(key: $0.key, title: title(forKey: $0.key), alias: $0.value.displayString) }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-    }
-
-    private func removeRowShortcut(_ key: String) {
-        var next = CommandBarRowShortcuts.decode(rowShortcutsRaw)
-        next.removeValue(forKey: key)
-        rowShortcutsRaw = CommandBarRowShortcuts.encode(next) ?? ""
-        CommandBarService.shared.syncWithPreferences()
+    @ViewBuilder
+    private var linksCard: some View {
+        let links = links
+        if links.isEmpty {
+            SettingsCard {
+                SettingsControlRow(title: text.linksTitle, caption: text.linksEmpty) {
+                    Button(text.linkAddButton) { editing = CommandBarLink() }
+                }
+            }
+        } else {
+            SettingsCard(title: text.linksTitle) {
+                SettingsCardAddButton(title: text.linkAddButton) { editing = CommandBarLink() }
+            } content: {
+                ForEach(links) { link in
+                    listRow(symbol: link.kind.symbolName, title: link.name, detail: link.destination) {
+                        linksData = CommandBarLinks.encode(links.filter { $0.id != link.id }) ?? Data()
+                    } open: {
+                        editing = link
+                    }
+                }
+            }
+        }
     }
 
     private func save(_ link: CommandBarLink) {
@@ -395,274 +297,144 @@ struct CommandBarSettings: View {
         linksData = CommandBarLinks.encode(next) ?? Data()
     }
 
-    private func removeLink(_ link: CommandBarLink) {
-        linksData = CommandBarLinks.encode(links.filter { $0.id != link.id }) ?? Data()
-    }
+    // MARK: Customized results
 
-    // MARK: - The lists, resolved to something readable
-
-    private struct NamedRow {
-        let key: String
+    /// One result and everything the person changed about it in the bar.
+    private struct Customized: Identifiable {
+        let id: String
         let title: String
-        let alias: String
+        let isPinned: Bool
+        let alias: String?
+        let shortcut: GlobalShortcut?
+        let isHidden: Bool
     }
 
-    /// A key whose row is not in the catalog right now (an app that was
-    /// removed) still shows, by its key, so nothing the person set can become
-    /// invisible and unremovable. An uninstalled hub feature is dropped
-    /// instead: its pin is not a leftover id.
-    private func title(forKey key: String) -> String {
-        service.entryTitle(forStableKey: key) ?? key
-    }
-
-    private var named: [NamedRow] {
-        CommandBarPreferences.decodeAliases(aliasesRaw)
-            .map { NamedRow(key: $0.key, title: title(forKey: $0.key), alias: $0.value) }
-            .sorted { $0.alias.localizedStandardCompare($1.alias) == .orderedAscending }
-    }
-
-    private var pinned: [NamedRow] {
-        CommandBarPreferences.listedPins(
-            CommandBarPreferences.decodePins(pinsRaw),
-            present: service.presentStableKeys)
-            .map { NamedRow(key: $0, title: title(forKey: $0), alias: "") }
-    }
-
-    private var hidden: [NamedRow] {
-        CommandBarPreferences.decodeHidden(hiddenRaw)
-            .sorted()
-            .map { NamedRow(key: $0, title: title(forKey: $0), alias: "") }
-    }
-
-    private func binding(for source: CommandBarSource) -> Binding<Bool> {
-        Binding {
-            CommandBarPreferences.isEnabled(source, disabledRaw: disabledSources)
-        } set: { isOn in
-            var current = CommandBarPreferences.disabledSources(from: disabledSources)
-            if isOn { current.remove(source) } else { current.insert(source) }
-            disabledSources = CommandBarPreferences.storageValue(for: current)
-            CommandBarService.shared.syncWithPreferences()
+    private var customized: [Customized] {
+        let pins = Set(CommandBarPreferences.listedPins(CommandBarPreferences.decodePins(pinsRaw),
+                                                        present: pinsRaw.isEmpty ? [] : service.presentStableKeys))
+        let aliases = CommandBarPreferences.decodeAliases(aliasesRaw)
+        // Apps keep theirs on the Shortcuts page.
+        let shortcuts = CommandBarRowShortcuts.decode(rowShortcutsRaw)
+            .filter { CommandBarRowShortcuts.app(forKey: $0.key) == nil }
+        let hidden = CommandBarPreferences.decodeHidden(hiddenRaw)
+        return pins.union(aliases.keys).union(shortcuts.keys).union(hidden).map { key in
+            // A key whose row is gone still shows, by its key, so nothing the
+            // person set becomes impossible to remove.
+            Customized(id: key,
+                       title: service.entryTitle(forStableKey: key)
+                           ?? CommandBarRowShortcuts.app(forKey: key).map(InstalledApps.name(of:)) ?? key,
+                       isPinned: pins.contains(key),
+                       alias: aliases[key], shortcut: shortcuts[key], isHidden: hidden.contains(key))
+        }
+        .sorted {
+            let order = $0.title.localizedStandardCompare($1.title)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
         }
     }
 
-    private func title(for source: CommandBarSource) -> String {
-        switch source {
-        case .actions: return text.sourceActions
-        case .apps: return text.sourceApps
-        case .menus: return text.sourceMenus
-        case .windows: return text.sourceWindows
-        case .quitApps: return text.sourceQuitApps
-        case .uninstallApps: return l10n.s.uninstallerName
-        case .settingsPages: return text.sourceSettingsPages
-        case .macSettings: return text.sourceMacSettings
-        case .snippets: return text.sourceSnippets
-        case .clipboard: return text.sourceClipboard
-        case .emoji: return text.sourceEmoji
-        case .folders: return text.sourceFolders
-        case .answers: return text.sourceAnswers
-        case .calculator: return text.sourceCalculator
-        case .selection: return text.sourceSelection
-        case .links: return text.linksTitle
-        case .files: return text.sourceFiles
-        case .killProcess: return FeatureStrings.processManager(l10n.language).pageTitle
+    /// Whether the order of the results already follows what was used.
+    private var hasLearned: Bool { !CommandBarUsage.decode(usageRaw).isEmpty }
+
+    private func customizedCard(_ rows: [Customized]) -> some View {
+        // settings-search-ignore: only there once something was changed in the bar
+        SettingsCard(title: text.customizedTitle) {
+            ForEach(rows) { row in
+                HStack(spacing: 8) {
+                    Text(row.title)
+                        .foregroundStyle(row.isHidden ? .secondary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 12)
+                    if row.isPinned { mark("pin.fill", text.pinnedTitle) }
+                    if row.isHidden { mark("eye.slash", text.actionHide) }
+                    if let alias = row.alias { badge(alias).help(text.namedTitle) }
+                    if let shortcut = row.shortcut {
+                        // A combination another app holds never fires.
+                        if service.refusedRowShortcutKeys.contains(row.id) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                                .help(l10n.s.shortcutUnavailable)
+                                .accessibilityLabel(l10n.s.shortcutUnavailable)
+                        }
+                        badge(shortcut.displayString)
+                    }
+                    removeButton(row.title) { reset(row.id) }
+                }
+            }
+            if hasLearned {
+                SettingsControlRow(title: text.mostUsedTitle) {
+                    Button(l10n.s.shortcutReset) { service.forgetLearnedRanking() }
+                }
+                .transition(.settingsReveal)
+            }
         }
     }
 
-    // MARK: - The folders a file search looks in
-
-    private var fileScopes: [String] {
-        CommandBarFileSearchSupport.decodeList(fileScopesRaw)
+    private func mark(_ symbol: String, _ label: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .help(label)
+            .accessibilityLabel(label)
     }
 
-    private var fileIgnores: [String] {
-        CommandBarFileSearchSupport.decodeList(fileIgnoresRaw)
+    private func badge(_ value: String) -> some View {
+        Text(value)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
-    /// Stored with a tilde, so a list made on one Mac still points somewhere
-    /// on another and a settings export stays portable.
-    private func addFileScope() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        let added = panel.urls.map { ($0.path as NSString).abbreviatingWithTildeInPath }
-        writeFileScopes(fileScopes + added)
-    }
-
-    private func removeFileScope(_ scope: String) {
-        writeFileScopes(fileScopes.filter { $0 != scope })
-    }
-
-    private func addFileIgnore() {
-        let pattern = ignoreDraft.trimmingCharacters(in: .whitespaces)
-        guard !pattern.isEmpty else { return }
-        ignoreDraft = ""
-        writeFileIgnores(fileIgnores + [pattern])
-    }
-
-    private func removeFileIgnore(_ pattern: String) {
-        writeFileIgnores(fileIgnores.filter { $0 != pattern })
-    }
-
-    /// Both lists are resolved once and kept, so typing never pays for
-    /// reading them; the service is told the moment they change.
-    private func writeFileScopes(_ scopes: [String]) {
-        fileScopesRaw = CommandBarFileSearchSupport.encodeList(scopes)
-        CommandBarService.shared.syncWithPreferences()
-    }
-
-    private func writeFileIgnores(_ patterns: [String]) {
-        fileIgnoresRaw = CommandBarFileSearchSupport.encodeList(patterns)
-        CommandBarService.shared.syncWithPreferences()
-    }
-
-    private func removeAlias(_ key: String) {
+    /// Puts one result back the way it came.
+    private func reset(_ key: String) {
+        pinsRaw = CommandBarPreferences.encodePins(CommandBarPreferences.decodePins(pinsRaw).filter { $0 != key })
         var aliases = CommandBarPreferences.decodeAliases(aliasesRaw)
-        aliases.removeValue(forKey: key)
-        aliasesRaw = CommandBarPreferences.encodeAliases(aliases) ?? ""
-    }
-
-    private func removePin(_ key: String) {
-        pinsRaw = CommandBarPreferences.encodePins(
-            CommandBarPreferences.decodePins(pinsRaw).filter { $0 != key })
-    }
-
-    private func unhide(_ key: String) {
-        var keys = CommandBarPreferences.decodeHidden(hiddenRaw)
-        keys.remove(key)
-        hiddenRaw = CommandBarPreferences.encodeHidden(keys)
+        if aliases.removeValue(forKey: key) != nil { aliasesRaw = CommandBarPreferences.encodeAliases(aliases) ?? "" }
+        var hidden = CommandBarPreferences.decodeHidden(hiddenRaw)
+        if hidden.remove(key) != nil { hiddenRaw = CommandBarPreferences.encodeHidden(hidden) }
+        var shortcuts = CommandBarRowShortcuts.decode(rowShortcutsRaw)
+        if shortcuts.removeValue(forKey: key) != nil { rowShortcutsRaw = CommandBarRowShortcuts.encode(shortcuts) ?? "" }
         CommandBarService.shared.syncWithPreferences()
     }
-}
 
-/// Saving a place: a name to call it by, where it goes, and the words that
-/// get filled in when it opens. Deliberately three fields and a picker — the
-/// person has to look at it once and know what to do.
-private struct CommandBarLinkEditor: View {
-    @State var draft: CommandBarLink
-    let text: CommandBarFeatureStrings
-    let common: SnippetFeatureStrings
-    let save: (CommandBarLink) -> Void
-    let cancel: () -> Void
+    // MARK: Rows
 
-    @ObservedObject private var l10n = L10n.shared
-
-    private var canSave: Bool {
-        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
-            && !draft.destination.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(text.linksTitle)
-                .font(.system(size: 15, weight: .semibold))
-
-            Picker("", selection: $draft.kind) {
-                Text(text.linkKindLink).tag(CommandBarLink.Kind.link)
-                Text(text.linkKindPlace).tag(CommandBarLink.Kind.place)
-                Text(text.linkKindScript).tag(CommandBarLink.Kind.script)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(common.nameLabel)
-                    .font(.caption)
+    private func listRow(symbol: String, title: String, detail: String? = nil,
+                         remove: @escaping () -> Void, open: (() -> Void)? = nil) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            Text(title)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .layoutPriority(1)
+            if let detail {
+                Text(detail)
                     .foregroundStyle(.secondary)
-                TextField("", text: $draft.name)
-                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(text.linkDestinationLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    TextField("", text: $draft.destination)
-                        .textFieldStyle(.roundedBorder)
-                    if draft.kind == .place || draft.kind == .script {
-                        // Typing a path by hand is how people get it wrong.
-                        Button(FeatureStrings.radialMenu(l10n.language).chooseButton) {
-                            chooseDestination()
-                        }
-                    }
-                }
+            Spacer(minLength: 12)
+            if let open {
+                Button(FeatureStrings.screenshot(l10n.language).editButton, action: open)
+                    .controlSize(.small)
             }
-
-            if draft.kind != .script {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(text.linkPlaceholdersHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 6) {
-                        ForEach(CommandBarLinkPlaceholder.allCases) { placeholder in
-                            Button {
-                                draft.destination += placeholder.token
-                            } label: {
-                                VStack(spacing: 1) {
-                                    Text(placeholder.token)
-                                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                    Text(meaning(of: placeholder))
-                                        .font(.system(size: 9))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                            }
-                            .buttonStyle(.plain)
-                            .help(meaning(of: placeholder))
-                        }
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(text.scriptHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Toggle(text.scriptRunsWithoutArgument, isOn: $draft.runsWithoutArgument)
-                        .font(.caption)
-                    Toggle(text.scriptRunsDirectly, isOn: $draft.runsDirectly)
-                        .font(.caption)
-                }
-            }
-
-            HStack {
-                Spacer()
-                Button(l10n.s.uninstallerCancel, action: cancel)
-                Button(common.saveButton) {
-                    var clean = draft
-                    clean.name = clean.name.trimmingCharacters(in: .whitespaces)
-                    clean.destination = clean.destination.trimmingCharacters(in: .whitespaces)
-                    save(clean)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!canSave)
-            }
-        }
-        .padding(20)
-        .frame(width: 440)
-        .settingsExpansionAnimation(value: draft.kind)
-    }
-
-    private func meaning(of placeholder: CommandBarLinkPlaceholder) -> String {
-        switch placeholder {
-        case .query: return text.placeholderQuery
-        case .clipboard: return text.placeholderClipboard
-        case .selection: return text.placeholderSelection
-        case .date: return text.placeholderDate
+            removeButton(title, action: remove)
         }
     }
 
-    private func chooseDestination() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        // A script is a file, never a folder; a place can be either.
-        panel.canChooseDirectories = draft.kind == .place
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        draft.destination = url.path
-        if draft.name.isEmpty { draft.name = url.lastPathComponent }
+    private func removeButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "minus.circle.fill")
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(text.removeButton)
+        .accessibilityLabel("\(text.removeButton): \(title)")
     }
 }

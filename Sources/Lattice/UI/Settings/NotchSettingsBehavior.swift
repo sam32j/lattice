@@ -104,16 +104,7 @@ extension NotchSettings {
     }
 
     func choice(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                // Symbols differ in height; the titles of neighbouring choices line up.
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
-            }.frame(maxWidth: .infinity, minHeight: 68).padding(8)
-                .foregroundStyle(selected ? Color.accentColor : .primary)
-                .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1) }
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        SettingsChoiceTile(title: title, symbol: symbol, selected: selected, action: action)
     }
 
     /// The one feature a page needs; Captures accepts any of several.

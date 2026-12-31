@@ -648,9 +648,19 @@ enum CommandBarFeatureTests {
                         "CommandBarPreferences.isActionRow($0.id, disabled: disabledCache)"),
                    "\(function) answers the actions list with the sources the person switched off, the same ones the empty bar and search drop")
         }
-        suite.expect(CommandBarSource.actions.isAlwaysOn
-                && CommandBarSource.allCases.filter(\.isAlwaysOn).count == 1,
-               "only the app's own actions cannot be switched off")
+        let switchable = CommandBarSourceGroup.allCases.flatMap(\.sources)
+        suite.expect(Set(switchable).count == switchable.count
+                && Set(switchable) == Set(CommandBarSource.allCases.filter { !$0.isAlwaysOn })
+                && CommandBarSource.actions.isAlwaysOn,
+               "every kind of result is in one tile of Settings or has no switch, as the app's own actions")
+        suite.expect(CommandBarPreferences.disabledSources(from: "folders,links,answers,calculator,emoji") == [.emoji],
+               "a kind that lost its switch is back on, whatever was stored")
+        let quitOff: Set<CommandBarSource> = [.quitApps, .emoji]
+        suite.expect(CommandBarSourceGroup.apps.isOn(disabled: quitOff)
+                && !CommandBarSourceGroup.emoji.isOn(disabled: quitOff)
+                && !CommandBarSourceGroup.apps.isOn(disabled: CommandBarSourceGroup.apps.setting(false, in: quitOff))
+                && CommandBarSourceGroup.apps.setting(true, in: quitOff) == [.emoji],
+               "a tile switches its whole kind and leaves the others as they are")
         suite.expect(CommandBarClipboardAccess.canUseHistory(captureEnabled: true,
                                                        hasSavedItems: false),
                "clipboard capture makes the command bar history available")
@@ -1244,15 +1254,15 @@ enum CommandBarFeatureTests {
                 && CommandBarPreferences.source(ofRowID: CommandBarPreferences.emojiBrowserRowID)
                     == .emoji,
                "every row knows which source it came from")
-        suite.expect(CommandBarPreferences.isEnabled(.folders, disabledRaw: "folders,emoji") == false
-                && CommandBarPreferences.isEnabled(.apps, disabledRaw: "folders,emoji") == true
+        suite.expect(CommandBarPreferences.isEnabled(.apps, disabledRaw: "apps,emoji") == false
+                && CommandBarPreferences.isEnabled(.menus, disabledRaw: "apps,emoji") == true
                 && CommandBarPreferences.isEnabled(.actions, disabledRaw: "actions") == true,
                "a switched off source stays off, and actions never can be")
-        suite.expect(CommandBarPreferences.storageValue(for: [.emoji, .folders, .actions])
-                == "emoji,folders",
+        suite.expect(CommandBarPreferences.storageValue(for: [.emoji, .apps, .actions])
+                == "apps,emoji",
                "the disabled list writes the same way every time")
-        suite.expect(CommandBarPreferences.disabledSources(from: "folders, nonsense ,emoji")
-                == Set([.folders, .emoji]),
+        suite.expect(CommandBarPreferences.disabledSources(from: "apps, nonsense ,emoji")
+                == Set([.apps, .emoji]),
                "an unknown source id is dropped instead of corrupting the set")
 
         var barAliases = CommandBarPreferences.settingAlias("codex", for: "app./Applications/Chat.app",

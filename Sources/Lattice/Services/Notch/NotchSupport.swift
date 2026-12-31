@@ -1782,7 +1782,7 @@ enum NotchControlItem: String, CaseIterable, Identifiable {
         case .recording: return "record.circle"
         case .speedTest: return "powermeter"
         case .mixer: return NotchModule.mixer.symbol
-        case .commandBar: return "command"
+        case .commandBar: return AppFeature.commandBar.symbolName
         case .scratchpad: return "note.text"
         case .music: return NotchModule.music.symbol
         case .timer: return NotchModule.timer.symbol

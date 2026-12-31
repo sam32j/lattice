@@ -124,6 +124,8 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case snippetsLibrary
     case snippetsList
     case commandBarGeneral
+    case commandBarSources
+    case commandBarLinks
     case openApps
     case notchBehavior
     case notchIdle
@@ -179,7 +181,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .radialMenuTriggers, .radialMenuProfiles: return .radialMenu
         case .shelfOptions, .shelfGestures, .shelfBehavior: return .shelf
         case .snippetsGeneral, .snippetsLibrary, .snippetsList: return .textSnippets
-        case .commandBarGeneral: return .commandBar
+        case .commandBarGeneral, .commandBarSources, .commandBarLinks: return .commandBar
         case .openApps: return .shortcuts
         case .notchBehavior, .notchIdle, .notchContent: return .notch
         case .agentsProviders, .agentsAlerts: return .agents

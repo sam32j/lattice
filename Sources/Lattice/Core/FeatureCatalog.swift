@@ -187,7 +187,7 @@ extension AppFeature {
         case .notch: return "macbook"
         case .radialMenu: return "circle.grid.cross"
         case .scratchpad: return "note.text"
-        case .commandBar: return "command"
+        case .commandBar: return "chevron.right.square"
         case .killProcess: return "waveform.path.ecg"
         case .videoDownloader: return "lattice.video.downloader" // LatticeSymbol.videoDownloaderSymbol
         case .monitorCPU: return "cpu"

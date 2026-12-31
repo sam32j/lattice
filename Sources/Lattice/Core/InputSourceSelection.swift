@@ -21,6 +21,13 @@ enum InputSourceSelection {
 
     // MARK: - Decisions (pure)
 
+    /// Whether borrowing a Latin layout can ever do something: one is enabled,
+    /// and so is a source that types something else.
+    static func offersLatinLayout(_ snapshots: [Snapshot]) -> Bool {
+        let latin = snapshots.filter { $0.isLayout && $0.isASCIICapable }.count
+        return latin > 0 && latin < snapshots.count
+    }
+
     /// The source to borrow when plain Latin typing is wanted, or nil when
     /// there is nothing to switch to: either the current source is already an
     /// ASCII layout, or none is enabled (a Mac set to Cyrillic and Greek
