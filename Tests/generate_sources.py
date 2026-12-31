@@ -2003,6 +2003,7 @@ def main():
     write("NotchMicMute.swift", "import Foundation\nextension NotchMicMuteTests {\nfinal class Service: State {\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    var showsPersistentMicMuteIndicator:", "    var persistentMicMuteGlyphSize:", "    var persistentMicMuteBoxWidth:",
+              "    private var persistentMicMuteEdge:",
               "    var persistentMicMuteSymmetric:", "    var persistentMicMuteSlot:", "    var persistentMicMuteExtraWidth:",
               "    var persistentMicMuteShift:", "    var persistentMicMuteCentreFromCamera:",
               "    private var persistentMicMuteStripRight:", "    private var closedRestingSurface:",

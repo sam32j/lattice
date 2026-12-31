@@ -1424,14 +1424,22 @@ final class NotchService: ObservableObject {
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
 
-    /// The indicator's glyph, as tall as the strip's own readings.
+    /// The indicator's glyph. A slashed microphone stands a tenth taller than
+    /// its font size, which here makes it as tall as the mark across the strip.
     var persistentMicMuteGlyphSize: CGFloat {
-        min(15, max(11, (geometry.stripHeight - 6) * 0.52))
+        min(11.5, max(9.5, (geometry.stripHeight - 6) * 0.4))
     }
 
-    /// The box the glyph is centred in.
+    /// The box the glyph is centred in, as large as the leading mark's, so the
+    /// two stand as far from their ends of the island.
     var persistentMicMuteBoxWidth: CGFloat {
-        (persistentMicMuteGlyphSize + 3).rounded()
+        (persistentMicMuteGlyphSize + 6).rounded()
+    }
+
+    /// From the strip's round end to the glyph's box, as the leading mark keeps it.
+    private var persistentMicMuteEdge: CGFloat {
+        let box = persistentMicMuteBoxWidth
+        return compactActivityGeometry.compactActivityEdgeInset(boxHeight: box, radius: box / 2)
     }
 
     /// Bare around a camera capsule, the indicator takes a wing of its own and
@@ -1448,8 +1456,7 @@ final class NotchService: ObservableObject {
     var persistentMicMuteSlot: CGFloat {
         let strip = compactActivityGeometry
         let box = persistentMicMuteBoxWidth
-        let glyph = persistentMicMuteGlyphSize
-        let edge = strip.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        let edge = persistentMicMuteEdge
         if persistentMicMuteSymmetric { return (NotchLayout.compactEdgeGap + box + edge).rounded() }
         // A strip's trailing reading already stands this far in from its end.
         let reading = min(16, strip.compactActivityContentHeight - 6) * 0.72
@@ -1503,9 +1510,7 @@ final class NotchService: ObservableObject {
     /// moves only the outline, as it does for the strip.
     var persistentMicMuteCentreFromCamera: CGFloat {
         measuring {
-            let glyph = persistentMicMuteGlyphSize
-            let edge = compactActivityGeometry.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
-            return persistentMicMuteStripRight + persistentMicMuteSlot - edge - persistentMicMuteBoxWidth / 2
+            persistentMicMuteStripRight + persistentMicMuteSlot - persistentMicMuteEdge - persistentMicMuteBoxWidth / 2
         }
     }
 
