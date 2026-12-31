@@ -30,6 +30,16 @@ struct NotchNotice: Equatable {
     var batteryCharging: Bool = false
     /// macOS CoreTypes UTType identifier for rendered `.accessory` product artwork.
     var productTypeID: String? = nil
+    /// Everything a notice switching among a few readings can say, this one
+    /// included. It keeps the room of the widest, so the island holds still
+    /// from one to the next.
+    var choices: [Words] = []
+
+    struct Words: Equatable {
+        let title: String
+        let detail: String
+    }
+
     /// The mark of a copied link Detrack URL took trackers out of.
     static let cleanedLinkSymbol = "link"
 
@@ -37,6 +47,12 @@ struct NotchNotice: Equatable {
         event == .clipboard && symbol == Self.cleanedLinkSymbol
     }
 
+    /// A mark that says it all, with one word beside it: a copy, the
+    /// microphone, Caps Lock. A charge is a reading, which shrinks instead.
+    var isSingleWord: Bool {
+        title.isEmpty && !detail.isEmpty && level == nil && notification == nil
+            && event != .battery && event != .accessory
+    }
 
     enum ClickTarget: Hashable {
         case event(NotchEvent, title: String, detail: String?)
@@ -92,6 +108,7 @@ struct NotchNotice: Equatable {
             let trailingWidth = fitted(max(detailWidth, maxPercentWidth) + 6)
             return NotchNoticeWings(leading: leadingWidth, trailing: trailingWidth)
         }
+        for words in choices { leading = max(leading, measured(words.title)) }
         // An empty title leaves the mark alone, without the space after it.
         let mark = fitted(leading > 0 ? leading + 18 + 8 : 18)
         guard level == nil else { return NotchNoticeWings(leading: mark, trailing: mark) }
@@ -112,7 +129,8 @@ struct NotchNotice: Equatable {
             let maxTextWidth = max(mutedWidth, unmutedWidth, detailWidth)
             return NotchNoticeWings(leading: mark, trailing: fitted(maxTextWidth))
         }
-        return NotchNoticeWings(leading: mark, trailing: fitted((detail as NSString).size(withAttributes: [.font: font]).width))
+        let widestDetail = choices.reduce(measured(detail)) { max($0, measured($1.detail)) }
+        return NotchNoticeWings(leading: mark, trailing: fitted(widestDetail))
     }
 
     /// The wider side, for what still takes one width for both.
@@ -1706,8 +1724,16 @@ final class NotchService: ObservableObject {
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
         guard let content = notice.notification else {
-            return layout.surface(content: layout.noticeContent(title: notice.title, detail: notice.detail,
-                                                                level: notice.level != nil),
+            if !notice.choices.isEmpty {
+                let room = layout.contentRoom(width: layout.availableWidth(geometry).rounded(.down), geometry: geometry)
+                return layout.surface(content: layout.choicesContent(notice.choices, room: room),
+                                      maximum: layout.Maximum.notice, geometry: geometry)
+            }
+            let room = layout.contentRoom(width: layout.availableWidth(geometry), geometry: geometry)
+            return layout.surface(content: notice.isSingleWord && !layout.wordFits(notice.detail, room: room)
+                                    ? layout.symbolWidth
+                                    : layout.noticeContent(title: notice.title, detail: notice.detail,
+                                                           level: notice.level != nil),
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
         return layout.surface(content: layout.notificationContent(title: content.compactTitle, message: content.compactDetail,
@@ -1720,6 +1746,15 @@ final class NotchService: ObservableObject {
     func compactStripSize(for activity: NotchCompactActivity, companion: NotchCompactActivity? = nil) -> CGSize {
         geometry.floats ? capsuleStripSize(for: activity, companion: companion)
             : compactGeometry(for: activity, companion: companion).compactActivitySize
+    }
+
+    /// Whether the menus left `width` enough for a strip to show all it
+    /// would with the bar to itself.
+    func capsuleStripFits(_ activity: NotchCompactActivity, companion: NotchCompactActivity?, width: CGFloat,
+                          geometry: NotchGeometry) -> Bool {
+        var unobstructed = geometry
+        unobstructed.compactSideRoom = geometry.screen.width
+        return capsuleStripSize(for: activity, companion: companion, geometry: unobstructed).width <= width + 0.5
     }
 
     /// Measured from what the capsule's views show, with their own measures,
@@ -3323,7 +3358,8 @@ final class NotchService: ObservableObject {
         let isMusicTrackNotice = incoming.event == .track && compactActivity == .music
         let transition: NotchContentTransition = !noticeCanPresent ? .none
             : isMusicTrackNotice ? .none
-            : notice == nil ? .reveal : notice?.event != incoming.event || noticeExpanded ? .replace : .none
+            : notice != nil && notice?.event == incoming.event && !noticeExpanded ? .none
+            : !incoming.choices.isEmpty ? .fitted : notice == nil ? .reveal : .replace
         // The same notice with a new reading only fits its width, steadily.
         noticeFitsInPlace = noticeCanPresent && !noticeExpanded && !keepsPreview && notice?.event == incoming.event
         mutatePresentation(transitionContent: transition) {
@@ -6834,7 +6870,9 @@ final class NotchService: ObservableObject {
         guard !isOwnSwitch else { return }
         // Like the volume reading, the code takes the value's place and the
         // source's own name stands where the meter would.
-        show(NotchNotice(event: .inputSource, title: reading.code, detail: reading.name, symbol: "keyboard"))
+        let choices = (InputSourceSelection.readings() + [reading]).map { NotchNotice.Words(title: $0.code, detail: $0.name) }
+        show(NotchNotice(event: .inputSource, title: reading.code, detail: reading.name, symbol: "keyboard",
+                         choices: choices))
     }
 
     private func startPower() {

@@ -1400,6 +1400,8 @@ enum NotchCapsuleLayout {
     static let symbolWidth: CGFloat = 16
     static let meterWidth: CGFloat = 56
     static let meterHeight: CGFloat = 4
+    /// The shortest meter that still reads as a level.
+    static let minimumMeterWidth: CGFloat = 24
     /// The equalizer's bars, as the music strip draws them.
     static var barsWidth: CGFloat { NotchLayout.compactMusicBarsWidth }
     /// SwiftUI can draw a line a little wider than AppKit measures it.
@@ -1500,6 +1502,39 @@ enum NotchCapsuleLayout {
         return CGSize(width: min(limit, max(resting, wanted)), height: geometry.stripHeight)
     }
 
+    /// What a surface `width` wide leaves its row between the insets.
+    static func contentRoom(width: CGFloat, leading: CGFloat = endPadding, geometry: NotchGeometry) -> CGFloat {
+        max(0, width - side(geometry) * 2 - leading - endPadding)
+    }
+
+    /// What a level shows in `room`. Beside long menus the meter shortens
+    /// first, then the reading goes; with no meter, a ring around the mark
+    /// tells the level instead.
+    static func levelParts(_ detail: String, room: CGFloat) -> (meter: CGFloat?, showsReading: Bool) {
+        let mark = symbolWidth + spacing, reading = spacing + levelReadingWidth(detail)
+        if room >= mark + minimumMeterWidth + reading { return (min(meterWidth, room - mark - reading), true) }
+        if room >= mark + minimumMeterWidth { return (min(meterWidth, room - mark), false) }
+        return (nil, false)
+    }
+
+    /// Whether a message has room for any of its words. Its mark alone, in
+    /// the middle, says more than a mark pushed aside by words cut to nothing.
+    static func messageShowsText(room: CGFloat) -> Bool { room >= symbolWidth + spacing + minimumMessageWidth }
+    static let minimumMessageWidth: CGFloat = 16
+    /// Whether a notice's one word fits whole, at most a little smaller.
+    /// Shrunk further it is hard to read, and cut short it says nothing its
+    /// mark does not, so then the mark stands alone in the bare capsule.
+    static func wordFits(_ word: String, room: CGFloat) -> Bool {
+        room >= symbolWidth + spacing + width(word, font: detailFont) * minimumWordScale
+    }
+    static let minimumWordScale: CGFloat = 0.85
+
+    /// Whether an event keeps a title worth reading beside its countdown.
+    static func calendarShowsTitle(room: CGFloat, leadTime: TimeInterval = NotchCalendarSupport.timeLeftLeadTime) -> Bool {
+        room >= calendarClockWidth(leadTime: leadTime) - markSpacing + spacing + minimumTitleWidth + groupSpacing
+    }
+    static let minimumTitleWidth: CGFloat = 28
+
     static func barsHeight(_ geometry: NotchGeometry) -> CGFloat { min(16, max(6, geometry.stripBodyHeight - 8)) }
 
     /// Two working agents share a smaller mark, each in a frame wider than it.
@@ -1531,6 +1566,27 @@ enum NotchCapsuleLayout {
         let detailWidth = width(detail, font: detailFont)
         return symbolWidth + spacing + width(title, font: titleFont) + (detailWidth > 0 ? groupSpacing + detailWidth : 0)
     }
+
+    /// A notice switching among a few readings: as wide as the widest of
+    /// them, or, where that has no room, as the widest title alone. A name
+    /// cut short says less than the code beside it.
+    static func choicesContent(_ choices: [NotchNotice.Words], room: CGFloat) -> CGFloat {
+        let titles = symbolWidth + spacing + choicesTitleWidth(choices)
+        let names = choices.map { width($0.detail, font: detailFont) }.max() ?? 0
+        return choicesShowDetail(choices, room: room) && names > 0 ? titles + groupSpacing + names : titles
+    }
+
+    /// Whether every one of them has room for its name, beside the widest title.
+    static func choicesShowDetail(_ choices: [NotchNotice.Words], room: CGFloat) -> Bool {
+        let names = choices.map { width($0.detail, font: detailFont) }.max() ?? 0
+        return symbolWidth + spacing + choicesTitleWidth(choices) + groupSpacing + names <= choicesRoom(room)
+    }
+
+    static func choicesTitleWidth(_ choices: [NotchNotice.Words]) -> CGFloat {
+        choices.map { width($0.title, font: titleFont) }.max() ?? 0
+    }
+
+    private static func choicesRoom(_ room: CGFloat) -> CGFloat { min(room, Maximum.notice - endPadding * 2) + 0.01 }
 
     /// A device's notice: its picture, its name when it has one, and the
     /// ring of its charge when it told it, as the capsule's row draws them.

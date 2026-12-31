@@ -219,6 +219,37 @@ enum NotchCapsuleTests {
                                        maximum: Layout.Maximum.notice, geometry: geometry)
             suite.expect(other == volume, "a level notice keeps one width while the value changes: \(value)%")
         }
+        // Crowded by the menus, a level shortens its meter, then drops its
+        // reading, then rings its mark; nothing it draws passes its ends.
+        let full = Layout.noticeContent(title: "Volume", detail: "60%", level: true)
+        for room in stride(from: CGFloat(0), through: full + 20, by: 1) {
+            let parts = Layout.levelParts("60%", room: room)
+            var drawn = Layout.symbolWidth
+            if let meter = parts.meter { drawn += Layout.spacing + meter }
+            if parts.showsReading { drawn += Layout.spacing + Layout.levelReadingWidth("60%") }
+            suite.expect((parts.meter == nil && !parts.showsReading || drawn <= room)
+                         && (parts.meter ?? Layout.minimumMeterWidth) >= Layout.minimumMeterWidth,
+                         "a level draws only what fits in \(room) points")
+        }
+        let bare = Layout.contentRoom(width: geometry.stripHeight + side * 2, geometry: geometry)
+        suite.expect(!Layout.messageShowsText(room: bare) && Layout.messageShowsText(room: 50),
+                     "a message in the bare round capsule is its mark alone, and keeps its words beside long menus")
+        for word in ["Copied", "Cleaned", "Скопировано"] {
+            let full = Layout.noticeContent(title: "", detail: word, level: false)
+            suite.expect(Layout.wordFits(word, room: full) && !Layout.wordFits(word, room: 49) && !Layout.wordFits(word, room: bare),
+                         "one word shows whole, and beside long menus leaves its mark alone rather than \(word) cut short")
+        }
+        let copied = NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: "doc.on.clipboard")
+        suite.expect(copied.isSingleWord
+                     && !NotchNotice(event: .battery, title: "", detail: "80%", symbol: "battery.100").isSingleWord
+                     && !NotchNotice(event: .timer, title: "Timer", detail: "Done", symbol: "timer").isSingleWord,
+                     "a charge keeps shrinking its reading, and a titled message its words")
+        let whole = Layout.levelParts("60%", room: Layout.contentRoom(width: volume.width, geometry: geometry))
+        suite.expect(whole.meter == Layout.meterWidth && whole.showsReading,
+                     "a level with the room it asked for shows its whole meter and its reading")
+        let squeezed = Layout.levelParts("60%", room: 50)
+        suite.expect(squeezed.meter == 28 && !squeezed.showsReading,
+                     "beside long menus a level keeps its mark and a shorter meter")
         for (first, second) in [("25min", "24min"), ("9m", "8m"), ("1h02", "1h59"), ("12:04", "59:59")] {
             let a = Layout.timerSurface(reading: first, companion: nil, workingAgents: 0, downloadPercent: false,
                                         geometry: geometry, language: .enUS)
@@ -260,6 +291,17 @@ enum NotchCapsuleTests {
             suite.expect(size.width <= max(crowded.restingSize(showsContent: false).width, crowded.cameraWidth + 20),
                          "crowded menus keep a capsule within their free room: \(name)")
         }
+        let sources = [NotchNotice.Words(title: "EN", detail: "U.S."),
+                       NotchNotice.Words(title: "ZH", detail: "Pinyin – Simplified")]
+        let widest = Layout.choicesContent(sources, room: 1000)
+        suite.expect(sources.allSatisfy { Layout.noticeContent(title: $0.title, detail: $0.detail, level: false) <= widest }
+                     && Layout.choicesContent(sources.reversed(), room: 1000) == widest
+                     && Layout.choicesShowDetail(sources, room: widest),
+                     "switching the input source keeps one width, with room for every name")
+        suite.expect(!Layout.choicesShowDetail(sources, room: widest - 1)
+                     && Layout.choicesContent(sources, room: widest - 1)
+                        == Layout.symbolWidth + Layout.spacing + Layout.choicesTitleWidth(sources),
+                     "beside long menus every source shows its code alone, never a name cut short")
     }
 
     private static func calendarLeadContracts(_ suite: TestSuite) {
