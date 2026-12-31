@@ -376,11 +376,15 @@ final class NotchService: ObservableObject {
         didSet {
             guard oldValue != heldDrag else { return }
             musicSwipe.cancel()
-            if heldDrag { dragTouches.start() } else { dragTouches.stop() }
         }
     }
     private let dragTouches = DragTouchFilter()
-    private var capturePreviewDragging = false
+    private var capturePreviewDragging = false {
+        didSet {
+            guard oldValue != capturePreviewDragging else { return }
+            if capturePreviewDragging { dragTouches.start() } else { dragTouches.stop() }
+        }
+    }
     private var shelfDragExitWork: DispatchWorkItem?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var subscriptions = Set<AnyCancellable>()

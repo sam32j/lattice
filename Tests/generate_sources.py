@@ -1721,6 +1721,7 @@ def main():
           + "var activeInternalDragIDs: [UUID] = []\nvar internalDragHoldsPackageContent = false\n"
           + "static let dragFileQueue = DispatchQueue(label: \"shelf-drag-test\")\n"
           + "weak var internalDragWindow: NSWindow?\nvar internalDragWasMerged = false\n"
+          + "let dragTouches = FileCacheDropRoutingContract.DragHoldState.Touches()\n"
           + "var panel: NSWindow?\nvar dockedPanel: NSWindow?\n"
           + "var isPinned = false\nvar isVisible = false\nvar dockedVisible = false\n"
           + "var removed: [UUID] = []\nvar protectedIDs: Set<UUID> = []\n"
@@ -2273,6 +2274,7 @@ def main():
           + declaration(canvas, "    override func performDragOperation(").replace("override func", "func", 1)
           + "}\nfinal class DragHold: DragHoldState {\n"
           + declaration(notch, "    private var heldDrag = false {").replace("private var", "var", 1)
+          + declaration(notch, "    private var capturePreviewDragging = false {").replace("private var", "var", 1)
           + "}\nfinal class GlassHost: GlassHostState {\n"
           + declaration(canvas, "    private func prepareGlass(").replace("private func", "func", 1)
               .replace(".now() + 1)", ".now() + 0.01)").replace(".now() + 0.3)", ".now() + 0.01)")

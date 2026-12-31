@@ -251,6 +251,7 @@ final class FileCacheService: ObservableObject {
     private weak var internalDragWindow: NSWindow?
     private var internalDragSource: NSDraggingSource?
     private var internalDragWasMerged = false
+    private let dragTouches = DragTouchFilter()
     /// The edge (and screen) a drag is currently dwelling near, before it has
     /// dwelled long enough to trigger a peek. Reset whenever the pointer
     /// leaves every edge's hot zone, so a fresh dwell always starts from
@@ -1568,6 +1569,7 @@ final class FileCacheService: ObservableObject {
         internalDragWasMerged = false
         internalDragHoldsPackageContent = containsPackageContent
         OutgoingDrag.begin()
+        dragTouches.start()
 #if LATTICE_DEVELOPMENT
         NotchTrace.watchMainThread("tile drag")
 #endif
@@ -1599,6 +1601,7 @@ final class FileCacheService: ObservableObject {
                 NotchService.shared.fileDragChanged(false, internalDrag: true)
             }
             internalDragWindow = nil
+            dragTouches.stop()
             OutgoingDrag.end()
 #if LATTICE_DEVELOPMENT
             NotchTrace.endWatch("tile drag dropped=\(dropAccepted)")

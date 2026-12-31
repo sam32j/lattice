@@ -198,10 +198,14 @@ enum FileCacheDropRoutingTests {
         let hold = Context.DragHold()
         hold.heldDrag = true
         hold.heldDrag = true
-        suite.expect(hold.dragTouches.calls == [true], "a file dragged out keeps the trackpad's raw touches out of the app")
         hold.heldDrag = false
-        suite.expect(hold.dragTouches.calls == [true, false] && hold.musicSwipe.cancels == 2,
-                     "the trackpad's touches return as the drag ends")
+        suite.expect(hold.musicSwipe.cancels == 2 && hold.dragTouches.calls.isEmpty,
+                     "a file held over the island cancels a swipe, and its own drag looks after the trackpad")
+        hold.capturePreviewDragging = true
+        hold.capturePreviewDragging = true
+        suite.expect(hold.dragTouches.calls == [true], "a capture dragged out keeps the trackpad's raw touches out of the app")
+        hold.capturePreviewDragging = false
+        suite.expect(hold.dragTouches.calls == [true, false], "the trackpad's touches return as the drag ends")
 
         let canvas = Context.Canvas()
         var exits = 0
