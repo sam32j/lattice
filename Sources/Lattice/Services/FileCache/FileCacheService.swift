@@ -2689,7 +2689,10 @@ final class FileCacheService: ObservableObject {
 
     // MARK: - Panel
 
-    func toggle() { isVisible ? hide() : showWindow() }
+    /// The shortcut closes what it opened, in the island or in the window.
+    func toggle() {
+        if isVisible { hide() } else if !NotchService.shared.openShelf(toggle: true) { showWindow() }
+    }
 
     /// With the option on and Finder in front, the shortcut brings the
     /// selected files along, like dragging them onto the shelf. Without a
@@ -2724,7 +2727,7 @@ final class FileCacheService: ObservableObject {
                         self.toggle()
                         return
                     }
-                    if self.addFiles(urls) { self.showWindow() } else { self.toggle() }
+                    if self.addFiles(urls) { self.summon() } else { self.toggle() }
                 }
             }
         }
@@ -2756,12 +2759,15 @@ final class FileCacheService: ObservableObject {
         }
     }
 
-    /// Opens File Cache where it lives: its page in the Dynamic Island while
-    /// that keeps the files, and the window otherwise.
-    func summon() {
+    /// Opens File Cache where its settings say: on its page in the Dynamic
+    /// Island, or in the window.
+    func summon(origin: CapturePresentationRouting.Origin = .external) {
         guard AppFeature.shelf.isAvailable,
               UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled) else { return }
-        if NotchService.shared.openShelf() { return }
+        if NotchService.shared.openShelf(origin: origin) {
+            if isVisible { hide() }
+            return
+        }
         showWindow()
     }
 

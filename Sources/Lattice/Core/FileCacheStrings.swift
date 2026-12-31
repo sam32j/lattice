@@ -6,7 +6,7 @@ import Foundation
 /// Localized strings for File Cache: its settings, its window and its page in
 /// the Dynamic Island.
 struct FileCacheStrings {
-    let islandKeeps: String
+    let openAt: String
     let dropTarget: String
     let dropTargetCaption: String
     let shake: String
@@ -31,7 +31,7 @@ extension FeatureStrings {
     static func fileCache(_ language: AppLanguage) -> FileCacheStrings {
         switch language {
         case .enUS: return FileCacheStrings(
-            islandKeeps: "Keep files in the Dynamic Island",
+            openAt: "Open File Cache at",
             dropTarget: "Show a drop target while dragging files",
             dropTargetCaption: "Drop files on it, or click it to open File Cache.",
             shake: "Shake to open",
@@ -51,7 +51,7 @@ extension FeatureStrings {
             makeGIF: "Make GIF…",
             extractText: "Extract Text…")
         case .ptBR: return FileCacheStrings(
-            islandKeeps: "Manter arquivos na Ilha Dinâmica",
+            openAt: "Abrir cache de arquivos em",
             dropTarget: "Mostrar uma área para soltar ao arrastar arquivos",
             dropTargetCaption: "Solte arquivos nela ou clique para abrir o cache de arquivos.",
             shake: "Agitar para abrir",
@@ -71,7 +71,7 @@ extension FeatureStrings {
             makeGIF: "Criar GIF…",
             extractText: "Extrair texto…")
         case .tr: return FileCacheStrings(
-            islandKeeps: "Dosyaları Dinamik Ada’da tut",
+            openAt: "Dosya önbelleğini şurada aç",
             dropTarget: "Dosya sürüklerken bırakma alanı göster",
             dropTargetCaption: "Dosyaları üzerine bırakın veya Dosya önbelleğini açmak için tıklayın.",
             shake: "Açmak için salla",
@@ -91,7 +91,7 @@ extension FeatureStrings {
             makeGIF: "GIF oluştur…",
             extractText: "Metni çıkar…")
         case .ru: return FileCacheStrings(
-            islandKeeps: "Хранить файлы в Динамическом острове",
+            openAt: "Открывать кэш файлов в",
             dropTarget: "Показывать область для файлов при перетаскивании",
             dropTargetCaption: "Перетащите на неё файлы или нажмите, чтобы открыть кэш файлов.",
             shake: "Открывать встряхиванием",
@@ -111,7 +111,7 @@ extension FeatureStrings {
             makeGIF: "Создать GIF…",
             extractText: "Извлечь текст…")
         case .es: return FileCacheStrings(
-            islandKeeps: "Guardar archivos en Isla Dinámica",
+            openAt: "Abrir la caché de archivos en",
             dropTarget: "Mostrar una zona para soltar al arrastrar archivos",
             dropTargetCaption: "Suelta archivos en ella o haz clic para abrir la caché de archivos.",
             shake: "Agitar para abrir",
@@ -131,7 +131,7 @@ extension FeatureStrings {
             makeGIF: "Crear GIF…",
             extractText: "Extraer texto…")
         case .sk: return FileCacheStrings(
-            islandKeeps: "Uchovávať súbory v Dynamickom ostrove",
+            openAt: "Otvárať vyrovnávaciu pamäť v",
             dropTarget: "Pri presúvaní súborov zobraziť miesto na pustenie",
             dropTargetCaption: "Pustite naň súbory alebo kliknutím otvorte vyrovnávaciu pamäť.",
             shake: "Otvoriť potrasením",
@@ -151,7 +151,7 @@ extension FeatureStrings {
             makeGIF: "Vytvoriť GIF…",
             extractText: "Extrahovať text…")
         case .de: return FileCacheStrings(
-            islandKeeps: "Dateien in der Dynamic Island aufbewahren",
+            openAt: "Dateicache öffnen in",
             dropTarget: "Beim Bewegen von Dateien eine Ablagefläche zeigen",
             dropTargetCaption: "Lege Dateien darauf ab oder klicke darauf, um den Dateicache zu öffnen.",
             shake: "Durch Schütteln öffnen",
@@ -171,7 +171,7 @@ extension FeatureStrings {
             makeGIF: "GIF erstellen …",
             extractText: "Text extrahieren …")
         case .fr: return FileCacheStrings(
-            islandKeeps: "Conserver les fichiers dans Dynamic Island",
+            openAt: "Ouvrir le cache de fichiers dans",
             dropTarget: "Afficher une zone de dépôt en faisant glisser des fichiers",
             dropTargetCaption: "Déposez-y des fichiers ou cliquez dessus pour ouvrir le cache de fichiers.",
             shake: "Secouer pour ouvrir",
@@ -191,7 +191,7 @@ extension FeatureStrings {
             makeGIF: "Créer un GIF…",
             extractText: "Extraire le texte…")
         case .it: return FileCacheStrings(
-            islandKeeps: "Conserva i file nella Dynamic Island",
+            openAt: "Apri la cache file in",
             dropTarget: "Mostra un’area di rilascio quando trascini i file",
             dropTargetCaption: "Rilascia i file sull’area o fai clic per aprire la cache file.",
             shake: "Scuoti per aprire",
@@ -211,7 +211,7 @@ extension FeatureStrings {
             makeGIF: "Crea GIF…",
             extractText: "Estrai testo…")
         case .ja: return FileCacheStrings(
-            islandKeeps: "ファイルをDynamic Islandに保管",
+            openAt: "ファイルキャッシュを開く場所",
             dropTarget: "ファイルのドラッグ中にドロップ先を表示",
             dropTargetCaption: "ファイルをドロップするか、クリックしてファイルキャッシュを開きます。",
             shake: "シェイクして開く",
@@ -231,7 +231,7 @@ extension FeatureStrings {
             makeGIF: "GIFを作成…",
             extractText: "テキストを抽出…")
         case .ko: return FileCacheStrings(
-            islandKeeps: "Dynamic Island에 파일 보관",
+            openAt: "파일 캐시 열기 위치",
             dropTarget: "파일을 드래그할 때 놓을 영역 표시",
             dropTargetCaption: "파일을 놓거나 클릭하여 파일 캐시를 엽니다.",
             shake: "흔들어서 열기",
@@ -251,7 +251,7 @@ extension FeatureStrings {
             makeGIF: "GIF 만들기…",
             extractText: "텍스트 추출…")
         case .uk: return FileCacheStrings(
-            islandKeeps: "Зберігати файли в Динамічному острові",
+            openAt: "Відкривати кеш файлів у",
             dropTarget: "Показувати область для файлів під час перетягування",
             dropTargetCaption: "Перетягніть на неї файли або клацніть, щоб відкрити кеш файлів.",
             shake: "Відкривати струшуванням",
@@ -271,7 +271,7 @@ extension FeatureStrings {
             makeGIF: "Створити GIF…",
             extractText: "Видобути текст…")
         case .zhHans: return FileCacheStrings(
-            islandKeeps: "在灵动岛中保留文件",
+            openAt: "打开文件缓存于",
             dropTarget: "拖移文件时显示投放区",
             dropTargetCaption: "将文件拖到上面，或点按以打开文件缓存。",
             shake: "晃动以打开",
@@ -291,7 +291,7 @@ extension FeatureStrings {
             makeGIF: "制作 GIF…",
             extractText: "提取文本…")
         case .zhTW: return FileCacheStrings(
-            islandKeeps: "在動態島中保留檔案",
+            openAt: "打開檔案快取於",
             dropTarget: "拖移檔案時顯示拖放區",
             dropTargetCaption: "將檔案拖到上面，或按一下以打開檔案快取。",
             shake: "搖動以打開",
@@ -311,7 +311,7 @@ extension FeatureStrings {
             makeGIF: "製作 GIF…",
             extractText: "擷取文字…")
         case .zhHK: return FileCacheStrings(
-            islandKeeps: "在動態島中保留檔案",
+            openAt: "開啟檔案快取於",
             dropTarget: "拖移檔案時顯示拖放區",
             dropTargetCaption: "將檔案拖到上面，或按一下以開啟檔案快取。",
             shake: "搖動以開啟",

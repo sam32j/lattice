@@ -167,7 +167,7 @@ extension SettingsSearchCondition {
             return UserDefaults.standard.bool(forKey: DefaultsKey.notchEnabled)
                 && FeatureRuntime.shared.isAvailable(.notch)
         case .fileCacheFloats:
-            return !evaluateLive(.islandEnabled) || !IslandDestination.files.isShown(in: .standard)
+            return !NotchSupport.routesShelf()
         case .agentsEnabled:
             return UserDefaults.standard.bool(forKey: DefaultsKey.notchAgentsEnabled)
                 && FeatureRuntime.shared.isAvailable(.notchAgents)

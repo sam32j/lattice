@@ -3,8 +3,8 @@
 
 import SwiftUI
 
-/// The File Cache page: the main switch in the title bar, then where dragged
-/// files are taken in, the floating window, and what happens to the files.
+/// The File Cache page: the main switch in the title bar, then where it opens
+/// and takes dragged files in, the floating window, and what happens to the files.
 struct FileCacheSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var features = FeatureRuntime.shared
@@ -21,21 +21,21 @@ struct FileCacheSettings: View {
     @AppStorage(DefaultsKey.shelfClearOnClose) private var clearOnClose = false
     @AppStorage(DefaultsKey.notchEnabled) private var islandEnabled = false
     @AppStorage(DefaultsKey.notchDragReveal) private var dragReveal = true
-    // The island's own page switch moves the choice as well.
+    // The island's own page switch and, in Automatic, where Lattice opens move
+    // the choice as well.
+    @AppStorage(DefaultsKey.shelfPresentationDestination) private var destination = ""
     @AppStorage(DefaultsKey.notchShelf) private var islandRoute = true
     @AppStorage(DefaultsKey.notchHiddenModules) private var hiddenPages = ""
+    @AppStorage(DefaultsKey.launcherShortcutTarget) private var latticeTarget = ""
 
     private var text: FileCacheStrings { FeatureStrings.fileCache(l10n.language) }
     private var name: String { SettingsOwnershipStrings.text(.fileCache, l10n.language) }
     private var hasIsland: Bool { islandEnabled && features.isAvailable(.notch) }
-    /// Whether the island keeps the files too, which its own page switch turns
-    /// on and off as well.
+    /// Whether dragged files are taken in at the island.
     private var onIsland: Bool {
-        _ = (islandRoute, hiddenPages)
-        return hasIsland && IslandDestination.files.isShown(in: .standard)
+        _ = (destination, islandRoute, hiddenPages, latticeTarget)
+        return hasIsland && NotchSupport.routesShelf()
     }
-    /// Whether anything but the shortcut can open File Cache, which is all the
-    /// app list holds back.
 
     var body: some View {
         Group {
@@ -64,11 +64,15 @@ struct FileCacheSettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 placeCard
                     .settingsSectionAnchor(.shelfOptions, cornerRadius: 16)
-                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).islandKeeps,
+                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).openAt,
                                         anchor: .shelfOptions, feature: .shelf,
                                         shownWhen: DefaultsKey.shelfEnabled,
                                         shownIf: .islandEnabled,
-                                        aliases: ["dynamic island"])
+                                        aliases: ["dynamic island", "floating window"])
+                    .settingsSearchable(FeatureStrings.fileCache(l10n.language).shortcut,
+                                        anchor: .shelfOptions, feature: .shelf,
+                                        shownWhen: DefaultsKey.shelfEnabled,
+                                        aliases: [l10n.s.shelfShortcutFinderSelection, "shortcut", "finder selection"])
                     .settingsSearchable(FeatureStrings.fileCache(l10n.language).dropTarget,
                                         anchor: .shelfOptions, feature: .shelf,
                                         shownWhen: DefaultsKey.shelfEnabled,
@@ -85,10 +89,8 @@ struct FileCacheSettings: View {
                                         anchor: .shelfGestures, feature: .shelf,
                                         shownWhen: DefaultsKey.shelfEnabled,
                                         aliases: [FeatureStrings.fileCache(l10n.language).edge,
-                                                  FeatureStrings.fileCache(l10n.language).shortcut,
-                                                  l10n.s.shelfShortcutFinderSelection, l10n.s.shelfClearOnClose,
-                                                  "floating window", "shake", "edge drag", "shortcut", "finder selection",
-                                                  "clear on close"])
+                                                  l10n.s.shelfClearOnClose,
+                                                  "floating window", "shake", "edge drag", "clear on close"])
                 filesCard
                     .settingsSectionAnchor(.shelfBehavior, cornerRadius: 16)
                     .settingsSearchable(l10n.s.shelfRemoveAfterDrop,
@@ -105,15 +107,32 @@ struct FileCacheSettings: View {
                                             shortcutAddsFinderSelection, shelf.hotkeyRegistrationFailed])
     }
 
-    // MARK: Dragged files
+    // MARK: Opening
 
-    /// The island and the menu bar are one choice: files are dropped at the
-    /// one or below the other.
     private var placeCard: some View {
         SettingsCard {
-            if hasIsland {
-                SettingsToggleRow(title: text.islandKeeps, isOn: islandKeeps)
+            CompactShortcutPreferenceRow(title: text.shortcut,
+                                         role: .shelf, enabledKey: DefaultsKey.shelfShortcutEnabled) {
+                shelf.syncHotkey()
+            }
+            if shortcutEnabled {
+                if shelf.hotkeyRegistrationFailed {
+                    Text(l10n.s.shortcutUnavailable)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .transition(.settingsReveal)
+                }
+                SettingsToggleRow(title: l10n.s.shelfShortcutFinderSelection,
+                                  caption: shortcutAddsFinderSelection ? l10n.s.finderAutomationNote : text.finderCaption,
+                                  isOn: $shortcutAddsFinderSelection)
                     .transition(.settingsReveal)
+            }
+            // Only with the Dynamic Island is there a choice.
+            if hasIsland {
+                SettingsControlRow(title: text.openAt) {
+                    IslandPagePicker(title: text.openAt, routing: .files) { shelf.syncWithPreferences() }
+                }
+                .transition(.settingsReveal)
             }
             // One row either way, so only its caption goes as the place changes.
             SettingsToggleRow(title: text.dropTarget, caption: onIsland ? nil : text.dropTargetCaption,
@@ -139,13 +158,6 @@ struct FileCacheSettings: View {
         }
     }
 
-    private var islandKeeps: Binding<Bool> {
-        Binding(get: { onIsland }, set: { keeps in
-            IslandDestination.files.setShown(keeps, in: .standard)
-            syncDestination()
-        })
-    }
-
     // MARK: Floating window
 
     private var windowCard: some View {
@@ -154,22 +166,6 @@ struct FileCacheSettings: View {
                 .onChange(of: shake) { _, _ in shelf.syncDragMonitor() }
             SettingsToggleRow(title: text.edge, caption: text.edgeCaption, isOn: $edgeDrag)
                 .onChange(of: edgeDrag) { _, _ in shelf.syncDragMonitor() }
-            CompactShortcutPreferenceRow(title: text.shortcut,
-                                         role: .shelf, enabledKey: DefaultsKey.shelfShortcutEnabled) {
-                shelf.syncHotkey()
-            }
-            if shortcutEnabled {
-                if shelf.hotkeyRegistrationFailed {
-                    Text(l10n.s.shortcutUnavailable)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .transition(.settingsReveal)
-                }
-                SettingsToggleRow(title: l10n.s.shelfShortcutFinderSelection,
-                                  caption: shortcutAddsFinderSelection ? l10n.s.finderAutomationNote : text.finderCaption,
-                                  isOn: $shortcutAddsFinderSelection)
-                    .transition(.settingsReveal)
-            }
             SettingsToggleRow(title: l10n.s.shelfClearOnClose, caption: text.pinnedStay, isOn: $clearOnClose)
         }
     }

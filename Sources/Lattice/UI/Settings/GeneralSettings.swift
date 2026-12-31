@@ -153,7 +153,11 @@ struct GeneralSettings: View {
                                 caption: menuIconCaption) {
                         let selectionBinding = Binding(
                             get: { LauncherShortcutTarget(rawValue: preferredTarget)?.rawValue ?? LauncherShortcutTarget.automatic.rawValue },
-                            set: { preferredTarget = $0 }
+                            set: {
+                                preferredTarget = $0
+                                // In Automatic, dragged files go where Lattice opens.
+                                FileCacheService.shared.syncWithPreferences()
+                            }
                         )
                         Picker(SettingsFollowupStrings.text(.openLatticeIn, l10n.language), selection: selectionBinding) {
                             Text(SettingsOwnershipStrings.text(.floatingWindow, l10n.language))

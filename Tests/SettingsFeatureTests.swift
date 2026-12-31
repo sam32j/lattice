@@ -260,6 +260,7 @@ enum SettingsFeatureTests {
                 && backupKeys.contains(DefaultsKey.scratchpadRetention)
                 && backupKeys.contains(DefaultsKey.scratchpadCloseOnClickOutside)
                 && backupKeys.contains(DefaultsKey.scratchpadPresentationDestination)
+                && backupKeys.contains(DefaultsKey.shelfPresentationDestination)
                 // The pad's own text is the user's material, kept in the app's
                 // private container instead (issue #1197).
                 && !backupKeys.contains(DefaultsKey.scratchpadDocument),

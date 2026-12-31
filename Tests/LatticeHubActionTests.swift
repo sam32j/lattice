@@ -70,7 +70,7 @@ enum LatticeHubContract {
             return true
         }
         func showHistoryWindow() { events.append(name + ".showHistoryWindow") }
-        func summon() { events.append(name + ".summon") }
+        func summon(origin: CapturePresentationRouting.Origin) { events.append(name + ".summon") }
         func activate() { events.append(name + ".activate") }
         func open(_ module: NotchModule) { events.append(name + ".open" + module.rawValue.capitalized) }
         func perform(_ action: () -> Void) { action() }

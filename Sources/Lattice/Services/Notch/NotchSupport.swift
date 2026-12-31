@@ -1854,7 +1854,7 @@ enum NotchQuickUtility: String, CaseIterable, Identifiable {
     /// hosted natively in the island, or `nil` when it opens externally or in
     /// the Hub. Shared between activation and selected-bubble highlighting so
     /// the two cannot drift.
-    func islandModule(routesShelf: Bool = NotchSupport.routesShelf(),
+    func islandModule(routesShelf: Bool = IslandPageRouting.files.opensInIsland(origin: .dynamicIsland),
                       availableModules: [NotchModule]) -> NotchModule? {
         switch self {
         case .shelf:
@@ -1878,7 +1878,7 @@ enum NotchQuickUtility: String, CaseIterable, Identifiable {
 
     func isSelected(selectedModule: NotchModule,
                     matchesHubItem: Bool,
-                    routesShelf: Bool = NotchSupport.routesShelf(),
+                    routesShelf: Bool = IslandPageRouting.files.opensInIsland(origin: .dynamicIsland),
                     availableModules: [NotchModule]) -> Bool {
         if let module = islandModule(routesShelf: routesShelf, availableModules: availableModules) {
             return selectedModule == module
@@ -2708,14 +2708,14 @@ enum NotchSupport {
             && modules(in: defaults).contains(.snippets)
     }
 
-    /// Whether the island is on and shows its Files module, whichever window
-    /// the user chose for the shelf.
+    /// Whether the island is on and shows its Files page, wherever File Cache opens.
     static func showsFiles(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && modules(in: defaults).contains(.files)
     }
 
+    /// Whether dragged files and File Cache's shortcut go to the island.
     static func routesShelf(in defaults: UserDefaults = .standard) -> Bool {
-        showsFiles(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShelf)
+        IslandPageRouting.files.opensInIsland(origin: .external, in: defaults)
     }
 
     static func revealsShelfDrag(in defaults: UserDefaults = .standard) -> Bool {

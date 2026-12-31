@@ -368,10 +368,8 @@ final class LatticeHubService: ObservableObject {
         case .clipboard:
             hideThenOpen(after: 0.1) { ClipboardHistoryService.shared.showHistoryWindow() }
         case .shelf:
-            hide()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                FileCacheService.shared.summon()
-            }
+            let origin: CapturePresentationRouting.Origin = isVisible ? .floatingWindow : .dynamicIsland
+            hideThenOpen { FileCacheService.shared.summon(origin: origin) }
         case .textSnippets:
             let origin: CapturePresentationRouting.Origin = isVisible ? .floatingWindow : .dynamicIsland
             hideThenOpen { SnippetLibraryService.shared.show(origin: origin) }

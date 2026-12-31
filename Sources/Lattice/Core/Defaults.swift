@@ -182,6 +182,7 @@ enum DefaultsKey {
     static let shelfShortcut = "shelfShortcut"            // GlobalShortcut storage value
     static let shelfShakeToOpen = "shelfShakeToOpen"
     static let shelfDropZoneEnabled = "shelfDropZoneEnabled"
+    static let shelfPresentationDestination = "shelfPresentationDestination" // automatic | dynamicIsland | floatingWindow
     static let shelfDockPlacement = "shelfDockPlacement"   // FileCacheDockPlacement raw value
     static let shelfEdgeDragEnabled = "shelfEdgeDragEnabled"
     static let shelfCloseAfterDrop = "shelfCloseAfterDrop"
@@ -1055,6 +1056,7 @@ enum Defaults {
         // On by default (owner's call): it costs nothing until the shelf itself
         // is on, and then the shelf lives handily under the menu bar icon.
         DefaultsKey.shelfDropZoneEnabled: true,
+        DefaultsKey.shelfPresentationDestination: CapturePresentationRouting.Preference.automatic.rawValue,
         DefaultsKey.shelfDockPlacement: FileCacheDockPlacement.menuBar.rawValue,
         // New File Cache behavior stays opt-in for existing users.
         DefaultsKey.shelfEdgeDragEnabled: false,

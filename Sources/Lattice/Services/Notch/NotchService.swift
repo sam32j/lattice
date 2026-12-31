@@ -2840,7 +2840,7 @@ final class NotchService: ObservableObject {
                 RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
             case .shelf:
                 if let module = tool.islandModule(availableModules: modules) { select(module) }
-                else { perform { FileCacheService.shared.summon() } }
+                else { perform { FileCacheService.shared.summon(origin: .dynamicIsland) } }
             case .textSnippets:
                 if SnippetPresentationRouting.opensInIsland(origin: .dynamicIsland),
                    let module = tool.islandModule(availableModules: modules) { select(module) }
@@ -2918,9 +2918,9 @@ final class NotchService: ObservableObject {
         return true
     }
 
-    func openShelf() -> Bool {
-        guard NotchSupport.routesShelf(), acceptsUserInteraction else { return false }
-        open(.files)
+    func openShelf(origin: CapturePresentationRouting.Origin = .external, toggle: Bool = false) -> Bool {
+        guard IslandPageRouting.files.opensInIsland(origin: origin), acceptsUserInteraction else { return false }
+        if toggle, expanded, selected == .files, !showingSections, !showingCommandBar { collapse() } else { open(.files) }
         return true
     }
 

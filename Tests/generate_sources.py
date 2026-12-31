@@ -2211,7 +2211,7 @@ def main():
           + declaration(notch, "    func openQuickPanel(")
               .replace("NotchSupport.routesQuickPanel()", "NotchSupport.routesQuickPanel(in: ReviewDefaults.current)")
           + declaration(notch, "    func openShelf(")
-              .replace("NotchSupport.routesShelf()", "NotchSupport.routesShelf(in: ReviewDefaults.current)")
+              .replace("opensInIsland(origin: origin)", "opensInIsland(origin: origin, in: ReviewDefaults.current)")
           + declaration(notch, "    func resignPanelKey()")
           + declaration(notch, "    func setPageLayer(")
           + declaration(notch, "    var defaultDestination:")
