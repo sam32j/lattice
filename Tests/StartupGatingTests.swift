@@ -100,6 +100,36 @@ enum StartupGatingTests {
         bind([app: shortcut])
         suite.expect(Fixture.Queue.pending.isEmpty && service.panel == nil,
                      "click-only and direct app shortcuts leave the panel unloaded")
+
+        let apps = Fixture.AppShortcutService()
+        defer {
+            Fixture.ShortcutCapture.isCapturing = false
+            Fixture.Hotkey.refuses = false
+        }
+        let bareKey = GlobalShortcut(keyCode: 12, modifiers: [])
+        bind([app: shortcut, emoji: GlobalShortcut(keyCode: 45, modifiers: [.option, .command]),
+              "app.bundle.bare": bareKey])
+        Fixture.Feature.available = false
+        apps.syncWithPreferences()
+        suite.expect(Set(apps.hotkeys.keys) == [app] && Set(service.rowHotkeys.keys) == [emoji],
+                     "each shortcut is registered once: apps by their own service, bar or no bar, commands by the bar")
+        Fixture.Feature.available = true
+        let registered = apps.hotkeys[app]
+        Fixture.ShortcutCapture.isCapturing = true
+        apps.syncWithPreferences()
+        suite.expect(apps.hotkeys[app] === registered, "a recording in progress leaves app shortcuts to its end")
+        Fixture.ShortcutCapture.isCapturing = false
+        Fixture.Hotkey.refuses = true
+        apps.syncWithPreferences()
+        suite.expect(apps.refusedKeys == [app], "a shortcut another app holds is reported on its row")
+        Fixture.Hotkey.refuses = false
+        apps.syncWithPreferences()
+        suite.expect(apps.refusedKeys.isEmpty && registered?.isRegistered == false,
+                     "the warning goes once the shortcut registers, and the old registration is released")
+        bind([:])
+        apps.syncWithPreferences()
+        suite.expect(apps.hotkeys.isEmpty, "nothing is registered without an app shortcut")
+        bind([app: shortcut])
         bind([emoji: shortcut])
         bind([app: shortcut])
         Fixture.Queue.drain()

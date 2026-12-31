@@ -124,6 +124,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case snippetsLibrary
     case snippetsList
     case commandBarGeneral
+    case openApps
     case notchBehavior
     case notchIdle
     case notchContent
@@ -179,6 +180,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .shelfOptions, .shelfGestures, .shelfBehavior: return .shelf
         case .snippetsGeneral, .snippetsLibrary, .snippetsList: return .textSnippets
         case .commandBarGeneral: return .commandBar
+        case .openApps: return .shortcuts
         case .notchBehavior, .notchIdle, .notchContent: return .notch
         case .agentsProviders, .agentsAlerts: return .agents
         case .agentsDashboardWidgets: return .agentsDashboard

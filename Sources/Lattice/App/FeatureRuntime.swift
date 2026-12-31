@@ -119,6 +119,7 @@ final class FeatureRuntime: ObservableObject {
     /// when available, with narrow recovery and keyboard-light exceptions.
     func syncAtLaunch() {
         LockSoundService.shared.syncWithPreferences()
+        AppShortcutService.shared.syncWithPreferences()
         for feature in AppFeature.allCases where feature.isAvailable {
             Self.bindings[feature]?()
         }

@@ -11,6 +11,10 @@ enum CompactShortcutValidationTests {
         static func isTakenOver(_ key: String) -> Bool { takenOver }
         static func setTakeOver(_ key: String, _ value: Bool) { takenOver = value; changes.append(value) }
     }
+    enum CommandBarRowShortcutEditor {
+        static var owner: String?
+        static func ownerTitle(of shortcut: GlobalShortcut) -> String? { owner }
+    }
     class State {
         struct Localization { let s = Strings.enUS }
         let l10n = Localization()
@@ -87,6 +91,12 @@ enum CompactShortcutValidationTests {
                      "reset refuses an internal conflict without enabling or changing another feature")
         recorder.conflictingRole = nil
         SystemShortcutTakeover.conflict = true
+        CommandBarRowShortcutEditor.owner = "Mail"
+        suite.expect(recorder.validationDecision(shortcut) == nil && recorder.conflictAlert?.assignedBehavior == "Mail",
+                     "a combination that opens an app is refused by that app's name")
+        CommandBarRowShortcutEditor.owner = nil
+        recorder.conflictAlert = nil
+        recorder.errorText = nil
         suite.expect(recorder.validationDecision(shortcut) == nil,
                      "compact recording rejects an unapproved macOS conflict")
         SystemShortcutTakeover.takenOver = true

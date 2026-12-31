@@ -1245,7 +1245,15 @@ def main():
                         "    private func syncRowHotkeys(", "    private var needsPreparedPanel:",
                         "    func hasStoredApplicationState(",
                         "    func removeApplicationState("])
+          + "}\nfinal class AppShortcutService: AppShortcutState {\nstatic let shared = AppShortcutService()\n"
+          + declaration("Sources/Lattice/Services/AppShortcuts/AppShortcutService.swift",
+                        "    func syncWithPreferences(")
           + "}\n}\n")
+    write("CommandBarRowShortcutEditor.swift", "import Foundation\n"
+          + "extension CommandBarRowShortcutEditorContract {\n"
+          + declaration("Sources/Lattice/Services/CommandBar/CommandBarRowShortcutEditor.swift",
+                        "enum CommandBarRowShortcutEditor {").replace("UserDefaults.standard", "Preferences.standard")
+          + "}\n")
     write("ProcessManagerScopeChoice.swift", "import SwiftUI\n"
           + "extension ProcessManagerScopeChoiceTests.Menu {\n"
           + "".join(declaration("Sources/Lattice/UI/ProcessManager/ProcessManagerView.swift", prefix)

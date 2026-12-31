@@ -24,7 +24,6 @@ struct CommandBarSettings: View {
     @State private var ignoreDraft = ""
     @State private var showsFileOptions = false
     @State private var showsLayoutOptions = false
-    @State private var showsAppShortcuts = false
 
     private var text: CommandBarFeatureStrings { FeatureStrings.commandBar(l10n.language) }
     /// The snippet library already says "save", "delete" and "name" in every
@@ -128,17 +127,6 @@ struct CommandBarSettings: View {
             .settingsSearchable(FeatureStrings.commandBar(l10n.language).pageTitle,
                                 anchor: .commandBarGeneral, feature: .commandBar,
                                 aliases: ["launcher", "spotlight", "raycast", "calculator", "emoji", "app alias", "sources", "compact mode"])
-
-            Section {
-                Button {
-                    showsAppShortcuts = true
-                } label: {
-                    Label(text.appCenterTitle, systemImage: "app.badge")
-                }
-                Text(text.appCenterCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
 
             Section {
                 ForEach(CommandBarSource.allCases) { source in
@@ -366,9 +354,6 @@ struct CommandBarSettings: View {
         }
         .formStyle(.grouped)
         .observesSecureInput()
-        .sheet(isPresented: $showsAppShortcuts) {
-            CommandBarAppShortcutsView()
-        }
         .sheet(item: $editing) { link in
             CommandBarLinkEditor(draft: link, text: text, common: common) { saved in
                 save(saved)
@@ -385,8 +370,10 @@ struct CommandBarSettings: View {
 
     private var links: [CommandBarLink] { CommandBarLinks.decode(linksData) }
 
+    /// Apps keep theirs on the Shortcuts page.
     private var boundRows: [NamedRow] {
         CommandBarRowShortcuts.decode(rowShortcutsRaw)
+            .filter { CommandBarRowShortcuts.app(forKey: $0.key) == nil }
             .map { NamedRow(key: $0.key, title: title(forKey: $0.key), alias: $0.value.displayString) }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }

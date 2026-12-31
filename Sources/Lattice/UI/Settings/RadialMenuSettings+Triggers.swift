@@ -68,12 +68,12 @@ extension RadialMenuSettings {
     }
 
     /// Who already answers to a combination: another Lattice shortcut, a
-    /// window layout, a Command Bar row, or macOS itself.
+    /// window layout, an app, a Command Bar row, or macOS itself.
     func shortcutConflictTitle(_ shortcut: GlobalShortcut) -> String? {
         if let role = GlobalShortcutRole.conflict(for: shortcut, excluding: .radialMenu) {
             return role.title(l10n.s)
         }
-        if let title = SettingsShortcutConflicts.title(for: shortcut, language: l10n.language) {
+        if let title = SettingsShortcutConflicts.title(for: shortcut) {
             return title
         }
         return shortcut.conflictsWithSystemShortcut(for: .radialMenu) ? "macOS" : nil

@@ -153,7 +153,7 @@ struct CompactShortcutRecorder: View {
             showConflict(shortcut: shortcut, behavior: conflict.title(l10n.s))
             return nil
         }
-        if let conflict = additionalConflict(shortcut) {
+        if let conflict = additionalConflict(shortcut) ?? CommandBarRowShortcutEditor.ownerTitle(of: shortcut) {
             showConflict(shortcut: shortcut, behavior: conflict)
             return nil
         }
