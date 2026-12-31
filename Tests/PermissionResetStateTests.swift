@@ -100,8 +100,7 @@ enum PermissionResetStateTests {
         defaults.set(BrightnessSupport.KeyStep.quarter.rawValue, forKey: DefaultsKey.brightnessKeyStep)
         let reset = PermissionResetState()
         reset.begin { complete in
-            let verified = PermissionRevocationPolicy.revalidated([.accessibility: false], verify: { _ in false })
-            _ = PermissionRevocationPolicy.apply(verified, in: defaults)
+            _ = PermissionRevocationPolicy.apply([.accessibility: false], in: defaults)
             complete(true)
         }
         suite.expect(reset.phase == .restartRequired && !defaults.bool(forKey: DefaultsKey.keyboardDebounceEnabled)

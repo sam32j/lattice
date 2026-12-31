@@ -1218,7 +1218,6 @@ enum MetricsFeatureTests {
         for language in AppLanguage.allCases {
             let strings = FeatureStrings.connectedDevices(language)
             suite.expect(!strings.title.isEmpty && !strings.hubDescription.isEmpty
-                    && !strings.noDevices.isEmpty && !strings.unnamedDevice.isEmpty
                     && !strings.menuBarLabel.isEmpty && !strings.oneConnected.isEmpty,
                          "connected device strings are complete for \(language.rawValue)")
         }

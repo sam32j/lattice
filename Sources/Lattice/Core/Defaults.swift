@@ -898,7 +898,6 @@ enum Defaults {
     static let keyboardDebounceWindowStep = 1
     static let defaultMouseClickDebounceWindowMs = 25
     static let allowedMouseClickDebounceWindowRange = 5...100
-    static let allowedMenuBarPresets = ["dense"]
     static let allowedMenuBarMetricSpacings = ["standard", "compact"]
     static let allowedMenuBarMetricAppearances = ["values", "bars"]
     static let defaultMenuBarMetricOrder = [
@@ -908,7 +907,6 @@ enum Defaults {
         "battery", "batteryTime", "batteryTemperature", "peripheralBattery",
         "network", "diskUsage", "diskActivity", "connectedDevices", "power", "fanSpeed",
     ]
-    static let allowedMenuBarLabelStyles = ["compact", "classic"]
     static let allowedMenuBarMemoryStyles = ["dot", "percent", "both"]
     static let allowedPreviewSizes = ["small", "normal", "large", "xlarge"]
     static let allowedClipboardHistoryLimits = [20, 50, 100, 250, 500, 1_000, 10_000, 0]
@@ -2114,10 +2112,6 @@ enum Defaults {
             allowedClipboardMenuBarPreviewLengthRange.upperBound)
     }
 
-    static func sanitizedMenuBarPreset(_ preset: String) -> String {
-        allowedMenuBarPresets.contains(preset) ? preset : "dense"
-    }
-
     static func sanitizedMenuBarMetricSpacing(_ spacing: String) -> String {
         // Corrupt values fall back to the registered default (compact).
         allowedMenuBarMetricSpacings.contains(spacing) ? spacing : "compact"
@@ -2169,10 +2163,6 @@ enum Defaults {
                          forKey: DefaultsKey.menuBarMetricOrder)
         }
         defaults.removeObject(forKey: DefaultsKey.menuBarTemperature)
-    }
-
-    static func sanitizedMenuBarLabelStyle(_ style: String) -> String {
-        allowedMenuBarLabelStyles.contains(style) ? style : "compact"
     }
 
     static func sanitizedMenuBarMemoryStyle(_ style: String) -> String {

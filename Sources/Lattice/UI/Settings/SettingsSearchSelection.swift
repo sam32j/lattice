@@ -1,45 +1,6 @@
 import Foundation
 
 extension SettingsSearchSupport {
-    static func screenCaptureKeywords(_ strings: Strings,
-                                       language: AppLanguage) -> [String] {
-        screenCaptureFeatureKeywords(strings, language: language).flatMap(\.titles)
-    }
-
-    static func screenCaptureFeatureKeywords(_ strings: Strings,
-                                              language: AppLanguage)
-        -> [(feature: AppFeature, titles: [String])] {
-        let screenshot = FeatureStrings.screenshot(language)
-        let recorder = FeatureStrings.recorder(language)
-        let workflow = CaptureWorkflowStrings.localized(language)
-        return [
-            (.screenshot, [screenshot.pageTitle, screenshot.captureBehaviorSection,
-                           workflow.shutter, screenshot.hidePointerToggle,
-                           screenshot.lastRegionToggle, screenshot.freezeToggle,
-                           screenshot.loupeStartsOnToggle,
-                           screenshot.fullScreenShortcutTitle, screenshot.previewPositionLabel,
-                           screenshot.previewFocusToggle, screenshot.afterCaptureSection,
-                           screenshot.afterCaptureCopy, screenshot.afterCaptureSave,
-                           screenshot.afterCaptureShelf, screenshot.afterCaptureEditor,
-                           screenshot.zoomSection, screenshot.zoomReset,
-                           screenshot.pinButton, screenshot.toolPixelate, screenshot.toolBlur,
-                           screenshot.toolArrow]),
-            (.screenRecorder, [recorder.pageTitle, recorder.startButton,
-                               screenshot.previewPositionLabel,
-                               recorder.systemAudioToggle, recorder.microphoneToggle,
-                               recorder.qualityLabel, recorder.frameRateLabel]),
-        ]
-    }
-
-    /// Keeps only the sections that still have items for the query, so an
-    /// empty section never renders just its header.
-    static func filteredIndices(query: String,
-                                sections: [[String]]) -> [[Int]] {
-        sections.map { titles in
-            titles.indices.filter { matches(query: query, title: titles[$0]) }
-        }
-    }
-
     static func fold(_ value: String) -> String {
         // No locale: Turkish folds a dotted I to a dotless one, which would
         // make this page search answer differently there.
@@ -115,49 +76,4 @@ enum SettingsWindowSupport {
         return (minContentWidth, height)
     }
 
-
-    static func panelPlacement(preferredFrame: CGRect,
-                               panelFrame: CGRect,
-                               visibleFrame: CGRect) -> (frame: CGRect, closesPanel: Bool) {
-        let avoidedFrame = frame(preferredFrame, avoiding: panelFrame, in: visibleFrame)
-        let closesPanel = avoidedFrame.intersects(panelFrame)
-        return (closesPanel ? clamped(preferredFrame, to: visibleFrame) : avoidedFrame,
-                closesPanel)
-    }
-
-    private static func frame(_ frame: CGRect, avoiding panelFrame: CGRect,
-                              in visibleFrame: CGRect) -> CGRect {
-        let gap: CGFloat = 28
-        let margin: CGFloat = 20
-        var adjusted = frame
-
-        let leftX = panelFrame.minX - gap - frame.width
-        let rightX = panelFrame.maxX + gap
-        if panelFrame.midX >= visibleFrame.midX, leftX >= visibleFrame.minX + margin {
-            adjusted.origin.x = min(frame.origin.x, leftX)
-        } else if panelFrame.midX < visibleFrame.midX,
-                  rightX + frame.width <= visibleFrame.maxX - margin {
-            adjusted.origin.x = max(frame.origin.x, rightX)
-        } else {
-            let belowY = panelFrame.minY - gap - frame.height
-            let aboveY = panelFrame.maxY + gap
-            if belowY >= visibleFrame.minY + margin {
-                adjusted.origin.y = min(frame.origin.y, belowY)
-            } else if aboveY + frame.height <= visibleFrame.maxY - margin {
-                adjusted.origin.y = max(frame.origin.y, aboveY)
-            }
-        }
-
-        return clamped(adjusted, to: visibleFrame)
-    }
-
-    private static func clamped(_ frame: CGRect, to visibleFrame: CGRect) -> CGRect {
-        let margin: CGFloat = 20
-        var clamped = frame
-        clamped.origin.x = min(max(clamped.origin.x, visibleFrame.minX + margin),
-                               visibleFrame.maxX - frame.width - margin)
-        clamped.origin.y = min(max(clamped.origin.y, visibleFrame.minY + margin),
-                               visibleFrame.maxY - frame.height - margin)
-        return clamped
-    }
 }

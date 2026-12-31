@@ -89,11 +89,6 @@ enum QuickStatusWiFiState: Equatable {
             return nil
         }
     }
-
-    var signalBars: Int {
-        if case .connected(let bars, _, _, _) = self { return bars }
-        return 0
-    }
 }
 
 enum QuickStatusConnectionKind: Equatable {
@@ -189,10 +184,6 @@ struct QuickStatusBluetoothBattery: Equatable {
 
     var hasAnyLevel: Bool {
         main != nil || left != nil || right != nil || caseLevel != nil
-    }
-
-    var isComponentLayout: Bool {
-        left != nil || right != nil || caseLevel != nil
     }
 }
 

@@ -247,9 +247,4 @@ extension LatticeHubService {
     var effectivelyPinned: Bool {
         isPinned || keepsSurfaceOpenOnOutsideClick
     }
-
-    var dismissesOnOutsideInteraction: Bool {
-        !effectivelyPinned
-    }
-
 }

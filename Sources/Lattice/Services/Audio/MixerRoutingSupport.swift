@@ -56,8 +56,6 @@ struct MixerEngineBuilds {
         tokens.removeValue(forKey: id)
     }
 
-    mutating func invalidate(_ id: String) { tokens.removeValue(forKey: id) }
-
     /// Marks everything in flight as stale. Tokens are never reused, so builds
     /// already queued can no longer be installed, while a fresh build for the
     /// same row can start right away.
@@ -169,15 +167,6 @@ enum MixerRoutingSupport {
     static let finderBundleIdentifier = "com.apple.finder"
 
     private static let forbiddenScalars = CharacterSet.controlCharacters.union(.newlines)
-
-    /// The whole percent a slider position is shown as. A device can report a
-    /// level that is not a number, and converting that to an integer traps, so
-    /// it reads as 0% here instead of taking the app down.
-    static func displayPercent(forVolume volume: Double) -> Int {
-        guard volume.isFinite else { return 0 }
-        // Bound the value so an absurdly large finite level cannot overflow Int.
-        return Int((min(max(volume, -1000), 1000) * 100).rounded())
-    }
 
     static func isUnity(_ volume: Double) -> Bool {
         abs(volume - 1) < 0.005
@@ -993,31 +982,6 @@ struct MixerAppArrangement: Codable, Equatable {
         else { pinned.append(id) }
     }
 
-    func neighbor(of id: String, offset: Int, visibleIDs: [String]) -> String? {
-        let group = visibleIDs.filter { isPinned($0) == isPinned(id) }
-        guard let index = group.firstIndex(of: id), group.indices.contains(index + offset) else { return nil }
-        return group[index + offset]
-    }
-
-    mutating func move(_ id: String, offset: Int, visibleIDs: [String]) {
-        guard let neighbor = neighbor(of: id, offset: offset, visibleIDs: visibleIDs) else { return }
-        move(id, to: neighbor, after: offset > 0, visibleIDs: visibleIDs)
-    }
-
-    mutating func move(_ id: String, to target: String, after: Bool, visibleIDs: [String]) {
-        guard id != target, visibleIDs.contains(id), visibleIDs.contains(target),
-              isPinned(id) == isPinned(target) else { return }
-        var group = Self.unique(visibleIDs.filter { isPinned($0) == isPinned(id) })
-        group.removeAll { $0 == id }
-        guard let index = group.firstIndex(of: target) else { return }
-        group.insert(id, at: index + (after ? 1 : 0))
-        let moving = Set(group)
-        var reordered = group.makeIterator()
-        // Replace only this group's visible slots. Closed and hidden apps,
-        // and the other pin group, keep their remembered positions.
-        order = Self.unique(order + visibleIDs).map { moving.contains($0) ? reordered.next()! : $0 }
-    }
-
     private static func unique(_ ids: [String]) -> [String] {
         var seen = Set<String>()
         return ids.filter { !$0.isEmpty && seen.insert($0).inserted }
@@ -1087,48 +1051,5 @@ enum AudioListenerClients {
 enum AppVolumeSliderMetrics {
     static let stubWidth: CGFloat = 44
     static let gap: CGFloat = 4
-    static let snapMargin: CGFloat = 6
-    static let stickyLead: CGFloat = 3
     static let trackHeight: CGFloat = 6
-    static let thumbDiameter: CGFloat = 16
-    static let thumbRadius: CGFloat = thumbDiameter / 2
-
-    /// Available horizontal travel for the thumb center between track insets.
-    static func usableWidth(totalWidth: CGFloat) -> CGFloat {
-        max(totalWidth - thumbDiameter, 20)
-    }
-
-    /// Width of the main bar (0-100% volume).
-    static func mainBarWidth(totalWidth: CGFloat) -> CGFloat {
-        max(usableWidth(totalWidth: totalWidth) - stubWidth - gap, 20)
-    }
-
-    /// Maps pointer X coordinate to volume value (0.0 to 2.0).
-    static func value(for x: CGFloat, totalWidth: CGFloat) -> Double {
-        let usable = usableWidth(totalWidth: totalWidth)
-        let clampedX = min(max(x - thumbRadius, 0), usable)
-        let mainWidth = mainBarWidth(totalWidth: totalWidth)
-
-        // Main bar: 0 - 100%
-        if clampedX <= mainWidth {
-            // Snapping zone near the end of the main bar
-            if clampedX >= mainWidth - snapMargin {
-                return 1.0
-            }
-            let fraction = clampedX / mainWidth
-            return min(max(Double(fraction), 0.0), 1.0)
-        }
-
-        // Sticky zone: gap and first stickyLead points of the stub stay at exactly 100%
-        let stubStart = mainWidth + gap
-        if clampedX <= stubStart + stickyLead {
-            return 1.0
-        }
-
-        // Boost stub: 100% - 200%
-        let effectiveStubWidth = max(stubWidth - stickyLead, 1)
-        let stubOffset = clampedX - (stubStart + stickyLead)
-        let boostFraction = min(max(Double(stubOffset / effectiveStubWidth), 0.0), 1.0)
-        return 1.0 + boostFraction
-    }
 }

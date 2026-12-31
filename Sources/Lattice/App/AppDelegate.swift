@@ -435,11 +435,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         openSettingsWindow()
     }
 
-    func closePopover(animated: Bool = true, after delay: TimeInterval = 0,
-                      preservingNotch: Bool = false, reason: PanelCloseReason = .action,
-                      completion: (() -> Void)? = nil) {
+    func closePopover(preservingNotch: Bool = false) {
         if !preservingNotch, NotchSupport.isEnabled() { NotchService.shared.collapse() }
-        completion?()
     }
 
     // MARK: - Context menu (right click)

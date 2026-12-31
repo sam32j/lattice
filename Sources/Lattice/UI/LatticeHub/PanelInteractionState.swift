@@ -16,11 +16,5 @@ final class PanelInteractionState {
     /// modal state orphaned and make the next panel unresponsive.
     var isPresentingPopoverModal = false
 
-    /// The screen the menu bar icon is on, so the panel caps its height against
-    /// that display instead of whichever one happens to be main. Deliberately
-    /// not published: the panel reads it while measuring itself, and announcing
-    /// a change mid layout would bounce the very height it is capping.
-    var anchorScreen: NSScreen?
-
     private init() {}
 }

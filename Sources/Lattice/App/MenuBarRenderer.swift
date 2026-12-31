@@ -69,14 +69,6 @@ enum MenuBarMetric: String, CaseIterable, Identifiable {
         }
     }
 
-    static let defaultOrder: [MenuBarMetric] = [
-        .cpu, .cpuTemperature,
-        .gpu, .gpuTemperature,
-        .memory,
-        .battery, .batteryTime, .batteryTemperature, .peripheralBattery,
-        .network, .diskUsage, .diskActivity, .connectedDevices, .power, .fanSpeed,
-    ]
-
     static func order(in defaults: UserDefaults) -> [MenuBarMetric] {
         let raw = defaults.string(forKey: DefaultsKey.menuBarMetricOrder) ?? ""
         return Defaults.sanitizedMenuBarMetricOrder(raw).compactMap(MenuBarMetric.init(rawValue:))
@@ -135,16 +127,6 @@ enum MenuBarMetric: String, CaseIterable, Identifiable {
     }
 }
 
-enum MenuBarPreset: String, CaseIterable {
-    case readable, dense
-
-    static var current: MenuBarPreset {
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.menuBarPreset) ?? ""
-        let preset = Defaults.sanitizedMenuBarPreset(raw)
-        return MenuBarPreset(rawValue: preset) ?? .dense
-    }
-}
-
 /// How the Memory metric appears in the menu bar: a colored pressure dot, the
 /// percentage of RAM in use, or both.
 enum MemoryMenuBarStyle: String, CaseIterable {
@@ -158,16 +140,6 @@ enum MemoryMenuBarStyle: String, CaseIterable {
 
     var showsDot: Bool { self == .dot || self == .both }
     var showsPercent: Bool { self == .percent || self == .both }
-}
-
-enum MenuBarLabelStyle: String, CaseIterable {
-    case compact, classic
-
-    static var current: MenuBarLabelStyle {
-        let raw = UserDefaults.standard.string(forKey: DefaultsKey.menuBarLabelStyle) ?? ""
-        let style = Defaults.sanitizedMenuBarLabelStyle(raw)
-        return MenuBarLabelStyle(rawValue: style) ?? .compact
-    }
 }
 
 /// One drawable piece of the menu bar text: plain (adaptive) text, or the memory
@@ -216,12 +188,6 @@ enum MenuBarRenderer {
     /// Estimated bitmap bytes of a rendered block at 2x backing scale.
     private static func blockImageCost(_ image: NSImage) -> Int {
         max(1, Int(image.size.width * image.size.height) * 16)
-    }
-
-    private struct MetricItem {
-        var metric: MenuBarMetric
-        var segments: [MenuBarSegment]
-        var width: Int
     }
 
     static func lines(for snapshot: SystemSnapshot,
@@ -571,17 +537,6 @@ enum MenuBarRenderer {
                                          minimumValue: "999°",
                                          style: style,
                                          pressure: nil))
-        }
-        return segments
-    }
-
-    private static func joined(_ items: [MetricItem], usesSeparators: Bool) -> [MenuBarSegment] {
-        var segments: [MenuBarSegment] = []
-        for item in items {
-            if !segments.isEmpty {
-                segments.append(usesSeparators ? .separator : .text(" "))
-            }
-            segments.append(contentsOf: item.segments)
         }
         return segments
     }

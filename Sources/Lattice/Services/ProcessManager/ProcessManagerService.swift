@@ -33,7 +33,6 @@ final class ProcessManagerService: ObservableObject {
     /// Every process classified for the Process Manager list: apps with their
     /// helpers nested, background apps, macOS agents and system processes.
     @Published var items: [ProcessManagerItem] = []
-    @Published var query: String = ""
     @Published var sortBy: SortBy
     @Published var sortAscending: Bool
     @Published var isRefreshing = false

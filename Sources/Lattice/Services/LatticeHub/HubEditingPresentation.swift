@@ -50,9 +50,4 @@ final class HubEditingPresentation: ObservableObject {
         isPresented = false
         outgoingOptions = nil
     }
-
-    func measureOptions(_ height: CGFloat) {
-        guard height.isFinite, height > 0, abs(optionsHeight - height) > 0.5 else { return }
-        optionsHeight = height
-    }
 }

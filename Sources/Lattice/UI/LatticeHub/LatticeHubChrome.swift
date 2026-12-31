@@ -533,24 +533,6 @@ extension LatticeHubView {
         .frame(height: notchSize == nil ? nil : NotchLayout.hubEmptyHeight)
         .accessibilityIdentifier("hub-empty-state")
     }
-
-    var footer: some View {
-        HStack(spacing: 5) {
-            if GlobalShortcutRole.quickLauncher.savedShortcut.isValid {
-                Image(systemName: "keyboard")
-                    .font(.system(size: 8.5))
-                    .foregroundStyle(.tertiary)
-                Text(GlobalShortcutRole.quickLauncher.savedShortcut.displayString)
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.tertiary)
-            }
-            Spacer()
-            Text("Esc")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-    }
-
 }
 
 /// Moves the floating HUD by its header. A SwiftUI drag rather than an

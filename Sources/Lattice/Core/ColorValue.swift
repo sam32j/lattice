@@ -157,16 +157,6 @@ enum ColorCopyFormat: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Short technical label; intentionally not localized.
-    var label: String {
-        switch self {
-        case .hex: return "HEX"
-        case .rgb: return "RGB"
-        case .hsl: return "HSL"
-        case .swiftui: return "SwiftUI"
-        }
-    }
-
     static func sanitized(_ raw: String) -> ColorCopyFormat {
         ColorCopyFormat(rawValue: raw) ?? .hex
     }

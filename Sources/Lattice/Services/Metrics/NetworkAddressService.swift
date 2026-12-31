@@ -10,7 +10,6 @@ import SystemConfiguration
 /// request leaves the machine and there is no provider to name.
 final class NetworkAddressService: ObservableObject {
     static let shared = NetworkAddressService()
-    @Published private(set) var localAddresses: [String] = []
     @Published private(set) var publicIP: String?
     @Published private(set) var isLoadingPublicIP = false
     private var lastPublicIPFetch: TimeInterval = 0
@@ -37,10 +36,6 @@ final class NetworkAddressService: ObservableObject {
                 self?.publicIP = ip
             }
         }.resume()
-    }
-
-    func cancel() {
-        localAddresses = []
     }
 
     static func includesLocalAddress(name: String, flags: UInt32, family: Int32) -> Bool {

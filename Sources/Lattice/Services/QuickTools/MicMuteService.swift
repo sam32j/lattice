@@ -20,7 +20,6 @@ final class MicMuteService: ObservableObject {
     @Published private(set) var warning: Warning?
     @Published private(set) var shortcutRegistrationFailed = false
 
-    var hasUnconfirmedInputs: Bool { false }
     var controlSymbol: String { isMuted ? "mic.slash.fill" : "mic" }
 
     static let ownDeviceNames: Set<String> = [

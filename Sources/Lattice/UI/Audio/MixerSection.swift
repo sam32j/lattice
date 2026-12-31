@@ -685,10 +685,6 @@ struct MixerSettingsAppRow: View {
 
     private var effectiveVolume: Double { liveVolume ?? app.volume }
 
-    private var isAirPlay: Bool {
-        app.selectedOutputDeviceUID.map(MixerRoutingSupport.isAirPlaySentinel) == true
-    }
-
     private var isCustomRoute: Bool {
         app.selectedOutputDeviceUID != nil
     }

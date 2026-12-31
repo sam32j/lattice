@@ -277,20 +277,6 @@ enum WallpaperContract {
                         && WallpaperSupport.displayPath("/Users/meow/x", home: "/Users/me") == "/Users/meow/x",
                      "display paths abbreviate only the home folder")
 
-        suite.expect(WallpaperSupport.targetScreenIDs(allDisplays: true,
-                                                      screenIDs: [1, 2, 3],
-                                                      pointerScreenID: 2) == [1, 2, 3],
-                     "all displays returns every screen id")
-        suite.expect(WallpaperSupport.targetScreenIDs(allDisplays: false,
-                                                      screenIDs: [1, 2, 3],
-                                                      pointerScreenID: 2) == [2],
-                     "single display prefers the pointer screen")
-        suite.expect(WallpaperSupport.targetScreenIDs(allDisplays: false,
-                                                      screenIDs: [1, 2, 3],
-                                                      pointerScreenID: 9) == [1],
-                     "missing pointer screen falls back to the first display")
-        suite.expect(WallpaperSupport.systemWallpaperSettingsURL != nil,
-                     "System Settings wallpaper deep-link is present")
 
         let numbers = Array(1...50)
         suite.expect(WallpaperSupport.pageCount(itemCount: 0) == 0,
@@ -493,7 +479,7 @@ enum WallpaperPickerContract {
             Island.shared.presentationWindow = nil
             Interaction.shared.isPresentingPopoverModal = false
         }
-        let picked = [URL(fileURLWithPath: "/tmp/one.png"), URL(fileURLWithPath: "/tmp/two.heic")]
+        let picked = [URL(fileURLWithPath: "/tmp/wallpapers")]
         for inNotch in [false, true] {
             let host = inNotch ? "island" : "menu panel"
             let island = Window()
@@ -501,37 +487,35 @@ enum WallpaperPickerContract {
             let service = Service()
             steps = []
             Panel.latest = nil
-            service.addImages(inNotch: inNotch)
-            guard let images = Panel.latest else {
-                suite.expect(false, "Add image opens a picker from the \(host)")
+            service.addFolder(inNotch: inNotch)
+            guard let folders = Panel.latest else {
+                suite.expect(false, "Add folder opens a picker from the \(host)")
                 continue
             }
             suite.expect(steps == ["begin", "activate", "front"],
                          "a picker from the \(host) activates the app and comes to the front")
-            suite.expect(inNotch ? images.level.rawValue > island.level.rawValue : images.level.rawValue == 0,
+            suite.expect(inNotch ? folders.level.rawValue > island.level.rawValue : folders.level.rawValue == 0,
                          inNotch ? "the island's picker opens above the island" : "the menu panel's picker keeps its level")
-            suite.expect(images.canChooseFiles && !images.canChooseDirectories && images.allowsMultipleSelection
+            suite.expect(!folders.canChooseFiles && folders.canChooseDirectories && !folders.allowsMultipleSelection
                             && Interaction.shared.isPresentingPopoverModal == !inNotch,
-                         "Add image picks several images and holds only the menu panel open")
+                         "Add folder picks one folder and holds only the menu panel open")
             steps = []
             service.addFolder(inNotch: inNotch)
-            suite.expect(Panel.latest === images && steps == ["activate", "front"],
+            suite.expect(Panel.latest === folders && steps == ["activate", "front"],
                          "a click while the \(host)'s picker is up brings it forward instead of doing nothing")
-            images.urls = picked
-            images.finish(.OK)
+            folders.urls = picked
+            folders.finish(.OK)
             suite.expect(service.remembered == [picked] && service.openPanel == nil
                             && !Interaction.shared.isPresentingPopoverModal,
-                         "choosing images keeps them and frees the buttons")
+                         "choosing a folder keeps it and frees the buttons")
             steps = []
             service.addFolder(inNotch: inNotch)
-            guard let folders = Panel.latest, folders !== images else {
-                suite.expect(false, "Add folder opens its own picker once the first one closed")
+            guard let again = Panel.latest, again !== folders else {
+                suite.expect(false, "Add folder opens a new picker once the first one closed")
                 continue
             }
-            suite.expect(!folders.canChooseFiles && folders.canChooseDirectories && !folders.allowsMultipleSelection
-                            && steps == ["begin", "activate", "front"],
-                         "Add folder opens a folder picker in front")
-            folders.finish(.cancel)
+            suite.expect(steps == ["begin", "activate", "front"], "the new picker opens in front")
+            again.finish(.cancel)
             suite.expect(service.remembered == [picked] && service.openPanel == nil
                             && !Interaction.shared.isPresentingPopoverModal,
                          "cancelling keeps nothing and frees the buttons")
@@ -540,7 +524,7 @@ enum WallpaperPickerContract {
         Island.shared.presentationWindow = nil
         steps = []
         Panel.latest = nil
-        lone.addImages(inNotch: true)
+        lone.addFolder(inNotch: true)
         suite.expect(Panel.latest?.level.rawValue == 0 && steps == ["begin", "activate", "front"],
                      "without an island window the picker still comes forward at its own level")
         Panel.latest?.finish(.cancel)
@@ -549,7 +533,7 @@ enum WallpaperPickerContract {
         let crossingIsland = Window()
         Island.shared.presentationWindow = crossingIsland
         Panel.latest = nil
-        crossing.addImages(inNotch: false)
+        crossing.addFolder(inNotch: false)
         let fromWallpaperPanel = Panel.latest
         steps = []
         crossing.addFolder(inNotch: true)
@@ -564,7 +548,7 @@ enum WallpaperPickerContract {
         unavailable.isAvailable = false
         steps = []
         Panel.latest = nil
-        unavailable.addImages(inNotch: false)
+        unavailable.addFolder(inNotch: false)
         unavailable.addFolder(inNotch: true)
         suite.expect(Panel.latest == nil && steps.isEmpty, "the feature turned off opens no picker")
     }

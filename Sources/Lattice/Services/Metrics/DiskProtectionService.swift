@@ -47,19 +47,6 @@ final class DiskProtectionService: ObservableObject {
         excludedVolumes = updated
     }
 
-    func isExcluded(disk: DiskDeviceReading) -> Bool {
-        guard !excludedVolumes.isEmpty else { return false }
-        let set = Set(excludedVolumes.map { $0.lowercased() })
-        return QuickTogglesSupport.isExcluded(volumeName: disk.name,
-                                              volumeUUID: disk.volumeUUID,
-                                              mountPath: disk.mountPath,
-                                              excludedVolumes: set)
-    }
-
-    func state(for disk: DiskDeviceReading) -> DiskEjectState? {
-        states[disk.id]
-    }
-
     func eject(_ disk: DiskDeviceReading) {
         guard disk.canEject else { return }
         DispatchQueue.main.async {

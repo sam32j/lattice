@@ -33,12 +33,6 @@ enum MixerFeatureTests {
         suite.expectClose(Double(MixerRoutingSupport.gain(forVolume: 1)), 1, "100% plays the app untouched")
         suite.expectClose(Double(MixerRoutingSupport.gain(forVolume: 2)), 2, "the boost range keeps its ceiling")
         suite.expectClose(Double(MixerRoutingSupport.gain(forVolume: -1)), 0, "a level below zero never plays")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: 0.456) == 46, "a volume shows as a rounded percent")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: 2) == 200, "a boosted volume shows above 100%")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: .infinity) == 0, "infinity shows as 0% instead of trapping")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: -.infinity) == 0, "negative infinity shows as 0%")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: .nan) == 0, "NaN shows as 0%")
-        suite.expect(MixerRoutingSupport.displayPercent(forVolume: 1e300) == 100_000, "a huge finite volume cannot overflow")
         suite.expectClose(MixerRoutingSupport.volume(forGain: 0.25), 0.5,
                     "a saved gain moves to the slider position that plays it")
         suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.appVolumesArePositions),
@@ -962,57 +956,25 @@ enum MixerFeatureTests {
                "missing preferred input falls back visually without deleting preference")
         do {
             let original = ["app.a", "app.b", "app.c", "app.d"]
-            var layout = MixerAppArrangement()
-            suite.expect(layout.ordered(original, identity: { $0 }) == original,
-                   "mixer keeps alphabetical input until the user arranges it")
-            layout.move("app.c", offset: -1, visibleIDs: original)
+            suite.expect(MixerAppArrangement().ordered(original, identity: { $0 }) == original,
+                   "mixer keeps alphabetical input when nothing was arranged")
+            var layout = MixerAppArrangement(rawValue: #"{"order":["app.a","app.c","app.b","app.d"],"pinned":[]}"#)
             let arranged = ["app.a", "app.c", "app.b", "app.d"]
             suite.expect(layout.ordered(original, identity: { $0 }) == arranged,
-                   "mixer moves an app to its chosen position")
+                   "mixer keeps a saved arrangement")
             let reopened = MixerAppArrangement(rawValue: layout.rawValue)
             suite.expect(reopened.ordered(["app.a", "app.b", "app.d"], identity: { $0 }) == ["app.a", "app.b", "app.d"]
                    && reopened.ordered(original, identity: { $0 }) == arranged,
                    "closing and reopening an app or mixer preserves its position")
-            layout.move("app.d", offset: -1, visibleIDs: ["app.a", "app.b", "app.d"])
-            suite.expect(layout.ordered(original, identity: { $0 }) == ["app.a", "app.c", "app.d", "app.b"],
-                   "reordering live rows preserves the slot of a closed or hidden app")
             layout.togglePin("app.b")
             layout.togglePin("app.d")
-            suite.expect(layout.ordered(original, identity: { $0 }) == ["app.d", "app.b", "app.a", "app.c"],
-                   "pinned apps lead the list while keeping their chosen order")
-            layout.move("app.b", offset: -1, visibleIDs: layout.ordered(original, identity: { $0 }))
             suite.expect(layout.ordered(original, identity: { $0 }) == ["app.b", "app.d", "app.a", "app.c"],
-                   "pinned apps can be rearranged independently")
-            suite.expect(layout.neighbor(of: "app.d", offset: 1, visibleIDs: ["app.b", "app.d", "app.a", "app.c"]) == nil
-                   && layout.neighbor(of: "app.a", offset: -1, visibleIDs: ["app.b", "app.d", "app.a", "app.c"]) == nil,
-                   "reordering does not cross the pinned boundary")
+                   "pinned apps lead the list while keeping their chosen order")
             let saved = layout
-            layout.move("missing", offset: -1, visibleIDs: original)
-            suite.expect(layout == saved, "a vanished row cannot overwrite the saved arrangement")
             layout.togglePin("app.b")
             suite.expect(!layout.isPinned("app.b") && layout.isPinned("app.d"), "unpinning affects only the chosen app")
             suite.expect(layout.ordered(original + ["app.e"], identity: { $0 }).last == "app.e",
                    "new apps follow the remembered order")
-            var dragged = MixerAppArrangement()
-            dragged.move("app.a", to: "app.d", after: true, visibleIDs: original)
-            suite.expect(dragged.ordered(original, identity: { $0 }) == ["app.b", "app.c", "app.d", "app.a"],
-                   "one drag can insert the first app below the last app")
-            dragged.move("app.a", to: "app.b", after: false,
-                         visibleIDs: dragged.ordered(original, identity: { $0 }))
-            suite.expect(dragged.ordered(original, identity: { $0 }) == original,
-                   "one drag can insert an app above the first row")
-            dragged.move("app.d", to: "app.a", after: false, visibleIDs: ["app.a", "app.c", "app.d"])
-            suite.expect(dragged.ordered(original, identity: { $0 }) == ["app.d", "app.b", "app.a", "app.c"],
-                   "a long drag leaves a closed app's remembered slot intact")
-            let beforeInvalidDrop = dragged
-            dragged.move("app.a", to: "missing", after: false, visibleIDs: original)
-            dragged.move("missing", to: "app.a", after: true, visibleIDs: original)
-            dragged.move("app.a", to: "app.a", after: false, visibleIDs: original)
-            suite.expect(dragged == beforeInvalidDrop, "missing or same-row drop targets do not change preferences")
-            dragged.togglePin("app.d")
-            let beforeCrossGroupDrop = dragged
-            dragged.move("app.a", to: "app.d", after: false, visibleIDs: original)
-            suite.expect(dragged == beforeCrossGroupDrop, "dragging does not silently pin or unpin an app")
             let malformed = MixerAppArrangement(rawValue: "invalid")
             suite.expect(malformed == MixerAppArrangement(), "invalid saved arrangement falls back safely")
             let duplicate = MixerAppArrangement(rawValue: #"{"order":["app.b","app.b","","app.a"],"pinned":["app.b","app.b",""]}"#)

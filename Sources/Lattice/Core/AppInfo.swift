@@ -9,7 +9,6 @@ enum AppInfo {
     static let name = DownstreamIdentity.name
     static let websiteURL = URL(string: "https://github.com/sam32j/lattice")!
     static let repositoryURL = websiteURL
-    static let coffeeURL = URL(string: "https://buymeacoffee.com/vorssaint")!
 
     /// The current Lattice application icon (light/default).
     static var lightIcon: NSImage {

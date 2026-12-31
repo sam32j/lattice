@@ -84,14 +84,6 @@ private func processorInfo<T>(_ flavor: processor_flavor_t, stride: Int,
 struct CPUCoreGroup: Equatable {
     let name: String
     let indices: [Int]
-    /// Faster cores get wider bars.
-    var weight: Double {
-        switch name.lowercased() {
-        case "super": return 1.5
-        case "performance": return 1.25
-        default: return 1
-        }
-    }
 }
 
 enum CPUCoreTopology {

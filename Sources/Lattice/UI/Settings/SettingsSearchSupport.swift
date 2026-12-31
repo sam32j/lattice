@@ -9,72 +9,6 @@ enum SettingsSearchSupport {
         case keyword
     }
 
-    /// Every feature contributes a localized label and exact Settings
-    /// destination. Clipboard History uses its section name so it stays
-    /// distinguishable from the containing Clipboard page.
-    static func featureItems(language: AppLanguage,
-                             title: (AppFeature) -> String) -> [SettingsSearchItem] {
-        AppFeature.allCases.filter {
-            $0.isHardwareSupported && $0 != .screenOCR && $0 != .colorPicker && $0 != .quickLauncher
-        }.map { feature in
-            SettingsSearchItem(id: .feature(feature),
-                               destination: feature.settingsDestination,
-                               title: feature == .clipboardHistory
-                                   ? FeatureStrings.commandBar(language).sourceClipboard
-                                   : title(feature),
-                               icon: feature.symbolName,
-                               feature: feature)
-        }
-    }
-
-    static func keyboardBrightnessShortcutItem(language: AppLanguage) -> SettingsSearchItem {
-        let brightness = FeatureStrings.brightness(language)
-        return SettingsSearchItem(
-            id: .setting(.keyboardBrightnessShortcuts),
-            destination: FeatureSettingsDestination(
-                .keyboard, sectionAnchor: .keyboardBrightnessShortcuts),
-            title: brightness.keyboardLight,
-            icon: "keyboard",
-            keywords: [brightness.keyboardBrightnessShortcuts, brightness.keyboardBrightnessDecrease,
-                       brightness.keyboardBrightnessIncrease, "keyboard light", "keyboard backlight"],
-            feature: .brightness)
-    }
-
-    /// A dedicated page row wins over a generated feature row only when their
-    /// IDs, full destinations, and the page's one-to-one feature mapping all
-    /// agree. The winning page keeps its stable identity and presentation while
-    /// carrying the feature identity needed for unavailable-feature routing.
-    static func combinedItems(pageItems: [SettingsSearchItem],
-                               featureItems: [SettingsSearchItem]) -> [SettingsSearchItem] {
-        let mergedPageItems = pageItems.map { pageItem -> SettingsSearchItem in
-            guard let match = featureItems.first(where: {
-                shouldMerge(pageItem: pageItem, featureItem: $0)
-            }) else { return pageItem }
-            var merged = pageItem
-            merged.feature = match.feature
-            return merged
-        }
-        let dedupedFeatureItems = featureItems.filter { featureItem in
-            !pageItems.contains { pageItem in
-                shouldMerge(pageItem: pageItem, featureItem: featureItem)
-            }
-        }
-        return mergedPageItems + dedupedFeatureItems
-    }
-
-    static func shouldMerge(pageItem: SettingsSearchItem,
-                                    featureItem: SettingsSearchItem) -> Bool {
-        guard case .page(let page) = pageItem.id,
-              page == pageItem.destination.page,
-              case .feature(let feature) = featureItem.id,
-              featureItem.feature == feature,
-              pageItem.destination == featureItem.destination else { return false }
-        // A feature landing on its own section of the page (the green button
-        // override on Window Layout) keeps the page alive without owning it.
-        return FeatureVisibilitySupport.features(for: page)
-            .filter { $0.settingsDestination == FeatureSettingsDestination(page) } == [feature]
-    }
-
     /// Dedicated pages own their install controls even while the feature is off.
     static func hasSettingsControl(_ feature: AppFeature,
                                            isAvailable: (AppFeature) -> Bool) -> Bool {
@@ -298,7 +232,4 @@ enum SettingsSearchSupport {
         }
         builder.suggestions.append(suggestion)
     }
-
-    /// Every former screen-tool page remains discoverable after those settings
-    /// move behind the single Screen capture destination.
 }

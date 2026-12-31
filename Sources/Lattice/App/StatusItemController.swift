@@ -57,7 +57,6 @@ final class StatusItemController {
     /// so bind() only touches it once the feature is actually available,
     /// rather than for every launch regardless of whether anyone uses it.
     private var clipboardBindingsInstalled = false
-    private static let mainAutosaveName = "LatticeMenuBarItem"
     private static let metricAutosavePrefix = "LatticeMetric"
     private static let clipboardPreviewAutosaveName = "LatticeClipboardPreview"
     private static let micMuteAutosaveName = "LatticeMicMuteStatus"

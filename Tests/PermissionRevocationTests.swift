@@ -34,11 +34,6 @@ enum PermissionRevocationTests {
         _ = PermissionRevocationPolicy.apply([.accessibility: true], in: defaults)
         suite.expect(!defaults.bool(forKey: DefaultsKey.keyboardDebounceEnabled),
                      "later permission restoration never silently reactivates a revoked feature")
-        defaults.set(true, forKey: DefaultsKey.keyboardDebounceEnabled)
-        let current = PermissionRevocationPolicy.revalidated([.accessibility: false], verify: { _ in true })
-        _ = PermissionRevocationPolicy.apply(current, in: defaults)
-        suite.expect(defaults.bool(forKey: DefaultsKey.keyboardDebounceEnabled),
-                     "an old queued denial cannot erase an explicit enable after a verified live grant")
         defaults.set(true, forKey: DefaultsKey.screenRecorderEnabled)
         defaults.set(true, forKey: DefaultsKey.recorderMicrophone)
         _ = PermissionRevocationPolicy.apply([.microphone: false], in: defaults)

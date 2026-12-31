@@ -1006,12 +1006,6 @@ final class MixingAudioSource: @unchecked Sendable {
         lock.unlock()
     }
 
-    var isEmpty: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return resamplers.isEmpty
-    }
-
     func readFrames(into buffer: UnsafeMutablePointer<Int16>, frameCount: Int) {
         lock.lock()
         let lanes = Array(resamplers.values)

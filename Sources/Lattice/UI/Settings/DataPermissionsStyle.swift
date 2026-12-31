@@ -11,7 +11,6 @@ struct DataPermissionsPalette {
     var page: Color { Color(nsColor: .textBackgroundColor) }
     var title: Color { .primary }
     var secondary: Color { .secondary }
-    var divider: Color { Color.secondary.opacity(0.18) }
     var info: Color { .secondary }
     func foreground(_ tone: DataSettingsTone) -> Color {
         switch tone {

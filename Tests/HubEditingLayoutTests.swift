@@ -100,7 +100,9 @@ enum HubEditingLayoutTests {
 
         // 6. Closest index search: Euclidean nearest slot center across rows and pages
         func slotCenter(_ index: Int) -> CGPoint {
-            let origin = HubStripLayout.slotOrigin(for: index, totalRows: 2)
+            let slot = HubStripLayout.gridPosition(for: index, totalRows: 2)
+            let origin = CGPoint(x: CGFloat(slot.col) * HubStripLayout.columnStride,
+                                 y: CGFloat(slot.row) * HubStripLayout.rowStride)
             return CGPoint(x: origin.x + HubStripLayout.itemWidth / 2, y: origin.y + HubStripLayout.itemHeight / 2)
         }
         let center0 = slotCenter(0)

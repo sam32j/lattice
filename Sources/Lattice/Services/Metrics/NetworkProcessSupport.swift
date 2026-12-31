@@ -68,10 +68,6 @@ enum NetworkProcessSupport {
         return currentSection
     }
 
-    static func sample(fromCSVLine line: String) -> NetworkProcessSample? {
-        sample(fromCSVColumns: csvColumns(in: line))
-    }
-
     static func csvColumns(in line: String) -> [String] {
         line.split(separator: ",", omittingEmptySubsequences: false)
             .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }

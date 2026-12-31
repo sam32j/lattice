@@ -288,23 +288,6 @@ enum PreferencesFeatureTests {
         ), "the Stay Awake lock guard accepts the session dictionary's numeric bridge")
         suite.expect(!StayAwakeAutomationSupport.isScreenLocked(sessionDictionary: nil),
                "an unreadable lock state does not strand Stay Awake in a pause")
-        let cal = Calendar.current
-        let now10 = cal.date(from: DateComponents(
-            year: 2026, month: 1, day: 15, hour: 10, minute: 0))!
-        let pick14 = cal.date(from: DateComponents(
-            year: 2026, month: 1, day: 15, hour: 14, minute: 30))!
-        let resolved1 = StayAwakeAutomationSupport.resolvedUntilDate(picked: pick14, now: now10)
-        suite.expect(cal.component(.hour, from: resolved1) == 14
-                && cal.component(.day, from: resolved1) == 15,
-               "resolvedUntilDate keeps a time still ahead today on today")
-        let now22 = cal.date(from: DateComponents(
-            year: 2026, month: 1, day: 15, hour: 22, minute: 0))!
-        let pick7 = cal.date(from: DateComponents(
-            year: 2026, month: 1, day: 15, hour: 7, minute: 0))!
-        let resolved2 = StayAwakeAutomationSupport.resolvedUntilDate(picked: pick7, now: now22)
-        suite.expect(cal.component(.hour, from: resolved2) == 7
-                && cal.component(.day, from: resolved2) == 16,
-               "resolvedUntilDate rolls a time already past today to tomorrow")
         let sleepDisabledReport = """
         System-wide power settings:
          SleepDisabled\t\t1

@@ -19,12 +19,6 @@ extension AppFeature {
         dynamicIslandExtensions.filter { $0 != .notchAgents }
     }
 
-    var initialInstallGroup: [AppFeature] {
-        if self == .notch { return [self] + Self.dynamicIslandInitialExtensions }
-        if self == .screenshot { return [.screenshot, .colorPicker, .screenOCR] }
-        return [self]
-    }
-
     /// Whether a Mac that never chose this feature has it installed. Most
     /// people updating never saved an availability, so this list IS their
     /// install: moving a feature out of it uninstalls it for all of them,

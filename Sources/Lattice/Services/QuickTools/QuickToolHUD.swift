@@ -122,10 +122,6 @@ enum QuickToolHUD {
         }
     }
 
-    static func updateScrollingCapture(height: Int) {
-        updateScrollingCapture(image: nil, height: height)
-    }
-
     static func markScrollingCaptureFinishing() {
         if Thread.isMainThread {
             MainActor.assumeIsolated {

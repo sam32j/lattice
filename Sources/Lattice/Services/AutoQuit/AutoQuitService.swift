@@ -78,8 +78,6 @@ final class AutoQuitService: ObservableObject {
         reloadExceptions()
     }
 
-    var isRunning: Bool { running }
-
     // MARK: - Lifecycle
 
     func syncWithPreferences() {

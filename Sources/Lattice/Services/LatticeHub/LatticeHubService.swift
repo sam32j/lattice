@@ -229,11 +229,6 @@ final class LatticeHubService: ObservableObject {
         run(visibleItems[selectedIndex])
     }
 
-    func activate(at index: Int) {
-        guard visibleItems.indices.contains(index) else { return }
-        run(visibleItems[index])
-    }
-
     func moveSelection(_ direction: QuickToolsSupport.GridDirection,
                        flow: QuickToolsSupport.GridFlow = .rows(columns: LatticeHubService.columns),
                        isIsland: Bool = false) {
@@ -333,11 +328,6 @@ final class LatticeHubService: ObservableObject {
         typeaheadBuffer = newBuffer
         NSSound.beep()
         return true
-    }
-
-    func select(_ item: LatticeHubItem) {
-        selectedIndex = visibleItems.firstIndex(of: item)
-        keyboardIndex = nil
     }
 
     func run(_ item: LatticeHubItem) {

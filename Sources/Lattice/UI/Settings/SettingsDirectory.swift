@@ -77,14 +77,6 @@ enum SettingsDirectory {
         }
     }
 
-    static func sidebarItems(_ s: Strings,
-                             language: AppLanguage,
-                             superKeySource: SuperKeySource = SuperKeyService.shared.source,
-                             isAvailable: (AppFeature) -> Bool) -> [SettingsSidebarItem] {
-        sidebarSections(s, language: language, superKeySource: superKeySource,
-                        isAvailable: isAvailable).flatMap(\.items)
-    }
-
     /// Destination-aware rows for focused Settings and Command Bar search.
     /// Page rows come from the real Settings sections; searchable sub-items
     /// and aliases come exclusively from `SettingsSearchCatalog`, generated at

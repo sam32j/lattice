@@ -34,14 +34,6 @@ extension ProcessManagerService {
         }
     }
 
-    var filteredEntries: [ProcessManagerEntry] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !needle.isEmpty else { return sortedEntries }
-        return sortedEntries.filter {
-            $0.name.lowercased().contains(needle) || String($0.pid) == needle
-        }
-    }
-
     /// Refreshes the process list off the main thread and republishes on the
     /// main thread. `force` bypasses the freshness cache, so a kill's
     /// reconciling refresh and an explicit tap of the refresh button always

@@ -399,10 +399,6 @@ enum MediaVideoCodec: String, CaseIterable, Identifiable {
     case h264, hevc
 
     var id: String { rawValue }
-
-    static func sanitized(_ value: String) -> MediaVideoCodec {
-        MediaVideoCodec(rawValue: value) ?? .h264
-    }
 }
 
 struct MediaTrimRange: Equatable {

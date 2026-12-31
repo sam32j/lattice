@@ -1,15 +1,9 @@
-import AppKit
-import SwiftUI
+import Foundation
 
 enum SettingsShortcutConsumerTests {
     class State {
         let defaults: UserDefaults
         init(_ defaults: UserDefaults) { self.defaults = defaults }
-    }
-    final class MarkerView: NSView {}
-    struct Marker: NSViewRepresentable {
-        func makeNSView(context: Context) -> MarkerView { MarkerView() }
-        func updateNSView(_ view: MarkerView, context: Context) {}
     }
 
     static func run(_ suite: TestSuite) {
@@ -59,32 +53,5 @@ enum SettingsShortcutConsumerTests {
         for key in role.requiredEnableKeys { defaults.set(false, forKey: key) }
         suite.expect(catalog.roleShortcut(role) == nil,
                      "validity checks preserve the existing enable-key gates")
-        MainActor.assumeIsolated {
-            defaults.set("", forKey: GlobalShortcutRole.quickLauncher.storageKey)
-            suite.expect(!rendersLauncherHint(defaults),
-                         "the actual launcher footer renders no shortcut label for a cleared assignment")
-            defaults.set(GlobalShortcutRole.quickLauncher.defaultShortcut.storageValue,
-                         forKey: GlobalShortcutRole.quickLauncher.storageKey)
-            suite.expect(rendersLauncherHint(defaults), "the launcher footer still renders a valid shortcut")
-        }
-    }
-
-    @MainActor private static func rendersLauncherHint(_ defaults: UserDefaults) -> Bool {
-        let host = NSHostingView(rootView: Launcher(defaults: defaults).frame(width: 300, height: 40))
-        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 300, height: 40),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        defer { window.close() }
-        window.orderFront(nil)
-        let deadline = Date().addingTimeInterval(0.15)
-        while Date() < deadline {
-            host.layoutSubtreeIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
-        }
-        func hasMarker(_ view: NSView) -> Bool {
-            view is MarkerView || view.subviews.contains(where: hasMarker)
-        }
-        return hasMarker(host)
     }
 }

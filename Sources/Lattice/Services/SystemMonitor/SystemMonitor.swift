@@ -77,8 +77,6 @@ struct SystemSnapshot {
     // History (oldest → newest) for the graphs
     var cpuUsageSamples: [UsageMetricHistory.Sample] = []
     var gpuUsageSamples: [UsageMetricHistory.Sample] = []
-    var cpuHistory: [Double] { cpuUsageSamples.map(\.value) }
-    var gpuHistory: [Double] { gpuUsageSamples.map(\.value) }
     var memoryHistory: [Double] = []       // 0...1
     var memoryAppHistory: [Double] = []    // 0...1
     var netDownHistory: [Double] = []      // bytes/sec

@@ -14,14 +14,6 @@ enum UpdateServiceSupport {
                   options: .regularExpression) != nil
     }
 
-    static func sha256Matches(_ data: Data, expectedHex: String) -> Bool {
-        guard expectedHex.utf8.count == SHA256.byteCount * 2 else { return false }
-        let actual = SHA256.hash(data: data)
-            .map { String(format: "%02x", $0) }
-            .joined()
-        return actual == expectedHex.lowercased()
-    }
-
     // MARK: - Pre-release Identifier
 
     enum PrereleaseIdentifier: Comparable, Equatable, CustomStringConvertible {

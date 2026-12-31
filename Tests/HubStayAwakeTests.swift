@@ -84,7 +84,7 @@ enum HubStayAwakeTests {
                          && !until.contains("%@") && until != timed,
                          "timed and end-time announcements remain distinct in \(language)")
             suite.expect(!copy.stop.isEmpty && !copy.startHour.isEmpty && !copy.options.isEmpty
-                         && copy.open != copy.closed && copy.stop != copy.hide,
+                         && copy.open != copy.closed,
                          "icon-only actions and open/closed states have distinct labels in \(language)")
             if language != .enUS {
                 let en = FeatureStrings.stayAwakeHub(.enUS)

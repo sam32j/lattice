@@ -8,12 +8,6 @@ struct ReleaseNotes {
     let date: String?
     let sections: [ReleaseNoteSection]
 
-    static var current: ReleaseNotes {
-        let lattice = currentLattice
-        if !lattice.sections.isEmpty { return lattice }
-        return currentUpstream
-    }
-
     /// Release notes specific to the Lattice downstream distribution.
     static var currentLattice: ReleaseNotes {
         guard let changelog = bundledLatticeChangelog() else {
@@ -54,25 +48,6 @@ struct ReleaseNotes {
             .components(separatedBy: .newlines)
             .compactMap { header(in: $0)?.version }
             .filter { $0 != "Unreleased" }
-    }
-
-    /// Raw markdown body of a version's changelog section (everything between its
-    /// `## [version]` header and the next one), so the Developer build can feed
-    /// the update preview real notes. Empty when the version is absent.
-    static func rawNotes(for version: String, changelog: String? = bundledChangelog()) -> String {
-        guard let changelog else { return "" }
-        let lines = changelog.components(separatedBy: .newlines)
-        var targetIndex = lines.firstIndex(where: { header(in: $0)?.version == version })
-        if targetIndex == nil && (version == "dev" || version == AppInfo.version) {
-            targetIndex = lines.firstIndex(where: { header(in: $0)?.version == "Unreleased" })
-        }
-        guard let start = targetIndex else { return "" }
-        var body: [String] = []
-        for line in lines.dropFirst(start + 1) {
-            if line.hasPrefix("## [") { break }
-            body.append(line)
-        }
-        return body.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func inAppUpdateNotes(from releaseBody: String?) -> String? {

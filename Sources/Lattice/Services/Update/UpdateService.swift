@@ -195,13 +195,6 @@ final class UpdateService: ObservableObject {
         if state != .idle, let last = lastChecked, Date().timeIntervalSince(last) < maxAge { return }
         check(manual: false)
     }
-
-    // MARK: - Version compare
-
-    /// True when `latest` is a higher semantic version than `current`.
-    static func isNewer(_ latest: String, than current: String) -> Bool {
-        UpdateServiceSupport.isNewer(latest, than: current)
-    }
 }
 
 // MARK: - GitHub API shapes

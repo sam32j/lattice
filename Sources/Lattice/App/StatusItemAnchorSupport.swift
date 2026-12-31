@@ -43,18 +43,3 @@ enum StatusItemAnchorSupport {
         }
     }
 }
-
-/// Why the menu bar panel closed. Only a plain dismissal hands activation back
-/// to the app that was in front: an action starts its work right after the
-/// close (often opening another app), and an outside click can land on
-/// something that does not take activation, such as another menu bar item.
-enum PanelCloseReason {
-    /// Esc while the panel has focus.
-    case escape
-    /// A click on the status item (or its metric item) that owns the panel.
-    case statusItem
-    /// A click the dismissal monitors saw outside the panel.
-    case outsideClick
-    /// A panel row or button that closes the panel on its way to other work.
-    case action
-}

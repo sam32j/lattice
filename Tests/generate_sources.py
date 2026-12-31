@@ -791,7 +791,7 @@ def main():
           + "extension WallpaperPickerContract {\nfinal class Service: Fixture {\n"
           + "".join(declaration("Sources/Lattice/Services/Wallpaper/WallpaperService.swift", prefix)
                     .replace("private func", "func", 1) for prefix in [
-                        "    func addImages(", "    func addFolder(", "    private func present(",
+                        "    func addFolder(", "    private func present(",
                         "    private func bringForward("])
           + "}\n}\n")
     write("MusicLaunchBlockerLifecycle.swift", "import AppKit\nimport Foundation\n"
@@ -829,19 +829,13 @@ def main():
             .replace("UserDefaults.standard", "defaults") \
             .replace("$0.isAvailable", "$0.isAvailable(in: defaults)") \
             .replace("role.savedShortcut", "GlobalShortcut.saved(for: role.storageKey, fallback: role.defaultShortcut, in: defaults)")
-    launcher_footer = declaration("Sources/Lattice/UI/LatticeHub/LatticeHubChrome.swift", "    var footer:")
-    launcher_footer = launcher_footer.replace("Text(GlobalShortcutRole.quickLauncher.savedShortcut.displayString)",
-                                             "Text(GlobalShortcutRole.quickLauncher.savedShortcut.displayString).background(Marker())")
-    launcher_footer = launcher_footer.replace("GlobalShortcutRole.quickLauncher.savedShortcut",
-        "GlobalShortcut.saved(for: GlobalShortcutRole.quickLauncher.storageKey, fallback: GlobalShortcutRole.quickLauncher.defaultShortcut, in: defaults)")
-    write("SettingsShortcutConsumers.swift", "import AppKit\nimport SwiftUI\nextension SettingsShortcutConsumerTests {\n"
+    write("SettingsShortcutConsumers.swift", "import AppKit\nextension SettingsShortcutConsumerTests {\n"
           + "final class Catalog: State {\n" + shortcut_consumer("Sources/Lattice/Services/CommandBar/CommandBarCatalog.swift", "        func roleShortcut(") + "}\n"
           + "final class GroupStatus: State {\n" + shortcut_consumer("Sources/Lattice/UI/Settings/ShortcutsSettings.swift", "    private func featureHasActiveShortcut(") + "}\n"
           + "final class Inventory: State {\n" + declaration("Sources/Lattice/UI/Settings/ShortcutSettingsInventory.swift", "    var availableRoles:")
               .replace("feature.isAvailable", "feature.isAvailable(in: defaults)")
               .replace("$0.isAvailable", "$0.isAvailable(in: defaults)")
-              .replace("BrightnessService.keyboardLightIsSupported", "true") + "}\n"
-          + "struct Launcher: View {\nlet defaults: UserDefaults\nvar body: some View { footer }\n" + launcher_footer + "}\n}\n")
+              .replace("BrightnessService.keyboardLightIsSupported", "true") + "}\n}\n")
 
     write("RadialMenuProfileDeletion.swift", "import Foundation\n"
           + "extension RadialMenuProfileDeletionContract {\nfinal class Settings: Fixture {\n"
@@ -2436,14 +2430,11 @@ def main():
           + availability_declaration("Sources/Lattice/Services/LatticeHub/LatticeHubPresentation.swift", "    func refreshAvailability()")
           + declaration(service, "    func clampSelection()")
           + declaration(service, "    func activateSelection()")
-          + declaration(service, "    func activate(at index:")
           + declaration(service, "    func moveSelection(")
           + declaration(service, "    func advanceSelection(")
           + declaration(service, "    func clearTypeahead()")
           + declaration(service, "    func handleTypeahead(")
-          + declaration(service, "    func select(")
           + declaration(monitors_file, "    func handlePanelKey(")
-          + declaration(monitors_file, "    static func digitIndex(")
           + "}\nstruct Tile {\nvar recorder = State()\n"
           + declaration(view, "    func icon(for item: LatticeHubItem)")
           + "}\n}\n")

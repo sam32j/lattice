@@ -21,28 +21,8 @@ enum PanelMetricColor {
         scheme == .light ? Color(red: 0.00, green: 0.44, blue: 0.18) : .green
     }
 
-    static func cyan(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color(red: 0.00, green: 0.43, blue: 0.54) : .cyan
-    }
-
-    static func mint(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color(red: 0.00, green: 0.44, blue: 0.40) : .mint
-    }
-
-    static func yellow(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color(red: 0.56, green: 0.36, blue: 0.00) : .yellow
-    }
-
-    static func red(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color(red: 0.68, green: 0.08, blue: 0.10) : .red
-    }
-
     static func orange(for scheme: ColorScheme) -> Color {
         scheme == .light ? Color(red: 0.68, green: 0.30, blue: 0.00) : .orange
-    }
-
-    static func pink(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color(red: 0.68, green: 0.06, blue: 0.34) : .pink
     }
 }
 
@@ -69,17 +49,6 @@ private struct HubFloatingPresentationKey: EnvironmentKey {
 }
 
 enum PanelSurface {
-    /// Whether the menu popover hosts the panel across its whole balloon, so the
-    /// panel's own surface can reach the arrow (#1030). Only macOS 26 lays the
-    /// content out that way. On macOS 15, `hasFullSizeContent` publishes the
-    /// full-size safe area but leaves the view at its content size in the frame's
-    /// lower-left corner: the popover grows by that safe area, the panel sits off
-    /// center, and a band of system material shows along the top and right edges.
-    static var popoverHostsFullSizeContent: Bool {
-        if #available(macOS 26.0, *) { return true }
-        return false
-    }
-
     static func baseFill(for scheme: ColorScheme) -> Color {
         scheme == .light ? Color.white.opacity(0.68) : Color.black.opacity(0.42)
     }
@@ -129,13 +98,6 @@ enum PanelSurface {
                        startPoint: .top,
                        endPoint: .bottom)
     }
-}
-
-func sectionTitle(_ text: String) -> some View {
-    Text(text.uppercased())
-        .font(.system(size: 10, weight: .semibold))
-        .kerning(0.5)
-        .foregroundStyle(.secondary)
 }
 
 extension View {

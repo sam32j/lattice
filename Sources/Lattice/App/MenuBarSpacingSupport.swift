@@ -171,25 +171,12 @@ enum StatusItemPlacementSupport {
         return "\(mainAutosaveName).\(generation)"
     }
 
-    static func preferredPositionKey(for autosaveName: String) -> String {
-        "NSStatusItem Preferred Position \(autosaveName)"
-    }
-
     /// The visibility macOS remembers for one item identity, in both the
     /// spellings it has used. Left behind, either keeps the item marked as
     /// hidden, which is the state the recovery exists to undo.
     private static func clearRememberedVisibility(of name: String, in defaults: UserDefaults) {
         defaults.removeObject(forKey: "NSStatusItem Visible \(name)")
         defaults.removeObject(forKey: "NSStatusItem VisibleCC \(name)")
-    }
-
-    private static func clearPreferredPosition(of name: String, in defaults: UserDefaults) {
-        defaults.removeObject(forKey: preferredPositionKey(for: name))
-    }
-
-    private static func clearAllRememberedState(of name: String, in defaults: UserDefaults) {
-        clearRememberedVisibility(of: name, in: defaults)
-        clearPreferredPosition(of: name, in: defaults)
     }
 
     /// Undoes a remembered hidden state while leaving the arranged position

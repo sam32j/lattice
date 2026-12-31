@@ -125,10 +125,6 @@ final class WallpaperService: ObservableObject {
         if galleryLifecycle.isVisible { refresh(forceAppleRescan: false) }
     }
 
-    func suspend() {
-        stopAccessing()
-    }
-
     func setFilter(_ filter: WallpaperSupport.Filter) {
         self.filter = filter
         UserDefaults.standard.set(filter.rawValue, forKey: DefaultsKey.wallpaperFilter)
@@ -583,23 +579,6 @@ final class WallpaperService: ObservableObject {
         return ok
     }
 
-    func addImages(inNotch: Bool = false) {
-        guard isAvailable else { return }
-        // a picker already up, maybe behind another window, comes forward again
-        if let openPanel { bringForward(openPanel, inNotch: inNotch); return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = true
-        // match gallery extensions so a pick always gets a cell
-        let types = WallpaperSupport.imageExtensions.compactMap { UTType(filenameExtension: $0) }
-        panel.allowedContentTypes = types.isEmpty ? [.image] : types
-        panel.message = FeatureStrings.wallpaper(L10n.shared.language).addImagePrompt
-        present(panel, inNotch: inNotch) { [weak self] urls in
-            self?.remember(urls: urls)
-        }
-    }
-
     func addFolder(inNotch: Bool = false) {
         guard isAvailable else { return }
         if let openPanel { bringForward(openPanel, inNotch: inNotch); return }
@@ -856,10 +835,6 @@ enum WallpaperThumbnailCache {
         lock.lock()
         generation = UUID()
         lock.unlock()
-    }
-
-    static func cancelPending() {
-        beginGeneration()
     }
 
     static func snapshotGeneration() -> UUID {

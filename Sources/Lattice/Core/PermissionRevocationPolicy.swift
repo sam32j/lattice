@@ -8,11 +8,6 @@ enum PermissionRevocationPolicy {
         var endsCleaningLock = false
     }
 
-    static func revalidated(_ reported: [SettingsPermission: Bool],
-                            verify: (SettingsPermission) -> Bool) -> [SettingsPermission: Bool] {
-        Dictionary(uniqueKeysWithValues: reported.keys.map { ($0, verify($0)) })
-    }
-
     static func apply(_ verified: [SettingsPermission: Bool], in defaults: UserDefaults) -> Changes {
         var result = Changes()
         let essential: [SettingsPermission: [AppFeature]] = [

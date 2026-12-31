@@ -9,20 +9,6 @@ enum MetricDetailKind: String, Equatable, Identifiable {
 
     var id: String { rawValue }
 
-    var symbolName: String {
-        switch self {
-        case .cpu: return "cpu"
-        case .gpu: return "rectangle.connected.to.line.below"
-        case .memory: return "memorychip"
-        case .network: return "network"
-        case .disk: return "internaldrive"
-        case .battery: return "battery.100"
-        case .power: return "powerplug.fill"
-        case .fan: return "fanblades"
-        case .connectedDevices: return "cable.connector"
-        }
-    }
-
     var monitorNeeds: SystemMonitorPanelNeeds {
         switch self {
         case .cpu:

@@ -333,9 +333,7 @@ enum LatticeHubContract {
         let launcher = Launcher()
         launcher.prepareForPresentation()
         suite.expect(launcher.keyboardIndex == nil, "a new presentation starts with no initial rail highlight until navigated")
-        launcher.select(launcher.visibleItems[3])
-        suite.expect(launcher.selectedIndex == 3 && launcher.keyboardIndex == nil,
-                     "hovering a tile selects it without scrolling the rail")
+        launcher.selectedIndex = 3
         let right = NSEvent(keyCode: UInt16(kVK_RightArrow))
         suite.expect(launcher.handlePanelKey(right, flow: .columns(rows: 2)) == nil
                      && launcher.selectedIndex == 5 && launcher.keyboardIndex == 5,
