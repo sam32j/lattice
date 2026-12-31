@@ -35,7 +35,16 @@ enum ScreenshotQuickLookTests {
         defer { leaving?.invalidate() }
         // Another app opening its own Quick Look ends the fade a step early.
         func leftClear() -> Bool { opacityOnLeaving.last.map { $0 < 0.01 } ?? false }
-        let shownAt = preview.presentationWindow?.frame.origin
+        // A slow Mac may still be sizing the panel to its picture as it closes,
+        // so its place is the last one it had before it left the screen.
+        var shownAt = preview.presentationWindow?.frame.origin
+        let moves = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: preview.presentationWindow, queue: nil) { note in
+                guard opacityOnLeaving.isEmpty, let window = note.object as? NSWindow, window.frame.minX > -20_000 else { return }
+                shownAt = window.frame.origin
+            }
+        }
+        defer { moves.forEach(NotificationCenter.default.removeObserver) }
         let url = preview.previewURL
         suite.expect(url != nil && FileManager.default.fileExists(atPath: url!.path),
                      "Quick Look owns a preview file for its visible lifetime")
