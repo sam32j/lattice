@@ -303,6 +303,7 @@ struct NotchView: View {
     /// list below the field, and the island as tall as the two.
     private var commandBarPage: some View {
         CommandBarView(presentation: .island)
+            .frame(width: service.geometry.contentWidth)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { service.updateCommandBarHeight($0) }
             .padding(.top, service.geometry.safeContentTop)

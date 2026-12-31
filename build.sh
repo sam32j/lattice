@@ -422,7 +422,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchFilesStrings.swift
         Sources/Lattice/Core/ScreenWatcherStrings.swift
         Sources/Lattice/Services/Notch/ScreenWatcherSupport.swift
-        Sources/Lattice/Core/CommandBarIslandStrings.swift
+        Sources/Lattice/Services/CommandBar/CommandBarMetrics.swift
         Sources/Lattice/Services/CommandBar/CommandBarPresentation.swift
         Sources/Lattice/Services/CommandBar/CommandBarDropletMotion.swift
         Sources/Lattice/Services/Notch/NotchFileToolsSupport.swift

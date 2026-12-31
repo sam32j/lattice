@@ -1143,8 +1143,7 @@ def main():
           + declaration(catalog_source, "        if AppFeature.micMute.isAvailable {")
           + "return entries\n}\n}\nextension CommandBarMicMuteTests.Bar {\n"
           + "".join(declaration(bar, prefix).replace("private ", "", 1) for prefix in [
-              "    private func rebuildCatalog(", "    private func scheduleAnswerRefresh(",
-              "    private func browseGroup("])
+              "    private func rebuildCatalog(", "    private func scheduleAnswerRefresh("])
           + declaration("Sources/Lattice/UI/CommandBar/CommandBarView.swift", "    private func accessibilityLabel(")
               .replace("private ", "", 1)
           + "}\n")
@@ -1163,6 +1162,11 @@ def main():
                         "    private static func copyAnswer(").replace("private static", "static", 1)
           + "}\nextension CommandBarFeatureTests.CopyAnswerHost.Completion {\n"
           + declaration(bar, "    func completeSelection(")
+          + "}\n")
+    write("CommandBarCompactHome.swift", "import Foundation\n"
+          + "extension CommandBarFeatureTests.CompactHomeHost {\n"
+          + "".join(declaration(bar, prefix).replace("    private func", "    func", 1)
+                    for prefix in ("    func setCategory(", "    private func peekHome("))
           + "}\n")
     write("CommandBarRunScript.swift", "import Foundation\n"
           + "extension CommandBarFeatureTests.ScriptRunHost {\n"

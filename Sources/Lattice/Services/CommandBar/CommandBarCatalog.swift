@@ -96,20 +96,6 @@ struct CommandBarEntry: Identifiable {
         return false
     }
 
-    /// The same row with a different caption, for the browse list: under a
-    /// heading that already says "Tools", every row repeating "Tools" is noise.
-    func withSubtitle(_ subtitle: String) -> CommandBarEntry {
-        CommandBarEntry(id: id, stableKey: stableKey, title: title, englishTitle: englishTitle, subtitle: subtitle,
-                        keywords: keywords, icon: icon, shortcut: shortcut,
-                        menuShortcut: menuShortcut, isActive: isActive, trouble: trouble,
-                        numericRange: numericRange, numericIsOptional: numericIsOptional,
-                        confirmationPrompt: confirmationPrompt, answerValue: answerValue,
-                        isAnswer: isAnswer, reusableExpression: reusableExpression, countsUsage: countsUsage,
-                        matchTitle: matchTitle, keepsBarOpen: keepsBarOpen,
-                        takesArgument: takesArgument, revealPath: revealPath,
-                        uninstallAppURL: uninstallAppURL, run: run)
-    }
-
     /// System answers require a name, not a short prefix or a broad keyword.
     /// The English name follows the same gate as the displayed local name.
     func matchesAnswerName(_ firstToken: String) -> Bool {

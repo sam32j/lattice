@@ -41,7 +41,7 @@ final class CommandBarDroplet {
     private static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Lets the drop fall from `island` into the bar's frame `bar`, both on
-    /// screen. `revealed` runs once it has opened into the field, for the bar
+    /// screen. `revealed` runs once it has opened into the bar, for the bar
     /// itself to take its place, fading in over the seconds it is given.
     func drop(from island: CGRect, into bar: CGRect,
               revealed: @escaping (TimeInterval) -> Void) {
@@ -50,14 +50,12 @@ final class CommandBarDroplet {
         guard !Self.reducesMotion else { revealed(0); return }
         let current = generation
         falling = true
-        let field = CGRect(x: bar.minX, y: bar.maxY - CommandBarView.fieldHeight,
-                           width: bar.width, height: CommandBarView.fieldHeight)
-        let area = Self.area(island: island, reaching: field)
+        let field = Self.field(of: bar)
+        let area = Self.area(island: island, reaching: bar)
         let local = Self.local(area)
         let edge = CommandBarDropletMotion.rootDepth
         let centerX = island.midX - area.minX
-        let fieldRect = local(field)
-        let motion = CommandBarDropletMotion.drop(edge: edge, centerX: centerX, field: fieldRect)
+        let motion = CommandBarDropletMotion.drop(edge: edge, centerX: centerX, bar: local(bar), field: local(field))
         let begin = CACurrentMediaTime()
         fall = (motion, edge, centerX, begin)
         reveal = revealed
@@ -113,8 +111,7 @@ final class CommandBarDroplet {
             return
         }
         let current = generation
-        let field = CGRect(x: bar.minX, y: bar.maxY - CommandBarView.fieldHeight,
-                           width: bar.width, height: CommandBarView.fieldHeight)
+        let field = Self.field(of: bar)
         let area = Self.area(island: island, reaching: bar)
         let local = Self.local(area)
         let edge = CommandBarDropletMotion.rootDepth
@@ -159,6 +156,12 @@ final class CommandBarDroplet {
     }
 
     // MARK: Drawing
+
+    /// The top of the bar at `bar`, where the drop lands and folds back from.
+    private static func field(of bar: CGRect) -> CGRect {
+        let height = min(bar.height, CommandBarMetrics(.droplet).fieldHeight)
+        return CGRect(x: bar.minX, y: bar.maxY - height, width: bar.width, height: height)
+    }
 
     /// The window spans the island's lower edge, a little inside it, down to
     /// below the bar, with room around for the spring to swing.
@@ -254,7 +257,7 @@ final class CommandBarDroplet {
     }
 
     /// The bar is in place under the drop, and the drop fades off it.
-    private func fadeOut(_ current: Int, duration: TimeInterval = 0.14) {
+    private func fadeOut(_ current: Int, duration: TimeInterval = 0.2) {
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             guard let self, self.generation == current else { return }

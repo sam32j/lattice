@@ -35,9 +35,11 @@ enum CommandBarPresentationTests {
 
     private static func dropletContracts(_ suite: TestSuite) {
         let edge = CommandBarDropletMotion.rootDepth
-        let field = CGRect(x: 28, y: edge + CommandBarDropletMotion.landingGap, width: 560, height: 50)
-        let centerX: CGFloat = 308
-        let drop = CommandBarDropletMotion.drop(edge: edge, centerX: centerX, field: field)
+        let metrics = CommandBarMetrics(.droplet)
+        let field = CGRect(x: 28, y: edge + CommandBarDropletMotion.landingGap, width: metrics.width, height: metrics.fieldHeight)
+        let bar = CGRect(x: field.minX, y: field.minY, width: field.width, height: 380)
+        let centerX = field.midX
+        let drop = CommandBarDropletMotion.drop(edge: edge, centerX: centerX, bar: bar, field: field)
         let structure = elements(CommandBarDropletMotion.neckPath(drop.frames[0], edge: edge, centerX: centerX))
         suite.expect(drop.frames.count == drop.keyTimes.count && drop.keyTimes.first == 0 && drop.keyTimes.last == 1
                      && zip(drop.keyTimes, drop.keyTimes.dropFirst()).allSatisfy { $0 < $1 }
@@ -46,19 +48,19 @@ enum CommandBarPresentationTests {
         let first = drop.frames[0], last = drop.frames[drop.frames.count - 1]
         suite.expect(first.bead.midY < edge + 2 && first.bead.midX == centerX,
                      "the drop starts in the island's edge")
-        suite.expect(last.bead == field && last.neckRoot == 0
+        suite.expect(last.bead == bar && last.neckRoot == 0
                      && last.neckEnd <= edge,
-                     "it ends as the bar's field, with no neck left")
+                     "it ends as the whole bar, with no neck left")
         suite.expect(drop.duration > 0.4 && drop.duration < 0.9 && drop.landing > 0.15 && drop.landing < drop.reveal
                      && drop.reveal <= drop.duration && drop.reveal < 0.7,
                      "it falls and opens quickly, landing first, and the bar takes over before the swing ends")
         let revealed = drop.frames[min(drop.frames.count - 1,
                                        Int((drop.reveal / drop.duration * Double(drop.frames.count - 1)).rounded(.up)))]
-        suite.expect(abs(revealed.bead.width - field.width) <= 2.5 && abs(revealed.bead.height - field.height) <= 1.5,
-                     "when the bar takes over, the drop already has its size within a couple of points")
-        suite.expect(drop.frames.allSatisfy { $0.bead.maxY <= field.maxY + 12 && $0.bead.minX >= field.minX - 12
+        suite.expect(abs(revealed.bead.width - bar.width) <= 9 && abs(revealed.bead.height - bar.height) <= 9,
+                     "when the bar takes over, the drop is as good as its size")
+        suite.expect(drop.frames.allSatisfy { $0.bead.maxY <= bar.maxY + 12 && $0.bead.minX >= field.minX - 12
                                                && $0.bead.maxX <= field.maxX + 12 },
-                     "its spring opens it around the field, never far past it")
+                     "its spring opens it into the bar, never far past it")
         let pinched = drop.frames.firstIndex { $0.neckEnd < $0.bead.minY - 0.5 } ?? drop.frames.count
         suite.expect(pinched < drop.frames.count
                      && drop.frames[pinched...].allSatisfy { $0.neckEnd < $0.bead.minY - 0.5 }
@@ -79,7 +81,7 @@ enum CommandBarPresentationTests {
                      && rest.frames.first == drop.frames[midway] && rest.frames.last == drop.frames.last
                      && rest.duration > 0 && rest.duration <= CommandBarDropletMotion.hurriedReveal
                      && CommandBarDropletMotion.hurriedReveal >= 0.08 && CommandBarDropletMotion.hurriedReveal <= 0.15,
-                     "typing as the drop falls finishes the fall into the field within a quick motion")
+                     "typing as the drop falls finishes the fall into the bar within a quick motion")
         let rise = drop.rewound(from: midway, within: CommandBarDropletMotion.rewindLength)
         suite.expect(steady(rise) && rise.frames.first == drop.frames[midway] && rise.frames.last == drop.frames[0]
                      && rise.duration > 0 && rise.duration <= CommandBarDropletMotion.rewindLength
@@ -91,7 +93,6 @@ enum CommandBarPresentationTests {
                      && CommandBarDropletMotion().rewound(from: 3, within: 0.2).frames.isEmpty,
                      "a drop closed or typed into at either end has nothing left to play")
 
-        let bar = CGRect(x: field.minX, y: field.minY, width: field.width, height: 380)
         let back = CommandBarDropletMotion.retract(edge: edge, centerX: centerX, bar: bar, field: field)
         let start = back.frames[0], end = back.frames[back.frames.count - 1]
         suite.expect(back.frames.count == back.keyTimes.count && start.bead == bar

@@ -113,9 +113,5 @@ struct CommandBarQueryMemory: Equatable {
         }
     }
 
-    mutating func clear() {
-        picks.removeAll()
-    }
-
     var isEmpty: Bool { picks.isEmpty }
 }

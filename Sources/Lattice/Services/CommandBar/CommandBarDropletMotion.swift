@@ -7,7 +7,7 @@ import Foundation
 /// One moment of the drop that carries the Command Bar out of the Dynamic
 /// Island, in points from the top left of the area it falls through.
 struct CommandBarDropletFrame: Equatable {
-    /// The drop itself, which ends as the bar's field.
+    /// The drop itself, which ends as the bar.
     var bead: CGRect
     var radius: CGFloat
     /// The neck still joining it to the island, from the island's edge down
@@ -27,8 +27,8 @@ struct CommandBarDropletMotion: Equatable {
     var duration: TimeInterval = 0
     /// Time from release to landing, before the drop expands.
     var landing: TimeInterval = 0
-    /// When the shape has all but arrived and the bar itself can take over,
-    /// while the drop fades through its last half point of swing.
+    /// When the shape is close enough to the bar for the bar itself to take
+    /// over, while the drop fades through the last of its swing.
     var reveal: TimeInterval = 0
 
     /// The bar hangs this far below the island, where the drop lands.
@@ -36,8 +36,8 @@ struct CommandBarDropletMotion: Equatable {
     static let beadSide: CGFloat = 26
     /// The neck roots this far inside the island, so it grows out of its edge.
     static let rootDepth: CGFloat = 6
-    /// The field's corners, as the bar draws them.
-    static let fieldRadius: CGFloat = 22
+    /// The bar's corners.
+    static let radius = CommandBarMetrics(.droplet).radius
     /// Typed into as it falls, the bar fades in at once over this long, and
     /// what is left of the fall plays under it within the same time.
     static let hurriedReveal: TimeInterval = 0.12
@@ -77,9 +77,9 @@ struct CommandBarDropletMotion: Equatable {
         return back
     }
 
-    /// From the island's lower edge at `edge`, centred on `centerX`, into
-    /// the bar's `field`, where it opens.
-    static func drop(edge: CGFloat, centerX: CGFloat, field: CGRect) -> CommandBarDropletMotion {
+    /// From the island's lower edge at `edge`, centred on `centerX`, to where
+    /// the bar's `field` will be, opening from there into the whole `bar`.
+    static func drop(edge: CGFloat, centerX: CGFloat, bar: CGRect, field: CGRect) -> CommandBarDropletMotion {
         let side = beadSide
         let land = CGPoint(x: centerX, y: field.midY)
         let stretchEnd: TimeInterval = 0.12
@@ -91,17 +91,17 @@ struct CommandBarDropletMotion: Equatable {
         let openStart = fallEnd + 0.04
         let squashed = CGSize(width: side * 1.3, height: side * 0.72)
         let widthSpring = NotchMotion.Spring(duration: 0.3, bounce: 0.18)
-            .limited(travel: max(1, field.width - squashed.width), limit: 6)
-        let heightSpring = NotchMotion.Spring(duration: 0.24, bounce: 0.2)
-            .limited(travel: abs(field.height - squashed.height), limit: 3)
-        let openLength = settling(widthSpring, from: squashed.width, to: field.width)
-        let duration = openStart + max(openLength, settling(heightSpring, from: squashed.height, to: field.height))
+            .limited(travel: max(1, bar.width - squashed.width), limit: 6)
+        let heightSpring = NotchMotion.Spring(duration: 0.32, bounce: 0.12)
+            .limited(travel: abs(bar.height - squashed.height), limit: 3)
+        let openLength = settling(widthSpring, from: squashed.width, to: bar.width)
+        let duration = openStart + max(openLength, settling(heightSpring, from: squashed.height, to: bar.height))
         var motion = CommandBarDropletMotion()
         motion.duration = duration
         motion.landing = fallEnd
-        motion.reveal = min(duration, openStart + max(settling(widthSpring, from: squashed.width, to: field.width, within: 2),
-                                                      settling(heightSpring, from: squashed.height, to: field.height,
-                                                               within: 1)))
+        motion.reveal = min(duration, openStart + max(settling(widthSpring, from: squashed.width, to: bar.width, within: 8),
+                                                      settling(heightSpring, from: squashed.height, to: bar.height,
+                                                               within: 8)))
         var pinchY = edge
         let count = max(2, Int((duration * rate).rounded(.up)))
         for step in 0...count {
@@ -146,28 +146,31 @@ struct CommandBarDropletMotion: Equatable {
                     size = CGSize(width: side + (squashed.width - side) * ease(share),
                                   height: side + (squashed.height - side) * ease(share))
                 } else {
-                    // Landed: it springs open into the field.
+                    // Landed: it springs open into the whole bar at once,
+                    // up to the field's top and down to the list's end.
                     let open = time - openStart
-                    let width = squashed.width + (field.width - squashed.width) * CGFloat(widthSpring.progress(at: open))
-                    let heightShare = CGFloat(heightSpring.progress(at: open))
-                    size = CGSize(width: max(side * 0.5, width),
-                                  height: max(side * 0.5, squashed.height + (field.height - squashed.height) * heightShare))
-                    let spread = min(1, max(0, (size.width - squashed.width) / max(1, field.width - squashed.width)))
-                    center = CGPoint(x: centerX + (field.midX - centerX) * spread, y: land.y)
+                    let width = squashed.width + (bar.width - squashed.width) * CGFloat(widthSpring.progress(at: open))
+                    let share = CGFloat(heightSpring.progress(at: open))
+                    let top = land.y - squashed.height / 2, bottom = land.y + squashed.height / 2
+                    let newTop = top + (bar.minY - top) * min(1, share)
+                    let newBottom = bottom + (bar.maxY - bottom) * share
+                    size = CGSize(width: max(side * 0.5, width), height: max(side * 0.5, newBottom - newTop))
+                    let spread = min(1, max(0, (size.width - squashed.width) / max(1, bar.width - squashed.width)))
+                    center = CGPoint(x: centerX + (bar.midX - centerX) * spread, y: (newTop + newBottom) / 2)
                 }
             }
             let bead = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
                               width: size.width, height: size.height)
             let openShare = time < openStart ? 0 : min(1, CGFloat(heightSpring.progress(at: time - openStart)))
             let radius = min(size.width, size.height) / 2 * (1 - openShare)
-                + min(fieldRadius, min(size.width, size.height) / 2) * openShare
+                + min(Self.radius, min(size.width, size.height) / 2) * openShare
             motion.frames.append(CommandBarDropletFrame(bead: bead, radius: radius, neckEnd: max(edge - 1, neckEnd),
                                                         neckRoot: max(0, neckRoot), neckTip: max(0, neckTip)))
             motion.keyTimes.append(Double(step) / Double(count))
         }
         if let last = motion.frames.indices.last {
-            motion.frames[last].bead = field
-            motion.frames[last].radius = min(fieldRadius, field.height / 2)
+            motion.frames[last].bead = bar
+            motion.frames[last].radius = min(Self.radius, bar.height / 2)
         }
         return motion
     }
@@ -190,7 +193,7 @@ struct CommandBarDropletMotion: Equatable {
         for step in 0...count {
             let time = duration * Double(step) / Double(count)
             var rect = bar
-            var radius = min(fieldRadius, field.height / 2)
+            var radius = min(Self.radius, bar.height / 2)
             var neckEnd = edge, neckRoot: CGFloat = 0, neckTip: CGFloat = 0
             if time < fold {
                 let share = ease(time / fold)
@@ -230,7 +233,7 @@ struct CommandBarDropletMotion: Equatable {
                     }
                 }
                 rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-                radius = min(size.width, size.height) / 2 * progress + min(fieldRadius, field.height / 2) * (1 - progress)
+                radius = min(size.width, size.height) / 2 * progress + min(Self.radius, field.height / 2) * (1 - progress)
             }
             motion.frames.append(CommandBarDropletFrame(bead: rect, radius: radius, neckEnd: max(edge - 1, neckEnd),
                                                         neckRoot: max(0, neckRoot), neckTip: max(0, neckTip)))

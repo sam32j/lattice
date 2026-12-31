@@ -1709,12 +1709,12 @@ final class NotchService: ObservableObject {
         return NotchHoverEmphasis.liftUp(geometry: geometry, drop: hoverDrop)
     }
 
-    /// The open island around the Command Bar: the bar's width within the
-    /// island's margins, and its height below the camera.
+    /// The open island around the Command Bar: as wide as any other page, and
+    /// as tall as the bar below the camera.
     var commandBarSurfaceSize: CGSize {
-        let width = max(geometry.cameraWidth + 80, CommandBarView.width + NotchLayout.horizontalInset * 2)
-        let height = geometry.safeContentTop + (commandBarHeight ?? CommandBarView.fieldHeight) + NotchLayout.bottomInset
-        return CGSize(width: min(geometry.screen.width - 24, width), height: min(geometry.screen.height - 48, height))
+        let bar = commandBarHeight ?? CommandBarMetrics(.island).fieldHeight
+        return CGSize(width: geometry.expandedWidth,
+                      height: min(geometry.screen.height - 48, geometry.safeContentTop + bar + NotchLayout.bottomInset))
     }
 
     /// A floating capsule's closed strips run from one round end to the
@@ -7089,21 +7089,27 @@ extension NotchService {
         return frame.insetBy(dx: 0, dy: min(gap, frame.height / 2 - 1))
     }
 
-    /// Opens the island around the Command Bar and hands over its panel,
-    /// which then holds the keyboard. Nil when the island cannot open here.
-    func presentCommandBar() -> NSPanel? {
+    /// Hands over the island's panel with the keyboard in it, still closed, so
+    /// keys typed right after the shortcut wait there for the bar's field.
+    /// `openCommandBar(height:)` follows in the same turn of the main loop.
+    /// Nil when the island cannot open here.
+    func claimCommandBarKeyboard() -> NSPanel? {
         guard NotchSupport.isEnabled(), acceptsUserInteraction, !hiddenInFullscreen,
               !heldDrag, NSMouseInRect(NSEvent.mouseLocation, geometry.screen, false), let panel else { return nil }
-        // The keyboard first, before the island changes shape, so keys typed
-        // right after the shortcut wait here for the bar's field.
         panel.acceptsKeyFocus = true
         panel.makeKey()
+        return panel
+    }
+
+    /// Opens the island around the Command Bar, straight to the height the bar has.
+    func openCommandBar(height: CGFloat) {
         (NSApp.delegate as? AppDelegate)?.closePopover(preservingNotch: true)
         hoverState.open()
         hoverWork?.cancel()
         if !expanded { removeHoverExitMonitors() }
         mutatePresentation(transitionContent: expanded ? .replace : .reveal) {
             showingCommandBar = true
+            commandBarHeight = height
             showingSections = false
             openedByHover = false
             expanded = true
@@ -7112,8 +7118,7 @@ extension NotchService {
         inside = windowHost?.containsHover(NSEvent.mouseLocation) == true
         installEventMonitors()
         syncVisibleConsumers()
-        panel.makeKey()
-        return panel
+        panel?.makeKey()
     }
 
     /// Puts `window` just under the island's, so what grows out of its edge

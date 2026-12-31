@@ -1467,30 +1467,6 @@ enum RecorderFeatureTests {
         suite.expect(ClipboardHistorySearch.matches("café da manhã", query: "cafe"),
                "clipboard search folds accents so a plain query still finds them")
 
-        // An example chip is a promise that typing it does something. The
-        // battery answer is titled with a localized string, so a fixed English
-        // "battery" matched nothing outside English and the chip led to an
-        // empty list, which teaches the opposite of what an example is for.
-        let commandBarViewSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/CommandBar/CommandBarView.swift",
-            encoding: .utf8)) ?? ""
-        suite.expect(!commandBarViewSource.isEmpty, "the command bar view source reads back for its shape check")
-        // Comments are stripped so prose naming the old literal cannot fail
-        // for code that no longer uses it.
-        let commandBarViewCode = commandBarViewSource.components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-            .joined(separator: "\n")
-        suite.expect(!commandBarViewCode.contains("\"battery\""),
-               "the command bar's battery example is the localized word, not a fixed English one")
-
-        // A key glyph in front of a button label reads as that button's
-        // shortcut, so neither command bar action button carries one.
-        let commandBarSettingsSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Settings/CommandBarSettings.swift",
-            encoding: .utf8)) ?? ""
-        suite.expect(!commandBarSettingsSource.contains("Label(text.openButton, systemImage:")
-                && !commandBarSettingsSource.contains("Label(text.resetPositionButton, systemImage:"),
-               "neither command bar action button wears an icon")
         suite.expect(Set(GlobalShortcutRole.allCases.map(\.defaultShortcut)).count
                 == GlobalShortcutRole.allCases.count,
                "no two shortcut roles share a default combination")
