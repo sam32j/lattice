@@ -389,9 +389,7 @@ private struct ScreenWatcherIdentityPill: View {
                     .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                     .accessibilityHidden(true)
             } else {
-                Image(systemName: NotchModule.watch.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
+                GlassIcon(symbol: NotchModule.watch.symbol, size: 16)
             }
             Group {
                 if let target = watch.target, let window = target.windowTitle, window != target.appName {
@@ -728,9 +726,7 @@ private struct ScreenWatcherSetupView: View {
     }
 
     private var glyph: some View {
-        Image(systemName: NotchModule.watch.symbol)
-            .font(.system(size: 26, weight: .light))
-            .foregroundStyle(.white.opacity(0.65))
+        GlassIcon(symbol: NotchModule.watch.symbol, size: 34)
             .frame(width: 56, height: 56)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityHidden(true)

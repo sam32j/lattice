@@ -575,7 +575,7 @@ struct NotchCalendarView: View {
 
     private var permissionCard: some View {
         VStack(spacing: 10) {
-            Image(systemName: "calendar.badge.clock").font(.system(size: 28))
+            GlassIcon(symbol: "calendar.badge.clock", size: 34)
             Text(permissions.calendarAccess == .denied || permissions.calendarAccess == .restricted
                  ? text.denied : text.permission)
                 .font(.callout).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)

@@ -226,6 +226,7 @@ struct NotchMusicView: View {
             }
         }
         .frame(height: NotchLayout.musicInlineHeaderHeight)
+        .environment(\.notchHeaderIcons, true)
     }
 
     private var idle: some View {

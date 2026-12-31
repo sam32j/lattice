@@ -323,9 +323,7 @@ extension NotchVideoDownloaderView {
 
     var missingToolsView: some View {
         HStack(spacing: 8) {
-            Image(systemName: "wrench.and.screwdriver")
-                .font(.system(size: 18))
-                .foregroundStyle(.orange)
+            GlassIcon(symbol: "wrench.and.screwdriver", size: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(VideoDownloaderStrings.missingToolsTitle)
                     .font(.system(size: 12, weight: .semibold))

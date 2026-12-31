@@ -98,9 +98,7 @@ struct NotchQuickActionPicker: View {
                             onSelect(action)
                         } label: {
                             HStack(spacing: 8) {
-                                LatticeSymbol(action.symbol)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .frame(width: 16)
+                                GlassIcon(symbol: action.symbol, size: 18, selected: selected == action)
                                 Text(action.title(l10n))
                                     .font(.system(size: 12))
                                     .lineLimit(1)
