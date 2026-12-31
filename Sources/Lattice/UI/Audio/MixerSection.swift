@@ -259,12 +259,7 @@ struct MixerSection: View {
     private var appVolumesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                LatticeSymbol("wave.3.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 26, height: 26)
-                    .background(Color.accentColor.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                SettingsRowSymbol("wave.3.right")
                 Text(l10n.s.mixerAppVolumesTitle)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)

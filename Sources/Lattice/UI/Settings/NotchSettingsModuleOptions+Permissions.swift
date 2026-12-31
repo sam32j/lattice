@@ -191,12 +191,7 @@ struct NotchSettingsPopoverContainer<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                LatticeSymbol(symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 26, height: 26)
-                    .background(Color.accentColor.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                SettingsRowSymbol(symbol)
                 Text(title)
                     .font(.system(size: 13.5, weight: .semibold))
             }

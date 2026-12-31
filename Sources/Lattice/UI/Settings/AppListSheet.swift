@@ -26,7 +26,7 @@ struct AppListSheet<Content: View, Footer: View>: View {
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: centersContent ? proxy.size.height : 0)
                 }
-                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+                .background(.settingsCard, in: RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack {

@@ -242,9 +242,9 @@ struct RadialItemEditor: View {
             RadialIconPreview(item: item)
                 .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(showsIconChooser ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08)))
+                    .fill(showsIconChooser ? Color.settingsPicked.opacity(0.12) : Color.secondary.opacity(0.08)))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(showsIconChooser ? Color.accentColor.opacity(0.6) : Color.secondary.opacity(0.16),
+                    .strokeBorder(showsIconChooser ? Color.settingsPicked.opacity(0.6) : Color.secondary.opacity(0.16),
                                   lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }

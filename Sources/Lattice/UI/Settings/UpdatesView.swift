@@ -14,10 +14,7 @@ struct UpdatesView: View {
     var body: some View {
         Section(l10n.s.updatesSection) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: "clock.arrow.2.circlepath")
-                    .font(.system(size: 16))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
+                GlassIcon(symbol: "clock.arrow.2.circlepath")
                 Text(copy.automatic)
                     .font(.callout.weight(.medium))
                 Spacer()

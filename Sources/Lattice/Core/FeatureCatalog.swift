@@ -163,8 +163,8 @@ extension AppFeature {
         case .colorPicker: return "eyedropper"
         case .screenOCR: return "text.viewfinder"
         case .cleaningMode: return "bubbles.and.sparkles"
-        case .mediaTools: return "lattice.media" // LatticeSymbol.mediaSymbol
-        case .cleaner: return "lattice.cleaner" // LatticeSymbol.cleanerSymbol
+        case .mediaTools: return "lattice.media" // GlassIcon.media
+        case .cleaner: return "lattice.cleaner" // GlassIcon.cleaner
         case .uninstaller: return "externaldrive.badge.minus"
         case .homebrew: return "shippingbox"
         case .appUpdates: return "app.badge.checkmark"
@@ -183,13 +183,13 @@ extension AppFeature {
         case .notchNotifications: return "bell"
         case .notchCalendar: return "calendar"
         case .notchAgents: return "sparkles"
-        case .notchWatch: return "eye"
+        case .notchWatch: return "photo.badge.magnifyingglass"
         case .notch: return "macbook"
         case .radialMenu: return "circle.grid.cross"
         case .scratchpad: return "note.text"
         case .commandBar: return "chevron.right.square"
         case .killProcess: return "waveform.path.ecg"
-        case .videoDownloader: return "lattice.video.downloader" // LatticeSymbol.videoDownloaderSymbol
+        case .videoDownloader: return "lattice.video.downloader" // GlassIcon.videoDownloader
         case .monitorCPU: return "cpu"
         case .monitorGPU: return "rectangle.connected.to.line.below"
         case .monitorMemory: return "memorychip"

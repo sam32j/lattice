@@ -415,9 +415,7 @@ struct AgentsDashboardSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 HStack(spacing: 5) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                    GlassIcon(symbol: "sparkles", size: 16)
                     Text(text.title)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
@@ -455,12 +453,8 @@ struct AgentsDashboardSettings: View {
                         .frame(width: 14)
                         .accessibilityHidden(true)
 
-                    Image(systemName: card.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(shown ? Color.accentColor : Color.secondary)
-                        .frame(width: 24, height: 24)
-                        .background((shown ? Color.accentColor : Color.secondary).opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    GlassIcon(symbol: card.symbol)
+                        .opacity(shown ? 1 : 0.5)
 
                     Text(text.card(card))
                         .foregroundStyle(shown ? .primary : .secondary)
@@ -655,11 +649,7 @@ private struct AgentsPrivacySheet: View {
 
     private func privacyParagraph(symbol: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 16, alignment: .center)
-                .padding(.top, 2)
+            GlassIcon(symbol: symbol, size: 22)
             Text(text)
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)

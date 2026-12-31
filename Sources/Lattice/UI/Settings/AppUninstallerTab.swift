@@ -72,7 +72,7 @@ struct AppUninstallerTab: View {
 
     private var browse: some View {
         AppManagerPage {
-            AppManagerDropStrip(symbol: "trash", tint: .red, headline: strings.dropTitle,
+            AppManagerDropStrip(symbol: "trash", headline: strings.dropTitle,
                                 detail: strings.dropDetail, types: [.fileURL],
                                 onDrop: { urls in
                                     if let app = urls.first(where: { $0.pathExtension == "app" }) ?? urls.first {
@@ -388,7 +388,7 @@ struct AppUninstallerTab: View {
                 if let icon = summary?.icon {
                     Image(nsImage: icon).resizable().frame(width: 64, height: 64)
                 } else {
-                    Image(systemName: "app.dashed").font(.system(size: 52)).foregroundStyle(.secondary)
+                    GlassIcon(symbol: "app.dashed", size: 60)
                 }
                 Image(systemName: UninstallerSupport.doneSymbol(hasLeftovers: !failed.isEmpty))
                     .font(.system(size: 22))
@@ -412,7 +412,7 @@ struct AppUninstallerTab: View {
                 metric(summary?.cask == nil ? strings.trash : s.homebrewName, strings.method)
             }
             .padding(.vertical, 12)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .frame(maxWidth: 440)
             if blockedByAccess {
                 AppManagerBanner(title: String(format: strings.skippedFormat, failed.count),
@@ -530,7 +530,7 @@ struct UninstallerLeftoverSkeleton: View {
                 }
             }
             .padding(16)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .foregroundStyle(Color.primary.opacity(dim ? 0.05 : 0.1))
         .onAppear {

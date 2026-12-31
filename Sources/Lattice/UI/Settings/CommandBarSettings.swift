@@ -405,10 +405,7 @@ struct CommandBarSettings: View {
     private func listRow(symbol: String, title: String, detail: String? = nil,
                          remove: @escaping () -> Void, open: (() -> Void)? = nil) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-                .accessibilityHidden(true)
+            GlassIcon(symbol: symbol)
             Text(title)
                 .lineLimit(1)
                 .truncationMode(.middle)

@@ -83,7 +83,7 @@ extension AppUpdatesListView {
             }
         }
         .padding(14)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var statusTitleSkeleton: some View {

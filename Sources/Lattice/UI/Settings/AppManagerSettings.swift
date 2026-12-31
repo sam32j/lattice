@@ -119,7 +119,7 @@ struct AppManagerSettings: View {
             if AppManagerModules.anyOn {
                 page
             } else {
-                SettingsFeatureEmptyState(title: strings.title, symbol: LatticeSymbol.appManagerSymbol,
+                SettingsFeatureEmptyState(title: strings.title, symbol: GlassIcon.appManager,
                                           description: strings.emptyDescription) {
                     Button(SettingsOwnershipStrings.enable(strings.title, l10n.language)) {
                         AppManagerModules.setOn(true)
@@ -258,7 +258,7 @@ private struct AppManagerTitleBarControls: View {
             showingMenu.toggle()
         } label: {
             Image(systemName: "slider.horizontal.3")
-                .foregroundStyle(showingMenu ? Color.accentColor : Color.primary)
+                .foregroundStyle(showingMenu ? Color.settingsPicked : Color.primary)
         }
         .buttonStyle(FlatSettingsOptionsButtonStyle())
         .focusEffectDisabled()

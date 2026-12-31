@@ -21,7 +21,6 @@ struct DataPermissionsPalette {
         case .destructive: return .red
         }
     }
-    func tile(_ tone: DataSettingsTone) -> Color { foreground(tone).opacity(0.14) }
 }
 
 struct DataSettingsActionButton: View {

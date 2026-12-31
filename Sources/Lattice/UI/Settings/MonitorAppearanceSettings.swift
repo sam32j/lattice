@@ -17,15 +17,15 @@ struct MenuBarStyleChoice: View {
                     .background(Color.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(selected ? Color.accentColor : .primary)
+                    .foregroundStyle(selected ? Color.settingsPicked : .primary)
             }
             .padding(8)
             .frame(maxWidth: .infinity)
-            .background(selected ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.05),
+            .background(selected ? Color.settingsPicked.opacity(0.10) : Color.secondary.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.55) : .clear, lineWidth: 1)
+                    .strokeBorder(selected ? Color.settingsPicked.opacity(0.55) : .clear, lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -315,10 +315,7 @@ struct MenuBarReadingRow: View {
                 .foregroundStyle(.quaternary)
                 .frame(width: 12)
                 .accessibilityHidden(true)
-            LatticeSymbol(group.symbolName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
+            GlassIcon(symbol: group.symbolName)
             Text(title)
                 .lineLimit(1)
             Spacer(minLength: 12)

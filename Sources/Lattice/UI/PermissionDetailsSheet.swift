@@ -78,12 +78,7 @@ struct PermissionDetailsSheet: View {
                             VStack(spacing: 6) {
                                 ForEach(items) { item in
                                     HStack(spacing: 10) {
-                                        LatticeSymbol(item.symbolName ?? "app.fill")
-                                            .font(.system(size: 13, weight: .medium))
-                                            .foregroundStyle(.tint)
-                                            .frame(width: 24, height: 24)
-                                            .background(Color.accentColor.opacity(0.12),
-                                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                        GlassIcon(symbol: item.symbolName ?? "app.fill", size: 22)
                                         Text(item.name)
                                             .font(.body)
                                         Spacer()

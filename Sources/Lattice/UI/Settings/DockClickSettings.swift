@@ -27,12 +27,7 @@ struct DockClickSettings: View {
         let copy = DockClickCopy.strings(l10n.language)
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .center, spacing: 10) {
-                LatticeSymbol("app.shadow")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 26, height: 26)
-                    .background(Color.accentColor.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                SettingsRowSymbol("app.shadow")
                 Text(copy.title)
                     .font(.headline)
                 Spacer()
@@ -58,17 +53,17 @@ struct DockClickSettings: View {
                         let selected = isSelected(action)
                         Button { select(action) } label: {
                             VStack(spacing: 8) {
-                                Image(systemName: action.symbol).font(.system(size: 20, weight: .medium))
+                                GlassIcon(symbol: action.symbol, size: 28, selected: selected)
                                 Text(title(action, copy: copy)).font(.system(size: 11, weight: .medium))
                                     .lineLimit(2).multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: .infinity, minHeight: 68).padding(8)
-                            .foregroundStyle(selected ? Color.accentColor : .primary)
-                            .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+                            .foregroundStyle(selected ? Color.settingsPicked : .primary)
+                            .background(selected ? Color.settingsPicked.opacity(0.12) : Color.secondary.opacity(0.06),
                                         in: RoundedRectangle(cornerRadius: 12))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 12)
-                                    .strokeBorder(selected ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1)
+                                    .strokeBorder(selected ? Color.settingsPicked.opacity(0.7) : .clear, lineWidth: 1)
                             }
                             .contentShape(RoundedRectangle(cornerRadius: 12))
                         }

@@ -114,9 +114,9 @@ extension KeyboardSettings {
             toggleModifier(choice.modifier)
         } label: {
             Text(choice.symbol).font(.system(size: 12, weight: .medium)).frame(minWidth: 30, minHeight: 30)
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.04)))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(selected ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.1)))
+                .foregroundStyle(selected ? Color.settingsPicked : Color.secondary)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? Color.settingsPicked.opacity(0.14) : Color.primary.opacity(0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(selected ? Color.settingsPicked.opacity(0.45) : Color.primary.opacity(0.1)))
         }
         .buttonStyle(.plain)
         .disabled(superKeyOptionsDisabled || (selected && !canRemoveModifier(choice.modifier)))

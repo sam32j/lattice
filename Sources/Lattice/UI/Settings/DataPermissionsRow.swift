@@ -22,12 +22,7 @@ struct DataPermissionsRow: View {
     var body: some View {
         let palette = DataPermissionsPalette(scheme)
         HStack(alignment: .center, spacing: 12) {
-            LatticeSymbol(symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.foreground(tone))
-                .frame(width: 30, height: 30)
-                .background(palette.tile(tone), in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityHidden(true)
+            GlassIcon(symbol: symbol, size: 26, tint: tone == .destructive ? palette.foreground(tone) : nil)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
                     Text(title).font(.body.weight(.medium))
@@ -72,7 +67,7 @@ struct DataSettingsCard<Content: View>: View {
     var body: some View {
         VStack(spacing: 0, content: content)
             .padding(.horizontal, 16)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

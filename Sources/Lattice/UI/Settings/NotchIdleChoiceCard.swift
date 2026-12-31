@@ -29,7 +29,7 @@ struct NotchIdleChoiceCard: View {
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
-        .background(marked ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+        .background(marked ? Color.settingsPicked.opacity(0.12) : Color.secondary.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 12))
         .contentShape(RoundedRectangle(cornerRadius: 12))
     }

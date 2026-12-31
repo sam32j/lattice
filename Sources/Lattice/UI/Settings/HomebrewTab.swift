@@ -207,7 +207,7 @@ struct HomebrewTab: View {
             }
             // The same size as the other tabs' drop strip, filled rather than dashed.
             .padding(14)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
@@ -227,7 +227,7 @@ struct HomebrewTab: View {
         .foregroundStyle(Color.primary.opacity(0.08))
         .padding(.vertical, 3)
         .padding(14)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityHidden(true)
     }
 
@@ -358,7 +358,7 @@ struct HomebrewTab: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, minHeight: 70)
-                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .settingsClipsWhileResizing(to: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
                 SettingsCard {
@@ -587,8 +587,7 @@ struct HomebrewTab: View {
     }
 
     private func kindTile(_ kind: HomebrewPackageKind) -> some View {
-        AppManagerSymbolTile(symbol: kind == .cask ? "macwindow" : "terminal",
-                             tint: kind == .cask ? .purple : .secondary)
+        GlassIcon(symbol: kind == .cask ? "macwindow" : "terminal", size: 28)
     }
 
     private func busyPill(_ text: String) -> some View {

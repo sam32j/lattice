@@ -114,7 +114,7 @@ struct CodexAccountsSheet: View {
                     }
                 }
             }
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             // Folders listed but none turned on: say where usage comes from
             // meanwhile. With none listed, the empty state already says it.

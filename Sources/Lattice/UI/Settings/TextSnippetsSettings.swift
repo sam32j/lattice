@@ -302,7 +302,7 @@ private struct TextSnippetsTitleBarControls: View {
             showingMenu.toggle()
         } label: {
             Image(systemName: "slider.horizontal.3")
-                .foregroundStyle(showingMenu ? Color.accentColor : Color.primary)
+                .foregroundStyle(showingMenu ? Color.settingsPicked : Color.primary)
         }
         .buttonStyle(FlatSettingsOptionsButtonStyle())
         // The page hands this button first focus as it opens; no ring for that.

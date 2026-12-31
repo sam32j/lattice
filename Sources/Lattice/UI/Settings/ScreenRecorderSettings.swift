@@ -251,13 +251,7 @@ private struct RecorderDefaultBehaviorSheet: View {
         @ViewBuilder control: () -> Control
     ) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(Color.accentColor,
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityHidden(true)
+            SettingsRowSymbol(symbol)
             Text(title)
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
