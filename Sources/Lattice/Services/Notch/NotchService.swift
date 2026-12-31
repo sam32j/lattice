@@ -6995,6 +6995,13 @@ final class NotchService: ObservableObject {
         let low = !next.externalConnected && (next.chargePercent ?? 100) <= 20 && (before.chargePercent ?? 0) > 20
         guard before.externalConnected != next.externalConnected || low
                 || (before.isCharging && !next.isCharging && next.chargePercent == 100) else { return }
+        guard !NotchSupport.systemShowsPower(connected: !before.externalConnected && next.externalConnected, low: low,
+                                             systemWarns: IOPSGetBatteryWarningLevel() != kIOPSLowBatteryWarningNone,
+                                             hasIsland: NotchSupport.systemHasIsland()) else {
+            // A charger back at once: "unplugged" must not stay beside the system's word.
+            if notice?.event == .battery { dismissNotice() }
+            return
+        }
         let text = FeatureStrings.notch(L10n.shared.language)
         let statusTitle = low ? text.lowBattery : next.externalConnected
             ? (next.isCharging ? text.charging : next.chargePercent == 100

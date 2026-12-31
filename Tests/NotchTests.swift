@@ -2177,6 +2177,15 @@ enum NotchTests {
                && !NotchSupport.showsMusicActivity(isPlaying: true, in: defaults),
                "disabling automatic music leaves the selected battery visible during playback")
         defaults.set(false, forKey: AppFeature.monitorPower.availabilityKey)
+        func quiet(connected: Bool = false, low: Bool = false, warns: Bool = false, island: Bool = true) -> Bool {
+            NotchSupport.systemShowsPower(connected: connected, low: low, systemWarns: warns, hasIsland: island)
+        }
+        suite.expect(quiet(connected: true) && quiet(low: true, warns: true),
+                     "a charger connected, or a low battery the system warns of, is left to the system's island")
+        suite.expect(!quiet() && !quiet(low: true),
+                     "a charger removed, a full charge and a low battery the system is quiet about are still shown")
+        suite.expect(!quiet(connected: true, island: false) && !quiet(low: true, warns: true, island: false),
+                     "without the system's island, as with the lid closed, every power notice is ours")
         suite.expect(NotchSupport.idleContent(in: defaults) == .battery, "battery remains available while idle without power monitoring")
         defaults.set(true, forKey: AppFeature.monitorPower.availabilityKey)
         defaults.set("clock", forKey: DefaultsKey.notchIdleContent)

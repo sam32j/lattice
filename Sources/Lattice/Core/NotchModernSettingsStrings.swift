@@ -45,6 +45,7 @@ struct NotchModernSettingsStrings: Equatable {
     let stayAwakeLiveActivityCaption: String
     let calendarPermissionRetry: String
     let accessibilityPermissionRetry: String
+    let chargerShownBySystem: String
     let settingsTooltipFormat: String
 
     func calendarsCount(_ count: Int) -> String {
@@ -108,6 +109,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Show Stay Awake session as live activity in the Dynamic Island.",
                 calendarPermissionRetry: "Calendar permission required. Click to request again.",
                 accessibilityPermissionRetry: "Accessibility permission required. Click to request again.",
+                chargerShownBySystem: "macOS shows when you plug in on this Mac.",
                 settingsTooltipFormat: "%@ settings"
             )
         case .ptBR:
@@ -151,6 +153,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostrar a sessão do Manter Ativo como atividade ao vivo na Ilha Dinâmica.",
                 calendarPermissionRetry: "Permissão de Calendário necessária. Clique para solicitar novamente.",
                 accessibilityPermissionRetry: "Permissão de Acessibilidade necessária. Clique para solicitar novamente.",
+                chargerShownBySystem: "Neste Mac, o macOS já mostra quando você conecta o carregador.",
                 settingsTooltipFormat: "Ajustes de %@"
             )
         case .tr:
@@ -194,6 +197,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Uyanık Kal oturumunu Dinamik Ada’da canlı etkinlik olarak göster.",
                 calendarPermissionRetry: "Takvim izni gerekli. Yeniden istemek için tıklayın.",
                 accessibilityPermissionRetry: "Erişilebilirlik izni gerekli. Yeniden istemek için tıklayın.",
+                chargerShownBySystem: "Bu Mac’te şarj aletini taktığınızda macOS gösterir.",
                 settingsTooltipFormat: "%@ ayarları"
             )
         case .ru:
@@ -237,6 +241,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Показывать сеанс «Не засыпать» как живую активность в Dynamic Island.",
                 calendarPermissionRetry: "Требуется доступ к Календарю. Нажмите для повторного запроса.",
                 accessibilityPermissionRetry: "Требуется доступ к Универсальному доступу. Нажмите для повторного запроса.",
+                chargerShownBySystem: "На этом Mac подключение зарядки показывает macOS.",
                 settingsTooltipFormat: "Настройки «%@»"
             )
         case .es:
@@ -280,6 +285,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostrar la sesión de Mantener despierto como actividad en vivo en Dynamic Island.",
                 calendarPermissionRetry: "Se requiere permiso de Calendario. Haz clic para volver a solicitarlo.",
                 accessibilityPermissionRetry: "Se requiere permiso de Accesibilidad. Haz clic para volver a solicitarlo.",
+                chargerShownBySystem: "En este Mac, macOS ya muestra cuándo conectas el cargador.",
                 settingsTooltipFormat: "Ajustes de %@"
             )
         case .sk:
@@ -323,6 +329,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Zobraziť reláciu Zostať bdelý ako živú aktivitu v Dynamic Island.",
                 calendarPermissionRetry: "Vyžaduje sa povolenie Kalendára. Kliknutím požiadate znova.",
                 accessibilityPermissionRetry: "Vyžaduje sa povolenie Prístupnosti. Kliknutím požiadate znova.",
+                chargerShownBySystem: "Na tomto Macu zobrazuje pripojenie nabíjačky macOS.",
                 settingsTooltipFormat: "Nastavenia: %@"
             )
         case .de:
@@ -366,6 +373,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Wach-bleiben-Sitzung als Live-Aktivität in der Dynamic Island anzeigen.",
                 calendarPermissionRetry: "Kalenderzugriff erforderlich. Zum erneuten Anfordern klicken.",
                 accessibilityPermissionRetry: "Bedienungshilfen erforderlich. Zum erneuten Anfordern klicken.",
+                chargerShownBySystem: "Auf diesem Mac zeigt macOS das Anschließen des Ladegeräts an.",
                 settingsTooltipFormat: "%@-Einstellungen"
             )
         case .fr:
@@ -409,6 +417,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Afficher la session Rester éveillé comme activité en direct dans la Dynamic Island.",
                 calendarPermissionRetry: "Accès au Calendrier requis. Cliquer pour redemander.",
                 accessibilityPermissionRetry: "Accès Accessibilité requis. Cliquer pour redemander.",
+                chargerShownBySystem: "Sur ce Mac, macOS indique le branchement du chargeur.",
                 settingsTooltipFormat: "Réglages de %@"
             )
         case .it:
@@ -452,6 +461,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostra la sessione Resta attivo come attività in tempo reale nella Dynamic Island.",
                 calendarPermissionRetry: "Accesso al Calendario richiesto. Fai clic per richiedere di nuovo.",
                 accessibilityPermissionRetry: "Accesso ad Accessibilità richiesto. Fai clic per richiedere di nuovo.",
+                chargerShownBySystem: "Su questo Mac è macOS a mostrare quando colleghi il caricatore.",
                 settingsTooltipFormat: "Impostazioni di %@"
             )
         case .ja:
@@ -495,6 +505,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "スリープ防止セッションをダイナミックアイランドにライブアクティビティとして表示します。",
                 calendarPermissionRetry: "カレンダーのアクセス権が必要です。クリックして再リクエストしてください。",
                 accessibilityPermissionRetry: "アクセシビリティ権限が必要です。クリックして再リクエストしてください。",
+                chargerShownBySystem: "このMacでは、充電器の接続はmacOSが表示します。",
                 settingsTooltipFormat: "%@の設定"
             )
         case .ko:
@@ -538,6 +549,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "화면 유지 세션을 다이내믹 아일랜드에 실시간 현황으로 표시합니다.",
                 calendarPermissionRetry: "캘린더 권한이 필요합니다. 클릭하여 다시 요청하세요.",
                 accessibilityPermissionRetry: "손쉬운 사용 권한이 필요합니다. 클릭하여 다시 요청하세요.",
+                chargerShownBySystem: "이 Mac에서는 충전기 연결을 macOS가 표시합니다.",
                 settingsTooltipFormat: "%@ 설정"
             )
         case .uk:
@@ -581,6 +593,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Показувати сеанс «Не засинати» як живу активність у Dynamic Island.",
                 calendarPermissionRetry: "Потрібен доступ до Календаря. Натисніть, щоб запитати знову.",
                 accessibilityPermissionRetry: "Потрібен доступ до Доступності. Натисніть, щоб запитати знову.",
+                chargerShownBySystem: "На цьому Mac підключення зарядки показує macOS.",
                 settingsTooltipFormat: "Налаштування «%@»"
             )
         case .zhHans:
@@ -624,6 +637,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "将防休眠会话作为实时活动显示在灵动岛中。",
                 calendarPermissionRetry: "需要日历权限。点击重新请求。",
                 accessibilityPermissionRetry: "需要辅助功能权限。点击重新请求。",
+                chargerShownBySystem: "在这台 Mac 上，接入充电器时由 macOS 显示。",
                 settingsTooltipFormat: "%@设置"
             )
         case .zhTW:
@@ -667,6 +681,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "將保持喚醒階段作為即時動態顯示在動態島中。",
                 calendarPermissionRetry: "需要行事曆權限。按一下重新請求。",
                 accessibilityPermissionRetry: "需要輔助使用權限。按一下重新請求。",
+                chargerShownBySystem: "在這台 Mac 上，接上充電器時由 macOS 顯示。",
                 settingsTooltipFormat: "%@設定"
             )
         case .zhHK:
@@ -710,6 +725,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "將保持喚醒階段作為即時動態顯示喺動態島中。",
                 calendarPermissionRetry: "需要日曆權限。按一下重新請求。",
                 accessibilityPermissionRetry: "需要輔助使用權限。按一下重新請求。",
+                chargerShownBySystem: "在這部 Mac 上，接上充電器時由 macOS 顯示。",
                 settingsTooltipFormat: "%@設定"
             )
         }

@@ -166,6 +166,8 @@ extension NotchSettings {
                 if hasBattery {
                     Divider()
                     IndicatorListRow(symbol: "battery.75percent", title: text.battery,
+                                     note: NotchSupport.systemHasIsland()
+                                         ? FeatureStrings.notchModernSettings(l10n.language).chargerShownBySystem : nil,
                                      available: true, isOn: $battery)
                 }
                 Divider()
@@ -300,6 +302,8 @@ private struct IndicatorListRow: View {
     let symbol: String
     let title: String
     var subtitle: String? = nil
+    /// What the indicator leaves to the system while it is on.
+    var note: String? = nil
     let available: Bool
     @Binding var isOn: Bool
     var permissionWarning: Bool = false
@@ -327,6 +331,11 @@ private struct IndicatorListRow: View {
                     Text(subtitle)
                         .font(.system(size: 11))
                         .foregroundStyle(amberColor)
+                } else if available, isOn, let note {
+                    Text(note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

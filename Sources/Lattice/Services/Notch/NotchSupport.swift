@@ -2382,6 +2382,19 @@ enum NotchSupport {
         return drop >= 1 && drop < 20 ? drop : 0
     }
 
+    /// Whether a display in use has its camera in a capsule, where the system
+    /// draws an island of its own. A closed lid takes the display away.
+    static func systemHasIsland(screens: [NSScreen] = NSScreen.screens) -> Bool {
+        screens.contains { cameraDrop(housing: cameraHousing(of: $0), screen: $0.frame) > 0 }
+    }
+
+    /// What the system's own island already says about power: a charger being
+    /// connected, and a low battery once the system itself warns of it. It
+    /// says nothing of a charger removed or a full charge.
+    static func systemShowsPower(connected: Bool, low: Bool, systemWarns: Bool, hasIsland: Bool) -> Bool {
+        hasIsland && (connected || low && systemWarns)
+    }
+
     static let toolColumns = 5
     static let defaultHoverDelay = 0.25
     static let hoverDelayRange = 0.10...1.0

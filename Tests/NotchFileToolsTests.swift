@@ -178,6 +178,10 @@ enum NotchFileToolsTests {
             published.fileOperationKind = .copying
             suite.expect(publication.item(NotchDownloadProgressSnapshot(published), folder: folder) == nil,
                    "a publisher that changes operation kind is no longer treated as a download")
+            published.fileOperationKind = .receiving
+            suite.expect(publication.item(NotchDownloadProgressSnapshot(published), folder: folder) == nil
+                         && NotchDownloadPublication(NotchDownloadProgressSnapshot(published), folder: folder) == nil,
+                   "a file received by AirDrop, which the system shows itself, is not a download")
             published.fileOperationKind = .downloading
             published.cancel()
             suite.expect(publication.item(NotchDownloadProgressSnapshot(published), folder: folder) == nil,
@@ -185,7 +189,7 @@ enum NotchFileToolsTests {
 
             let renamed = Progress(totalUnitCount: 10)
             renamed.kind = .file
-            renamed.fileOperationKind = .receiving
+            renamed.fileOperationKind = .downloading
             renamed.fileURL = folder.appendingPathComponent("first-name.bin")
             var moved = NotchDownloadPublication(NotchDownloadProgressSnapshot(renamed), folder: folder)!
             renamed.fileURL = destination
@@ -261,7 +265,7 @@ enum NotchFileToolsTests {
             try manager.linkItem(at: source, to: alias)
             let progress = Progress(totalUnitCount: 10)
             progress.kind = .file
-            progress.fileOperationKind = .receiving
+            progress.fileOperationKind = .downloading
             progress.fileURL = source
             var publication = NotchDownloadPublication(NotchDownloadProgressSnapshot(progress), folder: folder)!
             progress.fileURL = alias

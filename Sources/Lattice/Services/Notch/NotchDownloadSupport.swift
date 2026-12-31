@@ -429,9 +429,12 @@ enum NotchDownloadSupport {
         let modifiedNanoseconds: Int
     }
 
+    /// Browsers publish what they save as downloading. A file being received
+    /// comes by AirDrop, which the system shows itself; it joins the page's
+    /// list once it is in the folder, without an activity of its own.
     static func publishedURL(_ progress: NotchDownloadProgressSnapshot, folder: URL) -> URL? {
         guard !progress.isCancelled, let url = progress.fileURL,
-              progress.fileOperationKind == .downloading || progress.fileOperationKind == .receiving,
+              progress.fileOperationKind == .downloading,
               isDirectChild(url, of: folder),
               isDirectChild(url.resolvingSymlinksInPath(), of: folder.resolvingSymlinksInPath()) else { return nil }
         return url.standardizedFileURL
