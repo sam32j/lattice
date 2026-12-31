@@ -79,9 +79,4 @@ struct ScreenshotPinGestureSource {
             owner = nil
         }
     }
-
-    mutating func reset() {
-        owner = nil
-        ended = false
-    }
 }

@@ -18,10 +18,6 @@ struct ScreenshotToolOrderControls: View {
         FeatureStrings.screenshot(l10n.language)
     }
 
-    private var workflow: CaptureWorkflowStrings {
-        .localized(l10n.language)
-    }
-
     private var orderedTools: [ScreenshotSupport.Tool] {
         ScreenshotSupport.Tool.allCases
     }

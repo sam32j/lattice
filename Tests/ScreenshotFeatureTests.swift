@@ -102,22 +102,14 @@ enum ScreenshotFeatureTests {
         let uploadDefaultsName = "io.github.sam32j.lattice.tests.screenshot-share.\(UUID().uuidString)"
         let uploadDefaults = UserDefaults(suiteName: uploadDefaultsName)!
         defer { uploadDefaults.removePersistentDomain(forName: uploadDefaultsName) }
-        suite.expect(ScreenshotShareDuration.saved(in: uploadDefaults) == .oneHour,
-                     "an unset Quick Link expiry defaults to one hour")
         for duration in ScreenshotShareDuration.allCases {
-            uploadDefaults.set(duration.rawValue, forKey: DefaultsKey.screenshotUploadDuration)
-            suite.expect(ScreenshotShareDuration.saved(in: uploadDefaults) == duration,
-                         "Quick Links use each supported saved expiry")
             let url = ScreenshotSharingSupport.uploadURL(
                 endpoint: ScreenshotSharingSupport.productionEndpoint,
-                duration: .saved(in: uploadDefaults))!
+                duration: duration)!
             suite.expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first?.value == String(duration.rawValue),
-                         "the saved Quick Link expiry reaches the upload request")
+                         "the chosen Quick Link expiry reaches the upload request")
         }
-        uploadDefaults.set(-1, forKey: DefaultsKey.screenshotUploadDuration)
-        suite.expect(ScreenshotShareDuration.saved(in: uploadDefaults) == .oneHour,
-                     "invalid restored expiry falls back to one hour")
         for editEnabled in [false, true] {
             for sharingEnabled in [false, true] {
                 uploadDefaults.set(editEnabled, forKey: DefaultsKey.screenshotLastCaptureShortcutEnabled)
@@ -417,197 +409,9 @@ enum ScreenshotFeatureTests {
 
         suite.expect(ScreenshotSupport.scrollingCaptureMaximumDuration == 120
                 && ScreenshotSupport.scrollingCaptureMaximumFrames == 512
-                && ScreenshotSupport.scrollingCaptureMaximumRetainedPixels == 60_000_000
                 && ScreenshotSupport.scrollingCaptureMaximumPixels == 60_000_000,
                "manual scrolling screenshots have explicit loop and memory safeguards")
 
-        func scrollingSample(width: Int = 16,
-                             height: Int = 120,
-                             offset: Int) -> ScreenshotSupport.ScrollingSample {
-            var pixels = [UInt8](repeating: 0, count: width * height)
-            for row in 0..<height {
-                let contentRow = row + offset
-                for column in 0..<width {
-                    pixels[row * width + column] = UInt8(
-                        (contentRow * 17 + column * 31 + (contentRow / 7) * 13) % 251)
-                }
-            }
-            return ScreenshotSupport.ScrollingSample(width: width,
-                                                     height: height,
-                                                     pixels: pixels)
-        }
-        let firstScrollSample = scrollingSample(offset: 0)
-        let nextScrollSample = scrollingSample(offset: 76)
-        let forwardScrollTransition = ScreenshotSupport.scrollingTransition(
-            previous: firstScrollSample,
-            current: nextScrollSample)
-        suite.expect(forwardScrollTransition
-                == .advanced(overlap: 44,
-                             direction: .forward,
-                             contentColumns: 0..<16),
-               "scrolling screenshots find the exact shared rows deterministically: \(forwardScrollTransition)")
-        let backwardScrollTransition = ScreenshotSupport.scrollingTransition(
-            previous: nextScrollSample,
-            current: firstScrollSample)
-        suite.expect(backwardScrollTransition
-                == .advanced(overlap: 44,
-                             direction: .backward,
-                             contentColumns: 0..<16),
-               "scrolling screenshots identify backward movement without duplicating it: \(backwardScrollTransition)")
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: nextScrollSample,
-                                                     current: nextScrollSample) == .end,
-               "an unchanged capture marks the real end of scrolling")
-        suite.expect(ScreenshotSupport.scrollingSamplesAreStable(nextScrollSample,
-                                                           nextScrollSample),
-               "settling recognizes two unchanged scrolling frames")
-        let shortFinalScrollSample = scrollingSample(offset: 8)
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: firstScrollSample,
-                                                     current: shortFinalScrollSample)
-                == .advanced(overlap: 112,
-                             direction: .forward,
-                             contentColumns: 0..<16),
-               "a short final scroll is kept instead of failing the whole capture")
-        func sampleWithFixedEdges(offset: Int) -> ScreenshotSupport.ScrollingSample {
-            let sample = scrollingSample(offset: offset)
-            var pixels = sample.pixels
-            for row in 0..<12 {
-                for column in 0..<sample.width {
-                    pixels[row * sample.width + column] = UInt8(row * 5 + column)
-                    let bottomRow = sample.height - row - 1
-                    pixels[bottomRow * sample.width + column] = UInt8(row * 3 + column)
-                }
-            }
-            return ScreenshotSupport.ScrollingSample(width: sample.width,
-                                                     height: sample.height,
-                                                     pixels: pixels)
-        }
-        suite.expect(ScreenshotSupport.scrollingTransition(
-            previous: sampleWithFixedEdges(offset: 0),
-            current: sampleWithFixedEdges(offset: 50))
-                == .advanced(overlap: 70,
-                             direction: .forward,
-                             contentColumns: 0..<16),
-               "fixed page edges do not hide the shared scrolling content")
-        func sampleWithFixedBottom(offset: Int,
-                                   fixedBottomRows: Int = 18)
-            -> ScreenshotSupport.ScrollingSample {
-            let sample = scrollingSample(offset: offset)
-            var pixels = sample.pixels
-            for row in (sample.height - fixedBottomRows)..<sample.height {
-                for column in 0..<sample.width {
-                    pixels[row * sample.width + column] = UInt8(
-                        (row * 29 + column * 11 + 41) % 251)
-                }
-            }
-            return ScreenshotSupport.ScrollingSample(width: sample.width,
-                                                     height: sample.height,
-                                                     pixels: pixels)
-        }
-        let fixedBottomStart = sampleWithFixedBottom(offset: 0)
-        let fixedBottomNext = sampleWithFixedBottom(offset: 42)
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: fixedBottomStart,
-                                                     current: fixedBottomNext)
-                == .advanced(overlap: 78,
-                             direction: .forward,
-                             contentColumns: 0..<16),
-               "a fixed footer does not hide the moving page overlap")
-        suite.expect(ScreenshotSupport.scrollingFixedBottomRows(
-            previous: fixedBottomStart,
-            current: fixedBottomNext,
-            overlap: 78,
-            contentColumns: 0..<16) == 18,
-               "scrolling capture identifies a fixed footer at the bottom edge")
-        suite.expect(ScreenshotSupport.scrollingFixedBottomRows(
-            previous: firstScrollSample,
-            current: scrollingSample(offset: 42),
-            overlap: 78,
-            contentColumns: 0..<16) == 0,
-               "ordinary moving content is never mistaken for a fixed footer")
-        suite.expect(ScreenshotSupport.scrollingNewContentRows(
-            imageHeight: 120,
-            overlap: 78,
-            fixedBottomRows: 18) == 60..<102,
-               "new scrolling pixels move above the fixed footer instead of copying it")
-        suite.expect(ScreenshotSupport.scrollingNewContentRows(
-            imageHeight: 120,
-            overlap: 78,
-            fixedBottomRows: 0) == 78..<120,
-               "captures without a fixed footer keep the original crop geometry")
-        // Each input is independent: repeating the same pure call adds no case.
-        for offset in [8, 76] {
-            let transition = ScreenshotSupport.scrollingTransition(
-                previous: firstScrollSample,
-                current: scrollingSample(offset: offset))
-            suite.expect(transition == .advanced(overlap: 120 - offset,
-                                            direction: .forward,
-                                            contentColumns: 0..<16),
-                   "scroll matching handles an advance of \(offset) rows: \(transition)")
-        }
-        let retinaScrollStart = scrollingSample(width: 32, height: 900, offset: 0)
-        let retinaScrollNext = scrollingSample(width: 32, height: 900, offset: 558)
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: retinaScrollStart,
-                                                     current: retinaScrollNext)
-                == .advanced(overlap: 342,
-                             direction: .forward,
-                             contentColumns: 0..<32),
-               "scroll matching handles a full-width sample at a realistic Retina selection height")
-        func scrollingSampleWithFixedColumns(offset: Int,
-                                             changesAfterScroll: Bool = false)
-            -> ScreenshotSupport.ScrollingSample {
-            let width = 24
-            let height = 120
-            var pixels = [UInt8](repeating: 0, count: width * height)
-            for row in 0..<height {
-                for column in 0..<width {
-                    if column < 6 || column >= 18 {
-                        pixels[row * width + column] = UInt8(
-                            (row * 19 + column * 23 + (row / 5) * 11) % 251)
-                    } else if changesAfterScroll && (30..<46).contains(row) {
-                        pixels[row * width + column] = UInt8(
-                            (row * 61 + column * 7 + 37) % 251)
-                    } else {
-                        let contentRow = row + offset
-                        pixels[row * width + column] = UInt8(
-                            (contentRow * 17 + column * 31 + (contentRow / 7) * 13) % 251)
-                    }
-                }
-            }
-            return ScreenshotSupport.ScrollingSample(width: width,
-                                                     height: height,
-                                                     pixels: pixels)
-        }
-        let fixedColumnsStart = scrollingSampleWithFixedColumns(offset: 0)
-        let fixedColumnsNext = scrollingSampleWithFixedColumns(offset: 42)
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: fixedColumnsStart,
-                                                     current: fixedColumnsNext)
-                == .advanced(overlap: 78,
-                             direction: .forward,
-                             contentColumns: 6..<18),
-               "scroll matching isolates moving content from fixed side columns")
-        let changedColumnsNext = scrollingSampleWithFixedColumns(
-            offset: 42,
-            changesAfterScroll: true)
-        let changedColumnsTransition = ScreenshotSupport.scrollingTransition(
-            previous: fixedColumnsStart,
-            current: changedColumnsNext)
-        suite.expect(changedColumnsTransition
-                == .advanced(overlap: 78,
-                             direction: .forward,
-                             contentColumns: 6..<18),
-               "scroll matching survives a changed block inside moving content: \(changedColumnsTransition)")
-        suite.expect(ScreenshotSupport.scrollingPixelRange(sampleColumns: 6..<18,
-                                                     sampleWidth: 24,
-                                                     imageWidth: 1_920) == 480..<1_440,
-               "the moving sample columns map back to the exact captured pixels")
-        var unmatchedScrollPixels = [UInt8](repeating: 0, count: 16 * 120)
-        for index in unmatchedScrollPixels.indices {
-            unmatchedScrollPixels[index] = UInt8((index * 47 + index / 11) % 253)
-        }
-        let unmatchedScrollSample = ScreenshotSupport.ScrollingSample(
-            width: 16, height: 120, pixels: unmatchedScrollPixels)
-        suite.expect(ScreenshotSupport.scrollingTransition(previous: firstScrollSample,
-                                                     current: unmatchedScrollSample) == .unmatched,
-               "ambiguous content fails instead of inventing a seam")
         suite.expectClose(Double(ScreenshotSupport.captureScale(fromDPI: 144) ?? 0), 2,
                     "the cached screenshot restores its Retina scale from PNG metadata")
         suite.expect(ScreenshotSupport.captureScale(fromDPI: nil) == nil
@@ -748,44 +552,6 @@ enum ScreenshotFeatureTests {
         suite.expect(looseSample.midX != looseEdge.x,
                "an even sample side alone does not centre a fractional crop edge")
 
-        var patternParts = DateComponents()
-        patternParts.year = 2026
-        patternParts.month = 7
-        patternParts.day = 24
-        patternParts.hour = 15
-        patternParts.minute = 4
-        patternParts.second = 9
-        if let patternDate = Calendar(identifier: .gregorian).date(from: patternParts) {
-            suite.expect(ScreenshotSupport.expandSaveSubfolder("%y-%mo", date: patternDate) == "26-07",
-                   "short date tokens expand zero padded")
-            suite.expect(ScreenshotSupport.expandSaveSubfolder("%year/%month", date: patternDate)
-                   == "2026/July",
-                   "long date tokens expand before their short prefixes and nest with slashes")
-            suite.expect(ScreenshotSupport.expandSaveSubfolder("", date: patternDate) == "",
-                   "an empty subfolder pattern means no subfolder")
-            suite.expect(ScreenshotSupport.expandSaveSubfolder("../up//./%y", date: patternDate)
-                   == "up/26",
-                   "dot, dot-dot and empty components never escape the base folder")
-            suite.expect(ScreenshotSupport.expandFileNamePattern("Shot %d at %h.%mi.%s",
-                                                           date: patternDate, number: 0)
-                   == "Shot 24 at 15.04.09",
-                   "file name patterns expand the day and time tokens")
-            suite.expect(ScreenshotSupport.expandFileNamePattern("Shot-%#", date: patternDate, number: 7)
-                   == "Shot-7",
-                   "a single number token renders the sequence unpadded")
-            suite.expect(ScreenshotSupport.expandFileNamePattern("%###-%y", date: patternDate, number: 7)
-                   == "007-26",
-                   "a longer number token zero pads to its length")
-            suite.expect(ScreenshotSupport.fileNamePatternUsesNumber("Shot-%#")
-                    && !ScreenshotSupport.fileNamePatternUsesNumber("Shot-%y"),
-                   "only patterns with the number token consume the sequence")
-            suite.expect(ScreenshotSupport.expandFileNamePattern("a/b %h:%mi", date: patternDate, number: 0)
-                   == "a-b 15-04",
-                   "slashes and colons in a file name pattern become dashes")
-        } else {
-            suite.expect(false, "gregorian calendar produced the fixed pattern date")
-        }
-
         let cornerFrame = ScreenshotSupport.quickPreviewFrame(
             size: CGSize(width: 310, height: 210),
             anchor: .zero,
@@ -900,9 +666,6 @@ enum ScreenshotFeatureTests {
                           forKey: DefaultsKey.capturePreviewCloseAfter)
         suite.expect(CapturePreviewClosePolicy.current(in: closeDefaults).timeout == nil,
                "until-close previews have no timer")
-        suite.expect(ScreenshotSupport.shouldShowQuickPreview(openEditorAfterCapture: false)
-                && !ScreenshotSupport.shouldShowQuickPreview(openEditorAfterCapture: true),
-               "every screenshot opens Quick Preview unless the editor opens first")
         let screenshotRouteBody = ((try? String(
             contentsOfFile: "Sources/Lattice/Services/QuickTools/ScreenshotService.swift",
             encoding: .utf8)) ?? "")
@@ -971,12 +734,12 @@ enum ScreenshotFeatureTests {
                 == [.screenshot, .recording],
                "the capture chooser exposes only screenshots and recording, not removed standalone tools")
         let captureSettingsSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Settings/ScreenshotSettingsActivation.swift",
+            contentsOfFile: "Sources/Lattice/UI/Settings/CaptureSettings.swift",
             encoding: .utf8)) ?? ""
         suite.expect(captureSettingsSource.contains("CompactShortcutPreferenceRow")
                 && !captureSettingsSource.contains("ocrName")
                 && !captureSettingsSource.contains("colorPickerName"),
-               "the screenshot activation card keeps screenshot shortcuts without standalone OCR/color controls")
+               "the capture settings page keeps screenshot shortcuts without standalone OCR/color controls")
         let recentCaptureServiceSource = (try? String(
             contentsOfFile: "Sources/Lattice/Services/QuickTools/RecentCaptureService.swift",
             encoding: .utf8)) ?? ""
@@ -1088,19 +851,6 @@ enum ScreenshotFeatureTests {
             }
         } == true,
                "tools that show the same windows keep the picture they already have")
-        suite.expect(ScreenshotSupport.captureGuideIsVisible(pointerOnDisplay: true,
-                                                       selectionInProgress: false,
-                                                       capturePending: false)
-                && !ScreenshotSupport.captureGuideIsVisible(pointerOnDisplay: true,
-                                                            selectionInProgress: true,
-                                                            capturePending: false)
-                && !ScreenshotSupport.captureGuideIsVisible(pointerOnDisplay: true,
-                                                            selectionInProgress: false,
-                                                            capturePending: true)
-                && !ScreenshotSupport.captureGuideIsVisible(pointerOnDisplay: false,
-                                                            selectionInProgress: false,
-                                                            capturePending: false),
-               "the capture chooser disappears for the whole drag and while capture is pending")
         suite.expect(ScreenshotSupport.fullScreenCaptureControlIsAvailable(
             selectedTool: nil,
             standaloneScreenshot: true,
@@ -1145,33 +895,6 @@ enum ScreenshotFeatureTests {
                     requiresDraggedRegion: false,
                     scrollingCaptureEnabled: true),
                "region-only and scrolling capture modes do not offer a conflicting full-screen action")
-        suite.expect(ScreenshotSupport.fullScreenCaptureControlIsVisible(
-            isAvailable: true,
-            pointerOnDisplay: true,
-            selectionInProgress: false,
-            capturePending: false)
-                && !ScreenshotSupport.fullScreenCaptureControlIsVisible(
-                    isAvailable: true,
-                    pointerOnDisplay: true,
-                    selectionInProgress: true,
-                    capturePending: false)
-                && !ScreenshotSupport.fullScreenCaptureControlIsVisible(
-                    isAvailable: true,
-                    pointerOnDisplay: true,
-                    selectionInProgress: false,
-                    capturePending: true)
-                && !ScreenshotSupport.fullScreenCaptureControlIsVisible(
-                    isAvailable: true,
-                    pointerOnDisplay: false,
-                    selectionInProgress: false,
-                    capturePending: false),
-               "the full-screen action stays on the pointer display and disappears as soon as selection or capture starts")
-        suite.expect(ScreenshotSupport.fullScreenCaptureControlTopInset(screenChromeHeight: 32) == 44,
-                     "the full-screen action sits below screen chrome")
-        let fullScreenClickHost = PassThroughHostingView(interactiveRootView: Text("Full screen"))
-        suite.expect(!fullScreenClickHost.passesThrough
-                && fullScreenClickHost.acceptsFirstMouse(for: nil),
-               "the interactive full-screen host receives its first click while Dynamic Island owns key focus")
         suite.expect(ScreenshotSupport.offersRepeatLastRegion(isPickingColor: false,
                                                         storedRegionDisplayIsAvailable: true),
                "the repeat hint is offered once a region is stored on a display still in the session")
@@ -2975,14 +2698,12 @@ enum ScreenshotFeatureTests {
             suite.expect(resolve(.init(keyCode: Int64(kVK_ANSI_1), modifiers: .shift), number: 1, bindings: "") == .select,
                    "AZERTY Shift plus a printed digit preserves the existing digit path")
             let movedRaw = "text=\(one.storageValue)"
-            suite.expect(Tool.effectiveShortcut(for: .text, bindingsRaw: movedRaw) == one
-                && Tool.isModified(tool: .text, bindingsRaw: movedRaw),
-                   "recording a custom key sets the tool's effective shortcut and marks it modified")
+            suite.expect(Tool.effectiveShortcut(for: .text, bindingsRaw: movedRaw) == one,
+                   "recording a custom key sets the tool's effective shortcut")
             let clearedRaw = "text=none"
             suite.expect(Tool.effectiveShortcut(for: .text, bindingsRaw: clearedRaw) == nil
-                && Tool.shortcutLabel(for: .text, orderRaw: nil, bindingsRaw: clearedRaw, enabled: true) == nil
-                && Tool.isModified(tool: .text, bindingsRaw: clearedRaw),
-                   "clearing sets the tool's shortcut to nil and marks it modified")
+                && Tool.shortcutLabel(for: .text, orderRaw: nil, bindingsRaw: clearedRaw, enabled: true) == nil,
+                   "clearing sets the tool's shortcut to nil")
             // Verify reset conflict prevention:
             // Select default is 1. If Select is cleared (select=none) and blur is set to 1 (pixelate=18:0):
             let duplicateScenario = "select=none,pixelate=\(one.storageValue)"
@@ -3392,19 +3113,6 @@ enum ScreenshotFeatureTests {
                                                 endpoint: testShareEndpoint,
                                                 now: shareNow) == nil,
                "guessable ids and short deletion tokens are rejected")
-        let recentCaptureIDs = (0..<14).map { _ in UUID() }
-        suite.expect(ScreenshotSupport.cappedRecentCaptureIDs(recentCaptureIDs)
-                == Array(recentCaptureIDs.prefix(12))
-                && ScreenshotSupport.recentCaptureLimit == 12,
-               "recent captures keeps only the newest bounded set")
-        let oversizedCaptureIDs = Array(recentCaptureIDs.prefix(3))
-        suite.expect(ScreenshotSupport.cappedRecentCaptureIDs(
-            oversizedCaptureIDs,
-            screenshotBytes: [
-                oversizedCaptureIDs[0]: ScreenshotSupport.recentCaptureMaximumBytes - 1,
-                oversizedCaptureIDs[1]: 2,
-            ]) == [oversizedCaptureIDs[0], oversizedCaptureIDs[2]],
-               "recent captures keeps the latest screenshot and respects its disk budget")
         suite.expect(GlobalShortcutRole.screenshot.requiredEnableKeys == [DefaultsKey.screenshotShortcutEnabled]
                 && GlobalShortcutRole.screenshot.availabilityFeatures == [.screenshot],
                "the screenshot shortcut keeps its old keys and follows its own tool")

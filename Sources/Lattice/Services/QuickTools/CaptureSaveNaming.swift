@@ -217,7 +217,7 @@ enum CaptureSaveNaming {
         return destination.appendingPathComponent(proposedName(specification, names: names))
     }
 
-    enum SaveError: Error { case noAccess, fileClaimFailed, writeFailed }
+    enum SaveError: Error { case fileClaimFailed }
 
     static func templates(defaults: UserDefaults = .standard) -> (subfolder: String, name: String) {
         (defaults.string(forKey: DefaultsKey.captureSaveSubfolderTemplate) ?? "",

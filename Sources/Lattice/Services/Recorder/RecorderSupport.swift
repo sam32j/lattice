@@ -247,11 +247,6 @@ enum RecorderSupport {
 
     // MARK: - What is being recorded
 
-    static func exceptedOwnWindowIDs(ownWindowIDs: Set<CGWindowID>,
-                                     protectedWindowIDs: Set<CGWindowID>) -> Set<CGWindowID> {
-        ownWindowIDs.subtracting(protectedWindowIDs)
-    }
-
     /// The area a recording covers, resolved once when the person confirms it
     /// and never recomputed: a window that moves keeps recording the region it
     /// was picked in, which is what the pointer track and the zoom assume.
@@ -610,16 +605,6 @@ enum RecorderSupport {
                        y: (location.y - originY) / shown.height)
     }
 
-    /// How big the drawn pointer is in the recording's own pixels. Tied to the
-    /// height of the picture so it reads the same on a small area and on a
-    /// whole Retina display, and multiplied by the size the person was
-    /// actually using while recording.
-    static func pointerPixelSize(sourceSize: CGSize, userScale: Double, systemScale: Double) -> CGFloat {
-        let base = max(24, sourceSize.height * 0.028)
-        return (base * CGFloat(sanitizedPointerSize(userScale)) * CGFloat(max(1, systemScale)))
-            .rounded()
-    }
-
     // MARK: - Elapsed time
 
     /// "0:07" while it is short, "1:02:03" once it passes an hour. Minutes
@@ -759,14 +744,6 @@ enum RecorderSupport {
     /// chunk length bound the memory an export needs, whatever its length.
     enum GIFSize: String, CaseIterable {
         case small, medium, large
-
-        var longEdge: CGFloat {
-            switch self {
-            case .small: return 420
-            case .medium: return 600
-            case .large: return 800
-            }
-        }
     }
 
     static func sanitizedGIFSize(_ raw: String?) -> GIFSize {
@@ -799,13 +776,6 @@ enum RecorderSupport {
         guard shortest.isFinite, shortest > 0 else { return evenSize(source) }
         let scale = min(1, max(requested, minimumSide / shortest))
         return evenSize(CGSize(width: source.width * scale, height: source.height * scale))
-    }
-
-    static func gifOutputSize(source: CGSize, size: GIFSize) -> CGSize {
-        let longest = max(source.width, source.height)
-        guard longest > 0 else { return CGSize(width: size.longEdge, height: size.longEdge) }
-        let factor = min(1, size.longEdge / longest)
-        return evenSize(CGSize(width: source.width * factor, height: source.height * factor))
     }
 
     // MARK: - Disk

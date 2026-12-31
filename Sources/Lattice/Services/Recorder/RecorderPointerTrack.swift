@@ -58,10 +58,6 @@ struct RecorderPointerTrack: Equatable {
 
     var isEmpty: Bool { samples.isEmpty }
 
-    func shape(at index: Int) -> CursorShape? {
-        shapes.indices.contains(index) ? shapes[index] : shapes.first
-    }
-
     // MARK: - Encoding
 
     private static let magic: [UInt8] = [0x56, 0x52, 0x50, 0x54] // "VRPT"

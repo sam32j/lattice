@@ -493,36 +493,4 @@ enum ScreenshotScrollingCapture {
         if top == 0 && bottom == height && left == 0 && right == width { return image }
         return image.cropping(to: CGRect(x: left, y: top, width: right - left, height: bottom - top))
     }
-
-    static func stitch(_ slices: [CGImage]) -> CGImage? {
-        guard !Task.isCancelled else { return nil }
-        guard let first = slices.first else { return nil }
-        guard slices.count > 1 else { return first }
-        let width = slices.map(\.width).min() ?? first.width
-        let height = slices.reduce(0) { $0 + $1.height }
-        guard let context = CGContext(data: nil,
-                                      width: width,
-                                      height: height,
-                                      bitsPerComponent: 8,
-                                      bytesPerRow: 0,
-                                      space: first.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
-        context.interpolationQuality = .none
-
-        var destinationY = height
-        for slice in slices {
-            guard !Task.isCancelled else { return nil }
-            destinationY -= slice.height
-            guard let piece = slice.cropping(to: CGRect(x: 0,
-                                                        y: 0,
-                                                        width: width,
-                                                        height: slice.height))
-            else { return nil }
-            context.draw(piece, in: CGRect(x: 0, y: destinationY,
-                                           width: piece.width, height: piece.height))
-        }
-        guard !Task.isCancelled, destinationY == 0 else { return nil }
-        return context.makeImage()
-    }
 }

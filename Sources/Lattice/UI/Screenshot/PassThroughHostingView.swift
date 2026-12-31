@@ -11,7 +11,7 @@ final class PassThroughHostingView<Content: View>: NSHostingView<Content> {
     var isHovered = false
     /// Only the actual visible capture controls receive clicks. The large
     /// hosting frame contains empty space that must remain draggable.
-    /// Nil means the entire host is interactive (the standalone full-screen pill).
+    /// Nil means the entire host is interactive.
     var interactiveRegions: [CGRect]? {
         didSet { refreshCaptureCursor() }
     }
@@ -20,20 +20,12 @@ final class PassThroughHostingView<Content: View>: NSHostingView<Content> {
     var selectionIsInProgress: (() -> Bool)?
     private var captureCursorTrackingArea: NSTrackingArea?
     /// The guide gets its frame from the overlay's layout. Its changing
-    /// ideal size must not resize the shielding window. Other hosts keep
-    /// intrinsic sizing, including the full-screen button measured by layout.
+    /// ideal size must not resize the shielding window.
     convenience init(fixedFrameRootView rootView: Content) {
         self.init(rootView: rootView)
         sizingOptions = []
         safeAreaRegions = []
         translatesAutoresizingMaskIntoConstraints = true
-    }
-    /// Capture actions remain clickable while the Dynamic Island panel owns
-    /// key focus. Keep both parts of that policy on the interactive host.
-    convenience init(interactiveRootView rootView: Content) {
-        self.init(rootView: rootView)
-        passesThrough = false
-        acceptsFirstClick = true
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         acceptsFirstClick || super.acceptsFirstMouse(for: event)

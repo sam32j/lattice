@@ -116,9 +116,6 @@ enum DirectCaptureRequirementsComprehensiveTests {
     // MARK: - 2. Feature Catalog Bundling & Count
 
     private static func testFeatureCatalogBundling(_ suite: TestSuite) {
-        // 3. Screenshot initial install group bundles .colorPicker and .screenOCR
-        suite.expect(AppFeature.screenshot.initialInstallGroup == [.screenshot, .colorPicker, .screenOCR],
-                     "Screenshot initial install group bundles .screenshot, .colorPicker, and .screenOCR")
 
         // 4. Color picker and screen OCR availability tracks screenshot availability
         let domain = "io.github.sam32j.lattice.tests.feature-bundle-\(UUID().uuidString)"
@@ -549,7 +546,7 @@ enum DirectCaptureRequirementsComprehensiveTests {
     private static func testSelectionControllerHUDAndMultiWindowCapture(_ suite: TestSuite) {
         let selectionSource = (["Services/QuickTools/ScreenshotSelectionController.swift"] + [
             "PassThroughHostingView", "ScreenshotCaptureGuideView", "UnifiedCaptureGuideContent",
-            "CaptureKeyHint", "FullScreenCaptureButton", "RecorderSelectionAudioControls"
+            "CaptureKeyHint", "RecorderSelectionAudioControls"
         ].map { "UI/Screenshot/\($0).swift" }).map {
             (try? String(contentsOfFile: "Sources/Lattice/\($0)", encoding: .utf8)) ?? ""
         }.joined(separator: "\n")
@@ -603,7 +600,7 @@ enum DirectCaptureRequirementsComprehensiveTests {
         // 8. Tab hover penetration prevention
         suite.expect(selectionSource.contains("func pointerIsOverTab(_ point: CGPoint) -> Bool")
                      && selectionSource.contains("!guideHost.isHidden && guideHost.frame.contains(point) && guideHost.isHovered")
-                     && selectionSource.contains("let overControls = pointerIsOverFullScreenControl(point) || pointerIsOverTab(point)"),
+                     && selectionSource.contains("&& !pointerIsOverTab(point)"),
                      "pointerIsOverTab prevents cursor penetration through tab to underlying windows")
 
         // 9. Clicking tab does not hide tab

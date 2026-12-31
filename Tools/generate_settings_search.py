@@ -653,7 +653,6 @@ def validate_cards(
         "HomebrewTab.swift",
         "NotchSettingsContentNavigation.swift",
         "NotchSettingsModuleOptions.swift",
-        "ScreenshotSettingsActivation.swift",
         "ScreenRecorderSettingsActivation.swift",
         "WindowSnappingControls.swift",
     }

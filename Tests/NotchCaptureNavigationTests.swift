@@ -5,11 +5,9 @@ import Foundation
 
 enum NotchCaptureNavigationTests {
     static func run(_ suite: TestSuite) {
-        suite.expect(FeatureStrings.recentCaptures(.enUS).allCaptures == "All Captures",
-                     "history previews use an All Captures back label")
         for language in AppLanguage.allCases {
             let labels = FeatureStrings.recentCaptures(language)
-            suite.expect(!labels.allCaptures.isEmpty && !labels.close.isEmpty,
+            suite.expect(!labels.close.isEmpty,
                          "preview Back and Close labels are localized")
         }
         // History-origin previews are persistent only against timeouts; they

@@ -15,8 +15,7 @@ enum ScreenshotCaptureChromeStructureTests {
                "capture modes reserve the recording controls' height so the chooser never jumps")
         let host = (try? String(contentsOfFile:
             "Sources/Lattice/UI/Screenshot/PassThroughHostingView.swift", encoding: .utf8)) ?? ""
-        suite.expect(captureSelectionSource.contains("addSubview(fullScreenHost)")
-                && captureSelectionSource.contains("guideHost.interactiveRegions = []")
+        suite.expect(captureSelectionSource.contains("guideHost.interactiveRegions = []")
                 && host.contains("interactiveRegions.contains {")
                 && !host.contains("if !isHovered {"),
                "capture strip buttons receive the first click, while empty overlay space remains draggable")
@@ -32,10 +31,10 @@ enum ScreenshotCaptureChromeStructureTests {
                 && host.contains("interactiveRegions.contains {")
                 && host.contains("selectionIsInProgress?() != true")
                 && captureSelectionSource.contains("guideHost.selectionIsInProgress = isSelecting")
-                && captureSelectionSource.contains("fullScreenHost.selectionIsInProgress = isSelecting")
                 && captureSelectionSource.contains("refreshCaptureControlCursors()"),
                "capture controls show the arrow only over interactive regions and never during a drag")
-        let cursorHost = PassThroughHostingView(interactiveRootView: Text("Controls"))
+        let cursorHost = PassThroughHostingView(rootView: Text("Controls"))
+        cursorHost.passesThrough = false
         cursorHost.frame = CGRect(x: 0, y: 0, width: 250, height: 60)
         cursorHost.interactiveRegions = [CGRect(x: 20, y: 10, width: 90, height: 35)]
         var dragging = false

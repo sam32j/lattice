@@ -157,12 +157,6 @@ final class ScreenshotService: ObservableObject {
         }
     }
 
-    func suspend() {
-        fullScreenHotkey.unregister()
-        lastCaptureHotkey.unregister()
-        clipboardHotkey.unregister()
-    }
-
     /// Hub-off means gone: open editors, pins and a selection in progress
     /// all leave the screen.
     private func teardownSurfaces() {
@@ -1166,11 +1160,6 @@ enum ScreenshotLastCaptureStore {
         stateLock.unlock()
         if let pending { return pending.id == id }
         return readRecord()?.id == id
-    }
-
-    static var isWithheld: Bool {
-        guard let withheldURL else { return false }
-        return FileManager.default.fileExists(atPath: withheldURL.path)
     }
 
     static func withhold() {

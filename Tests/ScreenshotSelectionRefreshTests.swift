@@ -57,7 +57,6 @@ enum ScreenshotSelectionRefreshContract {
         weak var controller: Chooser?
         weak var panel: ScreenshotOverlayPanel?
         var windows: [ScreenshotSupport.PickableWindow] = []
-        var fullScreenHost = Host()
         var guideHost = Host()
         var isCapturePending = false
         var isDragging = false
@@ -71,7 +70,6 @@ enum ScreenshotSelectionRefreshContract {
         var needsLayout = false, needsDisplay = false
         var guideVisibilityRefreshes = 0
         var guideContentRefreshes = 0
-        var fullScreenControlHovered = false
         func refreshGuideVisibility() { guideVisibilityRefreshes += 1 }
         func refreshCaptureGuide() { guideContentRefreshes += 1 }
         func refreshCaptureControlCursors() {}
@@ -402,20 +400,19 @@ enum ScreenshotSelectionRefreshContract {
         visibility.currentPointerLocation = CGPoint(x: 50, y: 50)
         visibility.setSelectionInProgress(true)
         visibility.setSelectionInProgress(false)
-        expect(visibility.panels.allSatisfy { $0.overlayView.guideVisibilityRefreshes == 2 }
-                && visibility.panels.allSatisfy { $0.overlayView.fullScreenHost.isHidden },
-               "selection progress refreshes both on-screen chooser surfaces; the retired floating full-screen control stays hidden")
+        expect(visibility.panels.allSatisfy { $0.overlayView.guideVisibilityRefreshes == 2 },
+               "selection progress refreshes the chooser on every display")
         let hover = Chooser(.screenshot)
         hover.currentPointerLocation = CGPoint(x: 50, y: 50)
         let hoverView = hover.panels[0].overlayView
-        hoverView.fullScreenHost.frame = CGRect(x: 40, y: 40, width: 20, height: 20)
-        hoverView.refreshFullScreenControlVisibility()
+        hoverView.guideHost.frame = CGRect(x: 40, y: 40, width: 20, height: 20)
+        hoverView.guideHost.isHovered = true
         hoverView.updatePointerHover(CGPoint(x: 50, y: 50))
-        expect(hoverView.fullScreenHost.isHidden,
-               "the floating full-screen control never appears over the window capture highlight; F in the guide replaces it")
+        expect(hoverView.hoveredWindow == nil,
+               "hovering the capture guide suppresses the window capture highlight")
         hoverView.updatePointerHover(CGPoint(x: 20, y: 20))
         expect(hoverView.hoveredWindow?.windowID == 11,
-               "window highlighting resumes immediately outside the full-screen action")
+               "window highlighting resumes immediately outside the capture guide")
         for other in [ScreenCaptureTool.screenshot, .text, .color] {
             // From recording (live) to other (frozen)
             do {
@@ -423,8 +420,6 @@ enum ScreenshotSelectionRefreshContract {
                 c.currentPointerLocation = CGPoint(x: 50, y: 50)
                 let request = ScreenshotCaptureEngine.requests.count
                 c.select(other)
-                expect(c.panels.allSatisfy { $0.overlayView.fullScreenHost.isHidden },
-                       "changing capture tool hides the full-screen action until the refreshed source is ready")
                 expect(c.screenCaptureOptions?.offersRepeatLastRegion == c.offersRepeatLastRegion,
                        "changing capture tool updates the island hint from the same decision as the overlay")
                 expect(
@@ -448,8 +443,6 @@ enum ScreenshotSelectionRefreshContract {
                 expect(c.acceptsCaptureInput, "successful refresh restores capture input")
                 expect(c.panels.allSatisfy { $0.overlayView.guideContentRefreshes > 0 },
                        "a ready source refreshes the full-screen strip hints after the capture gate clears")
-                expect(c.panels.allSatisfy { $0.overlayView.fullScreenHost.isHidden },
-                       "a ready source leaves the retired floating full-screen control hidden on every display")
                 expect(
                     c.panels.allSatisfy { $0.frozenImage != nil && !$0.frozenImage!.excluded.contains(11) },
                     "both displays use the selected tool visibility")

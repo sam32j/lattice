@@ -67,13 +67,6 @@ final class QuickLinkMediaIndex {
                  linkID: record.id, expiresAt: record.expiresAt)
     }
 
-    func forget(linkID: String) {
-        let previous = entries.count
-        entries.removeAll { $0.linkID == linkID }
-        if entries.count != previous { save() }
-        scheduleCleanup()
-    }
-
     private static func recordingKey(_ source: URL) -> String {
         "recording:\(source.standardizedFileURL.path)"
     }

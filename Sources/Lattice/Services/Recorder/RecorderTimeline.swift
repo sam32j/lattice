@@ -30,8 +30,6 @@ enum RecorderTimeline {
     struct Cut: Codable, Equatable {
         var start: Double
         var end: Double
-
-        var duration: Double { max(0, end - start) }
     }
 
     /// One lean-in. Generated from a click to begin with, then owned by

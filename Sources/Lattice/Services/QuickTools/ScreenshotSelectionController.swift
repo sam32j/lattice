@@ -117,7 +117,6 @@ final class ScreenshotSelectionController {
         selectionInProgress = active
         panels.forEach {
             $0.overlayView.refreshGuideVisibility()
-            $0.overlayView.refreshFullScreenControlVisibility()
             $0.overlayView.refreshCaptureControlCursors()
         }
     }
@@ -125,7 +124,6 @@ final class ScreenshotSelectionController {
         didSet {
             panels.forEach {
                 $0.overlayView.refreshCaptureGuide()
-                $0.overlayView.refreshFullScreenControlVisibility()
                 $0.overlayView.needsDisplay = true
             }
         }
@@ -134,7 +132,6 @@ final class ScreenshotSelectionController {
         didSet {
             panels.forEach {
                 $0.overlayView.refreshCaptureGuide()
-                $0.overlayView.refreshFullScreenControlVisibility()
                 $0.overlayView.needsDisplay = true
             }
         }
@@ -502,7 +499,6 @@ final class ScreenshotSelectionController {
             // refresh. Restore the clickable strip hints when pixels are ready.
             $0.overlayView.refreshCaptureGuide()
             $0.overlayView.refreshPointerState()
-            $0.overlayView.refreshFullScreenControlVisibility()
         }
     }
 
@@ -906,7 +902,6 @@ final class ScreenshotSelectionController {
         panel.overlayView.setRecordingDraft(rect)
         panels.forEach {
             $0.overlayView.refreshGuideVisibility()
-            $0.overlayView.refreshFullScreenControlVisibility()
         }
         panel.makeKey()
         let region = region(fromView: rect, on: panel, windowID: windowID)
@@ -1296,9 +1291,6 @@ final class ScreenshotSelectionController {
 private final class ScreenshotOverlayPanel: ScreenshotCapturePanel {
     let screenFrame: CGRect
     let displayID: CGDirectDisplayID
-    /// Height reserved by macOS chrome at the top of this display. The
-    /// full-screen action stays below it even when there is no notch surface.
-    let topChromeHeight: CGFloat
     private(set) var frozenImage: CGImage?
     let pixelScale: CGFloat
     private(set) var overlayViewStorage: ScreenshotOverlayView!
@@ -1324,8 +1316,6 @@ private final class ScreenshotOverlayPanel: ScreenshotCapturePanel {
          screenCaptureOptions: ScreenCaptureSelectionOptions?) {
         screenFrame = screen.frame
         displayID = screen.displayID
-        topChromeHeight = max(screen.safeAreaInsets.top,
-                              screen.frame.maxY - screen.visibleFrame.maxY)
         self.frozenImage = frozenImage
         pixelScale = screen.backingScaleFactor
         super.init(screenRect: screen.frame)
@@ -1439,8 +1429,6 @@ private final class ScreenshotOverlayView: NSView {
     private let screenCaptureOptions: ScreenCaptureSelectionOptions?
     private let guideModel = CaptureGuideViewModel()
     private let guideHost: PassThroughHostingView<CaptureGuideView>
-    private let fullScreenHost: PassThroughHostingView<FullScreenCaptureButton>
-    private var fullScreenControlHovered = false
 
     private var dragOrigin: CGPoint? { didSet { refreshChromeContrast() } }
     private var lastDragPoint: CGPoint = .zero
@@ -1457,7 +1445,6 @@ private final class ScreenshotOverlayView: NSView {
     var isCapturePending = false {
         didSet {
             refreshGuideVisibility()
-            refreshFullScreenControlVisibility()
             needsDisplay = true
         }
     }
@@ -1554,22 +1541,12 @@ private final class ScreenshotOverlayView: NSView {
         guideHost.passesThrough = false
         guideHost.acceptsFirstClick = true
         guideHost.interactiveRegions = []
-        let hoverRelay = FullScreenControlHoverRelay()
-        let fullScreen = PassThroughHostingView(interactiveRootView: FullScreenCaptureButton(
-            action: { [weak controller, weak panel] in
-                guard let controller, let panel else { return }
-                controller.captureFullScreenFromControl(on: panel)
-            },
-            hoverChanged: { hoverRelay.update($0) }))
-        fullScreenHost = fullScreen
-        fullScreenHost.isHidden = true
         super.init(frame: frame)
         let isSelecting: () -> Bool = { [weak self] in
             guard let self else { return false }
             return self.isDragging || self.controller?.selectionInProgress == true
         }
         guideHost.selectionIsInProgress = isSelecting
-        fullScreenHost.selectionIsInProgress = isSelecting
         guideModel.onInteractiveRegionsChanged = { [weak self] regions in
             self?.guideHost.interactiveRegions = regions
             self?.refreshChromeContrast()
@@ -1581,17 +1558,13 @@ private final class ScreenshotOverlayView: NSView {
             self.updatePointerHover(self.hoverPoint)
             self.needsDisplay = true
         }
-        hoverRelay.changed = { [weak self] in self?.fullScreenControlHoverChanged($0) }
         let tracking = NSTrackingArea(rect: .zero,
                                       options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited,
                                                 .cursorUpdate, .inVisibleRect],
                                       owner: self)
         addTrackingArea(tracking)
         addSubview(guideHost)
-        // This was previously only constructed, never attached to the overlay.
-        addSubview(fullScreenHost)
         refreshGuideVisibility()
-        refreshFullScreenControlVisibility()
     }
 
     @available(*, unavailable)
@@ -1599,7 +1572,6 @@ private final class ScreenshotOverlayView: NSView {
 
     func refreshCaptureControlCursors() {
         guideHost.refreshCaptureCursor()
-        fullScreenHost.refreshCaptureCursor()
     }
 
     fileprivate var activeCursor: NSCursor {
@@ -1609,10 +1581,6 @@ private final class ScreenshotOverlayView: NSView {
         let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         if !guideHost.isHidden,
            guideHost.captureCursor(at: guideHost.convert(pointer, from: self)) === NSCursor.arrow {
-            return .arrow
-        }
-        if !fullScreenHost.isHidden,
-           fullScreenHost.captureCursor(at: fullScreenHost.convert(pointer, from: self)) === NSCursor.arrow {
             return .arrow
         }
         return .crosshair
@@ -1636,16 +1604,6 @@ private final class ScreenshotOverlayView: NSView {
             ? (screenCaptureOptions?.showsCaptureMenu == false ? 82 : 146)
             : 72
         guideHost.frame = ScreenshotCapturePanel.guideFrame(in: bounds, preferredHeight: targetHeight)
-        let availableWidth = max(1, bounds.width - 32)
-        let fullScreenFitting = fullScreenHost.fittingSize
-        let fullScreenWidth = min(max(fullScreenFitting.width, 1), availableWidth)
-        let fullScreenHeight = max(fullScreenFitting.height, 32)
-        let topInset = ScreenshotSupport.fullScreenCaptureControlTopInset(
-            screenChromeHeight: panel?.topChromeHeight ?? 0)
-        fullScreenHost.frame = CGRect(x: bounds.midX - fullScreenWidth / 2,
-                                      y: topInset,
-                                      width: fullScreenWidth,
-                                      height: fullScreenHeight)
         refreshChromeContrast()
     }
 
@@ -1671,7 +1629,6 @@ private final class ScreenshotOverlayView: NSView {
         } else {
             hoveredWindow = nil
         }
-        refreshFullScreenControlVisibility()
         needsDisplay = true
     }
 
@@ -1730,7 +1687,6 @@ private final class ScreenshotOverlayView: NSView {
         hoveredWindow = nil
         refreshGuideVisibility()
         refreshCaptureGuide()
-        refreshFullScreenControlVisibility()
         needsLayout = true
         needsDisplay = true
         refreshPointerState()
@@ -1742,7 +1698,6 @@ private final class ScreenshotOverlayView: NSView {
         pointerHasMoved = true
         controller?.currentPointerLocation = nil
         updatePointerHover(convert(event.locationInWindow, from: nil))
-        refreshFullScreenControlVisibility()
         activeCursor.set()
         needsDisplay = true
     }
@@ -1750,7 +1705,6 @@ private final class ScreenshotOverlayView: NSView {
     override func mouseEntered(with event: NSEvent) {
         refreshPointerState()
         refreshGuideVisibility()
-        refreshFullScreenControlVisibility()
         activeCursor.set()
     }
 
@@ -1761,7 +1715,6 @@ private final class ScreenshotOverlayView: NSView {
     override func mouseExited(with event: NSEvent) {
         refreshPointerState()
         refreshGuideVisibility()
-        refreshFullScreenControlVisibility()
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -1922,17 +1875,6 @@ private final class ScreenshotOverlayView: NSView {
         guideHost.isHidden = !pointerOnDisplay || isCapturePending
     }
 
-    func refreshFullScreenControlVisibility() {
-        // The floating Full Screen button at the top of the display is
-        // retired; F in the bottom guide captures the full screen instead.
-        fullScreenHost.isHidden = true
-        resetFullScreenControlHover()
-    }
-
-    private func pointerIsOverFullScreenControl(_ point: CGPoint) -> Bool {
-        !fullScreenHost.isHidden && fullScreenHost.frame.contains(point)
-    }
-
     private func pointerIsOverTab(_ point: CGPoint) -> Bool {
         !guideHost.isHidden && guideHost.frame.contains(point) && guideHost.isHovered
     }
@@ -1940,23 +1882,10 @@ private final class ScreenshotOverlayView: NSView {
     private func updatePointerHover(_ point: CGPoint) {
         pointerIsInside = true
         hoverPoint = point
-        let overControls = pointerIsOverFullScreenControl(point) || pointerIsOverTab(point)
         hoveredWindow = controller?.acceptsWindowClick == true
-                && !overControls
+                && !pointerIsOverTab(point)
             ? ScreenshotSupport.window(at: point, in: windows)
             : nil
-    }
-
-    private func fullScreenControlHoverChanged(_ hovered: Bool) {
-        fullScreenControlHovered = hovered
-        // SwiftUI owns the pill's hover tracking, while AppKit owns the
-        // window highlight. Re-evaluate the latter on the same transition.
-        refreshPointerState()
-    }
-
-    private func resetFullScreenControlHover() {
-        guard fullScreenControlHovered else { return }
-        fullScreenControlHovered = false
     }
 
     // MARK: Drawing
@@ -2520,9 +2449,4 @@ private final class ScreenshotOverlayView: NSView {
         text.draw(at: CGPoint(x: rect.minX + 7, y: rect.minY + 3), withAttributes: attributes)
     }
 
-}
-
-private final class FullScreenControlHoverRelay {
-    var changed: ((Bool) -> Void)?
-    func update(_ hovered: Bool) { changed?(hovered) }
 }

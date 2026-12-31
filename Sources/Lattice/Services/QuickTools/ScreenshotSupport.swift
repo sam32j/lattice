@@ -75,20 +75,6 @@ enum ScreenCaptureTool: String, CaseIterable {
         self != .recording && !showsCaptureMenu(fromShortcut: fromShortcut, defaults: defaults)
     }
 
-    /// Only the recorder writes sound, so its microphone and system-audio
-    /// choices are the only tool controls that belong under the chooser.
-    /// Every other mode leaves them out entirely, reserving no space for them.
-    var capturesAudio: Bool { self == .recording }
-
-    func settingsTitle(_ strings: Strings, language: AppLanguage) -> String {
-        switch self {
-        case .screenshot: return FeatureStrings.screenshot(language).pageTitle
-        case .recording: return FeatureStrings.recorder(language).pageTitle
-        case .text: return strings.ocrName
-        case .color: return strings.colorPickerName
-        }
-    }
-
     static func available(isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
         -> [ScreenCaptureTool] {
         [Self.screenshot, .recording].filter { isAvailable($0.feature) }
@@ -154,12 +140,6 @@ enum ScreenshotSupport {
         return isFrozen ? 0.22 : 0.18
     }
 
-    static func captureGuideIsVisible(pointerOnDisplay: Bool,
-                                      selectionInProgress: Bool,
-                                      capturePending: Bool) -> Bool {
-        pointerOnDisplay && !selectionInProgress && !capturePending
-    }
-
     static func fullScreenCaptureControlIsAvailable(selectedTool: ScreenCaptureTool?,
                                                     standaloneScreenshot: Bool,
                                                     requiresDraggedRegion: Bool,
@@ -167,18 +147,6 @@ enum ScreenshotSupport {
         let canCaptureFullDisplay = standaloneScreenshot || selectedTool == .screenshot
             || selectedTool == .recording
         return canCaptureFullDisplay && !requiresDraggedRegion && !scrollingCaptureEnabled
-    }
-
-    static func fullScreenCaptureControlIsVisible(isAvailable: Bool,
-                                                  pointerOnDisplay: Bool,
-                                                  selectionInProgress: Bool,
-                                                  capturePending: Bool) -> Bool {
-        isAvailable && pointerOnDisplay && !selectionInProgress && !capturePending
-    }
-
-    static func fullScreenCaptureControlTopInset(screenChromeHeight: CGFloat) -> CGFloat {
-        let chrome = screenChromeHeight.isFinite ? max(0, screenChromeHeight) : 0
-        return chrome + 12
     }
 
     /// Whether the guide should advertise repeating the last capture region.
@@ -286,7 +254,6 @@ enum ScreenshotSupport {
     }
 
     static let recentCaptureLimit = 12
-    static let recentCaptureMaximumBytes: Int64 = 256 * 1024 * 1024
 
     static func isRecentCaptureCacheFileName(_ name: String) -> Bool {
         guard name == URL(fileURLWithPath: name).lastPathComponent,
@@ -297,31 +264,6 @@ enum ScreenshotSupport {
         let suffix = "-thumbnail"
         return stem.hasSuffix(suffix)
             && UUID(uuidString: String(stem.dropLast(suffix.count))) != nil
-    }
-
-    static func cappedRecentCaptureIDs(_ ids: [UUID],
-                                       screenshotBytes: [UUID: Int64] = [:]) -> [UUID] {
-        var kept: [UUID] = []
-        var bytes: Int64 = 0
-        var keptScreenshot = false
-        for id in ids.prefix(recentCaptureLimit) {
-            guard let size = screenshotBytes[id] else {
-                kept.append(id)
-                continue
-            }
-            let safeSize = max(0, size)
-            if keptScreenshot, bytes + safeSize > recentCaptureMaximumBytes { continue }
-            kept.append(id)
-            keptScreenshot = true
-            bytes += safeSize
-        }
-        return kept
-    }
-
-    /// A completed screenshot always enters Quick Preview unless the editor
-    /// was requested. Returning from the editor starts a new preview lifetime.
-    static func shouldShowQuickPreview(openEditorAfterCapture: Bool) -> Bool {
-        !openEditorAfterCapture
     }
 
     /// Captures go to the shelf on their own only while the shelf is
@@ -339,373 +281,7 @@ enum ScreenshotSupport {
     /// why the capture stopped.
     static let scrollingCaptureMaximumDuration: TimeInterval = 120
     static let scrollingCaptureMaximumFrames = 512
-    static let scrollingCaptureMaximumRetainedPixels = 60_000_000
     static let scrollingCaptureMaximumPixels = 60_000_000
-
-    struct ScrollingSample: Equatable {
-        let width: Int
-        let height: Int
-        let pixels: [UInt8]
-
-        var isValid: Bool {
-            width > 0 && height > 0 && pixels.count == width * height
-        }
-    }
-
-    enum ScrollingDirection: Equatable {
-        case forward
-        case backward
-    }
-
-    enum ScrollingTransition: Equatable {
-        case end
-        case advanced(overlap: Int,
-                      direction: ScrollingDirection,
-                      contentColumns: Range<Int>)
-        case unmatched
-    }
-
-    static func scrollingSamplesAreStable(_ previous: ScrollingSample,
-                                          _ current: ScrollingSample,
-                                          contentColumns: Range<Int>? = nil) -> Bool {
-        previous.isValid && current.isValid
-            && previous.width == current.width
-            && previous.height == current.height
-            && scrollingDifference(previous,
-                                   current,
-                                   columns: contentColumns ?? 0..<previous.width) <= 1.5
-    }
-
-    /// Finds how many rows two successive views share. The calculation is
-    /// deliberately pure: captures only provide small grayscale samples and
-    /// the exact same matching policy is exercised by the test harness.
-    static func scrollingTransition(previous: ScrollingSample,
-                                    current: ScrollingSample,
-                                    contentColumns: Range<Int>? = nil) -> ScrollingTransition {
-        guard previous.isValid, current.isValid,
-              previous.width == current.width,
-              previous.height == current.height,
-              previous.height >= 24
-        else { return .unmatched }
-
-        let columns = contentColumns ?? 0..<previous.width
-        guard columns.lowerBound >= 0,
-              columns.upperBound <= previous.width,
-              !columns.isEmpty
-        else { return .unmatched }
-
-        if scrollingSamplesAreStable(previous,
-                                     current,
-                                     contentColumns: columns) {
-            return .end
-        }
-
-        let height = previous.height
-        // The final scroll at the bottom of a page is often only a few rows.
-        // Treating every advance below 18% as a mismatch discarded an otherwise
-        // valid capture on short pages just before it could detect the end.
-        let minimumAdvance = max(2, Int((Double(height) * 0.01).rounded()))
-        let maximumAdvance = min(height - 8, Int((Double(height) * 0.88).rounded()))
-        guard minimumAdvance <= maximumAdvance else { return .unmatched }
-
-        struct Match {
-            let advance: Int
-            let reversed: Bool
-            let contentColumns: Range<Int>
-            let supportingTiles: Int
-            let longestRun: Int
-            let matchingRows: Int
-            let difference: Double
-        }
-
-        let tiles = scrollingColumnTiles(in: columns, sampleWidth: previous.width)
-        let movingTiles = tiles.filter {
-            scrollingDifference(previous, current, columns: $0) > 1.5
-        }
-        guard !movingTiles.isEmpty else { return .unmatched }
-
-        // Compute pixel differences in Accelerate, once per offset. The old
-        // nested Swift pixel loops repeated the work for each tile and candidate
-        // and took seconds per Retina frame in unoptimized Developer builds.
-        let previousPixels = previous.pixels.map(Float.init)
-        let currentPixels = current.pixels.map(Float.init)
-        var differences = [Float](repeating: 0, count: previous.pixels.count)
-        var matches: [Match] = []
-        for advance in minimumAdvance...maximumAdvance {
-            if Task.isCancelled { return .unmatched }
-            for reversed in [false, true] {
-                let count = (height - advance) * previous.width
-                previousPixels.withUnsafeBufferPointer { lhs in
-                    currentPixels.withUnsafeBufferPointer { rhs in
-                        vDSP_vsub(rhs.baseAddress! + (reversed ? advance * previous.width : 0), 1,
-                                  lhs.baseAddress! + (reversed ? 0 : advance * previous.width), 1,
-                                  &differences, 1, vDSP_Length(count))
-                    }
-                }
-                vDSP_vabs(differences, 1, &differences, 1, vDSP_Length(count))
-                guard let match = scrollingCandidate(previous: previous,
-                                                     advance: advance,
-                                                     tiles: movingTiles,
-                                                     differences: differences) else { continue }
-                matches.append(Match(advance: advance,
-                                     reversed: reversed,
-                                     contentColumns: match.contentColumns,
-                                     supportingTiles: match.supportingTiles,
-                                     longestRun: match.longestRun,
-                                     matchingRows: match.matchingRows,
-                                     difference: match.difference))
-            }
-        }
-        guard !matches.isEmpty else { return .unmatched }
-        matches.sort {
-            if $0.contentColumns.count != $1.contentColumns.count {
-                return $0.contentColumns.count > $1.contentColumns.count
-            }
-            if $0.supportingTiles != $1.supportingTiles {
-                return $0.supportingTiles > $1.supportingTiles
-            }
-            if $0.longestRun != $1.longestRun { return $0.longestRun > $1.longestRun }
-            if $0.matchingRows != $1.matchingRows { return $0.matchingRows > $1.matchingRows }
-            return $0.difference < $1.difference
-        }
-
-        let best = matches[0]
-        let requiredRun = max(8, min(28, height / 12))
-        guard best.longestRun >= requiredRun else {
-            return .unmatched
-        }
-
-        // Repeated blank bands can look equally good at several offsets. A
-        // unique match is required instead of guessing and creating a seam.
-        if let rival = matches.dropFirst().first(where: {
-            $0.reversed != best.reversed || abs($0.advance - best.advance) > 2
-        }),
-           rival.contentColumns.count >= best.contentColumns.count - 1,
-           rival.supportingTiles >= best.supportingTiles - 1,
-           rival.longestRun >= best.longestRun - 2,
-           rival.matchingRows >= best.matchingRows - max(3, best.supportingTiles * 3),
-           rival.difference <= best.difference + 0.75 {
-            return .unmatched
-        }
-        return .advanced(overlap: height - best.advance,
-                         direction: best.reversed ? .backward : .forward,
-                         contentColumns: best.contentColumns)
-    }
-
-    /// A fixed footer stays at the same viewport rows while the page behind it
-    /// advances. Keeping that suffix in every new strip repeats it throughout
-    /// the final image, so identify it separately from the moving overlap.
-    static func scrollingFixedBottomRows(previous: ScrollingSample,
-                                         current: ScrollingSample,
-                                         overlap: Int,
-                                         contentColumns: Range<Int>) -> Int {
-        guard previous.isValid, current.isValid,
-              previous.width == current.width,
-              previous.height == current.height,
-              overlap > 0, overlap < previous.height,
-              contentColumns.lowerBound >= 0,
-              contentColumns.upperBound <= previous.width,
-              !contentColumns.isEmpty
-        else { return 0 }
-
-        var rows = 0
-        for row in stride(from: previous.height - 1, through: 0, by: -1) {
-            let start = row * previous.width
-            var difference = 0
-            for column in contentColumns {
-                difference += abs(Int(previous.pixels[start + column])
-                    - Int(current.pixels[start + column]))
-            }
-            let average = Double(difference) / Double(contentColumns.count)
-            guard average <= 2 else { break }
-            rows += 1
-        }
-
-        let minimumRows = max(4, min(12, previous.height / 100))
-        guard rows >= minimumRows, rows < overlap else { return 0 }
-        return rows
-    }
-
-    /// Rows newly revealed by a forward scroll. A fixed footer shifts this
-    /// range upward by its own height; its pixels are appended once at the end.
-    static func scrollingNewContentRows(imageHeight: Int,
-                                        overlap: Int,
-                                        fixedBottomRows: Int) -> Range<Int>? {
-        guard imageHeight > 0,
-              overlap > 0, overlap < imageHeight,
-              fixedBottomRows >= 0, fixedBottomRows < overlap
-        else { return nil }
-        return (overlap - fixedBottomRows)..<(imageHeight - fixedBottomRows)
-    }
-
-    private static func scrollingDifference(_ lhs: ScrollingSample,
-                                            _ rhs: ScrollingSample,
-                                            columns: Range<Int>) -> Double {
-        guard columns.lowerBound >= 0,
-              columns.upperBound <= lhs.width,
-              !columns.isEmpty else { return .infinity }
-        let topInset = max(0, lhs.height / 24)
-        var difference = 0
-        var count = 0
-        for row in topInset..<(lhs.height - topInset) {
-            let start = row * lhs.width
-            for column in columns {
-                difference += abs(Int(lhs.pixels[start + column])
-                    - Int(rhs.pixels[start + column]))
-                count += 1
-            }
-        }
-        return count > 0 ? Double(difference) / Double(count) : .infinity
-    }
-
-    private struct ScrollingCandidate {
-        let contentColumns: Range<Int>
-        let supportingTiles: Int
-        let longestRun: Int
-        let matchingRows: Int
-        let difference: Double
-    }
-
-    private static func scrollingColumnTiles(in columns: Range<Int>,
-                                             sampleWidth: Int) -> [Range<Int>] {
-        let tileWidth = max(2, sampleWidth / 8)
-        var tiles: [Range<Int>] = []
-        var lower = columns.lowerBound
-        while lower < columns.upperBound {
-            let upper = min(columns.upperBound, lower + tileWidth)
-            if upper - lower >= 2 || tiles.isEmpty {
-                tiles.append(lower..<upper)
-            }
-            lower = upper
-        }
-        return tiles
-    }
-
-    private static func scrollingCandidate(previous: ScrollingSample,
-                                           advance: Int,
-                                           tiles: [Range<Int>],
-                                           differences: [Float]) -> ScrollingCandidate? {
-        let requiredRun = max(8, min(28, previous.height / 12))
-        let matches = tiles.map { tile -> (Range<Int>, ScrollingRowMatch?) in
-            guard let match = scrollingMatch(previous: previous,
-                                              advance: advance,
-                                              columns: tile,
-                                              differences: differences),
-                  match.longestRun >= requiredRun,
-                  match.matchingRows >= max(requiredRun, match.comparedRows / 3)
-            else { return (tile, nil) }
-            return (tile, match)
-        }
-
-        let minimumTiles = matches.count >= 3 ? 2 : 1
-        var runs: [[(Range<Int>, ScrollingRowMatch)]] = []
-        var run: [(Range<Int>, ScrollingRowMatch)] = []
-        var skippedOneTile = false
-        for (tile, match) in matches {
-            if let match {
-                run.append((tile, match))
-            } else if !run.isEmpty, !skippedOneTile {
-                skippedOneTile = true
-            } else {
-                if !run.isEmpty { runs.append(run) }
-                run = []
-                skippedOneTile = false
-            }
-        }
-        if !run.isEmpty { runs.append(run) }
-
-        return runs.compactMap { supported -> ScrollingCandidate? in
-            guard supported.count >= minimumTiles,
-                  let first = supported.first,
-                  let last = supported.last else { return nil }
-            let contentColumns = first.0.lowerBound..<last.0.upperBound
-            guard let combined = scrollingMatch(previous: previous,
-                                                 advance: advance,
-                                                 columns: contentColumns,
-                                                 differences: differences),
-                  combined.longestRun >= requiredRun,
-                  combined.matchingRows >= max(requiredRun, combined.comparedRows / 3)
-            else { return nil }
-            return ScrollingCandidate(contentColumns: contentColumns,
-                                      supportingTiles: supported.count,
-                                      longestRun: combined.longestRun,
-                                      matchingRows: combined.matchingRows,
-                                      difference: combined.difference)
-        }.max {
-            if $0.contentColumns.count != $1.contentColumns.count {
-                return $0.contentColumns.count < $1.contentColumns.count
-            }
-            if $0.matchingRows != $1.matchingRows {
-                return $0.matchingRows < $1.matchingRows
-            }
-            return $0.difference > $1.difference
-        }
-    }
-
-    private struct ScrollingRowMatch {
-        let longestRun: Int
-        let matchingRows: Int
-        let comparedRows: Int
-        let difference: Double
-    }
-
-    private static func scrollingMatch(previous: ScrollingSample,
-                                       advance: Int,
-                                       columns: Range<Int>,
-                                       differences: [Float]) -> ScrollingRowMatch? {
-        let width = previous.width
-        let edgeInset = max(2, previous.height / 10)
-        let lastRow = previous.height - advance - edgeInset
-        guard lastRow > edgeInset,
-              columns.lowerBound >= 0,
-              columns.upperBound <= width,
-              !columns.isEmpty else { return nil }
-
-        let rowCount = lastRow - edgeInset
-        var rowDifferences = [Float](repeating: 0, count: rowCount)
-        let weights = [Float](repeating: 1, count: columns.count)
-        differences.withUnsafeBufferPointer { buffer in
-            vDSP_desamp(buffer.baseAddress! + edgeInset * width + columns.lowerBound,
-                        vDSP_Stride(width), weights, &rowDifferences,
-                        vDSP_Length(rowCount), vDSP_Length(columns.count))
-        }
-        var longestRun = 0
-        var run = 0
-        var matchingRows = 0
-        let threshold = Float(columns.count * 8)
-        rowDifferences.withUnsafeBufferPointer { rows in
-            var row = 0
-            while row < rowCount {
-                if rows[row] <= threshold {
-                    run += 1
-                    matchingRows += 1
-                    if run > longestRun { longestRun = run }
-                } else {
-                    run = 0
-                }
-                row += 1
-            }
-        }
-        var totalDifference: Float = 0
-        vDSP_sve(rowDifferences, 1, &totalDifference, vDSP_Length(rowCount))
-        return ScrollingRowMatch(longestRun: longestRun,
-                                 matchingRows: matchingRows,
-                                 comparedRows: rowCount,
-                                 difference: Double(totalDifference) / Double(rowCount * columns.count))
-    }
-
-    static func scrollingPixelRange(sampleColumns: Range<Int>,
-                                    sampleWidth: Int,
-                                    imageWidth: Int) -> Range<Int>? {
-        guard sampleWidth > 0, imageWidth > 0,
-              sampleColumns.lowerBound >= 0,
-              sampleColumns.upperBound <= sampleWidth,
-              !sampleColumns.isEmpty else { return nil }
-        let lower = sampleColumns.lowerBound * imageWidth / sampleWidth
-        let upper = (sampleColumns.upperBound * imageWidth + sampleWidth - 1) / sampleWidth
-        guard lower >= 0, upper <= imageWidth, lower < upper else { return nil }
-        return lower..<upper
-    }
 
     /// Restores the pixels-per-point scale stored as standard PNG DPI.
     static func captureScale(fromDPI dpi: Double?) -> CGFloat? {
@@ -1246,86 +822,6 @@ enum ScreenshotSupport {
         }
     }
 
-    /// Expands a date-token pattern into a relative subfolder path, e.g.
-    /// "%y-%mo" becomes "24-03" and "%year/%month" becomes "2024/March".
-    /// Slashes in the pattern become nested folders. The result never
-    /// escapes the base folder: empty, "." and ".." components are dropped.
-    /// An empty pattern expands to an empty string, meaning no subfolder.
-    static func expandSaveSubfolder(_ pattern: String, date: Date) -> String {
-        guard !pattern.isEmpty else { return "" }
-        return applyingDateTokens(pattern, date: date)
-            .split(separator: "/")
-            .map(String.init)
-            .filter { !$0.isEmpty && $0 != "." && $0 != ".." }
-            .joined(separator: "/")
-    }
-    /// Expands a non-empty file name pattern with the same date tokens as
-    /// `expandSaveSubfolder`, plus "%#" (and "%##", "%###", …) for an
-    /// auto-incrementing, zero-padded number. Slashes and colons would nest
-    /// folders or fail the write, so they become dashes. Callers are
-    /// responsible for falling back to the default name when the pattern is
-    /// blank, and for appending the file extension.
-    static func expandFileNamePattern(_ pattern: String, date: Date, number: Int) -> String {
-        let withDate = applyingDateTokens(pattern, date: date)
-        return applyingNumberTokens(withDate, number: number)
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-")
-    }
-    /// Whether a file name pattern actually uses the number sequence, so
-    /// callers know whether to advance and persist it.
-    static func fileNamePatternUsesNumber(_ pattern: String) -> Bool {
-        pattern.contains("%#")
-    }
-    private static func applyingDateTokens(_ pattern: String, date: Date) -> String {
-        let calendar = Calendar(identifier: .gregorian)
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
-        let year = parts.year ?? 0
-        // Longer tokens are substituted first so "%year"/"%month" don't get
-        // clobbered by their short prefixes "%y"/"%mo" during replacement.
-        let tokens: [(String, String)] = [
-            ("%year", String(format: "%04d", year)),
-            ("%month", monthName(parts.month ?? 1)),
-            ("%y", String(format: "%02d", year % 100)),
-            ("%mo", String(format: "%02d", parts.month ?? 0)),
-            ("%d", String(format: "%02d", parts.day ?? 0)),
-            ("%h", String(format: "%02d", parts.hour ?? 0)),
-            ("%mi", String(format: "%02d", parts.minute ?? 0)),
-            ("%s", String(format: "%02d", parts.second ?? 0))
-        ]
-        var result = pattern
-        for (token, value) in tokens {
-            result = result.replacingOccurrences(of: token, with: value)
-        }
-        return result
-    }
-    /// Replaces runs like "%#", "%##", "%###" with `number`, zero-padded to
-    /// the run's length (minus the leading "%"). Matches are expanded from
-    /// the end of the string backwards so earlier ranges stay valid.
-    private static func applyingNumberTokens(_ pattern: String, number: Int) -> String {
-        guard let regex = try? NSRegularExpression(pattern: "%#+") else { return pattern }
-        let fullRange = NSRange(pattern.startIndex..<pattern.endIndex, in: pattern)
-        var result = pattern
-        let matches = regex.matches(in: pattern, range: fullRange)
-        for match in matches.reversed() {
-            guard let range = Range(match.range, in: result) else { continue }
-            let padding = max(match.range.length - 1, 1)
-            result.replaceSubrange(range, with: String(format: "%0\(padding)d", number))
-        }
-        return result
-    }
-
-    private static func monthName(_ month: Int) -> String {
-        var components = DateComponents()
-        components.year = 2000
-        components.month = month
-        components.day = 1
-        guard let date = Calendar(identifier: .gregorian).date(from: components) else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "LLLL"
-        return formatter.string(from: date)
-    }
-
     /// First free variant of a file name: "name.png", "name 2.png", ….
     static func uniqueFileName(_ name: String, exists: (String) -> Bool) -> String {
         guard exists(name) else { return name }
@@ -1371,10 +867,6 @@ enum ScreenshotSupport {
              freehand, highlight, text, pixelate, crop, counter, sticker
 
         static let shortcutLimit = 10
-
-        static var defaultOrderStorage: String {
-            allCases.map(\.rawValue).joined(separator: ",")
-        }
 
         /// Tools that create an annotation by dragging a rectangle.
         var dragsRect: Bool {
@@ -1490,12 +982,6 @@ enum ScreenshotSupport {
                 }
             }
             return result
-        }
-
-        static func isModified(tool: Tool, bindingsRaw: String?) -> Bool {
-            let custom = customBindings(from: bindingsRaw)
-            guard let entry = custom[tool] else { return false }
-            return entry != tool.defaultShortcut
         }
 
         static func bindings(from raw: String?) -> [Tool: GlobalShortcut] {

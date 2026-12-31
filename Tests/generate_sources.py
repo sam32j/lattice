@@ -2628,12 +2628,8 @@ def main():
                     for prefix in refresh_methods)
           + "}\nextension ScreenshotSelectionRefreshContract.View {\n"
           + declaration(selection, "    func captureToolDidChange()")
-          + declaration(selection, "    func refreshFullScreenControlVisibility()")
-          + declaration(selection, "    private func pointerIsOverFullScreenControl(").replace("private func", "func", 1)
           + declaration(selection, "    private func pointerIsOverTab(").replace("private func", "func", 1)
           + declaration(selection, "    private func updatePointerHover(").replace("private func", "func", 1)
-          + declaration(selection, "    private func fullScreenControlHoverChanged(").replace("private func", "func", 1)
-          + declaration(selection, "    private func resetFullScreenControlHover(").replace("private func", "func", 1)
           + "}\n"
           + declaration("Sources/Lattice/UI/Screenshot/PassThroughHostingView.swift",
                         "final class PassThroughHostingView<"))
@@ -3355,8 +3351,8 @@ def main():
           + "final class RecorderExportControlsFixture {\nvar document = RecorderEditDocument()\nvar initialDocument: RecorderEditDocument? = RecorderEditDocument()\nvar isModified: Bool { document != initialDocument }\nfunc markSaved(_ savedDocument: RecorderEditDocument) { initialDocument = savedDocument }\nvar isExporting = false\nvar sourceSize = CGSize(width: 1920, height: 1080)\n"
           + "struct Take { let startedAt = Date(timeIntervalSinceReferenceDate: 0) }\nlet take = Take()\n"
           + "".join(declaration(recorder, prefix) for prefix in [
-              "    var exportSize:", "    var exportCanvasSize:", "    func exportSize(for",
-              "    func setExportFormat(", "    func setGIFScalePercent(", "    func setGIFFrameRate(",
+              "    var exportCanvasSize:", "    func exportSize(for",
+              "    func setGIFScalePercent(", "    func setGIFFrameRate(",
               "    func beginClipboardPublication()", "    func completeClipboardPublication(", "    func cancelExport()"])
           + "var clipboardPublication: RecorderClipboardPublication?\nvar exporter: RecorderExporter?\nvar shareTask: Task<Void, Never>?\n"
           + "var request: (RecorderExporter.Output, URL)?\nvar lastMarksSaved = true\nvar completion: ((RecorderExporter.Failure?) -> Void)?\n"

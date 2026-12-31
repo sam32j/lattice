@@ -2396,10 +2396,6 @@ enum NotchTests {
                "the simulated camera leaves the activity controls beside it independently clickable")
         suite.expect(ScreenshotSupport.selectionDimAlpha(isFrozen: true, isDragging: false) == 0.22,
                "the standalone capture chooser keeps its existing contrast")
-        for tool in ScreenCaptureTool.allCases {
-            suite.expect(tool.capturesAudio == (tool == .recording),
-                   "only screen recording shows microphone and system-audio controls: \(tool.rawValue)")
-        }
         suite.expect(NotchSupport.routes(.clipboard, in: defaults) && NotchSupport.routesCapturePreviews(in: defaults),
                "clipboard activity is decoupled from history capture while installed captures start enabled")
         defaults.set(true, forKey: DefaultsKey.clipboardHistoryEnabled)

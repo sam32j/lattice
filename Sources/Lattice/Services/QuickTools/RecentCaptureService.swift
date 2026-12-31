@@ -566,20 +566,6 @@ final class RecentCaptureService: ObservableObject {
         }
     }
 
-    func clear() {
-        generationLock.lock()
-        clearGeneration &+= 1
-        generationLock.unlock()
-        queue.async { [weak self] in
-            guard let self else { return }
-            guard self.store.loadIfNeeded() else { return }
-            self.store.entries.removeAll()
-            self.store.persist()
-            self.thumbnailCache.removeAllObjects()
-            self.publish()
-        }
-    }
-
     func thumbnail(for entry: RecentCaptureEntry) -> NSImage? {
         guard let name = entry.thumbnailName, Self.isSafeRelativePath(name) else { return nil }
         let key = name as NSString

@@ -10,10 +10,6 @@ enum ScreenshotShareDuration: Int, CaseIterable, Codable, Identifiable {
 
     var id: Int { rawValue }
 
-    static func saved(in defaults: UserDefaults = .standard) -> Self {
-        Self(rawValue: defaults.integer(forKey: DefaultsKey.screenshotUploadDuration)) ?? .oneHour
-    }
-
     func title(_ strings: ScreenshotFeatureStrings) -> String {
         switch self {
         case .oneHour: strings.shareOneHour

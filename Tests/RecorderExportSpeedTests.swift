@@ -81,9 +81,6 @@ enum RecorderExportSpeedTests {
                      "export-only changes do not rebuild preview timing, picture or audio")
         suite.expect(accelerated != slowed,
                      "undo and persistence still see an export-only document change")
-        suite.expect(!original.isEdited(duration: 10)
-                && RecorderEditDocument(exportSpeed: 1.25).isEdited(duration: 10),
-                     "changing only export speed counts as an edit")
         suite.expect(custom.applying(.studio).exportSpeed == 1.37,
                      "visual looks leave the recording's export speed alone")
         suite.expect(RecorderEditPreset(name: "Look", document: original)

@@ -4,28 +4,31 @@
 import Foundation
 
 enum RecorderExportControlsTests {
+    private static func exportSize(of model: RecorderExportControlsFixture) -> CGSize {
+        model.exportSize(for: model.document.resolvedExportFormat, canvas: model.exportCanvasSize)
+    }
+
     static func run(_ suite: TestSuite) {
         let model = RecorderExportControlsFixture()
         model.document.exportFormat = "gif"
         model.document.gifScalePercent = 50
-        suite.expect(model.exportSize == CGSize(width: 960, height: 540),
+        suite.expect(exportSize(of: model) == CGSize(width: 960, height: 540),
                      "editor dimensions follow selected GIF scale independently of video quality")
         model.document.gifScalePercent = 1
-        suite.expect(model.exportSize == CGSize(width: 56, height: 32),
+        suite.expect(exportSize(of: model) == CGSize(width: 56, height: 32),
                      "editor GIF dimensions reflect the encoder minimum short side")
-        model.setExportFormat(.video)
-        suite.expect(model.exportSize == CGSize(width: 1920, height: 1080),
+        model.document.exportFormat = RecorderSupport.ExportFormat.video.rawValue
+        suite.expect(exportSize(of: model) == CGSize(width: 1920, height: 1080),
                      "switching back to video restores its independent quality dimensions")
         model.setGIFScalePercent(75)
         model.setGIFFrameRate(20)
-        model.setExportFormat(.gif)
+        model.document.exportFormat = RecorderSupport.ExportFormat.gif.rawValue
         suite.expect(model.document.quality == "balanced"
             && model.document.resolvedGIFScalePercent == 75
             && model.document.resolvedGIFFrameRate == 20,
                      "format, GIF size and FPS edits preserve independent video quality")
         let beforeBusyEdit = model.document
         model.isExporting = true
-        model.setExportFormat(.video)
         model.setGIFScalePercent(50)
         model.setGIFFrameRate(10)
         suite.expect(model.document == beforeBusyEdit,
@@ -33,7 +36,7 @@ enum RecorderExportControlsTests {
 
         let actions = RecorderExportActionFixture()
         for format in [RecorderSupport.ExportFormat.video, .gif] {
-            actions.model.setExportFormat(format)
+            actions.model.document.exportFormat = format.rawValue
             actions.save()
             let ext = format == .gif ? "gif" : "mp4"
             suite.expect(actions.saved?.1.pathExtension == ext,

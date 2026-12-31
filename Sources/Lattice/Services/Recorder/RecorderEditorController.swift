@@ -577,12 +577,6 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         try? data.write(to: take.editURL, options: .atomic)
     }
 
-    /// The size the current preset will write, for THIS recording.
-    var exportSize: CGSize {
-        guard sourceSize.width > 0 else { return .zero }
-        return exportSize(for: document.resolvedExportFormat, canvas: exportCanvasSize)
-    }
-
     var exportCanvasSize: CGSize {
         guard sourceSize.width > 0 else { return .zero }
         let style = document.resolvedBackdrop
@@ -600,13 +594,6 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
                                                   scalePercent: document.resolvedGIFScalePercent)
         }
         return RecorderSupport.outputSize(source: canvas, quality: document.resolvedQuality)
-    }
-
-    func setExportFormat(_ format: RecorderSupport.ExportFormat) {
-        guard !isExporting else { return }
-        var next = document
-        next.exportFormat = format.rawValue
-        document = next
     }
 
     func setGIFScalePercent(_ percent: Int) {

@@ -59,10 +59,7 @@ enum CaptureRetentionTests {
             let labels = CaptureWorkflowStrings.localized(language)
             suite.expect(labels.selectedWindows(1).contains("1") && labels.selectedWindows(12).contains("12"),
                          "selected-window guide formats counts in \(language)")
-            suite.expect(FeatureStrings.screenshot(language).hintFullScreen.contains("F")
-                         && !FeatureStrings.screenshot(language).hintFullScreen.contains("Return"),
-                         "full-screen hint uses F in \(language)")
-            suite.expect(!labels.recentRecordings.isEmpty && !labels.unlimited.isEmpty,
+            suite.expect(!labels.unlimited.isEmpty,
                          "recording retention controls are localized in \(language)")
         }
         checkDiskRetention(suite)

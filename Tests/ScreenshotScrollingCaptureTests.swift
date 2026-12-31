@@ -108,47 +108,6 @@ enum ScreenshotScrollingCaptureTests {
     }
 
     @MainActor static func checks(_ suite: TestSuite) async {
-        // Match the reported output dimensions. Small synthetic images miss
-        // rounding at the edges of strips drawn far down a tall bitmap.
-        let sliceHeights = [1522, 160, 240, 320, 720, 400, 80, 1120, 400, 400, 78]
-        let slices = sliceHeights.map { height -> CGImage in
-            let context = CGContext(data: nil, width: 2876, height: height,
-                                    bitsPerComponent: 8, bytesPerRow: 0,
-                                    space: CGColorSpaceCreateDeviceRGB(),
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: 2876, height: height))
-            return context.makeImage()!
-        }
-        if let joined = ScreenshotScrollingCapture.stitch(slices) {
-            var alpha = [UInt8](repeating: 0, count: joined.height)
-            let context = CGContext(data: &alpha, width: 1, height: joined.height,
-                                    bitsPerComponent: 8, bytesPerRow: 1,
-                                    space: CGColorSpaceCreateDeviceGray(),
-                                    bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)!
-            context.draw(joined, in: CGRect(x: 0, y: 0, width: 1, height: joined.height))
-            suite.expect(joined.height == 5440 && alpha.allSatisfy { $0 == 255 },
-                         "tall Retina bitmap stitching never creates transparent seam rows")
-        } else { suite.expect(false, "tall screenshot strips can be joined") }
-
-        let retinaStart = frame(offset: 0, height: 1340, seed: 91)
-        let retinaNext = frame(offset: 83, height: 1340, seed: 91)
-        func sample(_ image: CGImage) -> ScreenshotSupport.ScrollingSample {
-            .init(width: image.width, height: image.height,
-                  pixels: Array(image.dataProvider!.data! as Data))
-        }
-        let matchingStarted = ProcessInfo.processInfo.systemUptime
-        let transition = ScreenshotSupport.scrollingTransition(
-            previous: sample(retinaStart), current: sample(retinaNext))
-        let matchingDuration = ProcessInfo.processInfo.systemUptime - matchingStarted
-        suite.expect(transition == .advanced(overlap: 1257, direction: .forward,
-                                             contentColumns: 0..<32),
-                     "Retina-height matching preserves the exact native-pixel overlap")
-        // A generous bound for a ~0.1 s operation; the original unoptimized
-        // nested loops took ~7 s, missing whole viewports during normal input.
-        suite.expect(matchingDuration < 1,
-                     "Retina matching must not stall the capture for a second (\(matchingDuration)s)")
-
         let region = RecorderSupport.Region()
         defer { ScreenshotCaptureEngine.source = nil }
         func capture(_ frames: [CGImage?]) async -> ScreenshotScrollingCapture.Result {

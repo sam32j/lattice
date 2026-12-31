@@ -65,8 +65,8 @@ struct ScreenshotSettings: View {
                                             anchor: .screenshotTools, feature: .screenshot,
                                             aliases: ["annotation", "pixelate", "blur", "arrow", "pin"])
                 }
-                .disabled(!screenshotInstalled)
-                .opacity(screenshotInstalled ? 1 : 0.55)
+                .disabled(!AppFeature.screenshot.isAvailable)
+                .opacity(AppFeature.screenshot.isAvailable ? 1 : 0.55)
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)

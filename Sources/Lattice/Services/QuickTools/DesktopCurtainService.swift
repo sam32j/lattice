@@ -55,10 +55,6 @@ final class DesktopCurtainService {
         }
     }
 
-    func toggle() {
-        setHidden(!isCurtainActive)
-    }
-
     private func showCurtains() {
         isCurtainActive = true
         repositionCurtains()

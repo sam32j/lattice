@@ -89,9 +89,6 @@ enum RecorderFeatureTests {
                "dedicated capture shortcuts and recorder settings travel in backups")
         suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.recorderSaveFolder),
                "the chosen recording save folder does not travel in backups, being authority on one Mac")
-        suite.expect(RecorderSupport.exceptedOwnWindowIDs(
-            ownWindowIDs: [1, 2, 3], protectedWindowIDs: [2, 4]) == [1, 3],
-               "recording keeps existing ordinary app windows but never its protected chrome")
 
         suite.expect(RecordingShareDuration.allCases.map(\.rawValue) == [3_600, 21_600],
                "recording links allow only one or six hours")
@@ -328,47 +325,7 @@ enum RecorderFeatureTests {
                                                  withIntermediateDirectories: true)
         scratchPaths.append(directSaveRoot)
 
-        let savedID = UUID()
-        let savedFolder = directSaveRoot.appendingPathComponent(
-            RecorderSupport.takeFolderName(id: savedID), isDirectory: true)
-        try? FileManager.default.createDirectory(at: savedFolder,
-                                                 withIntermediateDirectories: true)
-        let savedTake = RecorderTakeStore.Take(id: savedID, folder: savedFolder)
         let masterBytes = Data("finished recording".utf8)
-        try? masterBytes.write(to: savedTake.videoURL)
-        let savedDestination = directSaveRoot.appendingPathComponent("saved.mov")
-        do {
-            try RecorderTakeStore.shared.saveDirectly(savedTake, to: savedDestination)
-            suite.expect((try? Data(contentsOf: savedDestination)) == masterBytes,
-                   "direct save copies the complete recording to its destination")
-            suite.expect(!FileManager.default.fileExists(atPath: savedFolder.path),
-                   "direct save removes its internal take after the copy succeeds")
-        } catch {
-            suite.expect(false, "a valid direct save succeeds")
-        }
-
-        let recoverableID = UUID()
-        let recoverableFolder = directSaveRoot.appendingPathComponent(
-            RecorderSupport.takeFolderName(id: recoverableID), isDirectory: true)
-        try? FileManager.default.createDirectory(at: recoverableFolder,
-                                                 withIntermediateDirectories: true)
-        let recoverableTake = RecorderTakeStore.Take(id: recoverableID, folder: recoverableFolder)
-        try? masterBytes.write(to: recoverableTake.videoURL)
-        let unavailableDestination = directSaveRoot
-            .appendingPathComponent("missing", isDirectory: true)
-            .appendingPathComponent("saved.mov")
-        var directSaveFailed = false
-        do {
-            try RecorderTakeStore.shared.saveDirectly(recoverableTake,
-                                                      to: unavailableDestination)
-        } catch {
-            directSaveFailed = true
-        }
-        suite.expect(directSaveFailed,
-               "direct save reports a destination that cannot be written")
-        suite.expect(FileManager.default.fileExists(atPath: recoverableTake.videoURL.path),
-               "a failed direct save keeps the take available for recovery")
-
         let importSource = directSaveRoot.appendingPathComponent("source.mp4")
         try? masterBytes.write(to: importSource)
         let importedID = UUID()
@@ -535,14 +492,6 @@ enum RecorderFeatureTests {
         suite.expect([Double.nan, .infinity, -1, 0, Double.greatestFiniteMagnitude].allSatisfy {
             RecorderSupport.gifFrameCount(duration: $0, fps: 12) == 0
         }, "invalid and unrepresentable GIF durations cannot overflow the frame count")
-        let gifSize = RecorderSupport.gifOutputSize(source: CGSize(width: 2940, height: 1912),
-                                                    size: .medium)
-        suite.expect(max(gifSize.width, gifSize.height) <= RecorderSupport.GIFSize.medium.longEdge
-                && gifSize.width.truncatingRemainder(dividingBy: 2) == 0,
-               "a GIF is scaled down to its long edge and stays on even pixels")
-        suite.expect(RecorderSupport.gifOutputSize(source: CGSize(width: 200, height: 120), size: .large)
-                == CGSize(width: 200, height: 120),
-               "a recording smaller than the GIF size is never blown up")
         suite.expect(RecorderSupport.sanitizedGIFFrameRate(99) == 12
                 && RecorderSupport.sanitizedGIFSize("nonsense") == .medium,
                "unknown GIF settings fall back to the middle choice")
@@ -579,11 +528,7 @@ enum RecorderFeatureTests {
                "GIF settings enforce both range boundaries")
 
         var document = RecorderEditDocument()
-        suite.expect(!document.isEdited(duration: 12) && !document.zoomsOnTyping,
-               "a recording nobody touched is not treated as edited")
-        document.trimStart = 3
-        suite.expect(document.isEdited(duration: 12),
-               "moving a handle marks the recording as edited")
+        suite.expect(!document.zoomsOnTyping, "typing does not zoom until it is asked to")
         document.trimStart = 100
         document.trimEnd = -5
         let repaired = document.sanitized(duration: 12)
@@ -722,15 +667,6 @@ enum RecorderFeatureTests {
         suite.expect(RecorderMotion.zoomSegments(clicks: [], duration: 20).isEmpty,
                "a recording with no clicks has no zoom")
 
-        let segment = RecorderMotion.ZoomSegment(start: 2, end: 6)
-        suite.expect(RecorderMotion.zoomProgress(at: 1.5, segments: [segment]) == 0,
-               "before the segment the picture is untouched")
-        suite.expect(RecorderMotion.zoomProgress(at: 4, segments: [segment]) == 1,
-               "in the middle of the segment the zoom is fully in")
-        let rampingIn = RecorderMotion.zoomProgress(at: 2.2, segments: [segment])
-        suite.expect(rampingIn > 0 && rampingIn < 1, "the zoom eases in rather than cutting")
-        let rampingOut = RecorderMotion.zoomProgress(at: 6.3, segments: [segment])
-        suite.expect(rampingOut > 0 && rampingOut < 1, "the zoom eases out rather than cutting")
 
         // The viewport is parameterized in its own travel range, so it cannot
         // leave the frame and never needs clamping afterwards.
@@ -1112,9 +1048,8 @@ enum RecorderFeatureTests {
         suite.expect(markedDocument.images == [mark],
                "a picture written next to the recording comes back exactly as it was")
         suite.expect(RecorderEditDocument().affectsPicture(markedDocument)
-                && !RecorderEditDocument().affectsTiming(markedDocument)
-                && markedDocument.isEdited(duration: 10),
-               "adding a picture redraws the preview without rebuilding the timeline, and counts as an edit")
+                && !RecorderEditDocument().affectsTiming(markedDocument),
+               "adding a picture redraws the preview without rebuilding the timeline")
         suite.expect(RecorderEditDocument(images: [RecorderImageOverlay(path: "", start: 1, end: 5)])
                 .sanitized(duration: 10).images.isEmpty,
                "a damaged picture is dropped by the same repair that fixes every other field")
@@ -1244,9 +1179,8 @@ enum RecorderFeatureTests {
         suite.expect(blurredDocument.blurs == [blur],
                "a blur written next to the recording comes back exactly as it was")
         suite.expect(RecorderEditDocument().affectsPicture(blurredDocument)
-                && !RecorderEditDocument().affectsTiming(blurredDocument)
-                && blurredDocument.isEdited(duration: 10),
-               "adding a blur redraws the preview without rebuilding the timeline, and counts as an edit")
+                && !RecorderEditDocument().affectsTiming(blurredDocument),
+               "adding a blur redraws the preview without rebuilding the timeline")
         suite.expect(RecorderEditDocument(blurs: [RecorderBlurRegion(start: 4, end: 4.05)])
                 .sanitized(duration: 10).blurs.isEmpty,
                "a damaged blur is dropped by the same repair that fixes every other field")
@@ -1426,9 +1360,6 @@ enum RecorderFeatureTests {
             let selection = FeatureStrings.commandBar(language).selectionCountFormat
             suite.expect(!selection.hasPrefix("%d"),
                    "the selection count does not put a bare number in front of a noun in \(language.rawValue)")
-            let processes = FeatureStrings.processManager(language).processCountFormat
-            suite.expect(!processes.hasPrefix("%d"),
-                   "the process count does not put a bare number in front of a noun in \(language.rawValue)")
         }
 
         // A plain sort orders by Unicode scalar, which throws every accented
@@ -1462,9 +1393,14 @@ enum RecorderFeatureTests {
             suite.expect(!code.contains("locale: .current"),
                    "search folding in \(path) does not follow the Mac's locale")
         }
-        suite.expect(ClipboardHistorySearch.matches("ISTANBUL kahvesi", query: "istanbul"),
+        let clipboardFinds: (String, String) -> Bool = { text, query in
+            ClipboardHistorySearch.rankedIndexes(
+                candidates: [ClipboardHistorySearchCandidate(index: 0, text: text, isPinned: false)],
+                matching: query) == [0]
+        }
+        suite.expect(clipboardFinds("ISTANBUL kahvesi", "istanbul"),
                "clipboard search folds case whatever the Mac's locale is")
-        suite.expect(ClipboardHistorySearch.matches("café da manhã", query: "cafe"),
+        suite.expect(clipboardFinds("café da manhã", "cafe"),
                "clipboard search folds accents so a plain query still finds them")
 
         // An example chip is a promise that typing it does something. The
