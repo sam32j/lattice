@@ -708,8 +708,7 @@ struct NotchMusicVolumeControls: View {
             Button {
                 if let muted = mixer.systemOutputMuted { adjust(muted: !muted) }
             } label: {
-                Image(systemName: mixer.systemOutputMuted == true
-                      ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                NotchLevelMark(name: NotchLevelSymbol.volume(level ?? 0.5))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(foreground.opacity(0.72))
                     .frame(width: 18, height: 24)

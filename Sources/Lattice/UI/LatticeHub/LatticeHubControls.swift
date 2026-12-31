@@ -51,7 +51,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
         case .keepAwake: return StayAwakeManager.shared.isActive ? "bolt.fill" : "bolt"
         case .cameraPreview: return "person.crop.square.badge.camera"
         case .darkMode: return "circle.lefthalf.filled"
-        case .keyboardLight: return (BrightnessService.shared.keyboardLightEnabled ?? false) ? "keyboard.fill" : "keyboard"
+        case .keyboardLight: return (BrightnessService.shared.keyboardLightEnabled ?? false) ? "light.max" : "light.min"
         case .hiddenFiles: return QuickTogglesService.shared.hiddenFilesShown ? "eye.fill" : "eye.slash.fill"
         case .desktopIcons: return QuickTogglesService.shared.desktopIconsShown ? "macwindow" : "rectangle.slash"
         case .emptyTrash: return "trash"

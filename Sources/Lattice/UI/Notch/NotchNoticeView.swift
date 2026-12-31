@@ -114,7 +114,7 @@ struct NotchNoticeView: View {
                             .foregroundStyle(tint)
                             .frame(width: 18)
                     } else {
-                        LatticeSymbol(notice.symbol)
+                        NotchLevelMark(name: notice.symbol)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(tint)
                     }
@@ -207,6 +207,23 @@ struct NotchNoticeView: View {
     }
 }
 
+/// A symbol in the place of the widest one of its kind, so a speaker losing a
+/// wave stays where it is. Any other symbol is drawn as it is.
+struct NotchLevelMark: View {
+    let name: String
+
+    var body: some View {
+        let widest = NotchLevelSymbol.widest(name)
+        if widest == name {
+            LatticeSymbol(name)
+        } else {
+            LatticeSymbol(widest).hidden()
+                .overlay(alignment: Alignment(horizontal: NotchLevelSymbol.isSpeaker(name) ? .leading : .center,
+                                              vertical: .firstTextBaseline)) { LatticeSymbol(name) }
+        }
+    }
+}
+
 /// Level feedback occupies the header while the current page stays usable.
 struct NotchExpandedLevelView: View {
     let notice: NotchNotice
@@ -216,7 +233,7 @@ struct NotchExpandedLevelView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LatticeSymbol(notice.symbol)
+            NotchLevelMark(name: notice.symbol)
                 .frame(width: 18)
             NotchMeter(value: notice.level ?? 0, height: 5, tint: .white)
                 .frame(maxWidth: 96)

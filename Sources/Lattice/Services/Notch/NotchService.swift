@@ -3434,7 +3434,7 @@ final class NotchService: ObservableObject {
         let text = FeatureStrings.notch(L10n.shared.language)
         return show(NotchNotice(event: .brightness, title: text.brightness,
                                 detail: "\(BrightnessSupport.wholePercent(level))%",
-                                symbol: "sun.max.fill", level: level))
+                                symbol: NotchLevelSymbol.brightness(level), level: level))
     }
 
     @discardableResult
@@ -3445,7 +3445,7 @@ final class NotchService: ObservableObject {
         return show(NotchNotice(event: .keyboardLight,
                                 title: FeatureStrings.brightness(L10n.shared.language).keyboardLight,
                                 detail: text,
-                                symbol: "keyboard", level: level))
+                                symbol: NotchLevelSymbol.keyboardLight(level), level: level))
     }
 
     /// The microphone switch reports here the way the volume does: its mark
@@ -6730,7 +6730,7 @@ final class NotchService: ObservableObject {
         if let output, output.isHeadphones {
             symbol = NotchAccessorySupport.symbol(for: .audio, name: output.name)
         } else {
-            symbol = value == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"
+            symbol = NotchLevelSymbol.volume(value)
         }
         return show(NotchNotice(event: .volume, title: FeatureStrings.notch(L10n.shared.language).volume,
                                 detail: "\(Int((value * 100).rounded()))%",

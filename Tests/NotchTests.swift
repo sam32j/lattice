@@ -567,11 +567,11 @@ enum NotchTests {
                      && geom.noticeShift(mutedNotice.preferredWings) == geom.noticeShift(unmutedNotice.preferredWings),
                      "microphone notice size and surface shift remain fixed when toggling mute state")
         let kbOnNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "On",
-                                     symbol: "keyboard", level: 1.0)
+                                     symbol: "light.max", level: 1.0)
         let kbOffNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "Off",
-                                      symbol: "keyboard", level: 0.0)
+                                      symbol: "light.max", level: 0.0)
         let kbPercentNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "6%",
-                                          symbol: "keyboard", level: 0.0625)
+                                          symbol: "light.max", level: 0.0625)
         suite.expect(kbOnNotice.preferredWings == kbOffNotice.preferredWings
                      && kbOnNotice.preferredWings == kbPercentNotice.preferredWings,
                      "keyboard light on, off, and saturated 6% percent notices use identical fixed wings")

@@ -1351,6 +1351,39 @@ struct NotchActivitySelection {
     }
 }
 
+/// The mark a level wears: fewer waves or shorter rays while it is low. A few
+/// ready-made symbols, so passing a level only names another one.
+enum NotchLevelSymbol {
+    static func volume(_ level: Double) -> String {
+        if level <= 0 { return "speaker.slash.fill" }
+        if level <= 0.33 { return "speaker.wave.1.fill" }
+        return level <= 0.66 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+    }
+
+    static func brightness(_ level: Double) -> String { level < 0.5 ? "sun.min.fill" : "sun.max.fill" }
+
+    static func keyboardLight(_ level: Double) -> String { level < 0.5 ? "light.min" : "light.max" }
+
+    /// The widest symbol of the same kind. Its place is kept whatever the
+    /// level, so the speaker, sun or light never moves as the level does.
+    static func widest(_ symbol: String) -> String {
+        if isSpeaker(symbol) { return "speaker.wave.3.fill" }
+        switch symbol {
+        case "sun.min.fill": return "sun.max.fill"
+        case "light.min": return "light.max"
+        default: return symbol
+        }
+    }
+
+    /// Waves grow to one side of the speaker, rays all around their middle.
+    static func isSpeaker(_ symbol: String) -> Bool { symbol.hasPrefix("speaker.") }
+
+    /// Inside a ring, which tells the level itself, a third wave would touch it.
+    static func ringed(_ symbol: String) -> String {
+        symbol == "speaker.wave.3.fill" ? "speaker.wave.2.fill" : symbol
+    }
+}
+
 /// A floating capsule has no camera inside it, so its closed content runs in
 /// one row from end to end, and the capsule is as wide as that row needs:
 /// never shorter than the bare capsule, never wider than its kind allows or

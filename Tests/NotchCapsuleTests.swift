@@ -402,5 +402,25 @@ enum NotchCapsuleTests {
                      && symbols.allSatisfy { Layout.symbolDrop($0) == Layout.symbolDrop($0) }
                      && abs(Layout.symbolDrop("battery.100percent", weight: .regular)) < 1.5,
                      "every capsule symbol moves by less than a point and a half, the same each time")
+
+        typealias Level = NotchLevelSymbol
+        suite.expect([0, 0.01, 0.33, 0.34, 0.66, 0.67, 1].map(Level.volume)
+                     == ["speaker.slash.fill", "speaker.wave.1.fill", "speaker.wave.1.fill", "speaker.wave.2.fill",
+                         "speaker.wave.2.fill", "speaker.wave.3.fill", "speaker.wave.3.fill"],
+                     "a louder volume draws more waves, and silence a crossed speaker")
+        suite.expect([0, 0.49, 0.5, 1].map(Level.brightness)
+                     == ["sun.min.fill", "sun.min.fill", "sun.max.fill", "sun.max.fill"]
+                     && [0, 0.49, 0.5, 1].map(Level.keyboardLight) == ["light.min", "light.min", "light.max", "light.max"],
+                     "a brighter display or keyboard draws longer rays")
+        let levels = stride(from: 0.0, through: 1, by: 0.05)
+        for kind in [Level.volume, Level.brightness, Level.keyboardLight] {
+            let names = Set(levels.map(kind))
+            suite.expect(Set(names.map(Level.widest)).count == 1
+                         && names.allSatisfy { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil },
+                         "every step of a level is a real symbol and keeps the same place")
+        }
+        suite.expect(Level.widest("headphones") == "headphones" && Level.ringed("speaker.wave.3.fill") == "speaker.wave.2.fill"
+                     && Level.ringed("light.max") == "light.max",
+                     "other marks keep their own place, and a ring leaves out the wave that would touch it")
     }
 }
