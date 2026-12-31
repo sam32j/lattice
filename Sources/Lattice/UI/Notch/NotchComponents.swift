@@ -609,7 +609,8 @@ struct NotchWindowBackground: View {
     }
 
     var body: some View {
-        NotchSurfaceBackground(presentation: presentation, glass: glass, translucent: translucent)
+        NotchSurfaceBackground(presentation: presentation, glass: glass, translucent: translucent,
+                               carriesRows: notch.showingCommandBar)
             .overlay {
                 if showsMusicGlow {
                     // The backdrop is a separate AppKit hosting view under the
@@ -890,6 +891,9 @@ struct NotchSurfaceBackground: View {
     @ObservedObject var presentation: NotchBackdropPresentation
     let glass: Bool
     var translucent = false
+    /// The Command Bar's rows lie on the glass with no tiles of their own, and
+    /// would be lost on it where it clears toward the lip.
+    var carriesRows = false
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -942,6 +946,16 @@ struct NotchSurfaceBackground: View {
 #endif
             if showsTranslucent, presentation.restingBlack < 1 {
                 translucentOrBlack
+            }
+            if showsGlass || showsTranslucent {
+                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.45), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: max(1, presentation.contourBottom))
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    // It follows the lip frame by frame, and only comes and goes gradually.
+                    .transaction { $0.animation = nil }
+                    .opacity(carriesRows ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: carriesRows)
             }
         }
         .environment(\.colorScheme, .dark)

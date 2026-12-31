@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What the bar is made of in a window of its own: Liquid Glass, dimmed
 /// enough to read over anything, with light catching its upper edge. Hung
-/// under the island it is the island's black.
+/// under the island it is made of what the open island is.
 struct CommandBarBackdrop: View {
     let cornerRadius: CGFloat
     let hangsFromIsland: Bool
@@ -20,7 +20,7 @@ struct CommandBarBackdrop: View {
     var body: some View {
         Group {
             if hangsFromIsland {
-                shape.fill(.black)
+                CommandBarIslandGlass(shape: shape)
             } else if HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
                 HUDBackdrop(cornerRadius: cornerRadius)
                     .overlay(shape.fill(LinearGradient(colors: shade, startPoint: .top, endPoint: .bottom)))
@@ -46,6 +46,40 @@ struct CommandBarBackdrop: View {
         LinearGradient(colors: isDark ? [.white.opacity(0.28), .white.opacity(0.06), .white.opacity(0.12)]
                            : [.white.opacity(0.9), .white.opacity(0.25), .black.opacity(0.05)],
                        startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// The open island's own glass in the bar's shape, shaded from the top as the
+/// island is, though never black: there is no camera here to meet.
+private struct CommandBarIslandGlass: View {
+    let shape: RoundedRectangle
+
+    @AppStorage(DefaultsKey.notchTranslucentBackground) private var translucent = false
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if HUDBackdrop.drawsLiquidGlass(reduceTransparency: reduceTransparency) {
+#if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                Color.clear
+                    .glassEffect(.clear, in: shape)
+                    .environment(\.appearsActive, true)
+                    .materialActiveAppearance(.active)
+                    .overlay(shape.fill(LinearGradient(colors: shade, startPoint: .top, endPoint: .bottom)))
+            }
+#endif
+        } else if translucent, !reduceTransparency {
+            HUDBackdrop(cornerRadius: shape.cornerSize.width, contrast: .high)
+        } else {
+            shape.fill(.black)
+        }
+    }
+
+    /// Its rows lie on the glass with no tiles of their own, so the lower end
+    /// stays dark enough to read white text on over a white window.
+    private var shade: [Color] {
+        contrast == .increased ? [.black, .black.opacity(0.85)] : [.black.opacity(0.78), .black.opacity(0.5)]
     }
 }
 

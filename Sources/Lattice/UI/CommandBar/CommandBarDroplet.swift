@@ -38,6 +38,9 @@ final class CommandBarDroplet {
         stage.addSublayer(bead)
     }
 
+    /// How dense the drop is where the glass bar takes over from it, or it from the bar.
+    private static let landedOpacity: Float = 0.65
+
     private static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Lets the drop fall from `island` into the bar's frame `bar`, both on
@@ -71,12 +74,15 @@ final class CommandBarDroplet {
             revealed(0)
             self.fadeOut(current)
         }
-        let wait = CABasicAnimation(keyPath: "opacity")
-        wait.fromValue = 1
-        wait.toValue = 1
-        wait.beginTime = begin
-        wait.duration = max(0.01, motion.reveal)
-        stage.add(wait, forKey: "reveal")
+        // The island's black thins as the drop opens, into the glass of the bar.
+        let thin = CAKeyframeAnimation(keyPath: "opacity")
+        thin.values = [1, 1, Self.landedOpacity]
+        thin.keyTimes = [0, 0.6, 1]
+        thin.beginTime = begin
+        thin.duration = max(0.01, motion.reveal)
+        thin.fillMode = .backwards
+        stage.add(thin, forKey: "reveal")
+        stage.opacity = Self.landedOpacity
         CATransaction.commit()
     }
 
@@ -89,13 +95,14 @@ final class CommandBarDroplet {
         falling = false
         self.reveal = nil
         // The bar shows now: the wait for it ends, and whatever waited finds a newer generation.
+        let density = stage.presentation()?.opacity ?? 1
         stage.removeAnimation(forKey: "reveal")
         let now = CACurrentMediaTime()
         let length = CommandBarDropletMotion.hurriedReveal
         play(fall.motion.remainder(from: fall.motion.frameIndex(at: now - fall.begin), within: length),
              edge: fall.edge, centerX: fall.centerX, begin: now, completion: nil)
         reveal(length)
-        fadeOut(current, duration: length)
+        fadeOut(current, from: density, duration: length)
         // On screen now, before the key's search runs on this turn of the main thread.
         CATransaction.flush()
     }
@@ -119,6 +126,8 @@ final class CommandBarDroplet {
         let fieldRect = local(field)
         let motion = CommandBarDropletMotion.retract(edge: edge, centerX: centerX, bar: local(bar), field: fieldRect)
         prepare(in: area)
+        // The bar was glass, and thickens into the island's black on its way.
+        thicken(from: Self.landedOpacity, over: motion.duration / 2)
         play(motion, edge: edge, centerX: centerX, begin: CACurrentMediaTime()) { [weak self] in
             guard let self, self.generation == current else { return }
             self.panel?.orderOut(nil)
@@ -144,7 +153,9 @@ final class CommandBarDroplet {
         falling = false
         reveal = nil
         // The bar will not show: the wait for it ends, and whatever waited finds a newer generation.
+        let density = stage.presentation()?.opacity ?? 1
         stage.removeAnimation(forKey: "reveal")
+        thicken(from: density, over: CommandBarDropletMotion.rewindLength / 2)
         let now = CACurrentMediaTime()
         let back = fall.motion.rewound(from: fall.motion.frameIndex(at: now - fall.begin),
                                        within: CommandBarDropletMotion.rewindLength)
@@ -256,15 +267,25 @@ final class CommandBarDroplet {
         CATransaction.commit()
     }
 
+    /// Turns back into the island's black on the way up.
+    private func thicken(from density: Float, over duration: TimeInterval) {
+        let thicken = CABasicAnimation(keyPath: "opacity")
+        thicken.fromValue = density
+        thicken.toValue = 1
+        thicken.duration = duration
+        stage.opacity = 1
+        stage.add(thicken, forKey: "thicken")
+    }
+
     /// The bar is in place under the drop, and the drop fades off it.
-    private func fadeOut(_ current: Int, duration: TimeInterval = 0.2) {
+    private func fadeOut(_ current: Int, from density: Float = landedOpacity, duration: TimeInterval = 0.2) {
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             guard let self, self.generation == current else { return }
             self.panel?.orderOut(nil)
         }
         let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
+        fade.fromValue = density
         fade.toValue = 0
         fade.duration = duration
         stage.add(fade, forKey: "fade")

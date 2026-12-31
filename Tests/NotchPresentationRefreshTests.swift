@@ -609,8 +609,8 @@ enum NotchPresentationRefreshContract {
         suite.expect(material.windowHost?.usesGlass == true, "expanded content requests the glass backdrop")
         material.showingCommandBar = true
         material.refreshPresentation(animated: false)
-        suite.expect(!material.usesGlassSurface && material.windowHost?.usesGlass == false,
-                     "the Command Bar keeps the open island black, as its drop is")
+        suite.expect(material.usesGlassSurface && material.windowHost?.usesGlass == true,
+                     "the Command Bar opens in the island's glass as any page does")
         material.showingCommandBar = false
         material.expanded = false
         material.noticeExpanded = true

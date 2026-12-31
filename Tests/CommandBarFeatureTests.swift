@@ -3552,7 +3552,7 @@ enum CommandBarDropletContract {
         suite.expect(hurry.contains("guard falling, let fall, let reveal else { return }")
                      && hurry.contains("generation += 1") && hurry.contains("stage.removeAnimation(forKey: \"reveal\")")
                      && hurry.contains("fall.motion.remainder(from:") && hurry.contains("reveal(length)")
-                     && hurry.contains("fadeOut(current, duration: length)") && hurry.contains("CATransaction.flush()"),
+                     && hurry.contains("fadeOut(current, from: density, duration: length)") && hurry.contains("CATransaction.flush()"),
                      "typing as the drop falls shows the bar at once and plays the rest of the fall under it")
 
         let retract = body(droplet, "func retract(from bar: CGRect) {")

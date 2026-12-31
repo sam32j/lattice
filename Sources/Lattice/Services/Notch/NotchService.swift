@@ -1392,10 +1392,7 @@ final class NotchService: ObservableObject {
 
     var contentSize: CGSize { expandedGeometry.contentSize(for: expandedSize) }
     var usesGlassSurface: Bool {
-        // The Command Bar keeps the island black, as its drop is: it changes
-        // height with every keystroke, and the glass is drawn a frame behind
-        // the shape, which showed rows outside it for that frame.
-        (expanded && !showingCommandBar) || dragPlaceholder || noticeExpanded
+        expanded || dragPlaceholder || noticeExpanded
     }
 
     /// Persistent red mute indicator on the right wing of the Dynamic Island
