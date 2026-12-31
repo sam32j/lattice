@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// Exclusive Dynamic Island widget section showing at most three tiles:
-/// Now Playing, Calendar, and Timer, each with tinted icon and no text label.
+/// Now Playing, Calendar, and Timer, each an icon in its own colour with no text label.
 struct HubIslandWidgetSection: View {
     @ObservedObject private var service = NotchService.shared
     @ObservedObject private var l10n = L10n.shared
@@ -72,11 +72,7 @@ struct HubIslandWidgetTile: View {
 
     var body: some View {
         Button(action: onTap) {
-            ZStack {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(item.tint)
-            }
+            GlassIcon(symbol: item.symbol, size: 28, tint: item.tint)
             .frame(maxWidth: .infinity)
             .frame(height: NotchLayout.hubWidgetTileHeight)
             .modifier(NotchControlSurface(cornerRadius: 20, selected: isHovered && !isEditing, interactive: true))

@@ -47,19 +47,31 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
 
     func icon(colorScheme: ColorScheme) -> String {
         switch self {
-        case .micMute: return MicMuteService.shared.controlSymbol
+        case .micMute:
+            return MicMuteService.shared.warning != nil ? "exclamationmark.triangle" : MicMuteService.shared.controlSymbol
         case .keepAwake: return StayAwakeManager.shared.isActive ? "bolt.fill" : "bolt"
         case .cameraPreview: return "person.crop.square.badge.camera"
-        case .darkMode: return "circle.lefthalf.filled"
+        case .darkMode:
+            let dark = QuickTogglesService.shared.systemAppearanceIsDark ?? (colorScheme == .dark)
+            return dark ? "circle.righthalf.filled" : "circle.lefthalf.filled"
         case .keyboardLight: return (BrightnessService.shared.keyboardLightEnabled ?? false) ? "light.max" : "light.min"
         case .hiddenFiles: return QuickTogglesService.shared.hiddenFilesShown ? "eye.fill" : "eye.slash.fill"
-        case .desktopIcons: return QuickTogglesService.shared.desktopIconsShown ? "macwindow" : "rectangle.slash"
+        case .desktopIcons: return QuickTogglesService.shared.desktopIconsShown ? "desktopcomputer" : "rectangle.slash"
         case .emptyTrash: return "trash"
         case .ejectDisks: return "eject.fill"
         case .lockScreen: return "lock.display"
         case .displayOff: return "power.circle"
         case .screenSaver: return "sparkles.tv"
         case .cleaningMode: return "bubbles.and.sparkles"
+        }
+    }
+
+    /// Whether its icon has a second state to go to. The rest answer a press by
+    /// moving once.
+    var showsState: Bool {
+        switch self {
+        case .micMute, .darkMode, .keyboardLight, .hiddenFiles, .desktopIcons: return true
+        default: return false
         }
     }
 
@@ -133,6 +145,14 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
         }
     }
 
+    static func iconSize(isNotch: Bool) -> CGFloat { isNotch ? 18 : 20 }
+
+    /// An icon on its lit control: in the colour on the island's black, white
+    /// (black on yellow) on the floating window's stronger tint.
+    static func ink(on tint: Color, isNotch: Bool) -> Color {
+        isNotch ? tint : (tint == .yellow ? .black : .white)
+    }
+
     /// Keep operational controls in a stable secondary row, even when some
     /// features are unavailable or hidden. Primary toggles retain saved order.
     static func rows(_ controls: [Self]) -> (first: [Self], second: [Self]) {
@@ -151,53 +171,27 @@ struct HubControlButton: View {
     let isActive: Bool
     var tint: Color = .accentColor
     var height: CGFloat = 32
-    var iconSize: CGFloat = 13
+    var iconSize: CGFloat = HubControlAction.iconSize(isNotch: false)
     var isNotch: Bool = false
     var isEditing: Bool = false
-    var actionRawValue: String? = nil
-    var darkModeIsDark = false
-    var micWarning = false
+    var showsState = false
     var warningMessage: String? = nil
     var onHide: (() -> Void)? = nil
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
-
-    /// Microphone slash animates its stroke and Finder visibility toggles
-    /// replace symbols. Dark Mode changes orientation without animating.
-    @ViewBuilder private var controlSymbol: some View {
-        if actionRawValue == HubControlAction.micMute.rawValue {
-            AnimatedMicMuteSymbol(muted: isActive, warning: micWarning, fontSize: iconSize)
-        } else if actionRawValue == HubControlAction.darkMode.rawValue {
-            Image(systemName: icon)
-                .font(.system(size: iconSize, weight: .semibold))
-                .rotationEffect(.degrees(darkModeIsDark ? 180 : 0))
-                // Suppress both this view's and an ancestor's implicit
-                // animation; the icon snaps to the new system appearance.
-                .transaction { $0.disablesAnimations = true }
-        } else if actionRawValue == HubControlAction.hiddenFiles.rawValue
-                    || actionRawValue == HubControlAction.desktopIcons.rawValue {
-            Image(systemName: icon)
-                .font(.system(size: iconSize, weight: .semibold))
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.26), value: icon)
-        } else {
-            Image(systemName: icon)
-                .font(.system(size: iconSize, weight: .semibold))
-        }
-    }
+    @State private var presses = 0
 
     var body: some View {
         let radius: CGFloat = isNotch ? height / 2 : HubFloatingRadius.control
         Button(action: {
             guard !isEditing else { return }
+            if !showsState { presses += 1 }
             action()
         }) {
-            controlSymbol
-                .foregroundStyle(isActive
-                                 ? (isNotch ? tint : (tint == .yellow ? Color.black.opacity(0.85) : .white))
-                                 : Color.primary.opacity(0.85))
+            GlassIcon(symbol: icon, size: iconSize, tint: isActive ? HubControlAction.ink(on: tint, isNotch: isNotch) : nil,
+                      isControl: true, presses: presses)
                 .frame(maxWidth: .infinity)
                 .frame(height: height)
                 .modifier(NotchHubControlGlass(isNotch: isNotch, radius: radius, hovered: isHovered,
@@ -205,11 +199,6 @@ struct HubControlButton: View {
                 .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isActive)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isHovered)
-                .transaction {
-                    if !reduceMotion, actionRawValue == HubControlAction.micMute.rawValue {
-                        $0.disablesAnimations = false
-                    }
-                }
         }
         .buttonStyle(HubControlPressStyle(reduceMotion: reduceMotion))
         .focusable().focusEffectDisabled()
@@ -284,7 +273,7 @@ struct HubQuickControls: View {
                     : FeatureStrings.quickToggles(l10n.language).actionFailed
                 Group {
                 if action == .keepAwake {
-                    HubStayAwakeControl(height: isNotch ? 26 : 32, iconSize: isNotch ? 11 : 13,
+                    HubStayAwakeControl(height: isNotch ? 26 : 32, iconSize: HubControlAction.iconSize(isNotch: isNotch),
                                         isNotch: isNotch, isEditing: isEditing) {
                         withAnimation(.easeInOut(duration: 0.22)) { launcher.setControlHidden(.keepAwake, true) }
                     }
@@ -295,13 +284,10 @@ struct HubQuickControls: View {
                                      isActive: needsAttention || action.isActive(colorScheme: colorScheme),
                                      tint: needsAttention ? .orange : action.tint,
                                      height: isNotch ? 26 : 32,
-                                     iconSize: isNotch ? 11 : 13,
+                                     iconSize: HubControlAction.iconSize(isNotch: isNotch),
                                      isNotch: isNotch,
                                      isEditing: isEditing,
-                                     actionRawValue: action.rawValue,
-                                     darkModeIsDark: action == .darkMode
-                                        && (toggles.systemAppearanceIsDark ?? (colorScheme == .dark)),
-                                     micWarning: action == .micMute && micMute.warning != nil,
+                                     showsState: action.showsState,
                                      warningMessage: action == .micMute ? micMute.warning?.message : nil,
                                      onHide: {
                                          withAnimation(.easeInOut(duration: 0.22)) {

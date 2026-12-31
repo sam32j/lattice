@@ -23,7 +23,7 @@ struct HubStayAwakePopover: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Label(l10n.s.stayAwakeTitle, systemImage: "bolt.badge.clock")
+                    Label { Text(l10n.s.stayAwakeTitle) } icon: { GlassIcon(symbol: "bolt.badge.clock") }
                         .font(.headline)
                     Spacer(minLength: 4)
                     statusChip(now: context.date)
