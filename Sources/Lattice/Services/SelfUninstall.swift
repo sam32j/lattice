@@ -52,6 +52,8 @@ enum SelfUninstall {
                 Permissions.shared.refresh()
                 if !InputEventTap.isBlocked {
                     FeatureRuntime.shared.sync(AppFeature.allCases)
+                    // No feature's own, so the sync above leaves them out.
+                    AppShortcutService.shared.syncWithPreferences()
                     BrightnessService.shared.resumeInputTaps()
                 }
                 onFailure(body)
