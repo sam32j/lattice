@@ -70,6 +70,12 @@ enum SettingsBackupSupport {
         }
     }
 
+    /// What the fans were last set to in Settings. Control resumed from before
+    /// a restore must not run over it.
+    static let fanChoiceKeys: Set<String> = [
+        DefaultsKey.fanControlMode, DefaultsKey.fanControlCoolingLevel, DefaultsKey.fanControlCurves,
+    ]
+
     /// Preferences stored without a registered default (absence means "use
     /// the built-in behavior"), still part of how the user set the app up.
     static let unregisteredPreferenceKeys: Set<String> = [
@@ -524,7 +530,8 @@ enum SettingsBackupSupport {
         case DefaultsKey.radialMenuSettingsVersion:
             return isInteger(value)
         case DefaultsKey.fanControlCoolingLevel:
-            return isInteger(value)
+            let levels = FanControlPolicy.minimumCoolingLevel...FanControlPolicy.maximumCoolingLevel
+            return isInteger(value) && (value as? Int).map(levels.contains) == true
         case DefaultsKey.fanControlCurves:
             return value is String
         case DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird:

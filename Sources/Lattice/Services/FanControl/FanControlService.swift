@@ -47,6 +47,7 @@ final class FanControlService: ObservableObject {
     // Only an accepted Apply on this connection establishes ownership.
     private var supportsOwnedRestore: Bool?
     private var activeConfiguration: FanControlConfiguration?
+    private var restoresSettings = false
     private var workspaceIsSleeping = false
     private var hadActiveControl: Bool {
         supportsOwnedRestore != nil
@@ -632,8 +633,14 @@ final class FanControlService: ObservableObject {
         return !installed.isEmpty && installed != helperVersion
     }
 
+    /// The app relaunches into restored settings. Control still running from
+    /// before them is not remembered on the way out.
+    func prepareForSettingsRestore() {
+        restoresSettings = true
+    }
+
     private func rememberForResume(_ configuration: FanControlConfiguration) {
-        guard AppFeature.fanControl.isAvailable,
+        guard !restoresSettings, AppFeature.fanControl.isAvailable,
               UserDefaults.standard.bool(forKey: DefaultsKey.fanControlResume),
               UserDefaults.standard.string(forKey: DefaultsKey.fanControlMode) != FanControlMode.system.rawValue,
               let stored = FanControlConfiguration.encodeResume(configuration) else { return }

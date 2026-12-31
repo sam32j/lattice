@@ -21,10 +21,13 @@ enum PreferencesFeatureTests {
                 && Defaults.registeredDefaults[DefaultsKey.fanControlCoolingLevel] == nil,
                "a chosen fan speed and curves travel with the setup, and no speed stays no speed")
         suite.expect(SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCoolingLevel, 60)
+                && [0, 100].allSatisfy { SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCoolingLevel, $0) }
+                && [-1, 101, Int.max].allSatisfy { !SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCoolingLevel, $0) }
+                && !SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCoolingLevel, UInt64.max)
                 && !SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCoolingLevel, "60")
                 && SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCurves, "{}")
                 && !SettingsBackupSupport.valueLooksRight(DefaultsKey.fanControlCurves, 60),
-               "a restored fan speed is a number and its curves are text")
+               "a restored fan speed is a percentage and its curves are text")
         suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.recorderSaveFolder),
                "a chosen recording save folder is authority on one Mac and must not travel in a settings backup")
         suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.screenshotSaveFolder),

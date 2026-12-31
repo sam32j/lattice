@@ -167,6 +167,7 @@ enum FanControlResumeContract {
         let proxy = StatusProxy()
         var tickCount = 0
         var activeConfiguration: FanControlConfiguration?
+        var restoresSettings = false
         var supportsOwnedRestore: Bool?
         var workspaceIsSleeping = false
         var recoveryPollInterval = 2
@@ -694,6 +695,17 @@ enum FanControlResumeContract {
                             && service.isWorking == !restored && (storedResume != nil) == restored
                             && service.scheduledResumes.isEmpty && service.applied == (restored ? [manual] : []) && service.proxy.writes == [manual],
                          "duplicate sleep notifications preserve the first restore reply and only a successful handoff resumes on wake")
+        }
+        for restoring in [false, true] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            service.applyConfiguration(manual)
+            if restoring { service.prepareForSettingsRestore() }
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect((storedResume == nil) == restoring && service.proxy.ownedRestores == 1
+                            && !defaults.bool(forKey: DefaultsKey.fanControlRecoveryNeeded),
+                         "the fans go back to the system either way, and a relaunch into restored settings forgets what ran before")
         }
         for confirmed in [false, true] {
             reset(stored: nil)
