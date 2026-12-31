@@ -113,6 +113,9 @@ enum SettingsBackupSupport {
         // What a page's switch brings back when it is turned on again.
         DefaultsKey.monitorModulesBeforeOff,
         DefaultsKey.appManagerModulesBeforeOff,
+        // No manual fan speed until one is chosen, no curves until one is changed.
+        DefaultsKey.fanControlCoolingLevel,
+        DefaultsKey.fanControlCurves,
     ]
 
     /// Never exported: live state, per-machine placement, private content and
@@ -520,6 +523,10 @@ enum SettingsBackupSupport {
         // text such as "2" and skip the migration an older backup still needs.
         case DefaultsKey.radialMenuSettingsVersion:
             return isInteger(value)
+        case DefaultsKey.fanControlCoolingLevel:
+            return isInteger(value)
+        case DefaultsKey.fanControlCurves:
+            return value is String
         case DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird:
             return value is String
         default: break
