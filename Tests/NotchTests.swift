@@ -1667,6 +1667,24 @@ enum NotchTests {
         suite.expect(!holds(island: false), "the island shortcut is not wanted while the island is off")
         suite.expect(!holds(installed: false), "the island shortcut is not wanted while the island is removed in the hub")
         suite.expect(!holds(shortcut: false), "turning the island shortcut off releases its key")
+        // One shortcut per place: Open Lattice stands in for the island's own
+        // while it opens the island, and only then.
+        defaults.set(true, forKey: DefaultsKey.quickLauncherShortcutEnabled)
+        suite.expect(!holds(), "the island shortcut lets its key go while Open Lattice opens the island")
+        suite.expect(defaults.bool(forKey: DefaultsKey.notchShortcutEnabled),
+               "an island shortcut that stands down stays saved")
+        suite.expect(!GlobalShortcutRole.activeRoles(isOn: { _ in true },
+                                                     isReplaced: { $0.isReplacedByOpenLattice(in: defaults) })
+                .contains(.notch),
+               "an island shortcut that stands down does not reserve its key")
+        defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
+        suite.expect(holds(), "the island shortcut returns once Lattice opens in a floating window")
+        defaults.removeObject(forKey: DefaultsKey.launcherShortcutTarget)
+        defaults.set("", forKey: DefaultsKey.quickLauncherShortcut)
+        suite.expect(holds(), "the island shortcut keeps working while Open Lattice has no keys")
+        defaults.removeObject(forKey: DefaultsKey.quickLauncherShortcut)
+        defaults.set(false, forKey: DefaultsKey.quickLauncherShortcutEnabled)
+        suite.expect(holds(), "the island shortcut keeps working while the Open Lattice shortcut is off")
         // The service is a singleton holding a real Carbon hotkey, so its
         // wiring is checked in the source, like the launch hooks below.
         let service = (try? String(contentsOfFile: "Sources/Lattice/Services/Notch/NotchService.swift",

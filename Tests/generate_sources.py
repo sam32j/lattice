@@ -842,6 +842,7 @@ def main():
           + "final class Inventory: State {\n" + declaration("Sources/Lattice/UI/Settings/ShortcutSettingsInventory.swift", "    var availableRoles:")
               .replace("feature.isAvailable", "feature.isAvailable(in: defaults)")
               .replace("$0.isAvailable", "$0.isAvailable(in: defaults)")
+              .replace("in: .standard", "in: defaults")
               .replace("BrightnessService.keyboardLightIsSupported", "true") + "}\n"
           + "struct Launcher: View {\nlet defaults: UserDefaults\nvar body: some View { footer }\n" + launcher_footer + "}\n}\n")
 

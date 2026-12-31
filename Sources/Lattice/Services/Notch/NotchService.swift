@@ -2899,16 +2899,14 @@ final class NotchService: ObservableObject {
         return true
     }
 
+    /// Open Lattice, while it opens in the island. Pressed again it closes the
+    /// island from whichever page is open, as it does the floating window.
     func openQuickPanel(toggle: Bool = false) -> Bool {
         guard NotchSupport.routesQuickPanel(), acceptsUserInteraction else { return false }
         if LatticeHubService.shared.isVisible {
             LatticeHubService.shared.hide()
         }
-        if toggle, expanded, selected == defaultDestination.module, !showingSections,
-           !showingCommandBar { collapse() }
-        else {
-            openDefault()
-        }
+        if toggle, expanded { collapse() } else { openDefault() }
         return true
     }
 

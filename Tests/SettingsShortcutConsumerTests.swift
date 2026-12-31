@@ -37,6 +37,14 @@ enum SettingsShortcutConsumerTests {
             suite.expect(inventory.availableRoles.contains(utility),
                          "\(utility) returns to Keyboard Shortcuts when its page toggle is on")
         }
+        defaults.set(true, forKey: AppFeature.notch.availabilityKey)
+        defaults.set(true, forKey: DefaultsKey.notchEnabled)
+        defaults.set(true, forKey: DefaultsKey.quickLauncherShortcutEnabled)
+        suite.expect(!inventory.availableRoles.contains(.notch),
+                     "Keyboard Shortcuts lists one shortcut for the island while Open Lattice opens it")
+        defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
+        suite.expect(inventory.availableRoles.contains(.notch),
+                     "the island shortcut returns to Keyboard Shortcuts once Lattice opens in a window")
         defaults.set("", forKey: role.storageKey)
         defaults.set(true, forKey: DefaultsKey.clipboardHistoryEnabled)
         defaults.set(false, forKey: DefaultsKey.pastePlainEnabled)

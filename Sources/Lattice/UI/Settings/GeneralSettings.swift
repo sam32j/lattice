@@ -28,6 +28,11 @@ struct GeneralSettings: View {
     private var text: GeneralSettingsStrings { FeatureStrings.generalSettings(l10n.language) }
     private var appearanceStrings: AppearanceStrings { FeatureStrings.appearance(l10n.language) }
     private var cameraPreviewTitle: String { FeatureStrings.cameraPreview(l10n.language).pageTitle }
+    /// Only worth saying while the icon goes against the choice above it.
+    private var menuIconCaption: String? {
+        guard !hideMenuIcon, LauncherShortcutTarget(rawValue: preferredTarget) != .floatingWindow else { return nil }
+        return SettingsFollowupStrings.text(.menuIconOpensWindow, l10n.language)
+    }
     private var cameraRequirements: [SettingsPermission] { [.camera] }
     private var cameraChildrenEnabled: Bool {
         _ = permissions.camera
@@ -141,6 +146,29 @@ struct GeneralSettings: View {
             }
 
             Divider()
+            // Where Lattice opens decides what its shortcut does, so it comes first.
+            if islandEnabled && features.isAvailable(.notch) {
+                VStack(alignment: .leading, spacing: 13) {
+                    SettingsRow(symbol: "bookmark", title: SettingsFollowupStrings.text(.openLatticeIn, l10n.language),
+                                caption: menuIconCaption) {
+                        let selectionBinding = Binding(
+                            get: { LauncherShortcutTarget(rawValue: preferredTarget)?.rawValue ?? LauncherShortcutTarget.automatic.rawValue },
+                            set: { preferredTarget = $0 }
+                        )
+                        Picker(SettingsFollowupStrings.text(.openLatticeIn, l10n.language), selection: selectionBinding) {
+                            Text(SettingsOwnershipStrings.text(.floatingWindow, l10n.language))
+                                .tag(LauncherShortcutTarget.floatingWindow.rawValue)
+                            Text(SettingsOwnershipStrings.text(.dynamicIsland, l10n.language))
+                                .tag(LauncherShortcutTarget.automatic.rawValue)
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .frame(width: 140, alignment: .trailing)
+                    }
+                    Divider()
+                }
+                .transition(.settingsReveal)
+            }
             SettingsRow(symbol: "squareshape.split.2x2", title: SettingsFollowupStrings.text(.openLatticeShortcut, l10n.language)) {
                 CompactShortcutRecorder(role: .quickLauncher,
                                         enabledKey: DefaultsKey.quickLauncherShortcutEnabled,
@@ -151,29 +179,7 @@ struct GeneralSettings: View {
             .settingsSectionAnchor(.generalShortcut, cornerRadius: 12)
             .settingsSearchable(SettingsFollowupStrings.text(.openLatticeShortcut, l10n.language),
                                 anchor: .generalShortcut,
-                                aliases: ["prefer opens at", "floating window", "open lattice"])
-
-            if islandEnabled && features.isAvailable(.notch) {
-                VStack(alignment: .leading, spacing: 13) {
-                    Divider()
-                    SettingsRow(symbol: "bookmark", title: SettingsFollowupStrings.text(.preferOpensAt, l10n.language)) {
-                        let selectionBinding = Binding(
-                            get: { LauncherShortcutTarget(rawValue: preferredTarget)?.rawValue ?? LauncherShortcutTarget.automatic.rawValue },
-                            set: { preferredTarget = $0 }
-                        )
-                        Picker(SettingsFollowupStrings.text(.preferOpensAt, l10n.language), selection: selectionBinding) {
-                            Text(SettingsOwnershipStrings.text(.floatingWindow, l10n.language))
-                                .tag(LauncherShortcutTarget.floatingWindow.rawValue)
-                            Text(SettingsOwnershipStrings.text(.dynamicIsland, l10n.language))
-                                .tag(LauncherShortcutTarget.automatic.rawValue)
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 140, alignment: .trailing)
-                    }
-                }
-                .transition(.settingsReveal)
-            }
+                                aliases: ["prefer opens at", "open lattice in", "floating window", "open lattice"])
         }
     }
 

@@ -186,7 +186,7 @@ enum LatticeHubContract {
         floatingWatchLauncher.run(.watch)
         DispatchQueue.main.drain()
         suite.expect(events == ["hide", "capture.captureForWatcher"] && lastWatcherOrigin == .external,
-                     "launching Watch from the floating Hub starts selection directly and routes via .external (Prefer Lattice opens at)")
+                     "launching Watch from the floating Hub starts selection directly and routes via .external (Open Lattice in)")
         ScreenWatcherSupport.destinationOverride = .dynamicIsland
         events.removeAll()
         DispatchQueue.main.jobs.removeAll()

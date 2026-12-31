@@ -28,3 +28,18 @@ enum LauncherShortcutTarget: String, CaseIterable {
         return target
     }
 }
+
+extension GlobalShortcutRole {
+    /// While Lattice opens in the Dynamic Island, its own shortcut already
+    /// opens the island. The island's separate one then stands down, hidden
+    /// and unregistered but kept for when Lattice opens in a window again.
+    /// It stays in charge while the Lattice shortcut is off, so the island is
+    /// never left without the shortcut the user set.
+    func isReplacedByOpenLattice(in defaults: UserDefaults = .standard) -> Bool {
+        guard self == .notch, LauncherShortcutTarget.selected(in: defaults) == .automatic else { return false }
+        let openLattice = GlobalShortcutRole.quickLauncher
+        return openLattice.requiredEnableKeys.allSatisfy { defaults.bool(forKey: $0) }
+            && GlobalShortcut.saved(for: openLattice.storageKey, fallback: openLattice.defaultShortcut,
+                                    in: defaults).isValid
+    }
+}

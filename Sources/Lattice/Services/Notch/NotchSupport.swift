@@ -2525,6 +2525,7 @@ enum NotchSupport {
     /// Whether the island's own shortcut should hold its key.
     static func holdsShortcut(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShortcutEnabled)
+            && !GlobalShortcutRole.notch.isReplacedByOpenLattice(in: defaults)
     }
 
     static func modules(in defaults: UserDefaults = .standard) -> [NotchModule] {

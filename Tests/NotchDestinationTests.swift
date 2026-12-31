@@ -794,6 +794,21 @@ enum NotchDestinationContract {
                      "the island shortcut does nothing while interaction is unavailable")
         suite.expect(pressed().expanded && !pressed(presses: 2).expanded,
                      "the island shortcut opens the island and a second press closes it")
+        // A default page of its own, so the open page is not also the default.
+        let returnsHome = defaults.object(forKey: DefaultsKey.notchReturnHome)
+        defer { defaults.set(returnsHome, forKey: DefaultsKey.notchReturnHome) }
+        defaults.set(true, forKey: DefaultsKey.notchReturnHome)
+        let lattice = Service()
+        lattice.modules = [.hub, .calendar]
+        _ = lattice.openQuickPanel(toggle: true)
+        let opened = lattice.expanded
+        lattice.selected = .calendar
+        _ = lattice.openQuickPanel(toggle: true)
+        suite.expect(opened && lattice.defaultDestination.module == .hub && !lattice.expanded,
+                     "Open Lattice opens the island and closes it from any page")
+        lattice.open(.calendar)
+        _ = lattice.openQuickPanel()
+        suite.expect(lattice.expanded, "showing Lattice without toggling never closes the island")
 
         let registration = Service()
         defaults.set(true, forKey: DefaultsKey.notchShortcutEnabled)

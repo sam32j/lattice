@@ -607,7 +607,7 @@ enum MetricsFeatureTests {
                                        latticePreference: .automatic) == .dynamicIsland
                         && Route.destination(preference: .automatic, islandAvailable: true, menuBarHidden: false,
                                              latticePreference: .floatingWindow) == .floatingWindow,
-                     "Automatic follows Prefer Lattice opens at")
+                     "Automatic follows Open Lattice in")
         suite.expect(Route.destination(preference: .automatic, islandAvailable: true, menuBarHidden: true,
                                        latticePreference: .automatic) == .floatingWindow,
                      "Automatic opens the floating window while the menu bar hides itself")

@@ -224,18 +224,9 @@ struct NotchSettings: View {
                         if enabled {
                             VStack(alignment: .leading, spacing: 13) {
                                 let labels = FeatureStrings.notchLiveActivitySettings(l10n.language)
-                                ShortcutPreferenceRow(role: .notch, label: labels.openWithShortcut, symbolName: nil) {
-                                    NotchService.shared.syncWithPreferences()
-                                }
-                                .padding(.leading, settingsRowTextInset)
-                                .disabled(!enabled)
-                                if notch.shortcutRegistrationFailed {
-                                    Text(l10n.s.shortcutUnavailable)
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
-                                        .padding(.leading, settingsRowTextInset)
-                                        .transition(.settingsReveal)
-                                }
+                                IslandShortcutRow(title: labels.openWithShortcut)
+                                    .padding(.leading, settingsRowTextInset)
+                                    .disabled(!enabled)
                                 SettingsControlRow(title: labels.showOn) {
                                     Picker(labels.showOn, selection: $display) {
                                         Text(text.automatic).tag(NotchDisplay.automatic.rawValue)
@@ -403,5 +394,52 @@ struct NotchSettings: View {
             || homeModule == "system" {
             homeModule = NotchModule.hub.rawValue
         }
+    }
+}
+
+/// The island's own shortcut or, while the Lattice shortcut opens the island,
+/// that shortcut and the way to where it is set.
+private struct IslandShortcutRow: View {
+    let title: String
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var notch = NotchService.shared
+    /// The Lattice shortcut and where Lattice opens are set on other pages.
+    @ObservedObject private var shortcutChanges = ShortcutSettingsObserver.shared
+
+    var body: some View {
+        if GlobalShortcutRole.notch.isReplacedByOpenLattice() {
+            openLatticeLink
+        } else {
+            VStack(alignment: .leading, spacing: 13) {
+                ShortcutPreferenceRow(role: .notch, label: title, symbolName: nil) {
+                    NotchService.shared.syncWithPreferences()
+                }
+                if notch.shortcutRegistrationFailed {
+                    Text(l10n.s.shortcutUnavailable)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .transition(.settingsReveal)
+                }
+            }
+        }
+    }
+
+    private var openLatticeLink: some View {
+        Button {
+            SettingsRouter.shared.request(FeatureSettingsDestination(.general, sectionAnchor: .generalShortcut))
+        } label: {
+            SettingsControlRow(title: title,
+                               caption: SettingsFollowupStrings.text(.islandUsesOpenLattice, l10n.language)) {
+                HStack(spacing: 8) {
+                    Text(GlobalShortcutRole.quickLauncher.savedShortcut.displayString)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
