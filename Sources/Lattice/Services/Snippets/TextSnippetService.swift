@@ -41,8 +41,6 @@ final class TextSnippetService {
         SessionActivity.shared.onChange { [weak self] _ in self?.syncWithPreferences() }
     }
 
-    var isRunning: Bool { tapLifecycleLock.withLock { tap != nil } }
-
     func syncWithPreferences() {
         let enabled = AppFeature.textSnippets.isAvailable
             && UserDefaults.standard.bool(forKey: DefaultsKey.textSnippetsEnabled)

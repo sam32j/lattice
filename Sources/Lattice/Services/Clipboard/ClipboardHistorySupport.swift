@@ -276,17 +276,6 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         return String(base.prefix(maxCharacters)) + "…"
     }
 
-    /// Same clipboard content, regardless of when it was copied: re-copying
-    /// refreshes the existing entry instead of duplicating it.
-    func matchesContent(of other: ClipboardHistoryEntry) -> Bool {
-        guard kind == other.kind else { return false }
-        switch kind {
-        case .text: return text == other.text
-        case .image: return imageHash != nil && imageHash == other.imageHash
-        case .files: return filePaths == other.filePaths
-        }
-    }
-
     /// How much of an entry the search index folds. A saved document can run
     /// to `ClipboardHistoryEditing.maxCharacters`, and folding all of it for
     /// every rebuild of the history's search cache cost tens of megabytes and
@@ -760,14 +749,6 @@ enum ClipboardHistorySearch {
         return matches.sorted {
             $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score
         }.map(\.index)
-    }
-
-    static func matches(_ text: String, query: String) -> Bool {
-        let normalizedQuery = normalized(query)
-        let tokens = queryTokens(normalizedQuery)
-        guard !tokens.isEmpty else { return true }
-        let normalizedText = normalized(text)
-        return tokens.allSatisfy { normalizedText.contains($0) }
     }
 
     /// Non-empty search tokens from a raw query, split by whitespace.

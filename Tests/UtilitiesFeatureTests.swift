@@ -828,10 +828,7 @@ enum UtilitiesFeatureTests {
         suite.expect(RadialMenuSupport.sanitized([radialLayout]) == [radialLayout]
                 && radialLayout.windowLayoutAction == .leftThird
                 && radialLayout.effectiveSymbolName == WindowLayoutAction.leftThird.symbolName
-                && WindowLayoutAction.allCases.allSatisfy { !$0.symbolName.isEmpty }
-                && RadialMenuSupport.usesWindowLayout([
-                    RadialMenuItem(kind: .submenu, children: [radialLayout]),
-                ]),
+                && WindowLayoutAction.allCases.allSatisfy { !$0.symbolName.isEmpty },
                "window-layout slices keep a valid placement and its automatic icon")
         suite.expect(RadialMenuMediaKey.playPause.auxKeyType == 16
                 && RadialMenuMediaKey.previousTrack.auxKeyType == 20
@@ -1068,8 +1065,6 @@ enum UtilitiesFeatureTests {
                "the menu claims its one mouse button")
         suite.expect(!RadialMenuSupport.claimsMouseButton(4, defaults: profileTestDefaults),
                "does not claim another button")
-        suite.expect(RadialMenuSupport.opensFromMouseOrTrackpad(defaults: profileTestDefaults),
-               "a mouse button keeps an input tap running")
         profileTestDefaults.set(false, forKey: DefaultsKey.radialMenuEnabled)
         suite.expect(!RadialMenuSupport.claimsMouseButton(MouseButtonShortcutSupport.backButtonNumber, defaults: profileTestDefaults),
                "disabled radial menu never claims mouse buttons")

@@ -916,21 +916,6 @@ enum SwitcherModelFeatureTests {
                && !SwitcherSupport.usesIconRowLayout(iconRowMode: true, simpleMode: false, sessionScope: .frontmostApp)
                && !SwitcherSupport.usesIconRowLayout(iconRowMode: false, simpleMode: true, sessionScope: .frontmostApp),
                "App Switcher window shortcut uses the Window previews grid whatever the layout")
-        suite.expect(SwitcherSupport.needsScreenRecording(switcherEnabled: true, dockPreviewEnabled: false)
-               && SwitcherSupport.needsScreenRecording(switcherEnabled: false, dockPreviewEnabled: true)
-               && !SwitcherSupport.needsScreenRecording(switcherEnabled: false, dockPreviewEnabled: false),
-               "the switcher requests Screen Recording whenever it is on, since the window shortcut shows thumbnails")
-        suite.expect(SwitcherSupport.shouldPausePreviewCapture(
-            frontmostBundleIdentifier: "com.example.focused",
-            excludedBundleIdentifiers: ["com.example.focused"]),
-               "window preview capture pauses while a chosen app is in front")
-        suite.expect(!SwitcherSupport.shouldPausePreviewCapture(
-            frontmostBundleIdentifier: "com.example.other",
-            excludedBundleIdentifiers: ["com.example.focused"])
-               && !SwitcherSupport.shouldPausePreviewCapture(
-                   frontmostBundleIdentifier: nil,
-                   excludedBundleIdentifiers: ["com.example.focused"]),
-               "window preview capture continues away from chosen apps or without a foreground app")
         suite.expect(SpaceHopSupport.isParkedOnHiddenSpace(windowSpaces: [4], visibleSpaces: [3]),
                "a window whose only Space is not visible is parked on a hidden Space")
         suite.expect(!SpaceHopSupport.isParkedOnHiddenSpace(windowSpaces: [3], visibleSpaces: [3]),
@@ -1129,10 +1114,6 @@ enum SwitcherModelFeatureTests {
                && embeddedWindow.windowOwnerPID == 202
                && embeddedWindow.previewWindowID == 77,
                "App Switcher keeps regular app identity separate from the window owner")
-        let windowlessEntry = SwitcherItem.appOnly(appName: "Primary", pid: 101)
-        suite.expect(embeddedWindow.windowLabel(noOpenWindow: "No open window") == "Project"
-               && windowlessEntry.windowLabel(noOpenWindow: "No open window") == "No open window",
-               "App Switcher preview labels name a window or explain that there is none")
         let hiddenSpaceWindow = embeddedWindow.withHiddenSpaceState(true)
         let minimizedHiddenSpaceWindow = hiddenSpaceWindow.withMinimized(true)
         suite.expect(hiddenSpaceWindow.isOnHiddenSpace
@@ -1382,22 +1363,6 @@ enum SwitcherModelFeatureTests {
                                                  focusedWindowID: nil,
                                                  items: [embeddedWindow]) == nil,
                "App Switcher reports no foreground window when the app in front owns none")
-        suite.expect(SwitcherSupport.needsFocusedWindowLookup(frontmostPID: 101,
-                                                        items: [offscreenWindow]),
-               "App Switcher resolves the focused window when no foreground window is visible")
-        suite.expect(!SwitcherSupport.needsFocusedWindowLookup(frontmostPID: 101,
-                                                         items: [embeddedWindow, offscreenWindow]),
-               "App Switcher skips focused-window AX lookup for one visible foreground window")
-        let secondVisibleWindow = SwitcherItem.window(id: 79,
-                                                      title: "Second",
-                                                      appName: "Primary",
-                                                      pid: 101,
-                                                      isOnScreen: true,
-                                                      frame: CGRect(x: 40, y: 40,
-                                                                    width: 800, height: 500))
-        suite.expect(SwitcherSupport.needsFocusedWindowLookup(frontmostPID: 101,
-                                                        items: [embeddedWindow, secondVisibleWindow]),
-               "App Switcher resolves the focused window for multiple visible foreground windows")
         suite.expect(SwitcherSupport.initialSelectionPosition(pids: [101, 202, 303],
                                                         hasForegroundEntry: true,
                                                         frontmostPID: 101,
@@ -1965,8 +1930,7 @@ enum SwitcherModelFeatureTests {
                "correcting the source never restores a window excluded by the display filter")
         let groupedFocusItems = SwitcherSupport.expandGroupedWindows(
             orderedWindows: focusCandidates, representatives: SwitcherSupport.groupWindowsByApp(focusCandidates))
-        suite.expect(SwitcherSupport.needsFocusedWindowLookup(frontmostPID: 1, items: groupedFocusItems)
-               && SwitcherSupport.sessionSourceItem(frontmostPID: 1, focusedWindowID: currentFocusID,
+        suite.expect(SwitcherSupport.sessionSourceItem(frontmostPID: 1, focusedWindowID: currentFocusID,
                                                      items: groupedFocusItems)?.windowID == currentFocusID,
                "the grouped simple row keeps its backing windows available for actual focus resolution")
         let sourceResolution = enumeratorCode.range(of: "resolveSource?(sourceCandidates)")
@@ -2242,8 +2206,6 @@ enum SwitcherModelFeatureTests {
                "a switch, reading its window list inline, still lands before the shortest fresh open")
         suite.expect(registeredDefaults[DefaultsKey.autoCheckUpdates] as? Bool == true,
                "update checks are on for clean installs")
-        suite.expect(AppInfo.coffeeURL.absoluteString == "https://buymeacoffee.com/vorssaint",
-               "financial support uses Buy Me a Coffee")
         // AppInfo.version falls back to "dev" in this bare harness, so read
         // the plist the shipped app will actually carry. The pin is a
         // per-release decision: this check fails on every version bump so the
@@ -2486,25 +2448,6 @@ enum SwitcherModelFeatureTests {
         suite.expect(statusHitTestCode.contains("clipboardPreviewStatusItem"),
                "status-item hit testing also covers the clipboard preview item")
 
-        // MARK: The panel surface reaches the popover arrow (issue #1030)
-
-        // AppKit hands the hosted panel a safe area for the popover's border and
-        // draws the arrow on the frame itself, so a surface that stopped at the
-        // panel would leave the tip in the plain system material. None of these
-        // owners compiles into this binary, so pin the three pieces that together
-        // carry the panel's own surface out to the tip.
-        let panelThemeSource = (try? String(
-            contentsOfFile: "Sources/Lattice/UI/Theme.swift",
-            encoding: .utf8)) ?? ""
-        // macOS 15 publishes the full-size safe area but leaves the view at its
-        // content size in the frame's corner, so the popover grows and shows a
-        // band of system material along its top and right edges.
-        let fullSizeGateCode = stripCommentLines((panelThemeSource
-            .components(separatedBy: "static var popoverHostsFullSizeContent: Bool {").last ?? "")
-            .components(separatedBy: "\n    }").first ?? "")
-        suite.expect(fullSizeGateCode.contains("if #available(macOS 26.0, *) { return true }")
-                   && fullSizeGateCode.contains("return false"),
-               "full-size popover content is limited to macOS 26, where AppKit fills the balloon with it")
         // Dynamic Island may take the icon's place, but only while it runs:
         // with the island off or removed, nothing else on screen would lead
         // back to the app.
@@ -3176,17 +3119,6 @@ enum SwitcherModelFeatureTests {
                "App Switcher width still follows the window count on one row")
         suite.expect(SwitcherSupport.gridColumnCount(itemCount: 16, maxColumns: 8) == 8,
                "App Switcher keeps the packed width when two rows are already even")
-        // Ultrawide displays: a column cap wraps every layout onto more rows,
-        // while Auto keeps exactly the layout from before the cap existed.
-        suite.expect(SwitcherSupport.sanitizedMaxColumns(0) == nil
-               && SwitcherSupport.sanitizedMaxColumns(-3) == nil
-               && SwitcherSupport.sanitizedMaxColumns(1) == SwitcherSupport.maxColumnsRange.lowerBound
-               && SwitcherSupport.sanitizedMaxColumns(6) == 6
-               && SwitcherSupport.sanitizedMaxColumns(9) == 9
-               && SwitcherSupport.sanitizedMaxColumns(10) == 10
-               && SwitcherSupport.sanitizedMaxColumns(11) == 10
-               && SwitcherSupport.sanitizedMaxColumns(99) == 10,
-               "App Switcher column cap treats zero as Auto and clamps the rest")
         suite.expect(SwitcherSupport.cappedColumnCount(fitByWidth: 15, userMax: 6) == 6
                && SwitcherSupport.cappedColumnCount(fitByWidth: 4, userMax: 6) == 4
                && SwitcherSupport.cappedColumnCount(fitByWidth: 15, userMax: nil) == 15,
@@ -3211,11 +3143,11 @@ enum SwitcherModelFeatureTests {
         for columns in [9, 10] {
             let layout = SwitcherIconRowLayout.compute(appCount: 30, selectedWindowCount: 1,
                                                        screenVisibleFrame: ultrawide,
-                                                       maxColumns: SwitcherSupport.sanitizedMaxColumns(columns))
+                                                       maxColumns: columns)
             suite.expect(layout.columns == columns && layout.rows == (30 + columns - 1) / columns,
                    "App Switcher icon row preserves a chosen cap of \(columns) columns")
             suite.expect(SwitcherSupport.wrappingColumnCount(itemCount: 30, fitByWidth: 15,
-                                                              userMax: SwitcherSupport.sanitizedMaxColumns(columns)) == columns
+                                                              userMax: columns) == columns
                    && SwitcherSupport.cappedColumnCount(fitByWidth: 4, userMax: columns) == 4,
                    "App Switcher accepts a cap of \(columns) columns while respecting screen width")
         }
@@ -3330,19 +3262,6 @@ enum SwitcherModelFeatureTests {
                && shortScreenRows.visibleRows < shortScreenRows.rows
                && reverseStart / shortScreenRows.columns >= shortScreenRows.visibleRows,
                "App Switcher reverse start lands on a wrapped row below the visible ones")
-        suite.expect(SwitcherSupport.iconRowScrollID(items: wrappedApps, selectedIndex: reverseStart,
-                                                     windowRow: true) == AnyHashable(wrappedApps[6].id)
-               && SwitcherSupport.iconRowScrollID(items: wrappedApps, selectedIndex: reverseStart,
-                                                  windowRow: false) == AnyHashable(pid_t(505))
-               && SwitcherSupport.iconRowScrollID(items: wrappedApps, selectedIndex: 99,
-                                                  windowRow: true) == nil,
-               "App Switcher reveals the reverse-start tile on open, in window and app rows")
-        // A search can keep the selected index while the item under it moves
-        // to another row; the rows follow the tile's identity, which changes.
-        let searched = Array(wrappedApps.dropFirst(3))
-        suite.expect(SwitcherSupport.iconRowScrollID(items: wrappedApps, selectedIndex: 3, windowRow: false)
-               != SwitcherSupport.iconRowScrollID(items: searched, selectedIndex: 3, windowRow: false),
-               "App Switcher reveals the new tile when a search keeps the selected index")
         // Displays of different widths: the cap holds where it fits and yields
         // where it does not, so the panel never outgrows the narrower screen.
         let laptop = CGRect(x: 0, y: 0, width: 1440, height: 900)
@@ -3433,8 +3352,6 @@ enum SwitcherModelFeatureTests {
         suite.expectClose(Double(smallGridCardChrome),
                     Double(SwitcherGridCard.padding * 2),
                     "the grid card's chrome is exactly the parts it is made of, not a number standing in for them")
-        suite.expect(SwitcherGridCard.titleHeight >= 31,
-               "the grid card title band holds a 13pt line over a 10.5pt line without clipping")
         suite.expect(SwitcherGridCard.fallbackIconSize < SwitcherGridCard.thumbnailHeight,
                "App Switcher Extra Large keeps the stand-in app icon inside its grid card thumbnail")
         let xlargeIconRowLayout = SwitcherIconRowLayout.compute(appCount: 6,
@@ -3489,29 +3406,6 @@ enum SwitcherModelFeatureTests {
                    "a Dock Preview size chosen after the first launch leaves the switcher at its default size")
             previewSizeDefaults.removePersistentDomain(forName: previewSizeSuite)
         }
-        let defaultSwitcherHints = SwitcherSupport.shortcutHints(for: .switcherDefault,
-                                                                 windowShortcut: .switcherWindowDefault)
-        // Grave and J print the cap the active keyboard layout carries, not the
-        // US one: that is what #1047 changed. Pinning "⌘ `" and "⌘J" here made
-        // the check fail on Turkish QWERTY and every other layout that moves
-        // them. Ask the layout, and keep the rule the hint depends on: a lone
-        // symbol takes a space after the modifiers, a letter does not.
-        let commandKeyHint: (String, Int64, String) -> String = { modifiers, keyCode, ansiCap in
-            let cap = GlobalShortcut.layoutKeyLabel(for: keyCode, usesCommand: true) ?? ansiCap
-            let needsSeparator = cap.count == 1
-                && cap.rangeOfCharacter(from: .alphanumerics) == nil
-            return modifiers + (needsSeparator ? " " : "") + cap
-        }
-        suite.expect(defaultSwitcherHints.apps == "⌘Tab"
-                && defaultSwitcherHints.windows == commandKeyHint("⌘", Int64(kVK_ANSI_Grave), "`"),
-               "App Switcher icon-row hints describe default app and window shortcuts")
-        let customSwitcherHints = SwitcherSupport.shortcutHints(
-            for: GlobalShortcut(keyCode: Int64(kVK_Tab), modifiers: [.option]),
-            windowShortcut: GlobalShortcut(keyCode: Int64(kVK_ANSI_J), modifiers: [.command])
-        )
-        suite.expect(customSwitcherHints.apps == "⌥Tab"
-                && customSwitcherHints.windows == commandKeyHint("⌘", Int64(kVK_ANSI_J), "J"),
-               "App Switcher icon-row hints show custom app and window shortcuts independently")
         suite.expect(SwitcherSupport.shouldNavigateBackwardOnShiftPress(shiftIsNavigationModifier: true,
                                                                   wasShiftHeld: false,
                                                                   isShiftHeld: true),

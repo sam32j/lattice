@@ -79,10 +79,6 @@ struct SwitcherItem: Identifiable, Equatable {
         title.isEmpty ? appName : title
     }
 
-    func windowLabel(noOpenWindow: String) -> String {
-        isAppEntry ? noOpenWindow : displayTitle
-    }
-
     /// The line under an app's name, when there is one worth reading. A window
     /// titled after its own app would only repeat the line above it, which is
     /// the same rule `displaySubtitle` already applies the other way round.

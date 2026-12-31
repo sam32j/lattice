@@ -150,14 +150,14 @@ enum WindowLayoutFeatureTests {
         let pendingBegin = pendingShortcutHold.update([.control, .command])
         let pendingGeneration = pendingShortcutHold.generation
         suite.expect(pendingBegin == .begin
-            && pendingShortcutHold.cancelForKeyPress()
+            && pendingShortcutHold.cancelForInput()
             && pendingShortcutHold.generation != pendingGeneration
             && pendingShortcutHold.update(.command) == .none
             && pendingShortcutHold.update([]) == .none,
             "a normal shortcut invalidates a deferred modifier start before release can place a window")
         var partialShortcutHold = WindowDirectionalModifierHold(expected: [.control, .command])
         _ = partialShortcutHold.update(.control)
-        suite.expect(partialShortcutHold.cancelForKeyPress()
+        suite.expect(partialShortcutHold.cancelForInput()
             && partialShortcutHold.update([.control, .command]) == .none
             && partialShortcutHold.update([]) == .none
             && partialShortcutHold.update([.control, .command]) == .begin,
@@ -324,8 +324,6 @@ enum WindowLayoutFeatureTests {
                     && !layoutStrings.other.isEmpty
                     && !layoutStrings.centerHalf.isEmpty
                     && !layoutStrings.centerTwoThirds.isEmpty
-                    && !layoutStrings.quarterRows.isEmpty
-                    && !layoutStrings.quarterColumns.isEmpty
                     && !layoutStrings.leftQuarter.isEmpty
                     && !layoutStrings.leftMiddleQuarter.isEmpty
                     && !layoutStrings.rightMiddleQuarter.isEmpty
@@ -1261,7 +1259,7 @@ enum WindowLayoutFeatureTests {
                "existing half actions keep global shortcuts")
         suite.expect([WindowLayoutAction.topLeftSixth, .topCenterSixth, .topRightSixth,
                 .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]
-               .allSatisfy { $0.supportsShortcut && $0.defaultShortcut == nil },
+               .allSatisfy { WindowLayoutAction.shortcutActions.contains($0) && $0.defaultShortcut == nil },
                "sixth actions support optional shortcuts without claiming defaults")
         suite.expect(WindowLayoutGeometry.rect(for: .topLeft, current: currentWindow, visibleFrame: visibleFrame)
                == CGRect(x: 0, y: 470, width: 720, height: 430),

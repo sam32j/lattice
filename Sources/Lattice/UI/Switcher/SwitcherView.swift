@@ -4,17 +4,10 @@
 import SwiftUI
 
 private enum SwitcherIconStyle {
-    static let surface = Color(nsColor: .controlBackgroundColor)
     static let surfaceRaised = Color(nsColor: .windowBackgroundColor)
-    static let tile = Color.primary.opacity(0.045)
     static let stroke = Color.primary.opacity(0.12)
     static let text = Color.primary
     static let secondaryText = Color.secondary
-    static let thumbnailBackground = Color.black.opacity(0.46)
-
-    static func thumbnailBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(white: 0.06).opacity(0.44) : Color(white: 0.95).opacity(0.68)
-    }
 }
 
 /// Frosted-look card backdrop for each window/application tile using pure Metal

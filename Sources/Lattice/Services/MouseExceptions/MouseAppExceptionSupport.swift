@@ -24,18 +24,6 @@ enum MouseExceptionScope: String, CaseIterable {
         case .superKey: return DefaultsKey.superKeyExceptions
         }
     }
-
-    /// The feature the list belongs to, so a list is only ever consulted (and
-    /// only ever shown) while its feature is installed and on.
-    var feature: AppFeature {
-        switch self {
-        case .focusFollowsMouse: return .focusFollowsMouse
-        case .navigation: return .mouseNavigation
-        case .buttonShortcuts: return .mouseButtonShortcuts
-        case .middleClick: return .middleClick
-        case .superKey: return .superKey
-        }
-    }
 }
 
 /// The pure half of the mouse exceptions: which window answers for the app
@@ -165,11 +153,6 @@ enum MouseAppExceptionSupport {
     static func cacheNamesWindow(region: CGRect?, point: CGPoint) -> Bool {
         guard let region else { return false }
         return region.contains(point)
-    }
-
-    static func isExcepted(_ bundleID: String?, exceptions: Set<String>) -> Bool {
-        guard let bundleID, !exceptions.isEmpty else { return false }
-        return exceptions.contains(bundleID)
     }
 
     /// A program that is not packaged as an app can have no bundle identifier

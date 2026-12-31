@@ -947,13 +947,6 @@ enum RadialMenuSupport {
         return RadialMenuTrackpadGesture.sanitized(defaults.string(forKey: DefaultsKey.radialMenuTrackpadGesture))
     }
 
-    /// Whether the menu opens from a mouse button or a trackpad gesture, the
-    /// triggers that keep an input tap running while the menu is on.
-    static func opensFromMouseOrTrackpad(defaults: UserDefaults = .standard) -> Bool {
-        claimedMouseButton(defaults: defaults) != nil
-            || RadialMenuTrackpadGesture.sanitized(defaults.string(forKey: DefaultsKey.radialMenuTrackpadGesture)) != .off
-    }
-
     /// Decodes profiles from JSON blob. If missing, checks for legacy
     /// items / shortcut / mouse button to migrate existing users, or creates
     /// the starter profile.
@@ -1008,13 +1001,6 @@ enum RadialMenuSupport {
         items.contains { item in
             item.mediaKey == .nowPlaying
                 || (item.kind == .submenu && containsNowPlaying(item.children))
-        }
-    }
-
-    static func usesWindowLayout(_ items: [RadialMenuItem]) -> Bool {
-        items.contains { item in
-            item.kind == .windowLayout
-                || (item.kind == .submenu && usesWindowLayout(item.children))
         }
     }
 }

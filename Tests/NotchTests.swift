@@ -2447,11 +2447,11 @@ enum NotchTests {
         defaults.set("clipboard,snippets,unknown", forKey: DefaultsKey.notchHiddenModules)
         suite.expect(!NotchSupport.routesSnippetsWindow(in: defaults), "hidden snippets keeps the floating panel available")
         typealias SnippetRoute = SnippetPresentationRouting
-        suite.expect(SnippetRoute.preference(in: defaults) == .floatingWindow
+        suite.expect(IslandPageRouting.snippets.preference(in: defaults) == .floatingWindow
                      && !SnippetRoute.opensInIsland(origin: .dynamicIsland, in: defaults),
                      "a snippets page taken out of the island, as the old always-floating switch left it, reads as Floating Window")
-        SnippetRoute.setPreference(.automatic, in: defaults)
-        suite.expect(SnippetRoute.preference(in: defaults) == .automatic
+        IslandPageRouting.snippets.setPreference(.automatic, in: defaults)
+        suite.expect(IslandPageRouting.snippets.preference(in: defaults) == .automatic
                      && SnippetRoute.opensInIsland(origin: .external, in: defaults)
                      && !SnippetRoute.opensInIsland(origin: .floatingWindow, in: defaults)
                      && defaults.string(forKey: DefaultsKey.notchHiddenModules) == "clipboard,unknown",
@@ -2459,10 +2459,10 @@ enum NotchTests {
         defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
         suite.expect(!SnippetRoute.opensInIsland(origin: .external, in: defaults),
                      "Automatic follows where Lattice opens for the snippets shortcut")
-        SnippetRoute.setPreference(.dynamicIsland, in: defaults)
+        IslandPageRouting.snippets.setPreference(.dynamicIsland, in: defaults)
         suite.expect(SnippetRoute.opensInIsland(origin: .floatingWindow, in: defaults), "Dynamic Island always uses the island")
         defaults.removeObject(forKey: DefaultsKey.launcherShortcutTarget)
-        SnippetRoute.setPreference(.floatingWindow, in: defaults)
+        IslandPageRouting.snippets.setPreference(.floatingWindow, in: defaults)
         suite.expect(!SnippetRoute.opensInIsland(origin: .dynamicIsland, in: defaults)
                      && NotchSupport.modules(in: defaults).contains(.snippets),
                      "Floating Window moves the menu but leaves the island its page")

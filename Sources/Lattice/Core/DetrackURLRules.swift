@@ -368,15 +368,6 @@ extension DetrackURL {
         return value
     }
 
-    /// Every token in pasted text, split on commas and whitespace, valid ones
-    /// only, in order and without duplicates.
-    static func tokenNames(fromPasted text: String) -> [String] {
-        var seen = Set<String>()
-        return text.split(whereSeparator: { $0 == "," || $0.isWhitespace })
-            .compactMap { tokenName(from: String($0)) }
-            .filter { seen.insert($0).inserted }
-    }
-
     // MARK: - Migration
 
     /// The one-time move from the Clean URL lists to sites. Every per-site

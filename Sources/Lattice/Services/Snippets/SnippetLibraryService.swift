@@ -78,12 +78,6 @@ final class SnippetLibraryService: ObservableObject {
         TextSnippetSupport.libraryRows(sections)
     }
 
-    /// Whether there is anything to put in the library at all, search aside;
-    /// drives the empty state that points at the snippets settings.
-    var hasLibraryContent: Bool {
-        snippets.contains(where: \.enabled)
-    }
-
     /// Opens the snippets settings, on a new snippet when `adding`.
     func openSettings(adding: Bool = false) {
         hide()

@@ -164,8 +164,6 @@ enum DetrackURLTests {
         for invalid in ["*", "a*b", "a=b", "a&b", "a b", ""] {
             suite.expect(DetrackURL.tokenName(from: invalid) == nil, "\(invalid) is not a token")
         }
-        expectEqual(DetrackURL.tokenNames(fromPasted: "ref, Source\nREF  bad=name x*"), ["ref", "source", "x*"],
-                    "pasted tokens split on commas and whitespace, valid ones once each")
         let percentDomain = DetrackURL.clean("https://reddit.com/r/a/?%24deep_link=true&sort=new")
         expectEqual(percentDomain?.url ?? "", "https://reddit.com/r/a/?sort=new",
                     "a percent-encoded name is matched by its decoded spelling")

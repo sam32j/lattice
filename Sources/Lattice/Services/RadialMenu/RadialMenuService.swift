@@ -481,17 +481,6 @@ final class RadialMenuService: ObservableObject {
     }
 
 #if LATTICE_DEVELOPMENT
-    /// A session's look without a panel, input or timers, for the rendering
-    /// probe only.
-    func showRenderingPreview(profiles: [RadialMenuProfile], highlighted: Int?, hoveredTab: Int?) {
-        sessionProfiles = profiles
-        activeProfileIndex = 0
-        stack = [profiles.first.map { availableItems($0.items) } ?? []]
-        highlightedIndex = highlighted
-        hoveredTabIndex = hoveredTab
-        panelSide = RadialMenuLayout.panelSize(showsTabs: profiles.count > 1)
-        visible = true
-    }
 #endif
 
     // MARK: - Profiles

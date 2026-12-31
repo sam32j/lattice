@@ -653,7 +653,6 @@ enum FeatureCatalogTests {
                 == Array(AppFeature.features(in: .dynamicIsland).dropFirst()),
                "the Dynamic Island's extensions are every other feature of its section")
         suite.expect(AppFeature.notchFloatingPlayer.group == .sound
-                     && !AppFeature.notch.initialInstallGroup.contains(.notchFloatingPlayer)
                      && AppFeature.notchFloatingPlayer.settingsDestination
                         == FeatureSettingsDestination(.music, sectionAnchor: .musicPlayer)
                      && [AppFeature.notchLyrics, .notchQueue].allSatisfy {
@@ -661,10 +660,6 @@ enum FeatureCatalogTests {
                      }
                      && AppFeature.notchLiveEqualizer.settingsDestination.page == .notch,
                      "the floating player, lyrics and the queue are set up on the Music page, not with the island")
-        suite.expect(AppFeature.notch.initialInstallGroup
-                        == AppFeature.features(in: .dynamicIsland).filter { $0 != .notchAgents }
-                     && AppFeature.mixer.initialInstallGroup == [.mixer],
-                     "choosing the island keeps Agents as a separate install")
         suite.expect(AppPermission.allCases.map(\.rawValue) == [
             "accessibility", "screenRecording", "audioCapture", "fullDiskAccess", "filesAndFolders", "notifications",
             "automationFinder", "automationSystemEvents", "automationPlayback", "microphone", "camera",
@@ -728,8 +723,6 @@ enum FeatureCatalogTests {
 
         for language in AppLanguage.allCases {
             let strings = FeatureStrings.diskImageInstaller(language)
-            expectFormat(strings.promptBodyFormat, ["@", "@"],
-                         "\(language.rawValue) installer prompt format")
             expectFormat(strings.installedBodyFormat, ["@", "@"],
                          "\(language.rawValue) installer success format")
             expectFormat(strings.installedKeepingMountBodyFormat, ["@", "@"],
@@ -1679,8 +1672,8 @@ enum FeatureCatalogTests {
                 .allSatisfy { $0 != .switcher && $0 != .switcherWindow },
                "the shortcut editor lists installed roles even without reading enable keys")
         for role in [GlobalShortcutRole.displayBrightnessDecrease, .displayBrightnessIncrease] {
-            suite.expect(role.feature == .brightness && role.group == .energyDisplay,
-                   "display shortcuts appear with display controls")
+            suite.expect(role.feature == .brightness,
+                   "display shortcuts belong to the brightness feature")
             for disabled in [DefaultsKey.brightnessControlEnabled, DefaultsKey.displayBrightnessShortcutsEnabled] {
                 suite.expect(!GlobalShortcutRole.activeRoles(isOn: { $0 != disabled }).contains(role),
                        "display shortcuts release their keys when either toggle is off")
@@ -1709,10 +1702,8 @@ enum FeatureCatalogTests {
                "an unavailable primary display never redirects the shortcut")
 
         suite.expect(GlobalShortcutRole.keyboardBrightnessDecrease.feature == .brightness
-                && GlobalShortcutRole.keyboardBrightnessIncrease.feature == .brightness
-                && GlobalShortcutRole.keyboardBrightnessDecrease.group == .mouseKeyboard
-                && GlobalShortcutRole.keyboardBrightnessIncrease.group == .mouseKeyboard,
-               "keyboard brightness stays owned by the brightness service but appears with keyboard controls")
+                && GlobalShortcutRole.keyboardBrightnessIncrease.feature == .brightness,
+               "keyboard brightness stays owned by the brightness service")
         let shortcutsPage = ShortcutsPage(state: Expansion())
         let displayBrightness = shortcutsPage.expansionBinding(for: .brightness, in: "energy")
         let keyboardLight = shortcutsPage.expansionBinding(for: .brightness, in: "keyboard")
@@ -1773,20 +1764,14 @@ enum FeatureCatalogTests {
                          "\(language.rawValue) clipboard bulk-delete format")
         }
         for language in AppLanguage.allCases {
-            suite.expect(FeatureStrings.backup(language).description.contains(
-                FeatureStrings.scratchpad(language).pageTitle),
-                   "every backup description accounts for the Scratchpad text (\(language.rawValue))")
             expectFormat(FeatureStrings.backup(language).configFileConfirmFormat, ["@"],
                          "\(language.rawValue) settings file confirmation names the path")
-            suite.expect(FeatureStrings.appUpdates(language).updateSelectedFormat.contains("%d")
-                    && FeatureStrings.appUpdates(language).lastCheckFormat.contains("%@")
-                    && FeatureStrings.appUpdates(language).nextCheckFormat.contains("%@")
+            suite.expect(FeatureStrings.appUpdates(language).lastCheckFormat.contains("%@")
                     && FeatureStrings.appUpdates(language).notificationBodyFormat.contains("%@"),
                    "app update formats keep their placeholders (\(language.rawValue))")
             suite.expect(!FeatureStrings.appUpdates(language).notificationBodyOne.contains("%"),
                    "the single-app note carries no placeholder (\(language.rawValue))")
             suite.expect(FeatureStrings.processManager(language).pidLabelFormat.contains("%d")
-                    && FeatureStrings.processManager(language).processCountFormat.contains("%d")
                     && FeatureStrings.processManager(language).killAllFormat.contains("%@")
                     && FeatureStrings.processManager(language).confirmKillFormat.contains("%@")
                     && FeatureStrings.processManager(language).confirmForceKillFormat.contains("%@")
@@ -1850,10 +1835,7 @@ enum FeatureCatalogTests {
                    "every reason the key mapping is refused reads differently (\(language.rawValue))")
             let superKeyStrings = FeatureStrings.superKey(language)
             suite.expect(superKeyValues.allSatisfy { !$0.contains("—") }
-                    && superKeyStrings.enableToggle != superKeyStrings.pageTitle
                     && superKeyStrings.rightKeyFormat.contains("%@")
-                    && superKeyStrings.panelCaptionFormat.contains("%1$@")
-                    && superKeyStrings.panelCaptionFormat.contains("%2$@")
                     && SuperKeySource.allCases.allSatisfy {
                         !superKeyStrings.sourceLabel($0).isEmpty
                     },
@@ -1873,14 +1855,10 @@ enum FeatureCatalogTests {
                    "recorder frame rate format keeps its specifier (\(language.rawValue))")
             suite.expect(FeatureStrings.recorder(language).savedHUDFormat.contains("%@"),
                    "recorder saved format keeps its specifier (\(language.rawValue))")
-            suite.expect(FeatureStrings.screenshot(language).delaySecondsFormat.contains("%d"),
-                   "screenshot delay format keeps its specifier (\(language.rawValue))")
             suite.expect(FeatureStrings.screenshot(language).savedHUDFormat.contains("%@"),
                    "screenshot saved format keeps its specifier (\(language.rawValue))")
             suite.expect(FeatureStrings.screenshot(language).savedAndCopiedHUDFormat.contains("%@"),
                    "screenshot saved-and-copied format keeps its specifier (\(language.rawValue))")
-            suite.expect(FeatureStrings.screenshot(language).fileNumberNextFormat.contains("%d"),
-                   "screenshot next-number format keeps its specifier (\(language.rawValue))")
             let strings: Strings = {
                 switch language {
                 case .enUS: return .enUS

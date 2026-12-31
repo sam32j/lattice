@@ -373,11 +373,6 @@ final class WindowLayoutService: ObservableObject {
                               sideRepeatCyclesThirds: sideRepeatCyclesThirds)
     }
 
-    var canRestore: Bool {
-        guard let target = focusedTarget(for: .restore) else { return false }
-        return frameHistory.canPopPrevious(for: target.key, current: target.frame)
-    }
-
     // MARK: - Snapping panel session
     //
     // Resolving the target window walks the on-screen window list and asks

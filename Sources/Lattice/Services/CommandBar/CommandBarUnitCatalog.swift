@@ -42,11 +42,6 @@ enum CommandBarUnitCatalog {
                 && angle == 0 && current == 0
         }
 
-        var isNegated: Bool {
-            length < 0 && mass < 0 && time < 0 && temperature < 0 && data < 0
-                && angle < 0 && current < 0
-        }
-
         static func * (left: Dimensions, right: Dimensions) -> Dimensions {
             Dimensions(length: left.length + right.length,
                        mass: left.mass + right.mass,
@@ -71,12 +66,6 @@ enum CommandBarUnitCatalog {
             Dimensions(length: -length, mass: -mass, time: -time,
                        temperature: -temperature, data: -data, angle: -angle,
                        current: -current)
-        }
-
-        func scaled(by factor: Int) -> Dimensions {
-            Dimensions(length: length * factor, mass: mass * factor, time: time * factor,
-                       temperature: temperature * factor, data: data * factor, angle: angle * factor,
-                       current: current * factor)
         }
 
         /// True when every exponent is divisible by `n`, so an n-th root stays

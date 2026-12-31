@@ -237,16 +237,6 @@ enum QuickAction: String, CaseIterable {
         }
     }
 
-    var symbolName: String {
-        switch self {
-        case .maximize: return "viewfinder"
-        case .center: return "scope"
-        case .prevDisplay: return "arrow.left.to.line"
-        case .nextDisplay: return "arrow.right.to.line"
-        case .restore: return "arrow.uturn.backward"
-        }
-    }
-
     var layoutAction: WindowLayoutAction {
         switch self {
         case .maximize: return .maximize

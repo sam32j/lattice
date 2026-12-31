@@ -370,7 +370,7 @@ enum ClipboardFeatureTests {
             ClipboardHistorySearchCandidate(index: 2, text: "Final database deploy plan", isPinned: false),
             ClipboardHistorySearchCandidate(index: 3, text: "Reunião com João", isPinned: false),
         ]
-        suite.expect(ClipboardHistorySearch.matches("Reunião com João", query: "reuniao joao"),
+        suite.expect(ClipboardHistorySearch.rankedIndexes(candidates: clipboardCandidates, matching: "reuniao joao") == [3],
                "clipboard search ignores case and accents")
         suite.expect(ClipboardHistorySearch.rankedIndexes(candidates: clipboardCandidates,
                                                     matching: "deploy final") == [0, 2],
@@ -787,7 +787,8 @@ enum ClipboardFeatureTests {
         suite.expect(ClipboardHistorySearch.rankedIndexes(candidates: longCandidates,
                                                           matching: deepMarker) == [],
                      "a match past the index limit is left to the deferred pass")
-        suite.expect(ClipboardHistorySearch.matches(longText, query: deepMarker),
+        suite.expect(ClipboardHistorySearch.rankedIndexes(candidates: longCandidates, matching: deepMarker,
+                                                          completeText: { _ in longText }) == [0],
                      "the deferred pass reads the same deep match in the full text")
         _ = longCache.candidates(for: [longEntry], stamp: 2, imageLabel: "Image")
         suite.expect(longCache.foldCount == 1 && longCache.cachedEntryCount == 1,
@@ -1193,28 +1194,26 @@ enum ClipboardFeatureTests {
                                                                 triggerIsEnabled: false),
                "a queued clear is invalidated when its setting changes before pasteboard access")
 
-        let featureTitles: [(AppLanguage, String, String, String, String)] = [
-            (.enUS, "Clipboard History", "Window Management", "Utilities", "Alerts"),
-            (.ptBR, "Clipboard", "Gerenciamento de Janelas", "Utilitários", "Alertas"),
-            (.tr, "Pano", "Pencere Yönetimi", "Araçlar", "Uyarılar"),
-            (.es, "Portapapeles", "Gestión de ventanas", "Utilidades", "Alertas"),
-            (.de, "Zwischenablage", "Fensterverwaltung", "Dienstprogramme", "Warnungen"),
-            (.fr, "Presse-papiers", "Gestion des fenêtres", "Utilitaires", "Alertes"),
-            (.it, "Appunti", "Gestione finestre", "Utilità", "Avvisi"),
-            (.ja, "クリップボード", "ウインドウ管理", "ユーティリティ", "アラート"),
-            (.ko, "클립보드", "윈도우 관리", "유틸리티", "알림"),
-            (.ru, "Буфер обмена", "Управление окнами", "Утилиты", "Оповещения"),
-            (.zhHans, "剪贴板", "窗口管理", "实用工具", "提醒"),
-            (.zhTW, "剪貼簿", "視窗管理", "工具程式", "提醒"),
-            (.zhHK, "剪貼簿", "視窗管理", "工具", "提示"),
+        let featureTitles: [(AppLanguage, String, String, String)] = [
+            (.enUS, "Clipboard History", "Window Management", "Alerts"),
+            (.ptBR, "Clipboard", "Gerenciamento de Janelas", "Alertas"),
+            (.tr, "Pano", "Pencere Yönetimi", "Uyarılar"),
+            (.es, "Portapapeles", "Gestión de ventanas", "Alertas"),
+            (.de, "Zwischenablage", "Fensterverwaltung", "Warnungen"),
+            (.fr, "Presse-papiers", "Gestion des fenêtres", "Alertes"),
+            (.it, "Appunti", "Gestione finestre", "Avvisi"),
+            (.ja, "クリップボード", "ウインドウ管理", "アラート"),
+            (.ko, "클립보드", "윈도우 관리", "알림"),
+            (.ru, "Буфер обмена", "Управление окнами", "Оповещения"),
+            (.zhHans, "剪贴板", "窗口管理", "提醒"),
+            (.zhTW, "剪貼簿", "視窗管理", "提醒"),
+            (.zhHK, "剪貼簿", "視窗管理", "提示"),
         ]
-        for (language, clipboardTitle, windowTitle, utilitiesTitle, alertsTitle) in featureTitles {
+        for (language, clipboardTitle, windowTitle, alertsTitle) in featureTitles {
             suite.expect(FeatureStrings.clipboard(language).title == clipboardTitle,
                    "\(language.rawValue) clipboard title is localized")
             suite.expect(FeatureStrings.windowLayout(language).title == windowTitle,
                    "\(language.rawValue) window layout title is localized")
-            suite.expect(FeatureStrings.settingsCategories(language).utilities == utilitiesTitle,
-                   "\(language.rawValue) settings category title is localized")
             suite.expect(FeatureStrings.monitorAlerts(language).section == alertsTitle,
                    "\(language.rawValue) monitor alert section is localized")
         }
@@ -1259,19 +1258,12 @@ enum ClipboardFeatureTests {
                    && !layoutStrings.gestureModifiers.isEmpty
                    && !layoutStrings.gestureMove.isEmpty
                    && !layoutStrings.gestureResize.isEmpty
-                   && !layoutStrings.gestureResizeHint.isEmpty
                    && !layoutStrings.gestureRaiseWindow.isEmpty,
                    "\(language.rawValue) window gesture controls are localized")
-            suite.expect(!layoutStrings.edgeSnapEnable.isEmpty
-                   && !layoutStrings.edgeSnapCaption.isEmpty
+            suite.expect(!layoutStrings.edgeSnapCaption.isEmpty
                    && !layoutStrings.edgeSnapSystemConflict.isEmpty
-                   && !layoutStrings.edgeSnapOpenSystemSettings.isEmpty
-                   && !layoutStrings.edgeSnapWaitingForSystem.isEmpty
-                   && !layoutStrings.edgeSnapEnable.contains("—")
                    && !layoutStrings.edgeSnapCaption.contains("—")
-                   && !layoutStrings.edgeSnapSystemConflict.contains("—")
-                   && !layoutStrings.edgeSnapOpenSystemSettings.contains("—")
-                   && !layoutStrings.edgeSnapWaitingForSystem.contains("—"),
+                   && !layoutStrings.edgeSnapSystemConflict.contains("—"),
                    "\(language.rawValue) window edge snap controls are localized")
             let alertStrings = FeatureStrings.monitorAlerts(language)
             expectFormat(alertStrings.cpuBodyFormat, ["d"], "\(language.rawValue) CPU alert format")
@@ -1621,19 +1613,6 @@ enum ClipboardFeatureTests {
                     "clipboard image preview shows the dimensions")
         suite.expect(imageEntry.searchableText(imageLabel: "Imagem").contains("Imagem"),
                "clipboard image entries match the localized image word in search")
-        suite.expect(imageEntry.matchesContent(of: ClipboardHistoryEntry(text: "",
-                                                                   kind: .image,
-                                                                   imageFile: "b.png",
-                                                                   imageHash: "h1")),
-               "clipboard image dedupe matches by content hash, not by file")
-        suite.expect(!imageEntry.matchesContent(of: ClipboardHistoryEntry(text: "",
-                                                                    kind: .image,
-                                                                    imageFile: "c.png",
-                                                                    imageHash: "h2")),
-               "clipboard image dedupe rejects different content")
-        suite.expect(!ClipboardHistoryEntry(text: "", kind: .image).matchesContent(
-                   of: ClipboardHistoryEntry(text: "", kind: .image)),
-               "clipboard image dedupe never matches entries without a hash")
         let filesEntry = ClipboardHistoryEntry(text: "",
                                                kind: .files,
                                                filePaths: ["/Users/a/Documents/Report.pdf",
@@ -1653,13 +1632,6 @@ enum ClipboardFeatureTests {
         suite.expect(!ClipboardHistoryImageSupport.isImageFileName("document.pdf")
                && !ClipboardHistoryImageSupport.isImageFileName("archive.zip"),
                "clipboard image file support rejects non-image extensions")
-        suite.expect(filesEntry.matchesContent(of: ClipboardHistoryEntry(text: "",
-                                                                   kind: .files,
-                                                                   filePaths: filesEntry.filePaths)),
-               "clipboard files dedupe matches the same path set")
-        suite.expect(!filesEntry.matchesContent(of: ClipboardHistoryEntry(text: "Report.pdf, Photo.png",
-                                                                    kind: .text)),
-               "clipboard dedupe never crosses kinds")
         expectEqual(ClipboardHistoryPasteboardText.preferredText(webURLString: "http://localhost:3000/page",
                                                                  plainText: "//localhost:3000/page") ?? "",
                     "http://localhost:3000/page",

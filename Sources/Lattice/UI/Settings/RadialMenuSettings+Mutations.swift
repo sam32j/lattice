@@ -86,11 +86,6 @@ extension RadialMenuSettings {
         }
     }
 
-    /// Restoring the actions is offered only when the set to restore is
-    /// known. A submenu is the person's own list, so there is nothing to put
-    /// back into it.
-    var canResetProfile: Bool { canReset(selectedProfile) }
-
     /// Another tab's wheel resets from its own top level, where selecting it
     /// lands; the selected one only outside a submenu.
     func canReset(_ profile: RadialMenuProfile) -> Bool {

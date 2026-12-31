@@ -19,7 +19,6 @@ final class ScrollWheelHIDStage {
 
     enum Client: Hashable {
         case smoothScroll
-        case wheelTap
     }
 
     /// Guards everything below; the callback runs on the pointer thread, the

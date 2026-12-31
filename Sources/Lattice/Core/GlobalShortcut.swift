@@ -964,16 +964,6 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         }
     }
 
-    /// Keyboard-backlight shortcuts belong with keyboard controls in the
-    /// editor, while their implementation remains part of the brightness
-    /// service and follows keyboard-light hardware support.
-    var group: FeatureGroup {
-        switch self {
-        case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .mouseKeyboard
-        default: return feature.group
-        }
-    }
-
     /// Whether a claim ever reaches `SystemShortcutTakeover` for this key, and
     /// so whether the recorder may offer to take a macOS shortcut over. The
     /// switcher suppresses its keys through its own take-over toggle rather

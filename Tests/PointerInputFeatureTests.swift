@@ -142,9 +142,6 @@ enum PointerInputFeatureTests {
         _ = debounceUp(40, at: 30.005, config: perKeyConfig)
         suite.expect(!debounceDown(40, at: 30.006, config: perKeyConfig),
                "debounce per-key zero disables filtering for that key")
-        let encodedKeyWindows = KeyboardDebounceConfig.encodeKeyWindows([37: 100, 40: 0])
-        suite.expect(encodedKeyWindows == "37:100,40:0",
-               "debounce key windows encode in stable key order")
         suite.expect(KeyboardDebounceConfig.decodeKeyWindows("37:100,bad,40:0,99:999")
                == [37: 100, 40: 0, 99: Defaults.defaultKeyboardDebounceWindowMs],
                "debounce key windows decode and sanitize stored values")
@@ -2691,23 +2688,15 @@ enum PointerInputFeatureTests {
                "every feature's exception list registers empty, so they all start out working everywhere")
         suite.expect(Set(MouseExceptionScope.allCases.map(\.defaultsKey)).count == MouseExceptionScope.allCases.count,
                "each feature keeps its own list, never a key shared with another")
-        suite.expect(MouseExceptionScope.focusFollowsMouse.feature == .focusFollowsMouse
-                && MouseExceptionScope.navigation.feature == .mouseNavigation
-                && MouseExceptionScope.buttonShortcuts.feature == .mouseButtonShortcuts
-                && MouseExceptionScope.middleClick.feature == .middleClick
-                && MouseExceptionScope.superKey.feature == .superKey,
-               "each list knows the feature that owns it, so it hides with that feature")
-        suite.expect(MouseExceptionScope.allCases.allSatisfy { $0.feature.group == .mouseKeyboard },
-               "every exception list belongs to a mouse-and-keyboard feature")
         suite.expect(Defaults.sanitizedBundleIdentifierList(["  com.example.a  ", "", "com.example.a", "com.example.b"])
                 == ["com.example.a", "com.example.b"],
                "the exception list drops blanks, spaces and repeats")
 
         let exceptionSet: Set<String> = ["com.example.modeler"]
-        suite.expect(MouseAppExceptionSupport.isExcepted("com.example.modeler", exceptions: exceptionSet)
-                && !MouseAppExceptionSupport.isExcepted("com.example.other", exceptions: exceptionSet)
-                && !MouseAppExceptionSupport.isExcepted(nil, exceptions: exceptionSet)
-                && !MouseAppExceptionSupport.isExcepted("com.example.modeler", exceptions: []),
+        suite.expect(MouseAppExceptionSupport.isExcepted(["com.example.modeler"], exceptions: exceptionSet)
+                && !MouseAppExceptionSupport.isExcepted(["com.example.other"], exceptions: exceptionSet)
+                && !MouseAppExceptionSupport.isExcepted([], exceptions: exceptionSet)
+                && !MouseAppExceptionSupport.isExcepted(["com.example.modeler"], exceptions: []),
                "an app is excepted only when its identifier is on a list that has entries")
         suite.expect(MouseAppExceptionSupport.isExcepted(["com.example.modeler"],
                                                     exceptions: exceptionSet)
@@ -2737,12 +2726,12 @@ enum PointerInputFeatureTests {
                 && !MouseAppExceptionSupport.isExecutablePathIdentity("com.example.modeler"),
                "a stored path is told from a bundle identifier by its leading slash")
         suite.expect(MouseAppExceptionSupport.isExcepted(
-                   MouseAppExceptionSupport.identity(bundleID: nil,
-                                                     executablePath: "/opt/game/runtime/bin/java"),
+                   [MouseAppExceptionSupport.identity(bundleID: nil,
+                                                      executablePath: "/opt/game/runtime/bin/java")].compactMap { $0 },
                    exceptions: ["/opt/game/runtime/bin/java"])
                 && !MouseAppExceptionSupport.isExcepted(
-                    MouseAppExceptionSupport.identity(bundleID: nil,
-                                                      executablePath: "/opt/other/bin/java"),
+                    [MouseAppExceptionSupport.identity(bundleID: nil,
+                                                       executablePath: "/opt/other/bin/java")].compactMap { $0 },
                     exceptions: ["/opt/game/runtime/bin/java"]),
                "a listed program path excepts that program and no other")
         // Java's launcher carries an Info.plist of its own, and a JVM that AWT
@@ -2797,7 +2786,7 @@ enum PointerInputFeatureTests {
                 && pickedThroughLink != linkedBinary.path
                 && pickedThroughLink == reportedByTheSystem,
                "a program picked through a link stores the file it links to")
-        suite.expect(MouseAppExceptionSupport.isExcepted(reportedByTheSystem,
+        suite.expect(MouseAppExceptionSupport.isExcepted([reportedByTheSystem].compactMap { $0 },
                                                    exceptions: Set([pickedThroughLink].compactMap { $0 })),
                "the program the system reports matches the entry the picker stored")
 

@@ -373,10 +373,6 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         editor.unmarkText()
     }
 
-    func setModalInteractionActive(_ active: Bool) {
-        modalInteractionActive = active
-    }
-
     /// Settings export asks for a current document only when the user invokes
     /// it; normal app launch still performs no scratchpad content read.
     func prepareForSettingsBackup() {

@@ -23,14 +23,6 @@ struct KeyboardDebounceConfig: Equatable {
         }
         return result
     }
-
-    static func encodeKeyWindows(_ windows: [Int64: Int]) -> String {
-        windows
-            .map { (key: $0.key, value: Defaults.sanitizedKeyboardDebounceWindow($0.value)) }
-            .sorted { $0.key < $1.key }
-            .map { "\($0.key):\($0.value)" }
-            .joined(separator: ",")
-    }
 }
 
 struct KeyboardDebounceState {

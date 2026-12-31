@@ -1184,10 +1184,6 @@ struct WindowDirectionalModifierHold {
         waitingForRelease = true
     }
 
-    mutating func cancelForKeyPress() -> Bool {
-        cancelForInput()
-    }
-
     mutating func cancelForInput() -> Bool {
         guard active || !held.isEmpty else { return false }
         cancel()

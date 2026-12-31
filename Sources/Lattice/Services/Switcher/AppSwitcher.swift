@@ -233,7 +233,6 @@ final class AppSwitcher: ObservableObject {
 
     // Virtual key codes handled during a session.
     private enum KeyCode {
-        static let tab: Int64 = 48
         static let delete: Int64 = 51
         static let escape: Int64 = 53
         static let enter: Int64 = 36
@@ -2718,20 +2717,5 @@ struct SwitcherGrid: Equatable {
 
 #if LATTICE_DEVELOPMENT
 extension AppSwitcher {
-    /// Rendering probe only: loads a fixed list as if a session had just
-    /// enumerated it, so the real views can be drawn without the hotkey.
-    func loadForRendering(_ items: [SwitcherItem], selectedIndex index: Int,
-                          scope: SwitcherSessionScope = .allApps, query: String = "",
-                          session: [SwitcherItem]? = nil) {
-        sessionItems = session ?? items
-        windows = items
-        totalWindowCount = sessionItems.count
-        sessionScope = scope
-        searchQuery = query
-        selectedIndex = index
-        recomputeLayouts(for: items)
-    }
-
-    var renderingPanelSize: CGSize { currentPanelSize }
 }
 #endif

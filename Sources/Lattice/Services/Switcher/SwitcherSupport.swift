@@ -561,8 +561,6 @@ enum SwitcherGridCard {
     static var width: CGFloat { 288 * PreviewSizing.switcherScale }
     static var height: CGFloat { 214 * PreviewSizing.switcherScale }
     static let padding: CGFloat = 10
-    /// One 13pt line over one 10.5pt line, 2pt apart, descenders included.
-    static let titleHeight: CGFloat = 31
     static var thumbnailWidth: CGFloat { width - padding * 2 }
     /// The title sits over the thumbnail, so the picture takes the card.
     static var thumbnailHeight: CGFloat { height - padding * 2 }
@@ -806,20 +804,11 @@ struct SwitcherIconRowLayout: Equatable {
                                      visibleRows: visibleRows,
                                      tileScale: tileScale)
     }
-
-    static func compute(count rawCount: Int, screenVisibleFrame: CGRect) -> SwitcherIconRowLayout {
-        compute(appCount: rawCount, selectedWindowCount: 1, screenVisibleFrame: screenVisibleFrame)
-    }
 }
 
 struct SwitcherIconRowPreviewPlacement: Equatable {
     let contentWidth: CGFloat
     let leading: CGFloat
-}
-
-struct SwitcherShortcutHints: Equatable {
-    let apps: String
-    let windows: String
 }
 
 enum SwitcherSupport {
@@ -846,18 +835,6 @@ enum SwitcherSupport {
     static func appearanceDelay(milliseconds: Int) -> TimeInterval {
         TimeInterval(sanitizedAppearanceDelay(milliseconds: milliseconds)) / 1000
     }
-
-    /// The most items a switcher row may hold before wrapping. Ultrawide
-    /// displays fit so many per row that the panel spans the whole screen;
-    /// a cap keeps it compact and wraps the rest onto more rows.
-    static let maxColumnsRange: ClosedRange<Int> = 2 ... 10
-
-    /// Nil means Auto: as many as the screen fits, the behavior before the cap.
-    static func sanitizedMaxColumns(_ value: Int) -> Int? {
-        guard value > 0 else { return nil }
-        return min(max(value, maxColumnsRange.lowerBound), maxColumnsRange.upperBound)
-    }
-
 
     /// The screen still wins: a cap wider than what fits never overflows it.
     static func cappedColumnCount(fitByWidth: Int, userMax: Int?) -> Int {
@@ -1018,30 +995,6 @@ enum SwitcherSupport {
         }
     }
 
-    /// A program that is not an app, such as the Java a game runs on, is
-    /// listed by its path (issue #3033) and matched the way the mouse
-    /// exceptions and Window Layout match it, by that path as well as by its
-    /// bundle identifier. A JVM that AWT registers reports the identifier of
-    /// Java's launcher, the same for every program that runtime runs, so only
-    /// the path tells the runtime that was picked apart. The path is read only
-    /// while the list names one.
-    static func shouldPausePreviewCapture(frontmostBundleIdentifier: String?,
-                                          frontmostExecutablePath: @autoclosure () -> String? = nil,
-                                          excludedBundleIdentifiers: [String]) -> Bool {
-        MouseAppExceptionSupport.identities(
-            bundleID: frontmostBundleIdentifier,
-            executablePath: frontmostExecutablePath(),
-            readsPath: excludedBundleIdentifiers.contains(where: MouseAppExceptionSupport.isExecutablePathIdentity))
-            .contains(where: excludedBundleIdentifiers.contains)
-    }
-
-    /// The window shortcut shows thumbnails in every layout, so the switcher
-    /// needs Screen Recording whenever it is on.
-    static func needsScreenRecording(switcherEnabled: Bool,
-                                     dockPreviewEnabled: Bool) -> Bool {
-        dockPreviewEnabled || switcherEnabled
-    }
-
     /// Resolves the foreground surface a session is measured against: the
     /// window the user is looking at right now. It can legitimately not exist
     /// (the app in front was left with no windows, or all of them are
@@ -1070,17 +1023,6 @@ enum SwitcherSupport {
         var ordered = items
         ordered.insert(ordered.remove(at: index), at: 0)
         return ordered
-    }
-
-    /// A focused-window Accessibility query is useful unless exactly one
-    /// visible window already identifies the session source. With no visible
-    /// windows, AX can still identify a minimized source window.
-    static func needsFocusedWindowLookup(frontmostPID: pid_t,
-                                         items: [SwitcherItem]) -> Bool {
-        let appPID = appPID(forFrontmost: frontmostPID, items: items)
-        return items.lazy.filter {
-            $0.pid == appPID && $0.windowID != nil && $0.isOnScreen && !$0.isMinimized
-        }.prefix(2).count != 1
     }
 
     /// The regular app behind the process holding the keyboard. Multi-process
@@ -1801,12 +1743,6 @@ enum SwitcherSupport {
         return SwitcherIconRowPreviewPlacement(contentWidth: contentWidth, leading: clampedLeading)
     }
 
-    static func shortcutHints(for switcherShortcut: GlobalShortcut,
-                              windowShortcut: GlobalShortcut) -> SwitcherShortcutHints {
-        return SwitcherShortcutHints(apps: switcherShortcut.displayString,
-                                     windows: windowShortcut.displayString)
-    }
-
     /// Current-desktop mode still lists fullscreen windows from other desktops.
     /// One of them represents its app only when the app has no window here,
     /// so picking the app never moves the user to another desktop.
@@ -1912,17 +1848,6 @@ enum SwitcherSupport {
                                         movingDown: movingDown)
         guard target != iconIndex else { return nil }
         return windowRow ? target : groups[target].representativeIndex
-    }
-
-    /// The tile a wrapped icon row scrolls to: the selected window in a window
-    /// row, the selected window's app in an app row. The tiles carry the same
-    /// identities, so this is what reveals the selection.
-    static func iconRowScrollID(items: [SwitcherItem],
-                                selectedIndex: Int,
-                                windowRow: Bool) -> AnyHashable? {
-        guard items.indices.contains(selectedIndex) else { return nil }
-        let selected = items[selectedIndex]
-        return windowRow ? AnyHashable(selected.id) : AnyHashable(selected.pid)
     }
 
     /// With wrapping off (key held on autorepeat, like the system switcher)
