@@ -139,10 +139,6 @@ enum NotchAgentSupport {
         providers(in: defaults).contains(.codex) && !hiddenCards(in: defaults).contains(.limits)
     }
 
-    static func period(in defaults: UserDefaults = .standard) -> AgentPeriod {
-        AgentPeriod(rawValue: defaults.string(forKey: DefaultsKey.notchAgentsPeriod) ?? "") ?? .today
-    }
-
     static func limitDisplay(in defaults: UserDefaults = .standard) -> NotchAgentLimitDisplay {
         NotchAgentLimitDisplay(rawValue: defaults.string(forKey: DefaultsKey.notchAgentsLimitDisplay) ?? "") ?? .remaining
     }
@@ -498,13 +494,5 @@ enum AgentFormat {
         let total = Int(max(0, seconds.isFinite ? seconds : 0))
         if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60) }
         return String(format: "%d:%02d", total / 60, total % 60)
-    }
-
-    /// A calendar day kept in UTC, like the price list's, read as that same
-    /// day wherever the Mac is.
-    static func day(_ date: Date, locale: Locale) -> String {
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale)
-        style.timeZone = .gmt
-        return date.formatted(style)
     }
 }

@@ -123,10 +123,6 @@ final class ScreenWatcherService: ObservableObject {
         if isActive, loop == nil { restartLoop() }
     }
 
-    func suspend() {
-        hotkey.unregister()
-    }
-
     func chooseAreaFromIsland() {
         chooseArea(origin: .dynamicIsland)
     }

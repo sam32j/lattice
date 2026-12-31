@@ -117,101 +117,88 @@ enum SettingsOwnershipStrings {
         }
     }
 
-    enum Key: Int { case utilities, fileCache, dmgInstaller, showIsland, clipboardCaption, cacheCaption,
-                         compact, regular, displayStyle,
-                         shortcutTarget, shortcutTargetCaption, dynamicIsland, floatingWindow, automatic, openIn,
-                         alwaysFloating, alwaysFloatingCaption, hubIslandCaption }
+    enum Key: Int { case utilities, fileCache, dmgInstaller, clipboardCaption, cacheCaption,
+                         compact, regular, displayStyle, dynamicIsland, floatingWindow,
+                         alwaysFloating, alwaysFloatingCaption }
 
     static func text(_ key: Key, _ language: AppLanguage) -> String {
         let values: [String]
         switch language {
-        case .enUS: values = ["Utilities", "File Cache", "DMG Installer", "Show on Dynamic Island",
+        case .enUS: values = ["Utilities", "File Cache", "DMG Installer",
             "Stores clipboard history. Everything stays local.", "Drag and drop files for quick access.",
             "Compact", "Regular", "Display style",
-            "Shortcut opens Lattice Hub in", "Only applies to the keyboard shortcut.", "Dynamic Island", "Floating Window", "Automatic", "Open in",
-            "Always open in floating window", "Bypasses Dynamic Island and opens a floating window on all displays.",
-            "Opens in the Dynamic Island when available."]
-        case .ptBR: values = ["Utilitários", "Cache de arquivos", "Instalador de DMG", "Mostrar na Ilha Dinâmica",
+            "Dynamic Island", "Floating Window",
+            "Always open in floating window", "Bypasses Dynamic Island and opens a floating window on all displays."]
+        case .ptBR: values = ["Utilitários", "Cache de arquivos", "Instalador de DMG",
             "Salva o histórico da área de transferência. Tudo fica local.", "Arraste e solte arquivos para acesso rápido.",
             "Compacto", "Normal", "Estilo de exibição",
-            "Atalho abre o Lattice Hub em", "Aplica-se apenas ao atalho de teclado.", "Ilha Dinâmica", "Janela flutuante", "Automático", "Abrir em",
-            "Sempre abrir em janela flutuante", "Ignora a Ilha Dinâmica e abre em janela flutuante em todas as telas.",
-            "Abre na Ilha Dinâmica quando disponível."]
-        case .tr: values = ["Araçlar", "Dosya önbelleği", "DMG Yükleyici", "Dinamik Ada’da göster",
+            "Ilha Dinâmica", "Janela flutuante",
+            "Sempre abrir em janela flutuante", "Ignora a Ilha Dinâmica e abre em janela flutuante em todas as telas."]
+        case .tr: values = ["Araçlar", "Dosya önbelleği", "DMG Yükleyici",
             "Pano geçmişini saklar. Her şey yerel kalır.", "Hızlı erişim için dosyaları sürükleyip bırakın.",
             "Kompakt", "Normal", "Görünüm stili",
-            "Kısayol Lattice Merkezi’ni şurada açar", "Yalnızca klavye kısayolu için geçerlidir.", "Dinamik Ada", "Kayan pencere", "Otomatik", "Şurada aç",
-            "Her zaman kayan pencerede aç", "Dinamik Ada’yı atlar ve tüm ekranlarda kayan pencere açar.",
-            "Kullanılabilir olduğunda Dinamik Ada’da açılır."]
-        case .ru: values = ["Утилиты", "Кэш файлов", "Установщик DMG", "Показывать в Динамическом острове",
+            "Dinamik Ada", "Kayan pencere",
+            "Her zaman kayan pencerede aç", "Dinamik Ada’yı atlar ve tüm ekranlarda kayan pencere açar."]
+        case .ru: values = ["Утилиты", "Кэш файлов", "Установщик DMG",
             "Сохраняет историю буфера обмена. Всё остаётся на Mac.", "Перетаскивайте файлы для быстрого доступа.",
             "Компактный", "Обычный", "Стиль отображения",
-            "Сочетание клавиш открывает Центр Lattice в", "Применяется только к сочетанию клавиш.", "Динамический остров", "Плавающее окно", "Автоматически", "Открывать в",
-            "Всегда открывать в плавающем окне", "Игнорирует Динамический остров и открывает плавающее окно на всех экранах.",
-            "Открывается в Динамическом острове, если доступно."]
-        case .es: values = ["Utilidades", "Caché de archivos", "Instalador de DMG", "Mostrar en Isla Dinámica",
+            "Динамический остров", "Плавающее окно",
+            "Всегда открывать в плавающем окне", "Игнорирует Динамический остров и открывает плавающее окно на всех экранах."]
+        case .es: values = ["Utilidades", "Caché de archivos", "Instalador de DMG",
             "Guarda el historial del portapapeles. Todo permanece local.", "Arrastra y suelta archivos para acceder rápidamente.",
             "Compacto", "Normal", "Estilo de visualización",
-            "El atajo abre Lattice Hub en", "Solo se aplica al atajo de teclado.", "Isla Dinámica", "Ventana flotante", "Automático", "Abrir en",
-            "Abrir siempre en ventana flotante", "Omite Isla Dinámica y abre una ventana flotante en todas las pantallas.",
-            "Se abre en Isla Dinámica cuando esté disponible."]
-        case .sk: values = ["Nástroje", "Vyrovnávacia pamäť súborov", "Inštalátor DMG", "Zobraziť v Dynamickom ostrove",
+            "Isla Dinámica", "Ventana flotante",
+            "Abrir siempre en ventana flotante", "Omite Isla Dinámica y abre una ventana flotante en todas las pantallas."]
+        case .sk: values = ["Nástroje", "Vyrovnávacia pamäť súborov", "Inštalátor DMG",
             "Ukladá históriu schránky. Všetko zostáva lokálne.", "Presuňte súbory pre rýchly prístup.",
             "Kompaktné", "Bežné", "Štýl zobrazenia",
-            "Skratka otvorí Centrum Lattice v", "Platí len pre klávesovú skratku.", "Dynamický ostrov", "Plávajúce okno", "Automaticky", "Otvoriť v",
-            "Vždy otvárať v plávajúcom okne", "Obíde Dynamický ostrov a otvorí plávajúce okno na všetkých obrazovkách.",
-            "Otvorí sa v Dynamickom ostrovee, keď je k dispozícii."]
-        case .de: values = ["Dienstprogramme", "Dateicache", "DMG-Installer", "In Dynamic Island anzeigen",
+            "Dynamický ostrov", "Plávajúce okno",
+            "Vždy otvárať v plávajúcom okne", "Obíde Dynamický ostrov a otvorí plávajúce okno na všetkých obrazovkách."]
+        case .de: values = ["Dienstprogramme", "Dateicache", "DMG-Installer",
             "Speichert den Zwischenablageverlauf. Alles bleibt lokal.", "Dateien für schnellen Zugriff hierher ziehen.",
             "Kompakt", "Normal", "Darstellungsstil",
-            "Kurzbefehl öffnet Lattice Hub in", "Gilt nur für den Tastaturkurzbefehl.", "Dynamic Island", "Schwebendes Fenster", "Automatisch", "Öffnen in",
-            "Immer im schwebenden Fenster öffnen", "Umgeht Dynamic Island und öffnet ein schwebendes Fenster auf allen Displays.",
-            "Öffnet sich auf der Dynamic Island, wenn verfügbar."]
-        case .fr: values = ["Utilitaires", "Cache de fichiers", "Installateur DMG", "Afficher dans Dynamic Island",
+            "Dynamic Island", "Schwebendes Fenster",
+            "Immer im schwebenden Fenster öffnen", "Umgeht Dynamic Island und öffnet ein schwebendes Fenster auf allen Displays."]
+        case .fr: values = ["Utilitaires", "Cache de fichiers", "Installateur DMG",
             "Conserve l’historique du presse-papiers. Tout reste local.", "Glissez-déposez des fichiers pour un accès rapide.",
             "Compact", "Normal", "Style d’affichage",
-            "Le raccourci ouvre Lattice Hub dans", "S’applique uniquement au raccourci clavier.", "Dynamic Island", "Fenêtre flottante", "Automatique", "Ouvrir dans",
-            "Toujours ouvrir dans une fenêtre flottante", "Ignore Dynamic Island et ouvre une fenêtre flottante sur tous les écrans.",
-            "S’ouvre sur la Dynamic Island lorsque disponible."]
-        case .it: values = ["Utilità", "Cache file", "Installer DMG", "Mostra in Dynamic Island",
+            "Dynamic Island", "Fenêtre flottante",
+            "Toujours ouvrir dans une fenêtre flottante", "Ignore Dynamic Island et ouvre une fenêtre flottante sur tous les écrans."]
+        case .it: values = ["Utilità", "Cache file", "Installer DMG",
             "Salva la cronologia degli appunti. Tutto rimane locale.", "Trascina i file per accedervi rapidamente.",
             "Compatto", "Normale", "Stile di visualizzazione",
-            "La scorciatoia apre Lattice Hub in", "Si applica solo alla scorciatoia da tastiera.", "Dynamic Island", "Finestra mobile", "Automatico", "Apri in",
-            "Apri sempre in una finestra mobile", "Ignora Dynamic Island e apre una finestra mobile su tutti gli schermi.",
-            "Si apre nella Dynamic Island quando disponibile."]
-        case .ja: values = ["ユーティリティ", "ファイルキャッシュ", "DMGインストーラ", "Dynamic Islandに表示",
+            "Dynamic Island", "Finestra mobile",
+            "Apri sempre in una finestra mobile", "Ignora Dynamic Island e apre una finestra mobile su tutti gli schermi."]
+        case .ja: values = ["ユーティリティ", "ファイルキャッシュ", "DMGインストーラ",
             "クリップボードの履歴を保存します。すべてローカルに保存されます。", "ファイルをドラッグ＆ドロップしてすばやくアクセスできます。",
             "コンパクト", "標準", "表示スタイル",
-            "ショートカットのLattice ハブ表示先", "キーボードショートカットにのみ適用されます。", "Dynamic Island", "フローティングウインドウ", "自動", "表示先",
-            "常にフローティングウインドウで開く", "Dynamic Islandをバイパスし、すべてのディスプレイでフローティングウインドウを開きます。",
-            "利用可能な場合はDynamic Islandで開きます。"]
-        case .ko: values = ["유틸리티", "파일 캐시", "DMG 설치 프로그램", "Dynamic Island에 표시",
+            "Dynamic Island", "フローティングウインドウ",
+            "常にフローティングウインドウで開く", "Dynamic Islandをバイパスし、すべてのディスプレイでフローティングウインドウを開きます。"]
+        case .ko: values = ["유틸리티", "파일 캐시", "DMG 설치 프로그램",
             "클립보드 기록을 저장합니다. 모든 내용은 로컬에 보관됩니다.", "파일을 드래그 앤 드롭하여 빠르게 접근하세요.",
             "간결하게", "보통", "표시 스타일",
-            "단축키로 Lattice 허브 열기 위치", "키보드 단축키에만 적용됩니다.", "Dynamic Island", "플로팅 윈도우", "자동", "열기 위치",
-            "항상 플로팅 윈도우로 열기", "Dynamic Island를 건너뛰고 모든 디스플레이에서 플로팅 윈도우를 엽니다.",
-            "사용 가능한 경우 Dynamic Island에서 열립니다."]
-        case .zhHans: values = ["实用工具", "文件缓存", "DMG 安装器", "在灵动岛上显示",
-            "保存剪贴板历史记录。所有内容都保存在本地。", "拖放文件以便快速访问。", "紧凑", "常规", "显示样式",
-            "快捷键打开 Lattice 主菜单 于", "仅适用于键盘快捷键。", "灵动岛", "浮动窗口", "自动", "打开于",
-            "总是在浮动窗口中打开", "绕过灵动岛并在所有显示器上打开浮动窗口。",
-            "可用时在灵动岛中打开。"]
-        case .zhTW: values = ["工具程式", "檔案快取", "DMG 安裝程式", "在動態島上顯示",
-            "儲存剪貼簿歷史記錄。所有內容皆保留於本機。", "拖放檔案以便快速存取。", "精簡", "一般", "顯示樣式",
-            "快速鍵開啟 Lattice 主選單 於", "僅適用於鍵盤快速鍵。", "動態島", "浮動視窗", "自動", "開啟於",
-            "一律在浮動視窗中開啟", "略過動態島並在所有顯示器上開啟浮動視窗。",
-            "可用時在動態島中開啟。"]
-        case .zhHK: values = ["工具程式", "檔案快取", "DMG 安裝程式", "在動態島顯示",
-            "儲存剪貼簿記錄。所有內容都保留在本機。", "拖放檔案以便快速存取。", "精簡", "一般", "顯示樣式",
-            "快速鍵開啟 Lattice 主選單 於", "僅適用於鍵盤快速鍵。", "動態島", "浮動視窗", "自動", "開啟於",
-            "一律在浮動視窗中開啟", "略過動態島並在所有顯示器開啟浮動視窗。",
-            "可用時在動態島中開啟。"]
-        case .uk: values = ["Утиліти", "Кеш файлів", "Інсталятор DMG", "Показувати в Динамічному острові",
+            "Dynamic Island", "플로팅 윈도우",
+            "항상 플로팅 윈도우로 열기", "Dynamic Island를 건너뛰고 모든 디스플레이에서 플로팅 윈도우를 엽니다."]
+        case .zhHans: values = ["实用工具", "文件缓存", "DMG 安装器",
+            "保存剪贴板历史记录。所有内容都保存在本地。", "拖放文件以便快速访问。",
+            "紧凑", "常规", "显示样式",
+            "灵动岛", "浮动窗口",
+            "总是在浮动窗口中打开", "绕过灵动岛并在所有显示器上打开浮动窗口。"]
+        case .zhTW: values = ["工具程式", "檔案快取", "DMG 安裝程式",
+            "儲存剪貼簿歷史記錄。所有內容皆保留於本機。", "拖放檔案以便快速存取。",
+            "精簡", "一般", "顯示樣式",
+            "動態島", "浮動視窗",
+            "一律在浮動視窗中開啟", "略過動態島並在所有顯示器上開啟浮動視窗。"]
+        case .zhHK: values = ["工具程式", "檔案快取", "DMG 安裝程式",
+            "儲存剪貼簿記錄。所有內容都保留在本機。", "拖放檔案以便快速存取。",
+            "精簡", "一般", "顯示樣式",
+            "動態島", "浮動視窗",
+            "一律在浮動視窗中開啟", "略過動態島並在所有顯示器開啟浮動視窗。"]
+        case .uk: values = ["Утиліти", "Кеш файлів", "Інсталятор DMG",
             "Зберігає історію буфера обміну. Усе залишається локально.", "Перетягуйте файли для швидкого доступу.",
             "Компактний", "Звичайний", "Стиль відображення",
-            "Комбінація клавіш відкриває Центр Lattice у", "Застосовується лише до комбінації клавіш.", "Динамічний острів", "Рухоме вікно", "Автоматично", "Відкривати у",
-            "Завжди відкривати в рухомому вікні", "Оминає Динамічний острів і відкриває рухоме вікно на всіх дисплеях.",
-            "Відкривається в Динамічному острові, коли доступно."]
+            "Динамічний острів", "Рухоме вікно",
+            "Завжди відкривати в рухомому вікні", "Оминає Динамічний острів і відкриває рухоме вікно на всіх дисплеях."]
         }
         return values[key.rawValue]
     }

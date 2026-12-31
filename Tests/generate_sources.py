@@ -2192,8 +2192,6 @@ def main():
           + declaration(notch, "    func openShelf(")
               .replace("NotchSupport.routesShelf()", "NotchSupport.routesShelf(in: ReviewDefaults.current)")
           + declaration(notch, "    func resignPanelKey()")
-          # Explore gallery was retired; no toggleSections production method.
-          + declaration(notch, "    private func stepBack()").replace("private func", "func", 1)
           + declaration(notch, "    func setPageLayer(")
           + declaration(notch, "    var defaultDestination:")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
@@ -2205,7 +2203,6 @@ def main():
           + declaration(notch, "    func openActivity(")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + declaration(notch, "    func openCountdownEvent()")
-          + declaration(notch, "    var reopeningModule:")
           + declaration(notch, "    private func updateSession(").replace("private func", "func", 1)
               .replace("AppFeature.mixer.isAvailable", "AppFeature.mixer.isAvailable(in: ReviewDefaults.current)")
           # The press handler the initializer installs, run on demand.
@@ -2295,30 +2292,6 @@ def main():
           + declaration(input_slider, "private struct NativeSettingsSlider:")
           + declaration(input_slider, "private final class TrackingSettingsSlider:")
           + "}\n")
-    text_inset = next(line for line in (ROOT / settings_card).read_text().splitlines()
-                      if line.startswith("let settingsRowTextInset:"))
-    write("NotchSettingsChoice.swift", "import SwiftUI\n" + text_inset + "\n\nextension NotchSettingsChoiceTests {\n"
-          + "struct MenuBarGlyph: View { var body: some View { EmptyView() } }\n"
-          + declaration(settings_card, "struct SettingsCard<")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsFeatureStatus")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "final class HoverHintView:")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct StatusTooltip:")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsStatusDot")
-          + declaration(settings_card, "struct SettingsRow<")
-          + declaration(settings_card, "struct SettingsChoiceRow<")
-          + "struct Destination: View {\nlet language: AppLanguage\nlet title: String\n"
-          + "var text: NotchStrings { FeatureStrings.notch(language) }\n"
-          + "var editor: NotchEditorStrings { FeatureStrings.notchEditor(language) }\n"
-          + 'var body: some View { destination(title, symbol: "tray.full", value: .constant(true)) }\n'
-          + declaration("Sources/Lattice/UI/Settings/NotchSettingsBindings.swift", "    func destination(")
-          # The clipboard's entry size, its value as Settings stored it.
-          + "}\nstruct ClipboardEntrySize: View {\nlet language: AppLanguage\n"
-          + "@State var clipboardCardSize = NotchClipboardCardSize.comfortable.rawValue\n"
-          + "var size: NotchClipboardSizeStrings { FeatureStrings.notchClipboardSize(language) }\n"
-          + "var body: some View {\n"
-          + declaration("Sources/Lattice/UI/Settings/NotchSettingsModuleOptions.swift",
-                        '                    SettingsChoiceRow(symbol: "rectangle.compress.vertical"')
-          + "}\n}\n}\n")
     # The clipboard page's size, keys, pointer and highlight handling, on a page that only keeps their state.
     clipboard_view = "Sources/Lattice/UI/Notch/NotchClipboardView.swift"
     write("NotchClipboardPage.swift", "import SwiftUI\nextension NotchClipboardPageTests {\n"

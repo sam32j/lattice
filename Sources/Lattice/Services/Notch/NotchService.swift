@@ -2211,10 +2211,6 @@ final class NotchService: ObservableObject {
         return (safeSelected, false)
     }
 
-    var reopeningModule: NotchModule {
-        reopeningDestination.module
-    }
-
     func applyHubOpeningDestination() {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: DefaultsKey.notchReturnHome) {
@@ -2953,43 +2949,6 @@ final class NotchService: ObservableObject {
         launcher.activeUtility = .system
         open(.hub)
         refreshPresentation(transitionContent: .page)
-    }
-
-    /// Back-stack navigation for page/detail flows; the Island's Escape
-    /// shortcut now uses collapse() directly instead of this helper.
-    private func stepBack() {
-        // Edit mode ends only through the explicit Done control; an accidental
-        // Escape or click-away must not discard an in-progress rearrangement.
-        if selected == .hub && LatticeHubService.shared.isEditing { return }
-        guard !heldDrag else { return }
-        if let custom = customBackAction, custom() { return }
-        if selected == .hub, let utility = LatticeHubService.shared.activeUtility {
-            if utility == .deviceControls, DeviceControlsNavigationState.shared.currentSubpage == .appVolumes {
-                DeviceControlsNavigationState.shared.currentSubpage = .main
-            } else if utility == .system, SystemNavigationState.shared.selectedMetric != nil {
-                // The speed-test subpage backs out to Network, not Hub home.
-                // Also works before the SwiftUI custom back action is installed.
-                let navigation = SystemNavigationState.shared
-                if navigation.showingSpeedTest {
-                    SpeedTest.shared.cancel()
-                    navigation.showingSpeedTest = false
-                } else {
-                    navigation.reset()
-                }
-            } else {
-                if utility == .deviceControls {
-                    DeviceControlsNavigationState.shared.resetSubpage()
-                }
-                if utility == .system {
-                    SystemNavigationState.shared.reset()
-                }
-                LatticeHubService.shared.closeUtility()
-            }
-        } else if let close = pageLayers[selected] {
-            close()
-        } else {
-            collapse()
-        }
     }
 
     /// A page reports the layer it shows over its content with how to close

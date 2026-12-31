@@ -100,7 +100,6 @@ struct NotchDownloadsView: View {
     @AppStorage(DefaultsKey.notchDownloadsEnabled) private var enabled = true
     @Environment(\.notchSettingsPreview) private var preview
     @Environment(\.notchBand) private var band
-    private var text: NotchFilesStrings { FeatureStrings.notchFiles(l10n.language) }
     private var page: NotchDownloadsPageStrings { FeatureStrings.notchDownloadsPage(l10n.language) }
 
     private var needsSetup: Bool { !enabled || downloads.folderName == nil || downloads.folderUnavailable }

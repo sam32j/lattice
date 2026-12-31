@@ -10,34 +10,24 @@ struct NotchCalendarStrings: Equatable {
     let allow: String
     let denied: String
     let settings: String
-    let empty: String
     let next: String
     let ongoing: String
     let allDay: String
     let untitled: String
     let openCalendar: String
-    let week: String
     let today: String
     let requestFailed: String
     let previousMonth: String
     let nextMonth: String
     let previousWeek: String
     let nextWeek: String
-    /// The month grid, offered from the week strip of a short island.
-    let month: String
     let hasEvents: String
     let countdown: String
     /// An event's menu in the island, to count down to that event alone.
     let addCountdown: String
     let removeCountdown: String
-    /// Counts the event under way down to its end.
-    let timeLeft: String
-    /// Numbers each week of the month grid, as Calendar can.
-    let weekNumbers: String
     /// Read out for each of those numbers, which the grid shows bare.
     let weekNumber: String
-    /// Heads the per-calendar checkboxes in Settings.
-    let calendars: String
 }
 
 extension FeatureStrings {
@@ -50,28 +40,22 @@ extension FeatureStrings {
             allow: "Allow Calendar Access",
             denied: "Allow calendar access in System Settings to see your appointments.",
             settings: "Open System Settings",
-            empty: "No upcoming appointments",
             next: "Up next",
             ongoing: "Happening now",
             allDay: "All day",
             untitled: "Untitled event",
             openCalendar: "Open Calendar",
-            week: "Next 7 days",
             today: "Today",
             requestFailed: "Could not request calendar access. Please try again.",
             previousMonth: "Previous month",
             nextMonth: "Next month",
             previousWeek: "Previous week",
             nextWeek: "Next week",
-            month: "Month",
             hasEvents: "Has appointments",
             countdown: "Event countdown",
             addCountdown: "Add Countdown",
             removeCountdown: "Remove Countdown",
-            timeLeft: "Time left in current event",
-            weekNumbers: "Week numbers",
-            weekNumber: "Week %d",
-            calendars: "Calendars shown")
+            weekNumber: "Week %d")
         case .ptBR: return NotchCalendarStrings(
             title: "Calendário",
             description: "Veja o mês e seus próximos compromissos na Ilha Dinâmica.",
@@ -79,28 +63,22 @@ extension FeatureStrings {
             allow: "Permitir acesso ao calendário",
             denied: "Permita o acesso ao calendário nos Ajustes do Sistema para ver seus compromissos.",
             settings: "Abrir Ajustes do Sistema",
-            empty: "Nenhum compromisso por enquanto",
             next: "Próximo compromisso",
             ongoing: "Acontecendo agora",
             allDay: "Dia inteiro",
             untitled: "Evento sem título",
             openCalendar: "Abrir calendário",
-            week: "Próximos 7 dias",
             today: "Hoje",
             requestFailed: "Não foi possível pedir acesso ao calendário. Tente novamente.",
             previousMonth: "Mês anterior",
             nextMonth: "Próximo mês",
             previousWeek: "Semana anterior",
             nextWeek: "Próxima semana",
-            month: "Mês",
             hasEvents: "Tem compromissos",
             countdown: "Contagem para o próximo evento",
             addCountdown: "Adicionar contagem regressiva",
             removeCountdown: "Remover contagem regressiva",
-            timeLeft: "Tempo restante do evento atual",
-            weekNumbers: "Números das semanas",
-            weekNumber: "Semana %d",
-            calendars: "Calendários exibidos")
+            weekNumber: "Semana %d")
         case .es: return NotchCalendarStrings(
             title: "Calendario",
             description: "Consulta el mes y tus próximas citas en la Isla Dinámica.",
@@ -108,28 +86,22 @@ extension FeatureStrings {
             allow: "Permitir acceso al calendario",
             denied: "Permite el acceso al calendario en Ajustes del Sistema para ver tus citas.",
             settings: "Abrir Ajustes del Sistema",
-            empty: "No hay próximas citas",
             next: "A continuación",
             ongoing: "En curso",
             allDay: "Todo el día",
             untitled: "Evento sin título",
             openCalendar: "Abrir Calendario",
-            week: "Próximos 7 días",
             today: "Hoy",
             requestFailed: "No se pudo solicitar acceso al calendario. Inténtalo de nuevo.",
             previousMonth: "Mes anterior",
             nextMonth: "Mes siguiente",
             previousWeek: "Semana anterior",
             nextWeek: "Semana siguiente",
-            month: "Mes",
             hasEvents: "Tiene citas",
             countdown: "Cuenta atrás para el próximo evento",
             addCountdown: "Añadir cuenta atrás",
             removeCountdown: "Quitar cuenta atrás",
-            timeLeft: "Tiempo restante del evento actual",
-            weekNumbers: "Números de semana",
-            weekNumber: "Semana %d",
-            calendars: "Calendarios mostrados")
+            weekNumber: "Semana %d")
         case .sk: return NotchCalendarStrings(
             title: "Kalendár",
             description: "Prezerajte mesiac a nadchádzajúce stretnutia v Dynamickom ostrove.",
@@ -137,28 +109,22 @@ extension FeatureStrings {
             allow: "Povoliť prístup ku kalendáru",
             denied: "Ak chcete vidieť svoje stretnutia, povoľte prístup ku kalendáru v Systémových nastaveniach.",
             settings: "Otvoriť Systémové nastavenia",
-            empty: "Žiadne nadchádzajúce stretnutia",
             next: "Nasleduje",
             ongoing: "Prebieha teraz",
             allDay: "Celý deň",
             untitled: "Udalosť bez názvu",
             openCalendar: "Otvoriť Kalendár",
-            week: "Nasledujúcich 7 dní",
             today: "Dnes",
             requestFailed: "Nepodarilo sa požiadať o prístup ku kalendáru. Skúste to znova.",
             previousMonth: "Predchádzajúci mesiac",
             nextMonth: "Nasledujúci mesiac",
             previousWeek: "Predchádzajúci týždeň",
             nextWeek: "Nasledujúci týždeň",
-            month: "Mesiac",
             hasEvents: "Má stretnutia",
             countdown: "Odpočítavanie do udalosti",
             addCountdown: "Pridať odpočítavanie",
             removeCountdown: "Odstrániť odpočítavanie",
-            timeLeft: "Zostávajúci čas aktuálnej udalosti",
-            weekNumbers: "Čísla týždňov",
-            weekNumber: "%d. týždeň",
-            calendars: "Zobrazené kalendáre")
+            weekNumber: "%d. týždeň")
         case .de: return NotchCalendarStrings(
             title: "Kalender",
             description: "Den Monat und deine nächsten Termine im Dynamic Island ansehen.",
@@ -166,28 +132,22 @@ extension FeatureStrings {
             allow: "Kalenderzugriff erlauben",
             denied: "Erlaube den Kalenderzugriff in den Systemeinstellungen, um deine Termine zu sehen.",
             settings: "Systemeinstellungen öffnen",
-            empty: "Keine anstehenden Termine",
             next: "Nächster Termin",
             ongoing: "Findet gerade statt",
             allDay: "Ganztägig",
             untitled: "Ereignis ohne Titel",
             openCalendar: "Kalender öffnen",
-            week: "Nächste 7 Tage",
             today: "Heute",
             requestFailed: "Der Kalenderzugriff konnte nicht angefordert werden. Versuche es erneut.",
             previousMonth: "Vorheriger Monat",
             nextMonth: "Nächster Monat",
             previousWeek: "Vorherige Woche",
             nextWeek: "Nächste Woche",
-            month: "Monat",
             hasEvents: "Termine vorhanden",
             countdown: "Countdown zum nächsten Termin",
             addCountdown: "Countdown hinzufügen",
             removeCountdown: "Countdown entfernen",
-            timeLeft: "Restzeit des aktuellen Termins",
-            weekNumbers: "Kalenderwochen",
-            weekNumber: "Kalenderwoche %d",
-            calendars: "Angezeigte Kalender")
+            weekNumber: "Kalenderwoche %d")
         case .fr: return NotchCalendarStrings(
             title: "Calendrier",
             description: "Consultez le mois et vos prochains rendez-vous dans le Dynamic Island.",
@@ -195,28 +155,22 @@ extension FeatureStrings {
             allow: "Autoriser l’accès au calendrier",
             denied: "Autorisez l’accès au calendrier dans les Réglages Système pour voir vos rendez-vous.",
             settings: "Ouvrir les Réglages Système",
-            empty: "Aucun rendez-vous à venir",
             next: "À venir",
             ongoing: "En cours",
             allDay: "Toute la journée",
             untitled: "Événement sans titre",
             openCalendar: "Ouvrir Calendrier",
-            week: "7 prochains jours",
             today: "Aujourd’hui",
             requestFailed: "Impossible de demander l’accès au calendrier. Réessayez.",
             previousMonth: "Mois précédent",
             nextMonth: "Mois suivant",
             previousWeek: "Semaine précédente",
             nextWeek: "Semaine suivante",
-            month: "Mois",
             hasEvents: "Rendez-vous prévus",
             countdown: "Compte à rebours du prochain événement",
             addCountdown: "Ajouter un compte à rebours",
             removeCountdown: "Retirer le compte à rebours",
-            timeLeft: "Temps restant de l’événement en cours",
-            weekNumbers: "Numéros de semaine",
-            weekNumber: "Semaine %d",
-            calendars: "Calendriers affichés")
+            weekNumber: "Semaine %d")
         case .it: return NotchCalendarStrings(
             title: "Calendario",
             description: "Consulta il mese e i prossimi appuntamenti nel Dynamic Island.",
@@ -224,28 +178,22 @@ extension FeatureStrings {
             allow: "Consenti accesso al calendario",
             denied: "Consenti l’accesso al calendario in Impostazioni di Sistema per vedere gli appuntamenti.",
             settings: "Apri Impostazioni di Sistema",
-            empty: "Nessun appuntamento in programma",
             next: "Prossimo appuntamento",
             ongoing: "In corso",
             allDay: "Tutto il giorno",
             untitled: "Evento senza titolo",
             openCalendar: "Apri Calendario",
-            week: "Prossimi 7 giorni",
             today: "Oggi",
             requestFailed: "Impossibile richiedere l’accesso al calendario. Riprova.",
             previousMonth: "Mese precedente",
             nextMonth: "Mese successivo",
             previousWeek: "Settimana precedente",
             nextWeek: "Settimana successiva",
-            month: "Mese",
             hasEvents: "Appuntamenti presenti",
             countdown: "Conto alla rovescia per il prossimo evento",
             addCountdown: "Aggiungi conto alla rovescia",
             removeCountdown: "Rimuovi conto alla rovescia",
-            timeLeft: "Tempo rimanente dell’evento in corso",
-            weekNumbers: "Numeri delle settimane",
-            weekNumber: "Settimana %d",
-            calendars: "Calendari mostrati")
+            weekNumber: "Settimana %d")
         case .ru: return NotchCalendarStrings(
             title: "Календарь",
             description: "Просматривайте месяц и ближайшие встречи в вырезе экрана.",
@@ -253,28 +201,22 @@ extension FeatureStrings {
             allow: "Разрешить доступ к календарю",
             denied: "Разрешите доступ к календарю в Системных настройках, чтобы видеть встречи.",
             settings: "Открыть Системные настройки",
-            empty: "Предстоящих встреч нет",
             next: "Следующая встреча",
             ongoing: "Сейчас",
             allDay: "Весь день",
             untitled: "Событие без названия",
             openCalendar: "Открыть Календарь",
-            week: "Ближайшие 7 дней",
             today: "Сегодня",
             requestFailed: "Не удалось запросить доступ к календарю. Повторите попытку.",
             previousMonth: "Предыдущий месяц",
             nextMonth: "Следующий месяц",
             previousWeek: "Предыдущая неделя",
             nextWeek: "Следующая неделя",
-            month: "Месяц",
             hasEvents: "Есть встречи",
             countdown: "Отсчёт до следующего события",
             addCountdown: "Добавить отсчёт",
             removeCountdown: "Убрать отсчёт",
-            timeLeft: "Оставшееся время текущего события",
-            weekNumbers: "Номера недель",
-            weekNumber: "Неделя %d",
-            calendars: "Показываемые календари")
+            weekNumber: "Неделя %d")
         case .tr: return NotchCalendarStrings(
             title: "Takvim",
             description: "Ayı ve yaklaşan randevularınızı çentikte görüntüleyin.",
@@ -282,28 +224,22 @@ extension FeatureStrings {
             allow: "Takvim Erişimine İzin Ver",
             denied: "Randevularınızı görmek için Sistem Ayarları’nda takvim erişimine izin verin.",
             settings: "Sistem Ayarları’nı Aç",
-            empty: "Yaklaşan randevu yok",
             next: "Sıradaki",
             ongoing: "Şu anda",
             allDay: "Tüm gün",
             untitled: "Başlıksız etkinlik",
             openCalendar: "Takvimi Aç",
-            week: "Önümüzdeki 7 gün",
             today: "Bugün",
             requestFailed: "Takvim erişimi istenemedi. Tekrar deneyin.",
             previousMonth: "Önceki ay",
             nextMonth: "Sonraki ay",
             previousWeek: "Önceki hafta",
             nextWeek: "Sonraki hafta",
-            month: "Ay",
             hasEvents: "Randevu var",
             countdown: "Sonraki etkinliğe geri sayım",
             addCountdown: "Geri sayım ekle",
             removeCountdown: "Geri sayımı kaldır",
-            timeLeft: "Geçerli etkinlikte kalan süre",
-            weekNumbers: "Hafta numaraları",
-            weekNumber: "%d. hafta",
-            calendars: "Gösterilen takvimler")
+            weekNumber: "%d. hafta")
         case .ja: return NotchCalendarStrings(
             title: "カレンダー",
             description: "Dynamic Islandで月のカレンダーと今後の予定を確認できます。",
@@ -311,28 +247,22 @@ extension FeatureStrings {
             allow: "カレンダーへのアクセスを許可",
             denied: "予定を表示するには、システム設定でカレンダーへのアクセスを許可してください。",
             settings: "システム設定を開く",
-            empty: "今後の予定はありません",
             next: "次の予定",
             ongoing: "進行中",
             allDay: "終日",
             untitled: "名称未設定の予定",
             openCalendar: "カレンダーを開く",
-            week: "今後7日間",
             today: "今日",
             requestFailed: "カレンダーへのアクセスを要求できませんでした。もう一度お試しください。",
             previousMonth: "前の月",
             nextMonth: "次の月",
             previousWeek: "前の週",
             nextWeek: "次の週",
-            month: "月",
             hasEvents: "予定あり",
             countdown: "次の予定までのカウントダウン",
             addCountdown: "カウントダウンを追加",
             removeCountdown: "カウントダウンを削除",
-            timeLeft: "進行中の予定の残り時間",
-            weekNumbers: "週番号",
-            weekNumber: "第%d週",
-            calendars: "表示するカレンダー")
+            weekNumber: "第%d週")
         case .ko: return NotchCalendarStrings(
             title: "캘린더",
             description: "Dynamic Island에서 월별 달력과 다가오는 일정을 확인하세요.",
@@ -340,28 +270,22 @@ extension FeatureStrings {
             allow: "캘린더 접근 허용",
             denied: "일정을 보려면 시스템 설정에서 캘린더 접근을 허용하세요.",
             settings: "시스템 설정 열기",
-            empty: "예정된 일정 없음",
             next: "다음 일정",
             ongoing: "진행 중",
             allDay: "하루 종일",
             untitled: "제목 없는 일정",
             openCalendar: "캘린더 열기",
-            week: "앞으로 7일",
             today: "오늘",
             requestFailed: "캘린더 접근을 요청할 수 없습니다. 다시 시도하세요.",
             previousMonth: "이전 달",
             nextMonth: "다음 달",
             previousWeek: "이전 주",
             nextWeek: "다음 주",
-            month: "월",
             hasEvents: "일정 있음",
             countdown: "다음 일정 카운트다운",
             addCountdown: "카운트다운 추가",
             removeCountdown: "카운트다운 제거",
-            timeLeft: "진행 중인 일정의 남은 시간",
-            weekNumbers: "주 번호",
-            weekNumber: "%d주차",
-            calendars: "표시할 캘린더")
+            weekNumber: "%d주차")
         case .zhHans: return NotchCalendarStrings(
             title: "日历",
             description: "在灵动岛中浏览月历和即将开始的日程。",
@@ -369,28 +293,22 @@ extension FeatureStrings {
             allow: "允许访问日历",
             denied: "请在系统设置中允许访问日历，以查看日程。",
             settings: "打开系统设置",
-            empty: "暂无即将开始的日程",
             next: "下一个日程",
             ongoing: "正在进行",
             allDay: "全天",
             untitled: "无标题日程",
             openCalendar: "打开日历",
-            week: "未来 7 天",
             today: "今天",
             requestFailed: "无法请求日历访问权限，请重试。",
             previousMonth: "上个月",
             nextMonth: "下个月",
             previousWeek: "上一周",
             nextWeek: "下一周",
-            month: "月",
             hasEvents: "有日程",
             countdown: "下个日程倒计时",
             addCountdown: "添加倒计时",
             removeCountdown: "移除倒计时",
-            timeLeft: "当前日程剩余时间",
-            weekNumbers: "周数",
-            weekNumber: "第%d周",
-            calendars: "显示的日历")
+            weekNumber: "第%d周")
         case .zhTW: return NotchCalendarStrings(
             title: "行事曆",
             description: "在動態島中瀏覽月曆與即將到來的行程。",
@@ -398,28 +316,22 @@ extension FeatureStrings {
             allow: "允許取用行事曆",
             denied: "請在系統設定中允許取用行事曆，以查看行程。",
             settings: "打開系統設定",
-            empty: "沒有即將到來的行程",
             next: "下一個行程",
             ongoing: "進行中",
             allDay: "整天",
             untitled: "未命名行程",
             openCalendar: "打開行事曆",
-            week: "未來 7 天",
             today: "今天",
             requestFailed: "無法要求行事曆取用權限，請再試一次。",
             previousMonth: "上個月",
             nextMonth: "下個月",
             previousWeek: "上一週",
             nextWeek: "下一週",
-            month: "月",
             hasEvents: "有行程",
             countdown: "下一個行程倒數",
             addCountdown: "加入倒數",
             removeCountdown: "移除倒數",
-            timeLeft: "目前行程剩餘時間",
-            weekNumbers: "週數",
-            weekNumber: "第%d週",
-            calendars: "顯示的行事曆")
+            weekNumber: "第%d週")
         case .zhHK: return NotchCalendarStrings(
             title: "日曆",
             description: "在動態島中瀏覽月曆及即將到來的行程。",
@@ -427,28 +339,22 @@ extension FeatureStrings {
             allow: "允許取用日曆",
             denied: "請在系統設定中允許取用日曆，以查看行程。",
             settings: "開啟系統設定",
-            empty: "沒有即將到來的行程",
             next: "下一個行程",
             ongoing: "進行中",
             allDay: "全天",
             untitled: "未命名行程",
             openCalendar: "開啟日曆",
-            week: "未來 7 天",
             today: "今天",
             requestFailed: "無法要求日曆取用權限，請重試。",
             previousMonth: "上個月",
             nextMonth: "下個月",
             previousWeek: "上一週",
             nextWeek: "下一週",
-            month: "月",
             hasEvents: "有行程",
             countdown: "下一個行程倒數",
             addCountdown: "加入倒數",
             removeCountdown: "移除倒數",
-            timeLeft: "目前行程剩餘時間",
-            weekNumbers: "週數",
-            weekNumber: "第%d週",
-            calendars: "顯示的日曆")
+            weekNumber: "第%d週")
         case .uk: return NotchCalendarStrings(
             title: "Календар",
             description: "Переглядайте місяць та майбутні події у Динамічному острові.",
@@ -456,28 +362,22 @@ extension FeatureStrings {
             allow: "Дозволити доступ до календаря",
             denied: "Дозвольте доступ до календаря в Системних параметрах, щоб бачити свої події.",
             settings: "Відкрити Системні параметри",
-            empty: "Немає майбутніх подій",
             next: "Далі",
             ongoing: "Зараз триває",
             allDay: "Увесь день",
             untitled: "Подія без назви",
             openCalendar: "Відкрити Календар",
-            week: "Наступні 7 днів",
             today: "Сьогодні",
             requestFailed: "Не вдалося запросити доступ до календаря. Спробуйте ще раз.",
             previousMonth: "Попередній місяць",
             nextMonth: "Наступний місяць",
             previousWeek: "Попередній тиждень",
             nextWeek: "Наступний тиждень",
-            month: "Місяць",
             hasEvents: "Є події",
             countdown: "Відлік до наступної події",
             addCountdown: "Додати відлік",
             removeCountdown: "Прибрати відлік",
-            timeLeft: "Залишок часу поточної події",
-            weekNumbers: "Номери тижнів",
-            weekNumber: "Тиждень %d",
-            calendars: "Календарі для показу")
+            weekNumber: "Тиждень %d")
         }
     }
 }

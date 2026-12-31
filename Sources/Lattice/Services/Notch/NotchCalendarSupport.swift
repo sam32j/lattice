@@ -363,10 +363,6 @@ enum NotchCalendarSupport {
         ordered(events).filter { $0.end > now }
     }
 
-    static func next(_ events: [NotchCalendarEvent], now: Date) -> NotchCalendarEvent? {
-        upcoming(events, now: now).first { !$0.allDay }
-    }
-
     /// The compact island counts down to the nearer of the moments it follows:
     /// a timed event's start, with the countdown on or for an event chosen
     /// from its menu, and, with time left on, the end of one in progress. A

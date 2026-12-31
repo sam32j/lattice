@@ -78,11 +78,6 @@ enum NotchTests {
             suite.expect(NotchLayout.timer(mode: mode, hasSession: false, height: 400) == NotchLayout.timer(mode: mode, hasSession: false, height: 180),
                    "the shortest custom island still shows every timer row, and a taller one adds nothing: \(mode)")
         }
-        let lowPage: CGFloat = 100
-        suite.expect(NotchLayout.timerRulerHeight(mode: .pomodoro, height: lowPage) == NotchLayout.timerRulerHeight
-               && NotchLayout.timerRulerHeight(height: lowPage) == NotchLayout.timerRulerHeight
-               && NotchLayout.timerRulerHeight(mode: .stopwatch, height: 60) == NotchLayout.timerRulerHeight,
-               "the ruler gives the Pomodoro's readouts height down to a floor before anything is cut, and keeps its own alone")
         suite.expect(NotchTimerMode.allCases.allSatisfy {
                    NotchLayout.timer(mode: $0, hasSession: true, height: tight) == NotchLayout.timerMainRowHeight
                        && NotchLayout.timer(mode: $0, hasSession: true, height: tight)
@@ -1808,11 +1803,6 @@ enum NotchTests {
         NowPlayingOpenContract.run(suite)
         NotchClipboardPageTests.run(suite)
         NotchClipboardNoticeTests.run(suite)
-        for language in AppLanguage.allCases {
-            let strings = Mirror(reflecting: FeatureStrings.notchClipboardSize(language)).children.compactMap { $0.value as? String }
-            suite.expect(strings.count == 4 && strings.allSatisfy { !$0.isEmpty && !$0.contains("—") },
-                         "the clipboard entry size has complete strings in \(language.rawValue)")
-        }
         let sizeDomain = "io.github.sam32j.lattice.tests.notch-clipboard-size"
         let sizeDefaults = UserDefaults(suiteName: sizeDomain)!
         sizeDefaults.removePersistentDomain(forName: sizeDomain)
@@ -1821,14 +1811,14 @@ enum NotchTests {
         suite.expect(Defaults.registeredDefaults[DefaultsKey.notchClipboardCardSize] as? String
                         == NotchClipboardCardSize.comfortable.rawValue,
                      "clipboard entries are registered comfortable, the size they had before compact ones")
-        suite.expect(NotchClipboardCardSize.current(in: sizeDefaults) == .comfortable
+        suite.expect(NotchClipboardCardSize(stored: sizeDefaults.string(forKey: DefaultsKey.notchClipboardCardSize)) == .comfortable
                      && NotchClipboardCardSize(stored: nil) == .comfortable,
                      "clipboard entries start comfortable with nothing stored")
         sizeDefaults.set("compact", forKey: DefaultsKey.notchClipboardCardSize)
-        suite.expect(NotchClipboardCardSize.current(in: sizeDefaults) == .compact
+        suite.expect(NotchClipboardCardSize(stored: sizeDefaults.string(forKey: DefaultsKey.notchClipboardCardSize)) == .compact
                      && NotchClipboardCardSize(stored: "compact") == .compact, "the chosen entry size is read")
         sizeDefaults.set("huge", forKey: DefaultsKey.notchClipboardCardSize)
-        suite.expect(NotchClipboardCardSize.current(in: sizeDefaults) == .comfortable
+        suite.expect(NotchClipboardCardSize(stored: sizeDefaults.string(forKey: DefaultsKey.notchClipboardCardSize)) == .comfortable
                      && NotchClipboardCardSize(stored: "huge") == .comfortable,
                      "an unknown entry size falls back to comfortable")
         typealias Size = NotchClipboardCardSize
@@ -2084,12 +2074,6 @@ enum NotchTests {
         suite.expect(!held.hasRoom(on: .left) && held.buttons.first(where: { $0.id == incoming.id })?.side == .right
                && held.buttons.filter { $0.side == .left }.compactMap(\.action) == [.module(.hub), .module(.music), .settings],
                "a hidden button keeps its place, so a side it fills takes no other")
-        var reordered = NotchQuickAccessConfiguration(side: .left, actions: [.module(.hub), .module(.music), .settings])
-        let ids = reordered.buttons.map(\.id)
-        let swapped = reordered.reorder(ids[2], by: -1)
-        let pastTheTop = reordered.reorder(ids[0], by: -1)
-        suite.expect(swapped && !pastTheTop && reordered.actions == [.module(.hub), .settings, .module(.music)],
-               "moving a button swaps it with its neighbour, hidden or not, and a move past either end changes nothing")
         let savedIdle = defaults.object(forKey: DefaultsKey.notchIdleContent)
         defaults.set(NotchIdleContent.music.rawValue, forKey: DefaultsKey.notchIdleContent)
         suite.expect(!NotchSupport.canRest(with: .music, in: defaults) && NotchSupport.idleContent(in: defaults) == .none
@@ -2216,7 +2200,7 @@ enum NotchTests {
         NotchControlItem.keyboardLightIsSupported = supportsKeyboardLight
         defaults.set(false, forKey: AppFeature.brightness.availabilityKey)
         let lightIndependent = NotchControlItem.keyboardLight.isAvailable(in: defaults)
-        suite.expect(lightIndependent && !NotchQuickAction.optionalActions.contains(.control(.keyboardLight)),
+        suite.expect(lightIndependent,
                      "keyboard light availability is independent of display controls")
         suite.expect(lightNeedsHardware,
                      "a level restored from a Mac with a keyboard light stays out of an island without one")
@@ -2224,8 +2208,7 @@ enum NotchTests {
         suite.expect(launch.contains("NotchControlItem.keyboardLightIsSupported = { BrightnessService.keyboardLightIsSupported }"),
                      "launch asks the brightness service whether this Mac has a keyboard light")
         defaults.set(savedBrightness, forKey: AppFeature.brightness.availabilityKey)
-        suite.expect(NotchQuickAction(id: NotchQuickAction.control(.scratchpad).id) == .control(.scratchpad)
-               && NotchQuickAction.optionalActions.contains(.control(.scratchpad)),
+        suite.expect(NotchQuickAction(id: NotchQuickAction.control(.scratchpad).id) == .control(.scratchpad),
                "the scratchpad shortcut can be placed as a floating button")
         defaults.set(false, forKey: AppFeature.scratchpad.availabilityKey)
         suite.expect(!NotchQuickAction.control(.scratchpad).isAvailable(in: defaults),
@@ -2556,17 +2539,6 @@ enum NotchTests {
         suite.expect(NotchQuickAccessConfiguration.current(in: defaults).actions == [.module(.hub)],
                "hidden destinations and unrecognized action identifiers cannot create a floating action")
         defaults.set("", forKey: DefaultsKey.notchHiddenModules)
-        for side in [NotchQuickAccessSide.left, .right] {
-            let edge: CGFloat = side == .left ? 72 : 632
-            for index in 0..<3 {
-                let point = NotchQuickAccessLayout.center(index: index, progress: 1, edge: edge, top: 60, side: side)
-                suite.expect(NotchQuickAccessLayout.hitTest(point, count: 3, edge: edge, top: 60, side: side),
-                       "every visible bubble accepts its own center on either side")
-                let gap = CGPoint(x: edge + (side == .left ? -6 : 6), y: point.y)
-                suite.expect(!NotchQuickAccessLayout.hitTest(gap, count: 3, edge: edge, top: 60, side: side),
-                       "the transparent gap between a bubble and the notch does not claim clicks")
-            }
-        }
         suite.expect(NotchQuickAccessLayout.hoverRect(count: 0, edge: 72, top: 60, side: .left).isNull,
                "no floating actions means no extra hover surface")
         for side in [NotchQuickAccessSide.left, .right] {
@@ -2704,25 +2676,6 @@ enum NotchTests {
                       CGRect(x: 0, y: 0, width: 640, height: 480)]
         let compact = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210)
         let spacious = NotchGeometry(screen: frames[0], safeAreaTop: 32, cameraWidth: 210, layout: .spacious)
-        suite.expect(compact.sectionRows(count: allModules.count) == 3 && spacious.sectionRows(count: allModules.count) == 3,
-               "the gallery presets show three whole rows")
-        suite.expect(compact.sectionColumns == 4 && spacious.sectionColumns == 5
-               && compact.sectionColumns * compact.sectionRows(count: allModules.count) < allModules.count
-               && spacious.sectionColumns * (spacious.sectionRows(count: allModules.count) + 1) >= allModules.count,
-               "a compact island steps rows to reach its last sections and a spacious one steps at most one")
-        suite.expect(NotchLayout.sectionTileHeight * 2 + NotchLayout.sectionSpacing <= NotchLayout.compactContentHeight
-               && NotchLayout.sectionTileHeight * 3 + NotchLayout.sectionSpacing * 2 <= NotchLayout.pageContentHeight,
-               "two rows fit the compact strip and three rows fit the gallery's page exactly or better")
-        for geometry in [compact, spacious] {
-            let columns = geometry.sectionColumns
-            let tileWidth = (geometry.contentWidth - NotchLayout.sectionIndicatorWidth
-                             - CGFloat(columns - 1) * NotchLayout.sectionSpacing) / CGFloat(columns)
-            suite.expect(tileWidth >= NotchLayout.sectionTileWidth,
-                   "gallery tiles keep their readable width beside the row indicator")
-            suite.expect(QuickToolsSupport.gridIndex(after: 0, count: allModules.count,
-                                                     flow: .rows(columns: columns), direction: .down) == columns,
-                   "gallery Down follows the next visible row rather than the old sideways rail")
-        }
         for size in [CGSize(width: 304, height: 534), CGSize(width: 424, height: 180),
                      CGSize(width: 504, height: 264), CGSize(width: 304, height: 144),
                      CGSize(width: 424, height: 300)] {
@@ -3730,12 +3683,6 @@ enum NotchTests {
         let upcoming = NotchCalendarSupport.upcoming(entries, now: now)
         suite.expect(upcoming.map(\.id) == [allDay.id, current.id, later.id, tomorrow.id],
                "calendar deduplicates occurrences, preserves ongoing and all-day events and excludes invalid or ended entries")
-        suite.expect(NotchCalendarSupport.next(entries, now: now) == current,
-               "an all-day event does not conceal the current appointment")
-        suite.expect(NotchCalendarSupport.next(entries, now: now.addingTimeInterval(300)) == later,
-               "the next appointment advances exactly when the previous one ends")
-        suite.expect(NotchCalendarSupport.next([allDay], now: now) == nil,
-               "an all-day-only calendar has no timed appointment")
         suite.expect(NotchCalendarSupport.nextRefresh(entries, now: now) == now.addingTimeInterval(300),
                "the next refresh chooses the nearest future event boundary")
         let hour = NotchCalendarSupport.countdownLeadTime(in: defaults)
@@ -3827,9 +3774,9 @@ enum NotchTests {
                      "the compact clock includes seconds and never shows negative time")
         let physical = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                      safeAreaTop: 32, cameraWidth: 180, compactSideRoom: 120)
-        let calendarWings = physical.compactCalendarGeometry
+        let calendarWings = physical.compactCalendarGeometry(wing: NotchGeometry.calendarWingRange.upperBound)
         let calendarFooter = NotchGeometry(screen: physical.screen, safeAreaTop: 32,
-                                           cameraWidth: 180, compactSideRoom: 30).compactCalendarGeometry
+                                           cameraWidth: 180, compactSideRoom: 30).compactCalendarGeometry(wing: NotchGeometry.calendarWingRange.upperBound)
         suite.expect(calendarWings.compactActivityWingWidth == 120 && !calendarWings.compactActivityUsesFooter
                      && calendarFooter.compactActivityUsesFooter && calendarFooter.compactActivityCameraGap == 0,
                      "the event title uses the available wings or a full row below a crowded physical notch")

@@ -6,7 +6,6 @@ import Foundation
 struct NotchMusicExtrasStrings {
     let lyrics: String
     let lyricsDescription: String
-    let online: String
     let loading: String
     let unavailable: String
     let failed: String
@@ -27,13 +26,11 @@ struct NotchMusicExtrasStrings {
     let refresh: String
     let playbackSource: String
     let automaticSource: String
-    let includeOtherPlayers: String
     let liveEqualizer: String
     /// One line for the features hub, where the hint below would not fit.
     let liveEqualizerDescription: String
     let liveEqualizerUnavailable: String
     let shuffle: String
-    let preferredPlayer: String
     /// "Open Spotify", with the app's name in place of %@.
     let openNamedPlayer: String
 }
@@ -44,7 +41,6 @@ extension FeatureStrings {
         case .enUS: return NotchMusicExtrasStrings(
             lyrics: "Lyrics",
             lyricsDescription: "Follow the lyrics of the current song in the Dynamic Island.",
-            online: "Find lyrics online",
             loading: "Loading lyrics…",
             unavailable: "Lyrics unavailable",
             failed: "Could not load the lyrics.",
@@ -65,17 +61,14 @@ extension FeatureStrings {
             refresh: "Refresh",
             playbackSource: "Playback source",
             automaticSource: "Last used",
-            includeOtherPlayers: "Show control for videos",
             liveEqualizer: "Show audio visualizer",
             liveEqualizerDescription: "Move the Dynamic Island bars with the sound your player makes.",
             liveEqualizerUnavailable: "Needs macOS 14.4 or later.",
             shuffle: "Shuffle",
-            preferredPlayer: "Default player",
             openNamedPlayer: "Open %@")
         case .ptBR: return NotchMusicExtrasStrings(
             lyrics: "Letra",
             lyricsDescription: "Acompanhe a letra da música atual na Ilha Dinâmica.",
-            online: "Buscar letras on-line",
             loading: "Carregando letra…",
             unavailable: "Letra indisponível",
             failed: "Não foi possível carregar a letra.",
@@ -96,17 +89,14 @@ extension FeatureStrings {
             refresh: "Atualizar",
             playbackSource: "Fonte da reprodução",
             automaticSource: "Último usado",
-            includeOtherPlayers: "Mostrar controles para vídeos",
             liveEqualizer: "Mostrar visualizador de áudio",
             liveEqualizerDescription: "Mova as barras da Ilha Dinâmica com o som do seu reprodutor.",
             liveEqualizerUnavailable: "Requer macOS 14.4 ou posterior.",
             shuffle: "Aleatório",
-            preferredPlayer: "Reprodutor padrão",
             openNamedPlayer: "Abrir %@")
         case .es: return NotchMusicExtrasStrings(
             lyrics: "Letra",
             lyricsDescription: "Sigue la letra de la canción actual en la Isla Dinámica.",
-            online: "Buscar letras en línea",
             loading: "Cargando letra…",
             unavailable: "Letra no disponible",
             failed: "No se pudo cargar la letra.",
@@ -127,17 +117,14 @@ extension FeatureStrings {
             refresh: "Actualizar",
             playbackSource: "Fuente de reproducción",
             automaticSource: "Último usado",
-            includeOtherPlayers: "Mostrar controles para vídeos",
             liveEqualizer: "Mostrar visualizador de audio",
             liveEqualizerDescription: "Mueve las barras de la Isla Dinámica con el sonido del reproductor.",
             liveEqualizerUnavailable: "Necesita macOS 14.4 o posterior.",
             shuffle: "Aleatorio",
-            preferredPlayer: "Reproductor predeterminado",
             openNamedPlayer: "Abrir %@")
         case .sk: return NotchMusicExtrasStrings(
             lyrics: "Text piesne",
             lyricsDescription: "Sledujte text aktuálnej skladby v Dynamickom ostrove.",
-            online: "Hľadať text online",
             loading: "Načítava sa text…",
             unavailable: "Text nie je k dispozícii",
             failed: "Text sa nepodarilo načítať.",
@@ -158,17 +145,14 @@ extension FeatureStrings {
             refresh: "Obnoviť",
             playbackSource: "Zdroj prehrávania",
             automaticSource: "Naposledy použitý",
-            includeOtherPlayers: "Zobraziť ovládanie videí",
             liveEqualizer: "Zobraziť vizualizér zvuku",
             liveEqualizerDescription: "Pohybujte pruhmi Dynamický ostrov podľa zvuku vášho prehrávača.",
             liveEqualizerUnavailable: "Vyžaduje macOS 14.4 alebo novší.",
             shuffle: "Náhodné poradie",
-            preferredPlayer: "Predvolený prehrávač",
             openNamedPlayer: "Otvoriť %@")
         case .de: return NotchMusicExtrasStrings(
             lyrics: "Liedtext",
             lyricsDescription: "Verfolge den Text des aktuellen Songs im Dynamic Island.",
-            online: "Liedtexte online suchen",
             loading: "Liedtext wird geladen…",
             unavailable: "Text nicht verfügbar",
             failed: "Der Liedtext konnte nicht geladen werden.",
@@ -189,17 +173,14 @@ extension FeatureStrings {
             refresh: "Aktualisieren",
             playbackSource: "Wiedergabequelle",
             automaticSource: "Zuletzt verwendet",
-            includeOtherPlayers: "Steuerung für Videos anzeigen",
             liveEqualizer: "Audiovisualisierung anzeigen",
             liveEqualizerDescription: "Bewege die Balken im Dynamic Island mit dem Klang deines Players.",
             liveEqualizerUnavailable: "Benötigt macOS 14.4 oder neuer.",
             shuffle: "Zufallswiedergabe",
-            preferredPlayer: "Standardplayer",
             openNamedPlayer: "%@ öffnen")
         case .fr: return NotchMusicExtrasStrings(
             lyrics: "Paroles",
             lyricsDescription: "Suivez les paroles du morceau en cours dans le Dynamic Island.",
-            online: "Chercher les paroles en ligne",
             loading: "Chargement des paroles…",
             unavailable: "Paroles indisponibles",
             failed: "Impossible de charger les paroles.",
@@ -220,17 +201,14 @@ extension FeatureStrings {
             refresh: "Actualiser",
             playbackSource: "Source de lecture",
             automaticSource: "Dernier utilisé",
-            includeOtherPlayers: "Afficher les commandes pour les vidéos",
             liveEqualizer: "Afficher le visualiseur audio",
             liveEqualizerDescription: "Animez les barres du Dynamic Island avec le son de votre lecteur.",
             liveEqualizerUnavailable: "Nécessite macOS 14.4 ou ultérieur.",
             shuffle: "Lecture aléatoire",
-            preferredPlayer: "Lecteur par défaut",
             openNamedPlayer: "Ouvrir %@")
         case .it: return NotchMusicExtrasStrings(
             lyrics: "Testo",
             lyricsDescription: "Segui il testo del brano attuale nel Dynamic Island.",
-            online: "Cerca testi online",
             loading: "Caricamento del testo…",
             unavailable: "Testo non disponibile",
             failed: "Impossibile caricare il testo.",
@@ -251,17 +229,14 @@ extension FeatureStrings {
             refresh: "Aggiorna",
             playbackSource: "Sorgente di riproduzione",
             automaticSource: "Ultimo utilizzato",
-            includeOtherPlayers: "Mostra i controlli per i video",
             liveEqualizer: "Mostra il visualizzatore audio",
             liveEqualizerDescription: "Muovi le barre nel Dynamic Island con il suono del lettore.",
             liveEqualizerUnavailable: "Richiede macOS 14.4 o successivo.",
             shuffle: "Riproduzione casuale",
-            preferredPlayer: "Lettore predefinito",
             openNamedPlayer: "Apri %@")
         case .ru: return NotchMusicExtrasStrings(
             lyrics: "Текст песни",
             lyricsDescription: "Следите за текстом текущей песни в вырезе.",
-            online: "Искать тексты в интернете",
             loading: "Загрузка текста…",
             unavailable: "Текст недоступен",
             failed: "Не удалось загрузить текст.",
@@ -282,17 +257,14 @@ extension FeatureStrings {
             refresh: "Обновить",
             playbackSource: "Источник воспроизведения",
             automaticSource: "Последний использованный",
-            includeOtherPlayers: "Показывать управление видео",
             liveEqualizer: "Показывать визуализацию звука",
             liveEqualizerDescription: "Двигайте полоски в вырезе звуком самого плеера.",
             liveEqualizerUnavailable: "Требуется macOS 14.4 или новее.",
             shuffle: "Перемешать",
-            preferredPlayer: "Проигрыватель по умолчанию",
             openNamedPlayer: "Открыть %@")
         case .tr: return NotchMusicExtrasStrings(
             lyrics: "Şarkı sözleri",
             lyricsDescription: "Çalan şarkının sözlerini çentikte takip edin.",
-            online: "Sözleri çevrimiçi bul",
             loading: "Şarkı sözleri yükleniyor…",
             unavailable: "Şarkı sözü yok",
             failed: "Şarkı sözleri yüklenemedi.",
@@ -313,17 +285,14 @@ extension FeatureStrings {
             refresh: "Yenile",
             playbackSource: "Oynatma kaynağı",
             automaticSource: "Son kullanılan",
-            includeOtherPlayers: "Videolar için kontrolleri göster",
             liveEqualizer: "Ses görselleştiricisini göster",
             liveEqualizerDescription: "Çentikteki çubukları oynatıcının sesiyle hareket ettirin.",
             liveEqualizerUnavailable: "macOS 14.4 veya üstü gerekir.",
             shuffle: "Karıştır",
-            preferredPlayer: "Varsayılan oynatıcı",
             openNamedPlayer: "%@ uygulamasını aç")
         case .ja: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "再生中の曲の歌詞をDynamic Islandに表示します。",
-            online: "オンラインで歌詞を検索",
             loading: "歌詞を読み込み中…",
             unavailable: "歌詞を利用できません",
             failed: "歌詞を読み込めませんでした。",
@@ -344,17 +313,14 @@ extension FeatureStrings {
             refresh: "更新",
             playbackSource: "再生元",
             automaticSource: "最後に使用",
-            includeOtherPlayers: "動画の操作を表示",
             liveEqualizer: "オーディオビジュアライザーを表示",
             liveEqualizerDescription: "Dynamic Islandのバーをプレーヤーの音に合わせて動かします。",
             liveEqualizerUnavailable: "macOS 14.4 以降が必要です。",
             shuffle: "シャッフル",
-            preferredPlayer: "デフォルトのプレーヤー",
             openNamedPlayer: "%@を開く")
         case .ko: return NotchMusicExtrasStrings(
             lyrics: "가사",
             lyricsDescription: "현재 곡의 가사를 Dynamic Island에서 확인합니다.",
-            online: "온라인에서 가사 찾기",
             loading: "가사 불러오는 중…",
             unavailable: "가사를 사용할 수 없음",
             failed: "가사를 불러올 수 없습니다.",
@@ -375,17 +341,14 @@ extension FeatureStrings {
             refresh: "새로 고침",
             playbackSource: "재생 소스",
             automaticSource: "최근 사용",
-            includeOtherPlayers: "동영상 컨트롤 표시",
             liveEqualizer: "오디오 시각화 표시",
             liveEqualizerDescription: "Dynamic Island의 막대를 플레이어의 소리에 맞춰 움직입니다.",
             liveEqualizerUnavailable: "macOS 14.4 이상이 필요합니다.",
             shuffle: "셔플",
-            preferredPlayer: "기본 플레이어",
             openNamedPlayer: "%@ 열기")
         case .zhHans: return NotchMusicExtrasStrings(
             lyrics: "歌词",
             lyricsDescription: "在灵动岛中跟随当前歌曲的歌词。",
-            online: "在线查找歌词",
             loading: "正在载入歌词…",
             unavailable: "暂无歌词",
             failed: "无法载入歌词。",
@@ -406,17 +369,14 @@ extension FeatureStrings {
             refresh: "刷新",
             playbackSource: "播放来源",
             automaticSource: "最近使用",
-            includeOtherPlayers: "显示视频播放控制",
             liveEqualizer: "显示音频可视化",
             liveEqualizerDescription: "让灵动岛的音柱随播放器的声音起伏。",
             liveEqualizerUnavailable: "需要 macOS 14.4 或更高版本。",
             shuffle: "随机播放",
-            preferredPlayer: "默认播放器",
             openNamedPlayer: "打开 %@")
         case .zhTW: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "在動態島中跟隨目前歌曲的歌詞。",
-            online: "線上尋找歌詞",
             loading: "正在載入歌詞…",
             unavailable: "暫無歌詞",
             failed: "無法載入歌詞。",
@@ -437,17 +397,14 @@ extension FeatureStrings {
             refresh: "重新整理",
             playbackSource: "播放來源",
             automaticSource: "最近使用",
-            includeOtherPlayers: "顯示影片播放控制",
             liveEqualizer: "顯示音訊視覺化",
             liveEqualizerDescription: "讓動態島的音柱隨播放器的聲音起伏。",
             liveEqualizerUnavailable: "需要 macOS 14.4 或更新版本。",
             shuffle: "隨機播放",
-            preferredPlayer: "預設播放器",
             openNamedPlayer: "開啟 %@")
         case .zhHK: return NotchMusicExtrasStrings(
             lyrics: "歌詞",
             lyricsDescription: "在動態島中跟隨目前歌曲的歌詞。",
-            online: "網上尋找歌詞",
             loading: "正在載入歌詞…",
             unavailable: "暫無歌詞",
             failed: "無法載入歌詞。",
@@ -468,17 +425,14 @@ extension FeatureStrings {
             refresh: "重新整理",
             playbackSource: "播放來源",
             automaticSource: "最近使用",
-            includeOtherPlayers: "顯示影片播放控制",
             liveEqualizer: "顯示音訊視覺化",
             liveEqualizerDescription: "讓動態島的音柱隨播放器的聲音起伏。",
             liveEqualizerUnavailable: "需要 macOS 14.4 或更新版本。",
             shuffle: "隨機播放",
-            preferredPlayer: "預設播放器",
             openNamedPlayer: "開啟 %@")
         case .uk: return NotchMusicExtrasStrings(
             lyrics: "Текст пісні",
             lyricsDescription: "Слідкуйте за текстом поточної пісні у Динамічному острові.",
-            online: "Шукати тексти онлайн",
             loading: "Завантаження тексту…",
             unavailable: "Текст недоступний",
             failed: "Не вдалося завантажити текст.",
@@ -499,12 +453,10 @@ extension FeatureStrings {
             refresh: "Оновити",
             playbackSource: "Джерело відтворення",
             automaticSource: "Останній використаний",
-            includeOtherPlayers: "Показувати керування відео",
             liveEqualizer: "Показувати аудіовізуалізацію",
             liveEqualizerDescription: "Рухайте смужки Динамічний острів разом зі звуком, який видає програвач.",
             liveEqualizerUnavailable: "Потрібен macOS 14.4 або новіше.",
             shuffle: "Перемішати",
-            preferredPlayer: "Програвач за замовчуванням",
             openNamedPlayer: "Відкрити %@")
         }
     }

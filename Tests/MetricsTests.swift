@@ -173,7 +173,6 @@ struct MetricsTests {
                 RadialFilePickerTests.run(suite)
                 SettingsWindowTests.run { suite.expect($0, $1) }
                 PermissionDetailsSheetTests.run { suite.expect($0, $1) }
-                NotchSettingsChoiceTests.run(suite)
                 Upstream344SettingsTests.run(suite)
                 Upstream345SettingsTests.run(suite)
             }),
