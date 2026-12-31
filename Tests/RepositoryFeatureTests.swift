@@ -1092,7 +1092,7 @@ enum RepositoryFeatureTests {
             suite.expect(whileLocked.totalBytes == 9_000 && unlocked.totalBytes == 16_000,
                    "a download in progress is not counted as space cleanup can free, an abandoned one is")
 
-            // Autoremove takes the linked keg, or the latest one, and leaves the rest.
+            // Autoremove takes the linked keg, or the last by name, and leaves the rest.
             let rack = tmpRoot.appending(path: "Cellar/libmulti", directoryHint: .isDirectory)
             for (version, bytes) in [("1.9", 1_000), ("1.10", 2_000), ("1.10_1", 4_000)] {
                 let keg = rack.appending(path: version, directoryHint: .isDirectory)
@@ -1102,7 +1102,7 @@ enum RepositoryFeatureTests {
             func multiBytes(listed: Set<String> = []) -> UInt64 {
                 HomebrewCleanupInspector.autoremoveKegBytes(formulaNames: ["libmulti"], brewPath: brew, alreadyListedPaths: listed)
             }
-            suite.expect(multiBytes() == 4_000, "with no linked version, autoremove counts the latest keg only")
+            suite.expect(multiBytes() == 1_000, "with no linked version, autoremove counts the keg Homebrew would pick, last by name")
             let optDir = tmpRoot.appending(path: "opt", directoryHint: .isDirectory)
             try fm.createDirectory(at: optDir, withIntermediateDirectories: true)
             try fm.createSymbolicLink(atPath: optDir.appending(path: "libmulti").path,

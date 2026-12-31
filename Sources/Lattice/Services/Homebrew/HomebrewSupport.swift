@@ -1119,8 +1119,8 @@ enum HomebrewCleanupInspector {
         return total
     }
 
-    /// Homebrew's `Formula#any_installed_keg`: the keg `opt` links to, or the
-    /// latest version when there is no such link.
+    /// Homebrew's `Formula#any_installed_keg`: the keg `opt` links to, or
+    /// the last by name, as Homebrew sorts them, when there is no such link.
     private static func autoremovedKeg(of name: String, prefix: URL, cellar: URL, fm: FileManager) -> URL? {
         let opt = prefix.appending(path: "opt", directoryHint: .isDirectory)
         if let target = try? fm.destinationOfSymbolicLink(atPath: opt.appending(path: name).path) {
@@ -1135,7 +1135,7 @@ enum HomebrewCleanupInspector {
                                                     options: [.skipsHiddenFiles])) ?? []
         return versions
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-            .max { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedAscending }
+            .max { $0.lastPathComponent < $1.lastPathComponent }
             .map { rack.appending(path: $0.lastPathComponent, directoryHint: .isDirectory) }
     }
 
