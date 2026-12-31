@@ -35,6 +35,7 @@ enum ScreenshotQuickLookTests {
         defer { leaving?.invalidate() }
         // Another app opening its own Quick Look ends the fade a step early.
         func leftClear() -> Bool { opacityOnLeaving.last.map { $0 < 0.01 } ?? false }
+        let shownAt = preview.presentationWindow?.frame.origin
         let url = preview.previewURL
         suite.expect(url != nil && FileManager.default.fileExists(atPath: url!.path),
                      "Quick Look owns a preview file for its visible lifetime")
@@ -46,6 +47,15 @@ enum ScreenshotQuickLookTests {
         let gone = Date().addingTimeInterval(3)
         while !leftClear(), Date() < gone { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         suite.expect(leftClear() && opacityOnLeaving.count == 1, "Escape fades Quick Look out before it leaves the screen")
+        // Quick Look puts a panel it still counts as open back in front as the
+        // app stops being active, as it does when the island closes.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        NotificationCenter.default.post(name: NSApplication.willResignActiveNotification, object: NSApp)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        suite.expect(QLPreviewPanel.shared()?.isVisible == false,
+                     "a closed preview stays closed when Lattice stops being the active app")
+        suite.expect(shownAt != nil && QLPreviewPanel.shared()?.frame.origin == shownAt,
+                     "a closed preview keeps the place it was opened at for the next one")
         suite.expect(preview.show(image: image, scale: 2, owner: owner), "Quick Look opens again after its fade")
         // Closed and asked for again while it fades, once it has opened for good.
         RunLoop.main.run(until: Date().addingTimeInterval(0.9))
