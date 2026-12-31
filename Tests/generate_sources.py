@@ -622,6 +622,8 @@ def main():
                         scope="extension NotchModule: PanelOrderItem {")
           + "}\n")
     write("ScrollingCaptureLoop.swift", "import AppKit\nimport CoreGraphics\nimport Vision\n"
+          + declaration("Sources/Lattice/Services/QuickTools/ScrollingCaptureOverlayController.swift",
+                        "final class ScrollingCaptureBackdropView: NSView {") + "\n"
           + "extension ScreenshotScrollingCaptureTests {\n"
           + declaration("Sources/Lattice/Services/QuickTools/ScreenshotScrollingCapture.swift",
                         "enum ScreenshotScrollingCapture {").replace(

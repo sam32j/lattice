@@ -108,6 +108,18 @@ enum ScreenshotScrollingCaptureTests {
     }
 
     @MainActor static func checks(_ suite: TestSuite) async {
+        let bounds = CGRect(x: 0, y: 0, width: 80, height: 80)
+        let backdrop = ScrollingCaptureBackdropView(frame: bounds, screenFrame: bounds,
+                                                    punchOutRect: bounds.insetBy(dx: 10, dy: 10))
+        let bitmap = CGContext(data: nil, width: 80, height: 80, bitsPerComponent: 8, bytesPerRow: 320,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        backdrop.layer?.render(in: bitmap)
+        let guidePixels = bitmap.data!.assumingMemoryBound(to: UInt8.self)
+        let clear = (10..<70).allSatisfy { y in
+            (10..<70).allSatisfy { x in guidePixels[(80 * y + x) * 4 + 3] == 0 }
+        }
+        suite.expect(clear && guidePixels[(80 * 40 + 9) * 4 + 2] > 100,
+                     "the blue scrolling guide stays visible outside every captured pixel")
         // Match the reported output dimensions. Small synthetic images miss
         // rounding at the edges of strips drawn far down a tall bitmap.
         let sliceHeights = [1522, 160, 240, 320, 720, 400, 80, 1120, 400, 400, 78]
