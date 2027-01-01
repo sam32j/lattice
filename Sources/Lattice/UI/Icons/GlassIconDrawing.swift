@@ -119,8 +119,10 @@ struct GlassIconDrawing {
         "rectangle.portrait.tophalf.inset.filled": placed(0, 0, 1, 0.66), "rectangle.portrait.bottomhalf.inset.filled": placed(0, 0.34, 1, 0.66),
         "rectangle.topthird.inset.filled": placed(0, 0, 1, 0.3), "rectangle.tophalf.inset.filled": placed(0, 0.2, 1, 0.3),
         "rectangle.bottomhalf.inset.filled": placed(0, 0.5, 1, 0.3), "rectangle.bottomthird.inset.filled": placed(0, 0.7, 1, 0.3),
-        "arrow.up.left": placed(0, 0, 0.5, 0.5), "arrow.up": placed(0.25, 0, 0.5, 0.5), "arrow.up.right": placed(0.5, 0, 0.5, 0.5),
-        "arrow.down.left": placed(0, 0.5, 0.5, 0.5), "arrow.down": placed(0.25, 0.5, 0.5, 0.5), "arrow.down.right": placed(0.5, 0.5, 0.5, 0.5),
+        "rectangle.inset.topleft.filled": placed(0, 0, 0.5, 0.5), "rectangle.inset.topright.filled": placed(0.5, 0, 0.5, 0.5),
+        "rectangle.inset.bottomleft.filled": placed(0, 0.5, 0.5, 0.5), "rectangle.inset.bottomright.filled": placed(0.5, 0.5, 0.5, 0.5),
+        "arrow.up.left": placed(0, 0, 0.36, 0.5), "arrow.up": placed(0.32, 0, 0.36, 0.5), "arrow.up.right": placed(0.64, 0, 0.36, 0.5),
+        "arrow.down.left": placed(0, 0.5, 0.36, 0.5), "arrow.down": placed(0.32, 0.5, 0.36, 0.5), "arrow.down.right": placed(0.64, 0.5, 0.36, 0.5),
         "rectangle.fill": placed(0, 0, 1, 1), "scope": placed(0.22, 0.22, 0.56, 0.56),
         "arrow.left.to.line": otherDisplayLeft, "arrow.right.to.line": otherDisplayRight, "arrow.uturn.backward": restoreWindow,
     ]

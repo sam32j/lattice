@@ -30,6 +30,12 @@ enum GlassIconTests {
         }
         suite.expect(GlassIconDrawing.all.values.allSatisfy { !$0.pane.isEmpty || !$0.back.isEmpty },
                      "no drawing is empty")
+        // A sixth is drawn narrower than the quarter in the same corner.
+        let corners: [WindowLayoutAction] = [.topLeft, .topRight, .bottomLeft, .bottomRight, .topLeftSixth, .topCenterSixth,
+                                             .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]
+        let places = corners.compactMap { GlassIconDrawing.named($0.symbolName)?.mark.boundingRect }
+        suite.expect(places.count == corners.count && places.indices.allSatisfy { places.firstIndex(of: places[$0]) == $0 },
+                     "no two corners of the screen share a drawing")
         for pair in GlassIconDrawing.pairs {
             let name = pair.off[0], start = GlassIconForm(name), end = GlassIconForm(pair.on[0])
             suite.expect(start?.name == end?.name && start?.progress == 0 && end?.progress == 1,
