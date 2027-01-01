@@ -117,7 +117,6 @@ enum SelfUninstall {
         // their preferences, so it has to happen before the suspends below,
         // or it would re-arm the very taps this teardown just stopped.
         CleaningModeManager.shared.deactivateForSystemTeardown()
-        QuickToolHotkey.unregisterAll()
         HotkeyManager.shared.setEnabled(false)
         ClipboardHistoryService.shared.suspendShortcut()
         FileCacheService.shared.suspendShortcut()
@@ -161,6 +160,8 @@ enum SelfUninstall {
         // with a silent input and no indicator anywhere.
         MicMuteService.shared.unmuteForTeardown()
         MicMuteService.shared.suspend()
+        // Last, as Open Lattice letting its keys go hands the island its own.
+        QuickToolHotkey.unregisterAll()
         return mouseAccelerationRestored
     }
 

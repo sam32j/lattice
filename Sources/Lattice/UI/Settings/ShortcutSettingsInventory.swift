@@ -13,7 +13,8 @@ extension ShortcutsSettings {
                 return feature.isVisibleInSettings(isAvailable: { $0.isAvailable })
             }
         }).filter {
-            !$0.isKeyboardBrightness || BrightnessService.keyboardLightIsSupported
+            (!$0.isKeyboardBrightness || BrightnessService.keyboardLightIsSupported)
+                && !$0.isReplacedByOpenLattice(in: .standard)
         }
     }
 }

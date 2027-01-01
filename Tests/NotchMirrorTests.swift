@@ -87,8 +87,8 @@ enum NotchMirrorContract {
         var compactActivity: NotchCompactActivity?
         var compactCompanion: NotchCompactActivity?
         var idleContent = NotchIdleContent.none
-        var expanded = false, peeking = false, canFollowPointer = true
-        var hidesUntilHover = false, hiddenShowsActivity = false, coversMenus = true, showsInCaptures = true
+        var expanded = false, canFollowPointer = true
+        var hidesUntilHover = false, coversMenus = true, showsInCaptures = true
         var hidesInFullscreen = false
         let openTitle = "Open"
         var opened = 0, collapses = 0, countdownOpenings = 0
@@ -116,7 +116,7 @@ enum NotchMirrorContract {
             made.append(host)
             return NotchMirror(host: host, model: NotchMirrorModel(geometry: geometry, size: size))
         }
-        func collapse() { collapses += 1; expanded = false; peeking = false }
+        func collapse() { collapses += 1; expanded = false }
         func open() { opened += 1; expanded = true }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         func move(to screen: NSScreen) { displayID = screen.notchDisplayID; moves.append(screen.notchDisplayID) }
@@ -192,8 +192,14 @@ enum NotchMirrorContract {
 
         service.hidesUntilHover = true
         service.syncMirrors()
+        suite.expect(notch?.model.shown == true && notch?.host.hides == 0,
+                     "a running activity keeps the copies of an island that hides when idle")
+        let running = service.compactActivity
+        service.compactActivity = nil
+        service.syncMirrors()
         suite.expect(notch?.model.shown == false && notch?.host.hides == 1,
                      "an island hidden until the pointer reaches it hides its copies too")
+        service.compactActivity = running
         service.hidesUntilHover = false
         service.syncMirrors()
         suite.expect(notch?.model.shown == true, "a copy returns with the island at rest")
@@ -211,19 +217,16 @@ enum NotchMirrorContract {
         suite.expect(notch?.model.shown == true && notch?.host.presented.last?.animated == false,
                      "leaving full screen shows the copy again at once")
 
-        // Set to show activity, a hidden island's copies draw the activity it
+        // A hidden island's copies draw the activity it
         // shows, and go with it once nothing runs.
         service.hidesUntilHover = true
         service.syncMirrors()
-        service.hiddenShowsActivity = true
-        service.syncMirrors()
         suite.expect(notch?.model.shown == true && notch?.model.activity == .timer && notch?.host.panel.isVisible == true,
-                     "copies of a hidden island set to show activity draw the activity it shows")
+                     "copies of a hidden island draw the activity it shows")
         service.compactActivity = nil
         service.syncMirrors()
         suite.expect(notch?.model.shown == false, "the copies of a hidden island go once its activity ends")
         service.compactActivity = .timer
-        service.hiddenShowsActivity = false
         service.hidesUntilHover = false
         service.syncMirrors()
 
@@ -344,10 +347,9 @@ enum NotchMirrorContract {
         let active = arriving(activity: .music)
         let activeCopy = active.mirrors[2]!
         active.hidesUntilHover = true
-        active.hiddenShowsActivity = true
         active.syncMirrors()
         suite.expect(activeCopy.model.shown && activeCopy.host.panel.isVisible && activeCopy.host.hides == 0,
-                     "hide-until-hover still permits a held copy of an activity configured to remain visible")
+                     "hide-until-hover still permits a held copy of a running activity")
         active.compactActivity = nil
         active.syncMirrors()
         suite.expect(!activeCopy.model.shown && activeCopy.host.hides == 1,

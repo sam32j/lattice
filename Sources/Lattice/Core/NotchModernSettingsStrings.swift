@@ -6,9 +6,7 @@ import Foundation
 /// Localized copy for the flattened Dynamic Island settings cards, popovers,
 /// and relocated utility live-activity controls.
 struct NotchModernSettingsStrings: Equatable {
-    let widgetsAndLiveActivities: String
-    let hiddenWhileIdle: String
-    let showWhenNothingActive: String
+    let liveActivities: String
     let liveActivitySection: String
     let showLiveActivity: String
     let showWhenNotPlaying: String
@@ -47,6 +45,7 @@ struct NotchModernSettingsStrings: Equatable {
     let stayAwakeLiveActivityCaption: String
     let calendarPermissionRetry: String
     let accessibilityPermissionRetry: String
+    let chargerShownBySystem: String
     let settingsTooltipFormat: String
 
     func calendarsCount(_ count: Int) -> String {
@@ -71,9 +70,7 @@ extension FeatureStrings {
         switch language {
         case .enUS:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgets & Live Activities",
-                hiddenWhileIdle: "Hidden while idle",
-                showWhenNothingActive: "Show when nothing is active",
+                liveActivities: "Live Activities",
                 liveActivitySection: "Live Activity",
                 showLiveActivity: "Show live activity",
                 showWhenNotPlaying: "Show while paused",
@@ -112,13 +109,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Show Stay Awake session as live activity in the Dynamic Island.",
                 calendarPermissionRetry: "Calendar permission required. Click to request again.",
                 accessibilityPermissionRetry: "Accessibility permission required. Click to request again.",
+                chargerShownBySystem: "macOS shows when you plug in on this Mac.",
                 settingsTooltipFormat: "%@ settings"
             )
         case .ptBR:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgets e Atividades ao Vivo",
-                hiddenWhileIdle: "Oculto quando inativo",
-                showWhenNothingActive: "Mostrar quando nada estiver ativo",
+                liveActivities: "Atividades ao Vivo",
                 liveActivitySection: "Atividade ao Vivo",
                 showLiveActivity: "Mostrar atividade ao vivo",
                 showWhenNotPlaying: "Mostrar durante a pausa",
@@ -157,13 +153,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostrar a sessão do Manter Ativo como atividade ao vivo na Ilha Dinâmica.",
                 calendarPermissionRetry: "Permissão de Calendário necessária. Clique para solicitar novamente.",
                 accessibilityPermissionRetry: "Permissão de Acessibilidade necessária. Clique para solicitar novamente.",
+                chargerShownBySystem: "Neste Mac, o macOS já mostra quando você conecta o carregador.",
                 settingsTooltipFormat: "Ajustes de %@"
             )
         case .tr:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Araç Takımları ve Canlı Etkinlikler",
-                hiddenWhileIdle: "Boştayken gizli",
-                showWhenNothingActive: "Hiçbir şey etkin değilken göster",
+                liveActivities: "Canlı Etkinlikler",
                 liveActivitySection: "Canlı Etkinlik",
                 showLiveActivity: "Canlı etkinliği göster",
                 showWhenNotPlaying: "Duraklatılmışken göster",
@@ -202,13 +197,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Uyanık Kal oturumunu Dinamik Ada’da canlı etkinlik olarak göster.",
                 calendarPermissionRetry: "Takvim izni gerekli. Yeniden istemek için tıklayın.",
                 accessibilityPermissionRetry: "Erişilebilirlik izni gerekli. Yeniden istemek için tıklayın.",
+                chargerShownBySystem: "Bu Mac’te şarj aletini taktığınızda macOS gösterir.",
                 settingsTooltipFormat: "%@ ayarları"
             )
         case .ru:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Виджеты и живые активности",
-                hiddenWhileIdle: "Скрыто при простое",
-                showWhenNothingActive: "Показывать, когда ничего не активно",
+                liveActivities: "Живые активности",
                 liveActivitySection: "Живая активность",
                 showLiveActivity: "Показывать живую активность",
                 showWhenNotPlaying: "Показывать на паузе",
@@ -247,13 +241,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Показывать сеанс «Не засыпать» как живую активность в Dynamic Island.",
                 calendarPermissionRetry: "Требуется доступ к Календарю. Нажмите для повторного запроса.",
                 accessibilityPermissionRetry: "Требуется доступ к Универсальному доступу. Нажмите для повторного запроса.",
+                chargerShownBySystem: "На этом Mac подключение зарядки показывает macOS.",
                 settingsTooltipFormat: "Настройки «%@»"
             )
         case .es:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgets y Actividades en vivo",
-                hiddenWhileIdle: "Oculto en reposo",
-                showWhenNothingActive: "Mostrar cuando no haya nada activo",
+                liveActivities: "Actividades en vivo",
                 liveActivitySection: "Actividad en vivo",
                 showLiveActivity: "Mostrar actividad en vivo",
                 showWhenNotPlaying: "Mostrar en pausa",
@@ -292,13 +285,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostrar la sesión de Mantener despierto como actividad en vivo en Dynamic Island.",
                 calendarPermissionRetry: "Se requiere permiso de Calendario. Haz clic para volver a solicitarlo.",
                 accessibilityPermissionRetry: "Se requiere permiso de Accesibilidad. Haz clic para volver a solicitarlo.",
+                chargerShownBySystem: "En este Mac, macOS ya muestra cuándo conectas el cargador.",
                 settingsTooltipFormat: "Ajustes de %@"
             )
         case .sk:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgety a Živé aktivity",
-                hiddenWhileIdle: "Skryté pri nečinnosti",
-                showWhenNothingActive: "Zobraziť, keď nič nie je aktívne",
+                liveActivities: "Živé aktivity",
                 liveActivitySection: "Živá aktivita",
                 showLiveActivity: "Zobraziť živú aktivitu",
                 showWhenNotPlaying: "Zobraziť pri pozastavení",
@@ -337,13 +329,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Zobraziť reláciu Zostať bdelý ako živú aktivitu v Dynamic Island.",
                 calendarPermissionRetry: "Vyžaduje sa povolenie Kalendára. Kliknutím požiadate znova.",
                 accessibilityPermissionRetry: "Vyžaduje sa povolenie Prístupnosti. Kliknutím požiadate znova.",
+                chargerShownBySystem: "Na tomto Macu zobrazuje pripojenie nabíjačky macOS.",
                 settingsTooltipFormat: "Nastavenia: %@"
             )
         case .de:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgets & Live-Aktivitäten",
-                hiddenWhileIdle: "Bei Inaktivität ausgeblendet",
-                showWhenNothingActive: "Anzeigen, wenn nichts aktiv ist",
+                liveActivities: "Live-Aktivitäten",
                 liveActivitySection: "Live-Aktivität",
                 showLiveActivity: "Live-Aktivität anzeigen",
                 showWhenNotPlaying: "Bei Pause anzeigen",
@@ -382,13 +373,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Wach-bleiben-Sitzung als Live-Aktivität in der Dynamic Island anzeigen.",
                 calendarPermissionRetry: "Kalenderzugriff erforderlich. Zum erneuten Anfordern klicken.",
                 accessibilityPermissionRetry: "Bedienungshilfen erforderlich. Zum erneuten Anfordern klicken.",
+                chargerShownBySystem: "Auf diesem Mac zeigt macOS das Anschließen des Ladegeräts an.",
                 settingsTooltipFormat: "%@-Einstellungen"
             )
         case .fr:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widgets et Activités en direct",
-                hiddenWhileIdle: "Masqué au repos",
-                showWhenNothingActive: "Afficher quand rien n’est actif",
+                liveActivities: "Activités en direct",
                 liveActivitySection: "Activité en direct",
                 showLiveActivity: "Afficher l’activité en direct",
                 showWhenNotPlaying: "Afficher en pause",
@@ -427,13 +417,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Afficher la session Rester éveillé comme activité en direct dans la Dynamic Island.",
                 calendarPermissionRetry: "Accès au Calendrier requis. Cliquer pour redemander.",
                 accessibilityPermissionRetry: "Accès Accessibilité requis. Cliquer pour redemander.",
+                chargerShownBySystem: "Sur ce Mac, macOS indique le branchement du chargeur.",
                 settingsTooltipFormat: "Réglages de %@"
             )
         case .it:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Widget e Attività in tempo reale",
-                hiddenWhileIdle: "Nascosto quando inattivo",
-                showWhenNothingActive: "Mostra quando nulla è attivo",
+                liveActivities: "Attività in tempo reale",
                 liveActivitySection: "Attività in tempo reale",
                 showLiveActivity: "Mostra attività in tempo reale",
                 showWhenNotPlaying: "Mostra quando in pausa",
@@ -472,13 +461,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Mostra la sessione Resta attivo come attività in tempo reale nella Dynamic Island.",
                 calendarPermissionRetry: "Accesso al Calendario richiesto. Fai clic per richiedere di nuovo.",
                 accessibilityPermissionRetry: "Accesso ad Accessibilità richiesto. Fai clic per richiedere di nuovo.",
+                chargerShownBySystem: "Su questo Mac è macOS a mostrare quando colleghi il caricatore.",
                 settingsTooltipFormat: "Impostazioni di %@"
             )
         case .ja:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "ウィジェットとライブアクティビティ",
-                hiddenWhileIdle: "待機中は非表示",
-                showWhenNothingActive: "アクティブなものがないときに表示",
+                liveActivities: "ライブアクティビティ",
                 liveActivitySection: "ライブアクティビティ",
                 showLiveActivity: "ライブアクティビティを表示",
                 showWhenNotPlaying: "一時停止中も表示",
@@ -517,13 +505,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "スリープ防止セッションをダイナミックアイランドにライブアクティビティとして表示します。",
                 calendarPermissionRetry: "カレンダーのアクセス権が必要です。クリックして再リクエストしてください。",
                 accessibilityPermissionRetry: "アクセシビリティ権限が必要です。クリックして再リクエストしてください。",
+                chargerShownBySystem: "このMacでは、充電器の接続はmacOSが表示します。",
                 settingsTooltipFormat: "%@の設定"
             )
         case .ko:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "위젯 및 실시간 현황",
-                hiddenWhileIdle: "대기 중 숨김",
-                showWhenNothingActive: "활성 항목이 없을 때 표시",
+                liveActivities: "실시간 현황",
                 liveActivitySection: "실시간 현황",
                 showLiveActivity: "실시간 현황 표시",
                 showWhenNotPlaying: "일시 정지 중에도 표시",
@@ -562,13 +549,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "화면 유지 세션을 다이내믹 아일랜드에 실시간 현황으로 표시합니다.",
                 calendarPermissionRetry: "캘린더 권한이 필요합니다. 클릭하여 다시 요청하세요.",
                 accessibilityPermissionRetry: "손쉬운 사용 권한이 필요합니다. 클릭하여 다시 요청하세요.",
+                chargerShownBySystem: "이 Mac에서는 충전기 연결을 macOS가 표시합니다.",
                 settingsTooltipFormat: "%@ 설정"
             )
         case .uk:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "Віджети та живі активності",
-                hiddenWhileIdle: "Приховано під час простою",
-                showWhenNothingActive: "Показувати, коли нічого не активно",
+                liveActivities: "Живі активності",
                 liveActivitySection: "Жива активність",
                 showLiveActivity: "Показувати живу активність",
                 showWhenNotPlaying: "Показувати на паузі",
@@ -607,13 +593,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "Показувати сеанс «Не засинати» як живу активність у Dynamic Island.",
                 calendarPermissionRetry: "Потрібен доступ до Календаря. Натисніть, щоб запитати знову.",
                 accessibilityPermissionRetry: "Потрібен доступ до Доступності. Натисніть, щоб запитати знову.",
+                chargerShownBySystem: "На цьому Mac підключення зарядки показує macOS.",
                 settingsTooltipFormat: "Налаштування «%@»"
             )
         case .zhHans:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "小组件与实时活动",
-                hiddenWhileIdle: "空闲时隐藏",
-                showWhenNothingActive: "无活动时显示",
+                liveActivities: "实时活动",
                 liveActivitySection: "实时活动",
                 showLiveActivity: "显示实时活动",
                 showWhenNotPlaying: "暂停时也显示",
@@ -652,13 +637,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "将防休眠会话作为实时活动显示在灵动岛中。",
                 calendarPermissionRetry: "需要日历权限。点击重新请求。",
                 accessibilityPermissionRetry: "需要辅助功能权限。点击重新请求。",
+                chargerShownBySystem: "在这台 Mac 上，接入充电器时由 macOS 显示。",
                 settingsTooltipFormat: "%@设置"
             )
         case .zhTW:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "小工具與即時動態",
-                hiddenWhileIdle: "閒置時隱藏",
-                showWhenNothingActive: "無活動時顯示",
+                liveActivities: "即時動態",
                 liveActivitySection: "即時動態",
                 showLiveActivity: "顯示即時動態",
                 showWhenNotPlaying: "暫停時也顯示",
@@ -697,13 +681,12 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "將保持喚醒階段作為即時動態顯示在動態島中。",
                 calendarPermissionRetry: "需要行事曆權限。按一下重新請求。",
                 accessibilityPermissionRetry: "需要輔助使用權限。按一下重新請求。",
+                chargerShownBySystem: "在這台 Mac 上，接上充電器時由 macOS 顯示。",
                 settingsTooltipFormat: "%@設定"
             )
         case .zhHK:
             return NotchModernSettingsStrings(
-                widgetsAndLiveActivities: "小工具與即時動態",
-                hiddenWhileIdle: "閒置時隱藏",
-                showWhenNothingActive: "無活動時顯示",
+                liveActivities: "即時動態",
                 liveActivitySection: "即時動態",
                 showLiveActivity: "顯示即時動態",
                 showWhenNotPlaying: "暫停時也顯示",
@@ -742,6 +725,7 @@ extension FeatureStrings {
                 stayAwakeLiveActivityCaption: "將保持喚醒階段作為即時動態顯示喺動態島中。",
                 calendarPermissionRetry: "需要日曆權限。按一下重新請求。",
                 accessibilityPermissionRetry: "需要輔助使用權限。按一下重新請求。",
+                chargerShownBySystem: "在這部 Mac 上，接上充電器時由 macOS 顯示。",
                 settingsTooltipFormat: "%@設定"
             )
         }

@@ -664,6 +664,7 @@ private struct SwitcherIconRowSurface: View {
 private struct SwitcherHiddenAppBadge: ViewModifier {
     let isHidden: Bool
     let size: CGFloat
+    let inset: CGFloat
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottomTrailing) {
@@ -674,6 +675,7 @@ private struct SwitcherHiddenAppBadge: ViewModifier {
                     .frame(width: size, height: size)
                     .background(Circle().fill(Color.black.opacity(0.72)))
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.68), lineWidth: 1))
+                    .padding([.bottom, .trailing], inset)
                     .accessibilityHidden(true)
             }
         }
@@ -681,8 +683,15 @@ private struct SwitcherHiddenAppBadge: ViewModifier {
 }
 
 private extension View {
-    func switcherHiddenAppBadge(_ isHidden: Bool, size: CGFloat) -> some View {
-        modifier(SwitcherHiddenAppBadge(isHidden: isHidden, size: size))
+    func switcherHiddenAppBadge(_ isHidden: Bool, size: CGFloat, inset: CGFloat = 0) -> some View {
+        modifier(SwitcherHiddenAppBadge(isHidden: isHidden, size: size, inset: inset))
+    }
+
+    /// The badge on an icon-row tile, applied to its selection square.
+    func switcherIconRowHiddenAppBadge(_ isHidden: Bool) -> some View {
+        switcherHiddenAppBadge(isHidden,
+                               size: SwitcherIconRowLayout.hiddenAppBadgeSize,
+                               inset: SwitcherIconRowLayout.hiddenAppBadgeInset)
     }
 }
 
@@ -1471,9 +1480,9 @@ private struct SwitcherSystemTile: View {
                             .aspectRatio(contentMode: .fit)
                             .frame(width: SwitcherIconRowLayout.iconSize,
                                    height: SwitcherIconRowLayout.iconSize)
-                            .switcherHiddenAppBadge(window.isAppHidden, size: 20)
                     }
                 }
+                .switcherIconRowHiddenAppBadge(window.isAppHidden)
             // Only the selection is named, within its own tile so the row's
             // edge never cuts it off.
             Text(isSelected ? window.appName : " ")
@@ -1515,7 +1524,6 @@ private struct SwitcherIconTile: View {
                         .aspectRatio(contentMode: .fit)
                         .frame(width: SwitcherIconRowLayout.iconSize,
                                height: SwitcherIconRowLayout.iconSize)
-                        .switcherHiddenAppBadge(window.isAppHidden, size: 20)
                 }
                 if window.isOnHiddenSpace {
                     Image(systemName: "rectangle.stack")
@@ -1533,6 +1541,7 @@ private struct SwitcherIconTile: View {
             }
             .frame(width: SwitcherIconRowLayout.selectedIconSize,
                    height: SwitcherIconRowLayout.selectedIconSize)
+            .switcherIconRowHiddenAppBadge(window.isAppHidden)
             // Like the app tiles, the selection wraps the icon alone, its
             // corner running parallel to the icon's.
             .background(SwitcherSelectionBackdrop(isSelected: isSelected,

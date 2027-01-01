@@ -20,9 +20,9 @@ enum NotchMusicTrackSwipe {
 /// A stroke is sideways (music) or vertical (the island's own gestures),
 /// decided once from its first few points of travel.
 final class NotchMusicSwipeController {
-    static func permitsCompact(stripVisible: Bool, expanded: Bool, peeking: Bool,
+    static func permitsCompact(stripVisible: Bool, expanded: Bool,
                                trackNotice: Bool, noticeExpanded: Bool, noticeCanPresent: Bool) -> Bool {
-        !expanded && (stripVisible || (!peeking && trackNotice && !noticeExpanded && noticeCanPresent))
+        !expanded && (stripVisible || (trackNotice && !noticeExpanded && noticeCanPresent))
     }
 
     /// One finger on the trackpad or mouse, in physical points (72 per inch).

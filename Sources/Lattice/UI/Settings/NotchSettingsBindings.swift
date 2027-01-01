@@ -15,50 +15,14 @@ extension NotchSettings {
         })
     }
 
-    /// A resting choice. One the island cannot rest with just now stays
-    /// choosable, dimmed, with what brings it back under it. The choice the
-    /// island rests with is marked, and a saved one that waits keeps a fainter
-    /// mark.
-    func idleChoice(_ item: NotchIdleContent, title: String, symbol: String,
-                            reason: String? = nil, fix: @escaping () -> Void = {}) -> some View {
-        let waits = reason != nil && !NotchSupport.canRest(with: item)
-        let marked = restingChoice == item || (waits && idle == item.rawValue)
-        return VStack(spacing: 6) {
-            Button {
-                if waits {
-                    fix()
-                } else {
-                    idle = item.rawValue
-                }
-            } label: {
-                VStack(spacing: 14) {
-                    HStack(spacing: 14) {
-                        if item != .none {
-                            Image(systemName: symbol).font(.system(size: 11))
-                            Color.clear.frame(width: 20, height: 12)
-                            if item == .battery || item == .agents { Text(item == .agents ? "62%" : "76%").font(.system(size: 9, weight: .medium)) }
-                            else { Image(systemName: item == .music ? "waveform" : "minus").font(.system(size: 9)) }
-                        } else { Color.clear.frame(width: 50, height: 12) }
-                    }.foregroundStyle(.white).padding(10).background(.black, in: Capsule())
-                    Text(title).font(.system(size: 11, weight: .medium))
-                }.frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(marked ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain).accessibilityAddTraits(restingChoice == item ? .isSelected : [])
-                // VoiceOver selects what the island rests with. A saved choice
-                // that waits says it is hidden from the island, and the link
-                // under it says why.
-                .accessibilityValue(waits && idle == item.rawValue ? editor.hiddenInIsland : "")
-                .opacity(waits ? 0.45 : 1)
-            if waits, let reason {
-                Button(reason, action: fix)
-                    .buttonStyle(.plain)
-                    .font(.caption2)
-                    .foregroundStyle(Color.orange)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    var hidesWhenIdle: Bool { hover && hideUntilHover }
+
+    /// Something the island rests with in sight.
+    func idleChoice(_ title: String, island: NotchIdleChoiceCard.Island, content: NotchIdleContent) -> some View {
+        idleChoice(title, island: island, selected: !hidesWhenIdle && restingChoice == content) {
+            hideUntilHover = false
+            idle = content.rawValue
         }
-        .frame(maxWidth: .infinity)
     }
 
     func destination(_ title: String, symbol: String, value: Binding<Bool>, available: Bool = true) -> some View {
@@ -66,6 +30,16 @@ extension NotchSettings {
             Text(text.title).tag(true)
             Text(editor.separate).tag(false)
         }.disabled(!available)
+    }
+
+    func idleChoice(_ title: String, island: NotchIdleChoiceCard.Island, selected: Bool,
+                    choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            NotchIdleChoiceCard(title: title, island: island, marked: selected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// An option with its icon, one line and a switch, like every other page.
@@ -113,7 +87,7 @@ extension NotchSettings {
          String(timerEnabled), String(timerSoundEnabled), String(hideTimerCountdown),
          String(cameraEnabled), String(accessoriesEnabled), String(hapticFeedback),
          String(shelfWindow), String(dragReveal),
-         String(hoverExpand), String(hideUntilHover), String(hiddenShowsActivity), String(showActivityInFullscreen), String(coversMenus),
+         String(hideUntilHover), String(showActivityInFullscreen), String(coversMenus),
          display, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
          String(brightness), String(keyboardLight),
          String(microphone), String(battery), String(clipboard), String(clipboardWindow), String(snippetsWindow), clipboardCardSize,

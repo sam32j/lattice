@@ -12,7 +12,7 @@ enum NotchVolumeKeyTests {
                    volume: Bool = true, mute: Bool = true, option: Bool = false,
                    shift: Bool = false, modified: Bool = false, repeated: Bool = false) -> NotchVolumeKeyGate.Action {
             gate.handle(keyCode: key, state: state, isRepeat: repeated,
-                        enabled: enabled, acceptsNewPress: visible, hasVolume: volume, hasMute: mute,
+                        enabled: enabled && visible, hasVolume: volume, hasMute: mute,
                         option: option, shift: shift, commandOrControl: modified)
         }
         suite.expect(press(enabled: false) == .passThrough, "disabled notch leaves native volume keys alone")
@@ -57,8 +57,8 @@ enum NotchVolumeKeyTests {
 
             suite.expect(press(key) == action, "the next fresh visible press can use island volume")
             for visible in [true, false, true, false] {
-                suite.expect(press(key, visible: visible, repeated: true) == repeatedAction,
-                       "a held island key keeps working through visibility changes without leaking native repeats")
+                suite.expect(press(key, visible: visible, repeated: true) == (visible ? repeatedAction : .consume),
+                       "a held island key never leaks native repeats, and works again once the island is back")
             }
             suite.expect(press(key, state: 0x0b, visible: false) == .consume,
                    "the island releases its held key after hiding")

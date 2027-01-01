@@ -6,8 +6,11 @@ import AppKit
 /// Production routing and lifecycle with controlled event delivery, never posted input.
 enum NotchScreenEdgeClickTests {
     final class Panel { var isVisible = true; var ignoresMouseEvents = false }
+    enum NotchContentTransition { case none, reveal, dismiss }
     final class Host {
-        var acceptsPoint = true, isConcealedForMissionControl = false
+        var acceptsPoint = true, isConcealedForMissionControl = false, isAnimating = false
+        func holdCollapsingContent() {}
+        func releaseCollapsingContent() {}
         func containsDestination(_ point: CGPoint) -> Bool { acceptsPoint }
         var hasButton = true
         func activationButton(at point: CGPoint) -> Panel? { hasButton ? Panel() : nil }
@@ -65,7 +68,7 @@ enum NotchScreenEdgeClickTests {
         func watch(_ watching: Bool) { isWatching = watching }
     }
     class State {
-        var running = true, suspended = false, expanded = false, peeking = false
+        var running = true, suspended = false, expanded = false
         var captureControls: Bool?, notice: NotchNotice?, departingNotice: NotchNotice?
         var noticeExpanded = false
         var hiddenInFullscreen = false, routesNotices = true
@@ -81,7 +84,7 @@ enum NotchScreenEdgeClickTests {
             if let notice {
                 return geometry.floats ? capsuleNoticeSize(notice) : geometry.noticeSize(wings: notice.wings(in: geometry))
             }
-            let size = peeking ? geometry.expanded : compactActivityIsVisible ? geometry.compactActivitySize : geometry.collapsed
+            let size = compactActivityIsVisible ? geometry.compactActivitySize : geometry.collapsed
             return hoverEmphasized ? NotchHoverEmphasis.size(from: size, geometry: geometry) : size
         }
         var screenEdgeClickMonitors: [Any] = []
@@ -93,7 +96,8 @@ enum NotchScreenEdgeClickTests {
         var hoverWork: DispatchWorkItem?
         var hoverState = NotchHoverState()
         var compactActivity: NotchCompactActivity?
-        var openings = 0, countdownOpenings = 0
+        var openings = 0
+        var cleanedLinkOpenings = 0, countdownOpenings = 0
         var opened: NotchModule?
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         var stripModule: NotchModule?
@@ -343,6 +347,16 @@ enum NotchScreenEdgeClickTests {
         closing.activateNotice(track)
         suite.expect(closing.openings == 1 && closing.opened == .music && closing.departingNotice == nil,
                      "a click on a closing notice opens its page")
+        // Each copy notice leads to what it is about.
+        for (symbol, cleaned) in [("doc.on.clipboard", false), (NotchNotice.cleanedLinkSymbol, true)] {
+            let copied = Service()
+            let notice = NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: symbol)
+            copied.notice = notice
+            copied.activateNotice(notice)
+            suite.expect(copied.openings == 1 && copied.opened == (cleaned ? .hub : .clipboard)
+                         && copied.cleanedLinkOpenings == (cleaned ? 1 : 0),
+                         "a copy notice opens the clipboard, and a cleaned link the page that cleaned it")
+        }
         let stale = Service()
         stale.notice = volume
         stale.departingNotice = track

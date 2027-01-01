@@ -5,7 +5,7 @@ import Foundation
 
 /// Where a menu bar reading opens System Monitor, decided the way capture
 /// previews are: a fixed choice goes where it says; Automatic follows
-/// General > Prefer Lattice opens at, since the menu bar is neither surface.
+/// General > Open Lattice in, since the menu bar is neither surface.
 /// Without the Dynamic Island, or with the menu bar hidden, Automatic uses
 /// the floating window, which opens right under the reading.
 enum SystemMonitorOpenRouting {

@@ -122,7 +122,6 @@ enum NotchKeyMonitorTests {
         var pinned = false
         var expanded = true
         var quickAccessEditingPopoverID: UUID?
-        var peeking = false
         var showingSections = false
         var showingCommandBar = false
         var geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1470, height: 956),

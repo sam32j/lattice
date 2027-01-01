@@ -206,7 +206,7 @@ final class PreciseVolumeRollerService: ObservableObject {
             guard AppFeature.mixer.isAvailable, pendingNotchKeys == 0 else { return nil }
             let precise = key.rollerDirection != nil
                 && UserDefaults.standard.bool(forKey: DefaultsKey.preciseVolumeRollerEnabled)
-            guard precise || (NotchSupport.routes(.volume) && NotchService.shared.showsIndicators),
+            guard precise || (NotchSupport.routes(.volume) && NotchService.shared.acceptsIndicators),
                   AppVolumeMixer.shared.prefersNativeOutputKey(key) else { return nil }
             let addsFine = precise && event.flags.isDisjoint(with: [.maskAlternate, .maskCommand, .maskControl])
             nativeOutputKeysHeld[code] = addsFine ? .fine : .unchanged
@@ -240,7 +240,7 @@ final class PreciseVolumeRollerService: ObservableObject {
     private func noteNativeVolumeKey(_ key: PreciseVolumeMediaKey, flags: CGEventFlags) {
         guard AppFeature.mixer.isAvailable, flags.isDisjoint(with: [.maskCommand, .maskControl]),
               !flags.contains(.maskAlternate) || flags.contains(.maskShift) else { return }
-        if NotchSupport.routes(.volume), NotchService.shared.showsIndicators {
+        if NotchSupport.routes(.volume), NotchService.shared.acceptsIndicators {
             NotchService.shared.noteNativeVolumeKey(key)
         }
         AppVolumeMixer.shared.refreshNativeKeyLevelIfUnobserved(key)
@@ -254,7 +254,6 @@ final class PreciseVolumeRollerService: ObservableObject {
         let action = notchKeyGate.handle(
             keyCode: code, state: state, isRepeat: nsEvent.data1 & 1 != 0,
             enabled: NotchSupport.routes(.volume) && NotchService.shared.acceptsIndicators,
-            acceptsNewPress: NotchService.shared.showsIndicators,
             hasVolume: mixer.systemOutputVolume != nil, hasMute: mixer.systemOutputMuted != nil,
             option: event.flags.contains(.maskAlternate), shift: event.flags.contains(.maskShift),
             commandOrControl: event.flags.contains(.maskCommand) || event.flags.contains(.maskControl))

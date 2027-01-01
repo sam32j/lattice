@@ -45,14 +45,10 @@ enum NotchMusicVisibilityTests {
         func compactCompanions(of primary: NotchCompactActivity) -> [NotchCompactActivity] {
             primary == .timer ? timerCompanions : []
         }
-        var showsCompactActivityPicker = false
-        var compactActivityPickerLayout = NotchActivityPickerLayout(
-            count: 2, labelWidth: 80, stripSize: CGSize(width: 300, height: 32), screenWidth: 1440)
         var hiddenInFullscreen = false
         var running = true
         var suspended = false
         var expanded = false
-        var peeking = false
         var showingSections = false
         var lastVisitedSections = false
         var showingCommandBar = false
@@ -267,21 +263,25 @@ enum NotchMusicVisibilityTests {
             defaults.set(true, forKey: DefaultsKey.notchOpenOnHover)
             defaults.set(true, forKey: DefaultsKey.notchHideUntilHover)
             service.syncVisibleConsumers()
-            suite.expect(!reader.running && service.hiddenUntilHover,
-                   "hidden mode stops the resting music reader even with cached playing metadata")
-            // Set to show activity, it shows the song's strip, and paused it
+            // Hidden while idle, it shows the song's strip, and paused it
             // keeps reading so the next song can bring it into view.
-            defaults.set(true, forKey: DefaultsKey.notchHiddenShowsActivity)
-            service.syncVisibleConsumers()
             suite.expect(reader.running && service.compactActivity == .music && !service.hiddenUntilHover,
-                   "a hidden island set to show activity reads the song and shows its strip")
+                   "an island hidden while idle reads the song and shows its strip")
             reader.playback = .init(isPlaying: false)
             service.syncVisibleConsumers()
             suite.expect(reader.running && service.compactActivity == nil && service.hiddenUntilHover,
-                   "paused and out of sight, a hidden island set to show activity keeps reading for the next song")
-            defaults.set(false, forKey: DefaultsKey.notchHiddenShowsActivity)
+                   "paused and out of sight, a hidden island keeps reading for the next song")
+            defaults.set(false, forKey: DefaultsKey.notchShowPlayingMusic)
             service.syncVisibleConsumers()
-            suite.expect(!reader.running, "turning that choice off stops the hidden island's music reader again")
+            suite.expect(!reader.running, "turning music's own live activity off stops the hidden island's music reader")
+            // The new song's notice is an indicator with a switch of its own.
+            let announces = defaults.object(forKey: DefaultsKey.notchTrackChange)
+            defaults.set(true, forKey: DefaultsKey.notchTrackChange)
+            service.syncVisibleConsumers()
+            suite.expect(reader.running && service.hiddenUntilHover,
+                   "set to announce new songs, a hidden island keeps reading for them without showing activity")
+            defaults.set(announces, forKey: DefaultsKey.notchTrackChange)
+            service.syncVisibleConsumers()
             reader.playback = .init(isPlaying: true)
             service.selected = .music
             service.expanded = true
@@ -290,6 +290,7 @@ enum NotchMusicVisibilityTests {
             service.collapse()
             suite.expect(!reader.running && service.hiddenUntilHover,
                    "closing hidden music controls releases their reader again")
+            defaults.set(true, forKey: DefaultsKey.notchShowPlayingMusic)
             defaults.set(false, forKey: DefaultsKey.notchHideUntilHover)
             defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
             service.syncVisibleConsumers()
@@ -333,8 +334,7 @@ enum NotchMusicVisibilityTests {
         service.activitySelection.select(.timer, available: service.compactActivities)
         suite.expect(service.compactCompanion == nil,
                      "the production Timer selection does not borrow the active download wing")
-        service.activitySelection.select(.timer, companion: .downloads,
-                                         available: service.compactActivities, companions: [.downloads])
+        service.activitySelection.pair(.downloads, with: .timer)
         suite.expect(service.compactCompanion == .downloads,
                      "the production strip shows only the explicitly selected companion")
         service.activitySelection.select(.timer, available: service.compactActivities)
@@ -409,7 +409,41 @@ enum NotchMusicVisibilityTests {
         naming.notice = notice
         suite.expect(naming.surfaceShift == naming.geometry.noticeShift(notice.wings(in: naming.geometry)),
                      "a notice over the strip keeps its own sides")
+        // A short notice grows the activity's sides alike, so the island's
+        // centre stays put as it comes and goes, and neither side draws in.
+        suite.expect(naming.activityWings == NotchNoticeWings(leading: musicWing, trailing: musicWing),
+                     "a song's name, which follows the pointer, is not part of the strip a notice covers")
+        var copied = NotchNotice(event: .clipboard, title: "", detail: "Copied", symbol: "doc.on.clipboard")
+        let alone = copied.preferredWings
+        suite.expect(alone.trailing > alone.leading, "precondition: a copy alone reaches further toward its word")
+        naming.namedMusicWings = nil
         naming.notice = nil
+        naming.persistentMicMuteExtraWidth = 24
+        naming.persistentMicMuteShift = 12
+        for activity in [nil, NotchNoticeWings(leading: 38, trailing: 60), NotchNoticeWings(leading: 72, trailing: 46)] {
+            naming.watchStripWings = activity
+            let strip = naming.surfaceSize, shift = naming.surfaceShift
+            copied.coveredWings = naming.activityWings
+            naming.notice = copied
+            suite.expect(naming.surfaceShift == shift && naming.surfaceSize.width >= strip.width,
+                         "a copy over an activity keeps the island's centre and never narrows it")
+            let wings = copied.preferredWings
+            suite.expect(wings.leading >= alone.leading && wings.trailing >= alone.trailing
+                         && (naming.surfaceSize.width == strip.width || wings.leading == alone.leading
+                             || wings.trailing == alone.trailing),
+                         "a copy over an activity fits its word and grows no further than it needs")
+            naming.notice = nil
+        }
+        naming.watchStripWings = nil
+        naming.persistentMicMuteExtraWidth = 0
+        naming.persistentMicMuteShift = 0
+        for kept in [notice, NotchNotice(event: .download, title: "Completed", detail: "Archive.zip", symbol: "arrow.down"),
+                     NotchNotice(event: .volume, title: "Volume", detail: "50%", symbol: "speaker.wave.2", level: 0.5)] {
+            var covering = kept
+            covering.coveredWings = NotchNoticeWings(leading: 90, trailing: 50)
+            suite.expect(covering.preferredWings == kept.preferredWings,
+                         "names, messages and levels keep the sides their content asks for")
+        }
         naming.expanded = true
         suite.expect(naming.surfaceShift == 0, "the open island stays on the camera's centre")
         naming.expanded = false

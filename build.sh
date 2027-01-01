@@ -367,6 +367,7 @@ if (( TEST )); then
         Sources/Lattice/Services/VideoDownloader/VideoDownloaderJob.swift
         Sources/Lattice/Core/QuitProtectionSupport.swift
         Sources/Lattice/Core/OutgoingDrag.swift
+        Sources/Lattice/Core/ScreenArrangement.swift
         Sources/Lattice/Core/QuitProtectionStrings.swift
         Sources/Lattice/Core/CaptureInterfaceStrings.swift
         Sources/Lattice/Core/LiquidGlassSupport.swift

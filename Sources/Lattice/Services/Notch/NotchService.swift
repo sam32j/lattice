@@ -24,12 +24,38 @@ struct NotchNotice: Equatable {
     /// A banner that replaces one still on screen keeps at least its wings,
     /// so a burst of messages does not resize the island with each one.
     var minimumWings = NotchNoticeWings.zero
+    /// The sides of the live activity it shows over beside a camera, read once
+    /// as it arrives so its width holds still while it shows.
+    var coveredWings: NotchNoticeWings? = nil
     /// Actual battery percentage (0–100) for `.battery` and `.accessory` notices.
     var batteryPercent: Int? = nil
     /// Whether the Mac battery is plugged in / charging for `.battery` notices.
     var batteryCharging: Bool = false
     /// macOS CoreTypes UTType identifier for rendered `.accessory` product artwork.
     var productTypeID: String? = nil
+    /// Everything a notice switching among a few readings can say, this one
+    /// included. It keeps the room of the widest, so the island holds still
+    /// from one to the next.
+    var choices: [Words] = []
+
+    struct Words: Equatable {
+        let title: String
+        let detail: String
+    }
+
+    /// The mark of a copied link Detrack URL took trackers out of.
+    static let cleanedLinkSymbol = "link"
+
+    var isCleanedLink: Bool {
+        event == .clipboard && symbol == Self.cleanedLinkSymbol
+    }
+
+    /// A mark that says it all, with one word beside it: a copy, the
+    /// microphone, Caps Lock. A charge is a reading, which shrinks instead.
+    var isSingleWord: Bool {
+        title.isEmpty && !detail.isEmpty && level == nil && notification == nil
+            && event != .battery && event != .accessory
+    }
 
     enum ClickTarget: Hashable {
         case event(NotchEvent, title: String, detail: String?)
@@ -48,9 +74,27 @@ struct NotchNotice: Equatable {
         return geometry.noticeWings(preferredWings)
     }
 
+    /// The sides its content asks for. Over a live activity a short notice
+    /// grows both of the activity's sides alike instead, and only as far as it
+    /// needs: fitted to its own content, the whole island seemed to slip
+    /// sideways each time one came and went.
+    var preferredWings: NotchNoticeWings {
+        let fitted = contentWings
+        guard let coveredWings, holdsActivityCentre else { return fitted }
+        let growth = max(0, fitted.leading - coveredWings.leading, fitted.trailing - coveredWings.trailing)
+        return NotchNoticeWings(leading: coveredWings.leading + growth, trailing: coveredWings.trailing + growth)
+    }
+
+    /// A mark with a word, a reading or an input source beside it. A long name
+    /// or a message keeps its own sides, which would leave a wide empty band.
+    private var holdsActivityCentre: Bool {
+        level == nil && notification == nil && event != .track && event != .accessory
+            && (title.isEmpty || !choices.isEmpty)
+    }
+
     /// Each side as wide as what it shows, so neither ends in a band of
     /// empty black: the island reaches further toward its wider side.
-    var preferredWings: NotchNoticeWings {
+    private var contentWings: NotchNoticeWings {
         if let notification {
             let fitted = NotchNotificationBannerLayout.wings(for: notification)
             return NotchNoticeWings(leading: max(minimumWings.leading, fitted.leading),
@@ -85,6 +129,7 @@ struct NotchNotice: Equatable {
             let trailingWidth = fitted(max(detailWidth, maxPercentWidth) + 6)
             return NotchNoticeWings(leading: leadingWidth, trailing: trailingWidth)
         }
+        for words in choices { leading = max(leading, measured(words.title)) }
         // An empty title leaves the mark alone, without the space after it.
         let mark = fitted(leading > 0 ? leading + 18 + 8 : 18)
         guard level == nil else { return NotchNoticeWings(leading: mark, trailing: mark) }
@@ -105,7 +150,8 @@ struct NotchNotice: Equatable {
             let maxTextWidth = max(mutedWidth, unmutedWidth, detailWidth)
             return NotchNoticeWings(leading: mark, trailing: fitted(maxTextWidth))
         }
-        return NotchNoticeWings(leading: mark, trailing: fitted((detail as NSString).size(withAttributes: [.font: font]).width))
+        let widestDetail = choices.reduce(measured(detail)) { max($0, measured($1.detail)) }
+        return NotchNoticeWings(leading: mark, trailing: fitted(widestDetail))
     }
 
     /// The wider side, for what still takes one width for both.
@@ -212,7 +258,6 @@ final class NotchService: ObservableObject {
     /// True when macOS refused the island's own shortcut, so Settings can say so.
     @Published private(set) var shortcutRegistrationFailed = false
     private let hotkey = QuickToolHotkey(id: 81)
-    @Published private(set) var peeking = false
     @Published private(set) var dragPlaceholder = false
     weak var directMediaDropWorkspace: MediaWorkspaceSelection?
     @Published private(set) var choosingFileDropDestination = false
@@ -392,7 +437,6 @@ final class NotchService: ObservableObject {
     private var activitySelection = NotchActivitySelection()
     /// When the current timer activity began, to rank it against an event's countdown.
     private var timerActivityBegan: Date?
-    private var activityPickerMenuOpen = false
     private var hoverState = NotchHoverState()
     private var openedByHover = false
     /// A click inside the open island, which may be what brings another app forward.
@@ -510,6 +554,10 @@ final class NotchService: ObservableObject {
     private var coverageSnapshot: Set<CGDirectDisplayID>?
     private var menuSpaceReading = false
     private var menuSpaceGeneration = 0
+    /// Pending while the menus cannot be read: the next try, and when the
+    /// room last measured is given up.
+    private var menuSpaceRetry: DispatchWorkItem?
+    private var menuSpaceWithdrawal: DispatchWorkItem?
     private var menuBarMeasurements = NotchMenuBarMeasurements()
     private var screenRefreshWork: DispatchWorkItem?
     private var preferenceSyncWork: DispatchWorkItem?
@@ -572,19 +620,19 @@ final class NotchService: ObservableObject {
     private var hiddenUntilHover: Bool {
         !hiddenInFullscreen && UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
             && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && !expanded && !peeking && !dragPlaceholder
-            // Set to show activity, it comes into sight while one runs or a
-            // notice shows. Closed beside a simulated cutout with no room
-            // from the menus, it draws no activity, so it keeps waiting for
-            // the pointer to reach its place.
-            && !(NotchSupport.hiddenShowsActivity() && (notice != nil
-                || compactActivity != nil && (geometry.isNotched || geometry.compactSideRoom != nil)))
+            // Only an idle island hides: a notice or a running activity
+            // brings it into sight, each by its own switch.
+            && !expanded && !dragPlaceholder && notice == nil
+            // Closed beside a simulated cutout with no room from the menus,
+            // it draws no activity, so it keeps waiting for the pointer to
+            // reach its place.
+            && !(compactActivity != nil && (geometry.isNotched || geometry.compactSideRoom != nil))
     }
 
     /// Full screen keeps a clickable black cutout until the user opens it.
     /// Only live activity hides there: an indicator still shows as a notice.
     var fullscreenCompact: Bool {
-        hiddenInFullscreen && !expanded && !peeking && notice == nil
+        hiddenInFullscreen && !expanded && notice == nil
     }
 
     /// A simulated cutout covers no camera, so in full screen it stays out
@@ -726,43 +774,8 @@ final class NotchService: ObservableObject {
         return began >= countdown.event.start.addingTimeInterval(-calendar.countdownLeadTime)
     }
 
-    /// Hover-to-open only: in click-to-open mode the closed island shows no
-    /// more than it does at rest, and its activities live in the right-click menu.
-    var showsCompactActivityPicker: Bool {
-        UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && (inside || activityPickerMenuOpen) && !hiddenInFullscreen && !hiddenUntilHover && !expanded && !peeking
-            && !dragPlaceholder && notice == nil
-            && compactActivities.count > 1
-    }
-
-    var compactActivityPickerLayout: NotchActivityPickerLayout {
-        let activities = compactActivities
-        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        let labelWidth = activities.map {
-            ($0.title(L10n.shared.language) as NSString).size(withAttributes: [.font: font]).width
-        }.max() ?? 0
-        let combinations = compactActivityCombinations
-        let sizes = activities.map { compactStripSize(for: $0) }
-            + combinations.map { compactStripSize(for: $0.primary, companion: $0.companion) }
-        // Switching the chosen strip must not move the buttons under the pointer.
-        let strip = CGSize(width: sizes.map(\.width).max() ?? geometry.cameraWidth,
-                           height: sizes.map(\.height).max() ?? geometry.stripHeight)
-        return NotchActivityPickerLayout(count: activities.count, labelWidth: labelWidth,
-                                         stripSize: strip, screenWidth: geometry.screen.width,
-                                         hasCombinations: !combinations.isEmpty)
-    }
-
-    func selectCompactActivity(_ activity: NotchCompactActivity) {
-        guard compactActivities.contains(activity) else { return }
-        hoverWork?.cancel(); hoverWork = nil
-        switchCompactSelection {
-            activitySelection.select(activity, available: compactActivities)
-        }
-    }
-
-    /// The picker keeps its size whatever is chosen, so the choice moves inside
-    /// the surface, the highlight sliding and the strip changing in place,
-    /// instead of the whole content fading through the host.
+    /// The strip changes in place, instead of the whole content fading
+    /// through the host.
     private func switchCompactSelection(_ change: () -> Void) {
         let animation: Animation? = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             ? nil : .smooth(duration: 0.26)
@@ -771,22 +784,22 @@ final class NotchService: ObservableObject {
             change()
         }
         // A song chosen away is not music disappearing, which the host would
-        // fade out through the whole picker as another activity takes its place.
+        // fade out as another activity takes its place.
         presentedMusic = nil
         refreshPresentation()
     }
 
-    // MARK: - Activity menu (click-to-open mode)
+    // MARK: - Activity menu
 
     /// macOS gives right-clicks at the screen's top edge and over the camera
     /// to the menu bar, above the island's own window, so they never reach it.
-    /// In click-to-open mode a session tap catches a right-click on the closed
-    /// island first, while an activity is live, and keeps it from the menu bar.
+    /// A session tap catches a right-click on the island first and keeps it
+    /// from the menu bar, unless the closed island has no activity to list.
     private var rightClickTap: CFMachPort?
     private var rightClickTapSource: CFRunLoopSource?
 
     private func syncRightClickTap() {
-        let wanted = running && !UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover) && AXIsProcessTrusted()
+        let wanted = running && AXIsProcessTrusted()
         if wanted, rightClickTap == nil { startRightClickTap() }
         else if !wanted { stopRightClickTap() }
     }
@@ -829,9 +842,8 @@ final class NotchService: ObservableObject {
         let displayTop = displayID.map { CGDisplayBounds($0).minY } ?? 0
         guard type == .rightMouseDown,
               event.getIntegerValueField(.eventSourceUserData) != Self.rightClickReissueMarker,
-              (0..<1.5).contains(event.location.y - displayTop), running, !suspended, !expanded, !peeking,
-              !UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
-              !compactActivities.isEmpty else { return Unmanaged.passUnretained(event) }
+              (0..<1.5).contains(event.location.y - displayTop), running, !suspended,
+              expanded || !compactActivities.isEmpty else { return Unmanaged.passUnretained(event) }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let point = CGPoint(x: event.location.x, y: primaryHeight - event.location.y)
         guard windowHost?.containsHover(point) == true || windowHost?.contains(point) == true,
@@ -846,21 +858,25 @@ final class NotchService: ObservableObject {
         return nil
     }
 
-    /// Click-to-open: a right-click on the closed island lists the live
-    /// activities, and nothing else opens there. True when it was answered.
+    /// A right-click on the closed island lists the live activities, and
+    /// nothing else opens there. True when it was answered.
     func handleClosedIslandRightClick(event: NSEvent?) -> Bool {
-        guard !expanded, !peeking, !UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover) else { return false }
+        guard !expanded else { return false }
+        // The click asks for the menu, not for the page: a hover opening on
+        // its way is dropped, and stays so until the pointer leaves.
+        if !compactActivities.isEmpty, UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover) {
+            hoverWork?.cancel(); hoverWork = nil
+            hoverState.close(pointerInside: inside)
+        }
         showActivityMenu(with: event)
         return true
     }
 
-    /// The closed island's right-click menu: every live activity once. A row
-    /// shows that activity alone; a row that can share the island with the
-    /// one shown opens a flyout to attach it beside it, or to detach the pair.
-    /// Nothing opens while no activity is live.
-    func showActivityMenu(with event: NSEvent? = nil) {
+    /// Every live activity once, for the island's menus. A row shows that
+    /// activity alone; one that can share the island with the activity shown,
+    /// or already does, has its choices in a flyout instead.
+    func activityMenuRows() -> [NotchActivityMenuRow] {
         let live = compactActivities
-        guard !live.isEmpty else { return }
         let language = L10n.shared.language
         // What the island draws: a new song waiting for its notice is held
         // back there, so the marked row and the attach target follow that.
@@ -872,6 +888,55 @@ final class NotchService: ObservableObject {
         func pairsNow(_ a: NotchCompactActivity, _ b: NotchCompactActivity) -> Bool {
             compactCompanions(of: a).contains(b) || compactCompanions(of: b).contains(a)
         }
+        return live.map { activity in
+            let select: () -> Void = { [weak self] in
+                self?.chooseActivity { $0.select(activity, available: $1) }
+            }
+            let alone = NotchActivityMenuRow.Choice(title: NotchActivityMenuStrings.showAlone(language), run: select)
+            var choices: [NotchActivityMenuRow.Choice] = []
+            if let main, let companion, activity == main || activity == companion {
+                // A row with a flyout opens it instead of acting, so showing
+                // the companion alone lives there.
+                if activity == companion { choices.append(alone) }
+                choices.append(.init(title: activity == main
+                    ? NotchActivityMenuStrings.detach(companion.title(language), language: language)
+                    : NotchActivityMenuStrings.detach(from: main.title(language), language: language)) { [weak self] in
+                        self?.chooseActivity { $0.unpair(keeping: main, available: $1) }
+                    })
+            } else if let main, companion == nil, activity != main,
+                      NotchSupport.canPair(main, activity), pairsNow(main, activity) {
+                choices = [alone, .init(title: NotchActivityMenuStrings.attach(to: main.title(language), language: language)) {
+                    [weak self] in self?.chooseActivity { selection, _ in selection.pair(activity, with: main) }
+                }]
+            }
+            return NotchActivityMenuRow(activity: activity, title: activity.title(language),
+                                        mark: activity == main ? .shown : activity == companion ? .beside : .none,
+                                        choices: choices) { [weak self] in
+                // Only an activity already chosen, and shown alone, has nothing
+                // to do; picking the one shown automatically makes it the choice.
+                guard let self, activity != main || companion != nil
+                        || self.activitySelection.preferred != activity || self.expanded else { return }
+                select()
+            }
+        }
+    }
+
+    func hideActivities() {
+        chooseActivity { $0.hide(available: $1) }
+    }
+
+    /// The choice is about the closed island, so an open one closes to show it.
+    private func chooseActivity(_ change: (inout NotchActivitySelection, [NotchCompactActivity]) -> Void) {
+        let live = compactActivities
+        switchCompactSelection { change(&activitySelection, live) }
+        if expanded { collapse() }
+    }
+
+    /// The closed island's right-click menu. Nothing opens while no activity
+    /// is live.
+    func showActivityMenu(with event: NSEvent? = nil) {
+        let rows = activityMenuRows()
+        guard !rows.isEmpty else { return }
         let menu = NSMenu()
         menu.autoenablesItems = false
         func item(_ title: String, _ run: @escaping () -> Void) -> NSMenuItem {
@@ -881,58 +946,21 @@ final class NotchService: ObservableObject {
             item.representedObject = action
             return item
         }
-        for activity in live {
-            let row = item(activity.title(language)) { [weak self] in
-                // Only an activity already chosen, and shown alone, has nothing
-                // to do; picking the one shown automatically makes it the choice.
-                guard let self, activity != main || companion != nil || self.activitySelection.preferred != activity else { return }
-                self.switchCompactSelection { self.activitySelection.select(activity, available: self.compactActivities) }
-            }
-            row.state = activity == main ? .on : activity == companion ? .mixed : .off
+        for entry in rows {
+            let row = item(entry.title, entry.run)
+            row.state = entry.mark == .shown ? .on : entry.mark == .beside ? .mixed : .off
             // The companion shares the island: a split mark, not the mixed dash.
             row.mixedStateImage = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
-            if let main, let companion, activity == main || activity == companion {
-                let title = activity == main
-                    ? NotchActivityMenuStrings.detach(companion.title(language), language: language)
-                    : NotchActivityMenuStrings.detach(from: main.title(language), language: language)
+            if !entry.choices.isEmpty {
                 let flyout = NSMenu()
-                // A row with a flyout opens it instead of acting, so showing
-                // the companion alone lives here.
-                if activity == companion {
-                    flyout.addItem(item(NotchActivityMenuStrings.showAlone(language)) { [weak self] in
-                        guard let self else { return }
-                        self.switchCompactSelection { self.activitySelection.select(activity, available: self.compactActivities) }
-                    })
-                }
-                flyout.addItem(item(title) { [weak self] in
-                    guard let self else { return }
-                    self.switchCompactSelection {
-                        self.activitySelection.unpair(keeping: main, available: self.compactActivities)
-                    }
-                })
-                row.submenu = flyout
-            } else if let main, companion == nil, activity != main,
-                      NotchSupport.canPair(main, activity), pairsNow(main, activity) {
-                let flyout = NSMenu()
-                flyout.addItem(item(NotchActivityMenuStrings.showAlone(language)) { [weak self] in
-                    guard let self else { return }
-                    self.switchCompactSelection { self.activitySelection.select(activity, available: self.compactActivities) }
-                })
-                flyout.addItem(item(NotchActivityMenuStrings.attach(to: main.title(language), language: language)) {
-                    [weak self] in
-                    guard let self else { return }
-                    self.switchCompactSelection { self.activitySelection.pair(activity, with: main) }
-                })
+                for choice in entry.choices { flyout.addItem(item(choice.title, choice.run)) }
                 row.submenu = flyout
             }
             menu.addItem(row)
         }
         menu.addItem(.separator())
-        let hide = item(NotchActivityMenuStrings.hide(language)) { [weak self] in
-            guard let self else { return }
-            self.switchCompactSelection { self.activitySelection.hide(available: self.compactActivities) }
-        }
-        hide.isEnabled = main != nil
+        let hide = item(NotchActivityMenuStrings.hide(L10n.shared.language)) { [weak self] in self?.hideActivities() }
+        hide.isEnabled = rows.contains { $0.mark == .shown }
         menu.addItem(hide)
         // From the triggering click, the menu follows a held button: press,
         // drag onto an item, release to choose it.
@@ -940,16 +968,6 @@ final class NotchService: ObservableObject {
             NSMenu.popUpContextMenu(menu, with: event, for: view)
         } else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        }
-    }
-
-    func selectCompactCombination(_ combination: NotchActivityCombination) {
-        let companions = compactCompanions(of: combination.primary)
-        guard companions.contains(combination.companion) else { return }
-        hoverWork?.cancel(); hoverWork = nil
-        switchCompactSelection {
-            activitySelection.select(combination.primary, companion: combination.companion,
-                                     available: compactActivities, companions: companions)
         }
     }
 
@@ -961,13 +979,6 @@ final class NotchService: ObservableObject {
                                        calendar: hasCalendarActivity, music: hasMusicActivity)
     }
 
-    /// Every pair the picker offers, in the activities' own order.
-    var compactActivityCombinations: [NotchActivityCombination] {
-        compactActivities.flatMap { primary in
-            compactCompanions(of: primary).map { NotchActivityCombination(primary: primary, companion: $0) }
-        }
-    }
-
     /// A single activity never borrows another activity's wing implicitly:
     /// only a chosen plus pairs.
     var compactCompanion: NotchCompactActivity? {
@@ -976,7 +987,7 @@ final class NotchService: ObservableObject {
     }
 
     private var compactActivityIsVisible: Bool {
-        !fullscreenCompact && !expanded && (!peeking || !geometry.floats) && !dragPlaceholder
+        !fullscreenCompact && !expanded && !dragPlaceholder
             && (notice == nil || (notice?.event == .track && compactActivity == .music))
             && compactActivity != nil
     }
@@ -987,13 +998,13 @@ final class NotchService: ObservableObject {
     /// song back, but the strip is still the music's: a quick second swipe
     /// there must not find the swipe switched off and blocked until lift.
     private var musicLeadsAcrossTrackChange: Bool {
-        awaitsTrackNotice && !expanded && !peeking
+        awaitsTrackNotice && !expanded
             && activitySelection.display(available: compactActivities,
                                          pairs: { compactCompanions(of: $0).contains($1) }).primary == .music
     }
 
     private var compactMusicSwipeIsVisible: Bool {
-        musicLeadsAcrossTrackChange || NotchMusicSwipeController.permitsCompact(stripVisible: compactMusicIsVisible, expanded: expanded, peeking: peeking,
+        musicLeadsAcrossTrackChange || NotchMusicSwipeController.permitsCompact(stripVisible: compactMusicIsVisible, expanded: expanded,
             trackNotice: notice?.event == .track, noticeExpanded: noticeExpanded, noticeCanPresent: noticeCanPresent)
     }
 
@@ -1002,7 +1013,7 @@ final class NotchService: ObservableObject {
     /// view reads playback live, so it kept drawing what rests under the
     /// song for that frame.
     var lingeringMusic: NotchCompactMusicSnapshot? {
-        guard let presentedMusic, departingMusic == nil, compactActivity == nil, !expanded, !peeking,
+        guard let presentedMusic, departingMusic == nil, compactActivity == nil, !expanded,
               notice == nil, !dragPlaceholder else { return nil }
         return heldMusic ?? presentedMusic
     }
@@ -1014,12 +1025,7 @@ final class NotchService: ObservableObject {
     /// On the island's own display unless `base` is another display's.
     private func compactGeometry(for activity: NotchCompactActivity?, companion: NotchCompactActivity? = nil,
                                  base: NotchGeometry? = nil) -> NotchGeometry {
-        var geometry = base ?? self.geometry
-        if base == nil, showsCompactActivityPicker {
-            let room = max(0, (geometry.screen.width - 24 - NotchActivityPickerLayout.horizontalInset * 2
-                               - geometry.cameraWidth) / 2)
-            geometry.compactSideRoom = min(geometry.compactSideRoom ?? 0, room)
-        }
+        let geometry = base ?? self.geometry
         // Hovered, the strip's wings step out of the system pill's reach,
         // as long as that still fits the room the menus left beside the
         // camera: past it, the menus keep their room.
@@ -1389,7 +1395,7 @@ final class NotchService: ObservableObject {
         // The Command Bar keeps the island black, as its drop is: it changes
         // height with every keystroke, and the glass is drawn a frame behind
         // the shape, which showed rows outside it for that frame.
-        (expanded && !showingCommandBar) || peeking || dragPlaceholder || noticeExpanded
+        (expanded && !showingCommandBar) || dragPlaceholder || noticeExpanded
     }
 
     /// Persistent red mute indicator on the right wing of the Dynamic Island
@@ -1404,7 +1410,7 @@ final class NotchService: ObservableObject {
     }
 
     private var wantsPersistentMicMuteIndicator: Bool {
-        needsMicMuteRoom && !peeking && !dragPlaceholder && !showsCompactActivityPicker && notice == nil
+        needsMicMuteRoom && !dragPlaceholder && notice == nil
     }
 
     // Measure during the transient notice so the persistent indicator can
@@ -1521,15 +1527,13 @@ final class NotchService: ObservableObject {
         if fullscreenCompact { return geometry.bareCutout }
         if expanded { return showingCommandBar ? commandBarSurfaceSize : expandedSize }
         if dragPlaceholder {
-            return CGSize(width: geometry.peek.width,
+            return CGSize(width: geometry.dropHintWidth,
                           height: geometry.safeContentTop + NotchLayout.dropHintHeight + NotchLayout.dropHintInset)
         }
         if let notice, noticeExpanded {
             return geometry.notificationPreviewSize(
                 contentHeight: notice.previewContentHeight(width: geometry.notificationPreviewContentWidth))
         }
-        if peeking, notice == nil { return geometry.peek }
-        if showsCompactActivityPicker, notice == nil { return compactActivityPickerLayout.size }
         // An indicator grows and follows the pointer as the activity it covers does.
         let closed = hoverRestingSurface
         return hoverEmphasized
@@ -1596,14 +1600,14 @@ final class NotchService: ObservableObject {
 
     /// How far down the hovered island follows the pointer at `point`.
     private func pointerDrop(at point: CGPoint) -> CGFloat {
-        guard geometry.cameraCapsule, !geometry.floats, !showsCompactActivityPicker else { return 0 }
+        guard geometry.cameraCapsule, !geometry.floats else { return 0 }
         return NotchHoverEmphasis.drop(pointerY: point.y, top: geometry.screen.maxY - geometry.floatingDrop,
                                        height: hoverRestingSurface.size.height)
     }
 
     /// Where the hovered island leans, read from the pointer at `point`.
     private func pointerLean(at point: CGPoint) -> CGFloat {
-        guard geometry.cameraCapsule, !geometry.floats, !showsCompactActivityPicker,
+        guard geometry.cameraCapsule, !geometry.floats,
               let camera = geometry.physicalCamera else { return 0 }
         // Bare, the island is the system's pill, which follows the pointer itself.
         let width = hoverRestingSurface.size.width
@@ -1614,7 +1618,7 @@ final class NotchService: ObservableObject {
     /// Beside a camera, the Screen Watcher strip keeps its left wing snug to
     /// the eye icon while letting the right wing fit the live reading.
     var watchStripWings: NotchNoticeWings? {
-        guard !peeking, !showsCompactActivityPicker, !geometry.floats, compactActivity == .watch else { return nil }
+        guard !geometry.floats, compactActivity == .watch else { return nil }
         let strip = compactActivityGeometry
         let trailing = strip.compactActivityWingWidth
         guard trailing > 0 else { return nil }
@@ -1626,7 +1630,7 @@ final class NotchService: ObservableObject {
     /// Alone beside a camera, the calendar strip's right wing hugs the time
     /// left while the left wing keeps the title stacked over its time.
     var calendarStripWings: NotchNoticeWings? {
-        guard !peeking, !showsCompactActivityPicker, !geometry.floats, compactActivity == .calendar,
+        guard !geometry.floats, compactActivity == .calendar,
               compactCompanion == nil, let countdown = NotchCalendarService.shared.countdown else { return nil }
         let strip = compactActivityGeometry
         let leading = strip.compactActivityWingWidth
@@ -1635,6 +1639,19 @@ final class NotchService: ObservableObject {
                                                       reading: NotchCalendarSupport.currentReading(countdown))
         guard trailing < leading else { return nil }
         return NotchNoticeWings(leading: leading, trailing: trailing)
+    }
+
+    /// The sides of the activity showing beside a camera, with the muted
+    /// microphone's place on its right. A song's name comes and goes with the
+    /// pointer, so the music strip counts without it.
+    var activityWings: NotchNoticeWings? {
+        guard !geometry.floats, !fullscreenCompact, compactActivity != nil else { return nil }
+        let strip = compactActivityGeometry
+        let wing = strip.compactActivityWingWidth
+        guard wing > 0, !strip.compactActivityUsesFooter else { return nil }
+        var wings = watchStripWings ?? calendarStripWings ?? NotchNoticeWings(leading: wing, trailing: wing)
+        wings.trailing += persistentMicMuteExtraWidth
+        return wings
     }
 
     /// How far the island's centre sits right of the camera's. Only a closed
@@ -1647,7 +1664,7 @@ final class NotchService: ObservableObject {
             // Hovered, it grows all around its place instead.
             return geometry.besideShift(width: besideHoverRestingSize?.width ?? surfaceSize.width) ?? 0
         }
-        guard !geometry.floats, !fullscreenCompact, !expanded, !peeking, !dragPlaceholder else { return 0 }
+        guard !geometry.floats, !fullscreenCompact, !expanded, !dragPlaceholder else { return 0 }
         if noticeExpanded { return 0 }
         let leanShift = hoverLeanShift
         if let notice { return noticeGeometry.noticeShift(notice.wings(in: noticeGeometry)) + leanShift }
@@ -1665,7 +1682,7 @@ final class NotchService: ObservableObject {
 
     /// How far the hovered island's centre leans toward the pointer.
     private var hoverLeanShift: CGFloat {
-        guard hoverEmphasized, hoverLean != 0, notice != nil || !showsCompactActivityPicker else { return 0 }
+        guard hoverEmphasized, hoverLean != 0 else { return 0 }
         let resting = hoverRestingSurface
         return NotchHoverEmphasis.shift(from: resting.size, geometry: geometry, reach: resting.reach, lean: hoverLean)
     }
@@ -1675,8 +1692,8 @@ final class NotchService: ObservableObject {
     /// bottom, as a cover in the middle of its end, instead of at the top.
     var hoverCentredContentHeight: CGFloat? {
         if let resting = besideHoverRestingSize { return resting.height }
-        guard hoverEmphasized, geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded, !peeking,
-              !dragPlaceholder, !noticeExpanded, notice != nil || !showsCompactActivityPicker else { return nil }
+        guard hoverEmphasized, geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded,
+              !dragPlaceholder, !noticeExpanded else { return nil }
         let resting = hoverRestingSurface.size
         guard NotchHoverEmphasis.systemPill(from: resting, geometry: geometry) == nil else { return nil }
         return resting.height
@@ -1686,8 +1703,8 @@ final class NotchService: ObservableObject {
     /// following the pointer upward around a camera capsule.
     var surfaceLift: CGFloat {
         if besideHoverRestingSize != nil { return NotchHoverEmphasis.sideGrowth / 2 }
-        guard geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded, !peeking,
-              !dragPlaceholder, !noticeExpanded, notice != nil || !showsCompactActivityPicker,
+        guard geometry.cameraCapsule, !geometry.floats, !fullscreenCompact, !expanded,
+              !dragPlaceholder, !noticeExpanded,
               hoverEmphasized else { return 0 }
         return NotchHoverEmphasis.liftUp(geometry: geometry, drop: hoverDrop)
     }
@@ -1701,8 +1718,8 @@ final class NotchService: ObservableObject {
     }
 
     /// A floating capsule's closed strips run from one round end to the
-    /// other and are as wide as what they show. Open, peeking or choosing an
-    /// activity, it takes the island's own sizes. Nil when the island hangs.
+    /// other and are as wide as what they show. Open, it takes the island's
+    /// own sizes. Nil when the island hangs.
     private var capsuleSurfaceSize: CGSize? {
         guard geometry.floats, !fullscreenCompact, !expanded, !dragPlaceholder else { return nil }
         if let notice, !(notice.event == .track && compactActivity == .music) { return noticeExpanded ? nil : capsuleNoticeSize(notice) }
@@ -1712,8 +1729,7 @@ final class NotchService: ObservableObject {
 
     /// The closed capsule before the hover, showing no notice.
     private var capsuleRestingSize: CGSize? {
-        guard geometry.floats, !fullscreenCompact, !expanded, !dragPlaceholder, !peeking,
-              !showsCompactActivityPicker else { return nil }
+        guard geometry.floats, !fullscreenCompact, !expanded, !dragPlaceholder else { return nil }
         // At rest the charge or the allowance fits inside the bare capsule.
         return compactActivity.map { capsuleStripSize(for: $0, companion: compactCompanion) }
             ?? geometry.restingSize(showsContent: false)
@@ -1742,8 +1758,16 @@ final class NotchService: ObservableObject {
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
         guard let content = notice.notification else {
-            return layout.surface(content: layout.noticeContent(title: notice.title, detail: notice.detail,
-                                                                level: notice.level != nil),
+            if !notice.choices.isEmpty {
+                let room = layout.contentRoom(width: layout.availableWidth(geometry).rounded(.down), geometry: geometry)
+                return layout.surface(content: layout.choicesContent(notice.choices, room: room),
+                                      maximum: layout.Maximum.notice, geometry: geometry)
+            }
+            let room = layout.contentRoom(width: layout.availableWidth(geometry), geometry: geometry)
+            return layout.surface(content: notice.isSingleWord && !layout.wordFits(notice.detail, room: room)
+                                    ? layout.symbolWidth
+                                    : layout.noticeContent(title: notice.title, detail: notice.detail,
+                                                           level: notice.level != nil),
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
         return layout.surface(content: layout.notificationContent(title: content.compactTitle, message: content.compactDetail,
@@ -1756,6 +1780,15 @@ final class NotchService: ObservableObject {
     func compactStripSize(for activity: NotchCompactActivity, companion: NotchCompactActivity? = nil) -> CGSize {
         geometry.floats ? capsuleStripSize(for: activity, companion: companion)
             : compactGeometry(for: activity, companion: companion).compactActivitySize
+    }
+
+    /// Whether the menus left `width` enough for a strip to show all it
+    /// would with the bar to itself.
+    func capsuleStripFits(_ activity: NotchCompactActivity, companion: NotchCompactActivity?, width: CGFloat,
+                          geometry: NotchGeometry) -> Bool {
+        var unobstructed = geometry
+        unobstructed.compactSideRoom = geometry.screen.width
+        return capsuleStripSize(for: activity, companion: companion, geometry: unobstructed).width <= width + 0.5
     }
 
     /// Measured from what the capsule's views show, with their own measures,
@@ -1842,9 +1875,6 @@ final class NotchService: ObservableObject {
     var acceptsSystemFeedback: Bool {
         acceptsUserInteraction && !hiddenInFullscreen
     }
-    var showsSystemFeedback: Bool {
-        acceptsSystemFeedback && (!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
-    }
     /// A capture preview is not live activity: when "Open preview and recent
     /// captures at" names the Dynamic Island explicitly, it opens there even
     /// while full screen hides live activity. Auto keeps the floating fallback.
@@ -1854,12 +1884,10 @@ final class NotchService: ObservableObject {
     }
 
     /// Indicators (volume, brightness, microphone, battery and the other
-    /// notices) are passive, so full screen never silences them.
+    /// notices) are passive and each has its own switch, so neither full
+    /// screen nor an island hidden until hover silences them.
     var acceptsIndicators: Bool {
         acceptsUserInteraction
-    }
-    var showsIndicators: Bool {
-        acceptsIndicators && (!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
     }
 
     var protectedWindowIDs: Set<CGWindowID> {
@@ -1993,7 +2021,7 @@ final class NotchService: ObservableObject {
     /// `open` already refuses while the island is suspended. Any defaults write
     /// syncs again, so it also waits while another shortcut field is recording,
     /// as the window layout keys do.
-    private func syncShortcut() {
+    func syncShortcut() {
         let shortcut = GlobalShortcut.saved(for: DefaultsKey.notchShortcut, fallback: .notchDefault)
         let failed = !hotkey.sync(enabled: NotchSupport.holdsShortcut() && !ShortcutCapture.isCapturing,
                                   shortcut: shortcut, storageKey: DefaultsKey.notchShortcut)
@@ -2108,7 +2136,6 @@ final class NotchService: ObservableObject {
         // Torn down without a collapse (the Mac locking, say), the island
         // still hands the Hub back as a menu bar reading found it.
         restoreHubAfterMenuBarReading()
-        peeking = false
         dragPlaceholder = false
         endFileDrop()
         fileInteractionActive = false
@@ -2126,7 +2153,6 @@ final class NotchService: ObservableObject {
         hoverLean = 0
         hoverDrop = 0
         activitySelection = NotchActivitySelection()
-        activityPickerMenuOpen = false
         hoverState = NotchHoverState()
         openedByHover = false
         removeEventMonitors()
@@ -2172,11 +2198,11 @@ final class NotchService: ObservableObject {
         if !expanded {
             let defaults = UserDefaults.standard
             let opensActivity = defaults.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true
-            let isHoverExpand = openedByHover || NotchSupport.hoverExpands(in: defaults)
+            let hovering = openedByHover || defaults.bool(forKey: DefaultsKey.notchOpenOnHover)
             if notice?.notificationID != nil, modules.contains(.notifications) {
                 return (.notifications, false)
             }
-            if isHoverExpand && opensActivity, let activity = compactActivity?.module.destination, modules.contains(activity) {
+            if hovering && opensActivity, let activity = compactActivity?.module.destination, modules.contains(activity) {
                 return (activity, false)
             }
             return defaultDestination
@@ -2226,10 +2252,6 @@ final class NotchService: ObservableObject {
     func openActivity(_ module: NotchModule) {
         if module == .timer && !expanded {
             NotchTimerService.shared.dismissCompletedPomodoroFromStrip()
-        }
-        if peeking {
-            open(module)
-            return
         }
         let opensActivity = UserDefaults.standard.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true
         if opensActivity { open(module) } else { openDefault() }
@@ -2313,7 +2335,6 @@ final class NotchService: ObservableObject {
             if showingCommandBar { showingCommandBar = false }
             if selected != destination { selected = destination }
             if pinned, !self.pinned { self.pinned = true }
-            if peeking { peeking = false }
             openedByHover = !takeFocus
             if !expanded {
                 expanded = true
@@ -2343,7 +2364,7 @@ final class NotchService: ObservableObject {
     /// capsule instead of from beneath it as a narrow bar.
     private func takeSystemPillBeforeOpening() {
         guard geometry.cameraCapsule, !geometry.floats, !hoverEmphasized, compactActivity == nil,
-              notice == nil, !peeking, !dragPlaceholder,
+              notice == nil, !dragPlaceholder,
               NotchHoverEmphasis.systemPill(from: closedRestingSurface.size, geometry: geometry) != nil else { return }
         hoverEmphasized = true
         refreshPresentation(animated: false)
@@ -2409,7 +2430,6 @@ final class NotchService: ObservableObject {
             if noticeExpanded { notice = nil; noticeExpanded = false }
             expanded = false
             openedByHover = false
-            peeking = false
             showingSections = false
             showingCommandBar = false
         }
@@ -2538,7 +2558,6 @@ final class NotchService: ObservableObject {
         guard running, !suspended, !hiddenAtRestInFullscreen || watchesHiddenHover else { removeHoverExitMonitors(); return }
         let point = NSEvent.mouseLocation
         let wasInside = inside
-        let showedPicker = showsCompactActivityPicker
         inside = watchesHiddenHover ? hiddenHoverContains(point)
             && windowHost?.isConcealedForMissionControl == false
             : containsClosedHover(point) || pointerOverChildWindow(point) || holdsFileDrag(at: point)
@@ -2547,14 +2566,11 @@ final class NotchService: ObservableObject {
         // island: leaving ends it, and a name left from before goes on return.
         let unnamesMusic = inside != wasInside && endMusicStripHover(leaving: !inside)
         // A full hover opening goes straight from its resting size to the page.
-        // The activity picker replaces that opening and keeps its hover response.
-        let hoverExpands = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
-        let opensOnHover = hoverExpands && !showsCompactActivityPicker
+        let opensOnHover = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
         let clearsCapsuleHover = geometry.cameraCapsule && !geometry.floats
         let emphasize = inside && !isCollapsing && !defersHoverRevealForOutsideDismiss
             && (!hoverState.suppressed || clearsCapsuleHover) && !hiddenInFullscreen && !hiddenUntilHover
-            && !expanded && !peeking && !dragPlaceholder
+            && !expanded && !dragPlaceholder
             && !noticeExpanded && (!opensOnHover || (clearsCapsuleHover && hoverState.suppressed))
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Around a camera capsule the emphasis leans toward the pointer, as
@@ -2563,9 +2579,9 @@ final class NotchService: ObservableObject {
         // so micro pointer jitter never fights the pull stretch.
         let lean = emphasize ? (pulling ? hoverLean : pointerLean(at: point)) : 0
         let drop = emphasize ? (pulling ? hoverDrop : pointerDrop(at: point)) : 0
-        let followOnly = emphasize && hoverEmphasized && showedPicker == showsCompactActivityPicker && !unnamesMusic
+        let followOnly = emphasize && hoverEmphasized && !unnamesMusic
         if hoverEmphasized != emphasize || hoverLean != lean || hoverDrop != drop
-            || showedPicker != showsCompactActivityPicker || unnamesMusic {
+            || unnamesMusic {
             hoverEmphasized = emphasize
             hoverLean = lean
             hoverDrop = drop
@@ -2593,25 +2609,21 @@ final class NotchService: ObservableObject {
         // Keep the first deadline until the pointer actually crosses the boundary.
         if inside == wasInside, let hoverWork, !hoverWork.isCancelled { return }
         hoverWork?.cancel(); hoverWork = nil
-        // The visible choices replace automatic opening while several
-        // activities compete. Clicking the strip still opens its full page.
-        if showsCompactActivityPicker { return }
         if inside {
             if holdsNotification, let id = notice?.notificationID { holdNotification(id); return }
             guard !defersHoverRevealForOutsideDismiss, !hoverState.suppressed,
-                  (notice == nil || hiddenUntilHover), !expanded, !peeking, !dragPlaceholder,
+                  notice == nil, !expanded, !dragPlaceholder,
                   UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover) else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.hoverWork = nil
                 // An opening that is no longer eligible keeps any following:
-                // an emphasis or a picker may still show, and the next move
+                // an emphasis may still show, and the next move
                 // decides whether it is still needed.
                 guard self.running, !self.suspended, self.inside,
                       !self.defersHoverRevealForOutsideDismiss, !self.hoverState.suppressed,
-                      !self.expanded, !self.peeking, !self.pinned, !self.heldDrag, !self.keepsWorkingSurface,
-                      !self.showsCompactActivityPicker,
-                      (self.notice == nil || self.hiddenUntilHover), !self.dragPlaceholder,
+                      !self.expanded, !self.pinned, !self.heldDrag, !self.keepsWorkingSurface,
+                      self.notice == nil, !self.dragPlaceholder,
                       UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                       self.windowHost?.blocksHoverReveal() == false else { return }
                 // The pointer is still where its entry was heard: the same
@@ -2631,20 +2643,15 @@ final class NotchService: ObservableObject {
                     over = hoverGeometry.contains(point, in: self.surfaceSize)
                 }
                 guard over else { return }
-                // Following the closed island ends as it opens or peeks.
+                // Following the closed island ends as it opens.
                 self.removeHoverExitMonitors()
-                if UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands) {
-                    self.open(takeFocus: false, feedback: true)
-                } else {
-                    self.mutatePresentation(transitionContent: .none) { self.peeking = true }
-                    self.provideHapticFeedback()
-                }
+                self.open(takeFocus: false, feedback: true)
             }
             hoverWork = work
             let delay = NotchSupport.sanitizedHoverDelay(UserDefaults.standard.double(forKey: DefaultsKey.notchHoverDelay))
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         } else if holdsNotification
-                    || NotchSupport.closesOnPointerExit(expanded: expanded, peeking: peeking, openedByHover: openedByHover) {
+                    || NotchSupport.closesOnPointerExit(expanded: expanded, openedByHover: openedByHover) {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.hoverWork = nil
@@ -2655,7 +2662,7 @@ final class NotchService: ObservableObject {
                 self.releaseNotification()
                 guard !self.pinned, !self.heldDrag, !self.keepsWorkingSurface,
                       !AssistiveKeyboard.ownsCocoaPoint(NSEvent.mouseLocation),
-                      NotchSupport.closesOnPointerExit(expanded: self.expanded, peeking: self.peeking, openedByHover: self.openedByHover) else { return }
+                      NotchSupport.closesOnPointerExit(expanded: self.expanded, openedByHover: self.openedByHover) else { return }
                 self.collapse()
             }
             hoverWork = work
@@ -2679,14 +2686,14 @@ final class NotchService: ObservableObject {
         // A timed capture stays attached to the closed island until its timer
         // ends, and each followed move would tell it the pointer left, which
         // restarts its dismissal under a pointer that came back to reopen it.
-        let followsClosedHover = inside && !expanded && !peeking && notice == nil
+        let followsClosedHover = inside && !expanded && notice == nil
             && (hoverWork?.isCancelled == false
                 || hoverState.suppressed && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover))
         // The music strip's name, or a song paused from its button, lasts
         // until the pointer leaves, with or without an emphasis to follow.
         let keepsMusicStrip = musicStripNamed || musicStripHeldSong != nil
         let watching = ((hoverEmphasized || followsClosedHover || keepsMusicStrip) && captureHover == nil
-                || !entered && NotchSupport.closesOnPointerExit(expanded: expanded, peeking: peeking, openedByHover: openedByHover))
+                || !entered && NotchSupport.closesOnPointerExit(expanded: expanded, openedByHover: openedByHover))
             && !pinned && !heldDrag && !hiddenUntilHover && !keepsWorkingSurface
             // Once watching, a pointer that leaves and slips back unreported is still seen.
             && (!hoverExitMonitors.isEmpty || containsClosedHover(point))
@@ -2708,9 +2715,8 @@ final class NotchService: ObservableObject {
     }
 
     /// A mirrored banner the pointer can hold: on screen and not covered.
-    /// Hidden mode keeps its notices out of reach, as the surface is not shown.
     private var holdsNotification: Bool {
-        notice?.notificationID != nil && noticeCanPresent && !hiddenUntilHover
+        notice?.notificationID != nil && noticeCanPresent
     }
 
     /// A mirrored banner waits under the pointer, as the native one does, and
@@ -2726,7 +2732,7 @@ final class NotchService: ObservableObject {
                   !self.keepsWorkingSurface, self.holdsNotification, self.notice?.notificationID == id, !self.noticeExpanded,
                   UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
                   self.geometry.contains(NSEvent.mouseLocation, in: self.surfaceSize) else { return }
-            self.mutatePresentation(transitionContent: .reveal) { self.peeking = false; self.noticeExpanded = true }
+            self.mutatePresentation(transitionContent: .reveal) { self.noticeExpanded = true }
             self.provideHapticFeedback()
         }
         hoverWork = work
@@ -2899,16 +2905,14 @@ final class NotchService: ObservableObject {
         return true
     }
 
+    /// Open Lattice, while it opens in the island. Pressed again it closes the
+    /// island from whichever page is open, as it does the floating window.
     func openQuickPanel(toggle: Bool = false) -> Bool {
         guard NotchSupport.routesQuickPanel(), acceptsUserInteraction else { return false }
         if LatticeHubService.shared.isVisible {
             LatticeHubService.shared.hide()
         }
-        if toggle, expanded, selected == defaultDestination.module, !showingSections,
-           !showingCommandBar { collapse() }
-        else {
-            openDefault()
-        }
+        if toggle, expanded { collapse() } else { openDefault() }
         return true
     }
 
@@ -3019,8 +3023,8 @@ final class NotchService: ObservableObject {
         if !heldDrag { shelfDragExitWork?.cancel(); shelfDragExitWork = nil }
         // Every move of the drag reports here, and the hint is already up
         // after the first.
-        if active, !internalDrag, !expanded, !dragPlaceholder || peeking, NotchSupport.revealsShelfDrag() {
-            mutatePresentation { dragPlaceholder = true; peeking = false }
+        if active, !internalDrag, !expanded, !dragPlaceholder, NotchSupport.revealsShelfDrag() {
+            mutatePresentation { dragPlaceholder = true }
         } else if !active {
             fileDragCatchWork?.cancel(); fileDragCatchWork = nil
             if dragPlaceholder { mutatePresentation { dragPlaceholder = false } }
@@ -3374,13 +3378,14 @@ final class NotchService: ObservableObject {
 
     @discardableResult
     func show(_ incoming: NotchNotice) -> Bool {
-        guard showsIndicators, NotchSupport.routes(incoming.event),
+        guard acceptsIndicators, NotchSupport.routes(incoming.event),
               NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded) else { return false }
         noticeWork?.cancel(); noticeWork = nil
         var incoming = incoming
         if incoming.notification != nil, let shown = notice, shown.notification != nil, noticeCanPresent, !noticeExpanded {
             incoming.minimumWings = shown.wings(in: geometry)
         }
+        incoming.coveredWings = notice == nil ? activityWings : notice?.coveredWings
         let keepsPreview = noticeExpanded && incoming.notificationID != nil
             && windowHost?.containsHover(NSEvent.mouseLocation) == true
         // Slider and key bursts only replace the displayed value. They never
@@ -3388,7 +3393,8 @@ final class NotchService: ObservableObject {
         let isMusicTrackNotice = incoming.event == .track && compactActivity == .music
         let transition: NotchContentTransition = !noticeCanPresent ? .none
             : isMusicTrackNotice ? .none
-            : notice == nil ? .reveal : notice?.event != incoming.event || noticeExpanded ? .replace : .none
+            : notice != nil && notice?.event == incoming.event && !noticeExpanded ? .none
+            : !incoming.choices.isEmpty ? .fitted : notice == nil ? .reveal : .replace
         // The same notice with a new reading only fits its width, steadily.
         noticeFitsInPlace = noticeCanPresent && !noticeExpanded && !keepsPreview && notice?.event == incoming.event
         mutatePresentation(transitionContent: transition) {
@@ -3409,7 +3415,7 @@ final class NotchService: ObservableObject {
 
     /// The strip keeps its outgoing button until another notice or page takes its place.
     var stripNotice: NotchNotice? {
-        notice ?? (expanded || peeking ? nil : departingNotice)
+        notice ?? (expanded ? nil : departingNotice)
     }
 
     func activateNotice(_ selectedNotice: NotchNotice, fromEdgePress: Bool = false) {
@@ -3432,6 +3438,8 @@ final class NotchService: ObservableObject {
         }
         if selectedNotice.event == .accessory {
             openAccessoryNotice()
+        } else if selectedNotice.isCleanedLink {
+            openCleanedLinkNotice()
         } else {
             open(selectedNotice.event == .download ? .downloads : selectedNotice.event == .timer ? .timer
                  : selectedNotice.event == .systemNotification ? .notifications
@@ -3451,6 +3459,20 @@ final class NotchService: ObservableObject {
         }
     }
 
+    /// The page listing what was cleaned, where the original link can be
+    /// copied back.
+    private func openCleanedLinkNotice() {
+        guard modules.contains(.hub), LatticeHubItem.urlCleaner.isAvailable() else {
+            open(.clipboard)
+            return
+        }
+        let launcher = LatticeHubService.shared
+        if launcher.isVisible { launcher.hide() }
+        launcher.opensUtilityDirectly = false
+        launcher.activeUtility = .urlCleaner
+        open(.hub)
+    }
+
     /// Skipping through songs, or a title that lands before its artist, shows
     /// one notice for where playback settles. Until then the compact strip
     /// keeps the song it showed.
@@ -3467,7 +3489,7 @@ final class NotchService: ObservableObject {
             defer { self.releaseTrackHold() }
             // The open island already shows the song, or holds something else
             // the person is doing.
-            guard !self.expanded, !self.peeking, !self.dragPlaceholder,
+            guard !self.expanded, !self.dragPlaceholder,
                   self.windowHost?.isConcealedForMissionControl != true,
                   let playback = NotchMusicService.shared.playback, playback.isPlaying,
                   let title = playback.track.title, !title.isEmpty else { return }
@@ -3506,7 +3528,7 @@ final class NotchService: ObservableObject {
         let text = FeatureStrings.notch(L10n.shared.language)
         return show(NotchNotice(event: .brightness, title: text.brightness,
                                 detail: "\(BrightnessSupport.wholePercent(level))%",
-                                symbol: "sun.max.fill", level: level))
+                                symbol: NotchLevelSymbol.brightness(level), level: level))
     }
 
     @discardableResult
@@ -3517,7 +3539,7 @@ final class NotchService: ObservableObject {
         return show(NotchNotice(event: .keyboardLight,
                                 title: FeatureStrings.brightness(L10n.shared.language).keyboardLight,
                                 detail: text,
-                                symbol: "keyboard", level: level))
+                                symbol: NotchLevelSymbol.keyboardLight(level), level: level))
     }
 
     /// The microphone switch reports here the way the volume does: its mark
@@ -3722,7 +3744,7 @@ final class NotchService: ObservableObject {
 
     private func compactMusicTransition(_ requested: NotchContentTransition, animated: Bool) -> NotchContentTransition {
         let musicVisible = compactMusicIsVisible
-        let canKeepDeparting = !musicVisible && compactActivity == nil && !expanded && !peeking
+        let canKeepDeparting = !musicVisible && compactActivity == nil && !expanded
             && notice == nil && !dragPlaceholder
         if departingMusic != nil {
             if canKeepDeparting && requested == .none && animated
@@ -3740,7 +3762,7 @@ final class NotchService: ObservableObject {
             return .depart
         }
         // Another compact activity took the same place as the disappearing track.
-        return !expanded && !peeking && compactActivity != nil && notice == nil ? .replace : requested
+        return !expanded && compactActivity != nil && notice == nil ? .replace : requested
     }
 
     private func rememberPresentedMusic(playback: NotchPlayback?, artwork: NSImage?, tint: NotchArtworkTint?) {
@@ -3831,7 +3853,7 @@ final class NotchService: ObservableObject {
             removeScreenEdgeClickMonitors()
             return
         }
-        let open = expanded || peeking || notice != nil || dragPlaceholder
+        let open = expanded || notice != nil || dragPlaceholder
         guard open || (!hiddenAtRestInFullscreen && (geometry.isNotched || geometry.compactSideRoom != nil)) else {
             finishMusicDeparture()
             presentedMusic = nil
@@ -3876,13 +3898,16 @@ final class NotchService: ObservableObject {
                             transitionContent: contentTransition,
                             quickAccess: expanded && !showingCommandBar && !access.buttons.isEmpty
                                 ? access : nil,
-                            revealFromHidden: !hiddenInFullscreen
-                                && UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
-                                && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover),
+                            // Out of sight only while menus had its place, a
+                            // closed island comes back the way it left.
+                            revealFromHidden: !hiddenInFullscreen && (presented.besideSystemIsland != nil
+                                || (!open && !geometry.isNotched)
+                                || (UserDefaults.standard.bool(forKey: DefaultsKey.notchHideUntilHover)
+                                    && UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover))),
                             usesGlass: !fullscreenCompact && usesGlassSurface,
                             steady: fitsInPlace || entering == true || forceSteady,
                             keepHoverRoom: hoverEmphasized && geometry.cameraCapsule && !geometry.floats
-                                && !expanded && !peeking && !noticeExpanded,
+                                && !expanded && !noticeExpanded,
                             // Beside the system's island, naming the song or
                             // naming another grows or shrinks the strip at its
                             // left end, and its cover and bars stay as they are.
@@ -3907,24 +3932,15 @@ final class NotchService: ObservableObject {
             // The floating music and agent strips manage their own explicit
             // SwiftUI buttons (content opens the activity; blank space opens default).
             activationRect = .zero
-        } else if !expanded && geometry.floats && compactActivity == .timer && !showsCompactActivityPicker {
+        } else if !expanded && geometry.floats && compactActivity == .timer {
             // Leave the leading Timer (or companion) mark to its SwiftUI
             // button while retaining native default activation to its right.
             let area = geometry.activationArea(in: size, hasHeader: false, compactActivity: true)
             activationRect = NotchCapsuleLayout.timerActivationArea(
                 area, geometry: geometry, companion: compactCompanion)
-        } else if showsCompactActivityPicker {
-            let strip = compactActivityGeometry.compactActivitySize
-            let stripArea = compactActivityGeometry.activationArea(
-                in: strip, hasHeader: false, compactActivity: true)
-                .offsetBy(dx: (size.width - strip.width) / 2 + cameraOffset, dy: 0)
-            activationRect = compactActivity == .timer && geometry.floats
-                ? NotchCapsuleLayout.timerActivationArea(
-                    stripArea, geometry: compactActivityGeometry, companion: compactCompanion)
-                : stripArea
         } else {
             var area = (expanded ? expandedGeometry : compactActivityIsVisible ? compactActivityGeometry : geometry)
-                .activationArea(in: size, hasHeader: expanded || peeking, compactActivity: compactActivityIsVisible, expandedHeader: expanded)
+                .activationArea(in: size, hasHeader: expanded, compactActivity: compactActivityIsVisible, expandedHeader: expanded)
                 .offsetBy(dx: cameraOffset, dy: 0)
             // Keep the persistent mic mute button clickable above the native
             // activation layer when the island is closed.
@@ -3934,7 +3950,6 @@ final class NotchService: ObservableObject {
             activationRect = area
         }
         let clickToCloseDisabled = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
         let text = FeatureStrings.notch(L10n.shared.language)
         windowHost?.setActivationArea(activationRect, title: expanded ? (clickToCloseDisabled ? text.open : text.collapse) : text.open,
             willPress: { [weak self] in
@@ -4035,7 +4050,7 @@ final class NotchService: ObservableObject {
     /// notice or a drag out of the island stays where it is.
     private var canFollowPointer: Bool {
         // A song held for its New track notice keeps its old display's geometry.
-        !expanded && !peeking && notice == nil && !heldDrag
+        !expanded && notice == nil && !heldDrag
             && !choosingFileDropDestination && !keepsWorkingSurface && heldMusic == nil
     }
 
@@ -4201,17 +4216,10 @@ final class NotchService: ObservableObject {
 
     /// Whether the closed music strip answers the pointer on `part` itself.
     /// Hovering must not open the island over it, which would show the song
-    /// and its buttons anyway. The activity picker, which takes the place of
-    /// that opening while several activities run, keeps the bars' button, but
-    /// the strip at its top has no room to name the song.
+    /// and its buttons anyway.
     func musicStripAnswers(_ part: NotchMusicStripPart) -> Bool {
         guard compactMusicSwipeIsVisible, !hiddenUntilHover else { return false }
-        if showsCompactActivityPicker { return part == .bars }
-        guard UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover) else { return true }
-        // A preview opens over a strip without wings, as a capsule's is where
-        // the menus leave it little room.
-        return !UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
-            && compactActivityGeometry.compactActivityWingWidth > 0
+        return !UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
     }
 
     /// The strip shows the song's name for the pointer resting on its cover.
@@ -4223,7 +4231,7 @@ final class NotchService: ObservableObject {
     /// the cover on the camera's left, the bars alone on its right. Nil while
     /// it shows only the cover and the bars, or already shows the song.
     var namedMusicWings: NotchNoticeWings? {
-        guard !peeking, musicStripNamesSong, !geometry.floats else { return nil }
+        guard musicStripNamesSong, !geometry.floats else { return nil }
         // The song the strip shows, which may still be the one a skip left.
         let live = NotchMusicService.shared.playback
         let track = (heldMusic ?? musicStripStandIn(for: live))?.playback.track ?? live?.track
@@ -4257,7 +4265,7 @@ final class NotchService: ObservableObject {
     /// The name the closed music strip shows, empty while it shows none, and
     /// nil without the strip; and the one it showed when last laid out.
     private var shownMusicStripLabel: String? {
-        guard !expanded, !peeking else { return nil }
+        guard !expanded else { return nil }
         if let notice, notice.event == .track { return notice.title }
         guard compactMusicIsVisible else { return nil }
         guard capsuleMusicTitleShown || musicStripNamesSong else { return "" }
@@ -4405,9 +4413,9 @@ final class NotchService: ObservableObject {
             mirrors[id] = nil
         }
         let activity = compactActivity
-        // An island hidden until the pointer reaches it hides its copies as
-        // well, unless it shows the activity they would draw.
-        let hidesAtRest = NotchSupport.hidesUntilHover() && (activity == nil || !NotchSupport.hiddenShowsActivity())
+        // An island hidden while idle hides its copies as well, unless an
+        // activity runs for them to draw.
+        let hidesAtRest = NotchSupport.hidesUntilHover() && activity == nil
         for screen in screens {
             let id = screen.notchDisplayID
             var base: NotchGeometry?
@@ -4514,7 +4522,7 @@ final class NotchService: ObservableObject {
     /// on the display it was open on.
     private func bringIsland(to id: CGDirectDisplayID) {
         guard running, !suspended, showsOnAllDisplays, id != displayID else { return }
-        if expanded || peeking { collapse() }
+        if expanded { collapse() }
         windowHost?.whenSettled { [weak self] in
             guard let self, self.running, !self.suspended, self.canFollowPointer,
                   let screen = NSScreen.screens.first(where: { $0.notchDisplayID == id }) else { return }
@@ -4540,8 +4548,8 @@ final class NotchService: ObservableObject {
         // Around a camera capsule showing AI, include the wings so clicks on
         // the AI icon or readout intercepted by the system pill still open AI.
         let wholeAgentStrip = geometry.cameraCapsule && !geometry.floats
-            && compactActivity == .agents && !peeking && stripNotice == nil
-        let area = geometry.activationArea(in: size, hasHeader: peeking,
+            && compactActivity == .agents && stripNotice == nil
+        let area = geometry.activationArea(in: size, hasHeader: false,
                                            compactActivity: !wholeAgentStrip && (compactActivityIsVisible || stripNotice != nil))
         guard !area.isEmpty else { return nil }
         let frame = geometry.frame(for: size)
@@ -4595,7 +4603,7 @@ final class NotchService: ObservableObject {
     /// reading open the agents, and a capsule timer's reading the timer. The
     /// camera's gap between the wings keeps the default page.
     private func closedStripModule(at point: CGPoint) -> NotchModule? {
-        guard !expanded, !peeking, notice == nil, compactActivityIsVisible, !showsCompactActivityPicker else { return nil }
+        guard !expanded, notice == nil, compactActivityIsVisible else { return nil }
         let module: NotchModule
         switch compactActivity {
         case .agents: module = .agents
@@ -4713,6 +4721,32 @@ final class NotchService: ObservableObject {
         menuSpaceTimer?.invalidate()
         menuSpaceTimer = nil
         menuSpaceGeneration += 1
+        endMenuSpaceWait()
+    }
+
+    private func endMenuSpaceWait() {
+        menuSpaceRetry?.cancel(); menuSpaceRetry = nil
+        menuSpaceWithdrawal?.cancel(); menuSpaceWithdrawal = nil
+    }
+
+    /// An app taking over the menu bar cannot be read for a moment. Giving the
+    /// room up at once hid the island and brought it back on every such
+    /// switch, so the last room stands while the menus are asked again.
+    private func menuSpaceIsUnknown() {
+        guard menuSpaceTimer != nil, geometry.compactSideRoom != nil else { return }
+        if menuSpaceWithdrawal == nil {
+            let withdrawal = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.endMenuSpaceWait()
+                self.applyMenuSpace(nil)
+            }
+            menuSpaceWithdrawal = withdrawal
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: withdrawal)
+        }
+        menuSpaceRetry?.cancel()
+        let retry = DispatchWorkItem { [weak self] in self?.readMenuSpace() }
+        menuSpaceRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: retry)
     }
 
     /// Displays that share Spaces show the menu bar on the main one only.
@@ -4740,14 +4774,11 @@ final class NotchService: ObservableObject {
         }
         guard AXIsProcessTrusted() else {
             stopMenuSpaceMonitoring()
-            if geometry.compactSideRoom != nil {
-                geometry.compactSideRoom = nil
-                refreshPresentation(animated: false)
-            }
+            applyMenuSpace(nil)
             return
         }
-        let wanted = running && !suspended && (!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
-            && !expanded
+        // Hidden while idle it measures too: an activity needs the room to show.
+        let wanted = running && !suspended && !expanded
             && (idleContent != .none || compactActivity != nil || !geometry.isNotched
                 || needsMicMuteRoom)
         guard wanted else { stopMenuSpaceMonitoring(); return }
@@ -4761,7 +4792,7 @@ final class NotchService: ObservableObject {
 
     private func invalidateMenuSpace() {
         menuSpaceGeneration += 1
-        // Keep a settled layout during a brief remeasurement; a slow read withdraws the old clearance.
+        // Keep a settled layout during a brief remeasurement; menus that stay unread withdraw it.
         readMenuSpace()
     }
 
@@ -4786,32 +4817,37 @@ final class NotchService: ObservableObject {
         // Settings has focus, the menu owner can briefly be nil.
         guard menuSpaceTimer != nil, !menuSpaceReading else { return }
         guard let pid = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
-            ?? (NSApp.isActive ? getpid() : nil) else { applyMenuSpace(nil); return }
+            ?? (NSApp.isActive ? getpid() : nil) else { menuSpaceIsUnknown(); return }
         menuSpaceReading = true
         let generation = menuSpaceGeneration
         let geometry = geometry
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? geometry.screen.maxY
         let window = panel?.windowNumber ?? -1
+        let ownMenus = pid == getpid()
+            ? NotchMenuBarSpace.menuFrames(pid: pid, reader: NotchMenuBarAXReader(primaryTop: primaryTop)) : nil
         var timedOut = false
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.menuSpaceTimer != nil, self.menuSpaceReading else { return }
             timedOut = true
-            self.applyMenuSpace(nil)
+            self.menuSpaceIsUnknown()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: timeout)
         menuSpaceQueue.async { [weak self] in
-            let room = NotchMenuBarSpace.measure(pid: pid, geometry: geometry,
-                                                primaryTop: primaryTop, ownWindow: window)
+            let reading = NotchMenuBarSpace.measure(pid: pid, geometry: geometry,
+                                                    primaryTop: primaryTop, ownWindow: window, ownMenus: ownMenus)
             DispatchQueue.main.async {
                 timeout.cancel()
                 guard let self else { return }
                 self.menuSpaceReading = false
-                guard !timedOut, self.menuSpaceTimer != nil else { return }
+                guard self.menuSpaceTimer != nil else { return }
+                guard !timedOut else { self.menuSpaceIsUnknown(); return }
                 guard self.menuSpaceGeneration == generation,
                       (NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
                         ?? (NSApp.isActive ? getpid() : nil)) == pid else {
                     self.readMenuSpace(); return
                 }
+                guard case .room(let room) = reading else { self.menuSpaceIsUnknown(); return }
+                self.endMenuSpaceWait()
                 self.applyMenuSpace(room)
             }
         }
@@ -4820,11 +4856,22 @@ final class NotchService: ObservableObject {
     private func applyMenuSpace(_ room: CGFloat?) {
         guard geometry.compactSideRoom != room else { return }
         let previousSize = surfaceSize
-        let grows = (room ?? 0) > (geometry.compactSideRoom ?? 0)
+        let previousRoom = geometry.compactSideRoom
+        // An activity's wings come and go with their room. The view empties
+        // them in one frame, so what they showed leaves as a still while they
+        // close. Beside the system's island the whole bubble leaves instead.
+        let fades = geometry.besideSystemIsland == nil && !expanded && !hoverEmphasized
+        let wasBare = previousSize.width <= geometry.bareCutout.width + 1
+        let holds = fades && !wasBare && (room ?? 0) < (previousRoom ?? 0) && windowHost?.isAnimating == false
+        if holds { windowHost?.holdCollapsingContent() }
         geometry.compactSideRoom = room
-        // Losing a safe center must also hide an unchanged bare cutout.
-        if previousSize != surfaceSize || panel?.isVisible != true || room == nil {
-            refreshPresentation(animated: grows)
+        let isBare = surfaceSize.width <= geometry.bareCutout.width + 1
+        if holds, !isBare { windowHost?.releaseCollapsingContent() }
+        // A departing island is still visible until it settles. Reverse that
+        // motion even if the menus leave room for exactly the same bare shape.
+        if previousSize != surfaceSize || panel?.isVisible != true || room == nil || previousRoom == nil {
+            refreshPresentation(animated: true, transitionContent: !fades || wasBare == isBare ? .none
+                                : isBare ? .dismiss : .reveal)
         } else { syncScreenEdgeClicks() }
     }
 
@@ -5063,18 +5110,18 @@ final class NotchService: ObservableObject {
         // the screen's top edge: a pointer moving up over it into that gap
         // left its hover, and it collapsed and grew again under the pointer.
         if geometry.besideSystemIsland != nil {
-            guard !expanded, !peeking, !noticeExpanded else { return false }
+            guard !expanded, !noticeExpanded else { return false }
             return besideColumnContains(point)
         }
         guard geometry.cameraCapsule, !geometry.floats, !expanded,
-              !peeking, notice != nil || !showsCompactActivityPicker, !noticeExpanded else { return false }
+              !noticeExpanded else { return false }
         return closedCapsuleHoverAreaContains(point)
     }
 
     /// Shows more than its closed strip, over the camera even while the
     /// system's island is there: that one's pill stays in the room the top
     /// row leaves around the camera.
-    private var opensOverCamera: Bool { expanded || peeking || noticeExpanded || dragPlaceholder }
+    private var opensOverCamera: Bool { expanded || noticeExpanded || dragPlaceholder }
 
     /// Opening beside the system's island goes to the middle of the display,
     /// and closing back beside it. Only one of the two is ever open.
@@ -5209,12 +5256,13 @@ final class NotchService: ObservableObject {
         return point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= geometry.screen.maxY
     }
 
-    /// Hidden until hover, where the island would show: beside the system's
-    /// island when it stands there, over the camera otherwise.
+    /// Hidden until hover, the island waits behind the camera, where it opens,
+    /// even while the system's island there would put it to one side. With
+    /// nothing drawn at that side, no one would look for it there.
     private func hiddenHoverContains(_ point: CGPoint) -> Bool {
-        var placed = geometry
-        if let shift = geometry.besideShift(width: geometry.collapsed.width) { placed.surfaceShift = shift }
-        return placed.contains(point, in: geometry.collapsed)
+        guard !openSystemIslandContains(point) else { return false }
+        let camera = geometry.besideSystemIsland == nil ? nil : windowHost?.cameraGeometry
+        return (camera ?? geometry).hiddenHoverContains(point)
     }
 
     /// The system island's frame the island was last placed beside, and
@@ -5411,18 +5459,16 @@ final class NotchService: ObservableObject {
     private func installObservers() {
         observe(.default, NSMenu.didBeginTrackingNotification) { [weak self] in
             guard let self else { return }
-            self.activityPickerMenuOpen = self.showsCompactActivityPicker
             self.trackingMenu = true
             self.hoverWork?.cancel()
         }
         observe(.default, NSMenu.didEndTrackingNotification) { [weak self] in
             guard let self else { return }
             self.trackingMenu = false
-            self.activityPickerMenuOpen = false
             self.hover(self.windowHost?.contains(NSEvent.mouseLocation) == true)
             self.refreshPresentation()
         }
-        observe(.default, NSApplication.didChangeScreenParametersNotification) { [weak self] in
+        observe(.default, ScreenArrangement.didChange) { [weak self] in
             self?.screenParametersDidChange()
         }
         // The files kept after a drop are saved with the settings but are not
@@ -5467,7 +5513,7 @@ final class NotchService: ObservableObject {
             observe(workspace, name) { [weak self] in
                 // The room is measured anew, not given up first: that took the
                 // activity off the island whenever any app opened or quit. A
-                // slow or unreadable bar still withdraws it.
+                // bar that stays slow or unreadable still withdraws it.
                 guard let self, self.menuSpaceTimer != nil else { return }
                 self.invalidateMenuSpace()
             }
@@ -5758,14 +5804,6 @@ final class NotchService: ObservableObject {
                     }
                 }
             }
-            if event.type == .rightMouseDown, self.ownsWindow(event.window) {
-                let hoverExpands = UserDefaults.standard.bool(forKey: DefaultsKey.notchOpenOnHover)
-                    && UserDefaults.standard.bool(forKey: DefaultsKey.notchHoverExpands)
-                if hoverExpands, (self.expanded || self.peeking) {
-                    self.collapse()
-                    return nil
-                }
-            }
             if event.type == .keyDown, self.ownsWindow(event.window),
                event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
                event.charactersIgnoringModifiers == "," {
@@ -5991,7 +6029,7 @@ final class NotchService: ObservableObject {
         let point = event.window != nil ? panel.convertPoint(toScreen: event.locationInWindow) : NSEvent.mouseLocation
         let windowPoint = event.window != nil ? event.locationInWindow : panel.convertPoint(fromScreen: point)
         let interaction = NotchGestureSupport.nativeInteraction(at: panel.contentView?.hitTest(windowPoint))
-        let header = NotchSupport.gestureIsOverHeader(expanded: expanded, peeking: false,
+        let header = NotchSupport.gestureIsOverHeader(expanded: expanded,
             fromTop: panel.frame.maxY - point.y, safeTop: expanded ? expandedGeometry.headerTopInset : geometry.safeContentTop,
             height: expanded ? expandedGeometry.headerRowHeight : NotchLayout.headerHeight)
         let inside = windowHost?.contains(point) == true || windowHost?.containsHover(point) == true
@@ -6017,7 +6055,7 @@ final class NotchService: ObservableObject {
         let interaction = NotchGestureSupport.nativeInteraction(at: panel?.contentView?.hitTest(event.locationInWindow))
         let point = panel?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
         let inHeader = NotchSupport.gestureIsOverHeader(
-            expanded: expanded, peeking: false,
+            expanded: expanded,
             fromTop: (panel?.frame.maxY ?? point.y) - point.y,
             safeTop: expanded ? expandedGeometry.headerTopInset : geometry.safeContentTop,
             height: expanded ? expandedGeometry.headerRowHeight : NotchLayout.headerHeight)
@@ -6195,7 +6233,7 @@ final class NotchService: ObservableObject {
         // Only the open island takes the keyboard for a gesture.
         if expanded, !panel.isKeyWindow { panel.makeKey() }
         let fromTop = panel.frame.maxY - screenPoint.y
-        let inHeader = NotchSupport.gestureIsOverHeader(expanded: expanded, peeking: peeking,
+        let inHeader = NotchSupport.gestureIsOverHeader(expanded: expanded,
                                                        fromTop: fromTop, safeTop: expanded ? expandedGeometry.headerTopInset : geometry.safeContentTop,
                                                        height: expanded ? expandedGeometry.headerRowHeight : NotchLayout.headerHeight)
         let windowPoint = event.window != nil ? event.locationInWindow : panel.convertPoint(fromScreen: screenPoint)
@@ -6786,7 +6824,7 @@ final class NotchService: ObservableObject {
         if let output, output.isHeadphones {
             symbol = NotchAccessorySupport.symbol(for: .audio, name: output.name)
         } else {
-            symbol = value == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"
+            symbol = NotchLevelSymbol.volume(value)
         }
         return show(NotchNotice(event: .volume, title: FeatureStrings.notch(L10n.shared.language).volume,
                                 detail: "\(Int((value * 100).rounded()))%",
@@ -6867,7 +6905,9 @@ final class NotchService: ObservableObject {
         guard !isOwnSwitch else { return }
         // Like the volume reading, the code takes the value's place and the
         // source's own name stands where the meter would.
-        show(NotchNotice(event: .inputSource, title: reading.code, detail: reading.name, symbol: "keyboard"))
+        let choices = (InputSourceSelection.readings() + [reading]).map { NotchNotice.Words(title: $0.code, detail: $0.name) }
+        show(NotchNotice(event: .inputSource, title: reading.code, detail: reading.name, symbol: "keyboard",
+                         choices: choices))
     }
 
     private func startPower() {
@@ -6947,9 +6987,14 @@ final class NotchService: ObservableObject {
             self.lastClipboardChangeCount = count
             guard !baseline, !wasSuspended, !self.suspended,
                   count > self.lastOwnClipboardChangeCount, !ownOrSuperseded else { return }
-            let text = FeatureStrings.clipboard(L10n.shared.language)
-            _ = self.show(NotchNotice(event: .clipboard, title: "",
-                                      detail: text.copied, symbol: "doc.on.clipboard"))
+            DetrackURLService.shared.afterCheckingClipboard { [weak self] in
+                // A cleaned link was announced as one, and its count is ours.
+                guard let self, self.running, !self.suspended, self.clipboardMonitoringGeneration == generation,
+                      count > self.lastOwnClipboardChangeCount else { return }
+                let text = FeatureStrings.clipboard(L10n.shared.language)
+                _ = self.show(NotchNotice(event: .clipboard, title: "",
+                                          detail: text.copied, symbol: "doc.on.clipboard"))
+            }
         })
     }
 
@@ -6958,6 +7003,18 @@ final class NotchService: ObservableObject {
         clipboardBaselinePending = false
         clipboardTimer?.invalidate()
         clipboardTimer = nil
+    }
+
+    /// Detrack URL wrote a cleaned link over the one just copied. The copy
+    /// notice says so instead of "Copied", and the rewrite itself is not
+    /// announced as a second copy.
+    func noteCleanedLink(upTo count: Int) {
+        noteOwnClipboardChange(upTo: count)
+        guard running, !suspended, NotchSupport.routes(.clipboard) else { return }
+        let l10n = L10n.shared
+        let cleaned = FeatureStrings.detrackURL(l10n.language).linkCleaned
+        _ = show(NotchNotice(event: .clipboard, title: "", detail: cleaned, symbol: NotchNotice.cleanedLinkSymbol,
+                             accessibilityDetail: "\(l10n.s.detrackURLName), \(cleaned)"))
     }
 
     func noteOwnClipboardChange(upTo count: Int) {
@@ -6973,6 +7030,13 @@ final class NotchService: ObservableObject {
         let low = !next.externalConnected && (next.chargePercent ?? 100) <= 20 && (before.chargePercent ?? 0) > 20
         guard before.externalConnected != next.externalConnected || low
                 || (before.isCharging && !next.isCharging && next.chargePercent == 100) else { return }
+        guard !NotchSupport.systemShowsPower(connected: !before.externalConnected && next.externalConnected, low: low,
+                                             systemWarns: IOPSGetBatteryWarningLevel() != kIOPSLowBatteryWarningNone,
+                                             hasIsland: NotchSupport.systemHasIsland()) else {
+            // A charger back at once: "unplugged" must not stay beside the system's word.
+            if notice?.event == .battery { dismissNotice() }
+            return
+        }
         let text = FeatureStrings.notch(L10n.shared.language)
         let statusTitle = low ? text.lowBattery : next.externalConnected
             ? (next.isCharging ? text.charging : next.chargePercent == 100
@@ -7008,8 +7072,8 @@ final class NotchService: ObservableObject {
         }
         let musicWanted = modules.contains(.music) && ((expanded && selected == .music
             && !showingSections && !showingCommandBar)
-            || ((!hiddenUntilHover || NotchSupport.hiddenShowsActivity())
-                && (NotchSupport.watchesMusicActivity() || NotchSupport.routes(.track))))
+            || NotchSupport.routes(.track)
+            || NotchSupport.watchesMusicActivity())
         if musicWanted {
             NotchMusicService.shared.start()
             NotchMusicSwipeState.shared.startMonitoringMediaKeys()
@@ -7052,7 +7116,6 @@ extension NotchService {
         mutatePresentation(transitionContent: expanded ? .replace : .reveal) {
             showingCommandBar = true
             showingSections = false
-            peeking = false
             openedByHover = false
             expanded = true
             if notice?.notificationID != nil { noticeWork?.cancel(); noticeWork = nil; notice = nil; noticeExpanded = false }

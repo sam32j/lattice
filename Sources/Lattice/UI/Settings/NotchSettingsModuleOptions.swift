@@ -2,38 +2,32 @@ import SwiftUI
 import EventKit
 
 extension NotchSettings {
-    var widgetsAndLiveActivitiesCard: some View {
-        let widgetsDisabled = hover && hideUntilHover
+    /// What the closed island does while nothing is active. Hiding it is one
+    /// of the choices, and only where hovering can bring it back.
+    var idleCard: some View {
+        SettingsCard(title: text.idleContent) {
+            HStack(alignment: .top, spacing: 10) {
+                if hover {
+                    idleChoice(l10n.s.panelHiddenItem, island: .hidden, selected: hidesWhenIdle) { hideUntilHover = true }
+                }
+                idleChoice(text.idleNone, island: .bare, content: .none)
+                if PowerSampler.hasInternalBattery {
+                    idleChoice(text.battery, island: .showing(symbol: "battery.75percent", reading: "76%"), content: .battery)
+                }
+                if agentsEnabled && features.isAvailable(.notchAgents) {
+                    idleChoice(FeatureStrings.notchAgents(l10n.language).restingTitle,
+                               island: .showing(symbol: "sparkles", reading: "62%"), content: .agents)
+                }
+            }
+        }
+    }
+
+    var liveActivitiesCard: some View {
         let liveActivityStrings = FeatureStrings.notchLiveActivitySettings(l10n.language)
         let copy = FeatureStrings.notchModernSettings(l10n.language)
         let agentsMounted = agentsEnabled && features.isAvailable(.notchAgents)
         let stayAwakeMounted = features.isAvailable(.keepAwake)
-        return SettingsCard(title: copy.widgetsAndLiveActivities, headerAccessory: {
-            if widgetsDisabled {
-                Text(copy.hiddenWhileIdle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(copy.showWhenNothingActive)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .top, spacing: 10) {
-                    idleChoice(.none, title: text.idleNone, symbol: "minus")
-                    if PowerSampler.hasInternalBattery {
-                        idleChoice(.battery, title: text.battery, symbol: "battery.75percent")
-                    }
-                    if agentsMounted {
-                        idleChoice(.agents, title: FeatureStrings.notchAgents(l10n.language).restingTitle, symbol: "sparkles")
-                    }
-                }
-            }
-            .opacity(widgetsDisabled ? 0.45 : 1)
-            .disabled(widgetsDisabled)
-
-            Divider()
-
+        return SettingsCard(title: copy.liveActivities) {
             VStack(alignment: .leading, spacing: 13) {
                 // Music
                 NotchWidgetActivityRow(
@@ -172,6 +166,8 @@ extension NotchSettings {
                 if hasBattery {
                     Divider()
                     IndicatorListRow(symbol: "battery.75percent", title: text.battery,
+                                     note: NotchSupport.systemHasIsland()
+                                         ? FeatureStrings.notchModernSettings(l10n.language).chargerShownBySystem : nil,
                                      available: true, isOn: $battery)
                 }
                 Divider()
@@ -306,6 +302,8 @@ private struct IndicatorListRow: View {
     let symbol: String
     let title: String
     var subtitle: String? = nil
+    /// What the indicator leaves to the system while it is on.
+    var note: String? = nil
     let available: Bool
     @Binding var isOn: Bool
     var permissionWarning: Bool = false
@@ -333,6 +331,11 @@ private struct IndicatorListRow: View {
                     Text(subtitle)
                         .font(.system(size: 11))
                         .foregroundStyle(amberColor)
+                } else if available, isOn, let note {
+                    Text(note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

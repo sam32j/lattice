@@ -42,13 +42,18 @@ private extension Text {
 private struct NotchCapsuleSymbol: View {
     let name: String
     var tint: Color = .white
+    /// Alone in the middle of a ring, a mark is centred by itself.
+    var ringed = false
 
     var body: some View {
-        LatticeSymbol(name)
+        let shown = ringed ? NotchLevelSymbol.ringed(name) : name
+        Group {
+            if ringed { LatticeSymbol(shown) } else { NotchLevelMark(name: shown) }
+        }
             .font(.system(size: CapsuleLayout.symbolSize, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: CapsuleLayout.symbolWidth)
-            .capsuleCentred(name)
+            .capsuleCentred(ringed ? shown : NotchLevelSymbol.widest(name))
             .accessibilityHidden(true)
     }
 }
@@ -84,6 +89,8 @@ struct NotchCapsuleNoticeView: View {
         case .battery:
             if notice.batteryCharging { return Color(red: 0.19, green: 0.82, blue: 0.35) }
             return (notice.batteryPercent ?? 100) <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : .white
+        // Green as on the page a cleaned link opens.
+        case .clipboard: return notice.isCleanedLink ? .green : .white
         default: return .white
         }
     }
@@ -115,33 +122,84 @@ struct NotchCapsuleNoticeView: View {
     }
 
     /// The meter keeps its place while the reading changes: the reading
-    /// always has the room of its widest value.
+    /// always has the room of its widest value. Menus reaching close leave
+    /// less, and the row then shows what fits instead of being cut off.
     private func levelRow(_ level: Double) -> some View {
-        HStack(spacing: CapsuleLayout.spacing) {
-            NotchCapsuleSymbol(name: notice.symbol, tint: tint)
-            NotchMeter(value: level, height: CapsuleLayout.meterHeight, tint: tint)
-                .frame(width: CapsuleLayout.meterWidth)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: level)
-            Text(notice.detail)
-                .font(Font(CapsuleLayout.levelFont as CTFont))
-                .lineLimit(1)
-                .contentTransition(.numericText())
-                .frame(width: CapsuleLayout.levelReadingWidth(notice.detail), alignment: .trailing)
+        let parts = CapsuleLayout.levelParts(notice.detail, room: CapsuleLayout.contentRoom(width: size.width, geometry: geometry))
+        return HStack(spacing: CapsuleLayout.spacing) {
+            NotchCapsuleSymbol(name: notice.symbol, tint: tint, ringed: parts.meter == nil)
+                .background { if parts.meter == nil { levelRing(level) } }
+            if let meter = parts.meter {
+                NotchMeter(value: level, height: CapsuleLayout.meterHeight, tint: tint)
+                    .frame(width: meter)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: level)
+            }
+            if parts.showsReading {
+                Text(notice.detail)
+                    .font(Font(CapsuleLayout.levelFont as CTFont))
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+                    .frame(width: CapsuleLayout.levelReadingWidth(notice.detail), alignment: .trailing)
+            }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: notice.detail)
         .transaction { $0.disablesAnimations = false }
     }
 
+    /// The level around its mark, just inside the bare round capsule.
+    private func levelRing(_ level: Double) -> some View {
+        let side = max(0, geometry.stripBodyHeight - 6)
+        return ZStack {
+            Circle().stroke(.white.opacity(0.14), lineWidth: 2)
+            Circle().trim(from: 0, to: level.isFinite ? min(1, max(0, level)) : 0)
+                .stroke(tint.opacity(0.9), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: side, height: side)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: level)
+    }
+
     private var messageRow: some View {
+        let room = CapsuleLayout.contentRoom(width: size.width, geometry: geometry)
+        let showsText = notice.isSingleWord ? CapsuleLayout.wordFits(notice.detail, room: room)
+            : CapsuleLayout.messageShowsText(room: room)
+        return Group {
+            if notice.choices.isEmpty { words(showsText: showsText) } else { choiceRow(room: room) }
+        }
+    }
+
+    /// The code keeps its place beside the mark and the name its place at the
+    /// far end, whichever of its readings the notice shows.
+    private func choiceRow(room: CGFloat) -> some View {
+        let showsDetail = notice.title.isEmpty ? CapsuleLayout.wordFits(notice.detail, room: room)
+            : CapsuleLayout.choicesShowDetail(notice.choices, room: room)
+        return HStack(spacing: CapsuleLayout.spacing) {
+            mark
+            if !notice.title.isEmpty, CapsuleLayout.choicesShowTitle(notice.choices, room: room) {
+                Text(notice.title).capsuleTitle().fixedSize().modifier(NotchCopyNoticeFade(notice: notice))
+                    .frame(width: CapsuleLayout.choicesTitleWidth(notice.choices), alignment: .leading)
+            }
+            if showsDetail, !notice.detail.isEmpty {
+                Text(notice.detail).capsuleDetail()
+                    .foregroundStyle(.white.opacity(0.85))
+                    .modifier(NotchCopyNoticeFade(notice: notice))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private func words(showsText: Bool) -> some View {
         HStack(spacing: CapsuleLayout.spacing) {
             mark
             // A timer's notice keeps the orange its strip wears.
-            if !notice.title.isEmpty {
+            if showsText, !notice.title.isEmpty {
                 Text(notice.title).capsuleTitle().layoutPriority(1)
                     .foregroundStyle(notice.event == .timer ? Color.orange : .white)
             }
             // An accessory that never told its level shows none, not an empty ring.
-            if notice.event == .accessory, notice.level == nil {
+            if !showsText {
+                EmptyView()
+            } else if notice.event == .accessory, notice.level == nil {
                 if notice.batteryPercent != nil {
                     NotchBatteryRing(percent: notice.batteryPercent, size: CapsuleLayout.accessoryRingSide)
                         .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
@@ -152,6 +210,9 @@ struct NotchCapsuleNoticeView: View {
                                      : notice.event == .capsLock && notice.symbol != "capslock.fill" ? .white.opacity(0.55)
                                      : .white.opacity(0.85))
                     .truncationMode(notice.event == .accessory ? .middle : .tail)
+                    // A short reading on its own, as a charge, shrinks before it loses a digit.
+                    .minimumScaleFactor(notice.title.isEmpty ? 0.6 : 1)
+                    .modifier(NotchCopyNoticeFade(notice: notice))
                     .padding(.leading, notice.title.isEmpty ? 0 : (CapsuleLayout.groupSpacing - CapsuleLayout.spacing))
             }
         }
@@ -183,6 +244,7 @@ struct NotchCapsuleNoticeView: View {
                 .accessibilityHidden(true)
         } else {
             NotchCapsuleSymbol(name: notice.symbol, tint: tint)
+                .modifier(NotchCopyNoticeFade(notice: notice))
         }
     }
 }
@@ -253,19 +315,30 @@ struct NotchCapsuleTimerStrip: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var geometry: NotchGeometry { displayGeometry ?? service.geometry }
-    private var companion: NotchCompactActivity? { service.compactCompanion }
+    /// Without room for both, the timer keeps the capsule to itself.
+    private var companion: NotchCompactActivity? {
+        service.compactCompanion.flatMap {
+            service.capsuleStripFits(.timer, companion: $0, width: size.width, geometry: geometry) ? $0 : nil
+        }
+    }
+    private var showsMark: Bool {
+        companion != nil || service.capsuleStripFits(.timer, companion: nil, width: size.width, geometry: geometry)
+    }
 
     var body: some View {
+        let companion = companion
         NotchCapsuleRow(size: size, geometry: geometry,
                         leading: companion == .music ? CapsuleLayout.artworkInset(geometry) : CapsuleLayout.endPadding) {
             HStack(spacing: CapsuleLayout.markGap(companion)) {
-                Button {
-                    if companion == .calendar { service.openCountdownEvent() }
-                    else { service.open(companion?.module ?? .timer) }
-                } label: {
-                    mark
+                if showsMark {
+                    Button {
+                        if companion == .calendar { service.openCountdownEvent() }
+                        else { service.open(companion?.module ?? .timer) }
+                    } label: {
+                        mark
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
 
                 Button {
                     service.openActivity(.timer)
@@ -400,18 +473,22 @@ struct NotchCapsuleAgentStrip: View {
 
     @ViewBuilder private func row(live: [AgentLiveSession]) -> some View {
         let working = working(live)
-        NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
+        let geometry = displayGeometry ?? service.geometry
+        NotchCapsuleRow(size: size, geometry: geometry) {
             HStack(spacing: 0) {
-                Button { service.open(.agents) } label: {
-                    NotchCapsuleAgentMarks(providers: working)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Button { service.openDefault() } label: {
-                    Spacer(minLength: CapsuleLayout.spacing)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                // Without room for both, the reading in the agent's color stays.
+                if service.capsuleStripFits(.agents, companion: nil, width: size.width, geometry: geometry) {
+                    Button { service.open(.agents) } label: {
+                        NotchCapsuleAgentMarks(providers: working)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Button { service.openDefault() } label: {
+                        Spacer(minLength: CapsuleLayout.spacing)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
                 Button { service.open(.agents) } label: {
                     NotchAgentReadoutTimeline(readout: NotchAgentReadout(rawValue: readout) ?? .elapsed) { date in
                         let text = reading(at: date, live: live)
@@ -553,7 +630,13 @@ struct NotchCapsuleCalendarStrip: View {
 
     @ViewBuilder private func content(_ countdown: NotchCalendarCountdown?) -> some View {
         if let countdown {
-            let companion = service.compactCompanion
+            // Without room for both, the event keeps the capsule to itself,
+            // and without room for a title, its dot and countdown.
+            let companion = service.compactCompanion.flatMap {
+                service.capsuleStripFits(.calendar, companion: $0, width: size.width, geometry: geometry) ? $0 : nil
+            }
+            let showsTitle = CapsuleLayout.calendarShowsTitle(
+                room: CapsuleLayout.contentRoom(width: size.width, geometry: geometry), leadTime: calendar.countdownLeadTime)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let title = CapsuleLayout.calendarTitle(countdown, language: l10n.language)
                 let remaining = NotchCalendarSupport.countdownText(until: countdown.target, now: context.date,
@@ -571,6 +654,10 @@ struct NotchCapsuleCalendarStrip: View {
                                 Self.clockMark(countdown, now: context.date)
                             }.buttonStyle(.plain)
                         }
+                    } else if !showsTitle {
+                        Button { service.openCountdownEvent() } label: {
+                            Self.clockMark(countdown, now: context.date)
+                        }.buttonStyle(.plain)
                     } else {
                         HStack(spacing: CapsuleLayout.spacing) {
                             Button { service.openCountdownEvent() } label: {

@@ -39,11 +39,10 @@ enum NotchGestureTests {
                && NotchSupport.compactActivity(timer: false, downloads: false, music: true) == .music
                && NotchSupport.compactActivity(timer: false, downloads: false, music: false) == nil,
                "rendering and gestures use the same compact activity priority")
-        suite.expect(!NotchSupport.gestureIsOverHeader(expanded: false, peeking: false, fromTop: 20, safeTop: 14)
-               && NotchSupport.gestureIsOverHeader(expanded: true, peeking: false, fromTop: 20, safeTop: 14)
-               && NotchSupport.gestureIsOverHeader(expanded: true, peeking: false, fromTop: 0, safeTop: 14)
-               && NotchSupport.gestureIsOverHeader(expanded: true, peeking: false, fromTop: -5, safeTop: 14)
-               && NotchSupport.gestureIsOverHeader(expanded: false, peeking: true, fromTop: 20, safeTop: 14),
+        suite.expect(!NotchSupport.gestureIsOverHeader(expanded: false, fromTop: 20, safeTop: 14)
+               && NotchSupport.gestureIsOverHeader(expanded: true, fromTop: 20, safeTop: 14)
+               && NotchSupport.gestureIsOverHeader(expanded: true, fromTop: 0, safeTop: 14)
+               && NotchSupport.gestureIsOverHeader(expanded: true, fromTop: -5, safeTop: 14),
                "a notchless compact strip has no invisible header blocking its lower half")
         var gesture = NotchGestureSupport()
         var time = 1.0

@@ -642,6 +642,11 @@ struct SwitcherIconRowLayout: Equatable {
     /// again, so every corner runs parallel to the icon inside it.
     static var iconCornerRadius: CGFloat { (iconArtworkSize * 0.185).rounded() }
     static var selectionCornerRadius: CGFloat { iconCornerRadius + selectionMargin }
+    /// The hidden-app badge sits in the selection square's corner, on the
+    /// icon's own. Measured from the square, not the icon's larger frame,
+    /// which overhangs the tile and would carry the badge past the row's edge.
+    static let hiddenAppBadgeSize: CGFloat = 20
+    static let hiddenAppBadgeInset: CGFloat = 5
     static let iconTileSpacing: CGFloat = 5
     static let iconTitleHeight: CGFloat = 16
     static let iconTileVerticalPadding: CGFloat = 5

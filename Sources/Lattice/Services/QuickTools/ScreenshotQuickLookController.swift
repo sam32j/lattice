@@ -18,6 +18,9 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
     /// The panel while it fades out, closed for everyone else already. What it
     /// shows and who controls it stay until it is off the screen.
     private var leavingPanel: QLPreviewPanel?
+    /// Where the panel stood before it was moved off the screen to close.
+    private var parkedOrigin: NSPoint?
+    private static let offScreen = NSPoint(x: -30_000, y: -30_000)
     /// Set while Quick Look fades its panel in.
     private var openingWatch: NSKeyValueObservation?
     private var shownURL: URL?
@@ -190,8 +193,8 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
 
     /// Quick Look fades its panel out too, but then sets the opacity back while
     /// the screen still holds the window, so the whole preview flashed up once
-    /// more. Here the panel is off the screen, still clear, before Quick Look
-    /// hears that it is closed.
+    /// more. Here the panel stands clear of every display, where that cannot
+    /// show, while Quick Look closes it.
     private func fadeOut(_ panel: QLPreviewPanel) {
         guard !panel.isInFullScreenMode, !panel.styleMask.contains(.fullScreen) else {
             panel.orderOut(nil)
@@ -205,7 +208,11 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
         }, completionHandler: { [weak self] in
             // Taken up again for another preview meanwhile.
             guard let self, self.leavingPanel === panel, self.previewPanel == nil else { return }
-            panel.order(.out, relativeTo: 0)
+            // Quick Look has to close the panel itself. Taken off the screen
+            // behind its back, it goes on counting the panel as open, and puts
+            // it back in front the next time Lattice stops being the active app.
+            self.parkedOrigin = panel.frame.origin
+            panel.setFrameOrigin(Self.offScreen)
             panel.orderOut(nil)
             self.letGoOfPanel()
             panel.reloadData()
@@ -215,6 +222,11 @@ final class ScreenshotQuickLookController: NSResponder, QLPreviewPanelDataSource
 
     @objc private func restoreOpacity() {
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(restoreOpacity), object: nil)
+        // Back where it was, so the next preview opens there.
+        if let parkedOrigin {
+            self.parkedOrigin = nil
+            QLPreviewPanel.shared()?.setFrameOrigin(parkedOrigin)
+        }
         // Without a duration this also ends a fade that is still running.
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0

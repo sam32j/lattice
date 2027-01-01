@@ -8,3 +8,7 @@ reviews:
     - "!Tests/**"
     - "!Resources/**"
     - "!docs/**"
+  auto_review:
+    # Stacked pull requests are based on one another, not on the default branch.
+    base_branches:
+      - ".*"

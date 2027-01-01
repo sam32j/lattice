@@ -1233,15 +1233,12 @@ final class BrightnessService: ObservableObject {
         guard !tapsAreSuspended() else { return }
         let defaults = UserDefaults.standard
         let wantsKeyRouting = defaults.bool(forKey: DefaultsKey.brightnessKeysEnabled)
-        // An island away in full screen, or set to stay hidden until hover
-        // without showing activity, shows no notices while closed, so its
-        // keys keep the system's own feedback. The plain key tap runs on its
-        // own thread and keeps this sample; the island asks for a new one
-        // when full screen hides it.
+        // An island that shows no notices leaves its keys the system's own
+        // feedback. The plain key tap runs on its own thread and keeps this
+        // sample; the island asks for a new one when that changes.
         let wantsBrightnessFeedback = BrightnessSupport.islandReplacesNativeFeedback(
             islandRoutes: NotchSupport.routes(.brightness),
-            islandShowsNotices: NotchService.shared.acceptsIndicators
-                && !NotchSupport.hidesNoticesUntilHover(in: defaults))
+            islandShowsNotices: NotchService.shared.acceptsIndicators)
         let wantsKeyboardLight = NotchSupport.routes(.keyboardLight) && keyboardLightBridge != nil
         if !wantsKeyboardLight || !SessionActivity.shared.isActive {
             keyboardNoticeWork?.cancel(); keyboardNoticeWork = nil
@@ -1761,7 +1758,7 @@ final class BrightnessService: ObservableObject {
         // whether it shows notices right now.
         let wantsBrightnessFeedback = BrightnessSupport.islandReplacesNativeFeedback(
             islandRoutes: NotchSupport.routes(.brightness),
-            islandShowsNotices: NotchService.shared.showsIndicators)
+            islandShowsNotices: NotchService.shared.acceptsIndicators)
         let displayID: CGDirectDisplayID
         if followsPointer {
             let pointer = NSEvent.mouseLocation

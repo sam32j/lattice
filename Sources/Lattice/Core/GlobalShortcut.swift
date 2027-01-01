@@ -1028,11 +1028,12 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     /// gating without touching real defaults.
     static func activeRoles(isOn: (String) -> Bool,
                             isAvailable: (AppFeature) -> Bool = { _ in true },
+                            isReplaced: (GlobalShortcutRole) -> Bool = { $0.isReplacedByOpenLattice() },
                             shortcutForRole: (GlobalShortcutRole) -> GlobalShortcut = { $0.savedShortcut })
         -> [GlobalShortcutRole] {
         allCases.filter { role in
             role.isAvailable(using: isAvailable) && shortcutForRole(role).isValid
-                && role.requiredEnableKeys.allSatisfy(isOn)
+                && role.requiredEnableKeys.allSatisfy(isOn) && !isReplaced(role)
         }
     }
 

@@ -47,12 +47,12 @@ enum NotchVolumeFeedbackTests {
         var ownLevelAdjustmentUntil: [NotchEvent: TimeInterval] = [:]
         var lastVolumeRide: TimeInterval = -.infinity
         var expanded = false
-        var showsIndicators = true
+        var acceptsIndicators = true
         var notice: NotchNotice?
         var presented: [NotchNotice] = []
         @discardableResult
         func show(_ incoming: NotchNotice) -> Bool {
-            guard showsIndicators,
+            guard acceptsIndicators,
                   NotchSupport.shouldReplace(notice?.event, with: incoming.event) else { return false }
             notice = incoming
             presented.append(incoming)
@@ -92,6 +92,7 @@ enum NotchVolumeFeedbackTests {
                     name: output.name, uid: "selected", dataSourceName: output.dataSource,
                     terminalTypes: output.terminals)))
             mixer.currentOutputDeviceUID = "selected"
+            mixer.systemOutputVolume = 0.5
             let service = Service()
             service.showCurrentVolume()
             suite.expect(service.notice?.symbol == output.symbol,
@@ -99,6 +100,11 @@ enum NotchVolumeFeedbackTests {
             service.showVolume(0.6)
             suite.expect(service.notice?.symbol == output.symbol && service.notice?.level == 0.6,
                          "explicit volume feedback identifies the active output: \(output.name)")
+            for (level, waves) in [(0.2, "speaker.wave.1.fill"), (0.9, "speaker.wave.3.fill")] {
+                service.showVolume(level)
+                suite.expect(service.notice?.symbol == (output.symbol == "speaker.wave.2.fill" ? waves : output.symbol),
+                             "a speaker's waves follow its volume and headphones keep their mark: \(output.name)")
+            }
             for muted in [false, true] {
                 service.showVolume(muted ? 0.6 : 0, muted: muted)
                 let silentSymbol = output.symbol == "speaker.wave.2.fill" ? "speaker.slash.fill" : output.symbol
@@ -225,7 +231,7 @@ enum NotchVolumeFeedbackTests {
         service.expanded = true
         suite.expect(service.showVolume(0.2) && service.notice?.level == 0.2,
                "a level set outside the open island supplies its header feedback")
-        service.showsIndicators = false
+        service.acceptsIndicators = false
         suite.expect(!service.showVolume(0.9) && service.notice?.level == 0.2,
                "an island that cannot show volume leaves the confirmation to the caller")
         service.subscriptions.removeAll()

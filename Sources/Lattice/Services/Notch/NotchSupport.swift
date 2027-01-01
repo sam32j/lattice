@@ -1169,17 +1169,30 @@ enum NotchCompactActivity: String, Identifiable {
     }
 }
 
-/// Two activities sharing the closed island: the primary keeps its reading
-/// right of the camera and the companion's mark takes the left.
-struct NotchActivityCombination: Hashable, Identifiable {
-    let primary: NotchCompactActivity
-    let companion: NotchCompactActivity
+/// One live activity in the island's right-click menus.
+struct NotchActivityMenuRow: Identifiable {
+    /// `beside` shares the closed island with the one shown.
+    enum Mark { case none, shown, beside }
+    struct Choice {
+        let title: String
+        let run: () -> Void
+    }
 
-    var id: String { primary.rawValue + "+" + companion.rawValue }
+    let activity: NotchCompactActivity
+    let title: String
+    let mark: Mark
+    /// What its flyout offers; empty for a row that acts by itself.
+    let choices: [Choice]
+    let run: () -> Void
 
-    /// Named in the order the island shows them, left to right.
-    func title(_ language: AppLanguage) -> String {
-        companion.title(language) + " + " + primary.title(language)
+    var id: NotchCompactActivity { activity }
+
+    var symbol: String {
+        switch mark {
+        case .none: return activity.symbol
+        case .shown: return "checkmark"
+        case .beside: return "rectangle.split.2x1"
+        }
     }
 }
 
@@ -1276,30 +1289,6 @@ struct NotchActivitySelection {
         hiddenLive = nil
     }
 
-    /// A pair named the way the island shows it: `primary` keeps its reading
-    /// right of the camera, `companion` is the chosen activity on the left.
-    /// `companions` are the pairs `activity` supports now.
-    mutating func select(_ activity: NotchCompactActivity, companion: NotchCompactActivity? = nil,
-                         available: [NotchCompactActivity], companions: [NotchCompactActivity] = []) {
-        guard let companion else { select(activity, available: available); return }
-        guard available.contains(activity), available.contains(companion), companions.contains(companion) else { return }
-        preferred = companion
-        plus = activity
-        anchor = companion
-        hiddenLive = nil
-    }
-
-    /// The plus menu: joins `activity` beside `main`, or removes it when it is
-    /// already there. `pairs` says whether `activity` can lead a pair with `main`.
-    mutating func togglePlus(_ activity: NotchCompactActivity, main: NotchCompactActivity, pairs: Bool) {
-        if plus == activity { plus = nil; return }
-        guard pairs, activity != main else { return }
-        preferred = main
-        plus = activity
-        anchor = main
-        hiddenLive = nil
-    }
-
     mutating func hide(available: [NotchCompactActivity]) {
         guard !available.isEmpty else { return }
         hiddenLive = Set(available)
@@ -1362,6 +1351,39 @@ struct NotchActivitySelection {
     }
 }
 
+/// The mark a level wears: fewer waves or shorter rays while it is low. A few
+/// ready-made symbols, so passing a level only names another one.
+enum NotchLevelSymbol {
+    static func volume(_ level: Double) -> String {
+        if level <= 0 { return "speaker.slash.fill" }
+        if level <= 0.33 { return "speaker.wave.1.fill" }
+        return level <= 0.66 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+    }
+
+    static func brightness(_ level: Double) -> String { level < 0.5 ? "sun.min.fill" : "sun.max.fill" }
+
+    static func keyboardLight(_ level: Double) -> String { level < 0.5 ? "light.min" : "light.max" }
+
+    /// The widest symbol of the same kind. Its place is kept whatever the
+    /// level, so the speaker, sun or light never moves as the level does.
+    static func widest(_ symbol: String) -> String {
+        if isSpeaker(symbol) { return "speaker.wave.3.fill" }
+        switch symbol {
+        case "sun.min.fill": return "sun.max.fill"
+        case "light.min": return "light.max"
+        default: return symbol
+        }
+    }
+
+    /// Waves grow to one side of the speaker, rays all around their middle.
+    static func isSpeaker(_ symbol: String) -> Bool { symbol.hasPrefix("speaker.") }
+
+    /// Inside a ring, which tells the level itself, a third wave would touch it.
+    static func ringed(_ symbol: String) -> String {
+        symbol == "speaker.wave.3.fill" ? "speaker.wave.2.fill" : symbol
+    }
+}
+
 /// A floating capsule has no camera inside it, so its closed content runs in
 /// one row from end to end, and the capsule is as wide as that row needs:
 /// never shorter than the bare capsule, never wider than its kind allows or
@@ -1378,6 +1400,8 @@ enum NotchCapsuleLayout {
     static let symbolWidth: CGFloat = 16
     static let meterWidth: CGFloat = 56
     static let meterHeight: CGFloat = 4
+    /// The shortest meter that still reads as a level.
+    static let minimumMeterWidth: CGFloat = 24
     /// The equalizer's bars, as the music strip draws them.
     static var barsWidth: CGFloat { NotchLayout.compactMusicBarsWidth }
     /// SwiftUI can draw a line a little wider than AppKit measures it.
@@ -1478,6 +1502,39 @@ enum NotchCapsuleLayout {
         return CGSize(width: min(limit, max(resting, wanted)), height: geometry.stripHeight)
     }
 
+    /// What a surface `width` wide leaves its row between the insets.
+    static func contentRoom(width: CGFloat, leading: CGFloat = endPadding, geometry: NotchGeometry) -> CGFloat {
+        max(0, width - side(geometry) * 2 - leading - endPadding)
+    }
+
+    /// What a level shows in `room`. Beside long menus the meter shortens
+    /// first, then the reading goes; with no meter, a ring around the mark
+    /// tells the level instead.
+    static func levelParts(_ detail: String, room: CGFloat) -> (meter: CGFloat?, showsReading: Bool) {
+        let mark = symbolWidth + spacing, reading = spacing + levelReadingWidth(detail)
+        if room >= mark + minimumMeterWidth + reading { return (min(meterWidth, room - mark - reading), true) }
+        if room >= mark + minimumMeterWidth { return (min(meterWidth, room - mark), false) }
+        return (nil, false)
+    }
+
+    /// Whether a message has room for any of its words. Its mark alone, in
+    /// the middle, says more than a mark pushed aside by words cut to nothing.
+    static func messageShowsText(room: CGFloat) -> Bool { room >= symbolWidth + spacing + minimumMessageWidth }
+    static let minimumMessageWidth: CGFloat = 16
+    /// Whether a notice's one word fits whole, at most a little smaller.
+    /// Shrunk further it is hard to read, and cut short it says nothing its
+    /// mark does not, so then the mark stands alone in the bare capsule.
+    static func wordFits(_ word: String, room: CGFloat) -> Bool {
+        room >= symbolWidth + spacing + width(word, font: detailFont) * minimumWordScale
+    }
+    static let minimumWordScale: CGFloat = 0.85
+
+    /// Whether an event keeps a title worth reading beside its countdown.
+    static func calendarShowsTitle(room: CGFloat, leadTime: TimeInterval = NotchCalendarSupport.timeLeftLeadTime) -> Bool {
+        room >= calendarClockWidth(leadTime: leadTime) - markSpacing + spacing + minimumTitleWidth + groupSpacing
+    }
+    static let minimumTitleWidth: CGFloat = 28
+
     static func barsHeight(_ geometry: NotchGeometry) -> CGFloat { min(16, max(6, geometry.stripBodyHeight - 8)) }
 
     /// Two working agents share a smaller mark, each in a frame wider than it.
@@ -1509,6 +1566,33 @@ enum NotchCapsuleLayout {
         let detailWidth = width(detail, font: detailFont)
         return symbolWidth + spacing + width(title, font: titleFont) + (detailWidth > 0 ? groupSpacing + detailWidth : 0)
     }
+
+    /// A notice switching among a few readings: as wide as the widest of
+    /// them, or, where that has no room, as the widest title alone. A name
+    /// cut short says less than the code beside it.
+    static func choicesContent(_ choices: [NotchNotice.Words], room: CGFloat) -> CGFloat {
+        guard choicesShowTitle(choices, room: room) else { return symbolWidth }
+        let titles = symbolWidth + spacing + choicesTitleWidth(choices)
+        let names = choices.map { width($0.detail, font: detailFont) }.max() ?? 0
+        return choicesShowDetail(choices, room: room) && names > 0 ? titles + groupSpacing + names : titles
+    }
+
+    /// Whether the widest title fits beside the mark, which stands alone otherwise.
+    static func choicesShowTitle(_ choices: [NotchNotice.Words], room: CGFloat) -> Bool {
+        symbolWidth + spacing + choicesTitleWidth(choices) <= choicesRoom(room)
+    }
+
+    /// Whether every one of them has room for its name, beside the widest title.
+    static func choicesShowDetail(_ choices: [NotchNotice.Words], room: CGFloat) -> Bool {
+        let names = choices.map { width($0.detail, font: detailFont) }.max() ?? 0
+        return symbolWidth + spacing + choicesTitleWidth(choices) + groupSpacing + names <= choicesRoom(room)
+    }
+
+    static func choicesTitleWidth(_ choices: [NotchNotice.Words]) -> CGFloat {
+        choices.map { width($0.title, font: titleFont) }.max() ?? 0
+    }
+
+    private static func choicesRoom(_ room: CGFloat) -> CGFloat { min(room, Maximum.notice - endPadding * 2) + 0.01 }
 
     /// A device's notice: its picture, its name when it has one, and the
     /// ring of its charge when it told it, as the capsule's row draws them.
@@ -1657,32 +1741,6 @@ enum NotchCapsuleLayout {
         return surface(content: symbolWidth + spacing + right, maximum: Maximum.activity, geometry: geometry)
     }
 
-}
-
-struct NotchActivityPickerLayout {
-    static let rowHeight: CGFloat = 32
-    static let spacing: CGFloat = 6
-    static let horizontalInset: CGFloat = 24
-    static let verticalInset: CGFloat = 12
-    static let combinationHeight: CGFloat = 24
-    let columns: Int
-    let headerHeight: CGFloat
-    let size: CGSize
-
-    init(count: Int, labelWidth: CGFloat, stripSize: CGSize, screenWidth: CGFloat,
-         hasCombinations: Bool = false) {
-        columns = min(3, max(1, count))
-        headerHeight = stripSize.height
-        let rows = (max(1, count) + columns - 1) / columns
-        let width = CGFloat(columns) * (labelWidth + 48).rounded(.up)
-            + CGFloat(columns - 1) * Self.spacing + Self.horizontalInset * 2
-        // The taller picker has deeper shoulders than a compact strip. Keep
-        // the entire original strip inside those shoulders, not at its edge.
-        size = CGSize(width: min(max(stripSize.width + Self.horizontalInset * 2, width), max(1, screenWidth - 24)),
-                      height: headerHeight + CGFloat(rows) * Self.rowHeight
-                        + CGFloat(rows - 1) * Self.spacing + Self.verticalInset * 2
-                        + (hasCombinations ? Self.combinationHeight + Self.spacing : 0))
-    }
 }
 
 enum NotchControlItem: String, CaseIterable, Identifiable {
@@ -2330,6 +2388,19 @@ enum NotchSupport {
         return drop >= 1 && drop < 20 ? drop : 0
     }
 
+    /// Whether a display in use has its camera in a capsule, where the system
+    /// draws an island of its own. A closed lid takes the display away.
+    static func systemHasIsland(screens: [NSScreen] = NSScreen.screens) -> Bool {
+        screens.contains { cameraDrop(housing: cameraHousing(of: $0), screen: $0.frame) > 0 }
+    }
+
+    /// What the system's own island already says about power: a charger being
+    /// connected, and a low battery once the system itself warns of it. It
+    /// says nothing of a charger removed or a full charge.
+    static func systemShowsPower(connected: Bool, low: Bool, systemWarns: Bool, hasIsland: Bool) -> Bool {
+        hasIsland && (connected || low && systemWarns)
+    }
+
     static let toolColumns = 5
     static let defaultHoverDelay = 0.25
     static let hoverDelayRange = 0.10...1.0
@@ -2502,9 +2573,9 @@ enum NotchSupport {
         return pairs.compactMap { $0.0 ? $0.1 : nil }
     }
 
-    static func gestureIsOverHeader(expanded: Bool, peeking: Bool, fromTop: CGFloat, safeTop: CGFloat,
+    static func gestureIsOverHeader(expanded: Bool, fromTop: CGFloat, safeTop: CGFloat,
                                     height: CGFloat = NotchLayout.headerHeight) -> Bool {
-        (expanded || peeking) && (-20...safeTop + height).contains(fromTop)
+        expanded && (-20...safeTop + height).contains(fromTop)
     }
 
     static func keepsPermissionSurface(requesting: Bool, resolvedAt: TimeInterval?, now: TimeInterval) -> Bool {
@@ -2525,6 +2596,7 @@ enum NotchSupport {
     /// Whether the island's own shortcut should hold its key.
     static func holdsShortcut(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShortcutEnabled)
+            && !GlobalShortcutRole.notch.isReplacedByOpenLattice(in: defaults)
     }
 
     static func modules(in defaults: UserDefaults = .standard) -> [NotchModule] {
@@ -2574,21 +2646,10 @@ enum NotchSupport {
         defaults.object(forKey: DefaultsKey.notchCoversMenus) as? Bool ?? true
     }
 
-    /// The closed island stays out of sight until the pointer reaches it.
-    /// Unless set to show activity, it shows no notices while it waits.
+    /// The closed island stays out of sight until the pointer reaches it, an
+    /// indicator shows or an activity runs.
     static func hidesUntilHover(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: DefaultsKey.notchHideUntilHover) && defaults.bool(forKey: DefaultsKey.notchOpenOnHover)
-    }
-
-    /// Hidden until hover, the island can still come into sight for as long
-    /// as an activity runs or a notice shows, and then it takes notices.
-    static func hiddenShowsActivity(in defaults: UserDefaults = .standard) -> Bool {
-        hidesUntilHover(in: defaults) && defaults.bool(forKey: DefaultsKey.notchHiddenShowsActivity)
-    }
-
-    /// Hidden until hover and out of sight for everything until then.
-    static func hidesNoticesUntilHover(in defaults: UserDefaults = .standard) -> Bool {
-        hidesUntilHover(in: defaults) && !defaults.bool(forKey: DefaultsKey.notchHiddenShowsActivity)
     }
 
     static func idleContent(in defaults: UserDefaults = .standard) -> NotchIdleContent {
@@ -2617,15 +2678,10 @@ enum NotchSupport {
         return choice == .music ? .none : choice
     }
 
-    static func hoverExpands(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: DefaultsKey.notchOpenOnHover)
-            && defaults.bool(forKey: DefaultsKey.notchHoverExpands)
-    }
-
     /// Direct openings are dismissed explicitly, never by the pointer's
     /// initial position at the menu bar or in the application being used.
-    static func closesOnPointerExit(expanded: Bool, peeking: Bool, openedByHover: Bool) -> Bool {
-        peeking || (expanded && openedByHover)
+    static func closesOnPointerExit(expanded: Bool, openedByHover: Bool) -> Bool {
+        expanded && openedByHover
     }
 
     /// Another app becoming active closes the open island like a click away.
@@ -2988,7 +3044,9 @@ struct NotchGeometry: Equatable {
         merged.besideSystemIsland = system
         let centre = max(system.minX, camera?.minX ?? system.minX) + mergedSize.height / 2 + 3
         merged.surfaceShift = (min(system.midX, centre) - screen.midX).rounded()
-        merged.floatingDrop += (stripHeight - mergedSize.height) / 2
+        // A second hide can start from an already merged geometry.
+        merged.floatingDrop = screen.maxY - system.midY - mergedSize.height / 2
+        merged.surfaceLift = 0
         return merged
     }
     var mergedSize: CGSize {
@@ -3272,8 +3330,13 @@ struct NotchGeometry: Equatable {
     var musicWingWidth: CGFloat { max(0, (musicStrip.width - musicCameraGap) / 2) }
 
     /// Only a physical camera may need a footer. A simulated cutout and all
-    /// of its compact activity stay within the real menu bar's height.
-    var compactActivityUsesFooter: Bool { isNotched && allowsActivityFooter && musicWingWidth < 44 }
+    /// of its compact activity stay within the real menu bar's height. The
+    /// footer is as wide as the camera: under a notch it holds a row, under a
+    /// camera capsule only a stub with the row's first dot, so there the
+    /// activity waits for room as the others do.
+    var compactActivityUsesFooter: Bool {
+        isNotched && !cameraCapsule && allowsActivityFooter && musicWingWidth < 44
+    }
     var compactActivityContentHeight: CGFloat { compactActivityUsesFooter ? 32 : stripHeight }
     var compactActivityTopPadding: CGFloat { compactActivityUsesFooter ? stripHeight : 0 }
     var compactActivityHorizontalPadding: CGFloat { compactActivityUsesFooter ? 4 : 0 }
@@ -3349,9 +3412,8 @@ struct NotchGeometry: Equatable {
         let height = safeContentTop + max(0, contentHeight) + NotchLayout.bottomInset
         return CGSize(width: notificationPreviewWidth, height: min(height, screen.height - 48))
     }
-    var peek: CGSize {
-        CGSize(width: min(screen.width - 24, max(cameraWidth + 110, 340)), height: safeContentTop + 52)
-    }
+    /// The place to drop a file, which opens as one is dragged to the island.
+    var dropHintWidth: CGFloat { min(screen.width - 24, max(cameraWidth + 110, 340)) }
     var expandedWidth: CGFloat {
         let chosen = NotchLayout.preferredWidth(layout)
         return min(max(chosen, openCameraWidth + 36), screen.width - 24 - NotchQuickAccessLayout.gutter * 2)
@@ -3516,6 +3578,19 @@ struct NotchGeometry: Equatable {
                       width: size.width, height: size.height)
     }
 
+    /// Whether the pointer calls a hidden island: over its closed place, and
+    /// up to the screen's top edge, where a pointer thrown at the camera ends.
+    /// Around a camera capsule that is the menu bar's whole band there, as for
+    /// an island in sight.
+    func hiddenHoverContains(_ point: CGPoint) -> Bool {
+        var area = frame(for: collapsed)
+        if cameraCapsule, let camera = physicalCamera {
+            area = area.union(camera.insetBy(dx: -NotchLayout.systemPillHoverOutset.side, dy: 0))
+            area = area.union(CGRect(x: area.minX, y: screen.maxY - menuBarHeight, width: area.width, height: 1))
+        }
+        return point.x >= area.minX && point.x < area.maxX && point.y >= area.minY && point.y <= screen.maxY
+    }
+
     func contains(_ point: CGPoint, in size: CGSize) -> Bool {
         let frame = self.frame(for: size)
         // Match the flipped native view: the top edge belongs to the island.
@@ -3585,11 +3660,15 @@ enum NotchMotion {
     static let growingHeight = Spring(duration: 0.47, bounce: 0.25)
     static let shrinkingWidth = Spring(duration: 0.30, bounce: 0)
     static let shrinkingHeight = Spring(duration: 0.30, bounce: 0)
+    /// A page closing into a strip draws up ahead of its sides, so it is a
+    /// wide pill by the time it is small. At one pace with them it ended as
+    /// a round drop hanging from the camera.
+    static let closingHeight = Spring(duration: 0.22, bounce: 0)
     /// An open page getting shorter (a long page to a shorter one) settles
     /// with a little give, as growing does, rather than stopping dead.
     static let shrinkingPageHeight = Spring(duration: 0.42, bounce: 0.2)
-    /// The shortest height that is still an open page, not the closed island
-    /// or a peek, which close without a swing.
+    /// The shortest height that is still an open page, not the closed island,
+    /// which closes without a swing.
     static let pageHeightFloor: CGFloat = 140
     /// A strip that stays on screen and only fits a new reading, as a level
     /// passing 99% or 9%, eases to its width without a swing, either way.
@@ -3613,6 +3692,7 @@ enum NotchMotion {
         if !width, to < from, to >= pageHeightFloor {
             return shrinkingPageHeight.limited(travel: from - to, limit: overshootLimit)
         }
+        if !width, to > 0, from > to * 2 { return closingHeight }
         let spring = to > from ? (width ? growingWidth : growingHeight) : (width ? shrinkingWidth : shrinkingHeight)
         return spring.limited(travel: abs(to - from), limit: overshootLimit)
     }
@@ -4001,6 +4081,14 @@ struct NotchMotionTimeline: Equatable {
         return moments.reduce(box(at: time)) { $0.union(box(at: $1)) }
     }
 
+    /// Everywhere the island goes from its beginning on, with room past where
+    /// it ends for as far as it can swing.
+    var span: CGRect {
+        let margin = NotchMotion.overshootLimit
+        return CGRect(x: -target.width / 2 - margin, y: 0, width: target.width + margin * 2, height: target.height + margin)
+            .union(box(at: begin))
+    }
+
     /// The island at `time`, no larger than it is within a frame or two of
     /// it: a drawing that reaches the screen a frame early or late still
     /// stays inside the island.
@@ -4106,19 +4194,16 @@ struct NotchMotionTimeline: Equatable {
 /// How open the glass lip is at each height of a resize. Glass closing into a
 /// black strip shuts over the first stretch, while the departing page fades:
 /// left open, the empty glass showed the windows beneath it through the whole
-/// collapse. Glass leaving a black strip opens over the first part of the
-/// travel: shut until the last stretch, the island grew almost to its full
-/// size as a solid black block, a black flash over a bright window. An opening
-/// that interrupts a close starts from the openness already on screen.
+/// collapse. Glass leaving a black strip is open from the start, under the
+/// shade that `NotchGlassShade` lays over it. An opening that interrupts a
+/// close starts from the openness already on screen.
 struct NotchGlassFade: Equatable {
     /// Where the lip is shut, and the height over which it opens from there.
     var solidHeight: CGFloat = 0
     var range: CGFloat = 1
 
     static let open = NotchGlassFade()
-    /// The shares of an opening's travel the island stays black for, while it
-    /// may still hang by the system's, and the glass then clears over.
-    static let openingHold: CGFloat = 0.12
+    /// The share of the travel over which a reversed close opens again.
     static let openingShare: CGFloat = 0.4
     static let closingStretch: CGFloat = 96
 
@@ -4127,24 +4212,13 @@ struct NotchGlassFade: Equatable {
         return min(1, max(0, (height - solidHeight) / range))
     }
 
-    /// The same fade for an opening still black at `height`: it is clear by
-    /// the height it was to be, or over half its range where little is left.
-    func late(from height: CGFloat, to end: CGFloat) -> NotchGlassFade {
-        guard height.isFinite, end.isFinite, height > solidHeight else { return self }
-        let left = max(range / 2, solidHeight + range - height)
-        return NotchGlassFade(solidHeight: height, range: max(1, min(left, end - height)))
-    }
-
     /// `current` is the openness on screen at `start`: zero while black.
     static func plan(from start: CGFloat, to end: CGFloat, endsInGlass: Bool, current: CGFloat) -> NotchGlassFade {
         guard start.isFinite, end.isFinite else { return .open }
         let current = min(1, max(0, current.isFinite ? current : 1))
         let travel = abs(end - start)
         if endsInGlass {
-            guard end > start, current < 1 else { return .open }
-            if current == 0 {
-                return NotchGlassFade(solidHeight: start + travel * openingHold, range: max(1, travel * openingShare))
-            }
+            guard end > start, current > 0, current < 1 else { return .open }
             let range = travel * openingShare / (1 - current)
             return NotchGlassFade(solidHeight: start - current * range, range: max(1, range))
         }
@@ -4154,6 +4228,52 @@ struct NotchGlassFade: Equatable {
         guard end < start, current > 0 else { return NotchGlassFade(solidHeight: max(start, end), range: 1) }
         let range = max(1, min(closingStretch, travel / 2))
         return NotchGlassFade(solidHeight: start - current * range, range: range)
+    }
+}
+
+/// How far down the dark over the glass reaches as the island resizes: black
+/// at the top, clear at its lower end. Settled, it ends at the island's lip.
+///
+/// An island opening out of its black strip has it laid out for its full size
+/// from the start, and only uncovers it as it grows: at the size of the strip
+/// everything in view is black. Cleared as the island grew instead, by the
+/// main thread, which builds the page meanwhile, the island stood black until
+/// that was done and then turned to glass all at once.
+struct NotchGlassShade: Equatable {
+    /// The share of the shade, from the top, that stays black.
+    static let pitchTop: CGFloat = 0.22
+    /// The share of an opening's travel after which the glass draws the
+    /// island's edge. It may still hang by the system's until then.
+    static let openingHold: CGFloat = 0.12
+
+    /// Where the shade ended with the island `start` tall. It ends at the lip
+    /// once the island is `end` tall.
+    var start: CGFloat
+    var bottom: CGFloat
+    var end: CGFloat
+
+    /// How clear the glass is at a share of the way down the shade.
+    static func clearing(at share: CGFloat) -> CGFloat {
+        pow(min(1, max(0, (share - pitchTop) / (1 - pitchTop))), 2.2)
+    }
+
+    /// A shade that has the island black at `start` and is in place at `end`.
+    static func opening(from start: CGFloat, to end: CGFloat) -> NotchGlassShade? {
+        guard start.isFinite, end.isFinite else { return nil }
+        return NotchGlassShade(start: start, bottom: max(end, start / pitchTop), end: end)
+    }
+
+    func bottom(atHeight height: CGFloat) -> CGFloat {
+        guard height.isFinite, start != end else { return end }
+        return bottom + (end - bottom) * min(1, max(0, (height - start) / (end - start)))
+    }
+
+    /// This shade for an island that heads for `end` instead, from `height`
+    /// on, or nil once it already ends at the lip.
+    func headed(from height: CGFloat, to end: CGFloat) -> NotchGlassShade? {
+        guard height.isFinite, end.isFinite else { return nil }
+        let bottom = bottom(atHeight: height)
+        return abs(bottom - height) < 0.5 ? nil : NotchGlassShade(start: height, bottom: bottom, end: end)
     }
 }
 

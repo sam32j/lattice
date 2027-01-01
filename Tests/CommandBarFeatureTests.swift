@@ -3181,6 +3181,9 @@ enum CommandBarInputSourceContract {
         static func currentReading() -> ProductionInputSourceSelection.Reading? {
             .init(id: current, code: current.uppercased(), name: current)
         }
+        static func readings() -> [ProductionInputSourceSelection.Reading] {
+            snapshots().map { .init(id: $0.id, code: $0.id.uppercased(), name: $0.id) }
+        }
         static func snapshots() -> [ProductionInputSourceSelection.Snapshot] {
             [.init(id: "original", isLayout: true, isASCIICapable: false),
              .init(id: "ascii", isLayout: true, isASCIICapable: true)]
@@ -3241,6 +3244,8 @@ enum CommandBarInputSourceContract {
             Sources.current = "de"
             Island.shared.inputSourceChanged()
             Island.shared.inputSourceChanged()
+            suite.expect(Island.shared.presented.first?.choices.map(\.title) == ["ORIGINAL", "ASCII", "DE"],
+                         "the notice knows every source it may show next, to keep one width for all")
             suite.expect(Island.shared.presented.map(\.title) == ["DE"],
                          "a manual switch immediately after borrowing appears once, even with coalesced notifications")
             Sources.current = "ascii"

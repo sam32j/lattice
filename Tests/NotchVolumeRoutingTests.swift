@@ -35,8 +35,7 @@ enum NotchVolumeRoutingTests {
         static let shared = NotchService()
         let acceptsSystemFeedback = true
         var showsSystemFeedback = true
-        let acceptsIndicators = true
-        var showsIndicators: Bool { showsSystemFeedback }
+        var acceptsIndicators: Bool { showsSystemFeedback }
         var shownLevels: [Double] = []
         var nativeKeys: [PreciseVolumeMediaKey] = []
         func noteNativeVolumeKey(_ key: PreciseVolumeMediaKey) { nativeKeys.append(key) }

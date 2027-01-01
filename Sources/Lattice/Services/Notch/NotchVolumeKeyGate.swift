@@ -12,7 +12,7 @@ struct NotchVolumeKeyGate {
     private var held = Set<Int32>()
 
     mutating func handle(keyCode: Int32, state: Int, isRepeat: Bool,
-                         enabled: Bool, acceptsNewPress: Bool, hasVolume: Bool, hasMute: Bool,
+                         enabled: Bool, hasVolume: Bool, hasMute: Bool,
                          option: Bool, shift: Bool, commandOrControl: Bool) -> Action {
         guard let key = PreciseVolumeMediaKey(rawValue: keyCode), key != .play else { return .passThrough }
         if state == 0x0b { return held.remove(keyCode) != nil ? .consume : .passThrough }
@@ -21,7 +21,7 @@ struct NotchVolumeKeyGate {
         // Visibility selects the owner only at key-down. Never take a native
         // repeat, or send half of an intercepted press back to the system.
         guard !isRepeat || ownsPress else { return .passThrough }
-        guard enabled, (isRepeat || acceptsNewPress), !commandOrControl, !option || shift,
+        guard enabled, !commandOrControl, !option || shift,
               key == .mute ? hasMute : hasVolume else { return ownsPress ? .consume : .passThrough }
         held.insert(keyCode)
         if key == .mute { return isRepeat ? .consume : .toggleMute }

@@ -38,7 +38,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchShortcutEnabled) var shortcutEnabled = false
     @AppStorage(DefaultsKey.notchShowActivityInFullscreen) var showActivityInFullscreen = false
     @AppStorage(DefaultsKey.notchHideUntilHover) var hideUntilHover = false
-    @AppStorage(DefaultsKey.notchHiddenShowsActivity) var hiddenShowsActivity = false
     @AppStorage(DefaultsKey.notchCoversMenus) var coversMenus = true
     @AppStorage(DefaultsKey.notchHoverDelay) var hoverDelay = NotchSupport.defaultHoverDelay
     @AppStorage(DefaultsKey.notchCloseDelay) var closeDelay = NotchSupport.defaultCloseDelay
@@ -72,7 +71,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchScratchpad) var scratchpad = true
     @AppStorage(DefaultsKey.brightnessControlEnabled) var brightnessControlEnabled = false
     @AppStorage(DefaultsKey.clipboardHistoryEnabled) var clipboardHistoryEnabled = false
-    @AppStorage(DefaultsKey.notchHoverExpands) var hoverExpand = true
     @AppStorage(DefaultsKey.notchQuickAccessLayout) var accessData = Data()
     @State var tab = NotchSettingsTab.layout
     @State var selectedModule = NotchModule.hub
@@ -100,11 +98,11 @@ struct NotchSettings: View {
     @ViewBuilder
     var body: some View {
         observedPageView
-            .settingsExpansionAnimation(value: [hover, hideUntilHover, hoverExpand, shortcutEnabled,
+            .settingsExpansionAnimation(value: [hover, hideUntilHover, shortcutEnabled,
                 shelfWindow, clipboardWindow, snippetsWindow, accessoriesEnabled,
                 permissions.accessibility])
             .settingsExpansionAnimation(value: [idle, size, display])
-            .settingsExpansionAnimation(value: [enabled, hiddenShowsActivity, gesturesEnabled, notificationsEnabled,
+            .settingsExpansionAnimation(value: [enabled, gesturesEnabled, notificationsEnabled,
                                                 volume, brightness, keyboardLight, watchEnabled])
             .settingsExpansionAnimation(value: permissions.calendarAccess == .fullAccess)
             .settingsExpansionAnimation(value: permissions.camera == .granted)
@@ -113,7 +111,7 @@ struct NotchSettings: View {
     private var observedPageView: some View {
         permissionObservedPageView
             .onAppear {
-                enforceIdleSelection()
+                renewHomeModule()
                 if let module = contentSelection {
                     switch module {
                     case .music: activePopover = .music
@@ -124,10 +122,6 @@ struct NotchSettings: View {
                     contentSelection = nil
                 }
             }
-            .onChange(of: hideUntilHover) { _, _ in enforceIdleSelection() }
-            .onChange(of: hover) { _, _ in enforceIdleSelection() }
-            .onChange(of: idle) { _, _ in enforceIdleSelection() }
-            .onChange(of: tab) { _, _ in draggingModule = nil }
             .onAppear(perform: consumeTabHint)
             .onChange(of: router.notchSettingsTab) { _, _ in consumeTabHint() }
             .onAppear(perform: consumeModuleHint)
@@ -224,18 +218,9 @@ struct NotchSettings: View {
                         if enabled {
                             VStack(alignment: .leading, spacing: 13) {
                                 let labels = FeatureStrings.notchLiveActivitySettings(l10n.language)
-                                ShortcutPreferenceRow(role: .notch, label: labels.openWithShortcut, symbolName: nil) {
-                                    NotchService.shared.syncWithPreferences()
-                                }
-                                .padding(.leading, settingsRowTextInset)
-                                .disabled(!enabled)
-                                if notch.shortcutRegistrationFailed {
-                                    Text(l10n.s.shortcutUnavailable)
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
-                                        .padding(.leading, settingsRowTextInset)
-                                        .transition(.settingsReveal)
-                                }
+                                IslandShortcutRow(title: labels.openWithShortcut)
+                                    .padding(.leading, settingsRowTextInset)
+                                    .disabled(!enabled)
                                 SettingsControlRow(title: labels.showOn) {
                                     Picker(labels.showOn, selection: $display) {
                                         Text(text.automatic).tag(NotchDisplay.automatic.rawValue)
@@ -292,7 +277,7 @@ struct NotchSettings: View {
                     }
                     if enabled {
                         VStack(alignment: .leading, spacing: 20) {
-                            if AppFeature.notch.isAvailable, !(hover && hideUntilHover && !hiddenShowsActivity), !notch.geometry.isNotched, !permissions.accessibility {
+                            if AppFeature.notch.isAvailable, !notch.geometry.isNotched, !permissions.accessibility {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(text.menuBarAccessHint)
                                         .font(.callout).foregroundStyle(.secondary)
@@ -312,13 +297,23 @@ struct NotchSettings: View {
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 
-                            widgetsAndLiveActivitiesCard
+                            idleCard
+                                .id("idle")
+                                .settingsSectionAnchor(.notchIdle, cornerRadius: 16)
+                                .settingsSearchable(FeatureStrings.notch(l10n.language).idleContent,
+                                                    anchor: .notchIdle, feature: .notch,
+                                                    shownWhen: DefaultsKey.notchEnabled,
+                                                    aliases: ["widgets", "hide dynamic island", "hidden", "idle", "battery"])
+                                .disabled(!enabled)
+                                .opacity(enabled ? 1.0 : 0.5)
+
+                            liveActivitiesCard
                                 .id("content")
                                 .settingsSectionAnchor(.notchContent, cornerRadius: 16)
-                                .settingsSearchable(FeatureStrings.notchEditor(l10n.language).content,
+                                .settingsSearchable(FeatureStrings.notchModernSettings(l10n.language).liveActivities,
                                                     anchor: .notchContent, feature: .notch,
                                                     shownWhen: DefaultsKey.notchEnabled,
-                                                    aliases: ["widgets", "modules", "music", "calendar", "timer", "downloads", "live activity"])
+                                                    aliases: ["modules", "music", "calendar", "timer", "downloads", "live activity"])
                                 .disabled(!enabled)
                                 .opacity(enabled ? 1.0 : 0.5)
 
@@ -393,15 +388,61 @@ struct NotchSettings: View {
         if AppFeature.brightness.isAvailable { BrightnessService.shared.syncWithPreferences() }
     }
 
-    func enforceIdleSelection() {
-        if hover && hideUntilHover, idle != NotchIdleContent.none.rawValue {
-            idle = NotchIdleContent.none.rawValue
-        }
+    /// Pages that became part of the Hub open it.
+    func renewHomeModule() {
         if homeModule == NotchReopeningDestination.explore.rawValue
             || homeModule == NotchModule.controls.rawValue
             || homeModule == NotchModule.mixer.rawValue
             || homeModule == "system" {
             homeModule = NotchModule.hub.rawValue
         }
+    }
+}
+
+/// The island's own shortcut or, while the Lattice shortcut opens the island,
+/// that shortcut and the way to where it is set.
+private struct IslandShortcutRow: View {
+    let title: String
+    @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var notch = NotchService.shared
+    @ObservedObject private var launcher = LatticeHubService.shared
+    /// The Lattice shortcut and where Lattice opens are set on other pages.
+    @ObservedObject private var shortcutChanges = ShortcutSettingsObserver.shared
+
+    var body: some View {
+        if GlobalShortcutRole.notch.isReplacedByOpenLattice() {
+            openLatticeLink
+        } else {
+            VStack(alignment: .leading, spacing: 13) {
+                ShortcutPreferenceRow(role: .notch, label: title, symbolName: nil) {
+                    NotchService.shared.syncWithPreferences()
+                }
+                if notch.shortcutRegistrationFailed {
+                    Text(l10n.s.shortcutUnavailable)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .transition(.settingsReveal)
+                }
+            }
+        }
+    }
+
+    private var openLatticeLink: some View {
+        Button {
+            SettingsRouter.shared.request(FeatureSettingsDestination(.general, sectionAnchor: .generalShortcut))
+        } label: {
+            SettingsControlRow(title: title,
+                               caption: SettingsFollowupStrings.text(.islandUsesOpenLattice, l10n.language)) {
+                HStack(spacing: 8) {
+                    Text(GlobalShortcutRole.quickLauncher.savedShortcut.displayString)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

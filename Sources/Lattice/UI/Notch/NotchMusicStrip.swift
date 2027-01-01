@@ -72,7 +72,6 @@ struct NotchMusicStrip: View {
     /// The left side while the pointer has the song named, nil otherwise. A
     /// strip on its way out keeps the name it had, which leaves with it.
     private var namedWing: CGFloat? {
-        guard !service.peeking else { return nil }
         if let trackNotice {
             guard !fillsCameraGap else { return nil }
             return NotchMusicNoticeLayout.wings(title: trackNotice.title, artist: trackNotice.detail, geometry: geometry).leading

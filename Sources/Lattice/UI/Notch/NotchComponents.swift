@@ -470,15 +470,28 @@ final class NotchBackdropPresentation: ObservableObject {
     /// Measured from the top edge, as the fade is planned: a floating
     /// capsule's contour starts below it and ends above the surface's bottom.
     var openness: Double { Double(fade.openness(atHeight: contourBottom + floatingGap)) }
+    /// How far down the dark over the glass reaches.
+    @Published private(set) var shadeBottom: CGFloat = 0
+    private var shade: NotchGlassShade?
+    /// Where the island's surface begins in the canvas.
+    private var top: CGFloat = 0
+    /// Whether an island opening out of black still leaves its edge to the
+    /// mask, with its glass drawn beyond it.
+    private(set) var opensFromBlack = false
+    /// The height from which such an island's edge is the glass's own.
+    private var edgeHeight: CGFloat = 0
+    /// Whether the music's light may show. It has no place in the shade, so it
+    /// comes up by itself once an opening island's glass has its edge.
+    @Published private(set) var glows = true
     /// Whether the glass of an island on its way into glass already shows at
     /// `contour`: from there on, its edge has to be the island's own.
     func showsOpeningGlass(at contour: CGPath) -> Bool {
-        endsInGlass && fade.openness(atHeight: contour.boundingBoxOfPath.maxY + floatingGap) > 0
+        let height = contour.boundingBoxOfPath.maxY + floatingGap
+        return endsInGlass && fade.openness(atHeight: height) > 0 && (!opensFromBlack || height >= edgeHeight)
     }
     /// An opening whose glass was not on screen as it began.
-    var clearsFromBlack: Bool { endsInGlass && fade != .open }
+    var clearsFromBlack: Bool { opensFromBlack || (endsInGlass && fade != .open) }
     private var endsInGlass = true
-    private var plannedEnd: CGFloat = 0
     fileprivate var contourBottom: CGFloat { contour.boundingRect.isNull ? 0 : contour.boundingRect.maxY }
 
     /// How much of the resting black still lies beneath the glass. It lets go
@@ -487,23 +500,59 @@ final class NotchBackdropPresentation: ObservableObject {
     var restingBlack: Double { 1 - openness }
 
     /// Plans a resize from `start` to `end` from what is on screen now.
-    func planFade(from start: CGFloat, to end: CGFloat, endsInGlass: Bool) {
+    /// Returns whether it leaves plain black for glass.
+    func planFade(from start: CGFloat, to end: CGFloat, endsInGlass: Bool) -> Bool {
+        let current = usesGlass ? fade.openness(atHeight: start) : 0
+        let leavesBlack = endsInGlass && current <= 0
+        let lip = start - floatingGap, lastLip = end - floatingGap
         self.endsInGlass = endsInGlass
-        plannedEnd = end
-        setFade(.plan(from: start, to: end, endsInGlass: endsInGlass,
-                      current: usesGlass ? fade.openness(atHeight: start) : 0))
+        setFade(.plan(from: start, to: end, endsInGlass: endsInGlass, current: current))
+        shade = leavesBlack ? .opening(from: lip, to: lastLip) : shade?.headed(from: lip, to: lastLip)
+        if leavesBlack {
+            opensFromBlack = true
+            edgeHeight = start + max(0, end - start) * NotchGlassShade.openingHold
+            if glows { glows = false }
+        } else if !endsInGlass {
+            opensFromBlack = false
+        }
+        setShadeBottom(atLip: top + lip)
+        return leavesBlack
     }
 
-    /// The island is already as tall as `contour`, still black: its glass
-    /// clears from there on, never partly clear at once.
-    func clearLate(from contour: CGPath) {
-        guard endsInGlass, fade != .open else { return }
-        setFade(fade.late(from: contour.boundingBoxOfPath.maxY + floatingGap, to: plannedEnd))
+    /// Draws the material at `contour` for an island whose surface begins at
+    /// `top` and whose lip is at `lip`.
+    func draw(_ contour: Path, top: CGFloat, lip: CGFloat) {
+        self.top = top
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if self.contour != contour { self.contour = contour }
+            setShadeBottom(atLip: lip)
+        }
+    }
+
+    private func setShadeBottom(atLip lip: CGFloat) {
+        let bottom = shade.map { top + $0.bottom(atHeight: lip - top) } ?? lip
+        if bottom != shadeBottom { shadeBottom = bottom }
+    }
+
+    /// The glass of an opening island draws its edge from here on.
+    func takeOver() {
+        opensFromBlack = false
+        guard !glows else { return }
+        // On its own turn: the glass moves without animation in this one.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.endsInGlass, !self.opensFromBlack, !self.glows else { return }
+            self.glows = true
+        }
     }
 
     func openFully() {
         endsInGlass = true
         setFade(.open)
+        shade = nil
+        setShadeBottom(atLip: contourBottom)
+        takeOver()
     }
 
     /// The fade follows the moving contour frame by frame; SwiftUI must not
@@ -579,9 +628,9 @@ struct NotchWindowBackground: View {
                                          cameraHeight: presentation.stripHeight,
                                          enabled: visualizerEnabled)
                         .mask(NotchBackdropShape(contour: presentation.contour))
-                        .opacity(visualizerEnabled ? min(1, max(0, presentation.openness)) : 0)
+                        .opacity(visualizerEnabled && presentation.glows ? min(1, max(0, presentation.openness)) : 0)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.28),
-                                   value: visualizerEnabled)
+                                   value: visualizerEnabled && presentation.glows)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -858,8 +907,8 @@ struct NotchSurfaceBackground: View {
 
     private var showsGlass: Bool { offersGlass && presentation.usesGlass }
     private var drawsGlass: Bool {
-        // An opening makes its glass before it moves, beneath the black: made
-        // as the black cleared, it held the island up on its way.
+        // An opening makes its glass before it moves, beneath the shade: made
+        // on the way, it held the island up.
         showsGlass ? presentation.restingBlack < 1 || presentation.clearsFromBlack
             : offersGlass && presentation.preparesGlass
     }
@@ -887,9 +936,11 @@ struct NotchSurfaceBackground: View {
                         // and an inner `.mask(shape)` anti-aliases separately
                         // from `.glassEffect`, letting bright glass-rim pixels
                         // bleed along the dark top edge and rounded corners.
+                        // Past its end the shade goes on as clear as it ends.
+                        let depth = max(1, presentation.contourBottom, presentation.shadeBottom)
                         LinearGradient(stops: Self.shade(openness: showsGlass ? presentation.openness : 0, contrast: contrast),
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: presentation.contourBottom)
+                                       startPoint: .top, endPoint: UnitPoint(x: 0.5, y: presentation.shadeBottom / depth))
+                            .frame(height: depth)
                             .frame(maxHeight: .infinity, alignment: .top)
                     }
             }
@@ -909,12 +960,10 @@ struct NotchSurfaceBackground: View {
     /// bottom lip so behind-window light and Liquid Glass refraction shine through.
     static func shade(openness: Double, contrast: ColorSchemeContrast) -> [Gradient.Stop] {
         let maxClearing = contrast == .increased ? 0.25 : 0.92
-        let pitchTop = 0.22
         return (0...64).map { index in
             let t = Double(index) / 64
-            let u = max(0, (t - pitchTop) / (1 - pitchTop))
             return Gradient.Stop(
-                color: .black.opacity(1 - openness * maxClearing * pow(u, 2.2)),
+                color: .black.opacity(1 - openness * maxClearing * Double(NotchGlassShade.clearing(at: t))),
                 location: t)
         }
     }

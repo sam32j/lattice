@@ -53,8 +53,28 @@ final class DetrackURLService: ObservableObject {
     private var lastChangeCount = 0
     private var pollInFlight = false
     private var pollToken: PollToken?
+    /// Announcements of a copy waiting to hear whether it was cleaned.
+    private var afterPoll: [() -> Void] = []
 
     private init() {}
+
+    /// Runs `action` once the clipboard as it is now has been checked, and
+    /// cleaned if it needed to be; at once while nothing cleans copies. The
+    /// island asks before it says "Copied", so it never says that first and
+    /// "Cleaned" a moment later. The check is the timer's own, only sooner.
+    func afterCheckingClipboard(_ action: @escaping () -> Void) {
+        guard isRunning else { action(); return }
+        afterPoll.append(action)
+        // One already under way started after the copy was seen: the lane is
+        // serial, so it reads that copy too.
+        cleanClipboardIfNeeded()
+    }
+
+    private func finishPoll() {
+        let waiting = afterPoll
+        afterPoll = []
+        waiting.forEach { $0() }
+    }
 
     func syncWithPreferences() {
         let defaults = UserDefaults.standard
@@ -130,6 +150,7 @@ final class DetrackURLService: ObservableObject {
                 guard let self, self.pollToken === token else { return }
                 self.pollToken = nil
                 self.pollInFlight = false
+                defer { self.finishPoll() }
                 guard self.isRunning else { return }
                 self.lastChangeCount = changeCount
             }
@@ -149,10 +170,12 @@ final class DetrackURLService: ObservableObject {
                 guard let self, self.pollToken === token else { return }
                 self.pollToken = nil
                 self.pollInFlight = false
+                defer { self.finishPoll() }
                 guard self.isRunning, let result else { return }
                 self.lastChangeCount = result.changeCount
                 if let cleaned = result.cleaned, let original = result.original {
                     self.record(original: original, result: cleaned)
+                    NotchService.shared.noteCleanedLink(upTo: result.changeCount)
                 }
             }
         }
@@ -312,5 +335,6 @@ final class DetrackURLService: ObservableObject {
         pollToken?.cancel()
         pollToken = nil
         pollInFlight = false
+        finishPoll()
     }
 }

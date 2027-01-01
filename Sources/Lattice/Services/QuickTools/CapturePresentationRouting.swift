@@ -5,7 +5,7 @@ import Foundation
 
 /// Shared routing for capture previews, Recent Captures, and future media HUDs.
 /// Source context is explicit: a UI click inherits its surface in Automatic,
-/// while shortcuts/commands follow General > Prefer Lattice opens at.
+/// while shortcuts/commands follow General > Open Lattice in.
 enum CapturePresentationRouting {
     enum Preference: String, CaseIterable {
         case automatic, dynamicIsland, floatingWindow
@@ -35,7 +35,7 @@ enum CapturePresentationRouting {
         switch preference {
         case .automatic:
             // A click stays on the surface the person is using. External
-            // triggers follow General > Prefer Lattice opens at instead of
+            // triggers follow General > Open Lattice in instead of
             // assuming that the Dynamic Island is preferred.
             switch origin {
             case .dynamicIsland: return .dynamicIsland

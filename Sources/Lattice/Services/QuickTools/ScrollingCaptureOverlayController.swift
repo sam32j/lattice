@@ -505,7 +505,9 @@ final class ScrollingCaptureBackdropView: NSView {
             path.addRect(localPunchOut)
 
             let borderPath = CGMutablePath()
-            borderPath.addRect(localPunchOut)
+            // A stroke straddles its path. Keep its inner edge outside the capture.
+            let outset = borderLayer.lineWidth / 2
+            borderPath.addRect(localPunchOut.insetBy(dx: -outset, dy: -outset))
             borderLayer.path = borderPath
         } else {
             borderLayer.path = nil

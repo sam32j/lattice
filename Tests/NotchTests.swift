@@ -567,11 +567,11 @@ enum NotchTests {
                      && geom.noticeShift(mutedNotice.preferredWings) == geom.noticeShift(unmutedNotice.preferredWings),
                      "microphone notice size and surface shift remain fixed when toggling mute state")
         let kbOnNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "On",
-                                     symbol: "keyboard", level: 1.0)
+                                     symbol: "light.max", level: 1.0)
         let kbOffNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "Off",
-                                      symbol: "keyboard", level: 0.0)
+                                      symbol: "light.max", level: 0.0)
         let kbPercentNotice = NotchNotice(event: .keyboardLight, title: "Keyboard Backlight", detail: "6%",
-                                          symbol: "keyboard", level: 0.0625)
+                                          symbol: "light.max", level: 0.0625)
         suite.expect(kbOnNotice.preferredWings == kbOffNotice.preferredWings
                      && kbOnNotice.preferredWings == kbPercentNotice.preferredWings,
                      "keyboard light on, off, and saturated 6% percent notices use identical fixed wings")
@@ -635,7 +635,7 @@ enum NotchTests {
                            && geometry.notice == physical.notice && geometry.expanded.width == physical.expanded.width
                            && geometry.contentSize(for: geometry.expanded) == physical.contentSize(for: physical.expanded),
                            "simulated and physical cutouts share compact proportions and the same usable page budget")
-                    let sizes = [geometry.restingSize(showsContent: false), geometry.collapsed, geometry.peek,
+                    let sizes = [geometry.restingSize(showsContent: false), geometry.collapsed,
                                  geometry.notice, geometry.noticeSize(wingWidth: 190)]
                         + NotchModule.allCases.map { geometry.expandedSize(module: $0) }
                     for size in sizes {
@@ -972,6 +972,27 @@ enum NotchTests {
                      "the island takes the capsule's height and the room the system's pill grows into above it, never the menu bar's")
         suite.expect(capsule.frame(for: CGSize(width: 200, height: 35)).maxY == 993 - 5,
                      "the island hangs just above the camera's drop, open or closed")
+        // Too narrow for a row below it, the camera keeps every activity
+        // beside it or out of sight.
+        for room: CGFloat? in [nil, 0, 30, 45, 60, 80, 200] {
+            var menus = capsule
+            menus.compactSideRoom = room
+            let layouts: [(String, NotchGeometry)] = [
+                ("none", menus), ("music", menus.compactMusicGeometry),
+                ("timer", menus.compactTimerGeometry(showsDownloads: false)),
+                ("timer and download", menus.compactTimerGeometry(showsDownloads: true)),
+                ("download", menus.compactDownloadGeometry()), ("video", menus.compactVideoDownloaderGeometry),
+                ("calendar", menus.compactCalendarGeometry(wing: NotchGeometry.calendarWingRange.upperBound)), ("calendar pair", menus.compactCalendarGeometry(wing: 66, paired: true)),
+                ("agent", menus.compactAgentGeometry(wing: 57)), ("watch", menus.compactWatchGeometry(wing: 60)),
+            ]
+            for (activity, layout) in layouts {
+                let size = layout.compactActivitySize
+                suite.expect(!layout.compactActivityUsesFooter && size.height == capsule.stripHeight
+                             && layout.compactActivityTopPadding == 0
+                             && (layout.compactActivityWingWidth > 0 || size.width == capsule.cameraWidth),
+                             "around a camera capsule nothing hangs below the camera (\(activity), room \(room ?? -1))")
+            }
+        }
         let bare = capsule.restingSize(showsContent: false)
         suite.expect(bare.width == 59 && capsule.cameraLift == 3
                      && NotchLayout.cameraLiftInset(width: bare.width, cameraWidth: 59, lift: 3) == 3
@@ -1044,6 +1065,9 @@ enum NotchTests {
                             width: merged.mergedSize.width, height: merged.mergedSize.height)
         suite.expect(merged.mergedSize.height < 34 && system.contains(tucked) && abs(tucked.midY - system.midY) <= 1,
                      "a side island leaving shrinks to rest wholly under the system's island")
+        let hiddenAgain = merged.merged(into: system, under: CGRect(x: 726, y: 953, width: 59, height: 32))
+        suite.expect(hiddenAgain.floatingDrop == merged.floatingDrop,
+                     "repeated menu space loss keeps the hidden bubble centred under the system island")
         // Hovered or pulled, the circle beside the system's island grows as one.
         do {
             let resting = beside.restingSize(showsContent: false)
@@ -1465,23 +1489,23 @@ enum NotchTests {
             for plus in [NotchCompactActivity.timer, .calendar] {
                 selection = NotchActivitySelection()
                 selection.select(main, available: all)
-                selection.togglePlus(plus, main: main, pairs: pairs(plus, main))
+                selection.pair(plus, with: main)
                 selection.reconcile(available: all)
                 suite.expect(shown(all) == (plus, main),
                              "a plus joins the chosen activity, keeping its reading right of the camera")
                 selection.select(main, available: all)
                 suite.expect(shown(all) == (main, nil), "choosing an activity directly shows it alone")
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.pair(plus, with: main)
                 let other: NotchCompactActivity = plus == .timer ? .calendar : .timer
-                selection.togglePlus(other, main: main, pairs: pairs(other, main))
+                selection.pair(other, with: main)
                 suite.expect(shown(all) == (other, main), "the other plus replaces the first")
-                selection.togglePlus(other, main: main, pairs: true)
-                suite.expect(shown(all) == (main, nil) && selection.plus == nil, "choosing the plus again removes it")
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.unpair(keeping: main, available: all)
+                suite.expect(shown(all) == (main, nil) && selection.plus == nil, "removing the plus leaves the chosen activity alone")
+                selection.pair(plus, with: main)
                 selection.select(plus, available: all)
                 suite.expect(shown(all) == (plus, nil), "choosing the plus on its own replaces the whole pair")
                 selection.select(main, available: all)
-                selection.togglePlus(plus, main: main, pairs: true)
+                selection.pair(plus, with: main)
                 let next: NotchCompactActivity = main == .music ? .agents : .music
                 selection.select(next, available: all)
                 suite.expect(shown(all) == (next, nil), "another choice replaces the whole pair")
@@ -1493,7 +1517,7 @@ enum NotchTests {
         }
         selection = NotchActivitySelection()
         selection.select(.music, available: all)
-        selection.togglePlus(.timer, main: .music, pairs: true)
+        selection.pair(.timer, with: .music)
         let withoutMusic = all.filter { $0 != .music }
         suite.expect(shown(withoutMusic) == (.timer, nil) || shown(withoutMusic).0 == .timer,
                      "when the chosen activity pauses, the next activity shows with the plus where they pair")
@@ -1503,8 +1527,8 @@ enum NotchTests {
                      "an activity that cannot pair shows alone")
         selection = NotchActivitySelection()
         selection.select(.timer, available: all)
-        selection.togglePlus(.calendar, main: .timer, pairs: pairs(.calendar, .timer))
-        suite.expect(shown(all) == (.calendar, .timer), "a timer can take an event's clock as its plus")
+        selection.pair(.calendar, with: .timer)
+        suite.expect(shown(all) == (.timer, .calendar), "a timer and an event share the island, the timer reading right of the camera")
         selection.select(.agents, available: all)
         suite.expect(shown(all) == (.agents, nil), "choosing another activity directly shows it alone")
         selection.pair(.calendar, with: .agents)
@@ -1580,11 +1604,6 @@ enum NotchTests {
         suite.expect(!selection.isHidden && selection.preferred == nil && selection.plus == nil,
                      "an empty island clears everything")
         selection.select(.music, available: all)
-        selection.select(.agents, companion: .music, available: all, companions: [])
-        suite.expect(selection.preferred == .music && selection.plus == nil,
-                     "unsupported pairs cannot displace the current choice")
-        selection.select(.timer, companion: .music, available: all, companions: [.music])
-        suite.expect(shown(all) == (.timer, .music), "the hover picker's pair maps to the activity plus a timer")
         suite.expect(NotchSupport.compactActivities(timer: true, watch: true, downloads: true, agents: true,
                                                     calendar: true, music: true, keepAwake: true, videoDownloader: true,
                                                     calendarArrived: false, timerLeadsCalendar: false)
@@ -1596,40 +1615,6 @@ enum NotchTests {
         suite.expect(NotchSupport.compactActivities(timer: true, downloads: false, agents: false, calendar: true,
                                                     music: false, calendarArrived: true) == [.calendar, .timer],
                      "an event that has begun leads everything")
-        for height: CGFloat in [16, 22, 32, 40, 64] {
-            for width: CGFloat in [200, 320, 560] {
-                for combinations in [false, true] {
-                    let strip = CGSize(width: width, height: height)
-                    let layout = NotchActivityPickerLayout(count: 2, labelWidth: 60, stripSize: strip,
-                                                           screenWidth: 1024, hasCombinations: combinations)
-                    let shape = NotchShape(attached: true, radius: NotchLayout.surfaceRadius(height: layout.size.height))
-                        .path(in: CGRect(origin: .zero, size: layout.size))
-                    let inset = (layout.size.width - width) / 2
-                    for x in [inset, inset + width] {
-                        for y in [CGFloat(1), height - 1] {
-                            suite.expect(shape.contains(CGPoint(x: x, y: y)),
-                                         "the full strip, including edge artwork and timer suffixes, fits inside the picker silhouette")
-                        }
-                    }
-                }
-            }
-        }
-        for language in AppLanguage.allCases {
-            let activities: [NotchCompactActivity] = [.timer, .downloads, .agents, .calendar, .music, .keepAwake]
-            let font = NSFont.systemFont(ofSize: 12, weight: .medium)
-            let width = activities.map {
-                ($0.title(language) as NSString).size(withAttributes: [.font: font]).width
-            }.max()!
-            for count in 2...6 {
-                let layout = NotchActivityPickerLayout(count: count, labelWidth: width,
-                    stripSize: CGSize(width: 300, height: 32), screenWidth: 1024)
-                let cell = (layout.size.width - NotchActivityPickerLayout.horizontalInset * 2
-                            - CGFloat(layout.columns - 1) * 6) / CGFloat(layout.columns)
-                suite.expect(cell >= width + 48 && layout.size.width <= 1000
-                             && layout.headerHeight == 32,
-                             "named activity buttons fit without truncation below the camera in \(language.rawValue)")
-            }
-        }
     }
 
     private static func shortcutContracts(_ suite: TestSuite) {
@@ -1667,6 +1652,27 @@ enum NotchTests {
         suite.expect(!holds(island: false), "the island shortcut is not wanted while the island is off")
         suite.expect(!holds(installed: false), "the island shortcut is not wanted while the island is removed in the hub")
         suite.expect(!holds(shortcut: false), "turning the island shortcut off releases its key")
+        // One shortcut per place: Open Lattice stands in for the island's own
+        // while it opens the island, and only then.
+        defaults.set(true, forKey: DefaultsKey.quickLauncherShortcutEnabled)
+        suite.expect(!holds(), "the island shortcut lets its key go while Open Lattice opens the island")
+        suite.expect(defaults.bool(forKey: DefaultsKey.notchShortcutEnabled),
+               "an island shortcut that stands down stays saved")
+        GlobalShortcutRole.openLatticeHoldsKeys = false
+        suite.expect(holds(), "the island shortcut keeps working while another app owns Open Lattice's keys")
+        GlobalShortcutRole.openLatticeHoldsKeys = true
+        suite.expect(!GlobalShortcutRole.activeRoles(isOn: { _ in true },
+                                                     isReplaced: { $0.isReplacedByOpenLattice(in: defaults) })
+                .contains(.notch),
+               "an island shortcut that stands down does not reserve its key")
+        defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
+        suite.expect(holds(), "the island shortcut returns once Lattice opens in a floating window")
+        defaults.removeObject(forKey: DefaultsKey.launcherShortcutTarget)
+        defaults.set("", forKey: DefaultsKey.quickLauncherShortcut)
+        suite.expect(holds(), "the island shortcut keeps working while Open Lattice has no keys")
+        defaults.removeObject(forKey: DefaultsKey.quickLauncherShortcut)
+        defaults.set(false, forKey: DefaultsKey.quickLauncherShortcutEnabled)
+        suite.expect(holds(), "the island shortcut keeps working while the Open Lattice shortcut is off")
         // The service is a singleton holding a real Carbon hotkey, so its
         // wiring is checked in the source, like the launch hooks below.
         let service = (try? String(contentsOfFile: "Sources/Lattice/Services/Notch/NotchService.swift",
@@ -1973,20 +1979,11 @@ enum NotchTests {
         suite.expect(NotchSupport.hidesUntilHover(in: defaults), "hidden until hover waits out of sight for the pointer")
         suite.expect(NotchSupport.idleContent(in: defaults) == .none,
                      "hide when idle suppresses saved resting content")
-        suite.expect(NotchSupport.hidesNoticesUntilHover(in: defaults) && !NotchSupport.hiddenShowsActivity(in: defaults),
-               "hidden until hover keeps activity and notices out of sight by default")
-        defaults.set(true, forKey: DefaultsKey.notchHiddenShowsActivity)
-        suite.expect(NotchSupport.hiddenShowsActivity(in: defaults) && !NotchSupport.hidesNoticesUntilHover(in: defaults),
-               "a hidden island set to show activity takes notices while it waits for the pointer")
-        suite.expect(NotchSupport.idleContent(in: defaults) == .none,
-                     "allowing live activity never restores idle content while hide when idle is on")
         defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
-        suite.expect(!NotchSupport.hiddenShowsActivity(in: defaults), "showing activity only applies while hidden until hover")
         suite.expect(NotchSupport.idleContent(in: defaults) == .music,
                      "click opening does not suppress the saved idle choice")
         defaults.set(savedHiddenIdle, forKey: DefaultsKey.notchIdleContent)
         defaults.set(true, forKey: DefaultsKey.notchOpenOnHover)
-        defaults.set(false, forKey: DefaultsKey.notchHiddenShowsActivity)
         defaults.set(false, forKey: DefaultsKey.notchOpenOnHover)
         suite.expect(!NotchSupport.hidesUntilHover(in: defaults), "an island that opens by click never waits for hover")
         defaults.set(false, forKey: DefaultsKey.notchHideUntilHover)
@@ -2183,6 +2180,15 @@ enum NotchTests {
                && !NotchSupport.showsMusicActivity(isPlaying: true, in: defaults),
                "disabling automatic music leaves the selected battery visible during playback")
         defaults.set(false, forKey: AppFeature.monitorPower.availabilityKey)
+        func quiet(connected: Bool = false, low: Bool = false, warns: Bool = false, island: Bool = true) -> Bool {
+            NotchSupport.systemShowsPower(connected: connected, low: low, systemWarns: warns, hasIsland: island)
+        }
+        suite.expect(quiet(connected: true) && quiet(low: true, warns: true),
+                     "a charger connected, or a low battery the system warns of, is left to the system's island")
+        suite.expect(!quiet() && !quiet(low: true),
+                     "a charger removed, a full charge and a low battery the system is quiet about are still shown")
+        suite.expect(!quiet(connected: true, island: false) && !quiet(low: true, warns: true, island: false),
+                     "without the system's island, as with the lid closed, every power notice is ours")
         suite.expect(NotchSupport.idleContent(in: defaults) == .battery, "battery remains available while idle without power monitoring")
         defaults.set(true, forKey: AppFeature.monitorPower.availabilityKey)
         defaults.set("clock", forKey: DefaultsKey.notchIdleContent)
@@ -2358,11 +2364,11 @@ enum NotchTests {
                && NotchSupport.searchHighlight(keeping: 9, in: [1, 2, 3], query: "") == nil
                && NotchSupport.searchHighlight(keeping: nil, in: [Int](), query: "note") == nil,
                "a typed clipboard search highlights its top result for Return, and an empty one waits for an arrow")
-        suite.expect(!NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: false),
+        suite.expect(!NotchSupport.closesOnPointerExit(expanded: true, openedByHover: false),
                "menu bar and keyboard openings survive a pointer outside the notch")
-        suite.expect(NotchSupport.closesOnPointerExit(expanded: true, peeking: false, openedByHover: true)
-               && NotchSupport.closesOnPointerExit(expanded: false, peeking: true, openedByHover: false),
-               "hover presentations still close when the pointer leaves")
+        suite.expect(NotchSupport.closesOnPointerExit(expanded: true, openedByHover: true)
+               && !NotchSupport.closesOnPointerExit(expanded: false, openedByHover: true),
+               "a page opened by hover still closes when the pointer leaves")
         var hover = NotchHoverState()
         hover.close(pointerInside: true)
         for _ in 0..<4 { hover.update(pointerInside: true) }
@@ -2496,7 +2502,7 @@ enum NotchTests {
                                 DefaultsKey.notchHapticFeedback,
                                 DefaultsKey.notchQuickPanel,
                                 DefaultsKey.notchHidesMenuBarIcon, DefaultsKey.notchScratchpad,
-                                DefaultsKey.notchHoverExpands, DefaultsKey.notchEnabled, DefaultsKey.notchDisplay,
+                                DefaultsKey.notchEnabled, DefaultsKey.notchDisplay,
                                 DefaultsKey.notchOpenOnHover, DefaultsKey.notchHoverDelay, DefaultsKey.notchCloseDelay, DefaultsKey.notchHideUntilHover, DefaultsKey.notchHiddenModules,
                                 DefaultsKey.notchModuleOrder, DefaultsKey.notchQuickAccessLayout, DefaultsKey.notchQuickAccessSide, DefaultsKey.notchQuickAccessSecond, DefaultsKey.notchQuickAccessThird, DefaultsKey.notchVolume,
                                 DefaultsKey.notchMicrophone, DefaultsKey.notchBrightness, DefaultsKey.notchBattery,
@@ -2815,9 +2821,6 @@ enum NotchTests {
                     suite.expect(NotchMotion.envelope(from: envelope, to: geometry.collapsed) == envelope,
                            "an interrupted closing retains its backing area until the silhouette settles")
                 }
-                suite.expect(geometry.peek.height <= geometry.cameraHeight + NotchLayout.headerHeight + 32
-                       && geometry.peek.height < geometry.expanded.height,
-                       "hover reveals a small target instead of the entire panel")
             }
         }
         let menuScreen = CGRect(x: 0, y: 0, width: 1470, height: 956)
@@ -2879,7 +2882,7 @@ enum NotchTests {
         suite.expect(partial == nil && overflow == nil, "an unreadable or over-limit item cannot silently free its space")
         let probeGeometry = NotchGeometry(screen: menuScreen, safeAreaTop: 32, cameraWidth: 180, menuBarHeight: 32)
         suite.expect(NotchMenuBarSpace.measure(pid: getpid(), geometry: probeGeometry, primaryTop: 956,
-                                               ownWindow: -1, hasAccessibility: { false }) == nil,
+                                               ownWindow: -1, hasAccessibility: { false }) == .room(nil),
                      "an unavailable AX grant leaves the island without menu clearance")
         let expired = NotchMenuBarAXReader(primaryTop: 956, deadline: ProcessInfo.processInfo.systemUptime - 1)
         suite.expect(expired.extras(AXUIElementCreateApplication(getpid())) == nil,
@@ -2919,6 +2922,13 @@ enum NotchTests {
         suite.expect(NotchMotion.duration(from: idle, to: roomy.notice)
                == NotchMotion.duration(from: idle, to: roomy.expanded),
                "horizontal reveals use the opening curve even when their height stays unchanged")
+        // Drawn up ahead of its sides, a closing page is a wide pill by the
+        // time it is small, never a round drop.
+        let page = CGSize(width: 480, height: 649), rest = CGSize(width: 59, height: 35)
+        let smallClosingSizes = stride(from: 0.0, through: 0.6, by: 0.01)
+            .map { NotchMotion.size(at: $0, from: page, to: rest) }.filter { $0.height < 200 }
+        suite.expect(!smallClosingSizes.isEmpty && smallClosingSizes.allSatisfy { $0.width > $0.height * 1.15 },
+                     "a page closing into the island stays wider than tall once it is small")
         suite.expect(NotchMotion.duration(from: roomy.notice, to: idle)
                < NotchMotion.duration(from: idle, to: roomy.notice),
                "horizontal dismissal remains quicker than opening")
@@ -3047,7 +3057,7 @@ enum NotchTests {
             }
         }
         for (from, to) in [(roomy.collapsed, roomy.expanded), (idle, roomy.notice), (roomy.expanded, roomy.collapsed),
-                           (roomy.notice, idle), (CGSize(width: roomy.collapsed.width, height: 0), roomy.peek),
+                           (roomy.notice, idle), (CGSize(width: roomy.collapsed.width, height: 0), roomy.collapsed),
                            (roomy.expanded, CGSize(width: roomy.collapsed.width, height: 0))] {
             let motion = NotchMotion.frames(from: from, to: to)
             let envelope = NotchMotion.envelope(from: from, to: to)
@@ -3261,32 +3271,45 @@ enum NotchTests {
                          && NotchMotionTimeline.glassMoment(after: 0, drawnAt: 0, at: 10, end: 10.5) > 9.8,
                          "glass on time stays on time, and one long out of date does not trail the whole resize")
         }
+        for motion in [NotchMotionTimeline(from: CGSize(width: 147, height: 35), to: CGSize(width: 520, height: 260), begin: 10),
+                       NotchMotionTimeline(from: CGSize(width: 77, height: 33), to: CGSize(width: 440, height: 90), begin: 10, offset: -96)] {
+            suite.expect((0...160).allSatisfy { motion.span.contains(motion.box(at: 10 + Double($0) / 160)) },
+                         "the glass laid out for an opening covers the island all the way, swing included")
+        }
         func near(_ value: CGFloat, _ expected: CGFloat) -> Bool { abs(value - expected) < 0.000_1 }
         let closing = NotchGlassFade.plan(from: 200, to: 32, endsInGlass: false, current: 1)
         suite.expect(near(closing.openness(atHeight: 200), 1) && near(closing.openness(atHeight: 158), 0.5)
                 && near(closing.openness(atHeight: 116), 0) && near(closing.openness(atHeight: 32), 0),
                "settled glass closing into a black strip shuts over the first stretch, never in one frame")
         let opening = NotchGlassFade.plan(from: 32, to: 232, endsInGlass: true, current: 0)
-        suite.expect(near(opening.openness(atHeight: 32), 0) && near(opening.openness(atHeight: 56), 0)
-                && near(opening.openness(atHeight: 96), 0.5) && near(opening.openness(atHeight: 136), 1),
-               "glass leaving a black strip clears while the island is still small, never at its full size")
-        // The page of an opening island is built with the motion under way.
-        let unhurried = opening.late(from: 40, to: 232), midway = opening.late(from: 76, to: 232)
-        suite.expect(unhurried == opening && near(midway.openness(atHeight: 76), 0)
-                && near(midway.openness(atHeight: 106), 0.5) && near(midway.openness(atHeight: 136), 1),
-               "glass that takes over late starts from black and is clear where it was to be")
-        let late = opening.late(from: 150, to: 232), last = opening.late(from: 220, to: 232)
-        suite.expect(near(late.openness(atHeight: 150), 0) && near(late.openness(atHeight: 190), 1)
-                && near(last.openness(atHeight: 220), 0) && near(last.openness(atHeight: 232), 1)
-                && opening.late(from: .nan, to: 232) == opening,
-               "glass that takes over very late still clears gradually, and before the island is full size")
-        let short = NotchGlassFade.plan(from: 32, to: 56, endsInGlass: true, current: 0)
-        suite.expect(near(short.openness(atHeight: 32), 0) && near(short.openness(atHeight: 56), 1),
-               "a short growth clears its glass on the way too")
+        suite.expect(opening == .open, "glass leaving a black strip is there from the start, under its shade")
+        // The page of an opening island is built with the motion under way:
+        // nothing about the shade may wait for the main thread meanwhile.
+        func lip(_ shade: NotchGlassShade?, _ height: CGFloat) -> CGFloat {
+            NotchGlassShade.clearing(at: height / (shade?.bottom(atHeight: height) ?? height))
+        }
+        let uncovering = NotchGlassShade.opening(from: 32, to: 232)
+        suite.expect([32, 90, 160, 232].allSatisfy { near(uncovering?.bottom(atHeight: $0) ?? 0, 232) },
+               "an opening island uncovers glass shaded for its full size, and does not change the shade on its way")
+        let clearing = stride(from: CGFloat(32), through: 232, by: 4).map { lip(uncovering, $0) }
+        suite.expect(near(clearing.first ?? 1, 0) && near(clearing.last ?? 0, 1)
+                && zip(clearing, clearing.dropFirst()).allSatisfy { $1 >= $0 && $1 - $0 < 0.06 },
+               "the lip of an opening island goes from black to clear evenly with its growth, never at once")
+        let short = NotchGlassShade.opening(from: 32, to: 56)
+        suite.expect(near(lip(short, 32), 0) && lip(short, 44) > 0 && lip(short, 44) < 0.5 && near(lip(short, 56), 1),
+               "a short growth starts black and clears its glass on the way too")
+        let carried = uncovering?.headed(from: 100, to: 400)
+        suite.expect(near(carried?.bottom(atHeight: 100) ?? 0, 232) && near(carried?.bottom(atHeight: 400) ?? 0, 400)
+                && uncovering?.headed(from: 232, to: 400) == nil,
+               "an opening that heads elsewhere keeps the shade on screen, and one that is done has it at the lip")
+        let turned = uncovering?.headed(from: 100, to: 32)
+        suite.expect(near(turned?.bottom(atHeight: 100) ?? 0, 232) && near(turned?.bottom(atHeight: 32) ?? 0, 32)
+                && NotchGlassShade.opening(from: .nan, to: 232) == nil,
+               "an opening turned back goes on from the shade on screen")
         let reopened = NotchGlassFade.plan(from: 56, to: 200, endsInGlass: true, current: 0.5)
         suite.expect(near(reopened.openness(atHeight: 56), 0.5) && near(reopened.openness(atHeight: 200), 1),
                "a close reversed halfway reopens from the openness on screen and ends fully open")
-        let partlyOpen = opening.openness(atHeight: 96)
+        let partlyOpen = reopened.openness(atHeight: 96)
         let retargeted = NotchGlassFade.plan(from: 96, to: 220, endsInGlass: true, current: partlyOpen)
         suite.expect(near(retargeted.openness(atHeight: 96), partlyOpen)
                && near(retargeted.openness(atHeight: 220), 1),

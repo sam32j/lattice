@@ -3402,6 +3402,16 @@ enum SwitcherModelFeatureTests {
         suite.expect(selectedIconTileHeight <= SwitcherIconRowLayout.rowHeight
                && SwitcherIconRowLayout.rowBand >= SwitcherIconRowLayout.iconTitleHeight,
                "App Switcher Small keeps the selection and the selected name inside its icon row")
+        // The row is cut at its last tile, which is exactly the selection
+        // square, so the badge has to stay in the square and its round corner.
+        let badgeRadius = SwitcherIconRowLayout.hiddenAppBadgeSize / 2
+        let badgeCenterInset = SwitcherIconRowLayout.hiddenAppBadgeInset + badgeRadius
+        let cornerRadius = SwitcherIconRowLayout.selectionCornerRadius
+        suite.expect(SwitcherIconRowLayout.hiddenAppBadgeInset >= 0
+               && SwitcherIconRowLayout.selectedIconSize <= SwitcherIconRowLayout.appTileWidth
+               && hypot(cornerRadius - badgeCenterInset, cornerRadius - badgeCenterInset) + badgeRadius
+                   <= cornerRadius,
+               "the hidden-app badge stays inside the selection square, clear of the row's edge")
         // Small is for smaller previews with less space between them, so its
         // card stays no bigger than the 172.5x150.5 it was before whole points
         // and every gap stays under the Normal one.

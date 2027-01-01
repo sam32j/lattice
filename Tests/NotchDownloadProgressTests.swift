@@ -226,7 +226,7 @@ enum NotchDownloadProgressTests {
 
         let invalid = Progress(totalUnitCount: 10)
         invalid.kind = .file
-        invalid.fileOperationKind = .receiving
+        invalid.fileOperationKind = .downloading
         invalid.fileURL = folder.appendingPathComponent("incoming")
         let invalidID = UUID()
         observer.add(invalid, id: invalidID)

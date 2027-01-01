@@ -95,9 +95,15 @@ enum InputSourceSelection {
     }
 
     static func currentReading() -> Reading? {
-        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-              let id = inputSourceString(source, property: kTISPropertyInputSourceID)
-        else { return nil }
+        TISCopyCurrentKeyboardInputSource().flatMap { reading(of: $0.takeRetainedValue()) }
+    }
+
+    /// Every source the person can switch to, so a notice can keep one width
+    /// for all of them.
+    static func readings() -> [Reading] { selectableInputSources().compactMap(reading) }
+
+    private static func reading(of source: TISInputSource) -> Reading? {
+        guard let id = inputSourceString(source, property: kTISPropertyInputSourceID) else { return nil }
         return Reading(id: id,
                        code: shortCode(languages: languages(of: source)),
                        name: inputSourceString(source, property: kTISPropertyLocalizedName) ?? "")
