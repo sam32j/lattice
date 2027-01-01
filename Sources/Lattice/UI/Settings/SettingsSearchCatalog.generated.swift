@@ -178,6 +178,10 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.fileCache(language).shake, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfGestures), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.fileCache(language).edge, FeatureStrings.fileCache(language).shortcut, s.shelfShortcutFinderSelection, s.shelfClearOnClose, "floating window", "shake", "edge drag", "shortcut", "finder selection", "clear on close"]),
                 SettingsSearchEntry(title: s.shelfRemoveAfterDrop, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfBehavior), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [s.shelfCloseAfterDrop, "remove after drop", "close after drop"]),
             ]
+        case .shortcuts:
+            return [
+                SettingsSearchEntry(title: FeatureStrings.shortcuts(language).openAppsTitle, destination: FeatureSettingsDestination(.shortcuts, sectionAnchor: .openApps), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["app shortcuts", "launch app", "app hotkey", "hide app"]),
+            ]
         case .textSnippets:
             return [
                 SettingsSearchEntry(title: FeatureStrings.snippets(language).libraryTitle, destination: FeatureSettingsDestination(.textSnippets, sectionAnchor: .snippetsLibrary), feature: .textSnippets, shownWhen: DefaultsKey.textSnippetsEnabled, shownIf: nil, aliases: [FeatureStrings.snippets(language).openAt, "snippet library", "quick menu", "open at", "floating window"]),

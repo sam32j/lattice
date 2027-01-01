@@ -232,8 +232,56 @@ enum NotchCapsuleTests {
                          "a level draws only what fits in \(room) points")
         }
         let bare = Layout.contentRoom(width: geometry.stripHeight + side * 2, geometry: geometry)
-        suite.expect(!Layout.messageShowsText(room: bare) && Layout.messageShowsText(room: 50),
-                     "a message in the bare round capsule is its mark alone, and keeps its words beside long menus")
+        // Whatever the room, a message shows only words that can be read.
+        for (title, detail) in [("Charging", "80%"), ("Claude", "Finished the long task you gave it"), ("OK", ""), ("", "80%")] {
+            let titleWidth = Layout.width(title, font: Layout.titleFont)
+            let detailWidth = Layout.width(detail, font: Layout.detailFont)
+            for room in stride(from: CGFloat(0), through: 340, by: 1) {
+                let shown = Layout.wordsShown(title: title, detail: detail, room: room)
+                let left = room - Layout.symbolWidth - Layout.spacing + 0.02
+                suite.expect((!shown.title || left >= min(titleWidth, Layout.minimumTextWidth))
+                             && (!shown.detail || title.isEmpty || shown.title
+                                 && left >= titleWidth + Layout.groupSpacing + min(detailWidth, Layout.minimumTextWidth)),
+                             "\(title) \(detail) shows no words cut to nothing in \(room) points")
+            }
+            let all = Layout.wordsShown(title: title, detail: detail,
+                                        room: Layout.noticeContent(title: title, detail: detail, level: false))
+            suite.expect(all.title == !title.isEmpty && all.detail == !detail.isEmpty,
+                         "\(title) \(detail) shows whole in the room it asks for")
+        }
+        suite.expect(Layout.wordsShown(title: "Claude", detail: "Finished", room: bare) == (false, false),
+                     "a message in the bare round capsule is its mark alone")
+        // A banner beside long menus stays with macOS unless it can be read.
+        func fits(_ title: String, _ message: String, sideRoom: CGFloat) -> Bool {
+            var crowded = geometry
+            crowded.compactSideRoom = sideRoom
+            return Layout.notificationFits(title: title, message: message, geometry: crowded)
+        }
+        let long = String(repeating: "A long message ", count: 12)
+        suite.expect(!fits("ChatGPT", long, sideRoom: 0) && !fits("ChatGPT", long, sideRoom: 20)
+                     && fits("Alex", "OK", sideRoom: 0),
+                     "a long message with no room stays with macOS, and a short one fits the bare capsule")
+        // As wide as the bubble left between a long menu and the system's island.
+        let beside = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1470, height: 956), safeAreaTop: 0, cameraWidth: 0,
+                                   menuBarHeight: 38, compactSideRoom: 16, silhouette: .capsule,
+                                   besideSystemIsland: CGRect(x: 660, y: 921, width: 150, height: 32))
+        suite.expect(beside.floats && beside.besideSystemIsland != nil && Layout.availableWidth(beside) < 100
+                     && !Layout.notificationFits(title: "ChatGPT", message: "(Image) Done", geometry: beside)
+                     && !Layout.notificationFits(title: "Alex", message: "OK then", geometry: beside),
+                     "a small bubble beside the system's island leaves every banner to macOS")
+        suite.expect(fits("ChatGPT", long, sideRoom: 200) && fits(long, "", sideRoom: 200),
+                     "a banner with room to read shows in the island")
+        // A sender as wide as the banner would leave its message out.
+        for count in 1...60 {
+            let title = String(repeating: "m", count: count)
+            var clear = geometry
+            clear.compactSideRoom = 400
+            let shown = Layout.wordsShown(title: title, detail: long, mark: Layout.notificationIconSide(clear),
+                                          room: Layout.contentRoom(maximum: Layout.Maximum.notification, geometry: clear))
+            suite.expect(!fits(title, long, sideRoom: 400) || shown.detail,
+                         "a banner taken over by the island shows its message beside a sender of \(count) letters")
+        }
+        suite.expect(!fits(long, long, sideRoom: 400), "a sender that takes all the room leaves the banner to macOS")
         for word in ["Copied", "Cleaned", "Скопировано"] {
             let full = Layout.noticeContent(title: "", detail: word, level: false)
             suite.expect(Layout.wordFits(word, room: full) && !Layout.wordFits(word, room: 49) && !Layout.wordFits(word, room: bare),

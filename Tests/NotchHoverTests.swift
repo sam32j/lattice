@@ -82,6 +82,12 @@ enum NotchHoverTests {
             func reset() { performs = true; commandPending = false; accepts = true; sent = [] }
         }
     }
+    /// The banners whose originals are off the screen while the island shows them.
+    final class NotchNotificationService {
+        static let shared = NotchNotificationService()
+        var hidden = Set<UUID>()
+        func restoreNative(_ id: UUID) -> Bool { hidden.remove(id) != nil }
+    }
     /// The strip's track by title; the real snapshot also holds its cover and geometry.
     struct NotchCompactMusicSnapshot: Equatable {
         let title: String
@@ -1681,6 +1687,22 @@ enum NotchHoverTests {
             service.scheduleNoticeDismissal(after: notice.event.duration)
             service.updateBounds()
         }
+        // Menus growing under a banner can leave it no room to be read.
+        for (sideRoom, moved, held, returns) in [(200.0, true, false, false), (0, true, false, true),
+                                                 (0, false, false, false), (0, true, true, false)] {
+            let service = fixture(false)
+            service.geometry = NotchGeometry(screen: service.geometry.screen, safeAreaTop: 0, cameraWidth: 0,
+                                             menuBarHeight: 24, compactSideRoom: sideRoom, silhouette: .capsule)
+            let notice = banner(String(repeating: "A long message ", count: 12))
+            arrive(service, notice)
+            service.noticeExpanded = held
+            NotchNotificationService.shared.hidden = moved ? [notice.notificationID!] : []
+            service.returnUnreadableBanner()
+            expect((service.notice == nil) == returns
+                   && NotchNotificationService.shared.hidden.isEmpty == (returns || !moved),
+                   "a banner left without room goes back to macOS, unless it is open or macOS no longer has it")
+            NotchNotificationService.shared.hidden = []
+        }
         for physical in [false, true] {
             let service = fixture(physical)
             arrive(service)
@@ -1921,6 +1943,21 @@ enum NotchHoverTests {
         expect(reading.show(volume) && !reading.noticeFitsInPlace, "a level shown on its own arrives the usual way")
         expect(reading.show(full) && reading.noticeFitsInPlace, "a new reading of the same level eases to its width in place")
         expect(reading.show(bright) && !reading.noticeFitsInPlace, "another kind of notice replaces it the usual way")
+
+        // A floating capsule squeezed by the menus leaves a message to macOS,
+        // whose own banner only leaves once the island has taken it.
+        let crowded = fixture(false)
+        crowded.geometry = NotchGeometry(screen: CGRect(x: -1920, y: 900, width: 1920, height: 1080),
+                                         safeAreaTop: 0, cameraWidth: 0, menuBarHeight: 24, compactSideRoom: 8,
+                                         silhouette: .capsule)
+        let message = banner("A message much longer than the room beside the menus")
+        expect(crowded.geometry.floats && !crowded.show(message) && crowded.notice == nil,
+               "a capsule too short for a message leaves it to macOS")
+        expect(crowded.show(volume) && !crowded.show(message) && crowded.notice?.event == .volume,
+               "and keeps what it was showing")
+        crowded.dismissNotice()
+        crowded.geometry.compactSideRoom = 300
+        expect(crowded.show(message), "with room to read it the capsule shows the message")
 
         // A burst keeps the banner's width, so the island does not resize
         // with each message and a banner held near its end stays in reach.

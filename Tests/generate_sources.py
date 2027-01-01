@@ -1245,7 +1245,21 @@ def main():
                         "    private func syncRowHotkeys(", "    private var needsPreparedPanel:",
                         "    func hasStoredApplicationState(",
                         "    func removeApplicationState("])
+          + "}\nfinal class AppShortcutService: AppShortcutState {\nstatic let shared = AppShortcutService()\n"
+          + declaration("Sources/Lattice/Services/AppShortcuts/AppShortcutService.swift",
+                        "    func syncWithPreferences(")
           + "}\n}\n")
+    write("CommandBarRowShortcutEditor.swift", "import Foundation\n"
+          + "extension CommandBarRowShortcutEditorContract {\n"
+          + declaration("Sources/Lattice/Services/CommandBar/CommandBarRowShortcutEditor.swift",
+                        "enum CommandBarRowShortcutEditor {").replace("UserDefaults.standard", "Preferences.standard")
+          + "}\n")
+    write("ProcessManagerScopeChoice.swift", "import SwiftUI\n"
+          + "extension ProcessManagerScopeChoiceTests.Menu {\n"
+          + "".join(declaration("Sources/Lattice/UI/ProcessManager/ProcessManagerView.swift", prefix)
+                    .replace("private ", "", 1) for prefix in [
+                        "    private var selection:", "    private func openFullList("])
+          + "}\n")
     dock = "Sources/Lattice/Services/DockPreview/DockPreviewService.swift"
     write("DockPreviewScroll.swift", "import AppKit\nimport SwiftUI\n"
           + "extension DockPreviewScrollTests {\n"
@@ -1927,7 +1941,7 @@ def main():
               "    private func missionControlDidRestore()",
               "    func resumeDeferredCaptureIfReady()",
               "    private var holdsNotification:", "    private func holdNotification(",
-              "    private func syncNoticeWithPreferences(",
+              "    private func syncNoticeWithPreferences(", "    private func returnUnreadableBanner()",
               "    private func releaseNotification(", "    private func scheduleNoticeDismissal(",
               "    private func dismissNotice(", "    private func endDeparture(", "    private var noticeCanPresent:",
               "    private func syncHiddenHoverMonitoring(", "    private func removeHiddenHoverMonitors(",
@@ -1993,6 +2007,7 @@ def main():
           + declaration(notch, "    private func capsuleNoticeSize(").replace("private func", "func", 1)
           + "}\nextension NotchScreenEdgeClickTests {\nfinal class Service: State {\n"
           + "func open(_ module: NotchModule? = nil) { openings += 1; opened = module; expanded = true; syncScreenEdgeClicks() }\n"
+          + "func returnUnreadableBanner() {}\n"
           + "func openAccessoryNotice() { open(.hub) }\nfunc openCleanedLinkNotice() { cleanedLinkOpenings += 1; open(.hub) }\n"
           + "func refreshPresentation(animated: Bool, transitionContent: NotchContentTransition = .none) { syncScreenEdgeClicks() }\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
@@ -2092,6 +2107,7 @@ def main():
               .replace("NotchSupport.coversMenus()", "UserDefaults.standard.coversMenus")
               .replace("        noteTimerActivityStart()\n", "")
           + declaration(notch, "    private func applyMenuSpace(").replace("private func", "func", 1)
+          + "func returnUnreadableBanner() {}\n"
           + declaration(notch, "    func presentCapture(")
               .replace("content: AnyView, actions: AnyView? = nil", "content: Bool, actions: Bool? = nil")
               .replace("NotchSupport.routesCapturePreviews()", "routesCaptures")
@@ -2192,8 +2208,6 @@ def main():
           + declaration(notch, "    func openShelf(")
               .replace("NotchSupport.routesShelf()", "NotchSupport.routesShelf(in: ReviewDefaults.current)")
           + declaration(notch, "    func resignPanelKey()")
-          # Explore gallery was retired; no toggleSections production method.
-          + declaration(notch, "    private func stepBack()").replace("private func", "func", 1)
           + declaration(notch, "    func setPageLayer(")
           + declaration(notch, "    var defaultDestination:")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
@@ -2205,7 +2219,6 @@ def main():
           + declaration(notch, "    func openActivity(")
               .replace("UserDefaults.standard", "ReviewDefaults.current!")
           + declaration(notch, "    func openCountdownEvent()")
-          + declaration(notch, "    var reopeningModule:")
           + declaration(notch, "    private func updateSession(").replace("private func", "func", 1)
               .replace("AppFeature.mixer.isAvailable", "AppFeature.mixer.isAvailable(in: ReviewDefaults.current)")
           # The press handler the initializer installs, run on demand.
@@ -2295,30 +2308,6 @@ def main():
           + declaration(input_slider, "private struct NativeSettingsSlider:")
           + declaration(input_slider, "private final class TrackingSettingsSlider:")
           + "}\n")
-    text_inset = next(line for line in (ROOT / settings_card).read_text().splitlines()
-                      if line.startswith("let settingsRowTextInset:"))
-    write("NotchSettingsChoice.swift", "import SwiftUI\n" + text_inset + "\n\nextension NotchSettingsChoiceTests {\n"
-          + "struct MenuBarGlyph: View { var body: some View { EmptyView() } }\n"
-          + declaration(settings_card, "struct SettingsCard<")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsFeatureStatus")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "final class HoverHintView:")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct StatusTooltip:")
-          + declaration("Sources/Lattice/UI/Settings/SettingsStatusDot.swift", "struct SettingsStatusDot")
-          + declaration(settings_card, "struct SettingsRow<")
-          + declaration(settings_card, "struct SettingsChoiceRow<")
-          + "struct Destination: View {\nlet language: AppLanguage\nlet title: String\n"
-          + "var text: NotchStrings { FeatureStrings.notch(language) }\n"
-          + "var editor: NotchEditorStrings { FeatureStrings.notchEditor(language) }\n"
-          + 'var body: some View { destination(title, symbol: "tray.full", value: .constant(true)) }\n'
-          + declaration("Sources/Lattice/UI/Settings/NotchSettingsBindings.swift", "    func destination(")
-          # The clipboard's entry size, its value as Settings stored it.
-          + "}\nstruct ClipboardEntrySize: View {\nlet language: AppLanguage\n"
-          + "@State var clipboardCardSize = NotchClipboardCardSize.comfortable.rawValue\n"
-          + "var size: NotchClipboardSizeStrings { FeatureStrings.notchClipboardSize(language) }\n"
-          + "var body: some View {\n"
-          + declaration("Sources/Lattice/UI/Settings/NotchSettingsModuleOptions.swift",
-                        '                    SettingsChoiceRow(symbol: "rectangle.compress.vertical"')
-          + "}\n}\n}\n")
     # The clipboard page's size, keys, pointer and highlight handling, on a page that only keeps their state.
     clipboard_view = "Sources/Lattice/UI/Notch/NotchClipboardView.swift"
     write("NotchClipboardPage.swift", "import SwiftUI\nextension NotchClipboardPageTests {\n"

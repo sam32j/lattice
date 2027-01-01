@@ -176,14 +176,6 @@ enum NotchLockScreenTests {
         var stopwatch = NotchTimerSession()
         stopwatch.start(mode: .stopwatch, minutes: 0, now: 100)
         suite.expect(!NotchLockScreenSupport.timerFinished(stopwatch, at: 100_000), "a stopwatch never finishes")
-
-        let stamps: [(TimeInterval, String)] = [
-            (0, "0:00"), (61.9, "1:01"), (3661, "1:01:01"), (-5, "0:00"), (.nan, "0:00"), (.infinity, "0:00"),
-        ]
-        for (interval, expected) in stamps {
-            suite.expect(NotchLockScreenSupport.timestamp(interval) == expected,
-                         "a song position of \(interval) s reads \(expected)")
-        }
     }
 
     static func soundContracts(_ suite: TestSuite) {

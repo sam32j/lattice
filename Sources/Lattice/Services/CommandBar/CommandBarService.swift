@@ -157,7 +157,7 @@ final class CommandBarService: ObservableObject {
     private var entriesByStableKey: [String: CommandBarEntry] = [:]
     private var presentationLifecycle = CommandBarPresentationLifecycle()
     private var deferredRowShortcut = CommandBarDeferredRowShortcut()
-    @Published private(set) var appEntries: [CommandBarEntry] = [] {
+    private var appEntries: [CommandBarEntry] = [] {
         didSet { foldedSections[.apps] = nil }
     }
     private var windowEntries: [CommandBarEntry] = [] { didSet { foldedSections[.windows] = nil } }
@@ -169,8 +169,7 @@ final class CommandBarService: ObservableObject {
     private var cachedApps: [InstalledApps.InstalledApp] = []
     /// The opening whose answers are waiting on the coalesced rebuild.
     private var pendingAnswerRefresh: UUID?
-    @Published private(set) var appsLoading = false
-    private var pendingAppShortcut = CommandBarRowShortcuts.PendingAppLaunch()
+    private var appsLoading = false
     private var windowsLoading = false
     private var windowsLoadedAt: Date?
     private var menuEntries: [CommandBarEntry] = [] { didSet { foldedSections[.menus] = nil } }
@@ -295,7 +294,6 @@ final class CommandBarService: ObservableObject {
             entriesByStableKey = [:]
             cachedApps = []
             uninstallableAppIDs = []
-            pendingAppShortcut.cancel()
             windowsLoadedAt = nil
             rows = []
             cancelPendingRestart()
@@ -303,7 +301,6 @@ final class CommandBarService: ObservableObject {
     }
 
     func suspend() {
-        pendingAppShortcut.cancel()
         hotkey.unregister()
         for hotkey in rowHotkeys.values { hotkey.unregister() }
         rowHotkeys = [:]
@@ -739,92 +736,18 @@ final class CommandBarService: ObservableObject {
         shortcutCache[entry.stableKey]
     }
 
-    /// Binds (or with nil clears) one row's own combination and registers it
-    /// straight away, so the key works before the bar is even closed.
-    /// A combination macOS answers is refused here, since the bar has nowhere
-    /// to ask; Settings asks first through `rowShortcutTakeOverOffer`.
-    @discardableResult
-    func setRowShortcut(_ shortcut: GlobalShortcut?, for entry: CommandBarEntry) -> String? {
-        guard AppFeature.commandBar.isAvailable else { return nil }
-        let takeOverKey = CommandBarRowShortcuts.takeOverKey(for: entry.stableKey)
-        guard let shortcut else {
-            SystemShortcutTakeover.setTakeOver(takeOverKey, false)
-            storeRowShortcut(nil, forKey: entry.stableKey)
-            return nil
-        }
-        if let message = rowShortcutIssue(shortcut, for: entry) { return message }
-        switch rowTakeOverDecision(shortcut, for: entry) {
-        case .offer:
-            return String(format: L10n.shared.s.shortcutConflictFormat, "macOS")
-        case .save(let clearTakeOver):
-            if clearTakeOver { SystemShortcutTakeover.setTakeOver(takeOverKey, false) }
-        }
-        storeRowShortcut(shortcut, forKey: entry.stableKey)
-        return nil
-    }
-
-    /// Whether Settings should offer to take this combination over from macOS
-    /// instead of saving it: true only when nothing but macOS stands in its
-    /// way, the same point every other shortcut field makes the offer.
-    func rowShortcutTakeOverOffer(_ shortcut: GlobalShortcut, for entry: CommandBarEntry) -> Bool {
-        guard AppFeature.commandBar.isAvailable,
-              rowShortcutIssue(shortcut, for: entry) == nil else { return false }
-        return rowTakeOverDecision(shortcut, for: entry) == .offer
-    }
-
-    /// The user accepted the offer: keep the take-over choice, then save
-    /// exactly what a save writes. Registering claims the key from macOS.
-    func takeOverRowShortcut(_ shortcut: GlobalShortcut, for entry: CommandBarEntry) -> String? {
-        guard AppFeature.commandBar.isAvailable else { return nil }
-        if let message = rowShortcutIssue(shortcut, for: entry) { return message }
-        SystemShortcutTakeover.setTakeOver(CommandBarRowShortcuts.takeOverKey(for: entry.stableKey), true)
-        storeRowShortcut(shortcut, forKey: entry.stableKey)
-        return nil
-    }
-
-    private func rowTakeOverDecision(_ shortcut: GlobalShortcut,
-                                     for entry: CommandBarEntry) -> RecorderTakeOverDecision {
-        CommandBarRowShortcuts.takeOverDecision(
-            shortcut, for: entry.stableKey, in: rowShortcuts,
-            conflictsWithMacOS: SystemShortcutTakeover.conflictsWithMacOS(shortcut),
-            isTakenOver: SystemShortcutTakeover.isTakenOver)
-    }
-
-    private func storeRowShortcut(_ shortcut: GlobalShortcut?, forKey key: String) {
-        let next = CommandBarRowShortcuts.setting(shortcut, for: key, in: rowShortcuts)
-        UserDefaults.standard.set(CommandBarRowShortcuts.encode(next),
-                                  forKey: DefaultsKey.commandBarRowShortcuts)
+    /// Settings or the capture card changed a row's shortcut.
+    func rowShortcutsDidChange() {
         syncRowHotkeys()
         refreshAfterPreferenceChange()
     }
 
-    /// Every Lattice-side reason to refuse a combination. Whether macOS
-    /// answers it is asked afterwards, so a row can offer to take it over.
-    private func rowShortcutIssue(_ shortcut: GlobalShortcut, for entry: CommandBarEntry) -> String? {
-        let strings = L10n.shared.s
-        let text = FeatureStrings.commandBar(L10n.shared.language)
-        switch CommandBarRowShortcuts.assignmentIssue(shortcut, for: entry.stableKey, in: rowShortcuts) {
-        case .invalid: return strings.shortcutInvalid
-        case .occupied(let owner):
-            return String(format: strings.shortcutConflictFormat,
-                          entryTitle(forStableKey: owner) ?? text.namedTitle)
-        case .full: return String(format: text.rowShortcutsLimitFormat, CommandBarRowShortcuts.limit)
-        case nil: break
-        }
-        if let role = GlobalShortcutRole.conflict(for: shortcut, excluding: nil) {
-            return String(format: strings.shortcutConflictFormat, role.title(strings))
-        }
-        if AppFeature.windowLayout.isAvailable,
-           let title = WindowLayoutService.shared.shortcutConflictTitle(shortcut) {
-            return String(format: strings.shortcutConflictFormat, title)
-        }
-        return nil
-    }
-
     /// One Carbon key per binding, and not one more. Ids start well past the
-    /// quick tools so the two can never collide.
+    /// quick tools so the two can never collide. Apps are left out: their
+    /// shortcuts work without the bar, through `AppShortcutService`.
     private func syncRowHotkeys() {
-        let wanted = AppFeature.commandBar.isAvailable ? rowShortcuts : [:]
+        let wanted = AppFeature.commandBar.isAvailable
+            ? rowShortcuts.filter { CommandBarRowShortcuts.app(forKey: $0.key) == nil } : [:]
         for hotkey in rowHotkeys.values { hotkey.unregister() }
         rowHotkeys = [:]
         var index: UInt32 = 0
@@ -860,24 +783,15 @@ final class CommandBarService: ObservableObject {
         if hotkey.isRegistered && UserDefaults.standard.bool(forKey: DefaultsKey.commandBarShortcutEnabled) {
             return true
         }
-        // App shortcuts launch or hide their app directly. Treat other rows
-        // as possible prompts without building the catalog to find out.
-        return rowHotkeys.contains { $0.value.isRegistered && CommandBarPreferences.source(ofRowID: $0.key) != .apps }
+        // Any row may prompt; finding out would mean building the catalog.
+        return rowHotkeys.values.contains { $0.isRegistered }
     }
 
     /// Runs a row from its own combination, with no bar involved. Runnable
     /// closures are rebuilt from current state before the shortcut uses them.
-    private func runRow(withStableKey key: String, refreshAppsIfMissing: Bool = true) {
-        pendingAppShortcut.cancel()
+    private func runRow(withStableKey key: String) {
         guard AppFeature.commandBar.isAvailable, rowShortcuts[key] != nil else { return }
         guard let entry = freshFullEntry(forStableKey: key) else {
-            // An app shortcut also works before the bar has ever opened this
-            // session. Scan on demand, then retry once without presenting it.
-            if refreshAppsIfMissing, CommandBarPreferences.source(ofRowID: key) == .apps {
-                pendingAppShortcut.schedule(key, in: rowShortcuts)
-                loadAppsIfNeeded(for: presentationID)
-                return
-            }
             if CommandBarPreferences.source(ofRowID: key) == .macSettings {
                 show(promptingFor: key)
                 return
@@ -900,24 +814,6 @@ final class CommandBarService: ObservableObject {
         // shortcut, it is an accident with a name.
         guard !entry.needsPrompt, !entry.keepsBarOpen else {
             show(promptingFor: key)
-            return
-        }
-        // An app already in front hides on its own combination, so one key
-        // brings it forward and puts it away. With the bar open, the key
-        // opens the app instead: the panel never takes focus, so the app
-        // underneath is still active. The result of hide() is not a verdict:
-        // macOS can return false while the app goes on to hide, and opening
-        // it on that answer would bring it straight back. Launcher-style apps
-        // can misreport isActive, so the workspace's frontmost app is the
-        // tiebreaker, as for the Dock.
-        if !isVisible, let app = installedApp(for: entry), let running = runningApplication(for: app),
-           CommandBarRowShortcuts.hidesAppInFront(
-               isFrontmost: running.isActive
-                   || NSWorkspace.shared.frontmostApplication?.processIdentifier == running.processIdentifier,
-               isHidden: running.isHidden,
-               ownsFrontWindow: WindowServerSupport.frontWindowOwner(
-                   in: WindowServerSupport.onScreenWindowInfo()) == running.processIdentifier) {
-            running.hide()
             return
         }
         if isVisible { hide() }
@@ -2234,7 +2130,7 @@ final class CommandBarService: ObservableObject {
                 actions.append(RowAction(id: "shortcutClear",
                                          title: bar.actionShortcutRemove,
                                          symbolName: "keyboard.badge.ellipsis") { [weak self] in
-                    self?.setRowShortcut(nil, for: entry)
+                    CommandBarRowShortcutEditor.set(nil, for: entry.stableKey)
                     self?.leaveActions()
                 })
             }
@@ -2533,6 +2429,7 @@ final class CommandBarService: ObservableObject {
                 SystemShortcutTakeover.setTakeOver(CommandBarRowShortcuts.takeOverKey(for: key), false)
             }
             syncRowHotkeys()
+            AppShortcutService.shared.syncWithPreferences()
         }
 
         let currentAliases = storedAliases
@@ -2624,7 +2521,7 @@ final class CommandBarService: ObservableObject {
             stepBack()
         case kVK_Delete, kVK_ForwardDelete:
             if let entry = entry(withID: entryID) {
-                setRowShortcut(nil, for: entry)
+                CommandBarRowShortcutEditor.set(nil, for: entry.stableKey)
             }
             stepBack()
         default:
@@ -2639,7 +2536,7 @@ final class CommandBarService: ObservableObject {
                 stepBack()
                 return
             }
-            if let message = setRowShortcut(shortcut, for: entry) {
+            if let message = CommandBarRowShortcutEditor.set(shortcut, for: entry.stableKey) {
                 aliasWarning = message
                 return
             }
@@ -2983,13 +2880,6 @@ final class CommandBarService: ObservableObject {
     /// The previous list stays visible until the fresh one lands, so a newly
     /// installed app appears promptly without a watcher living in the
     /// background or a loading pause. Icons are resolved lazily by the rows.
-    func refreshApplications() {
-        guard AppFeature.commandBar.isAvailable else { return }
-        reloadPreferenceCaches()
-        ensureCatalogIndexed()
-        loadAppsIfNeeded(for: presentationID)
-    }
-
     private func loadAppsIfNeeded(for id: UUID) {
         guard AppFeature.commandBar.isAvailable, !appsLoading else { return }
         appsLoading = true
@@ -3015,10 +2905,6 @@ final class CommandBarService: ObservableObject {
                 self.cachedApps = apps
                 self.uninstallableAppIDs = uninstallable
                 if !unchanged { self.rebuildRunningEntries() }
-                if let key = self.pendingAppShortcut.take(in: self.rowShortcuts,
-                                                          isAvailable: AppFeature.commandBar.isAvailable) {
-                    self.runRow(withStableKey: key, refreshAppsIfMissing: false)
-                }
                 guard !unchanged,
                       self.presentationLifecycle.acceptsSharedCacheCompletion(
                     startedBy: id, currentID: self.presentationID,

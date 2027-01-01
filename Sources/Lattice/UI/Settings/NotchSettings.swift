@@ -55,7 +55,6 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.notchClipboard) var clipboard = true
     @AppStorage(DefaultsKey.notchClipboardWindow) var clipboardWindow = true
     @AppStorage(DefaultsKey.notchSnippetsWindow) var snippetsWindow = true
-    @AppStorage(DefaultsKey.notchClipboardCardSize) var clipboardCardSize = NotchClipboardCardSize.comfortable.rawValue
     @AppStorage(DefaultsKey.screenshotOpenEditorAfterCapture) var captureOpenEditor = false
     @AppStorage(DefaultsKey.notchTrackChange) var trackChange = true
     @AppStorage(DefaultsKey.notchShowPlayingMusic) var showPlayingMusic = true
@@ -72,10 +71,7 @@ struct NotchSettings: View {
     @AppStorage(DefaultsKey.brightnessControlEnabled) var brightnessControlEnabled = false
     @AppStorage(DefaultsKey.clipboardHistoryEnabled) var clipboardHistoryEnabled = false
     @AppStorage(DefaultsKey.notchQuickAccessLayout) var accessData = Data()
-    @State var tab = NotchSettingsTab.layout
-    @State var selectedModule = NotchModule.hub
     @State var contentSelection: NotchModule?
-    @State var draggingModule: NotchModule?
     @State var scrollTarget: String?
     @State var activePopover: NotchSettingsPopover?
     @State var calendarChoices: [NotchCalendarChoice] = []
@@ -84,15 +80,11 @@ struct NotchSettings: View {
     @State var pendingCalendarEnable = false
     @State var notificationsPermissionFailed = false
     @State var pendingNotificationsEnable = false
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     var text: NotchStrings { FeatureStrings.notch(l10n.language) }
     var editor: NotchEditorStrings { FeatureStrings.notchEditor(l10n.language) }
 
-    init(initialTab: NotchSettingsTab = .layout, initialContent: NotchModule? = nil) {
-        _tab = State(initialValue: initialTab)
+    init(initialContent: NotchModule? = nil) {
         _contentSelection = State(initialValue: initialContent)
-        if let module = initialContent { _selectedModule = State(initialValue: module) }
     }
 
     @ViewBuilder
@@ -189,7 +181,6 @@ struct NotchSettings: View {
     func consumeTabHint() {
         guard let requested = router.notchSettingsTab else { return }
         router.notchSettingsTab = nil
-        tab = requested == "behavior" ? .behavior : .activity
         contentSelection = nil
         scrollTarget = requested
     }

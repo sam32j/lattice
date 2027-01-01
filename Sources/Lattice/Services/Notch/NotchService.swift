@@ -1742,7 +1742,9 @@ final class NotchService: ObservableObject {
     private func capsuleNoticeSize(_ notice: NotchNotice) -> CGSize {
         var size = capsuleNoticeSurface(notice)
         guard notice.notification != nil else { return size }
-        if notice.minimumWings != .zero { size.width = max(size.width, bannerCapsuleWidth) }
+        if notice.minimumWings != .zero {
+            size.width = max(size.width, min(bannerCapsuleWidth, NotchCapsuleLayout.availableWidth(geometry).rounded(.down)))
+        }
         bannerCapsuleWidth = size.width
         return size
     }
@@ -1763,14 +1765,21 @@ final class NotchService: ObservableObject {
                 return layout.surface(content: layout.choicesContent(notice.choices, room: room),
                                       maximum: layout.Maximum.notice, geometry: geometry)
             }
-            let room = layout.contentRoom(width: layout.availableWidth(geometry), geometry: geometry)
-            return layout.surface(content: notice.isSingleWord && !layout.wordFits(notice.detail, room: room)
-                                    ? layout.symbolWidth
-                                    : layout.noticeContent(title: notice.title, detail: notice.detail,
-                                                           level: notice.level != nil),
+            let room = layout.contentRoom(maximum: layout.Maximum.notice, geometry: geometry)
+            // The capsule takes no room for words it does not show.
+            let shown = notice.level != nil ? (title: true, detail: true)
+                : notice.isSingleWord ? (title: false, detail: layout.wordFits(notice.detail, room: room))
+                : layout.wordsShown(title: notice.title, detail: notice.detail, room: room)
+            return layout.surface(content: layout.noticeContent(title: shown.title ? notice.title : "",
+                                                                detail: shown.detail ? notice.detail : "",
+                                                                level: notice.level != nil),
                                   maximum: layout.Maximum.notice, geometry: geometry)
         }
-        return layout.surface(content: layout.notificationContent(title: content.compactTitle, message: content.compactDetail,
+        let shown = layout.wordsShown(title: content.compactTitle, detail: content.compactDetail,
+                                      mark: layout.notificationIconSide(geometry),
+                                      room: layout.contentRoom(maximum: layout.Maximum.notification, geometry: geometry))
+        return layout.surface(content: layout.notificationContent(title: shown.title ? content.compactTitle : "",
+                                                                 message: shown.detail ? content.compactDetail : "",
                                                                  geometry: geometry),
                               maximum: layout.Maximum.notification, geometry: geometry)
     }
@@ -2209,10 +2218,6 @@ final class NotchService: ObservableObject {
         }
         let safeSelected = selected.destination
         return (safeSelected, false)
-    }
-
-    var reopeningModule: NotchModule {
-        reopeningDestination.module
     }
 
     func applyHubOpeningDestination() {
@@ -2955,43 +2960,6 @@ final class NotchService: ObservableObject {
         refreshPresentation(transitionContent: .page)
     }
 
-    /// Back-stack navigation for page/detail flows; the Island's Escape
-    /// shortcut now uses collapse() directly instead of this helper.
-    private func stepBack() {
-        // Edit mode ends only through the explicit Done control; an accidental
-        // Escape or click-away must not discard an in-progress rearrangement.
-        if selected == .hub && LatticeHubService.shared.isEditing { return }
-        guard !heldDrag else { return }
-        if let custom = customBackAction, custom() { return }
-        if selected == .hub, let utility = LatticeHubService.shared.activeUtility {
-            if utility == .deviceControls, DeviceControlsNavigationState.shared.currentSubpage == .appVolumes {
-                DeviceControlsNavigationState.shared.currentSubpage = .main
-            } else if utility == .system, SystemNavigationState.shared.selectedMetric != nil {
-                // The speed-test subpage backs out to Network, not Hub home.
-                // Also works before the SwiftUI custom back action is installed.
-                let navigation = SystemNavigationState.shared
-                if navigation.showingSpeedTest {
-                    SpeedTest.shared.cancel()
-                    navigation.showingSpeedTest = false
-                } else {
-                    navigation.reset()
-                }
-            } else {
-                if utility == .deviceControls {
-                    DeviceControlsNavigationState.shared.resetSubpage()
-                }
-                if utility == .system {
-                    SystemNavigationState.shared.reset()
-                }
-                LatticeHubService.shared.closeUtility()
-            }
-        } else if let close = pageLayers[selected] {
-            close()
-        } else {
-            collapse()
-        }
-    }
-
     /// A page reports the layer it shows over its content with how to close
     /// it, and nil once the layer or the page is gone.
     func setPageLayer(_ module: NotchModule, close: (() -> Void)?) {
@@ -3380,14 +3348,19 @@ final class NotchService: ObservableObject {
     func show(_ incoming: NotchNotice) -> Bool {
         guard acceptsIndicators, NotchSupport.routes(incoming.event),
               NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded) else { return false }
+        let keepsPreview = noticeExpanded && incoming.notificationID != nil
+            && windowHost?.containsHover(NSEvent.mouseLocation) == true
+        // Beside long menus or the system's own island a floating capsule can
+        // be too short for a message. It stays with macOS, in its own banner.
+        if geometry.floats, !keepsPreview, let content = incoming.notification,
+           !NotchCapsuleLayout.notificationFits(title: content.compactTitle, message: content.compactDetail,
+                                                geometry: geometry) { return false }
         noticeWork?.cancel(); noticeWork = nil
         var incoming = incoming
         if incoming.notification != nil, let shown = notice, shown.notification != nil, noticeCanPresent, !noticeExpanded {
             incoming.minimumWings = shown.wings(in: geometry)
         }
         incoming.coveredWings = notice == nil ? activityWings : notice?.coveredWings
-        let keepsPreview = noticeExpanded && incoming.notificationID != nil
-            && windowHost?.containsHover(NSEvent.mouseLocation) == true
         // Slider and key bursts only replace the displayed value. They never
         // restart a window resize or enqueue another layout animation.
         let isMusicTrackNotice = incoming.event == .track && compactActivity == .music
@@ -4873,6 +4846,18 @@ final class NotchService: ObservableObject {
             refreshPresentation(animated: true, transitionContent: !fades || wasBare == isBare ? .none
                                 : isBare ? .dismiss : .reveal)
         } else { syncScreenEdgeClicks() }
+        returnUnreadableBanner()
+    }
+
+    /// A banner the menus or the system's island no longer leave room to read
+    /// goes back to macOS, which shows it whole.
+    private func returnUnreadableBanner() {
+        guard geometry.floats, noticeCanPresent, !noticeExpanded,
+              let id = notice?.notificationID, let content = notice?.notification,
+              !NotchCapsuleLayout.notificationFits(title: content.compactTitle, message: content.compactDetail,
+                                                   geometry: geometry),
+              NotchNotificationService.shared.restoreNative(id) else { return }
+        dismissNotice()
     }
 
     /// Only a laptop reports its lid, and only a laptop can lose its
@@ -4958,7 +4943,11 @@ final class NotchService: ObservableObject {
         let access = NotchQuickAccessEditing.presentationConfiguration(
             editing: expanded && selected == .hub && LatticeHubService.shared.isEditing)
         next.quickAccessBottomInset = access.hasBottom ? NotchQuickAccessLayout.gutter : 0
-        if next != geometry { menuSpaceGeneration += 1; geometry = next }
+        if next != geometry {
+            menuSpaceGeneration += 1
+            geometry = next
+            DispatchQueue.main.async { [weak self] in self?.returnUnreadableBanner() }
+        }
         // A new camera or bar, such as a notch fit being adjusted, measures the
         // menus again at once rather than leaving the wings off until the timer.
         if !sameMenuBar { readMenuSpace() }

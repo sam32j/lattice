@@ -110,10 +110,13 @@ struct NotchCapsuleNoticeView: View {
     }
 
     private func banner(_ content: NotchNotificationContent) -> some View {
-        HStack(spacing: CapsuleLayout.spacing) {
-            NotchNotificationAppIcon(app: content.app, size: CapsuleLayout.notificationIconSide(geometry))
-            Text(content.compactTitle).capsuleTitle().layoutPriority(1)
-            if !content.compactDetail.isEmpty {
+        let icon = CapsuleLayout.notificationIconSide(geometry)
+        let shown = CapsuleLayout.wordsShown(title: content.compactTitle, detail: content.compactDetail, mark: icon,
+                                             room: CapsuleLayout.contentRoom(width: size.width, geometry: geometry))
+        return HStack(spacing: CapsuleLayout.spacing) {
+            NotchNotificationAppIcon(app: content.app, size: icon)
+            if shown.title { Text(content.compactTitle).capsuleTitle().layoutPriority(1) }
+            if shown.detail {
                 Text(content.compactDetail).capsuleDetail()
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
@@ -161,10 +164,8 @@ struct NotchCapsuleNoticeView: View {
 
     private var messageRow: some View {
         let room = CapsuleLayout.contentRoom(width: size.width, geometry: geometry)
-        let showsText = notice.isSingleWord ? CapsuleLayout.wordFits(notice.detail, room: room)
-            : CapsuleLayout.messageShowsText(room: room)
         return Group {
-            if notice.choices.isEmpty { words(showsText: showsText) } else { choiceRow(room: room) }
+            if notice.choices.isEmpty { words(room: room) } else { choiceRow(room: room) }
         }
     }
 
@@ -188,30 +189,35 @@ struct NotchCapsuleNoticeView: View {
         }
     }
 
-    private func words(showsText: Bool) -> some View {
-        HStack(spacing: CapsuleLayout.spacing) {
+    private func words(room: CGFloat) -> some View {
+        let device = notice.event == .accessory && notice.level == nil
+        let ring = device && notice.batteryPercent != nil
+        let ringRoom = ring ? CapsuleLayout.groupSpacing + CapsuleLayout.accessoryRingSide : 0
+        let shown = notice.isSingleWord ? (title: false, detail: CapsuleLayout.wordFits(notice.detail, room: room))
+            : CapsuleLayout.wordsShown(title: notice.title, detail: device ? "" : notice.detail,
+                                       mark: device ? CapsuleLayout.accessoryImageSide : CapsuleLayout.symbolWidth,
+                                       room: room - ringRoom)
+        return HStack(spacing: CapsuleLayout.spacing) {
             mark
             // A timer's notice keeps the orange its strip wears.
-            if showsText, !notice.title.isEmpty {
+            if shown.title {
                 Text(notice.title).capsuleTitle().layoutPriority(1)
                     .foregroundStyle(notice.event == .timer ? Color.orange : .white)
             }
             // An accessory that never told its level shows none, not an empty ring.
-            if !showsText {
-                EmptyView()
-            } else if notice.event == .accessory, notice.level == nil {
-                if notice.batteryPercent != nil {
+            if device {
+                if ring, room >= CapsuleLayout.accessoryImageSide + ringRoom {
                     NotchBatteryRing(percent: notice.batteryPercent, size: CapsuleLayout.accessoryRingSide)
                         .padding(.leading, CapsuleLayout.groupSpacing - CapsuleLayout.spacing)
                 }
-            } else if !notice.detail.isEmpty {
+            } else if shown.detail {
                 Text(notice.detail).capsuleDetail()
                     .foregroundStyle(isMutedMic ? Color.red : notice.event == .battery ? tint
                                      : notice.event == .capsLock && notice.symbol != "capslock.fill" ? .white.opacity(0.55)
                                      : .white.opacity(0.85))
                     .truncationMode(notice.event == .accessory ? .middle : .tail)
                     // A short reading on its own, as a charge, shrinks before it loses a digit.
-                    .minimumScaleFactor(notice.title.isEmpty ? 0.6 : 1)
+                    .minimumScaleFactor(notice.title.isEmpty ? CapsuleLayout.minimumReadingScale : 1)
                     .modifier(NotchCopyNoticeFade(notice: notice))
                     .padding(.leading, notice.title.isEmpty ? 0 : (CapsuleLayout.groupSpacing - CapsuleLayout.spacing))
             }

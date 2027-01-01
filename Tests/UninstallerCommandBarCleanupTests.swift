@@ -49,14 +49,15 @@ enum UninstallerCommandBarCleanupTests {
     final class Hotkey {
         static var registrations = 0
         static var unregistrations = 0
+        static var refuses = false
         var onPress: (() -> Void)?
         var isRegistered = false
         init(id: UInt32) {}
         func unregister() { Self.unregistrations += 1; isRegistered = false }
         func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> Bool {
             if enabled { Self.registrations += 1 }
-            isRegistered = enabled
-            return true
+            isRegistered = enabled && !Self.refuses
+            return isRegistered == enabled
         }
     }
     enum Takeover {
@@ -103,6 +104,14 @@ enum UninstallerCommandBarCleanupTests {
         func runRow(withStableKey key: String) {}
         func rebuildRunningEntries() {}
         func refreshAfterPreferenceChange() { refreshes += 1 }
+    }
+    enum ShortcutCapture { static var isCapturing = false }
+    class AppShortcutState {
+        typealias UserDefaults = Preferences
+        typealias QuickToolHotkey = Hotkey
+        var hotkeys: [String: Hotkey] = [:]
+        var refusedKeys: Set<String> = []
+        func run(_ key: String) {}
     }
     struct Package: Equatable { let id: String }
     enum PackageAction { case uninstall }
@@ -162,6 +171,7 @@ enum UninstallerCommandBarCleanupTests {
             service.cachedApps = []
             service.uninstallSelectionEntries = []
             service.rowHotkeys = [:]
+            AppShortcutService.shared.hotkeys = [:]
             Apps.remaining = []
             PackageManager.shared.operationStatus = nil
             Preferences.standard = nil
@@ -191,7 +201,7 @@ enum UninstallerCommandBarCleanupTests {
                                   App(bundleID: bundleID, url: survivor),
                                   App(bundleID: "org.lattice.fixture.other", url: other)]
             service.uninstallSelectionEntries = [Entry(uninstallAppURL: removed)]
-            service.rowHotkeys = [sharedKey: Hotkey(id: 200)]
+            AppShortcutService.shared.hotkeys = [sharedKey: Hotkey(id: 300)]
             service.refreshes = 0
             Apps.scans = 0
             Apps.scannedOnMain = false
@@ -256,8 +266,9 @@ enum UninstallerCommandBarCleanupTests {
             Uninstaller.removeCommandBarState(ofRemovedAppAt: removed, bundleID: bundleID)
             Queue.drain()
             suite.expect(!service.hasStoredApplicationState(bundleID: bundleID)
-                         && Hotkey.registrations == 0 && Hotkey.unregistrations == 1,
-                         "disabled Command Bar still forgets removed-app state without registering a hotkey")
+                         && Hotkey.unregistrations == 1
+                         && Set(AppShortcutService.shared.hotkeys.keys) == [otherKey],
+                         "with the Command Bar off the removed app is forgotten and other apps keep their shortcuts")
 
             seed()
             try fm.createDirectory(at: removed, withIntermediateDirectories: true)

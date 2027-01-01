@@ -10,6 +10,11 @@ enum FeatureAvailabilityTransitionTests {
         var syncs = 0
         func syncWithPreferences() { syncs += 1 }
     }
+    final class AppShortcutService {
+        static let shared = AppShortcutService()
+        var syncs = 0
+        func syncWithPreferences() { syncs += 1 }
+    }
     enum InputEventTap { static var isBlocked = false }
     class State {
         static var bindings: [AppFeature: () -> Void] = [:]
@@ -57,10 +62,13 @@ enum FeatureAvailabilityTransitionTests {
         var keyboardOnlySyncs = 0
         State.bindings[.brightness] = { keyboardOnlySyncs += 1 }
         let soundSyncs = LockSoundService.shared.syncs
+        let appShortcutSyncs = AppShortcutService.shared.syncs
         defaults.set(false, forKey: DefaultsKey.notchEnabled)
         service.syncAtLaunch()
         suite.expect(LockSoundService.shared.syncs == soundSyncs + 1,
                      "app-wide sound startup is independent of the island being installed")
+        suite.expect(AppShortcutService.shared.syncs == appShortcutSyncs + 1,
+                     "app shortcuts start with Lattice, whichever features are installed")
         suite.expect(keyboardOnlySyncs == 1 && !AppFeature.brightness.isAvailable(in: defaults),
                      "keyboard-only registration starts without installing display controls")
         service.sync([.brightness])

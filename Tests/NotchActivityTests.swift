@@ -272,7 +272,7 @@ enum NotchActivityTests {
                 let active = geometry.expandedSize(module: .timer, timerHasSession: true)
                 suite.expect(geometry.contentSize(for: setup).height
                        == NotchLayout.timer(mode: .timer, hasSession: false, height: geometry.contentBudget)
-                       && geometry.contentSize(for: setup).height >= NotchLayout.timerMinimumRulerHeight
+                       && geometry.contentSize(for: setup).height >= NotchLayout.timerRulerHeight
                        && geometry.contentSize(for: active).height == NotchLayout.timerMainRowHeight && active.height <= setup.height,
                        "timer setup has room for its ruler and clock; starting it shortens to the main controls row")
                 suite.expect(screen.contains(geometry.frame(for: setup)) && screen.contains(geometry.frame(for: active))
@@ -552,9 +552,6 @@ enum NotchActivityTests {
         suite.expect(compact.expandedWidth == NotchLayout.preferredWidth(.compact),
                      "Timer inherits the island width")
 
-        suite.expect(layout.height > layout.labelSize + 2 && layout.labelPadding > 0
-               && NotchLayout.timerStartHeight == 28,
-               "every mode label keeps room for its underline and around its text, and Start is as tall as the row's buttons")
         let cameras: [CGFloat] = [0, 156, 170, 180, 185, 190, 200, 208, 210, 224]
         for language in AppLanguage.allCases {
             let redesigned = FeatureStrings.notchTimerUI(language)
@@ -612,18 +609,18 @@ enum NotchActivityTests {
             suite.expect(rows,
                    "a full top row holds the sections button, the whole name and Start in \(language): \(Int(button + named + 12 + start))")
         }
-        suite.expect(NotchPomodoroOption.focus.range == 5...90
-                     && NotchPomodoroOption.shortBreak.range == 3...10
-                     && NotchPomodoroOption.longBreak.range == 10...30
-                     && NotchPomodoroOption.longBreakInterval.range == 0...7
-                     && NotchPomodoroOption.totalSessions.range == 2...8,
-                     "Pomodoro menus preserve every minute and session count accepted by the saved configuration")
+        suite.expect(NotchPomodoroOption.focus.choices() == Array(5...90)
+                     && NotchPomodoroOption.shortBreak.choices() == [3, 5, 10]
+                     && NotchPomodoroOption.longBreak.choices() == [10, 15, 20, 30]
+                     && NotchPomodoroOption.totalSessions.choices() == [2, 3, 4, 5, 6, 8],
+                     "Pomodoro menus offer every focus length and a few breaks and session counts")
         let defaults = NotchPomodoroConfiguration()
-        suite.expect(NotchPomodoroOption.focus.range.contains(defaults.focusMinutes)
-               && NotchPomodoroOption.shortBreak.range.contains(defaults.shortBreakMinutes)
-               && NotchPomodoroOption.longBreak.range.contains(defaults.longBreakMinutes)
-               && NotchPomodoroOption.longBreakInterval.range.contains(defaults.longBreakInterval)
-               && NotchPomodoroOption.totalSessions.range.contains(defaults.totalSessions),
+        suite.expect(NotchPomodoroOption.focus.choices().contains(defaults.focusMinutes)
+               && NotchPomodoroOption.shortBreak.choices().contains(defaults.shortBreakMinutes)
+               && NotchPomodoroOption.longBreak.choices().contains(defaults.longBreakMinutes)
+               && NotchPomodoroOption.longBreakInterval.choices(totalSessions: defaults.totalSessions)
+                   .contains(defaults.longBreakInterval)
+               && NotchPomodoroOption.totalSessions.choices().contains(defaults.totalSessions),
                "the default cycle is always on the menus")
     }
 

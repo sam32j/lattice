@@ -52,6 +52,8 @@ enum SelfUninstall {
                 Permissions.shared.refresh()
                 if !InputEventTap.isBlocked {
                     FeatureRuntime.shared.sync(AppFeature.allCases)
+                    // No feature's own, so the sync above leaves them out.
+                    AppShortcutService.shared.syncWithPreferences()
                     BrightnessService.shared.resumeInputTaps()
                 }
                 onFailure(body)
@@ -155,6 +157,7 @@ enum SelfUninstall {
         RadialMenuService.shared.suspend()
         ScratchpadService.shared.suspend()
         CommandBarService.shared.suspend()
+        AppShortcutService.shared.suspend()
         PreciseVolumeRollerService.shared.suspend()
         // Leaving the mic cut after the app is gone would strand the user
         // with a silent input and no indicator anywhere.

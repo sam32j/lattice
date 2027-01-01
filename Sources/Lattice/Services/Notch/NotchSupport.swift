@@ -232,7 +232,6 @@ enum NotchLayout {
     static let shoulder: CGFloat = 18
     static let horizontalInset: CGFloat = 28
     static let headerHeight: CGFloat = 36
-    static let navigationHeight: CGFloat = 36
     static let spacing: CGFloat = 12
     static let bottomInset: CGFloat = 16
     /// Where a dragged file is asked for, and its room to the island's edge.
@@ -258,12 +257,6 @@ enum NotchLayout {
     /// to none, before their rail scrolls, so the narrowest island holds
     /// four across.
     static let toolLeastSpacing: CGFloat = 0
-    /// Three rows fit the gallery's page; two still fill a compact strip.
-    static let sectionTileHeight: CGFloat = 86
-    static let sectionTileWidth: CGFloat = 92
-    static let sectionSpacing: CGFloat = 8
-    /// The gallery's row indicator beside the tiles, with its gap.
-    static let sectionIndicatorWidth: CGFloat = 12
     /// The search field the clipboard page shows once it is wanted.
     static let clipboardSearchHeight: CGFloat = 36
     static let clipboardCardHeight: CGFloat = 104
@@ -297,7 +290,6 @@ enum NotchLayout {
 
     // Duration ruler, including tick labels and pointer.
     static let timerRulerHeight: CGFloat = 87
-    static let timerMinimumRulerHeight: CGFloat = 87
 
     // Pomodoro's collapsible settings, sized to their content so the island's
     // own bottom padding is the only space below them, as under the ruler.
@@ -310,9 +302,6 @@ enum NotchLayout {
     static let timerSettingsExpandedDefaultsKey =
         "notch.timer.focusBreaks.expanded"
 
-    // Retained for compatibility until the old Start button
-    // is replaced by the main row's circular Play control.
-    static let timerStartHeight: CGFloat = 28
     /// The Calendar page: the month's own row with its arrows and Today,
     /// then the week strip or the month grid, then the day's agenda.
     static let calendarHeaderHeight: CGFloat = 32
@@ -773,15 +762,6 @@ enum NotchLayout {
         return timerRowSpacing
             + timerSettingsHeaderHeight
             + fields
-    }
-
-    /// The ruler always keeps its full drawing height.
-    /// The parent grows to fit rather than clipping ticks.
-    static func timerRulerHeight(
-        mode: NotchTimerMode = .timer,
-        height: CGFloat
-    ) -> CGFloat {
-        timerRulerHeight
     }
 
     /// Reserve the complete player, including the header above the artwork.
@@ -1517,10 +1497,42 @@ enum NotchCapsuleLayout {
         return (nil, false)
     }
 
-    /// Whether a message has room for any of its words. Its mark alone, in
-    /// the middle, says more than a mark pushed aside by words cut to nothing.
-    static func messageShowsText(room: CGFloat) -> Bool { room >= symbolWidth + spacing + minimumMessageWidth }
-    static let minimumMessageWidth: CGFloat = 16
+    /// Which of a message's words `room` leaves beside a mark `mark` wide.
+    /// Each shows whole or with enough of it to read; the detail goes first,
+    /// then the title. The mark alone, in the middle, says more than a mark
+    /// pushed aside by words cut to nothing.
+    static func wordsShown(title: String, detail: String, mark: CGFloat = symbolWidth, room: CGFloat)
+        -> (title: Bool, detail: Bool) {
+        // Measured widths come back from a rounded surface.
+        let room = room - mark - spacing + 0.01
+        let titleWidth = width(title, font: titleFont), detailWidth = width(detail, font: detailFont)
+        // A reading on its own, as a charge, shrinks before it is cut.
+        guard titleWidth > 0 else {
+            return (false, detailWidth > 0 && room >= min(detailWidth * minimumReadingScale, minimumTextWidth))
+        }
+        return (room >= min(titleWidth, minimumTextWidth),
+                detailWidth > 0 && room >= titleWidth + groupSpacing + min(detailWidth, minimumTextWidth))
+    }
+    /// The least of a longer text worth showing, about six characters.
+    static let minimumTextWidth: CGFloat = 40
+    static let minimumReadingScale: CGFloat = 0.6
+
+    /// Whether a mirrored banner has room for its sender and enough of its
+    /// message to read. Without it the island leaves the banner to macOS,
+    /// which shows it whole, rather than hiding it behind a few letters or
+    /// behind a sender that takes all the room.
+    static func notificationFits(title: String, message: String, geometry: NotchGeometry) -> Bool {
+        func needed(_ text: String, _ font: NSFont) -> CGFloat { min(width(text, font: font), minimumBannerText) }
+        let messageWidth = needed(message, detailFont)
+        let shown = wordsShown(title: title, detail: message, mark: notificationIconSide(geometry),
+                               room: contentRoom(maximum: Maximum.notification, geometry: geometry))
+        guard messageWidth == 0 || shown.detail else { return false }
+        return contentRoom(width: availableWidth(geometry).rounded(.down), geometry: geometry) + 0.01
+            >= notificationIconSide(geometry) + spacing + needed(title, titleFont)
+                + (messageWidth > 0 ? groupSpacing + messageWidth : 0)
+    }
+    static let minimumBannerText: CGFloat = 90
+
     /// Whether a notice's one word fits whole, at most a little smaller.
     /// Shrunk further it is hard to read, and cut short it says nothing its
     /// mark does not, so then the mark stands alone in the bare capsule.
@@ -1557,6 +1569,11 @@ enum NotchCapsuleLayout {
     static func calendarTitle(_ countdown: NotchCalendarCountdown, language: AppLanguage) -> String {
         let title = countdown.event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? FeatureStrings.notchCalendar(language).untitled : title
+    }
+
+    /// The room a strip of one kind can have at most.
+    static func contentRoom(maximum: CGFloat, geometry: NotchGeometry) -> CGFloat {
+        min(maximum - endPadding * 2, contentRoom(width: availableWidth(geometry).rounded(.down), geometry: geometry))
     }
 
     /// The row a notice reads in: its mark, its title and its detail, or a
@@ -1971,10 +1988,6 @@ enum NotchQuickAction: Hashable, Identifiable {
         ]
     }
 
-    static var optionalActions: [Self] {
-        utilityToolActions + quickControlActions
-    }
-
     func isAvailable(in defaults: UserDefaults = .standard) -> Bool {
         switch self {
         case .module(let module): return NotchSupport.modules(in: defaults).contains(module)
@@ -2085,19 +2098,6 @@ struct NotchQuickAccessConfiguration: Equatable, Codable {
         buttons.filter { $0.side == side }.count < Self.maximumPerSide
     }
 
-    /// Swaps a button with its neighbour on the same side. False when it is
-    /// already at that end, so there is nothing to save.
-    @discardableResult
-    mutating func reorder(_ id: UUID, by offset: Int) -> Bool {
-        guard let from = buttons.firstIndex(where: { $0.id == id }) else { return false }
-        let side = buttons[from].side
-        let items = buttons.filter { $0.side == side }
-        guard let index = items.firstIndex(where: { $0.id == id }), items.indices.contains(index + offset),
-              let to = buttons.firstIndex(where: { $0.id == items[index + offset].id }) else { return false }
-        buttons.swapAt(from, to)
-        return true
-    }
-
     /// Moves a button to stand after `index` of that side's others.
     mutating func move(_ id: UUID, to side: NotchQuickAccessSide, at index: Int) {
         let others = buttons.filter { $0.side == side && $0.id != id }
@@ -2151,18 +2151,6 @@ struct NotchQuickAccessPlacement: Equatable, Identifiable {
     var side: NotchQuickAccessSide { button.side }
     func center(progress: CGFloat) -> CGPoint {
         NotchQuickAccessLayout.center(index: index, progress: progress, edge: edge, top: top, side: side)
-    }
-
-    /// This placement beside an island pulled `pull` larger: the sides move
-    /// out by half the extra width, the bottom down by the extra height.
-    func pulled(by pull: CGSize) -> NotchQuickAccessPlacement {
-        guard pull != .zero else { return self }
-        let shift: CGFloat = switch side {
-        case .left: -pull.width / 2
-        case .right: pull.width / 2
-        case .bottom: pull.height
-        }
-        return NotchQuickAccessPlacement(button: button, index: index, edge: edge + shift, top: top)
     }
 
     /// This placement on a layer whose origin sits at `origin` on the stage.
@@ -2280,14 +2268,6 @@ enum NotchQuickAccessLayout {
                                     in placements: [NotchQuickAccessPlacement]) -> [NotchQuickAccessPlacement] {
         placements.filter {
             $0.side == side && $0.id != id && NotchQuickAccessEditing.placeholderSide(for: $0.id) == nil
-        }
-    }
-
-    static func hitTest(_ point: CGPoint, count: Int, edge: CGFloat, top: CGFloat,
-                        side: NotchQuickAccessSide) -> Bool {
-        (0..<max(0, min(3, count))).contains { index in
-            let center = center(index: index, progress: 1, edge: edge, top: top, side: side)
-            return hypot(point.x - center.x, point.y - center.y) <= diameter / 2
         }
     }
 }
@@ -3280,7 +3260,6 @@ struct NotchGeometry: Equatable {
     /// below the camera. Paired with another activity, the wings hold no
     /// title, only the event's clock and the other's mark, so they fit those
     /// as a timer's pair does instead of keeping a title's minimum.
-    var compactCalendarGeometry: NotchGeometry { compactCalendarGeometry(wing: Self.calendarWingRange.upperBound) }
     func compactCalendarGeometry(wing: CGFloat, paired: Bool = false) -> NotchGeometry {
         var compact = self
         let room = compactSideRoom ?? 0
@@ -3494,7 +3473,7 @@ struct NotchGeometry: Equatable {
             case .music:
                 // The artwork is below the camera row, never beside/under it.
                 // Keep enough room for that layout even in the compact preset.
-                let player = NotchLayout.musicPlayerHeight(band: musicBandHeight)
+                let player = musicPlayerHeight
                 contentHeight = player + max(0, musicExtraHeight)
             case .hub, .controls, .mixer:
                 if hubRecentCaptures {
@@ -3549,21 +3528,6 @@ struct NotchGeometry: Equatable {
         let preferredHeight = headerTopInset + headerChromeHeight + contentHeight
         return CGSize(width: expandedWidth,
                       height: min(preferredHeight, screen.height - 48 - quickAccessBottomInset))
-    }
-
-    /// Leave room for the row indicator without narrowing the tiles below
-    /// their readable width. Keyboard navigation uses these same columns.
-    var sectionColumns: Int {
-        NotchLayout.railCapacity(width: contentWidth - NotchLayout.sectionIndicatorWidth, itemWidth: NotchLayout.sectionTileWidth,
-                                 spacing: NotchLayout.sectionSpacing)
-    }
-
-    /// Visible rows. The gallery is a page like the app panel, so a preset
-    /// shows three rows before any row has to step in; the rest step in whole.
-    func sectionRows(count: Int) -> Int {
-        NotchLayout.railRows(count: count,
-                             perRow: sectionColumns,
-                             rowHeight: NotchLayout.sectionTileHeight, spacing: NotchLayout.sectionSpacing, height: pageBudget)
     }
 
     func contentSize(for size: CGSize) -> CGSize {
@@ -3695,12 +3659,6 @@ enum NotchMotion {
         if !width, to > 0, from > to * 2 { return closingHeight }
         let spring = to > from ? (width ? growingWidth : growingHeight) : (width ? shrinkingWidth : shrinkingHeight)
         return spring.limited(travel: abs(to - from), limit: overshootLimit)
-    }
-
-    /// The spring carrying the island's sides, for controls that ride along them.
-    static func sideSpring(from: CGSize, to: CGSize) -> Spring {
-        from.width != to.width ? spring(from: from.width, to: to.width, width: true)
-            : spring(from: from.height, to: to.height, width: false)
     }
 
     /// The perceptual duration of the slower side that moves.

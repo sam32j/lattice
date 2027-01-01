@@ -79,6 +79,33 @@ enum InstalledApps {
         return NSWorkspace.shared.icon(for: .applicationBundle)
     }
 
+    static func url(of app: CommandBarRowShortcuts.App) -> URL? {
+        switch app {
+        case .bundle(let id): return url(for: id)
+        case .path(let path): return URL(fileURLWithPath: path)
+        }
+    }
+
+    static func name(of app: CommandBarRowShortcuts.App) -> String {
+        switch app {
+        case .bundle(let id): return name(for: id)
+        case .path(let path): return displayName(fromFinderName: FileManager.default.displayName(atPath: path))
+        }
+    }
+
+    static func icon(of app: CommandBarRowShortcuts.App) -> NSImage {
+        guard let url = url(of: app) else { return NSWorkspace.shared.icon(for: .applicationBundle) }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
+    /// Opens an app, or brings it forward when it is already running.
+    static func open(_ url: URL) {
+        NSWorkspace.shared.openApplication(at: url,
+                                           configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if error != nil { DispatchQueue.main.async { NSSound.beep() } }
+        }
+    }
+
     /// Apps that belong to the system wherever their bundle really sits. An
     /// app inside these is never offered for uninstalling, and only shows up
     /// in the pickers that ask for system apps too.

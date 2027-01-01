@@ -397,7 +397,6 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/NotchModernSettingsStrings.swift
         Sources/Lattice/Core/NotchOpeningStrings.swift
         Sources/Lattice/Services/Notch/NotchDelayPreset.swift
-        Sources/Lattice/UI/Settings/NotchSettingsTabRow.swift
         Sources/Lattice/Core/NotchActivityStrings.swift
         Sources/Lattice/Services/Notch/NotchSizePreferences.swift
         Sources/Lattice/Services/Notch/NotchToolRailLayout.swift
@@ -416,7 +415,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Services/MusicPlayer/FloatingPlayerSupport.swift
         Sources/Lattice/Services/MusicPlayer/MotionArtworkSupport.swift
         Sources/Lattice/Services/MusicPlayer/MusicFavoriteSupport.swift
-        Sources/Lattice/Core/NotchClipboardSizeStrings.swift
+        Sources/Lattice/Services/Notch/NotchClipboardCardSize.swift
         Sources/Lattice/Services/Notch/NotchLyricsSupport.swift
         Sources/Lattice/Services/Notch/NotchQueueSupport.swift
         Sources/Lattice/Services/Notch/NotchPreferredPlayer.swift

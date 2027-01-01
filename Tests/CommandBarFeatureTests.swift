@@ -171,7 +171,7 @@ enum CommandBarFeatureTests {
         CommandBarMicMuteTests.run(suite)
         CommandBarInputSourceContract.run(suite)
         CommandBarTerminationContract.run(suite)
-        CommandBarAppSortContract.run(suite)
+        CommandBarRowShortcutEditorContract.run(suite)
         CommandBarProcessManagerOrderContract.run(suite)
         CommandBarDropletContract.run(suite)
         let isCodeLine: (String) -> Bool = {
@@ -2368,18 +2368,20 @@ enum CommandBarFeatureTests {
                     in: [listedWindow(pid: 1002, layer: 0, alpha: 0),
                          listedWindow(pid: finderPID, layer: 0)]) == finderPID,
                "a fully transparent window is in front of nothing")
-        let runRowCode = commandBarServiceSource
-            .components(separatedBy: "private func runRow(withStableKey").dropFirst().first?
-            .components(separatedBy: "private var storedHiddenKeys").first ?? ""
-        suite.expect(runRowCode.contains("!isVisible, let app = installedApp(for: entry)")
-                && runRowCode.contains("CommandBarRowShortcuts.hidesAppInFront(")
-                && runRowCode.contains("running.hide()\n            return")
-                && !runRowCode.contains("running.hide() {"),
-               "only a closed bar hides an app row, through the shared rule, whatever hide() returns")
-        suite.expect(runRowCode.contains(
-                    "NSWorkspace.shared.frontmostApplication?.processIdentifier == running.processIdentifier")
-                && runRowCode.contains("ownsFrontWindow: WindowServerSupport.frontWindowOwner(")
-                && runRowCode.contains("in: WindowServerSupport.onScreenWindowInfo()) == running.processIdentifier"),
+        let appShortcutSource = (try? String(
+            contentsOfFile: "Sources/Lattice/Services/AppShortcuts/AppShortcutService.swift",
+            encoding: .utf8)) ?? ""
+        let runApp = appShortcutSource.components(separatedBy: "private func run(_ key").dropFirst().first?
+            .components(separatedBy: "private static func isInFront").first ?? ""
+        suite.expect(runApp.contains("CommandBarService.shared.hide()\n        } else if let running,")
+                && runApp.contains("CommandBarRowShortcuts.hidesAppInFront(")
+                && runApp.contains("running.hide()\n            return")
+                && !runApp.contains("running.hide() {"),
+               "only a closed bar hides an app, through the shared rule, whatever hide() returns")
+        suite.expect(runApp.contains("ownsFrontWindow: WindowServerSupport.frontWindowOwner(")
+                && runApp.contains("in: WindowServerSupport.onScreenWindowInfo()) == running.processIdentifier")
+                && appShortcutSource.contains(
+                    "NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier"),
                "an app shortcut hides only the app in front whose window is the one in front")
 
         suite.expect(CommandBarRowShortcuts.appKey(bundleID: "com.apple.mail", path: "/Applications/Mail.app")
@@ -2389,6 +2391,14 @@ enum CommandBarFeatureTests {
                     $0.contains("stableKey: CommandBarRowShortcuts.appKey(bundleID: app.bundleID, path: app.id)")
                 },
                "an app row is keyed by the same seam the uninstaller frees it under")
+        suite.expect(CommandBarRowShortcuts.app(forKey: CommandBarRowShortcuts.appKey(
+                    bundleID: "com.apple.mail", path: "/Applications/Mail.app")) == .bundle("com.apple.mail")
+                && CommandBarRowShortcuts.app(forKey: CommandBarRowShortcuts.appKey(
+                    bundleID: nil, path: "/Applications/Old Tool.app")) == .path("/Applications/Old Tool.app"),
+               "the key of an app leads back to that app")
+        suite.expect(CommandBarRowShortcuts.app(forKey: CommandBarPreferences.emojiBrowserRowID) == nil
+                && CommandBarRowShortcuts.app(forKey: "uninstall.bundle.com.apple.mail") == nil,
+               "a command's key belongs to no app")
 
         // ⌃⌘D is Look Up (symbolic hotkey 70), which System Settings does not
         // list: an app row must offer to take it over, as a window layout row
@@ -2449,30 +2459,6 @@ enum CommandBarFeatureTests {
         suite.expect(CommandBarRowShortcuts.assignmentIssue(optionN, for: "row.new", in: full) == .full
                 && CommandBarRowShortcuts.assignmentIssue(optionN, for: "row.0", in: full) == nil,
                "the app editor reports a full list while still allowing existing shortcuts to change")
-        let appBindings = ["app.bundle.a": optionB, "app.bundle.b": optionN]
-        var pendingApp = CommandBarRowShortcuts.PendingAppLaunch()
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        suite.expect(pendingApp.take(in: appBindings, isAvailable: true) == "app.bundle.a"
-                && pendingApp.take(in: appBindings, isAvailable: true) == nil,
-               "an app shortcut waiting for its first catalog runs exactly once")
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        pendingApp.schedule("app.bundle.b", in: appBindings)
-        suite.expect(pendingApp.take(in: appBindings, isAvailable: true) == "app.bundle.b",
-               "the latest app shortcut replaces an earlier request while the catalog loads")
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        suite.expect(pendingApp.take(in: [:], isAvailable: true) == nil,
-               "removing a shortcut while apps load cancels its pending launch")
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        suite.expect(pendingApp.take(in: ["app.bundle.a": optionN], isAvailable: true) == nil,
-               "changing a shortcut while apps load cannot run its previous binding")
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        suite.expect(pendingApp.take(in: appBindings, isAvailable: false) == nil
-                && pendingApp.take(in: appBindings, isAvailable: true) == nil,
-               "disabling the feature discards the deferred launch rather than postponing it")
-        pendingApp.schedule("app.bundle.a", in: appBindings)
-        pendingApp.cancel()
-        suite.expect(pendingApp.take(in: appBindings, isAvailable: true) == nil,
-               "suspending shortcuts or running another command cancels a queued app launch")
         // Cleanup of application shortcuts when an app is removed (issue #2727)
         let rowsKey = "app.bundle.com.rows.Rows"
         let ghosttyKey = "app.bundle.com.ghostty.Ghostty"
@@ -2503,7 +2489,7 @@ enum CommandBarFeatureTests {
 
         suite.expect(SettingsBackupSupport.exportKeys().isSuperset(of: [DefaultsKey.commandBarRowShortcuts,
                     DefaultsKey.commandBarAliases, DefaultsKey.commandBarPins]),
-               "the app center reuses shortcut, alias and favorite preferences carried by settings backups")
+               "app shortcuts, aliases and favorites are carried by settings backups")
         suite.expect(CommandBarRowShortcuts.isUsable(
                     GlobalShortcut(keyCode: Int64(kVK_ANSI_Q), modifiers: [.command])),
                "Command Q is a real combination; the card has to be able to store it")
@@ -3437,50 +3423,6 @@ enum CommandBarTerminationContract {
     }
 }
 
-enum CommandBarAppSortContract {
-    static func run(_ suite: TestSuite) {
-        typealias Row = (key: String, title: String)
-        let rows: [Row] = [("mail", "Mail"), ("app10", "App 10"), ("app2", "App 2"),
-                           ("safari", "Safari"), ("notes", "Notes")]
-        let aliases = ["safari": "web", "mail": "inbox", "notes": ""]
-        let shortcuts = ["notes": GlobalShortcut(keyCode: 45, modifiers: [.option, .command]),
-                         "mail": GlobalShortcut(keyCode: 11, modifiers: [.option, .command])]
-        let pins: Set<String> = ["safari", "app2"]
-        func order(_ column: CommandBarAppSort.Column, ascending: Bool = true) -> [String] {
-            CommandBarAppSort.sorted(rows, by: column, ascending: ascending,
-                                     title: \.title, key: \.key, aliases: aliases,
-                                     shortcuts: shortcuts, pins: pins).map(\.key)
-        }
-
-        suite.expect(order(.name) == ["app2", "app10", "mail", "notes", "safari"],
-                     "the name column keeps the numeric-aware order the table always had")
-        suite.expect(order(.name, ascending: false) == ["safari", "notes", "mail", "app10", "app2"],
-                     "the name column can be reversed")
-        let byShortcut = order(.shortcut)
-        suite.expect(Set(byShortcut.prefix(2)) == ["mail", "notes"]
-                        && Array(byShortcut.suffix(3)) == ["app2", "app10", "safari"],
-                     "assigned shortcuts come first and unassigned rows follow by name")
-        let reversedShortcut = order(.shortcut, ascending: false)
-        suite.expect(Array(reversedShortcut.prefix(2).reversed()) == Array(byShortcut.prefix(2))
-                        && Array(reversedShortcut.suffix(3)) == ["app2", "app10", "safari"],
-                     "reversing the shortcut column keeps unassigned rows at the bottom")
-        suite.expect(order(.alias) == ["mail", "safari", "app2", "app10", "notes"],
-                     "aliases sort by text, and an empty alias counts as none")
-        suite.expect(order(.alias, ascending: false) == ["safari", "mail", "app2", "app10", "notes"],
-                     "reversing the alias column keeps rows without one at the bottom")
-        suite.expect(order(.pinned) == ["app2", "safari", "app10", "mail", "notes"],
-                     "pinned rows come first, each group ordered by name")
-        suite.expect(order(.pinned, ascending: false) == ["app10", "mail", "notes", "app2", "safari"],
-                     "reversing the pinned column puts unpinned rows first")
-        let same = GlobalShortcut(keyCode: 11, modifiers: [.command])
-        let tied = CommandBarAppSort.sorted(rows, by: .shortcut, ascending: false,
-                                            title: \.title, key: \.key, aliases: [:],
-                                            shortcuts: ["safari": same, "mail": same], pins: [])
-        suite.expect(tied.prefix(2).map(\.key) == ["mail", "safari"],
-                     "equal shortcuts fall back to the name in either direction")
-    }
-}
-
 /// Runs the production Command Bar process load against a process list whose
 /// raw order matches none of the Process Manager page's sorts.
 enum CommandBarProcessManagerOrderContract {
@@ -3617,5 +3559,113 @@ enum CommandBarDropletContract {
         let fade = reveal.range(of: "self.fadeOut(current)")
         suite.expect(shown != nil && fade != nil && shown!.lowerBound < fade!.lowerBound,
                      "a landed drop hands over to the bar as is, then fades off it")
+    }
+}
+
+/// Runs the production editor of row shortcuts, which Settings and the Command
+/// Bar share, against preferences and conflicts of its own.
+enum CommandBarRowShortcutEditorContract {
+    enum Preferences { static var standard: UserDefaults! }
+    enum AppFeature {
+        case commandBar, windowLayout
+        static var barAvailable = false
+        var isAvailable: Bool { self == .windowLayout || Self.barAvailable }
+    }
+    enum InstalledApps {
+        static func name(of app: CommandBarRowShortcuts.App) -> String {
+            switch app {
+            case .bundle(let id): return id
+            case .path(let path): return path
+            }
+        }
+    }
+    final class CommandBarService {
+        static let shared = CommandBarService()
+        var changes = 0
+        func entryTitle(forStableKey key: String) -> String? { key == "command.emoji" ? "Emoji" : nil }
+        func rowShortcutsDidChange() { changes += 1 }
+    }
+    final class AppShortcutService {
+        static let shared = AppShortcutService()
+        var syncs = 0
+        func syncWithPreferences() { syncs += 1 }
+    }
+    final class WindowLayoutService {
+        static let shared = WindowLayoutService()
+        var taken: GlobalShortcut?
+        func shortcutConflictTitle(_ shortcut: GlobalShortcut) -> String? { shortcut == taken ? "Left Half" : nil }
+    }
+    struct GlobalShortcutRole {
+        static var taken: GlobalShortcut?
+        static func conflict(for shortcut: GlobalShortcut, excluding: GlobalShortcutRole?) -> GlobalShortcutRole? {
+            shortcut == taken ? GlobalShortcutRole() : nil
+        }
+        func title(_ strings: Strings) -> String { "Screenshot" }
+    }
+    enum SystemShortcutTakeover {
+        static var macOS: GlobalShortcut?
+        static var taken: Set<String> = []
+        static func conflictsWithMacOS(_ shortcut: GlobalShortcut) -> Bool { shortcut == macOS }
+        static func isTakenOver(_ key: String) -> Bool { taken.contains(key) }
+        static func setTakeOver(_ key: String, _ value: Bool) {
+            if value { taken.insert(key) } else { taken.remove(key) }
+        }
+    }
+
+    static func run(_ suite: TestSuite) {
+        let domain = "io.github.sam32j.lattice.tests.row-shortcut-editor.\(UUID())"
+        Preferences.standard = UserDefaults(suiteName: domain)!
+        defer {
+            Preferences.standard.removePersistentDomain(forName: domain)
+            Preferences.standard = nil
+        }
+        typealias Editor = CommandBarRowShortcutEditor
+        let bar = CommandBarService.shared
+        let text = FeatureStrings.commandBar(L10n.shared.language)
+        func taken(by owner: String) -> String { String(format: L10n.shared.s.shortcutConflictFormat, owner) }
+        func keys(_ code: Int64) -> GlobalShortcut { GlobalShortcut(keyCode: code, modifiers: [.option, .command]) }
+        let mail = "app.bundle.mail", notes = "app.bundle.notes", emoji = "command.emoji"
+
+        suite.expect(Editor.set(keys(1), for: mail) == nil && Editor.shortcuts == [mail: keys(1)]
+                        && AppShortcutService.shared.syncs == 1 && bar.changes == 0,
+                     "an app's shortcut is saved and live with the Command Bar switched off")
+        suite.expect(Editor.set(keys(1), for: notes) == taken(by: "mail") && Editor.shortcuts == [mail: keys(1)],
+                     "a combination another app holds is refused by that app's name")
+        suite.expect(Editor.ownerTitle(of: keys(1)) == "mail",
+                     "other shortcut fields see an app's combination with the Command Bar switched off")
+
+        AppFeature.barAvailable = true
+        suite.expect(Editor.set(keys(2), for: emoji) == nil && bar.changes == 1
+                        && Editor.ownerTitle(of: keys(2)) == "Emoji",
+                     "a command's shortcut updates the bar and is named by its row")
+        AppFeature.barAvailable = false
+        suite.expect(Editor.ownerTitle(of: keys(2)) == nil
+                        && Editor.set(keys(2), for: notes) == taken(by: text.pageTitle),
+                     "a command's shortcut is not live with the bar off, yet an app cannot silently erase it")
+
+        GlobalShortcutRole.taken = keys(3)
+        WindowLayoutService.shared.taken = keys(4)
+        suite.expect(Editor.set(keys(3), for: notes) == taken(by: "Screenshot")
+                        && Editor.set(keys(4), for: notes) == taken(by: "Left Half"),
+                     "combinations of other tools and window layouts are refused by name")
+        suite.expect(Editor.set(GlobalShortcut(keyCode: 5, modifiers: []), for: notes)
+                        == L10n.shared.s.shortcutInvalid,
+                     "a bare key is refused")
+
+        SystemShortcutTakeover.macOS = keys(5)
+        let claim = CommandBarRowShortcuts.takeOverKey(for: notes)
+        suite.expect(Editor.offersTakeOver(keys(5), for: notes) && !Editor.offersTakeOver(keys(6), for: notes)
+                        && Editor.set(keys(5), for: notes) == taken(by: "macOS") && Editor.shortcuts[notes] == nil,
+                     "a combination macOS answers is offered, and refused until accepted")
+        GlobalShortcutRole.taken = keys(5)
+        suite.expect(!Editor.offersTakeOver(keys(5), for: notes),
+                     "nothing is offered while Lattice itself uses the combination")
+        GlobalShortcutRole.taken = nil
+        suite.expect(Editor.set(keys(5), for: notes, takingOver: true) == nil
+                        && Editor.shortcuts[notes] == keys(5) && SystemShortcutTakeover.taken == [claim],
+                     "accepting the offer saves the combination and claims it from macOS")
+        suite.expect(Editor.set(nil, for: notes) == nil && Editor.shortcuts[notes] == nil
+                        && SystemShortcutTakeover.taken.isEmpty,
+                     "clearing a shortcut gives the combination back to macOS")
     }
 }

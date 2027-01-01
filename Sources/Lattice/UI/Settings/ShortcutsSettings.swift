@@ -14,7 +14,6 @@ struct ShortcutsSettings: View {
     /// Keyed by page too: brightness has rows on two pages (Display and
     /// Keyboard), and each opens on its own.
     @State private var expandedFeatures: [String: Set<AppFeature>] = [:]
-    @State private var showsAppShortcuts = false
 
     private var text: ShortcutSettingsStrings { FeatureStrings.shortcuts(l10n.language) }
     private var hub: FeatureCatalogStrings { FeatureStrings.catalog(l10n.language) }
@@ -87,6 +86,7 @@ struct ShortcutsSettings: View {
     var body: some View {
         let sections = sidebarSections
         Form {
+            AppShortcutsSection()
             ForEach(entries(in: sections), id: \.section) { entry in
                 Section(entry.section.title) {
                     ForEach(entry.features, id: \.self) { item in
@@ -98,26 +98,9 @@ struct ShortcutsSettings: View {
                     }
                 }
             }
-
-            if AppFeature.commandBar.isAvailable {
-                Section {
-                    Button {
-                        showsAppShortcuts = true
-                    } label: {
-                        Label(FeatureStrings.commandBar(l10n.language).appCenterTitle,
-                              systemImage: "app.badge")
-                    }
-                    Text(FeatureStrings.commandBar(l10n.language).appCenterCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
         .formStyle(.grouped)
         .settingsSearchAliases(["hotkey", "hotkeys", "keybinding", "keyboard shortcut", "global shortcut"])
-        .sheet(isPresented: $showsAppShortcuts) {
-            CommandBarAppShortcutsView()
-        }
     }
 
     /// One group for every capture tool's shortcut. Rows keep each tool's own
@@ -300,15 +283,11 @@ private struct ShortcutEntry: Hashable {
 
 /// Conflicts the radial menu's shortcut row checks beyond the Lattice roles.
 enum SettingsShortcutConflicts {
-    static func title(for shortcut: GlobalShortcut, language: AppLanguage) -> String? {
+    static func title(for shortcut: GlobalShortcut) -> String? {
         if AppFeature.windowLayout.isAvailable,
            let title = WindowLayoutService.shared.shortcutConflictTitle(shortcut) {
             return title
         }
-        guard AppFeature.commandBar.isAvailable,
-              let row = CommandBarRowShortcuts.key(for: shortcut, in: CommandBarService.shared.rowShortcuts)
-        else { return nil }
-        return CommandBarService.shared.entryTitle(forStableKey: row)
-            ?? FeatureStrings.commandBar(language).namedTitle
+        return CommandBarRowShortcutEditor.ownerTitle(of: shortcut)
     }
 }

@@ -205,19 +205,6 @@ extension NotchSettings {
             if enabled, (volume || brightness || keyboardLight), !permissions.accessibility { PermissionRow(kind: .accessibility) }
         }
     }
-
-    /// Kept for `NotchSettingsChoiceTests` source extraction.
-    @ViewBuilder var clipboardEntrySizeControl: some View {
-        let size = FeatureStrings.notchClipboardSize(l10n.language)
-        VStack(alignment: .leading, spacing: 6) {
-                    SettingsChoiceRow(symbol: "rectangle.compress.vertical", title: size.entrySize,
-                                      selection: Binding(get: { NotchClipboardCardSize(stored: clipboardCardSize) },
-                                                         set: { clipboardCardSize = $0.rawValue })) {
-                        Text(size.compact).tag(NotchClipboardCardSize.compact)
-                        Text(size.comfortable).tag(NotchClipboardCardSize.comfortable)
-                    }
-        }
-    }
 }
 
 struct NotchWidgetActivityRow<PopoverContent: View>: View {

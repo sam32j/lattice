@@ -3384,18 +3384,16 @@ enum NotchAgentTests {
     private static func formatting(_ suite: TestSuite) {
         for language in AppLanguage.allCases {
             let copy = FeatureStrings.notchAgents(language)
-            let lists = [copy.empty, FeatureStrings.notchEditor(language).agentsSummary]
             suite.expect(!copy.hubDescription.isEmpty && copy.hubDescription.count <= 90,
                          "the Hub describes Agents in one short line in \(language.rawValue)")
             // The page shown while Agents is off stays short in every language.
             suite.expect(!copy.settingsDescription.isEmpty && copy.settingsDescription.count <= 90,
                          "the Agents off page explains itself in one short line in \(language.rawValue)")
             if language == .enUS {
-                suite.expect(lists.allSatisfy { !$0.isEmpty },
-                             "en-US agent summaries stay concise and non-empty")
+                suite.expect(!copy.empty.isEmpty, "the empty Agents page says something in en-US")
             } else {
-                suite.expect(lists.allSatisfy { $0.components(separatedBy: "Cursor").count == 2 },
-                             "each provider list names Cursor once in \(language.rawValue)")
+                suite.expect(copy.empty.components(separatedBy: "Cursor").count == 2,
+                             "the empty Agents page names Cursor once in \(language.rawValue)")
             }
         }
         let english = Locale(identifier: "en_US")
@@ -3410,8 +3408,6 @@ enum NotchAgentTests {
                      "costs keep cents while they matter")
         suite.expect(AgentFormat.clock(42) == "0:42" && AgentFormat.clock(3725) == "1:02:05" && AgentFormat.clock(-5) == "0:00",
                      "elapsed time reads like a stopwatch")
-        suite.expect(AgentFormat.day(Date(timeIntervalSince1970: 1_790_035_200), locale: english) == "Sep 22, 2026",
-                     "the price list's day reads the same in every time zone")
 
         suite.expect(AgentFormat.cost(12.5, locale: english) == "$12.50"
                         && AgentFormat.cost(12.5, partial: true, locale: portuguese) == "≥ $12,50"

@@ -379,13 +379,6 @@ final class NotchSystemIslandMonitor {
         let elements: [AXUIElement]
     }
 
-    /// Every live activity and transient system island banner the menu bar
-    /// lists, as one frame in screen coordinates, or nil when none is active.
-    static func liveActivityFrame(primaryTop: CGFloat, pid cachedPID: pid_t = 0) -> CGRect? {
-        let primaryFrame = CGRect(x: 0, y: 0, width: 0, height: primaryTop)
-        return liveActivitySnapshot(primaryFrame: primaryFrame, pid: cachedPID).frame
-    }
-
     private static func liveActivitySnapshot(primaryFrame: CGRect, pid cachedPID: pid_t = 0) -> LiveActivitySnapshot {
         guard AXIsProcessTrusted() else { return LiveActivitySnapshot(frame: nil, elements: []) }
         let pid: pid_t

@@ -373,14 +373,6 @@ final class HubScrollState: ObservableObject {
     var gestureStartOffset: CGFloat? = nil
     var gestureStartPage: Int = 0
     var programmaticTargetPage: Int? = nil
-
-    func reset() {
-        currentPage = 0
-        currentOffset = 0
-        gestureStartOffset = nil
-        gestureStartPage = 0
-        programmaticTargetPage = nil
-    }
 }
 
 private struct HubScrollOffsetTracker: NSViewRepresentable {

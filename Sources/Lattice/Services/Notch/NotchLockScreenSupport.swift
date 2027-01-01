@@ -58,15 +58,6 @@ enum NotchLockScreenSupport {
             }
         }
     }
-
-    /// A song's position, as the island's player shows it.
-    static func timestamp(_ interval: TimeInterval) -> String {
-        let seconds = interval.isFinite ? Int(min(604_800, max(0, interval))) : 0
-        return seconds >= 3600
-            ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
-            : String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-
 }
 
 /// Where the full-screen player's parts stand, from the display's top left

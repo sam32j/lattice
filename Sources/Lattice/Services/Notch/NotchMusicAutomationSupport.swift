@@ -40,13 +40,6 @@ enum NotchMusicRepeatMode: Equatable {
         case .one: return labels.2
         }
     }
-    var title: String {
-        switch self {
-        case .off: return "Repeat Off"
-        case .all: return "Repeat All"
-        case .one: return "Repeat One"
-        }
-    }
 }
 
 /// Only the installed dictionary's playback vocabulary is accepted. Event codes
@@ -77,10 +70,6 @@ struct NotchMusicAutomationCapabilities: Equatable {
     var shuffleAllowed: UInt32?
 
     var canToggle: Bool { commands["playpause"] != nil || (commands["play"] != nil && commands["pause"] != nil) }
-
-    /// Starts playback rather than toggling it, unless the dictionary only
-    /// declares the toggle.
-    var playCommand: Event? { commands["play"] ?? commands["playpause"] }
 
     func event(for command: NotchPlaybackCommand, isPlaying: Bool) -> Event? {
         switch command {

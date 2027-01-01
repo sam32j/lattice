@@ -47,7 +47,6 @@ enum NotchTimerRulerScale {
 /// A running cycle retains its own configuration snapshot.
 struct NotchPomodoroConfiguration: Equatable, Codable {
     static let focusRange = 5...90
-    static let sessionRange = 2...8
 
     static let shortBreakChoices = [3, 5, 10]
     static let longBreakChoices = [10, 15, 20, 30]
@@ -161,23 +160,6 @@ enum NotchPomodoroOption: CaseIterable, Identifiable {
     case totalSessions
 
     var id: Self { self }
-
-    /// Retained for compatibility with existing readout code.
-    /// New settings menus should use choices(totalSessions:).
-    var range: ClosedRange<Int> {
-        switch self {
-        case .focus:
-            return NotchPomodoroConfiguration.focusRange
-        case .shortBreak:
-            return 3...10
-        case .longBreak:
-            return 10...30
-        case .longBreakInterval:
-            return 0...7
-        case .totalSessions:
-            return NotchPomodoroConfiguration.sessionRange
-        }
-    }
 
     func choices(totalSessions: Int = 4) -> [Int] {
         switch self {
@@ -427,8 +409,6 @@ enum NotchTimerSupport {
     // MARK: Mode picker compatibility
 
     enum ModePicker {
-        static let height: CGFloat = 24
-        static let spacing: CGFloat = 14
         static let labelSize: CGFloat = 12
         static let labelPadding: CGFloat = 4
         static let menuSpacing: CGFloat = 3

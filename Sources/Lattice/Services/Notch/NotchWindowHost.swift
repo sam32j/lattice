@@ -108,15 +108,10 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     /// While hovering around a camera capsule, keep the panel's menu-bar hover
     /// envelope reserved so pointer-follow steps never stall on `setFrame`.
     private var keepHoverRoom = false
-    /// Pointer-follow target queued while the initial hover-expansion spring
-    /// is still running on the render server, applied seamlessly on settle.
-    private var pendingHoverFollow: (size: CGSize, shift: CGFloat, lift: CGFloat)?
-    /// When a hover last retargeted the expansion under way.
     /// Where the running motion's camera-lift inset began blending, when it does.
     private var motionInsetOrigin: (width: CGFloat, inset: CGFloat)?
     private(set) var resizeCount = 0
     private(set) var concealedFrameChanges = 0
-    private(set) var missionControlFrameProbeCount = 0
 
     init(content: AnyView, geometry: NotchGeometry, size: CGSize,
          background: (NotchBackdropPresentation) -> AnyView = { _ in AnyView(Color.black) },
@@ -286,7 +281,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             settle()
         }
         guard !isAnimating else { return }
-        pendingHoverFollow = nil
         let floor = currentGeometry.stripHeight
         let size = CGSize(width: (targetSize.width * widthScale).rounded(),
                           height: max(min(floor, targetSize.height), (targetSize.height + height).rounded()))
@@ -321,7 +315,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     /// back, then the window gives up the room it held.
     func releasePull() {
         guard canvas.pulledSize != nil || pullReserved else { return }
-        pendingHoverFollow = nil
         // The pull already stopped any follow. Stopping it again resets the
         // content's transform, and the spring back then read the content as
         // already at rest: it stood whole at once while the outline sprang.
@@ -529,7 +522,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         // Choosing the capsule or the notch redraws the island at once, even
         // at a size it already has.
         self.keepHoverRoom = keepHoverRoom && !hideWhenSettled
-        pendingHoverFollow = nil
         canvas.setFloatingGap(geometry.silhouetteGap, roundEnds: geometry.roundsEnds,
                               lift: (geometry.cameraLift, geometry.cameraWidth), openTop: geometry.openTopRadius)
         let requestedTransition = transitionContent
@@ -1208,7 +1200,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         let concealed = !keepsHoverFrame && concealForFrameChange(to: reservedFrame(mainSize: settleSize, gutter: gutter, bottom: bottom), generation: generation)
         defer { if concealed { reinstateAfterFrameChange() } }
         guard generation == animationGeneration else { return }
-        let overlay = canvas.hoverOverlayState
         isAnimating = false
         // One transaction from the motion's end to the follow taking over:
         // committed apart, the pointer's offset left the island for a frame
@@ -1240,29 +1231,9 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             if hidesWhenSettled { settle() }
             return
         }
-        if let pending = pendingHoverFollow, keepsHoverFrame {
-            pendingHoverFollow = nil
-            let startSize = targetSize
-            let baseLift = currentGeometry.surfaceLift
-            let startShift = currentGeometry.surfaceShift + (overlay?.dx ?? 0)
-            let startLift = currentGeometry.surfaceLift - (overlay?.dy ?? 0)
-            var nextGeometry = currentGeometry
-            nextGeometry.surfaceShift = pending.shift
-            nextGeometry.surfaceLift = pending.lift
-            targetSize = pending.size
-            currentGeometry = nextGeometry
-            let maxBottomOffset = currentGeometry.menuBarHeight - currentGeometry.floatingDrop
-            canvas.setHoverFollowTarget(size: pending.size, shift: pending.shift, lift: pending.lift,
-                                        from: (startSize, startShift, startLift),
-                                        initialVelocity: (0, 0, overlay?.vx ?? 0, -(overlay?.vy ?? 0)),
-                                        baseLift: baseLift,
-                                        maxBottomOffset: maxBottomOffset)
-            canvas.renderCurrentHoverFollow()
-        }
         CATransaction.commit()
         CATransaction.flush()
         quickAccessContainer?.motion.setVisible(quickAccessConfiguration != nil, animated: quickAccessAnimate)
-        pendingHoverFollow = nil
         prepareGlass()
         runSettledActions()
     }
@@ -1515,14 +1486,12 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             let startSize = canvas.visibleSize ?? targetSize
             let startShift = canvas.visibleShift ?? currentGeometry.surfaceShift
             let startLift = canvas.visibleLift ?? previousLift
-            let overlay = canvas.hoverOverlayState
             // The follow carries on at the speed the island is growing and
             // moving: started from rest, its edges stalled mid-growth at the
             // pointer's first move and then set off again.
             let motion = canvas.motionVelocity(at: CACurrentMediaTime())
             animationGeneration += 1
             isAnimating = false
-            pendingHoverFollow = nil
             targetSize = size
             currentGeometry = nextGeometry
             let maxBottomOffset = currentGeometry.menuBarHeight - currentGeometry.floatingDrop
@@ -1531,9 +1500,7 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
             canvas.stopMotion()
             canvas.setHoverFollowTarget(size: size, shift: shift, lift: lift,
                                         from: (startSize, startShift, startLift),
-                                        initialVelocity: (motion.width, motion.height,
-                                                          motion.shift + (overlay?.vx ?? 0),
-                                                          motion.lift - (overlay?.vy ?? 0)),
+                                        initialVelocity: motion,
                                         baseLift: previousLift,
                                         maxBottomOffset: maxBottomOffset)
             canvas.renderCurrentHoverFollow()
@@ -1748,7 +1715,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
     }
 
     private func sampleMissionControl() {
-        missionControlFrameProbeCount += 1
         let overview = NotchFrameProbe.overviewIsVisible(on: currentGeometry.screen)
         // The overview on screen is answer enough. The frame probe waits on
         // the window server for up to a frame, which only delayed the island
@@ -2033,89 +1999,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         return panel.contentView?.hitTest(panel.convertPoint(fromScreen: screenPoint)) as? NotchActivationButton
     }
 
-#if LATTICE_DEVELOPMENT
-    func probeOnNextLayout(_ action: @escaping () -> Void) {
-        quickAccessContainer?.nextProbeLayout = action
-        quickAccessContainer?.needsLayout = true
-    }
-
-    func probePresentDuringLayout(size: CGSize, geometry: NotchGeometry) -> Bool {
-        guard let container = quickAccessContainer else { return false }
-        var backingReady = false
-        container.nextProbeLayout = { [weak self] in
-            guard let self else { return }
-            self.present(size: size, geometry: geometry, animated: true, quickAccess: .initial)
-            backingReady = self.contentCanvasSize.height + 0.5 >= size.height
-        }
-        container.needsLayout = true
-        container.layoutSubtreeIfNeeded()
-        return backingReady
-    }
-
-    var contentProbeOpacity: Float { canvas.contentProbeOpacity }
-    var contentProbeAnimating: Bool { canvas.contentProbeAnimating }
-    var contentProbeAlpha: CGFloat { canvas.contentProbeAlpha }
-    var contentProbeReplacing: Bool { canvas.contentProbeReplacing }
-    var contentProbeBlurred: Bool { canvas.contentProbeBlurred }
-    var contentProbeGrowing: Bool { canvas.contentProbeGrowing }
-    var contentProbeGrowthDrift: CGFloat { canvas.contentProbeGrowthDrift }
-    var backdropProbeFrame: CGRect { canvas.backdropProbeFrame }
-    var backdropProbeIndependent: Bool { canvas.backdropProbeIndependent }
-    var backdropProbeFollowsSilhouette: Bool { canvas.backdropProbeFollowsSilhouette }
-    var silhouetteProbePath: CGPath? { canvas.visiblePath }
-    var silhouetteProbeFloatingGap: CGFloat? { canvas.floatingGap }
-    var outlineProbeAllRound: Bool { canvas.outlineProbeAllRound }
-    /// The size the running resize started from.
-    var motionProbeStart: CGSize? { canvas.motionProbeStart }
-    var backdropProbeContour: Path { canvas.backdropPresentation.contour }
-    var backdropProbeUsesGlass: Bool { canvas.usesGlass }
-    var backdropProbeOpenness: Double { canvas.backdropPresentation.openness }
-    var outlineProbeOpacity: Float { canvas.outlineProbeOpacity }
-    var outlineProbeWidth: CGFloat { canvas.outlineProbeWidth }
-    var outlineProbeTopOpen: Bool { canvas.outlineProbeTopOpen }
-    /// Nil where this macOS has no overlay Spaces to offer.
-    var overlayProbeHolds: Bool? { overlaySpace.map { $0.probeHolds(panel) } }
-    var backdropProbeScheduled: Bool { canvas.backdropDisplayLink != nil }
-    var backdropProbeTicks: Int { canvas.backdropTicks }
-    func synchronizeBackdropProbe() { canvas.synchronizeBackdrop() }
-
-    var quickAccessProbeTrackingAreas: Int { quickAccessContainer?.trackingAreas.count ?? 0 }
-    var quickAccessProbeInteractive: Bool { quickAccessContainer?.motion.interactive == true }
-    var quickAccessProbeCenters: [CGPoint] {
-        guard let container = quickAccessContainer else { return [] }
-        let motion = container.motion
-        return motion.placements.map { placement in
-            panel.convertPoint(toScreen: container.quickView.convert(placement.center(progress: 1), to: nil))
-        }
-    }
-
-    /// The floating layer's opacity at a screen point, drawn offscreen.
-    func quickAccessProbeOpacity(at screenPoint: CGPoint) -> CGFloat? {
-        guard let view = quickAccessContainer?.quickView,
-              let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let point = view.convert(panel.convertPoint(fromScreen: screenPoint), from: nil)
-        let scale = CGFloat(bitmap.pixelsWide) / max(1, view.bounds.width)
-        // Bitmap rows run from the top.
-        let row = view.isFlipped ? point.y : view.bounds.height - point.y
-        return bitmap.colorAt(x: Int(point.x * scale), y: Int(row * scale))?.alphaComponent
-    }
-
-    func beginProbeDrop(_ pasteboard: NSPasteboard, localSource: Bool = false) -> NSDragOperation {
-        canvas.beginDrop(pasteboard, localSource: localSource)
-    }
-    func finishProbeDrop(_ pasteboard: NSPasteboard) -> Bool { canvas.finishDrop(pasteboard) }
-#endif
-
-    /// The area reserved for the island inside the window.
-    var contentCanvasSize: CGSize { canvas.bounds.size }
-    /// The fixed stage the island's content is laid out on.
-    var contentStageSize: CGSize { canvas.hostedSize }
-
-    var contentTopOnScreen: CGFloat {
-        panel.convertPoint(toScreen: canvas.contentTopInWindow).y
-    }
-
     func close() {
         missionControlTimer?.invalidate()
         missionControlTimer = nil
@@ -2127,7 +2010,6 @@ final class NotchWindowHost: NSObject, CAAnimationDelegate {
         canvas.stopMotion()
         // A hover follow's display link fires until it is invalidated.
         canvas.stopHoverFollow()
-        pendingHoverFollow = nil
         quickAccessContainer?.stopFollowing()
         quickAccessContainer?.motion.setVisible(false, animated: false)
         quickAccessContainer?.setHoverRects([])
@@ -2397,9 +2279,6 @@ private final class NotchQuickAccessContainer: NSView {
     var gutter: CGFloat = 0 { didSet { needsLayout = true } }
     var bottomInset: CGFloat = 0 { didSet { needsLayout = true } }
     private var stage = CGSize.zero
-#if LATTICE_DEVELOPMENT
-    var nextProbeLayout: (() -> Void)?
-#endif
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
     override var focusRingType: NSFocusRingType { get { .none } set {} }
@@ -2458,11 +2337,6 @@ private final class NotchQuickAccessContainer: NSView {
     override func layout() {
         super.layout()
         updateFrames()
-#if LATTICE_DEVELOPMENT
-        let probe = nextProbeLayout
-        nextProbeLayout = nil
-        probe?()
-#endif
     }
 
     func updateFrames() {
@@ -2713,7 +2587,7 @@ private final class NotchCanvas: NSView {
     /// the material stayed a frame at its old place when the window grew to
     /// open, cutting the island in half.
     private var stage = CGSize.zero
-    private(set) var backdropDisplayLink: CADisplayLink?
+    private var backdropDisplayLink: CADisplayLink?
     private lazy var backdropTick = NotchBackdropTick(canvas: self)
     private var followDisplayLink: CADisplayLink?
     private lazy var followTick = NotchHoverFollowTick(canvas: self)
@@ -2724,17 +2598,8 @@ private final class NotchCanvas: NSView {
     /// follow's lift, held from the follow's start: a layout meanwhile
     /// moves the content's frame, and the follow keeps the content in place.
     private var followHostBaseLift: CGFloat?
-    private var overlayTarget: (dx: CGFloat, dy: CGFloat)?
-    private var overlayCurrent: (dx: CGFloat, dy: CGFloat) = (0, 0)
-    private var overlayVelocity: (vx: CGFloat, vy: CGFloat) = (0, 0)
-    var hoverOverlayState: (dx: CGFloat, dy: CGFloat, vx: CGFloat, vy: CGFloat)? {
-        overlayTarget != nil || overlayCurrent != (0, 0)
-            ? (overlayCurrent.dx, overlayCurrent.dy, overlayVelocity.vx, overlayVelocity.vy)
-            : nil
-    }
     private var followMaxBottomOffset: CGFloat = 0
     private var followLastTimestamp: CFTimeInterval = 0
-    private(set) var backdropTicks = 0
     private let activationButton = NotchActivationButton()
     private var activationRect = CGRect.zero
     private var hoverTrackingArea: NSTrackingArea?
@@ -2920,18 +2785,6 @@ private final class NotchCanvas: NSView {
     /// The inner half of the widest outline stroke, left undrawn at the top.
     static let outlineTopGap: CGFloat = 1
 
-    var outlineProbeOpacity: Float { edge.opacity }
-    var outlineProbeWidth: CGFloat { edge.lineWidth }
-    var outlineProbeTopOpen: Bool {
-        guard let mask = edge.mask else { return false }
-        return mask.frame.minY >= edge.lineWidth / 2 && mask.frame.minY <= Self.outlineTopGap
-    }
-    /// Nothing of the outline is masked, as around a floating capsule.
-    var outlineProbeAllRound: Bool {
-        guard let mask = edge.mask else { return true }
-        return mask.frame.minY < -edge.lineWidth
-    }
-
     func setFileDropActions(_ actions: NotchFileDropActions?) {
         let wasEnabled = dropActions != nil
         dropActions = actions
@@ -2994,35 +2847,6 @@ private final class NotchCanvas: NSView {
         }
         return finishDrop(sender.draggingPasteboard, at: convert(sender.draggingLocation, from: nil))
     }
-
-#if LATTICE_DEVELOPMENT
-    var contentProbeOpacity: Float { contentVisibility.presentation()?.opacity ?? contentVisibility.opacity }
-    var contentProbeAnimating: Bool { contentVisibility.animation(forKey: "notch.opacity") != nil }
-    var contentProbeAlpha: CGFloat { host.alphaValue }
-    var contentProbeReplacing: Bool { host.layer?.animation(forKey: kCATransition) != nil }
-    var contentProbeBlurred: Bool { host.layer?.filters?.isEmpty == false }
-    var contentProbeGrowing: Bool { host.layer?.animation(forKey: Self.arrivalScaleKey) != nil }
-    /// How far growing content's top centre has left the island's.
-    var contentProbeGrowthDrift: CGFloat {
-        guard let layer = host.layer, let transform = layer.presentation()?.transform else { return 0 }
-        let anchor = CGPoint(x: layer.anchorPoint.x * layer.bounds.width, y: layer.anchorPoint.y * layer.bounds.height)
-        let top = CGPoint(x: layer.bounds.midX, y: layer.contentsAreFlipped() ? layer.bounds.minY : layer.bounds.maxY)
-        let x = (top.x - anchor.x) * transform.m11 + (top.y - anchor.y) * transform.m21 + transform.m41 + anchor.x
-        let y = (top.x - anchor.x) * transform.m12 + (top.y - anchor.y) * transform.m22 + transform.m42 + anchor.y
-        return hypot(x - top.x, y - top.y)
-    }
-    var backdropProbeFrame: CGRect { backdropPresentation.contour.boundingRect }
-    var backdropProbeFollowsSilhouette: Bool {
-        visiblePath.map { backdropPresentation.contour == backdropContour($0) } ?? false
-    }
-    var backdropProbeIndependent: Bool {
-        host.layer?.mask === contentVisibility && backdrop.layer?.mask == nil
-            && (backdrop.layer?.presentation()?.opacity ?? backdrop.layer?.opacity) == 1
-    }
-#endif
-
-    var hostedSize: CGSize { host.frame.size }
-    var contentTopInWindow: CGPoint { host.convert(.zero, to: nil) }
 
     private static let motionKey = "notch.resize"
     private static let blackKey = "notch.black"
@@ -3189,7 +3013,6 @@ private final class NotchCanvas: NSView {
                 (motion.offset(at: time + step) - motion.offset(at: time - step)) / span,
                 -(motion.verticalOffset(at: time + step) - motion.verticalOffset(at: time - step)) / span)
     }
-    var motionProbeStart: CGSize? { motionTimeline?.start }
     /// How far the running resize travels from where it began, nil at rest.
     var motionTravel: CGFloat? {
         motionTimeline.map { max(abs(contentSize.width - $0.start.width), abs(contentSize.height - $0.start.height)) }
@@ -3321,16 +3144,6 @@ private final class NotchCanvas: NSView {
         return path.copy(using: &translation) ?? path
     }
 
-    func setHoverOverlayTarget(dx: CGFloat, dy: CGFloat) {
-        overlayTarget = (dx, dy)
-        if followDisplayLink == nil {
-            followLastTimestamp = CACurrentMediaTime()
-            let link = displayLink(target: followTick, selector: #selector(NotchHoverFollowTick.fire(_:)))
-            followDisplayLink = link
-            link.add(to: .main, forMode: .common)
-        }
-    }
-
     /// Smoothly chases a hovered camera capsule's target `(size, shift, lift)`
     /// on the display's refresh cadence without triggering SwiftUI layout.
     func setHoverFollowTarget(size: CGSize, shift: CGFloat, lift: CGFloat,
@@ -3338,14 +3151,6 @@ private final class NotchCanvas: NSView {
                               initialVelocity: (width: CGFloat, height: CGFloat, shift: CGFloat, lift: CGFloat) = (0, 0, 0, 0),
                               baseLift: CGFloat, maxBottomOffset: CGFloat) {
         clearNeck()
-        overlayTarget = nil
-        overlayCurrent = (0, 0)
-        overlayVelocity = (0, 0)
-        if !CATransform3DIsIdentity(silhouette.transform) { silhouette.transform = CATransform3DIdentity }
-        if !CATransform3DIsIdentity(edge.transform) { edge.transform = CATransform3DIdentity }
-        if let layer = host.layer, !CATransform3DIsIdentity(layer.sublayerTransform) {
-            layer.sublayerTransform = CATransform3DIdentity
-        }
         if followCurrent == nil {
             followCurrent = start
             followVelocity = initialVelocity
@@ -3390,7 +3195,7 @@ private final class NotchCanvas: NSView {
     }
 
     var hasActiveHoverFollow: Bool {
-        followCurrent != nil || followHostBaseLift != nil || overlayTarget != nil || overlayCurrent != (0, 0)
+        followCurrent != nil || followHostBaseLift != nil
     }
 
     func stopHoverFollow() {
@@ -3401,18 +3206,12 @@ private final class NotchCanvas: NSView {
         followCurrent = nil
         followVelocity = (0, 0, 0, 0)
         followHostBaseLift = nil
-        overlayTarget = nil
-        overlayCurrent = (0, 0)
-        overlayVelocity = (0, 0)
         // Left to whatever transaction the caller is in, never a commit of
         // its own: committed alone, the island lost the pointer's offset a
         // frame before the motion or follow that replaces it reached the
-        // screen. The layers take a transform without an implicit animation.
-        if !CATransform3DIsIdentity(silhouette.transform) { silhouette.transform = CATransform3DIdentity }
-        if !CATransform3DIsIdentity(edge.transform) { edge.transform = CATransform3DIdentity }
-        if let layer = host.layer {
-            if !CATransform3DIsIdentity(layer.transform) { layer.transform = CATransform3DIdentity }
-            if !CATransform3DIsIdentity(layer.sublayerTransform) { layer.sublayerTransform = CATransform3DIdentity }
+        // screen. The layer takes a transform without an implicit animation.
+        if let layer = host.layer, !CATransform3DIsIdentity(layer.transform) {
+            layer.transform = CATransform3DIdentity
         }
     }
 
@@ -3448,31 +3247,6 @@ private final class NotchCanvas: NSView {
             let c = cos(damped * dt), s = sin(damped * dt)
             x = goal + decay * (a * c + b * s)
             v = decay * ((b * damped - damping * natural * a) * c - (a * damped + damping * natural * b) * s)
-        }
-        if let oTarget = overlayTarget {
-            stepSpring(&overlayCurrent.dx, &overlayVelocity.vx, oTarget.dx)
-            stepSpring(&overlayCurrent.dy, &overlayVelocity.vy, oTarget.dy)
-            let settled = abs(overlayCurrent.dx - oTarget.dx) < 0.02
-                && abs(overlayCurrent.dy - oTarget.dy) < 0.02
-                && abs(overlayVelocity.vx) < 0.15 && abs(overlayVelocity.vy) < 0.15
-            if settled {
-                overlayCurrent = oTarget
-                overlayVelocity = (0, 0)
-                followDisplayLink?.invalidate()
-                followDisplayLink = nil
-            }
-            let t = CATransform3DMakeTranslation(overlayCurrent.dx, overlayCurrent.dy, 0)
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            silhouette.transform = t
-            edge.transform = t
-            // The content's lift goes beneath the layer's own transform, which
-            // the running motion animates: on one transform, the frame a
-            // retargeted motion began drew the motion's value alone and the
-            // content dipped by the lift at every pointer move.
-            host.layer?.sublayerTransform = CATransform3DMakeTranslation(0, overlayCurrent.dy, 0)
-            CATransaction.commit()
-            return
         }
         guard let target = followTarget, var current = followCurrent else {
             followDisplayLink?.invalidate()
@@ -3551,7 +3325,6 @@ private final class NotchCanvas: NSView {
     /// material trailed the opening island by a frame, and its clear lower
     /// glass showed without the dark gradient meant to cover it.
     fileprivate func advanceBackdrop(to target: CFTimeInterval) {
-        backdropTicks += 1
         guard var timeline = motionTimeline else {
             if var spring = pullRelease {
                 if let began = silhouette.animation(forKey: Self.pullKey)?.beginTime, began > spring.begin {
@@ -3718,7 +3491,7 @@ private final class NotchCanvas: NSView {
         guard let path = visiblePath, let centre = stageCentreX?() else { return nil }
         let box = path.boundingBoxOfPath
         guard !box.isNull, box.width > 0 else { return nil }
-        return box.midX - centre + overlayCurrent.dx
+        return box.midX - centre
     }
 
     /// How far the drawn island's top edge lifts above `floatingDrop`.
@@ -3735,7 +3508,7 @@ private final class NotchCanvas: NSView {
         guard !box.isNull, box.width > 0 else { return nil }
         let approxWidth = box.width + NotchLayout.shoulder(height: box.height) * 2
         let inset = roundEnds ? NotchLayout.cameraLiftInset(width: approxWidth, cameraWidth: cameraLift.cameraWidth, lift: cameraLift.lift) : 0
-        return topLift - (box.minY + overlayCurrent.dy - inset)
+        return topLift - (box.minY - inset)
     }
 
     fileprivate func synchronizeBackdrop() {

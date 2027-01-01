@@ -7,12 +7,6 @@ import SwiftUI
 private enum NotchCalendarDayStyle {
     static let today = Color(red: 1, green: 0.353, blue: 0.373)
 
-    static func dots(_ events: [NotchCalendarEvent]) -> [NotchCalendarColor] {
-        events.reduce(into: [NotchCalendarColor]()) { result, event in
-            if result.count < 3 && !result.contains(event.color) { result.append(event.color) }
-        }
-    }
-
     /// The day's own colors, at most three, under its number.
     static func dotRow(_ colors: [NotchCalendarColor], size: CGFloat) -> some View {
         HStack(spacing: 3) {

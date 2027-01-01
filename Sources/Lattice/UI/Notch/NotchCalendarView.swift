@@ -827,7 +827,6 @@ private struct NotchCalendarEventRow: View, Equatable {
     let choose: (Bool) -> Void
     let open: () -> Void
     let join: (NotchCalendarEvent) -> Void
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.locale) private var locale
 
     static func == (lhs: Self, rhs: Self) -> Bool {

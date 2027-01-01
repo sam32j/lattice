@@ -439,12 +439,6 @@ enum ScreenWatcherSupport {
     private static let fineImagePrefix = "image64:"
     private static let dualImagePrefix = "image2:"
 
-    /// The area as an image of its own: a crop keeps the whole window's
-    /// pixels alive, and a large window's are many megabytes.
-    static func standalone(_ image: CGImage) -> CGImage {
-        boundedCopy(image, maxSide: max(image.width, image.height))
-    }
-
     /// Detaches a crop into a single bitmap bounded to `maxSide` pixels on its
     /// longest edge, serving both OCR and the island preview in one allocation.
     static func boundedCopy(_ image: CGImage, maxSide: Int = maximumRecognitionSide) -> CGImage {

@@ -305,6 +305,14 @@ final class NotchNotificationService: ObservableObject {
         placeNative()
     }
 
+    /// The island has to let go of this banner, so its original comes back.
+    /// False when there is none to bring back, as one closed instead of moved.
+    func restoreNative(_ id: UUID) -> Bool {
+        guard shownIDs.remove(id) != nil else { return false }
+        placeNative()
+        return true
+    }
+
     /// Runs once the current pass is over, when the island has already taken
     /// or passed over every banner that just arrived.
     private func placeNative() {
@@ -329,8 +337,10 @@ final class NotchNotificationService: ObservableObject {
                     self.hidesNative = hidden
                     self.scheduleNativeRestore(after: retryDelay)
                     // Closed instead, so later passes do not move its window again.
-                    self.shownIDs.subtract(failed)
-                    for id in failed where self.closingIDs.insert(id).inserted { self.closeNative(id) }
+                    // One the island let go of in the meantime stays with macOS.
+                    for id in failed where self.shownIDs.remove(id) != nil && self.closingIDs.insert(id).inserted {
+                        self.closeNative(id)
+                    }
                 }
             }
         }

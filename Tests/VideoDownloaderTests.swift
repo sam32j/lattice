@@ -211,8 +211,6 @@ enum VideoDownloaderTests {
         L10n.shared.language = .enUS
         suite.expect(VideoDownloaderStrings.pageTitle == "Video Downloader",
                      "VideoDownloaderStrings dynamically reflects enUS")
-        suite.expect(VideoDownloaderStrings.showOnDynamicIsland == "Show on Dynamic Island",
-                     "showOnDynamicIsland label is localized")
 
         // Dynamic Island widget toggle routing
         let islandDefaults = UserDefaults(suiteName: "io.github.sam32j.lattice.tests.island-\(UUID())")!

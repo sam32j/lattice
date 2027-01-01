@@ -213,7 +213,6 @@ enum NotchDestinationContract {
         scratchpadContracts(defaults: defaults, suite: suite)
         reopeningContracts(defaults: defaults, suite: suite)
         countdownContracts(defaults: defaults, suite: suite)
-        stepBackContracts(suite)
         // A page opened while the Command Bar is in the island takes its place.
         let barHost = Service()
         barHost.expanded = true
@@ -283,28 +282,6 @@ enum NotchDestinationContract {
         sessionContracts(suite)
         lockScreenContracts(defaults: defaults, suite: suite)
         shortcutContracts(defaults: defaults, suite: suite)
-    }
-
-    /// Escape steps back through what the island shows, then closes it.
-    private static func stepBackContracts(_ suite: TestSuite) {
-        var closes: [NotchModule] = []
-        let layered = Service()
-        layered.open(.music)
-        layered.setPageLayer(.music) { closes.append(.music); layered.setPageLayer(.music, close: nil) }
-        layered.setPageLayer(.calendar) { closes.append(.calendar) }
-        layered.stepBack()
-        suite.expect(layered.expanded && closes == [.music], "Escape closes the page's own layer before the island")
-        layered.stepBack()
-        suite.expect(!layered.expanded && closes == [.music], "only the visible page's layer answers Escape")
-
-        for blocker in ["drag"] {
-            let held = Service()
-            held.open(.music)
-            held.heldDrag = true
-            held.stepBack()
-            suite.expect(held.expanded,
-                         "Escape leaves the island as it is during a \(blocker), like closing does")
-        }
     }
 
     /// The island resigns by hand while it stays on screen. The keyboard goes
@@ -592,7 +569,7 @@ enum NotchDestinationContract {
                 service.expanded = false
                 service.openedByHover = true
                 service.compactActivity = activity
-                expect(service.reopeningModule == activity.module, "a visible activity is what a peek names before opening")
+                expect(service.reopeningDestination.module == activity.module, "a visible activity is the page named before opening")
                 service.open()
                 expect(service.selected == activity.module,
                        "hovering or clicking an island that shows \(activity) opens that activity, not the reopening page")
@@ -611,8 +588,8 @@ enum NotchDestinationContract {
                 service.expanded = false
                 service.openedByHover = true
                 service.compactActivity = activity
-                expect(service.reopeningModule == (returnHome ? .hub : .files),
-                       "with activities turned off, a peek over \(activity) names the reopening page")
+                expect(service.reopeningDestination.module == (returnHome ? .hub : .files),
+                       "with activities turned off, the reopening page is named over \(activity)")
                 service.open()
                 expect(service.selected == (returnHome ? .hub : .files),
                        "with activities turned off, opening an island that shows \(activity) follows the saved preference")
@@ -636,7 +613,7 @@ enum NotchDestinationContract {
             mirrored.notice = banner
             mirrored.noticeExpanded = true
             mirrored.noticeWork = DispatchWorkItem {}
-            expect(mirrored.reopeningModule == .notifications, "a mirrored banner on the island points at the inbox")
+            expect(mirrored.reopeningDestination.module == .notifications, "a mirrored banner on the island points at the inbox")
             mirrored.open()
             expect(mirrored.selected == .notifications && mirrored.notice == nil && !mirrored.noticeExpanded
                    && mirrored.noticeWork == nil,

@@ -975,12 +975,7 @@ enum CommandBarCatalog {
                 icon: .appIcon(path: app.url.path),
                 isActive: isRunning,
                 revealPath: app.url.path,
-                run: { _ in
-                    NSWorkspace.shared.openApplication(at: app.url,
-                                                       configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                        if error != nil { DispatchQueue.main.async { NSSound.beep() } }
-                    }
-                })
+                run: { _ in InstalledApps.open(app.url) })
         }
     }
 

@@ -25,13 +25,6 @@ extension NotchSettings {
         }
     }
 
-    func destination(_ title: String, symbol: String, value: Binding<Bool>, available: Bool = true) -> some View {
-        SettingsChoiceRow(symbol: symbol, title: title, selection: value) {
-            Text(text.title).tag(true)
-            Text(editor.separate).tag(false)
-        }.disabled(!available)
-    }
-
     func idleChoice(_ title: String, island: NotchIdleChoiceCard.Island, selected: Bool,
                     choose: @escaping () -> Void) -> some View {
         Button(action: choose) {
@@ -90,7 +83,7 @@ extension NotchSettings {
          String(hideUntilHover), String(showActivityInFullscreen), String(coversMenus),
          display, String(hover), hidden, order, String(volume), String(inputSource), String(capsLock),
          String(brightness), String(keyboardLight),
-         String(microphone), String(battery), String(clipboard), String(clipboardWindow), String(snippetsWindow), clipboardCardSize,
+         String(microphone), String(battery), String(clipboard), String(clipboardWindow), String(snippetsWindow),
          String(trackChange), String(captureOpenEditor), String(showInCaptures),
          String(returnHome), homeModule, String(opensActivity), String(scratchpad),
          String(agentsEnabled), String(downloadsEnabled), String(watchEnabled), String(keepAwakeActivity), String(shortcutEnabled)]
