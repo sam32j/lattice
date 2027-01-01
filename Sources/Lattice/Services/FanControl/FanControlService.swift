@@ -434,6 +434,11 @@ final class FanControlService: ObservableObject {
         }
     }
 
+    /// The app stays installed, so fan control can be set up again.
+    static func allowRegistrationAfterFailedRemoval() {
+        removalLock.withLock { isBeingRemoved = false }
+    }
+
     /// Remember whether the attempted uninstall is removing a registration
     /// that must be restored if the app remains installed.
     static var hasRegisteredHelperForRemoval: Bool {
@@ -448,7 +453,6 @@ final class FanControlService: ObservableObject {
     /// removed. Try to restore its registration and report whether it can run;
     /// macOS may require approval again even when registration succeeds.
     static func restoreRegistrationAfterFailedRemoval() -> Bool {
-        removalLock.withLock { isBeingRemoved = false }
         let service = appService
         if service.status == .notRegistered || service.status == .notFound {
             try? registerHelper()
@@ -474,7 +478,7 @@ final class FanControlService: ObservableObject {
     static func restoreAndUnregisterForRemoval() -> Bool {
         removalLock.withLock { isBeingRemoved = true }
         let removed = restoreAndUnregister()
-        if !removed { removalLock.withLock { isBeingRemoved = false } }
+        if !removed { allowRegistrationAfterFailedRemoval() }
         return removed
     }
 

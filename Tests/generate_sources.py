@@ -3094,6 +3094,7 @@ def main():
           + declaration(fan_control, "    static var hasRegisteredHelperForRemoval:")
           + declaration(fan_control, "    static func restoreAndUnregisterForRemoval()")
           + declaration(fan_control, "    private static func restoreAndUnregister()")
+          + declaration(fan_control, "    static func allowRegistrationAfterFailedRemoval()")
           + declaration(fan_control, "    private static func registerHelper(").replace("private static", "static", 1)
           + declaration(fan_control, "    private static func unregisterForRemoval(")
           + "}\n}\n")

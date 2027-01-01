@@ -86,6 +86,7 @@ enum SelfUninstall {
                         return
                     }
                     guard resetTCC(), detachLoginItem() else {
+                        FanControlService.allowRegistrationAfterFailedRemoval()
                         // The app stays installed, so restore a helper that was
                         // registered before the attempted uninstall.
                         let fanReady = !fanHelperWasRegistered

@@ -93,6 +93,7 @@ enum SelfUninstallContract {
             events.append("fan registration")
             return fanHelperWasRegistered
         }
+        static func allowRegistrationAfterFailedRemoval() { events.append("allow fan registration") }
         static func restoreRegistrationAfterFailedRemoval() -> Bool {
             events.append("restore fan registration")
             return fanRegistrationRestored
@@ -243,6 +244,11 @@ enum SelfUninstallContract {
             try? FanControlRemoval.registerHelper()
             suite.expect(appService.registerAttempts == (fails ? 1 : 0),
                          "a removed helper stays away, and one that could not be removed can be loaded again")
+            appService.registerAttempts = 0
+            FanControlRemoval.allowRegistrationAfterFailedRemoval()
+            try? FanControlRemoval.registerHelper()
+            suite.expect(appService.registerAttempts == 1,
+                         "an uninstall that stops later lets the helper be registered again")
         }
     }
 
@@ -339,7 +345,7 @@ enum SelfUninstallContract {
         Host.uninstallCompletely { failure = $0 }
         DispatchQueue.main.flush()
         suite.expect(failure == "rule kept"
-                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "restore fan registration", "restore keep awake", "refresh permissions"],
+                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "allow fan registration", "restore fan registration", "restore keep awake", "refresh permissions"],
                      "a failed permission reset restores the prior fan helper and keeps login, found \(events)")
 
         reset(allowRule: true)
@@ -349,7 +355,7 @@ enum SelfUninstallContract {
         Host.uninstallCompletely { failure = $0 }
         DispatchQueue.main.flush()
         suite.expect(failure == "rule kept\nfan unavailable"
-                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "restore fan registration", "restore keep awake", "refresh permissions"],
+                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "allow fan registration", "restore fan registration", "restore keep awake", "refresh permissions"],
                      "failed fan registration tells the user the helper is unavailable, found \(events)")
 
         reset(allowRule: true)
@@ -359,8 +365,8 @@ enum SelfUninstallContract {
         Host.uninstallCompletely { failure = $0 }
         DispatchQueue.main.flush()
         suite.expect(failure == "rule kept"
-                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "restore keep awake", "refresh permissions"],
-                     "a failed reset does not register a helper the user never had, found \(events)")
+                        && events == ["suspend", "spaces", "sleep", "rule", "fan registration", "fan", "block input", "tccutil", "allow fan registration", "restore keep awake", "refresh permissions"],
+                     "a failed reset does not register a helper the user never had, but lets them add one, found \(events)")
 
         reset(allowRule: true)
         detachAllowed = false
