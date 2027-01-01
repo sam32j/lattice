@@ -27,8 +27,7 @@ struct CaptureSaveSettingsCard: View {
                 SettingsControlRow(title: strings.location) {
                     Button(action: choose) {
                         HStack(spacing: 7) {
-                            Image(systemName: folderIsMissing ? "exclamationmark.triangle" : "folder")
-                                .font(.system(size: 13))
+                            GlassIcon(symbol: folderIsMissing ? "exclamationmark.triangle" : "folder", size: 18)
                             Text(folderIsMissing ? strings.chooseFolder : folderDisplayPath)
                                 .lineLimit(1)
                                 .truncationMode(.middle)

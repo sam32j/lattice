@@ -502,11 +502,7 @@ private struct CaptureSharePrivacyView: View {
 
     private func privacyParagraph(symbol: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 16, alignment: .center)
-                .padding(.top, 2) // Align the symbol to the first line's cap height.
+            GlassIcon(symbol: symbol, size: 22)
             Text(text)
                 .font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
@@ -610,10 +606,7 @@ private struct CaptureQuickLinksManageView: View {
 
     private func linkRow(_ link: Link) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: link.icon)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 28)
+            GlassIcon(symbol: link.icon, size: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(link.label)
                     .font(.caption.weight(.semibold))

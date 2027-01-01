@@ -273,7 +273,7 @@ struct PanelHomebrewView: View {
 
     private var legacyHeader: some View {
         HStack(spacing: 8) {
-            Label(s.homebrewName, systemImage: "shippingbox")
+            Label { Text(s.homebrewName) } icon: { GlassIcon(symbol: "shippingbox", size: 18) }
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button(action: onClose) {
@@ -417,9 +417,7 @@ struct PanelHomebrewView: View {
     }
 
     func kindTile(_ kind: HomebrewPackageKind, size: CGFloat = 26) -> some View {
-        AppManagerSymbolTile(symbol: kind == .cask ? "macwindow" : "terminal",
-                             tint: kind == .cask ? .purple : .secondary,
-                             size: size)
+        GlassIcon(symbol: kind == .cask ? "macwindow" : "terminal", size: size)
     }
 
     func busyPill(_ text: String) -> some View {

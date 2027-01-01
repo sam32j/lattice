@@ -150,7 +150,7 @@ struct FeedbackView: View {
                         }
                     }
                     .padding(16)
-                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.settingsCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(.separator.opacity(0.4), lineWidth: 0.5)

@@ -275,7 +275,7 @@ struct ProcessManagerView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, minHeight: 140)
-                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .settingsClipsWhileResizing(to: RoundedRectangle(cornerRadius: 16, style: .continuous))
         case .hud:
             Text(message)

@@ -181,7 +181,6 @@ struct WindowLayoutShortcutsSettings: View {
                             ShortcutPreferenceRow(role: .pointerNextDisplay,
                                                   label: PointerDisplayStrings.localized(l10n.language).title,
                                                   symbolName: "pointer.arrow.motionlines",
-                                                  symbolColor: nil,
                                                   additionalConflict: {
                                                       service.shortcutConflictTitle($0)
                                                   }) {

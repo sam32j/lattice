@@ -261,9 +261,7 @@ struct VideoWebsiteSessionsSheet: View {
         if selectedProfile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             ItemRowView(
                 icon: AnyView(
-                    Image(systemName: "folder")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.secondary)
+                    GlassIcon(symbol: "folder", size: 24)
                 ),
                 title: VideoDownloaderStrings.chooseProfileFolder,
                 description: VideoDownloaderStrings.chooseProfileFolderDescription,

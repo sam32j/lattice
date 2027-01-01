@@ -353,7 +353,7 @@ private struct SwitcherLayoutChoice: View {
                     .background(Color.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(selected ? Color.accentColor : .primary)
+                    .foregroundStyle(selected ? Color.settingsPicked : .primary)
                 Text(caption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -362,11 +362,11 @@ private struct SwitcherLayoutChoice: View {
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(10)
-            .background(selected ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.05),
+            .background(selected ? Color.settingsPicked.opacity(0.10) : Color.secondary.opacity(0.05),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.55) : .clear, lineWidth: 1)
+                    .strokeBorder(selected ? Color.settingsPicked.opacity(0.55) : .clear, lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }

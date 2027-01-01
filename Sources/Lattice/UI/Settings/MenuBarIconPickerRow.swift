@@ -23,11 +23,11 @@ struct MenuBarIconPickerRow: View {
                     .frame(width: 32, height: 32)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(showingPicker ? Color.accentColor.opacity(0.12) : (isHovered ? Color.secondary.opacity(0.12) : Color.secondary.opacity(0.06)))
+                            .fill(showingPicker ? Color.settingsPicked.opacity(0.12) : (isHovered ? Color.secondary.opacity(0.12) : Color.secondary.opacity(0.06)))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(showingPicker ? Color.accentColor.opacity(0.6) : Color.secondary.opacity(0.16), lineWidth: 1)
+                            .strokeBorder(showingPicker ? Color.settingsPicked.opacity(0.6) : Color.secondary.opacity(0.16), lineWidth: 1)
                     )
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
@@ -159,14 +159,14 @@ struct MenuBarIconSearchPopover: View {
                     if current.isEmpty {
                         Image(systemName: "checkmark")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.settingsPicked)
                     }
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(current.isEmpty ? Color.accentColor.opacity(0.12) : Color.clear)
+                        .fill(current.isEmpty ? Color.settingsPicked.opacity(0.12) : Color.clear)
                 )
                 .contentShape(Rectangle())
             }
@@ -184,15 +184,15 @@ struct MenuBarIconSearchPopover: View {
                         } label: {
                             Image(systemName: symbol)
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                                .foregroundStyle(selected ? Color.settingsPicked : Color.primary)
                                 .frame(width: 34, height: 32)
                                 .background(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06))
+                                        .fill(selected ? Color.settingsPicked.opacity(0.14) : Color.secondary.opacity(0.06))
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(selected ? Color.accentColor.opacity(0.75) : Color.secondary.opacity(0.13),
+                                        .strokeBorder(selected ? Color.settingsPicked.opacity(0.75) : Color.secondary.opacity(0.13),
                                                       lineWidth: selected ? 1.2 : 1)
                                 )
                         }

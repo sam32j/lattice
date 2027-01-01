@@ -222,14 +222,8 @@ struct NotchWidgetActivityRow<PopoverContent: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            LatticeSymbol(symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
-                .frame(width: 26, height: 26)
-                .background(
-                    isOn ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.06),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
+            SettingsRowSymbol(symbol)
+                .opacity(isOn ? 1 : 0.5)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -252,10 +246,10 @@ struct NotchWidgetActivityRow<PopoverContent: View>: View {
                 } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(popoverPresented ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(popoverPresented ? Color.settingsPicked : Color.secondary)
                         .frame(width: 28, height: 28)
                         .background(
-                            popoverPresented ? Color.accentColor.opacity(0.14) : Color.clear,
+                            popoverPresented ? Color.settingsPicked.opacity(0.14) : Color.clear,
                             in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                         )
                         .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -304,10 +298,8 @@ private struct IndicatorListRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            LatticeSymbol(symbol)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(available && isOn ? Color.accentColor : Color.secondary)
-                .frame(width: 24, height: 24)
+            GlassIcon(symbol: symbol, size: 24)
+                .opacity(available && isOn ? 1 : 0.5)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

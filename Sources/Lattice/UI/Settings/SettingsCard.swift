@@ -37,12 +37,7 @@ struct SettingsCard<Content: View>: View {
             if let title {
                 HStack(alignment: .center, spacing: 10) {
                     if let symbol {
-                        LatticeSymbol(symbol)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 26, height: 26)
-                            .background(Color.accentColor.opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        SettingsRowSymbol(symbol)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.headline)
@@ -63,7 +58,7 @@ struct SettingsCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .settingsClipsWhileResizing(to: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
@@ -121,7 +116,7 @@ struct SettingsToggleRow: View {
 }
 
 /// Where a row's text column starts, so follow-up controls can line up with it.
-let settingsRowTextInset: CGFloat = 26 + 12
+let settingsRowTextInset: CGFloat = SettingsRowSymbol.width + 12
 
 /// Icon, title, one line of explanation and the control on the right. A nil
 /// symbol shows the app's own menu bar glyph, for rows about that icon.
@@ -176,20 +171,16 @@ struct SettingsRow<Accessory: View>: View {
     @ViewBuilder
     private var iconTile: some View {
         if let symbol {
-            LatticeSymbol(symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 26, height: 26)
-                .background(Color.accentColor.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            SettingsRowSymbol(symbol)
         } else {
             // The menu bar draws the glyph white on a dark bar; the badge keeps
             // that pairing so it reads as the same icon in both appearances.
             MenuBarGlyph()
-                .frame(width: 17, height: 13)
-                .frame(width: 26, height: 26)
+                .frame(width: 14, height: 11)
+                .frame(width: SettingsRowSymbol.width, height: SettingsRowSymbol.width)
                 .background(Color.black.opacity(0.82),
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                .frame(height: 26)
         }
     }
 }
@@ -221,12 +212,7 @@ struct SettingsSubpageRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if let symbol {
-                    LatticeSymbol(symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 26, height: 26)
-                        .background(Color.accentColor.opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    SettingsRowSymbol(symbol)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
@@ -260,18 +246,17 @@ struct SettingsChoiceTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                // Symbols differ in height; the titles of neighbouring choices line up.
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+                GlassIcon(symbol: symbol, size: 28, selected: selected)
                 Text(title).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 68)
             .padding(8)
-            .foregroundStyle(selected ? Color.accentColor : .primary)
-            .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+            .foregroundStyle(selected ? Color.settingsPicked : .primary)
+            .background(selected ? Color.settingsPicked.opacity(0.12) : Color.secondary.opacity(0.06),
                         in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1)
+                    .strokeBorder(selected ? Color.settingsPicked.opacity(0.7) : .clear, lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }

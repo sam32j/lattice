@@ -20,8 +20,7 @@ struct RadialIconPreview: View {
             Image(nsImage: RadialMenuIconStore.fileIcon(for: item.payload))
                 .resizable().interpolation(.high).frame(width: size + 2, height: size + 2)
         } else {
-            Image(systemName: item.defaultSymbolName)
-                .font(.system(size: size * 0.8, weight: .semibold))
+            GlassIcon(symbol: item.defaultSymbolName, size: size + 4)
         }
     }
 }
@@ -110,13 +109,13 @@ struct RadialIconChooser: View {
                     if item.symbolName.isEmpty {
                         Image(systemName: "checkmark")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.settingsPicked)
                     }
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(item.symbolName.isEmpty ? Color.accentColor.opacity(0.12) : Color.clear))
+                    .fill(item.symbolName.isEmpty ? Color.settingsPicked.opacity(0.12) : Color.clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -155,12 +154,12 @@ struct RadialIconChooser: View {
                     } label: {
                         Image(systemName: symbol)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                            .foregroundStyle(selected ? Color.settingsPicked : Color.primary)
                             .frame(width: 34, height: 32)
                             .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06)))
+                                .fill(selected ? Color.settingsPicked.opacity(0.14) : Color.secondary.opacity(0.06)))
                             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(selected ? Color.accentColor.opacity(0.75) : Color.secondary.opacity(0.13),
+                                .strokeBorder(selected ? Color.settingsPicked.opacity(0.75) : Color.secondary.opacity(0.13),
                                               lineWidth: selected ? 1.2 : 1))
                     }
                     .buttonStyle(.plain)

@@ -131,7 +131,7 @@ struct VideoDownloaderSettings: View {
         } else if !toolchain.dependencies.ready {
             if !showDownloadConfirmation {
                 AppManagerStatusCard(leading: {
-                    AppManagerSymbolTile(symbol: "wrench.and.screwdriver", tint: .orange)
+                    GlassIcon(symbol: "wrench.and.screwdriver", size: 28)
                 }, headline: VideoDownloaderStrings.missingToolsTitle, detail: VideoDownloaderStrings.missingToolsBody) {
                     Button(VideoDownloaderStrings.repairAction) { toolchain.install() }
                         .buttonStyle(.appManager())
@@ -140,7 +140,7 @@ struct VideoDownloaderSettings: View {
             }
         } else if case .failed(let error) = toolchain.state {
             AppManagerStatusCard(leading: {
-                AppManagerSymbolTile(symbol: "exclamationmark.triangle", tint: .red)
+                AppManagerStatusTile(symbol: "exclamationmark.triangle", tint: .red)
             }, headline: VideoDownloaderStrings.installationFailed, detail: error) {
                 HStack(spacing: 8) {
                     Button(VideoDownloaderStrings.keepOff) { enabled = false }
@@ -183,7 +183,7 @@ struct VideoDownloaderSettings: View {
             showingMenu.toggle()
         } label: {
             Image(systemName: "slider.horizontal.3")
-                .foregroundStyle(showingMenu ? Color.accentColor : Color.primary)
+                .foregroundStyle(showingMenu ? Color.settingsPicked : Color.primary)
         }
         .buttonStyle(FlatSettingsOptionsButtonStyle())
         // The page hands this button first focus as it opens; no ring for that.

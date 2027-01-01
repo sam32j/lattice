@@ -37,7 +37,8 @@ struct WindowLayoutActionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Label(title, systemImage: symbol)
+                GlassIcon(symbol: symbol)
+                Text(title)
                 if !actionsEnabled, shortcut != nil {
                     Text(FeatureStrings.shortcuts(l10n.language).inactive)
                         .font(.caption)

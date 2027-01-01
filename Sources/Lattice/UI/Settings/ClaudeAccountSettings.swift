@@ -86,7 +86,7 @@ struct ClaudeAccountSheet: View {
                     }
                 }
             }
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.settingsCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             HStack {
                 Button {
@@ -139,7 +139,7 @@ struct ClaudeAccountSheet: View {
                 HStack(alignment: .center, spacing: Self.iconSpacing) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 15))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+                        .foregroundStyle(isSelected ? Color.settingsPicked : Color.secondary.opacity(0.5))
                         .frame(width: Self.iconWidth)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .center, spacing: 8) {

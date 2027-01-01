@@ -4,8 +4,9 @@ import SwiftUI
 enum SettingsSidebarConfiguration {
     static let width: CGFloat = 230
     static let backgroundColor = NSColor(name: nil) { appearance in
-        NSColor(calibratedWhite: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.14 : 0.92,
-                alpha: 1)
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.15, green: 0.143, blue: 0.135, alpha: 1)
+            : NSColor(srgbRed: 0.937, green: 0.93, blue: 0.914, alpha: 1)
     }
 
     static func apply(to controller: NSSplitViewController) {

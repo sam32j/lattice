@@ -80,7 +80,7 @@ struct SettingsFeatureEmptyState<Actions: View>: View {
         GeometryReader { geometry in
             ScrollView {
                 ContentUnavailableView {
-                    Label { Text(title) } icon: { LatticeSymbol(symbol) }
+                    Label { Text(title) } icon: { GlassIcon(symbol: symbol, size: 72) }
                 } description: {
                     Text(description)
                 } actions: {

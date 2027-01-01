@@ -141,18 +141,17 @@ struct AppManagerAppIcon: View {
     }
 }
 
-/// A symbol in a small tinted tile, for rows without an app icon.
-struct AppManagerSymbolTile: View {
+/// The state of something, as a symbol on a small tile in the state's colour.
+struct AppManagerStatusTile: View {
     let symbol: String
-    var tint: Color = .accentColor
-    var size: CGFloat = 30
+    let tint: Color
 
     var body: some View {
-        LatticeSymbol(symbol)
-            .font(.system(size: size * 0.45, weight: .semibold))
+        Image(systemName: symbol)
+            .font(.system(size: 13.5, weight: .semibold))
             .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+            .frame(width: 30, height: 30)
+            .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -182,7 +181,7 @@ struct AppManagerStatusCard<Leading: View, Trailing: View>: View {
             trailing()
         }
         .padding(16)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -198,7 +197,6 @@ extension AppManagerStatusCard where Leading == EmptyView {
 /// A dashed strip that takes dropped files of the given types.
 struct AppManagerDropStrip<Trailing: View>: View {
     let symbol: String
-    var tint: Color = .accentColor
     let headline: String
     let detail: String
     let types: [UTType]
@@ -208,7 +206,7 @@ struct AppManagerDropStrip<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AppManagerSymbolTile(symbol: symbol, tint: tint)
+            GlassIcon(symbol: symbol, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline).font(.system(size: 13, weight: .semibold))
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -218,10 +216,10 @@ struct AppManagerDropStrip<Trailing: View>: View {
             trailing()
         }
         .padding(14)
-        .background(targeted ? tint.opacity(0.08) : Color.clear,
+        .background(targeted ? Color.settingsPicked.opacity(0.08) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(targeted ? tint : Color.secondary.opacity(0.35),
+            .strokeBorder(targeted ? Color.settingsPicked : Color.secondary.opacity(0.35),
                           style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
         .animation(.easeOut(duration: 0.15), value: targeted)
         .onDrop(of: types, isTargeted: $targeted) { providers in
@@ -308,7 +306,7 @@ struct AppManagerSkeletonRow: View {
         }
         .foregroundStyle(Color.primary.opacity(dim ? 0.05 : 0.1))
         .padding(14)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.settingsCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onAppear {
             withAnimation(.easeInOut(duration: 0.9).repeatForever()) { dim = true }
         }

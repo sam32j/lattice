@@ -13,7 +13,7 @@ enum HubControlActionTests {
         }
         func state(for action: QuickToggleAction) -> RunState? { denied ? .needsPermission : nil }
         func emptyTrash(fromNotch: Bool = false) { events.append(fromNotch ? "confirmTrash.island" : "confirmTrash.hub") }
-        func toggleDarkMode() {}
+        func toggleDarkMode(afterIcon: Bool = false) { events.append(afterIcon ? "appearance.afterIcon" : "appearance") }
         func toggleHiddenFiles() {}
         func toggleDesktopIcons() {}
         func ejectAllDisks() {}
@@ -71,6 +71,7 @@ enum HubControlActionTests {
                      "denied Trash consent opens permission settings and allows a later retry")
         cameraControls(suite)
         cameraPreferences(suite)
+        AppearanceSwitchContract.run(suite)
     }
 
     private static func cameraControls(_ suite: TestSuite) {
@@ -120,5 +121,59 @@ enum HubControlActionTests {
             "showing the camera control retires its legacy hidden tile entry and preserves other hidden tiles")
         controls.setControlHidden(.cameraPreview, true)
         suite.expect(controls.hiddenControlsSet.contains(.cameraPreview), "camera now persists in hidden quick controls")
+    }
+}
+
+/// Runs the production appearance toggle without changing the Mac's appearance.
+enum AppearanceSwitchContract {
+    enum QuickToggleAction { case darkMode; var isAvailable: Bool { true } }
+    enum RunState { case failed }
+    final class NSWorkspace {
+        static let shared = NSWorkspace()
+        var accessibilityDisplayShouldReduceMotion = false
+    }
+    final class Queue {
+        var waiting: [DispatchWorkItem] = []
+        func asyncAfter(deadline: DispatchTime, execute work: DispatchWorkItem) { waiting.append(work) }
+        func elapse() { let due = waiting; waiting = []; due.filter { !$0.isCancelled }.forEach { $0.perform() } }
+    }
+    enum DispatchQueue { static let main = Queue() }
+    class Fixture {
+        static var dark = false
+        static var switches: [Bool] = []
+        static let appearanceTheme: (get: () -> Bool, set: (Bool) -> Void)? = ({ dark }, { dark = $0; switches.append($0) })
+        var states: [QuickToggleAction: RunState] = [:]
+        var appearanceSwitch: DispatchWorkItem?
+        var systemAppearanceIsDark: Bool? = false
+        func finishRun(_ action: QuickToggleAction, state: RunState?) { states[action] = state }
+    }
+
+    static func run(_ suite: TestSuite) {
+        func fresh(reduceMotion: Bool = false) -> Service {
+            (Fixture.dark, Fixture.switches, DispatchQueue.main.waiting) = (false, [], [])
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion = reduceMotion
+            return Service()
+        }
+        var service = fresh()
+        service.toggleDarkMode(afterIcon: true)
+        suite.expect(service.systemAppearanceIsDark == true && Fixture.switches.isEmpty,
+                     "the icon goes to the new appearance before the Mac does")
+        DispatchQueue.main.elapse()
+        suite.expect(Fixture.switches == [true] && service.appearanceSwitch == nil, "and the Mac follows once it has turned")
+
+        service = fresh()
+        service.toggleDarkMode(afterIcon: true)
+        service.toggleDarkMode(afterIcon: true)
+        DispatchQueue.main.elapse()
+        suite.expect(service.systemAppearanceIsDark == false && Fixture.switches.isEmpty,
+                     "pressed again before the switch, the icon turns back and the Mac stays as it is")
+
+        service = fresh()
+        service.toggleDarkMode()
+        suite.expect(Fixture.switches == [true] && service.systemAppearanceIsDark == true,
+                     "the shortcut, which shows no icon, switches at once")
+        service = fresh(reduceMotion: true)
+        service.toggleDarkMode(afterIcon: true)
+        suite.expect(Fixture.switches == [true], "with reduced motion there is no icon to wait for")
     }
 }

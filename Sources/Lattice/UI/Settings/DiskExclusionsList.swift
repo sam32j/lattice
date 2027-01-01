@@ -94,9 +94,7 @@ struct DiskExclusionsList: View {
     private func diskRow<Accessory: View>(_ name: String, symbol: String,
                                           @ViewBuilder accessory: () -> Accessory) -> some View {
         HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: 18, height: 18)
+            GlassIcon(symbol: symbol, size: 18)
             Text(name).lineLimit(1)
             Spacer(minLength: 8)
             accessory()

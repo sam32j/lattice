@@ -116,10 +116,7 @@ extension SettingsView {
             Section {
                 ForEach(section.items) { item in
                     HStack(spacing: 9) {
-                        LatticeSymbol(item.icon)
-                            .foregroundStyle(selectedID == item.id
-                                ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
-                            .frame(width: 18)
+                        GlassIcon(symbol: item.icon, selected: selectedID == item.id)
                         Text(item.title)
                     }
                     .tag(item.id)
@@ -152,9 +149,7 @@ extension SettingsView {
             requestSearchItem(suggestion)
         } label: {
             HStack(spacing: 9) {
-                LatticeSymbol(group.pageItem.icon)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
-                    .frame(width: 18)
+                GlassIcon(symbol: group.pageItem.icon, selected: isSelected)
                 Text(group.pageItem.title)
                     .fontWeight(.semibold)
                 Spacer()
@@ -175,9 +170,7 @@ extension SettingsView {
             requestSearchItem(suggestion)
         } label: {
             HStack(spacing: 9) {
-                LatticeSymbol(suggestion.icon)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
-                    .frame(width: 18)
+                GlassIcon(symbol: suggestion.icon, selected: isSelected)
                 Text(suggestion.title)
                 Spacer()
             }
@@ -197,10 +190,10 @@ extension View {
             .contentShape(Rectangle())
             .padding(.vertical, 4)
             .padding(.horizontal, 6)
-            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .foregroundStyle(isSelected ? Color.settingsPicked : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(isSelected ? Color.accentColor.opacity(0.18) : .clear)
+                    .fill(isSelected ? Color.settingsPicked.opacity(0.18) : .clear)
             }
     }
 }

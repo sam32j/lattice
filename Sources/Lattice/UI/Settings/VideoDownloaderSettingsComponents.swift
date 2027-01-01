@@ -297,7 +297,7 @@ extension VideoDownloaderSettings {
 
     private func downloadCompleteContent(output: URL) -> some View {
         HStack(spacing: 12) {
-            AppManagerSymbolTile(symbol: "checkmark", tint: .green)
+            AppManagerStatusTile(symbol: "checkmark", tint: .green)
             VStack(alignment: .leading, spacing: 2) {
                 Text(VideoDownloaderStrings.downloadComplete)
                     .font(.system(size: 13, weight: .semibold))
@@ -402,8 +402,8 @@ extension VideoDownloaderSettings {
     private func recentRow(_ item: RecentDownloadItem) -> some View {
         let exists = FileManager.default.fileExists(atPath: item.fileURL.path)
         return HStack(spacing: 12) {
-            AppManagerSymbolTile(symbol: item.qualityTag == VideoDownloaderStrings.audioQuality ? "waveform" : "film",
-                                 tint: exists ? .accentColor : .secondary)
+            GlassIcon(symbol: item.qualityTag == VideoDownloaderStrings.audioQuality ? "waveform" : "film", size: 28)
+                .opacity(exists ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.system(size: 13, weight: .medium))
