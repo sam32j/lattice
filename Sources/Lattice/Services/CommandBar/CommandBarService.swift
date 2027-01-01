@@ -101,7 +101,10 @@ final class CommandBarService: ObservableObject {
     /// above the list are about to act on.
     @Published private(set) var selectionPreview = ""
     @Published private(set) var selectedIndex = 0
-    @Published private(set) var mode: Mode = .search
+    @Published private(set) var mode: Mode = .search {
+        // Another list comes up under the pointer, where it was left.
+        didSet { lastPointerLocation = NSEvent.mouseLocation }
+    }
     @Published private(set) var presentationID = UUID()
     @Published private(set) var shortcutRegistrationFailed = false
     /// Rows whose own combination the system refused, because another app got
@@ -217,8 +220,8 @@ final class CommandBarService: ObservableObject {
     private var completedQuery: String?
     /// The last thing typed, kept only in memory so reopening can offer it.
     private var lastQuery = ""
-    /// Where the pointer sat when the bar opened. A row under a pointer that
-    /// has not moved must not steal the selection from the keyboard.
+    /// Where the pointer sat when the list on show came up. A row under a
+    /// pointer that has not moved must not steal the selection from the keyboard.
     private var lastPointerLocation = NSPoint.zero
     private var panelScreen: NSRect?
     /// The island's panel while the bar is open inside it.
@@ -369,7 +372,6 @@ final class CommandBarService: ObservableObject {
         completedQuery = nil
         queryWhenRun = ""
         selectionWhenRun = ""
-        lastPointerLocation = NSEvent.mouseLocation
         selectedID = nil
         lastRankedQuery = nil
         activeCategory = nil
@@ -1948,10 +1950,14 @@ final class CommandBarService: ObservableObject {
     /// list slides on every keystroke, so a resting pointer would keep
     /// stealing the selection back from the keyboard.
     func selectFromHover(_ index: Int) {
+        guard pointerHasMoved() else { return }
+        if case .actions = mode { selectAction(index) } else { select(index) }
+    }
+
+    private func pointerHasMoved() -> Bool {
         let location = NSEvent.mouseLocation
-        guard location != lastPointerLocation else { return }
-        lastPointerLocation = location
-        select(index)
+        defer { lastPointerLocation = location }
+        return location != lastPointerLocation
     }
 
     var selectedEntry: CommandBarEntry? {
@@ -2511,7 +2517,7 @@ final class CommandBarService: ObservableObject {
         actionIndex = next < 0 ? next + count : next
     }
 
-    func selectAction(_ index: Int) {
+    private func selectAction(_ index: Int) {
         guard actionIndex != index, actionRows.indices.contains(index) else { return }
         actionIndex = index
     }

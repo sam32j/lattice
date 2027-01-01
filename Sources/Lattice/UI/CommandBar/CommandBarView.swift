@@ -566,7 +566,7 @@ struct CommandBarView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .onHover { if $0 { service.selectAction(index) } }
+                .onHover { if $0 { service.selectFromHover(index) } }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }

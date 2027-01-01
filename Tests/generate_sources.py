@@ -1175,6 +1175,13 @@ def main():
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarScriptRunner.swift",
                         "final class CommandBarScriptRunner {")
           + "}\n")
+    write("CommandBarHover.swift", "import Foundation\nextension CommandBarSelectionTests {\n"
+          + "final class HoverBar: HoverFixture {\n"
+          + "".join(declaration(bar, prefix)
+                    .replace("@Published private(set) ", "", 1).replace("private func", "func", 1) for prefix in [
+                        "    @Published private(set) var mode:", "    func select(_ index:", "    func selectFromHover(",
+                        "    private func pointerHasMoved(", "    private func selectAction("])
+          + "}\n}\n")
     write("CommandBarSelection.swift", "import Foundation\nextension CommandBarSelectionTests {\n"
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarSupport.swift", "enum CommandBarText {")
           + "final class Catalog: Fixture {\n"
