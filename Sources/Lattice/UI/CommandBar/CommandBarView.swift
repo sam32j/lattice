@@ -192,12 +192,14 @@ struct CommandBarView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(Color.primary.opacity(0.1), in: Capsule())
-                    .fixedSize()
+                    // Whole, unless it would leave no room to type.
+                    .layoutPriority(1)
                     .allowsHitTesting(false)
             }
             TextField(fieldPlaceholder, text: $service.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: metrics.fieldFontSize))
+                .frame(minWidth: 130)
                 .focused($searchFocused)
                 .disableAutocorrection(true)
                 .accessibilityLabel(text.pageTitle)
