@@ -429,8 +429,8 @@ struct AgentsDashboardSettings: View {
             NotchAgentsView(size: CGSize(width: 460,
                                          height: NotchAgentsView.contentHeight(width: 460).map { $0 > 0 ? $0 : 224 } ?? 224))
                 .environment(\.notchSettingsPreview, true)
-                .environment(\.colorScheme, .dark)
         }
+        .environment(\.colorScheme, .dark)
         .padding(12)
         .frame(maxWidth: .infinity)
         .background(Color.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
