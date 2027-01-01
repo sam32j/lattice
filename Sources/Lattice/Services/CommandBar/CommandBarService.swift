@@ -713,7 +713,8 @@ final class CommandBarService: ObservableObject {
 
     /// Re-fits the panel to its content as the result list grows and
     /// shrinks, keeping the top edge and horizontal center still so the
-    /// field itself never jumps under the caret.
+    /// field itself never jumps under the caret. Only a list with no room
+    /// left below it lifts the bar.
     func refreshPanelLayout() {
         guard let panel, panel.isVisible, !refitting else { return }
         refitting = true
@@ -723,9 +724,8 @@ final class CommandBarService: ObservableObject {
             // Under a drop still falling the window keeps the frame the drop falls into.
             guard let panel = self.panel, panel.isVisible, panel.alphaValue > 0 else { return }
             let screen = self.panelScreen ?? NSScreen.pointerVisibleFrame
-            // Growing downward must stop at the screen edge.
-            let height = min(self.fittingSize(of: panel).height, panel.frame.maxY - screen.minY - 16)
-            self.panelMotion.resize(panel, to: height)
+            let height = min(self.fittingSize(of: panel).height, screen.height - 32)
+            self.panelMotion.resize(panel, to: height, above: screen.minY + 16)
         }
     }
 

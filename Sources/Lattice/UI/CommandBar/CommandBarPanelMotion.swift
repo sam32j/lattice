@@ -7,6 +7,7 @@ import QuartzCore
 /// Brings the bar's window in, whole, from a little under its size, and moves
 /// its lower edge as its list grows and shrinks, with the field above it
 /// staying where it is, one step per frame of the display the bar is on.
+/// At the foot of the screen the list lifts the field instead.
 /// Pulled out of the island it also widens there, around where it is held.
 final class CommandBarPanelMotion: NSObject {
     /// The size the bar arrives from, in thousandths, which the height's
@@ -20,6 +21,8 @@ final class CommandBarPanelMotion: NSObject {
     private var width = CommandBarHeightSpring(0)
     /// The share of the bar's width that stays in place as it widens.
     private var anchor: CGFloat = 0.5
+    /// As low as the bar's lower edge goes.
+    private var floor = -CGFloat.infinity
     private var zoom = CommandBarHeightSpring(fullScale)
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
@@ -41,8 +44,11 @@ final class CommandBarPanelMotion: NSObject {
         start(panel)
     }
 
-    func resize(_ panel: NSPanel, to height: CGFloat) {
-        guard !Self.reducesMotion else { stop(); set(CGSize(width: panel.frame.width, height: height), of: panel); return }
+    func resize(_ panel: NSPanel, to height: CGFloat, above floor: CGFloat) {
+        if Self.reducesMotion { stop() }
+        // A bar already lower than that grows from where it is, without a jump.
+        self.floor = min(floor, panel.frame.minY)
+        guard !Self.reducesMotion else { set(CGSize(width: panel.frame.width, height: height), of: panel); return }
         if link == nil {
             guard abs(panel.frame.height - height) >= 1 else {
                 set(CGSize(width: panel.frame.width, height: height), of: panel)
@@ -78,6 +84,7 @@ final class CommandBarPanelMotion: NSObject {
     func stop() {
         link?.invalidate()
         link = nil
+        floor = -.infinity
         // Closed on its way in, the bar opens at its own size the next time.
         zoom = CommandBarHeightSpring(Self.fullScale)
         if let panel { scale(panel, zoom.value) }
@@ -118,7 +125,8 @@ final class CommandBarPanelMotion: NSObject {
 
     private func set(_ size: CGSize, of panel: NSPanel) {
         var frame = panel.frame
-        frame.origin = CGPoint(x: frame.minX - (size.width - frame.width) * anchor, y: frame.maxY - size.height)
+        frame.origin = CGPoint(x: frame.minX - (size.width - frame.width) * anchor,
+                               y: CommandBarMetrics.lowerEdge(of: frame, height: size.height, floor: floor))
         frame.size = size
         panel.setFrame(frame, display: true)
     }

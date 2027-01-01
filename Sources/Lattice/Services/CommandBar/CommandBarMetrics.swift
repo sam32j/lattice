@@ -53,6 +53,11 @@ struct CommandBarMetrics: Equatable {
     func height(answers: [Bool], headings: Int) -> CGFloat {
         fieldHeight + listHeight(answers: answers, headings: headings)
     }
+
+    /// The bar hangs from its field, and stands on `floor` once it reaches it.
+    static func lowerEdge(of frame: CGRect, height: CGFloat, floor: CGFloat) -> CGFloat {
+        max(frame.maxY - height, floor)
+    }
 }
 
 /// A height on its way to another, settling without a swing. Given a new

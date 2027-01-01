@@ -990,6 +990,14 @@ enum CommandBarFeatureTests {
         for _ in 0..<120 { barHeight.advance(by: 1.0 / 60) }
         suite.expect(barHeight.isSettled && barHeight.value == 200, "and it comes to rest exactly there")
 
+        // The list opens below the field until the bar stands on the screen's margin.
+        var low = CGRect(x: 0, y: 60, width: 560, height: 52)
+        for (height, lower, top) in [(80.0, 32.0, 112.0), (434, 16, 450), (52, 398, 450)] as [(CGFloat, CGFloat, CGFloat)] {
+            low = CGRect(x: 0, y: CommandBarMetrics.lowerEdge(of: low, height: height, floor: 16), width: 560, height: height)
+            suite.expect(low.minY == lower && low.maxY == top,
+                         "a list with no room below it lifts the bar, whose field then stays there")
+        }
+
         // MARK: What the bar noticed about this session
         suite.expect(CommandBarQueryMemory.prefixes(of: "wha") == ["w", "wh", "wha"],
                "choosing a row for what was typed also answers every shorter piece of it")
