@@ -219,6 +219,8 @@ final class FanControlService: ObservableObject {
         }
         error = nil
         let retrySnapshot = snapshot
+        // Still here after a restore, so the relaunch failed: this choice is new.
+        let followsRestore = restoresSettings && !resuming
         startObservingSystemState()
         let generation = beginRequest(.apply)
         UserDefaults.standard.set(true, forKey: DefaultsKey.fanControlRecoveryNeeded)
@@ -247,6 +249,7 @@ final class FanControlService: ObservableObject {
             if response.succeeded, response.snapshot.isCooling {
                 self.supportsOwnedRestore = response.supportsOwnedRestore == true
                 self.activeConfiguration = configuration
+                if followsRestore { self.restoresSettings = false }
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlResumeConfiguration)
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlInterruptedStop)
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlDismissedStop)

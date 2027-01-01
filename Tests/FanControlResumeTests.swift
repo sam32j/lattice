@@ -707,6 +707,19 @@ enum FanControlResumeContract {
                             && !defaults.bool(forKey: DefaultsKey.fanControlRecoveryNeeded),
                          "the fans go back to the system either way, and a relaunch into restored settings forgets what ran before")
         }
+        // The relaunch can fail, and the app goes on with the restored settings.
+        for (refused, kept) in [(false, FanControlConfiguration.manual(level: 60)), (true, nil)] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            service.applyConfiguration(manual)
+            service.prepareForSettingsRestore()
+            if refused { service.statusResponse = .failure(.alreadyControlled, snapshot: active) }
+            service.applyConfiguration(.manual(level: 60))
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect(storedResume.flatMap(FanControlConfiguration.decodeResume) == kept,
+                         "a choice applied after a failed relaunch is kept, and one that was refused brings nothing back")
+        }
         for confirmed in [false, true] {
             reset(stored: nil)
             service.statusResponse = .success(active, supportsOwnedRestore: true)
