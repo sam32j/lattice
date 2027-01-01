@@ -30,7 +30,7 @@ struct PanelAppUpdatesView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(text.pageTitle, systemImage: "app.badge.checkmark")
+            Label { Text(text.pageTitle) } icon: { GlassIcon(symbol: "app.badge.checkmark", size: 18) }
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             // The panel's own footer already has a plain Settings button, so

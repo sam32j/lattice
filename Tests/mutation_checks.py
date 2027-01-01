@@ -866,7 +866,7 @@ MUTATIONS = [
      "                ScreenRecorderService.shared.toggle()", "                // ScreenRecorderService.shared.toggle()",
      "screenRecorder executes the intended action exactly once"),
     ("incorrect recording icon", "launcher", "Sources/Lattice/UI/LatticeHub/LatticeHubMetadata.swift",
-     'case .screenRecorder: return recorder.isRecording ? "stop.circle" : "record.circle"',
+     'case .screenRecorder: return recording ? "stop.circle" : "record.circle"',
      'case .screenRecorder: return "record.circle"', "an active recording tile offers stopping"),
     ("missing translation", "localization", "Sources/Lattice/Core/FeatureStrings.swift",
      'clickRowShortcut: "Clique na linha"',

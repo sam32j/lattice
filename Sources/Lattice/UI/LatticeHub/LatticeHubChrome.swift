@@ -110,8 +110,8 @@ struct HubToolsMenuButton: View {
                 )
             ], appearance: appearance)
         } label: {
-            Image(systemName: anchor.isMenuOpen ? "gearshape.fill" : "gearshape")
-                .font(.system(size: 14, weight: .semibold))
+            GlassIcon(symbol: anchor.isMenuOpen ? "gearshape.fill" : "gearshape", size: GlassIcon.headerSize,
+                      selected: anchor.isMenuOpen, isControl: true)
                 .frame(width: 26, height: 26)
                 .contentShape(Rectangle())
         }
@@ -271,9 +271,8 @@ extension LatticeHubView {
                                 Button {
                                     openURLCleanerSettings()
                                 } label: {
-                                    Image(systemName: "gearshape")
-                                        .font(.system(size: 12, weight: .medium))
-                                        .frame(width: 24, height: 24)
+                                    GlassIcon(symbol: "gearshape", size: GlassIcon.headerSize)
+                                        .frame(width: 26, height: 26)
                                 }
                                 .buttonStyle(HubHeaderButtonStyle())
                                 .help(customizationText.openSettings)
@@ -306,12 +305,10 @@ extension LatticeHubView {
             launcher.hide()
             appDelegate()?.showUpdatePreview()
         } label: {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.blue)
+            GlassIcon(symbol: "arrow.down.circle", size: GlassIcon.headerSize, tint: .blue)
                 .frame(width: 26, height: 26)
         }
-        .buttonStyle(HubHeaderButtonStyle(overrideForeground: .blue))
+        .buttonStyle(HubHeaderButtonStyle())
         .focusable(false)
         .help(updateTooltip)
         .accessibilityLabel(updateTooltip)
@@ -334,8 +331,7 @@ extension LatticeHubView {
             // panel can dismiss its host before the dialog becomes visible.
             RecentCapturesView.confirmClearAboveFloatingHUD()
         } label: {
-            Image(systemName: "trash")
-                .font(.system(size: 13, weight: .semibold))
+            GlassIcon(symbol: "trash", size: GlassIcon.headerSize)
                 .frame(width: 26, height: 26)
         }
         .buttonStyle(HubHeaderButtonStyle())
@@ -349,8 +345,8 @@ extension LatticeHubView {
         Button {
             launcher.isPinned.toggle()
         } label: {
-            Image(systemName: launcher.isPinned ? "pin.fill" : "pin")
-                .font(.system(size: 13, weight: .semibold))
+            GlassIcon(symbol: launcher.isPinned ? "pin.fill" : "pin", size: GlassIcon.headerSize,
+                      selected: launcher.isPinned, isControl: true)
                 .frame(width: 26, height: 26)
         }
         .buttonStyle(HubHeaderButtonStyle(isSelected: launcher.isPinned))
@@ -460,9 +456,7 @@ extension LatticeHubView {
             cornerRadius: 9,
             lifts: true
         ) {
-            Image(systemName: "gearshape")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.55))
+            GlassIcon(symbol: "gearshape", size: GlassIcon.headerSize)
                 .frame(width: 28, height: 28)
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -490,10 +484,7 @@ extension LatticeHubView {
         let iconName = isStateA ? "eye.slash.fill" : "square.dashed"
 
         return VStack(spacing: 8) {
-            Image(systemName: iconName)
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            GlassIcon(symbol: iconName, size: 42)
             Text(headline)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)

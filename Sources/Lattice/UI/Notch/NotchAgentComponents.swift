@@ -54,10 +54,7 @@ struct NotchAgentCardHeader<Accessory: View>: View {
                 NotchAgentMark(provider: provider, size: 13, tint: tint)
                     .frame(width: 17, height: 17)
             } else {
-                Image(systemName: symbol)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 13)
+                GlassIcon(symbol: symbol, size: 16)
             }
             Text(title)
                 .font(.system(size: 10.5, weight: .semibold))

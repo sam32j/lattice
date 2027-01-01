@@ -2454,7 +2454,9 @@ def main():
           + declaration(monitors_file, "    static func digitIndex(")
           + "}\nstruct Tile {\nvar recorder = State()\n"
           + declaration(view, "    func icon(for item: LatticeHubItem)")
-          + "}\n}\n")
+          + "}\n}\n"
+          + declaration(view, "extension LatticeHubItem {").replace(
+              "extension LatticeHubItem", "extension LatticeHubContract.LatticeHubItem", 1))
     def page_service_body(path, prefix):
         return declaration(path, prefix).replace("UserDefaults.standard", "ReviewDefaults.current!").replace(
             "AppFeature.textSnippets.isAvailable", "AppFeature.textSnippets.isAvailable(in: ReviewDefaults.current!)").replace(

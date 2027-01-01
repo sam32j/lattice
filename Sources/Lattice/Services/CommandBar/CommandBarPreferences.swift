@@ -55,7 +55,7 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .quitApps: return "xmark.circle"
         case .uninstallApps: return "trash"
         case .settingsPages: return "gearshape"
-        case .macSettings: return "gearshape.2"
+        case .macSettings: return "laptopcomputer"
         case .snippets: return "text.append"
         case .clipboard: return "doc.on.clipboard"
         case .emoji: return "face.smiling"

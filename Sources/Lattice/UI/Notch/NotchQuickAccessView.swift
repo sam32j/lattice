@@ -257,8 +257,13 @@ struct NotchQuickAccessView: View {
         let isDragged = motion.draggedButtonID == button.id
         return ZStack(alignment: .topTrailing) {
             Button { service.quickAccessEditingPopoverID = button.id } label: {
-                LatticeSymbol(isSlot ? "plus" : (button.action?.symbol ?? "questionmark"))
-                    .font(.system(size: 17, weight: isSlot ? .semibold : .medium))
+                Group {
+                    if isSlot {
+                        Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
+                    } else {
+                        GlassIcon(symbol: button.action?.symbol ?? "questionmark", size: 24)
+                    }
+                }
                     .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
                     .modifier(NotchQuickAccessButtonSurface(tint: isSlot ? .blue : nil))
                     .contentShape(Circle())
@@ -448,7 +453,7 @@ struct NotchQuickAccessView: View {
             if service.pinned { symbol = "pin.fill" }
         case .control(.microphone):
             actionTitle = microphone.isMuted ? l10n.s.micUnmuteName : l10n.s.micMuteName
-            symbol = microphone.controlSymbol
+            symbol = microphone.warning != nil ? "exclamationmark.triangle" : microphone.controlSymbol
         case .control(.keepAwake) where awake.isActive: symbol = "bolt.fill"
         case .control(.recording) where recorder.isRecording: symbol = "stop.circle.fill"
         case .quickControl(let control):
@@ -465,16 +470,7 @@ struct NotchQuickAccessView: View {
             }
             service.activateQuickAction(action)
         } label: {
-            Group {
-                if action == .control(.microphone) {
-                    AnimatedMicMuteSymbol(muted: microphone.isMuted, warning: microphone.warning != nil,
-                                          fontSize: 17, weight: .medium)
-                        .foregroundStyle(microphone.warning != nil ? Color.orange : .primary)
-                } else {
-                    LatticeSymbol(symbol)
-                        .font(.system(size: 17, weight: .medium))
-                }
-            }
+            GlassIcon(symbol: symbol, size: 24, selected: selected, tint: warning == nil ? nil : .orange, isControl: true)
                 .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
                 .modifier(NotchQuickAccessButtonSurface(selected: selected))
                 .contentShape(Circle())
@@ -520,9 +516,7 @@ private final class NotchQuickAccessDragOverlay {
             panel.level = NSWindow.Level(rawValue: sourceWindow.level.rawValue + 1)
         }
         let view = ZStack {
-            LatticeSymbol(symbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.white)
+            GlassIcon(symbol: symbol, size: 24)
                 .frame(width: NotchQuickAccessLayout.diameter, height: NotchQuickAccessLayout.diameter)
                 .background(Color(white: 0.16, opacity: 0.94), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
@@ -696,13 +690,13 @@ extension NotchQuickUtility {
         case .system: return "cpu"
         case .deviceControls: return "slider.horizontal.3"
         case .windowLayout: return "rectangle.3.group"
-        case .media: return LatticeSymbol.mediaSymbol
+        case .media: return GlassIcon.media
         case .urlCleaner: return "link"
-        case .appManager: return LatticeSymbol.appManagerSymbol
-        case .cleaner: return LatticeSymbol.cleanerSymbol
+        case .appManager: return GlassIcon.appManager
+        case .cleaner: return GlassIcon.cleaner
         case .killProcess: return "waveform.path.ecg"
         case .wallpaper: return "photo.tv"
-        case .videoDownloader: return "lattice.video.downloader"
+        case .videoDownloader: return GlassIcon.videoDownloader
         }
     }
 }

@@ -259,9 +259,7 @@ struct ClipboardEntryPreviewSidebar: View {
     }
 
     private var emptyState: some View {
-        Image(systemName: "doc.on.clipboard")
-            .font(.system(size: 22, weight: .light))
-            .foregroundStyle(.tertiary)
+        GlassIcon(symbol: "doc.on.clipboard", size: 34)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

@@ -966,13 +966,8 @@ fi
 
 ACTOOL_BIN="$(xcrun --find actool 2>/dev/null || true)"
 ICON_SOURCE="Resources/Brand/Lattice.icon"
-ICON_INPUTS=(Tools/MakeLatticeIcon.swift Resources/Brand/Lattice.icns)
+ICON_INPUTS=(Tools/MakeLatticeIcon.swift Resources/Brand/Lattice.icns Resources/Brand/MenuBarIcon.svg)
 [[ -f Resources/Brand/Lattice-Dark.icns ]] && ICON_INPUTS+=(Resources/Brand/Lattice-Dark.icns)
-if (( DEV )); then
-    ICON_INPUTS+=(Resources/Brand/MenuBarIcon-Dev.svg)
-else
-    ICON_INPUTS+=(Resources/Brand/MenuBarIcon.svg)
-fi
 for icon_file in "$ICON_SOURCE"/**/*(.N); do
     ICON_INPUTS+=("$icon_file")
 done

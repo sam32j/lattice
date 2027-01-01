@@ -109,14 +109,6 @@ struct CommandBarEntry: Identifiable {
         return false
     }
 
-    /// Glyph rows get a tinted plate behind the icon; real app, file and
-    /// image icons are drawn on their own.
-    var usesPlateIcon: Bool {
-        if case .symbol = icon { return true }
-        if case .clipboardImage = icon { return false }
-        return false
-    }
-
     init(id: String,
          stableKey: String? = nil,
          title: String,
@@ -709,7 +701,7 @@ enum CommandBarCatalog {
                 id: "action.cleaner",
                 title: s.cleanerName,
                 subtitle: area(.cleaner, under: s.cleanerName),
-                icon: .symbol(LatticeSymbol.cleanerSymbol),
+                icon: .symbol(GlassIcon.cleaner),
                 run: { _ in openSettings(at: .cleaner) }))
         }
         if AppFeature.uninstaller.isAvailable {

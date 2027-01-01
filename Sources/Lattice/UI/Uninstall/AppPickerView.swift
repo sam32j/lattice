@@ -107,9 +107,7 @@ struct AppPickerView: View {
             .frame(height: compact ? 150 : 360)
         } else if apps.isEmpty {
             VStack(spacing: 8) {
-                Image(systemName: "app.dashed")
-                    .font(.system(size: compact ? 24 : 34, weight: .light))
-                    .foregroundStyle(.secondary)
+                GlassIcon(symbol: "app.dashed", size: compact ? 34 : 46)
                 Text(l10n.s.uninstallerPickerEmpty)
                     .font(.system(size: compact ? 11 : 13))
                     .foregroundStyle(.secondary)

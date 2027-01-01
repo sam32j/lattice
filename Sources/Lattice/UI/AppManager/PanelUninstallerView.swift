@@ -249,9 +249,7 @@ struct PanelUninstallerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if shown.isEmpty {
             VStack(spacing: 6) {
-                Image(systemName: "app.dashed")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(.secondary)
+                GlassIcon(symbol: "app.dashed", size: 34)
                 Text(l10n.s.uninstallerPickerEmpty)
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)

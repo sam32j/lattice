@@ -70,7 +70,7 @@ struct DetrackURLView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(l10n.s.detrackURLName, systemImage: "link")
+            Label { Text(l10n.s.detrackURLName) } icon: { GlassIcon(symbol: "link", size: 18) }
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
@@ -109,17 +109,7 @@ struct DetrackURLView: View {
     private var autoReadyEmptyState: some View {
         let strings = FeatureStrings.detrackURL(l10n.language)
         return VStack(spacing: 10) {
-            Image(systemName: "link")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.green)
-                .frame(width: 38, height: 38)
-                .background(Color.green.opacity(inNotch ? 0.14 : 0.12),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.green.opacity(0.22), lineWidth: 0.75)
-                )
-                .accessibilityHidden(true)
+            GlassIcon(symbol: "link", size: 36)
 
             VStack(spacing: 3) {
                 Text(strings.autoReadyTitle)

@@ -377,6 +377,7 @@ struct NotchView: View {
                         .frame(width: service.contentSize.width)
                         .padding(.horizontal, NotchLayout.horizontalInset)
                         .environment(\.notchRoundControls, geometry.roundsEnds)
+                        .environment(\.notchHeaderIcons, true)
                 } else if let feedback = headerFeedback {
                     // With no row, the reading covers the page's top corner on
                     // the side a row would give it, for the moment it shows.
@@ -401,6 +402,7 @@ struct NotchView: View {
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.leading, NotchLayout.horizontalInset)
                         .environment(\.notchRoundControls, geometry.roundsEnds)
+                        .environment(\.notchHeaderIcons, true)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -409,6 +411,7 @@ struct NotchView: View {
                         .padding(.top, max(0, (geometry.cameraHeight - 28) / 2))
                         .padding(.trailing, NotchLayout.horizontalInset)
                         .environment(\.notchRoundControls, geometry.roundsEnds)
+                        .environment(\.notchHeaderIcons, true)
                 }
             }
             .contentShape(Rectangle())

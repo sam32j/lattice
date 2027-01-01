@@ -46,10 +46,12 @@ enum QuickToolHUD {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5)
                     )
-            } else {
-                LatticeSymbol(icon)
+            } else if isWarning || isMutedMic {
+                Image(systemName: icon)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isWarning ? Color.orange : isMutedMic ? Color.red : Color.accentColor)
+                    .foregroundStyle(isWarning ? Color.orange : Color.red)
+            } else {
+                GlassIcon(symbol: icon, size: 20)
             }
             Text(message)
                 .font(.system(size: 12, weight: .semibold))

@@ -100,10 +100,7 @@ struct ScratchpadNotesList: View {
 
     private func empty(searching: Bool) -> some View {
         VStack(spacing: 10) {
-            Image(systemName: searching ? "magnifyingglass" : "note.text")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            GlassIcon(symbol: searching ? "magnifyingglass" : "note.text", size: 36)
             Text(searching ? text.noMatches : text.emptyTitle)
                 .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)

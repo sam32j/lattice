@@ -45,16 +45,10 @@ struct HubStayAwakeControl: View {
         return ceil((string as NSString).size(withAttributes: [.font: font]).width)
     }
 
-    private var boltWidth: CGFloat {
-        let config = NSImage.SymbolConfiguration(pointSize: iconSize, weight: .semibold)
-        return NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(config)?.size.width ?? iconSize
-    }
-
     /// The larger countdown when the bolt, the gap and it fit inside the stage.
     private func countdownSize(for string: String) -> CGFloat {
         let large: CGFloat = height < 30 ? 8 : 9
-        let room = stageWidth - Self.inset * 2 - boltWidth - Self.gap
+        let room = stageWidth - Self.inset * 2 - iconSize - Self.gap
         return stageWidth == 0 || countdownWidth(string, size: large) <= room ? large : 7
     }
 
@@ -132,14 +126,8 @@ struct HubStayAwakeControl: View {
                     layer.fill(placed, with: .color(StayAwakeAppearance.indicatorColor))
                 }
             } symbols: {
-                Image(systemName: "bolt")
-                    .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.85))
-                    .tag(Glyph.outline)
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundStyle(StayAwakeAppearance.indicatorColor)
-                    .tag(Glyph.filled)
+                GlassIcon(symbol: "bolt", size: iconSize).tag(Glyph.outline)
+                GlassIcon(symbol: "bolt.fill", size: iconSize, tint: StayAwakeAppearance.indicatorColor).tag(Glyph.filled)
             }
         }
     }

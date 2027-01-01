@@ -43,6 +43,7 @@ struct FileCacheCardSurface: ViewModifier {
             .environment(\.colorScheme, .dark)
             .environment(\.notchForeground, .white)
             .environment(\.notchRoundControls, true)
+            .environment(\.notchHeaderIcons, true)
     }
 }
 

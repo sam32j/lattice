@@ -138,6 +138,7 @@ struct NotchIconButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchRoundControls) private var roundControls
     @Environment(\.notchForeground) private var foreground
+    @Environment(\.notchHeaderIcons) private var drawsIcons
 
     var body: some View {
         let fill = selected && hasBackdrop ? 0.12 : 0
@@ -145,11 +146,7 @@ struct NotchIconButton: View {
             ? AnyShape(Circle())
             : AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         Button(action: action) {
-            LatticeSymbol(symbol)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(tint ?? foreground.opacity(selected ? 1 : 0.55))
-                .contentTransition(.symbolEffect(.replace))
-                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: symbol)
+            glyph
                 .frame(width: 28, height: 28)
                 .background(foreground.opacity(fill), in: shape)
                 .contentShape(shape)
@@ -158,6 +155,18 @@ struct NotchIconButton: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if drawsIcons, GlassIconDrawing.named(symbol) != nil {
+            GlassIcon(symbol: symbol, size: GlassIcon.headerSize, selected: selected, tint: tint, isControl: true)
+        } else {
+            LatticeSymbol(symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint ?? foreground.opacity(selected ? 1 : 0.55))
+                .contentTransition(.symbolEffect(.replace))
+                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: symbol)
+        }
     }
 }
 
@@ -188,9 +197,7 @@ struct NotchEmptyView<Actions: View>: View {
     }
 
     private var glyph: some View {
-        LatticeSymbol(symbol)
-            .font(.system(size: 26, weight: .light))
-            .foregroundStyle(.white.opacity(0.65))
+        GlassIcon(symbol: symbol, size: 34)
             .frame(width: 56, height: 56)
             .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
             .accessibilityHidden(true)
@@ -317,12 +324,23 @@ private struct NotchRoundControlsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct NotchHeaderIconsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// The top row of an island with round ends, whose controls stand on
     /// round backdrops instead of bare glyphs.
     var notchRoundControls: Bool {
         get { self[NotchRoundControlsKey.self] }
         set { self[NotchRoundControlsKey.self] = newValue }
+    }
+
+    /// A page's top row, whose buttons carry drawn icons. Small actions inside
+    /// a page keep plain symbols, matching the ones beside them.
+    var notchHeaderIcons: Bool {
+        get { self[NotchHeaderIconsKey.self] }
+        set { self[NotchHeaderIconsKey.self] = newValue }
     }
 }
 

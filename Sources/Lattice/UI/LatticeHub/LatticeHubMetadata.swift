@@ -22,19 +22,28 @@ extension LatticeHubView {
         return item.title(language: l10n.language)
     }
 
-    func icon(for item: LatticeHubItem) -> String {
-        switch item {
+    func icon(for item: LatticeHubItem) -> String { item.symbol(recording: recorder.isRecording) }
+
+    /// Red while it records; every other tile keeps the icons' own ink.
+    func iconTint(_ item: LatticeHubItem) -> Color? {
+        item == .screenRecorder && recorder.isRecording ? .red : nil
+    }
+}
+
+extension LatticeHubItem {
+    func symbol(recording: Bool) -> String {
+        switch self {
         case .screenshot: return "camera.viewfinder"
-        case .screenRecorder: return recorder.isRecording ? "stop.circle" : "record.circle"
+        case .screenRecorder: return recording ? "stop.circle" : "record.circle"
         case .recentCaptures: return "photo.stack"
         case .clipboard: return "doc.on.clipboard"
         case .windowLayout: return "rectangle.3.group"
-        case .media: return LatticeSymbol.mediaSymbol
+        case .media: return GlassIcon.media
         case .urlCleaner: return "link"
-        case .appManager: return LatticeSymbol.appManagerSymbol
-        case .cleaner: return LatticeSymbol.cleanerSymbol
+        case .appManager: return GlassIcon.appManager
+        case .cleaner: return GlassIcon.cleaner
         case .scratchpad: return "note.text"
-        case .videoDownloader: return "lattice.video.downloader"
+        case .videoDownloader: return GlassIcon.videoDownloader
         case .shelf: return "tray.full"
         case .textSnippets: return "text.append"
         case .killProcess: return "waveform.path.ecg"
@@ -44,10 +53,5 @@ extension LatticeHubView {
         case .watch: return "photo.badge.magnifyingglass"
         case .system: return "cpu"
         }
-    }
-
-    func iconColor(_ item: LatticeHubItem) -> Color {
-        if item == .screenRecorder, recorder.isRecording { return .red }
-        return Color.primary.opacity(0.85)
     }
 }

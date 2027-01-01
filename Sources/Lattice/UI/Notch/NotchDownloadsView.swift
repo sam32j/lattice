@@ -33,9 +33,7 @@ private struct NotchDownloadsSetupView: View {
     }
 
     private var glyph: some View {
-        Image(systemName: downloads.folderUnavailable ? "exclamationmark.triangle" : "arrow.down.circle")
-            .font(.system(size: 26, weight: .light))
-            .foregroundStyle(.white.opacity(0.65))
+        GlassIcon(symbol: downloads.folderUnavailable ? "exclamationmark.triangle" : "arrow.down.circle", size: 34)
             .frame(width: 56, height: 56)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)
@@ -135,9 +133,7 @@ struct NotchDownloadsView: View {
         return Group {
             if items.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(.white.opacity(0.6))
+                    GlassIcon(symbol: "arrow.down.circle", size: 32)
                         .frame(width: 52, height: 52)
                         .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
                         .accessibilityHidden(true)

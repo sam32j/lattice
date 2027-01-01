@@ -626,9 +626,7 @@ private struct NotchNotificationsEmptyState: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(.white.opacity(0.6))
+            GlassIcon(symbol: symbol, size: 32)
                 .frame(width: 52, height: 52)
                 .modifier(NotchControlSurface(cornerRadius: 22, interactive: false))
                 .accessibilityHidden(true)

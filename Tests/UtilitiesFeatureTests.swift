@@ -745,7 +745,7 @@ enum UtilitiesFeatureTests {
         let starter = RadialMenuSupport.starterItems
         suite.expect(starter.count == 5 && RadialMenuSupport.sanitized(starter) == starter,
                "the starter wheel is already clean")
-        suite.expect(starter.allSatisfy { !$0.effectiveSymbolName.isEmpty },
+        suite.expect(starter.allSatisfy { !$0.defaultSymbolName.isEmpty },
                "every starter slice has a symbol to draw")
         suite.expect(RadialMenuSupport.symbolNames.count >= 80
                 && Set(RadialMenuSupport.symbolNames).count == RadialMenuSupport.symbolNames.count
@@ -827,7 +827,7 @@ enum UtilitiesFeatureTests {
                                           payload: WindowLayoutAction.leftThird.rawValue)
         suite.expect(RadialMenuSupport.sanitized([radialLayout]) == [radialLayout]
                 && radialLayout.windowLayoutAction == .leftThird
-                && radialLayout.effectiveSymbolName == WindowLayoutAction.leftThird.symbolName
+                && radialLayout.defaultSymbolName == WindowLayoutAction.leftThird.symbolName
                 && WindowLayoutAction.allCases.allSatisfy { !$0.symbolName.isEmpty }
                 && RadialMenuSupport.usesWindowLayout([
                     RadialMenuItem(kind: .submenu, children: [radialLayout]),

@@ -64,7 +64,7 @@ extension LatticeHubView {
             onHide: { launcher.setHidden(item, true) },
             iconName: icon(for: item),
             itemTitle: title(for: item),
-            iconColor: iconColor(item)
+            iconTint: iconTint(item)
         )
     }
 }
@@ -86,7 +86,7 @@ struct HubToolCellView: View {
     let onHide: () -> Void
     let iconName: String
     let itemTitle: String
-    let iconColor: Color
+    let iconTint: Color?
 
     @State private var isHovered = false
     @State private var pointer = HubTilePointer()
@@ -100,16 +100,11 @@ struct HubToolCellView: View {
         let radius: CGFloat = isNotch ? 26 : HubFloatingRadius.tile
         let tileContent = Group {
             if isNotch {
-                LatticeSymbol(iconName)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(iconColor)
+                GlassIcon(symbol: iconName, size: 30, tint: iconTint)
                     .frame(height: NotchLayout.toolHeight)
             } else {
                 VStack(spacing: 5) {
-                    LatticeSymbol(iconName)
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(iconColor)
-                        .frame(height: 24)
+                    GlassIcon(symbol: iconName, size: 26, tint: iconTint)
                     Text(itemTitle)
                         .font(.system(size: 11, weight: .medium))
                         .lineLimit(1)

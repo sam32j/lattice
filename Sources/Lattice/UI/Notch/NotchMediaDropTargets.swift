@@ -46,7 +46,7 @@ struct NotchMediaDropTargets: View {
 
     private func target(_ title: String, symbol: String, selected: Bool, available: Bool) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .light))
+            GlassIcon(symbol: symbol, size: 30, selected: selected)
             Text(title).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center)
         }
         .padding(8)

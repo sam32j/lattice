@@ -158,9 +158,8 @@ struct CameraPreviewView: View {
                                             text: String,
                                             @ViewBuilder extra: () -> Extra) -> some View {
         VStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(.white.opacity(0.55))
+            GlassIcon(symbol: icon, size: 36)
+                .environment(\.colorScheme, .dark)
             Text(text)
                 .font(.caption)
                 .multilineTextAlignment(.center)
