@@ -168,6 +168,7 @@ extension SettingsSearchCondition {
                 && FeatureRuntime.shared.isAvailable(.notch)
         case .fileCacheFloats:
             return !NotchSupport.routesShelf()
+                && UserDefaults.standard.bool(forKey: DefaultsKey.shelfDropZoneEnabled)
         case .agentsEnabled:
             return UserDefaults.standard.bool(forKey: DefaultsKey.notchAgentsEnabled)
                 && FeatureRuntime.shared.isAvailable(.notchAgents)
