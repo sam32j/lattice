@@ -2025,6 +2025,11 @@ enum RepositoryFeatureTests {
                "uninstall sources read back for uninstallation alignment check")
         suite.expect(selfUninstallSource.contains("CleaningModeManager.shared.deactivateForSystemTeardown()"),
                "permission reset removes the cleaning input tap synchronously")
+        suite.expect(selfUninstallSource.range(of: "QuickToolHotkey.unregisterAll()", options: .backwards)?.lowerBound
+                        ?? selfUninstallSource.startIndex
+                     > selfUninstallSource.range(of: "LatticeHubService.shared.suspend()", options: .backwards)?.upperBound
+                        ?? selfUninstallSource.endIndex,
+               "every key is released after Open Lattice hands its own to the island")
         let queryHabitSupportSource = repository.source(
             at: "Sources/Lattice/Services/CommandBar/CommandBarSupport.swift")
         let queryHabitServiceSource = repository.source(
