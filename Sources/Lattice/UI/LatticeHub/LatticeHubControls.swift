@@ -114,7 +114,7 @@ enum HubControlAction: String, CaseIterable, Identifiable, PanelOrderItem {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { camera.show() }
                 }
             }
-        case .darkMode: toggles.toggleDarkMode(afterIcon: true)
+        case .darkMode: toggles.toggleDarkMode()
         case .keyboardLight:
             let brightness = BrightnessService.shared
             brightness.setKeyboardLightEnabled(!(brightness.keyboardLightEnabled ?? false))

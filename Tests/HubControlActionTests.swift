@@ -69,9 +69,6 @@ enum HubControlActionTests {
         Action.emptyTrash.run(onDismiss: { events.append("dismiss") })
         suite.expect(events == ["settings"] && !QuickTogglesService.shared.denied,
                      "denied Trash consent opens permission settings and allows a later retry")
-        events = []
-        Action.darkMode.run(onDismiss: {})
-        suite.expect(events == ["appearance.afterIcon"], "the appearance control lets its icon turn before the switch")
         cameraControls(suite)
         cameraPreferences(suite)
         AppearanceSwitchContract.run(suite)
