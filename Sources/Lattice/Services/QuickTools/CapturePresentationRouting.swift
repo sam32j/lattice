@@ -61,6 +61,9 @@ struct IslandPageRouting {
     static let scratchpad = IslandPageRouting(page: .scratchpad,
                                               key: DefaultsKey.scratchpadPresentationDestination,
                                               islandAvailable: { NotchSupport.routesScratchpad(in: $0) })
+    static let files = IslandPageRouting(page: .files,
+                                         key: DefaultsKey.shelfPresentationDestination,
+                                         islandAvailable: { NotchSupport.showsFiles(in: $0) })
     static let snippets = IslandPageRouting(page: .textSnippets,
                                             key: DefaultsKey.snippetPresentationDestination,
                                             islandAvailable: { NotchSupport.routesSnippetsWindow(in: $0) })

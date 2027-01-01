@@ -195,6 +195,21 @@ enum FileCacheDragCompletionTests {
                    "separate shelf completion retains its own close, pin and removal behavior")
         }
 
+        // The dragged picture lags behind the pointer wherever the drag began
+        // if the trackpad's raw touches wait in the app's queue with its moves.
+        for place in ["island", "window", "docked"] {
+            for accepted in [false, true] {
+                Context.reset()
+                let service = Context.Service()
+                let source = place == "island" ? Context.NotchService.shared.presentationWindow! : Context.window()
+                if place == "window" { service.panel = source } else if place == "docked" { service.dockedPanel = source }
+                service.beginInternalDrag(items: Context.dragItems([UUID()]), from: source, containsPackageContent: false)
+                suite.expect(service.dragTouches.calls == [true], "a drag from the \(place) keeps the trackpad's raw touches out")
+                service.completeInternalDrag(dropAccepted: accepted)
+                suite.expect(service.dragTouches.calls == [true, false], "and lets them back in as it ends")
+            }
+        }
+
         // Only a tile dragged from the island tells it where the drag is, and
         // only while the drag lasts.
         for fromNotch in [false, true] {

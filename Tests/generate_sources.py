@@ -1143,8 +1143,7 @@ def main():
           + declaration(catalog_source, "        if AppFeature.micMute.isAvailable {")
           + "return entries\n}\n}\nextension CommandBarMicMuteTests.Bar {\n"
           + "".join(declaration(bar, prefix).replace("private ", "", 1) for prefix in [
-              "    private func rebuildCatalog(", "    private func scheduleAnswerRefresh(",
-              "    private func browseGroup("])
+              "    private func rebuildCatalog(", "    private func scheduleAnswerRefresh("])
           + declaration("Sources/Lattice/UI/CommandBar/CommandBarView.swift", "    private func accessibilityLabel(")
               .replace("private ", "", 1)
           + "}\n")
@@ -1164,6 +1163,11 @@ def main():
           + "}\nextension CommandBarFeatureTests.CopyAnswerHost.Completion {\n"
           + declaration(bar, "    func completeSelection(")
           + "}\n")
+    write("CommandBarCompactHome.swift", "import Foundation\n"
+          + "extension CommandBarFeatureTests.CompactHomeHost {\n"
+          + "".join(declaration(bar, prefix).replace("    private func", "    func", 1)
+                    for prefix in ("    func setCategory(", "    func enterCategory(", "    private func peekHome("))
+          + "}\n")
     write("CommandBarRunScript.swift", "import Foundation\n"
           + "extension CommandBarFeatureTests.ScriptRunHost {\n"
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarCatalog.swift",
@@ -1171,6 +1175,13 @@ def main():
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarScriptRunner.swift",
                         "final class CommandBarScriptRunner {")
           + "}\n")
+    write("CommandBarHover.swift", "import Foundation\nextension CommandBarSelectionTests {\n"
+          + "final class HoverBar: HoverFixture {\n"
+          + "".join(declaration(bar, prefix)
+                    .replace("@Published private(set) ", "", 1).replace("private func", "func", 1) for prefix in [
+                        "    @Published private(set) var mode:", "    func select(_ index:", "    func selectFromHover(",
+                        "    private func pointerHasMoved(", "    private func selectAction("])
+          + "}\n}\n")
     write("CommandBarSelection.swift", "import Foundation\nextension CommandBarSelectionTests {\n"
           + declaration("Sources/Lattice/Services/CommandBar/CommandBarSupport.swift", "enum CommandBarText {")
           + "final class Catalog: Fixture {\n"
@@ -1717,6 +1728,7 @@ def main():
           + "var activeInternalDragIDs: [UUID] = []\nvar internalDragHoldsPackageContent = false\n"
           + "static let dragFileQueue = DispatchQueue(label: \"shelf-drag-test\")\n"
           + "weak var internalDragWindow: NSWindow?\nvar internalDragWasMerged = false\n"
+          + "let dragTouches = FileCacheDropRoutingContract.DragHoldState.Touches()\n"
           + "var panel: NSWindow?\nvar dockedPanel: NSWindow?\n"
           + "var isPinned = false\nvar isVisible = false\nvar dockedVisible = false\n"
           + "var removed: [UUID] = []\nvar protectedIDs: Set<UUID> = []\n"
@@ -1998,6 +2010,7 @@ def main():
     write("NotchMicMute.swift", "import Foundation\nextension NotchMicMuteTests {\nfinal class Service: State {\n"
           + "".join(declaration(notch, prefix).replace("    private ", "    ", 1) for prefix in [
               "    var showsPersistentMicMuteIndicator:", "    var persistentMicMuteGlyphSize:", "    var persistentMicMuteBoxWidth:",
+              "    private var persistentMicMuteEdge:",
               "    var persistentMicMuteSymmetric:", "    var persistentMicMuteSlot:", "    var persistentMicMuteExtraWidth:",
               "    var persistentMicMuteShift:", "    var persistentMicMuteCentreFromCamera:",
               "    private var persistentMicMuteStripRight:", "    private var closedRestingSurface:",
@@ -2207,7 +2220,7 @@ def main():
           + declaration(notch, "    func openQuickPanel(")
               .replace("NotchSupport.routesQuickPanel()", "NotchSupport.routesQuickPanel(in: ReviewDefaults.current)")
           + declaration(notch, "    func openShelf(")
-              .replace("NotchSupport.routesShelf()", "NotchSupport.routesShelf(in: ReviewDefaults.current)")
+              .replace("opensInIsland(origin: origin)", "opensInIsland(origin: origin, in: ReviewDefaults.current)")
           + declaration(notch, "    func resignPanelKey()")
           + declaration(notch, "    func setPageLayer(")
           + declaration(notch, "    var defaultDestination:")
@@ -2269,6 +2282,7 @@ def main():
           + declaration(canvas, "    override func performDragOperation(").replace("override func", "func", 1)
           + "}\nfinal class DragHold: DragHoldState {\n"
           + declaration(notch, "    private var heldDrag = false {").replace("private var", "var", 1)
+          + declaration(notch, "    private var capturePreviewDragging = false {").replace("private var", "var", 1)
           + "}\nfinal class GlassHost: GlassHostState {\n"
           + declaration(canvas, "    private func prepareGlass(").replace("private func", "func", 1)
               .replace(".now() + 1)", ".now() + 0.01)").replace(".now() + 0.3)", ".now() + 0.01)")

@@ -248,3 +248,34 @@ struct SettingsSubpageRow: View {
         .buttonStyle(.plain)
     }
 }
+
+/// One of a few choices side by side: a symbol over its name, lit while
+/// chosen.
+struct SettingsChoiceTile: View {
+    let title: String
+    let symbol: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                // Symbols differ in height; the titles of neighbouring choices line up.
+                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 68)
+            .padding(8)
+            .foregroundStyle(selected ? Color.accentColor : .primary)
+            .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(selected ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

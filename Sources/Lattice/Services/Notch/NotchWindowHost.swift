@@ -2625,13 +2625,27 @@ private final class NotchCanvas: NSView {
     /// Around a camera capsule: how far a widened island reaches above it,
     /// and the camera's width.
     private var cameraLift: (lift: CGFloat, cameraWidth: CGFloat) = (0, 0)
-    private var openTopRadius: CGFloat = 24
+    private var openTopRadius = NotchLayout.openTopRadius
+    /// What a resize to an island with other corners starts from, by height,
+    /// and where it ends: they turn into each other on the way.
+    private var cornerStart: (height: CGFloat, radius: CGFloat)?
+    private var cornerEnd: CGFloat?
+    private func openTop(at height: CGFloat) -> CGFloat {
+        guard let start = cornerStart else { return openTopRadius }
+        guard let end = cornerEnd else { return start.radius }
+        guard abs(end - start.height) >= 1 else { return openTopRadius }
+        let share = min(1, max(0, (height - start.height) / (end - start.height)))
+        return start.radius + (openTopRadius - start.radius) * share
+    }
     /// How tall the island is open, at the open end of its latest resize.
     private var openHeight: CGFloat = 0
     /// Told before each resize from `start`. One that interrupts another
     /// keeps that one's, so the corners go on from where they are drawn.
     func prepareCorners(from start: CGFloat, to end: CGFloat, interrupting: Bool) {
-        openHeight = [interrupting ? openHeight : start, end].filter { $0 > openTopRadius * 2 }.min() ?? 0
+        if cornerEnd != nil { cornerStart = interrupting ? (start, openTop(at: start)) : nil }
+        cornerEnd = end
+        // All but a pill already, it only grows on from there.
+        openHeight = [interrupting ? openHeight : start, end].filter { $0 > openTopRadius * 1.9 }.min() ?? 0
     }
     /// The camera's housing, in this view, while the system's island sits
     /// over the open one. macOS outlines its own the stronger the darker it
@@ -2764,7 +2778,12 @@ private final class NotchCanvas: NSView {
     func setFloatingGap(_ gap: CGFloat?, roundEnds: Bool = false, lift: (CGFloat, CGFloat) = (0, 0), openTop: CGFloat = 24) {
         guard floatingGap != gap || self.roundEnds != roundEnds || openTopRadius != openTop
                 || cameraLift.lift != lift.0 || cameraLift.cameraWidth != lift.1 else { return }
-        openTopRadius = openTop
+        if openTopRadius != openTop {
+            let height = visibleSize?.height ?? contentSize.height
+            cornerStart = (height, self.openTop(at: height))
+            cornerEnd = nil
+            openTopRadius = openTop
+        }
         // Stepping beside the system's island keeps the same round capsule,
         // so the island moves there without being redrawn at once.
         let sameOutline = floatingGap == gap && self.roundEnds == roundEnds
@@ -2969,7 +2988,7 @@ private final class NotchCanvas: NSView {
                               cutoutWidth: cutout, roundEnds: roundEnds,
                               cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
                               topInsetOverride: topInsetOverride,
-                              openTopRadius: openTopRadius, openHeight: openHeight)
+                              openTopRadius: openTop(at: size.height), openHeight: openHeight)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
     }
@@ -3139,7 +3158,7 @@ private final class NotchCanvas: NSView {
                               floatingGap: floatingGap,
                               cutoutWidth: cutout, roundEnds: roundEnds,
                               cameraLift: cameraLift.lift, liftCameraWidth: cameraLift.cameraWidth,
-                              openTopRadius: openTopRadius, openHeight: openHeight)
+                              openTopRadius: openTop(at: size.height), openHeight: openHeight)
             .path(in: CGRect(origin: .zero, size: size)).cgPath
         return path.copy(using: &translation) ?? path
     }

@@ -47,8 +47,9 @@ enum SettingsSearchCatalog {
             ]
         case .commandBar:
             return [
-                SettingsSearchEntry(title: CommandBarIslandStrings.localized(language).commandBar, destination: FeatureSettingsDestination(.commandBar), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: []),
-                SettingsSearchEntry(title: FeatureStrings.commandBar(language).pageTitle, destination: FeatureSettingsDestination(.commandBar, sectionAnchor: .commandBarGeneral), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: ["launcher", "spotlight", "raycast", "calculator", "emoji", "app alias", "sources", "compact mode"]),
+                SettingsSearchEntry(title: FeatureStrings.commandBar(language).pageTitle, destination: FeatureSettingsDestination(.commandBar, sectionAnchor: .commandBarGeneral), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.commandBar(language).openAt, FeatureStrings.commandBar(language).compactMode, "launcher", "spotlight", "raycast", "dynamic island", "floating window", "ABC layout", "input source"]),
+                SettingsSearchEntry(title: FeatureStrings.commandBar(language).sourcesTitle, destination: FeatureSettingsDestination(.commandBar, sectionAnchor: .commandBarSources), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: [FeatureStrings.commandBar(language).filesTitle, "sources", "folders", "emoji", "clipboard", "menus"]),
+                SettingsSearchEntry(title: FeatureStrings.commandBar(language).linksTitle, destination: FeatureSettingsDestination(.commandBar, sectionAnchor: .commandBarLinks), feature: .commandBar, shownWhen: nil, shownIf: nil, aliases: ["quicklinks", "script", "bookmark", "web search"]),
             ]
         case .dataPermissions:
             return [
@@ -173,10 +174,11 @@ enum SettingsSearchCatalog {
             ]
         case .shelf:
             return [
-                SettingsSearchEntry(title: FeatureStrings.fileCache(language).islandKeeps, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: .islandEnabled, aliases: ["dynamic island"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).openAt, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: .islandEnabled, aliases: ["dynamic island", "floating window"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).shortcut, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [s.shelfShortcutFinderSelection, "shortcut", "finder selection"]),
                 SettingsSearchEntry(title: FeatureStrings.fileCache(language).dropTarget, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.mouseExceptions(language).listTitle, "drop zone", "exclusions", "excluded apps", "ignored apps"]),
                 SettingsSearchEntry(title: s.shelfDockPlacement, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfOptions), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: .fileCacheFloats, aliases: ["menu bar"]),
-                SettingsSearchEntry(title: FeatureStrings.fileCache(language).shake, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfGestures), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.fileCache(language).edge, FeatureStrings.fileCache(language).shortcut, s.shelfShortcutFinderSelection, s.shelfClearOnClose, "floating window", "shake", "edge drag", "shortcut", "finder selection", "clear on close"]),
+                SettingsSearchEntry(title: FeatureStrings.fileCache(language).shake, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfGestures), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [FeatureStrings.fileCache(language).edge, s.shelfClearOnClose, "floating window", "shake", "edge drag", "clear on close"]),
                 SettingsSearchEntry(title: s.shelfRemoveAfterDrop, destination: FeatureSettingsDestination(.shelf, sectionAnchor: .shelfBehavior), feature: .shelf, shownWhen: DefaultsKey.shelfEnabled, shownIf: nil, aliases: [s.shelfCloseAfterDrop, "remove after drop", "close after drop"]),
             ]
         case .shortcuts:

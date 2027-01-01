@@ -4,53 +4,28 @@
 import AppKit
 import SwiftUI
 
-/// The command bar's face: one field, one list. Reads top to bottom with no
-/// chrome to learn; every row is icon, name in plain words, where it lives,
-/// and its shortcut so the bar teaches the faster way while being used.
+/// The command bar's face: one field, one list. Every row is an icon, a name
+/// in plain words, where it lives, and its shortcut, so the bar teaches the
+/// faster way while being used.
 struct CommandBarView: View {
-    /// Short enough to sit on one line, chosen to show three different things
-    /// the bar can do that a list of commands would never reveal.
-    ///
-    /// The battery one is the localized word, because that is the word the
-    /// answer is titled with. As a fixed English "battery" the chip matched
-    /// nothing in the other twelve languages and led to an empty list, which
-    /// teaches the opposite of what an example is for. The other three hold
-    /// everywhere: the maths is language-free, the conversion parser already
-    /// takes each language's own word for "to", and the emoji names come from
-    /// Unicode, which spells them in English on purpose.
-    static func examples(_ text: CommandBarFeatureStrings) -> [String] {
-        var examples = ["100 km to mi", "2+2*3"]
-        if PowerSampler.hasInternalBattery {
-            examples.append(text.answerBatteryLabel.lowercased())
-        }
-        examples.append("fire")
-        return examples
-    }
-    /// As tall as the list is ever allowed to be, so the panel never grows
-    /// past what a laptop screen can show above the fold.
-    static let listCeiling: CGFloat = 452
-    static let width: CGFloat = 560
-    /// The field alone, as the compact bar shows it.
-    static let fieldHeight: CGFloat = 50
-    private static let homeChipID = "category.all"
-
-    /// Where this copy is drawn: the island's own, or the bar's window, which
-    /// follows how the bar was presented.
-    var presentation: CommandBarPresentation? = nil
+    /// Where this copy is drawn: in the open island, or in the bar's window,
+    /// which looks the same hanging from the island and floating.
+    let presentation: CommandBarPresentation
 
     @ObservedObject private var service = CommandBarService.shared
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var uninstaller = AppUninstaller.shared
     @ObservedObject private var homebrew = HomebrewManager.shared
-    @Environment(\.colorScheme) private var colorScheme
     @FocusState private var searchFocused: Bool
     @State private var showHomebrewDetails = false
 
-    /// The mark, made a handle. Dragging rides on AppKit's own window
-    /// dragging — the same machinery a title bar uses — rather than a
-    /// SwiftUI gesture, whose translation is read in a coordinate space
-    /// that moves with the window and jitters under its own feet.
-    private struct DragHandle: NSViewRepresentable {
+    /// What lies under the bar's controls, made a handle: around the field and
+    /// its symbol, along the edges and by the headings. A double-click brings
+    /// the bar home. Dragging rides on AppKit's own window dragging — the
+    /// same machinery a title bar uses — rather than a SwiftUI gesture, whose
+    /// translation is read in a coordinate space that moves with the window
+    /// and jitters under its own feet. On the island the bar is pulled off it.
+    struct DragHandle: NSViewRepresentable {
         func makeNSView(context: Context) -> HandleView { HandleView() }
         func updateNSView(_ view: HandleView, context: Context) {}
 
@@ -65,24 +40,19 @@ struct CommandBarView: View {
 
             override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-            override func resetCursorRects() {
-                // Cursor rects, not a pushed NSCursor: the system hands the
-                // arrow back on its own the moment the pointer leaves, even
-                // if the bar hides mid-hover.
-                addCursorRect(bounds, cursor: .openHand)
-            }
-
             override func mouseDown(with event: NSEvent) {
+                if let window, CommandBarService.shared.presentation != .window {
+                    CommandBarService.shared.pullBar(in: window)
+                    return
+                }
                 if event.clickCount == 2 {
                     CommandBarService.shared.resetPanelPosition()
                     return
                 }
                 guard let window else { return }
-                NSCursor.closedHand.set()
                 observeMovement(of: window)
                 window.performDrag(with: event)
                 scheduleSave()
-                NSCursor.openHand.set()
             }
 
             private func observeMovement(of window: NSWindow) {
@@ -112,29 +82,46 @@ struct CommandBarView: View {
         }
     }
 
-    private var presentationScheme: ColorScheme {
-        shownAs == .window ? colorScheme : .dark
-    }
-
-    private var markTint: Color {
-        presentationScheme == .light ? Color(white: 0.03) : .white
-    }
-
     private var text: CommandBarFeatureStrings { FeatureStrings.commandBar(l10n.language) }
-
-    private var shownAs: CommandBarPresentation { presentation ?? service.presentation }
-
-    /// Out of the island the bar is the island's: black, or the open island's
-    /// own surface, and dark like it.
-    @ViewBuilder private var backdrop: some View {
-        switch shownAs {
-        case .window: HUDBackdrop(cornerRadius: 22, contrast: .high)
-        case .droplet: RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black)
-        case .island: Color.clear
-        }
-    }
+    private var metrics: CommandBarMetrics { CommandBarMetrics(presentation) }
+    /// Where the field's symbol, the rows' icons and every card start.
+    private var textInset: CGFloat { metrics.inset + CommandBarMetrics.rowPadding }
 
     var body: some View {
+        CommandBarWindowLayout { content }
+            // The island has a handle of its own, as large as it is.
+            .background { if presentation != .island { DragHandle().accessibilityHidden(true) } }
+            .background {
+                if presentation != .island {
+                    CommandBarBackdrop(cornerRadius: metrics.radius)
+                    // The window server leaves the glass out of its own hit
+                    // test, as it does the island's, and a click beside the
+                    // rows reached the window behind. A fill too faint to see
+                    // keeps every click on the bar in this window.
+                    RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+                        .fill(Color.black.opacity(0.01))
+                }
+            }
+            // The island cuts it to its own shape, which takes a moment to
+            // fold after a list that is already gone.
+            .clipShape(RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+                .inset(by: presentation == .island ? -metrics.listCeiling : 0))
+            // Dark like the island, wherever it is.
+            .environment(\.colorScheme, .dark)
+            .onAppear {
+                focusSearch()
+                service.barDidAppear()
+            }
+            .onChange(of: service.presentationID) { _, _ in focusSearch() }
+            .onChange(of: service.mode) { _, _ in focusSearch() }
+            // Typing as the drop still falls hurries it, so the bar shows what
+            // is being typed right away.
+            .onChange(of: service.query) { _, query in
+                if !query.isEmpty, service.presentation == .droplet { CommandBarDroplet.shared.hurry() }
+            }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             searchBar
             if let warning = service.uninstallWarning {
@@ -142,70 +129,38 @@ struct CommandBarView: View {
                     .font(.callout)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 17)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, textInset)
                     .padding(.bottom, 12)
             }
             switch service.mode {
             case .search:
-                if showsCategoryChips {
-                    Divider()
-                    categoryChipsRow
-                }
-                if service.rows.isEmpty {
+                if service.showsCategories { categoryStrip }
+                if !service.rows.isEmpty {
+                    // It unfolds with the bar and fades as the bar folds.
+                    resultsList
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.14))))
+                } else if !trimmedQuery.isEmpty || service.activeCategory != nil {
                     // A category with nothing in it needs the same way out a
                     // fruitless search gets, or the panel is a room with no
                     // door in it.
-                    if !trimmedQuery.isEmpty || service.activeCategory != nil {
-                        Divider()
-                        emptyState
-                    }
-                } else {
-                    if !showsCategoryChips { Divider() }
-                    resultsList
+                    emptyState
                 }
             case .argument(let entryID):
-                Divider()
-                argumentCard(entryID: entryID)
+                entryCard(entryID, hint: text.argumentHint)
             case .confirm(let entryID):
-                Divider()
                 confirmCard(entryID: entryID)
             case .uninstallReview:
-                Divider()
                 uninstallReviewCard
             case .uninstallHomebrewConfirm:
-                Divider()
                 uninstallHomebrewConfirmCard
-            case .actions:
-                Divider()
-                actionsList
+            case .actions(let entryID):
+                actionsList(entryID: entryID)
             case .naming(let entryID):
-                Divider()
-                namingCard(entryID: entryID)
+                entryCard(entryID, hint: text.argumentHint, warning: service.aliasWarning)
             case .capturingShortcut(let entryID):
-                Divider()
-                shortcutCard(entryID: entryID)
+                entryCard(entryID, hint: text.shortcutCaptureHint, warning: service.aliasWarning, showsShortcut: true)
             }
-            // A footer under a bare field reads as a second row of chrome on
-            // something meant to be one strip.
-            if !service.isCompactHome {
-                Divider()
-                footer
-            }
-        }
-        .frame(width: Self.width)
-        .environment(\.colorScheme, presentationScheme)
-        .background(backdrop)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .onAppear {
-            focusSearch()
-            service.barDidAppear()
-        }
-        .onChange(of: service.presentationID) { _, _ in focusSearch() }
-        .onChange(of: service.mode) { _, _ in focusSearch() }
-        // Typing as the drop still falls hurries it, so the bar shows what
-        // is being typed right away.
-        .onChange(of: service.query) { _, query in
-            if !query.isEmpty, service.presentation == .droplet { CommandBarDroplet.shared.hurry() }
         }
     }
 
@@ -223,198 +178,61 @@ struct CommandBarView: View {
 
     private var searchBar: some View {
         HStack(spacing: 10) {
-            // The mark leads the field, the same face the quick panel and the
-            // radial menu wear; modes speak through the chip and the cards.
-            // Both axes are pinned: the panel re-fits on every keystroke and
-            // a mark left to follow the proposed height shrinks or vanishes
-            // mid-layout. It is also the handle that carries the bar to
-            // wherever the hand wants it; a double-click brings it home.
-            if shownAs == .window {
-                BrandMark(width: 22, tint: markTint)
-                    .opacity(0.85)
-                    .frame(width: 22, height: 22)
-                    .allowsHitTesting(false)
-                    .overlay(
-                        DragHandle()
-                            .help(text.dragHint)
-                    )
-            } else {
-                BrandMark(width: 22, tint: markTint)
-                    .opacity(0.85)
-                    .frame(width: 22, height: 22)
-            }
-            if case .naming(let entryID) = service.mode,
-               let entry = service.entry(withID: entryID) {
-                Text(entry.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+            // It stands over the rows' icons, and turns into the category the
+            // list is narrowed to.
+            Image(systemName: service.activeCategory?.symbolName ?? "magnifyingglass")
+                .font(.system(size: metrics.fieldFontSize - 2, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: metrics.iconSize, height: metrics.iconSize)
+                .allowsHitTesting(false)
+            if let title = fieldToken {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-            }
-            if case .argument(let entryID) = service.mode,
-               let entry = service.entry(withID: entryID) {
-                Text(entry.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.1), in: Capsule())
+                    // Whole, unless it would leave no room to type.
+                    .layoutPriority(1)
+                    .allowsHitTesting(false)
             }
             TextField(fieldPlaceholder, text: $service.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .font(.system(size: metrics.fieldFontSize))
+                .frame(minWidth: 130)
                 .focused($searchFocused)
                 .disableAutocorrection(true)
                 .accessibilityLabel(text.pageTitle)
-            if service.isCompactHome { compactHints }
             if !service.query.isEmpty {
-                Button {
-                    service.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
+                fieldButton("xmark.circle.fill", label: l10n.s.urlCleanerClearButton) { service.query = "" }
+            } else if service.mode == .search, !service.categoryChips.isEmpty {
+                fieldButton(service.showsCategories ? "line.3.horizontal.decrease.circle.fill"
+                                : "line.3.horizontal.decrease.circle",
+                            label: text.sourcesTitle) { service.toggleCategories() }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.horizontal, textInset)
+        .frame(height: metrics.fieldHeight)
     }
 
-    /// The collapsed bar has no footer, so the keys that still work (↓ to
-    /// peek, Esc to close) say so inline instead, in the footer's own glyphs.
-    private var compactHints: some View {
-        HStack(spacing: 4) {
-            Text("↓")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-            Text(text.suggestionsLabel)
-                .font(.system(size: 9))
-            Text("Esc")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .padding(.leading, 4)
+    private func fieldButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
         }
-        .foregroundStyle(.tertiary)
-        .lineLimit(1)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
-    /// Everything that can be done to the selected row, in the same list
-    /// shape as the results so there is nothing new to learn.
-    private var actionsList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(text.actionsTitle.uppercased())
-                .font(.system(size: 9, weight: .bold))
-                .tracking(0.5)
-                .foregroundStyle(.tertiary)
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 2)
-            VStack(spacing: 1) {
-                ForEach(Array(service.actionRows.enumerated()), id: \.element.id) { index, action in
-                    Button {
-                        service.runAction(action)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: action.symbolName)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(action.isDestructive
-                                                 ? Color.red : Color.primary.opacity(0.85))
-                                .frame(width: 30, height: 30)
-                            Text(action.title)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(action.isDestructive ? Color.red : Color.primary)
-                            Spacer(minLength: 12)
-                            Image(systemName: "return")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                                .opacity(index == service.actionIndex ? 1 : 0)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 7)
-                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(index == service.actionIndex
-                                      ? (action.isDestructive
-                                         ? Color.red.opacity(0.12)
-                                         : Color.accentColor.opacity(0.14))
-                                      : .clear)
-                        )
-                        // The results list's selected-row outline, in the
-                        // row's own colour.
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(index == service.actionIndex
-                                              ? (action.isDestructive
-                                                 ? Color.red
-                                                 : Color.accentColor).opacity(0.45)
-                                              : .clear,
-                                              lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
-        }
-    }
-
-    /// Naming a row: the field becomes the name, and says so when the name is
-    /// already taken instead of quietly stealing it.
-    private func namingCard(entryID: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let entry = service.entry(withID: entryID) {
-                HStack(spacing: 10) {
-                    iconView(entry)
-                    Text(entry.title)
-                        .font(.system(size: 13, weight: .medium))
-                    Spacer()
-                }
-                .padding(.horizontal, 17)
-                .padding(.top, 12)
-            }
-            Text(service.aliasWarning ?? text.argumentHint)
-                .font(.system(size: 10.5))
-                .foregroundStyle(service.aliasWarning == nil
-                                 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.orange))
-                .padding(.horizontal, 17)
-                .padding(.bottom, 12)
-        }
-    }
-
-    /// Listening for the combination one row should answer to. The card says
-    /// so plainly, because a field that silently swallows every key is the
-    /// most confusing thing a panel can do.
-    private func shortcutCard(entryID: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let entry = service.entry(withID: entryID) {
-                HStack(spacing: 10) {
-                    iconView(entry)
-                    Text(entry.title)
-                        .font(.system(size: 13, weight: .medium))
-                    Spacer()
-                    if let existing = service.rowShortcut(for: entry) {
-                        Text(existing.displayString)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                    }
-                }
-                .padding(.horizontal, 17)
-                .padding(.top, 12)
-            }
-            Text(service.aliasWarning ?? text.shortcutCaptureHint)
-                .font(.system(size: 10.5))
-                .foregroundStyle(service.aliasWarning == nil
-                                 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.orange))
-                .padding(.horizontal, 17)
-                .padding(.bottom, 12)
+    /// The row the field is being filled in for.
+    private var fieldToken: String? {
+        switch service.mode {
+        case .naming(let entryID), .argument(let entryID): return service.entry(withID: entryID)?.title
+        default: return nil
         }
     }
 
@@ -427,218 +245,189 @@ struct CommandBarView: View {
         return text.searchPlaceholder
     }
 
-    // MARK: - Results
-
     private var trimmedQuery: String {
         service.query.trimmingCharacters(in: .whitespaces)
     }
 
-    /// The chips stay up while a category is on, typing or not: a filter the
-    /// person cannot see is a filter they will blame the bar for.
-    private var showsCategoryChips: Bool {
-        !service.categoryChips.isEmpty
-            && (service.isShowingSuggestions || service.activeCategory != nil)
-    }
+    // MARK: - Categories
 
-    /// The categories, one tap deep: the same drill-in the launchers people
-    /// know. "All" is home; Esc always walks back to it.
-    private var categoryChipsRow: some View {
-        ScrollViewReader { chips in
+    /// One round button per kind of result, the chosen one spelled out. Esc
+    /// always walks back to everything.
+    private var categoryStrip: some View {
+        ScrollViewReader { strip in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    categoryChip(nil, label: text.categoryAll)
-                        .id(Self.homeChipID)
+                HStack(spacing: 6) {
                     ForEach(service.categoryChips, id: \.self) { source in
-                        categoryChip(source, label: service.categoryTitle(source))
-                            .id(source.rawValue)
+                        categoryButton(source).id(source)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
+                .padding(.horizontal, textInset)
             }
             .onChange(of: service.activeCategory) { _, category in
                 // The arrow keys can walk past the edge of the row.
-                withAnimation(.easeOut(duration: 0.12)) {
-                    chips.scrollTo(category?.rawValue ?? Self.homeChipID)
-                }
+                guard let category else { return }
+                withAnimation(.easeOut(duration: 0.12)) { strip.scrollTo(category) }
             }
         }
+        .frame(height: CommandBarMetrics.categoriesHeight, alignment: .top)
     }
 
-    private var resultsList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if service.isShowingSuggestions, service.activeCategory == nil {
-                // A list of commands never says the bar can add up, convert or
-                // reach into another app's menus. Examples do, and clicking
-                // one fills the field so it can be tried on the spot.
-                HStack(spacing: 5) {
-                    Text(text.tryTheseLabel)
-                        .font(.system(size: 9, weight: .bold))
-                        .tracking(0.5)
-                        .foregroundStyle(.tertiary)
-                    ForEach(CommandBarView.examples(text), id: \.self) { example in
-                        Button {
-                            service.query = example
-                        } label: {
-                            Text(example)
-                                .font(.system(size: 10, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-            }
-            ScrollViewReader { proxy in
-                // The bar shows more than fits when nothing is typed, and a
-                // list with no scrollbar looks like a list that ends there.
-                ScrollView(showsIndicators: service.rows.count > 14) {
-                    LazyVStack(spacing: 1) {
-                        ForEach(Array(service.rows.enumerated()), id: \.element.id) { index, entry in
-                            // Every heading lives in the list, directly above
-                            // the rows it names.
-                            if let heading = service.sectionTitles[index] {
-                                sectionHeader(heading)
-                            }
-                            row(entry, index: index)
-                                .id(entry.id)
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 8)
-                }
-                // A short list makes the panel exactly as tall as it needs to
-                // be. A long one is pinned to its ceiling instead: asking the
-                // layout for the ideal height of a hundred rows would measure
-                // every one of them and throw the laziness away.
-                .frame(maxHeight: Self.listCeiling)
-                .fixedSize(horizontal: false, vertical: service.rows.count <= 14)
-                .frame(minHeight: service.rows.count > 14 ? Self.listCeiling : nil)
-                .onChange(of: service.selectedIndex) { _, index in
-                    guard service.rows.indices.contains(index) else { return }
-                    proxy.scrollTo(service.rows[index].id)
-                }
-            }
-        }
-    }
-
-    private func categoryChip(_ source: CommandBarSource?, label: String) -> some View {
+    private func categoryButton(_ source: CommandBarSource) -> some View {
         let isActive = service.activeCategory == source
+        let title = service.categoryTitle(source)
         return Button {
-            service.setCategory(source)
+            service.setCategory(isActive ? nil : source)
         } label: {
-            HStack(spacing: 3) {
-                if let source {
-                    Image(systemName: source.symbolName)
-                        .font(.system(size: 8.5, weight: .semibold))
+            HStack(spacing: 6) {
+                Image(systemName: source.symbolName)
+                    .font(.system(size: 12.5, weight: .medium))
+                if isActive {
+                    Text(title)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                Text(label)
-                    .font(.system(size: 10, weight: isActive ? .semibold : .regular))
             }
-            // Tinted, never filled: white on a pale accent (yellow, orange in
-            // light appearance) leaves the label invisible, and every other
-            // selected surface in the panel is already accent at low opacity.
-            .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(isActive
-                                       ? Color.accentColor.opacity(0.18)
-                                       : Color.primary.opacity(0.06)))
-            .overlay(Capsule().strokeBorder(Color.accentColor.opacity(isActive ? 0.45 : 0),
-                                            lineWidth: 1))
+            .foregroundStyle(isActive ? .primary : .secondary)
+            .padding(.horizontal, isActive ? 11 : 0)
+            .frame(minWidth: 30)
+            .frame(height: 30)
+            .background(Color.primary.opacity(isActive ? 0.16 : 0.07), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
     }
 
+    // MARK: - Results
+
+    private var resultsList: some View {
+        let height = metrics.listHeight(answers: service.rows.map(\.isAnswer),
+                                        headings: service.sectionTitles.count)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: CommandBarMetrics.rowSpacing) {
+                    ForEach(Array(service.rows.enumerated()), id: \.element.id) { index, entry in
+                        // Every heading lives in the list, directly above
+                        // the rows it names.
+                        if let heading = service.sectionTitles[index] {
+                            sectionHeader(heading)
+                        }
+                        row(entry, index: index)
+                            .id(entry.id)
+                    }
+                }
+            }
+            // Around the list, not in it: the bar is held by its edges too.
+            .padding(.horizontal, metrics.inset)
+            .safeAreaPadding(.bottom, CommandBarMetrics.listBottom)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: height)
+            .mask {
+                // A list that goes on fades out instead of ending mid-row.
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, height < metrics.listCeiling ? .black : .clear],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 2 * CommandBarMetrics.listBottom)
+                }
+            }
+            .onChange(of: service.selectedIndex) { _, index in
+                guard service.rows.indices.contains(index) else { return }
+                proxy.scrollTo(service.rows[index].id)
+            }
+        }
+    }
+
     private func sectionHeader(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(.system(size: 9, weight: .bold))
-            .tracking(0.5)
-            .foregroundStyle(.tertiary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 8)
-            .padding(.top, 6)
+        Text(title)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, CommandBarMetrics.rowPadding)
             .padding(.bottom, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: CommandBarMetrics.headingHeight, alignment: .bottom)
+            .overlay { DragHandle().accessibilityHidden(true) }
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func row(_ entry: CommandBarEntry, index: Int) -> some View {
         let isSelected = index == service.selectedIndex
-        return Button {
-            // By identity, not by position: a background load can rebuild the
-            // list between the click and this call.
-            service.run(entry, fromClick: true)
-        } label: {
-            HStack(spacing: 10) {
-                iconView(entry)
-                VStack(alignment: .leading, spacing: 1.5) {
-                    titleView(entry)
-                    subtitleView(entry)
-                }
-                Spacer(minLength: 12)
-                if service.commandIsHeld, index < 9 {
-                    // Holding Command turns the list into nine numbered rows.
-                    Text("⌘\(index + 1)")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.12))
-                        )
-                } else if let value = entry.answerValue {
+        return HStack(spacing: 10) {
+            iconView(entry)
+            titleView(entry)
+                .layoutPriority(1)
+            subtitleView(entry)
+            Spacer(minLength: 8)
+            if service.commandIsHeld, index < 9 {
+                // Holding Command turns the list into nine numbered rows.
+                keyCap("⌘\(index + 1)")
+            } else {
+                if let value = entry.answerValue {
                     Text(value)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
                         .monospacedDigit()
                 } else if let shortcut = service.rowShortcut(for: entry)?.displayString
                             ?? entry.shortcut?.displayString ?? entry.menuShortcut {
-                    Text(shortcut)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.primary.opacity(0.06))
-                        )
+                    keyCap(shortcut)
                 }
-                Image(systemName: "return")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    // Always laid out, only drawn on the selected row: without
-                    // the reserved width every row shifted as the selection
-                    // moved.
-                    .opacity(isSelected ? 1 : 0)
+                if isSelected { selectedRowKeys(entry) }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, entry.isAnswer ? 9 : 7)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.14) : .clear)
-            )
-            // The fill alone drowns on the island's solid black, so the
-            // selected row also carries the outline the active category
-            // chip wears.
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.accentColor.opacity(isSelected ? 0.45 : 0), lineWidth: 1)
-            )
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, CommandBarMetrics.rowPadding)
+        .frame(height: entry.isAnswer ? CommandBarMetrics.answerHeight : metrics.rowHeight)
+        .background(rowHighlight(isSelected))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // By identity, not by position: a background load can rebuild the
+            // list between the click and this call.
+            service.run(entry, fromClick: true)
+        }
         .onHover { hovering in
             if hovering { service.selectFromHover(index) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(entry))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { service.run(entry, fromClick: true) }
+    }
+
+    private func rowHighlight(_ isSelected: Bool, tint: Color = .primary) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(tint.opacity(isSelected ? 0.12 : 0))
+    }
+
+    /// What else the selected row answers to, on the row itself: its actions,
+    /// or carrying a result on into the next sum.
+    @ViewBuilder
+    private func selectedRowKeys(_ entry: CommandBarEntry) -> some View {
+        if entry.reusableExpression != nil {
+            keyButton("⇥", label: text.reuseHint) { service.completeSelection() }
+        } else if service.canOpenActions {
+            keyButton("⌘K", label: text.actionsTitle) { service.openActions() }
+        }
+    }
+
+    private func keyButton(_ keys: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { keyCap(keys) }
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+    }
+
+    private func keyCap(_ keys: String) -> some View {
+        Text(keys)
+            .font(.system(size: 11, weight: .medium, design: .rounded))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 22)
+            .frame(height: 20)
+            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .fixedSize()
     }
 
     /// Everything the eye gets from a row, said in words: the name, where it
@@ -659,107 +448,59 @@ struct CommandBarView: View {
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
-    /// The title with the letters that actually matched in accent, so the row
-    /// shows why it is here. The calculator's result gets the loud treatment.
-    @ViewBuilder
+    /// The calculator's result gets the loud treatment.
     private func titleView(_ entry: CommandBarEntry) -> some View {
-        if entry.isAnswer {
-            let font = Font.system(size: 17, weight: .semibold, design: .rounded)
-            Text(entry.title)
-                // Tabular digits keep a sum steady while typing; in a color
-                // value they leave gaps between letters and digits.
-                .font(entry.isColor ? font : font.monospacedDigit())
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        } else {
-            let offsets = service.highlightOffsets(for: entry)
-            if offsets.isEmpty {
-                Text(entry.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(entry.title)
-            } else {
-                Text(highlighted(entry.title, offsets: offsets))
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-        }
-    }
-
-    private func highlighted(_ title: String, offsets: Set<Int>) -> AttributedString {
-        var result = AttributedString()
-        for (index, character) in title.enumerated() {
-            var piece = AttributedString(String(character))
-            if offsets.contains(index) {
-                piece.foregroundColor = Color.accentColor
-                piece.font = .system(size: 13, weight: .bold)
-            } else {
-                piece.foregroundColor = .primary
-            }
-            result.append(piece)
-        }
-        return result
+        let answer = Font.system(size: 19, weight: .semibold, design: .rounded)
+        return Text(entry.title)
+            // Tabular digits keep a sum steady while typing; in a color
+            // value they leave gaps between letters and digits.
+            .font(entry.isAnswer ? (entry.isColor ? answer : answer.monospacedDigit())
+                    : .system(size: 13.5, weight: .medium))
+            .lineLimit(1)
+            .truncationMode(entry.isAnswer ? .middle : .tail)
+            .help(entry.title)
     }
 
     @ViewBuilder
     private func subtitleView(_ entry: CommandBarEntry) -> some View {
-        switch entry.trouble {
-        case .needsSetup(let featureTitle, _):
-            Text(String(format: text.needsSetupFormat, featureTitle))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.orange)
+        let trouble: String? = switch entry.trouble {
+        case .needsSetup(let featureTitle, _): String(format: text.needsSetupFormat, featureTitle)
+        case .needsPermission: text.needsPermissionHint
+        case .warning(let message): message
+        case nil: nil
+        }
+        // Among the apps alone, saying "App" on every row says nothing.
+        let caption = trouble ?? (service.activeCategory == .apps ? "" : entry.subtitle)
+        if !caption.isEmpty {
+            Text(caption)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
-        case .needsPermission:
-            Text(text.needsPermissionHint)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.orange)
-                .lineLimit(1)
-        case .warning(let message):
-            Text(message)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.orange)
-                .lineLimit(2)
-        case nil:
-            // A row under a heading that already names its area carries no
-            // caption at all, which makes the browse list read as one column
-            // of names instead of a wall of repetition.
-            if !entry.subtitle.isEmpty {
-                Text(entry.subtitle)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
+                .truncationMode(trouble == nil ? .middle : .tail)
+                .help(caption)
         }
     }
 
     private func iconView(_ entry: CommandBarEntry) -> some View {
-        ZStack(alignment: .topTrailing) {
-            // An app or file icon already has its own shape and padding, so a
-            // plate behind it reads as a second frame; only glyphs get one.
-            if entry.usesPlateIcon {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(entry.isActive ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.06))
-                    .frame(width: 30, height: 30)
-                    .overlay(iconContent(entry))
-            } else {
-                iconContent(entry)
-                    .frame(width: 30, height: 30)
+        iconContent(entry)
+            .frame(width: metrics.iconSize, height: metrics.iconSize)
+            .background {
+                // An app or file icon already has its own shape and padding,
+                // so a plate behind it reads as a second frame.
+                if entry.usesPlateIcon {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(entry.isActive ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.08))
+                }
             }
-            if entry.isActive {
-                let statusColor: Color = if case .warning = entry.trouble { .orange } else { .green }
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 7, height: 7)
-                    // A ring keeps the dot legible on top of a colorful icon.
-                    .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.2))
-                    .offset(x: 2.5, y: -2.5)
+            .overlay(alignment: .topTrailing) {
+                if entry.isActive {
+                    let statusColor: Color = if case .warning = entry.trouble { .orange } else { .green }
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 7, height: 7)
+                        .offset(x: 2, y: -2)
+                }
             }
-        }
     }
 
     @ViewBuilder
@@ -767,108 +508,126 @@ struct CommandBarView: View {
         switch entry.icon {
         case .symbol(let name):
             LatticeSymbol(name)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(entry.isActive ? Color.accentColor : Color.primary.opacity(0.85))
-        case .appIcon(let path):
+        case .appIcon(let path), .filePath(let path):
             Image(nsImage: CommandBarIconCache.icon(forPath: path))
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 28, height: 28)
         case .clipboardImage(let name):
             ClipboardThumbnailImage(source: .stored(name: name), contentMode: .fill)
-                .frame(width: 28, height: 28)
+                .frame(width: metrics.iconSize, height: metrics.iconSize)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        case .filePath(let path):
-            Image(nsImage: CommandBarIconCache.icon(forPath: path))
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 28, height: 28)
         case .color(let color):
-            ColorSwatch(color: color, size: 22)
+            ColorSwatch(color: color, size: metrics.iconSize - 4)
         }
     }
-
-    // MARK: - Empty, argument and confirm states
 
     private var emptyState: some View {
-        VStack(spacing: 9) {
-            BrandMark(width: 26, tint: markTint)
-                .opacity(0.3)
-                .frame(width: 26, height: 26)
-                .padding(.bottom, 2)
+        VStack(spacing: 10) {
             Text(text.noResultsTitle)
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-            Button {
-                service.goHome()
-            } label: {
-                Text(text.noResultsAction)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
-            }
-            .buttonStyle(.plain)
+            Button(text.noResultsAction) { service.goHome() }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .padding(.top, 14)
+        .padding(.bottom, 24)
     }
 
-    private func argumentCard(entryID: String) -> some View {
-        VStack(spacing: 4) {
-            if let entry = service.entry(withID: entryID) {
-                HStack(spacing: 10) {
-                    iconView(entry)
-                    Text(entry.title)
-                        .font(.system(size: 13, weight: .medium))
-                    Spacer()
+    // MARK: - Actions
+
+    /// Everything that can be done to the selected row, under that row and in
+    /// the same list shape as the results, so there is nothing new to learn.
+    private func actionsList(entryID: String) -> some View {
+        VStack(alignment: .leading, spacing: CommandBarMetrics.rowSpacing) {
+            sectionHeader(service.entry(withID: entryID)?.title ?? text.actionsTitle)
+            ForEach(Array(service.actionRows.enumerated()), id: \.element.id) { index, action in
+                let isSelected = index == service.actionIndex
+                Button {
+                    service.runAction(action)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: action.symbolName)
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(width: metrics.iconSize, height: metrics.iconSize)
+                        Text(action.title)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                    }
+                    .foregroundStyle(action.isDestructive ? Color.red : Color.primary)
+                    .padding(.horizontal, CommandBarMetrics.rowPadding)
+                    .frame(height: metrics.rowHeight)
+                    .background(rowHighlight(isSelected, tint: action.isDestructive ? .red : .primary))
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 17)
-                .padding(.top, 12)
+                .buttonStyle(.plain)
+                .onHover { if $0 { service.selectFromHover(index) } }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            Text(text.argumentHint)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 17)
-                .padding(.bottom, 12)
         }
+        .padding(.horizontal, metrics.inset)
+        .padding(.bottom, CommandBarMetrics.listBottom)
+    }
+
+    // MARK: - Cards
+
+    /// The row being named, given a value or given a shortcut, and what the
+    /// keys do meanwhile. A name or a combination already taken says so here.
+    private func entryCard(_ entryID: String, hint: String, warning: String? = nil,
+                           showsShortcut: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            if let entry = service.entry(withID: entryID) {
+                iconView(entry)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .lineLimit(1)
+                    Text(warning ?? hint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(warning == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.orange))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if showsShortcut, let shortcut = service.rowShortcut(for: entry) {
+                    keyCap(shortcut.displayString)
+                }
+            }
+        }
+        .padding(.horizontal, textInset)
+        .padding(.top, 6)
+        .padding(.bottom, 16)
     }
 
     private func confirmCard(entryID: String) -> some View {
-        VStack(spacing: 6) {
+        HStack(spacing: 10) {
             if let entry = service.entry(withID: entryID) {
-                HStack(spacing: 10) {
-                    iconView(entry)
-                    VStack(alignment: .leading, spacing: 1.5) {
-                        Text(entry.confirmationPrompt ?? entry.title)
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(text.confirmHint)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    // Someone who opened the bar with the mouse has to be able
-                    // to finish with the mouse.
-                    Button(l10n.s.uninstallerCancel) { service.stepBack() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    Button(text.confirmButton) {
-                        service.runSelected()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                iconView(entry)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.confirmationPrompt ?? entry.title)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(text.confirmHint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.red.opacity(0.09))
-                )
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
+                Spacer(minLength: 8)
+                // Someone who opened the bar with the mouse has to be able
+                // to finish with the mouse.
+                Button(l10n.s.uninstallerCancel) { service.stepBack() }
+                    .buttonStyle(.bordered)
+                Button(text.confirmButton) { service.runSelected() }
+                    .buttonStyle(.borderedProminent)
             }
         }
+        .buttonBorderShape(.capsule)
+        .padding(.horizontal, textInset)
+        .padding(.top, 6)
+        .padding(.bottom, 16)
     }
 
     // MARK: - Uninstall review
@@ -934,10 +693,10 @@ struct CommandBarView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 17)
+                .padding(.horizontal, textInset)
             }
-            .frame(maxHeight: Self.listCeiling - 90)
-            Divider().padding(.horizontal, 17)
+            .frame(maxHeight: metrics.listCeiling - 90)
+            Divider().padding(.horizontal, textInset)
             uninstallHomebrewStatus
             uninstallReviewFooter
         }
@@ -951,7 +710,7 @@ struct CommandBarView: View {
     private var uninstallHomebrewStatus: some View {
         if uninstaller.homebrewCheckFailed {
             UninstallerHomebrewFailureNote(onRetry: uninstaller.retryHomebrewCheck)
-                .padding(.horizontal, 17)
+                .padding(.horizontal, textInset)
         } else if let package = uninstaller.selectedHomebrewPackage {
             if let status = homebrew.operationStatus,
                status.action == .uninstall,
@@ -964,27 +723,27 @@ struct CommandBarView: View {
                                             onCancel: homebrew.cancelOperation,
                                             onClear: homebrew.clearLog,
                                             onOpenTerminal: homebrew.openTerminalFallback)
-                    .padding(.horizontal, 17)
+                    .padding(.horizontal, textInset)
                 if let tap = homebrew.untrustedTap {
                     HomebrewTrustCard(tap: tap, compact: true)
-                        .padding(.horizontal, 17)
+                        .padding(.horizontal, textInset)
                 }
                 if let error = homebrew.errorMessage, !error.isEmpty {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 17)
+                        .padding(.horizontal, textInset)
                 }
             } else {
                 Label(String(format: l10n.s.uninstallerHomebrewPackageFormat, package.displayName),
                       systemImage: "shippingbox")
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 17)
+                    .padding(.horizontal, textInset)
             }
-            Divider().padding(.horizontal, 17)
+            Divider().padding(.horizontal, textInset)
         }
     }
 
@@ -999,7 +758,7 @@ struct CommandBarView: View {
                         .font(.system(size: 12.5, weight: .semibold))
                         .lineLimit(1)
                     Text(target.bundleID ?? target.url.path)
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -1011,18 +770,18 @@ struct CommandBarView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                 Text(l10n.s.uninstallerFoundTitle)
-                    .font(.system(size: 9))
+                    .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 17)
+        .padding(.horizontal, textInset)
     }
 
     private func uninstallCategoryGroup(_ group: [AppUninstaller.Leftover],
                                         category: AppUninstaller.Category) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(uninstallCategoryLabel(category).uppercased())
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.tertiary)
             ForEach(group) { item in
                 uninstallReviewRow(item)
@@ -1061,7 +820,7 @@ struct CommandBarView: View {
                         .lineLimit(1)
                         .truncationMode(.head)
                 }
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
             }
             Spacer(minLength: 0)
             Button {
@@ -1073,7 +832,7 @@ struct CommandBarView: View {
             .help(l10n.s.cleanerRevealInFinder)
             .accessibilityLabel(l10n.s.cleanerRevealInFinder)
             Text(Self.uninstallByteString(item.size))
-                .font(.system(size: 10))
+                .font(.system(size: 11))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
@@ -1087,7 +846,7 @@ struct CommandBarView: View {
                             uninstaller.items.filter(\.include).count, uninstaller.items.count))
                     .font(.system(size: 11, weight: .medium))
                 Text(Self.uninstallByteString(uninstaller.selectedSize))
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -1108,7 +867,7 @@ struct CommandBarView: View {
             .disabled(!uninstaller.canRemoveSelected
                       || (uninstaller.selectedHomebrewPackage != nil && homebrew.isBusy))
         }
-        .padding(.horizontal, 17)
+        .padding(.horizontal, textInset)
     }
 
     private func uninstallReviewDone(freed: Int64, failed: [AppUninstaller.Leftover]) -> some View {
@@ -1123,7 +882,7 @@ struct CommandBarView: View {
                 .foregroundStyle(.secondary)
             if !failed.isEmpty {
                 UninstallFailureNote(items: failed, compact: true)
-                    .padding(.horizontal, 17)
+                    .padding(.horizontal, textInset)
             }
             Button(l10n.s.uninstallerAnother) { service.runSelected() }
                 .buttonStyle(.borderedProminent)
@@ -1162,18 +921,19 @@ struct CommandBarView: View {
     /// uninstall` - styled like `confirmCard` since it is the same kind of
     /// destructive guard, just reached from the checklist instead of a row.
     private var uninstallHomebrewConfirmCard: some View {
-        VStack(spacing: 6) {
+        Group {
             if let target = uninstaller.target, let package = uninstaller.selectedHomebrewPackage {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Image(nsImage: target.icon)
                         .resizable()
-                        .frame(width: 26, height: 26)
-                    VStack(alignment: .leading, spacing: 1.5) {
+                        .frame(width: metrics.iconSize, height: metrics.iconSize)
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(l10n.s.homebrewConfirmUninstallTitle)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(String(format: l10n.s.homebrewConfirmUninstallBodyFormat, package.displayName))
-                            .font(.system(size: 10.5))
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Button(l10n.s.uninstallerCancel) { service.stepBack() }
@@ -1184,58 +944,10 @@ struct CommandBarView: View {
                         .controlSize(.small)
                         .tint(.red)
                 }
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.red.opacity(0.09))
-                )
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
+                .padding(.horizontal, textInset)
+                .padding(.vertical, 10)
             }
         }
-    }
-
-    // MARK: - Footer
-
-    private var footer: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "keyboard")
-                .font(.system(size: 8.5))
-                .foregroundStyle(.tertiary)
-            Text(GlobalShortcut.saved(for: DefaultsKey.commandBarShortcut,
-                                      fallback: .commandBarDefault).displayString)
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(.tertiary)
-            Spacer()
-            if service.canOpenActions {
-                Text("⌘K")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.tertiary)
-                Text(text.actionsHint)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-                    .padding(.trailing, 4)
-            }
-            Text(service.isShowingSuggestions && !service.categoryChips.isEmpty ? "⌃P ⌃N ↑↓ ←→" : "⌃P ⌃N ↑↓")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(.tertiary)
-            if service.selectedEntry?.reusableExpression != nil {
-                Text("⇥")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.tertiary)
-                Text(text.reuseHint)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-            }
-            Image(systemName: "return")
-                .font(.system(size: 8))
-                .foregroundStyle(.tertiary)
-            Text("Esc")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
     }
 }
 
@@ -1261,7 +973,8 @@ enum CommandBarIconCache {
 
     static func icon(forPath path: String) -> NSImage {
         if let cached = cache.object(forKey: path as NSString) { return cached }
-        let full = NSWorkspace.shared.icon(forFile: path)
+        // The Mac's own Safari is a link, whose icon would carry an arrow.
+        let full = NSWorkspace.shared.icon(forFile: (path as NSString).resolvingSymlinksInPath)
         let small = downsampled(full)
         cache.setObject(small, forKey: path as NSString, cost: Int(side * side * 4))
         return small

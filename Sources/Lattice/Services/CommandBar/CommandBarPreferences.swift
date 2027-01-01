@@ -36,9 +36,15 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The one source that cannot be switched off, because switching it off
-    /// would leave an empty bar and no way back.
-    var isAlwaysOn: Bool { self == .actions }
+    /// Sources with no switch: the app's own actions, which the bar is for,
+    /// and the ones that only answer when asked and never crowd anything.
+    var isAlwaysOn: Bool {
+        switch self {
+        case .actions, .folders, .answers, .calculator, .links: return true
+        case .apps, .menus, .windows, .quitApps, .uninstallApps, .settingsPages, .macSettings,
+             .snippets, .clipboard, .emoji, .selection, .files, .killProcess: return false
+        }
+    }
 
     var symbolName: String {
         switch self {
@@ -85,6 +91,37 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .files: return "file."
         case .killProcess: return "kill."
         }
+    }
+}
+
+/// The kinds of result Settings switches on and off, each a set of sources
+/// that belong together.
+enum CommandBarSourceGroup: String, CaseIterable, Identifiable {
+    case apps, menus, files, clipboard, snippets, emoji, selection, settings
+
+    var id: String { rawValue }
+
+    var sources: [CommandBarSource] {
+        switch self {
+        case .apps: return [.apps, .windows, .quitApps, .uninstallApps, .killProcess]
+        case .menus: return [.menus]
+        case .files: return [.files]
+        case .clipboard: return [.clipboard]
+        case .snippets: return [.snippets]
+        case .emoji: return [.emoji]
+        case .selection: return [.selection]
+        case .settings: return [.settingsPages, .macSettings]
+        }
+    }
+
+    /// On while any of its sources is, so a choice made one source at a time
+    /// by an older version keeps working until the group is switched.
+    func isOn(disabled: Set<CommandBarSource>) -> Bool {
+        sources.contains { !disabled.contains($0) }
+    }
+
+    func setting(_ on: Bool, in disabled: Set<CommandBarSource>) -> Set<CommandBarSource> {
+        on ? disabled.subtracting(sources) : disabled.union(sources)
     }
 }
 

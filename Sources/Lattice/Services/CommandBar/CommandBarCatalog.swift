@@ -96,20 +96,6 @@ struct CommandBarEntry: Identifiable {
         return false
     }
 
-    /// The same row with a different caption, for the browse list: under a
-    /// heading that already says "Tools", every row repeating "Tools" is noise.
-    func withSubtitle(_ subtitle: String) -> CommandBarEntry {
-        CommandBarEntry(id: id, stableKey: stableKey, title: title, englishTitle: englishTitle, subtitle: subtitle,
-                        keywords: keywords, icon: icon, shortcut: shortcut,
-                        menuShortcut: menuShortcut, isActive: isActive, trouble: trouble,
-                        numericRange: numericRange, numericIsOptional: numericIsOptional,
-                        confirmationPrompt: confirmationPrompt, answerValue: answerValue,
-                        isAnswer: isAnswer, reusableExpression: reusableExpression, countsUsage: countsUsage,
-                        matchTitle: matchTitle, keepsBarOpen: keepsBarOpen,
-                        takesArgument: takesArgument, revealPath: revealPath,
-                        uninstallAppURL: uninstallAppURL, run: run)
-    }
-
     /// System answers require a name, not a short prefix or a broad keyword.
     /// The English name follows the same gate as the displayed local name.
     func matchesAnswerName(_ firstToken: String) -> Bool {
@@ -744,11 +730,7 @@ enum CommandBarCatalog {
                 // navigation entry has no business competing on habit.
                 countsUsage: false,
                 keepsBarOpen: true,
-                run: { _ in
-                    let service = CommandBarService.shared
-                    service.query = ""
-                    service.setCategory(.uninstallApps)
-                }))
+                run: { _ in CommandBarService.shared.enterCategory(.uninstallApps) }))
             entries.append(CommandBarEntry(
                 id: "uninstall.finder",
                 title: s.uninstallerCommandBarFinderTitle,
@@ -774,7 +756,7 @@ enum CommandBarCatalog {
             keywords: bar.kindEmoji,
             icon: .symbol("face.smiling"),
             keepsBarOpen: true,
-            run: { _ in CommandBarService.shared.setCategory(.emoji) }))
+            run: { _ in CommandBarService.shared.enterCategory(.emoji) }))
         if AppFeature.killProcess.isAvailable {
             let killStrings = FeatureStrings.processManager(language)
             entries.append(CommandBarEntry(
@@ -783,10 +765,7 @@ enum CommandBarCatalog {
                 subtitle: killStrings.browseSubtitle,
                 icon: .symbol("waveform.path.ecg"),
                 keepsBarOpen: true,
-                run: { _ in
-                    CommandBarService.shared.setCategory(.killProcess)
-                    CommandBarService.shared.query = ""
-                }))
+                run: { _ in CommandBarService.shared.enterCategory(.killProcess) }))
         }
         let feedback = FeatureStrings.feedback(language)
         entries.append(CommandBarEntry(

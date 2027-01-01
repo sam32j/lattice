@@ -60,7 +60,41 @@ enum CommandBarSelectionTests {
         static func keepOnShelf(_ text: String) {}
     }
 
+    enum NSEvent { static var mouseLocation = CGPoint.zero }
+    class HoverFixture {
+        enum Mode { case search, actions(entryID: String) }
+        struct Row { let id: String }
+        let rows = ["a", "b", "c"].map(Row.init)
+        let actionRows = ["open", "pin", "hide"].map(Row.init)
+        var selectedIndex = 0
+        var selectedID: String?
+        var actionIndex = 0
+        var lastPointerLocation = CGPoint.zero
+    }
+
+    private static func runHover(_ suite: TestSuite) {
+        let bar = HoverBar()
+        NSEvent.mouseLocation = CGPoint(x: 40, y: 40)
+        bar.selectFromHover(1)
+        suite.expect(bar.selectedIndex == 1 && bar.selectedID == "b", "a pointer that moved onto a row selects it")
+
+        NSEvent.mouseLocation = CGPoint(x: 40, y: 20)
+        bar.mode = .actions(entryID: "b")
+        bar.selectFromHover(2)
+        suite.expect(bar.actionIndex == 0 && bar.selectedIndex == 1,
+                     "actions that open under a resting pointer keep the first one selected")
+        NSEvent.mouseLocation = CGPoint(x: 40, y: 10)
+        bar.selectFromHover(2)
+        suite.expect(bar.actionIndex == 2 && bar.selectedIndex == 1, "a pointer that moves onto an action selects it")
+
+        NSEvent.mouseLocation = CGPoint(x: 40, y: 60)
+        bar.mode = .search
+        bar.selectFromHover(0)
+        suite.expect(bar.selectedIndex == 1, "results that come back under a resting pointer keep their selection")
+    }
+
     static func run(_ suite: TestSuite) {
+        runHover(suite)
         let strings = FeatureStrings.commandBar(.enUS)
         defer { Catalog.typed = []; Catalog.copied = [] }
         var searched: [String] = []

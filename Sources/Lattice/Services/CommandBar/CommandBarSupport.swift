@@ -22,23 +22,10 @@ enum CommandBarMenuPath {
     }
 }
 
-/// What an empty field shows. Pure, because the ranking, the panel and the
-/// tests all need the same answer.
 enum CommandBarHome {
-    /// Whether an empty field still draws the browse list and its chips. A
-    /// category is an explicit drill-in and always shows its rows; a peek is
-    /// the person asking for the list anyway.
-    static func showsBrowseList(compact: Bool, hasCategory: Bool, isPeeking: Bool) -> Bool {
-        hasCategory || isPeeking || !compact
-    }
-
-    /// Whether the panel is the field alone, with no divider, list or footer.
-    static func isCollapsed(compact: Bool,
-                            query: String,
-                            hasCategory: Bool,
-                            isPeeking: Bool) -> Bool {
-        guard compact, !hasCategory, !isPeeking else { return false }
-        return query.trimmingCharacters(in: .whitespaces).isEmpty
+    /// Whether compact mode leaves the bar at its field alone.
+    static func isBare(compact: Bool, query: String, hasCategory: Bool, isPeeking: Bool) -> Bool {
+        compact && !hasCategory && !isPeeking && query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 }
 
@@ -522,48 +509,6 @@ enum CommandBarSearch {
         return ids.indices.filter { seen.insert(ids[$0]).inserted }
     }
 
-    /// Character positions of the title the query literally matched, so the
-    /// row can show WHY it is there. Only literal hits are marked: a fuzzy
-    /// rescue has no honest range to point at, and highlighting a guess reads
-    /// worse than highlighting nothing.
-    static func highlightOffsets(title: String, query: String) -> Set<Int> {
-        let folded = foldedCharacters(title)
-        guard !folded.isEmpty else { return [] }
-        var offsets = Set<Int>()
-        for token in normalized(query).split(separator: " ").map(Array.init) where !token.isEmpty {
-            guard let start = firstIndex(of: token, in: folded) else { continue }
-            for position in start..<(start + token.count) { offsets.insert(position) }
-        }
-        return offsets
-    }
-
-    /// Folds each character on its own so the folded array stays aligned with
-    /// the original, one position per character.
-    private static func foldedCharacters(_ value: String) -> [Character] {
-        value.map { character in
-            let folded = String(character).folding(
-                options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-                locale: nil)
-            return folded.first ?? character
-        }
-    }
-
-    private static func firstIndex(of token: [Character], in haystack: [Character]) -> Int? {
-        guard token.count <= haystack.count else { return nil }
-        // Word starts first: highlighting "set" inside "Reset" when the title
-        // also begins with "Settings" would point at the wrong place.
-        for start in 0...(haystack.count - token.count) {
-            let isWordStart = start == 0 || haystack[start - 1] == " "
-            guard isWordStart else { continue }
-            if Array(haystack[start..<(start + token.count)]) == token { return start }
-        }
-        for start in 0...(haystack.count - token.count)
-        where Array(haystack[start..<(start + token.count)]) == token {
-            return start
-        }
-        return nil
-    }
-
     static func isSubsequence(_ needle: String, of word: String) -> Bool {
         guard needle.count <= word.count else { return false }
         var position = word.startIndex
@@ -982,10 +927,6 @@ struct CommandBarQueryHabitStoreCache {
 
     mutating func remove(resultID: String) {
         store = CommandBarQueryHabits.removing(resultID: resultID, from: store)
-    }
-
-    mutating func forgetAll() {
-        store = [:]
     }
 }
 

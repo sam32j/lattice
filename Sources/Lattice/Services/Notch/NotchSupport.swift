@@ -341,8 +341,9 @@ enum NotchLayout {
     }
     /// Breathing room every compact strip keeps from its silhouette.
     static let compactEdgeGap: CGFloat = 5
-    /// Between a strip's trailing reading and the mute indicator beside it.
-    static let persistentMicMuteGap: CGFloat = 8
+    /// Between a strip's trailing reading and the mute indicator's box, which
+    /// leaves the glyph as much room again.
+    static let persistentMicMuteGap: CGFloat = 4
     /// The compact player's equalizer, spaced by its own bar width.
     static let compactMusicBarCount = 7
     static let compactMusicBarWidth: CGFloat = 1.8
@@ -479,6 +480,11 @@ enum NotchLayout {
         return (round + (open.top - round) * settled, round + (open.bottom - round) * settled, open.continuous * settled)
     }
     static let openingRadius: CGFloat = 64
+    static let openTopRadius: CGFloat = 38
+    /// All four corners around the Command Bar on a display whose camera is an
+    /// island of its own: a bare field is a pill like it, and the list opens
+    /// out of it with the corners it had.
+    static var commandBarRadius: CGFloat { surfaceRadius(height: .infinity) }
 
     /// The outline of such an island. It has the same elements at every size
     /// as the capsule's, so every frame of a resize blends.
@@ -575,7 +581,7 @@ enum NotchLayout {
     }
 
     /// A closed capsule is round at its ends; an open one keeps the island's corners.
-    static func capsuleRadius(height: CGFloat) -> CGFloat { min(max(0, height) / 2, 38) }
+    static func capsuleRadius(height: CGFloat) -> CGFloat { min(max(0, height) / 2, openTopRadius) }
 
     /// The bare capsule at rest is shorter than the gap between an
     /// activity's wings, closer to the phone's proportions.
@@ -1144,8 +1150,13 @@ enum NotchCompactActivity: String, Identifiable {
         }
     }
 
+    /// For menus, which only take system symbols.
     var symbol: String {
-        self == .keepAwake ? NotchControlItem.keepAwake.symbol : module.symbol
+        switch self {
+        case .keepAwake: return NotchControlItem.keepAwake.symbol
+        case .videoDownloader: return "play.rectangle"
+        default: return module.symbol
+        }
     }
 }
 
@@ -1782,7 +1793,7 @@ enum NotchControlItem: String, CaseIterable, Identifiable {
         case .recording: return "record.circle"
         case .speedTest: return "powermeter"
         case .mixer: return NotchModule.mixer.symbol
-        case .commandBar: return "command"
+        case .commandBar: return AppFeature.commandBar.symbolName
         case .scratchpad: return "note.text"
         case .music: return NotchModule.music.symbol
         case .timer: return NotchModule.timer.symbol
@@ -1854,7 +1865,7 @@ enum NotchQuickUtility: String, CaseIterable, Identifiable {
     /// hosted natively in the island, or `nil` when it opens externally or in
     /// the Hub. Shared between activation and selected-bubble highlighting so
     /// the two cannot drift.
-    func islandModule(routesShelf: Bool = NotchSupport.routesShelf(),
+    func islandModule(routesShelf: Bool = IslandPageRouting.files.opensInIsland(origin: .dynamicIsland),
                       availableModules: [NotchModule]) -> NotchModule? {
         switch self {
         case .shelf:
@@ -1878,7 +1889,7 @@ enum NotchQuickUtility: String, CaseIterable, Identifiable {
 
     func isSelected(selectedModule: NotchModule,
                     matchesHubItem: Bool,
-                    routesShelf: Bool = NotchSupport.routesShelf(),
+                    routesShelf: Bool = IslandPageRouting.files.opensInIsland(origin: .dynamicIsland),
                     availableModules: [NotchModule]) -> Bool {
         if let module = islandModule(routesShelf: routesShelf, availableModules: availableModules) {
             return selectedModule == module
@@ -2708,14 +2719,14 @@ enum NotchSupport {
             && modules(in: defaults).contains(.snippets)
     }
 
-    /// Whether the island is on and shows its Files module, whichever window
-    /// the user chose for the shelf.
+    /// Whether the island is on and shows its Files page, wherever File Cache opens.
     static func showsFiles(in defaults: UserDefaults = .standard) -> Bool {
         isEnabled(in: defaults) && modules(in: defaults).contains(.files)
     }
 
+    /// Whether dragged files and File Cache's shortcut go to the island.
     static func routesShelf(in defaults: UserDefaults = .standard) -> Bool {
-        showsFiles(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShelf)
+        IslandPageRouting.files.opensInIsland(origin: .external, in: defaults)
     }
 
     static func revealsShelfDrag(in defaults: UserDefaults = .standard) -> Bool {
@@ -2990,7 +3001,7 @@ struct NotchGeometry: Equatable {
     /// true half circles, as the system's pill does.
     var roundsEnds: Bool { cameraCapsule || besideSystemIsland != nil }
     /// The open island's top corners: as round as the capsule it opens from.
-    var openTopRadius: CGFloat { 38 }
+    var openTopRadius = NotchLayout.openTopRadius
     /// The camera's centre line below the island's top edge.
     var cameraCentreY: CGFloat? {
         physicalCamera.map { (screen.maxY - floatingDrop) - $0.midY }
@@ -3055,6 +3066,22 @@ struct NotchGeometry: Equatable {
     /// Below a camera, or below the space it would take. A capsule has
     /// neither, so what it shows keeps even margins inside it.
     var safeContentTop: CGFloat { floats ? NotchLayout.bottomInset : cameraHeight + 10 }
+    /// The island as the Command Bar opens in it: rounder where the camera is
+    /// an island of its own, and with its usual corners anywhere else.
+    var aroundCommandBar: NotchGeometry {
+        var around = self
+        if roundsEnds { around.openTopRadius = NotchLayout.commandBarRadius }
+        return around
+    }
+    /// Where the Command Bar starts. In a pill its field comes right up under
+    /// the camera, being half as tall again as its text, so that by itself it
+    /// stands in the middle.
+    var commandBarTop: CGFloat { cameraCapsule ? max(NotchLayout.bottomInset, cameraHeight - 3) : safeContentTop }
+    /// The island around a bar this tall, field and list.
+    func commandBarHeight(around bar: CGFloat, field: CGFloat) -> CGFloat {
+        let pill = cameraCapsule ? commandBarTop * 2 + field : 0
+        return min(screen.height - 48, max(pill, commandBarTop + bar + NotchLayout.bottomInset))
+    }
     /// The top row wraps the camera, a page's own controls on either side,
     /// when each side keeps its wing: 100 points, which the compact preset
     /// leaves, or the player's cover. Narrower layouts keep a full row below

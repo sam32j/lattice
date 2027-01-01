@@ -33,6 +33,9 @@ enum CommandBarFileSearchSupport {
     /// between files nobody will scroll to.
     static let resultLimit = 200
 
+    /// The home folder as it is stored.
+    static let homeScope = "~"
+
     // MARK: - What is asked of Spotlight
 
     /// The query in Spotlight's own language, or nil when there is nothing

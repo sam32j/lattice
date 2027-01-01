@@ -75,6 +75,22 @@ enum CommandBarFeatureTests {
         typealias QuickToolHUD = HUD
     }
 
+    /// Runs the production category and compact-mode steps against a bar that
+    /// keeps only the state they touch.
+    final class CompactHomeHost {
+        enum Mode { case search, actions }
+        var mode = Mode.search
+        var query = ""
+        var activeCategory: CommandBarSource?
+        var showsCategories = false
+        var selectedID: String?
+        var lastRankedQuery: String?
+        var compactMode = true
+        var isPeekingHome = false
+        var refreshes = 0
+        func refreshResults() { refreshes += 1 }
+    }
+
     /// Runs the production `runScript` and script runner against a bar that
     /// keeps only what a script row touches: the field, the mode, the open
     /// category, the saved links, and the part of its refresh that runs
@@ -302,8 +318,6 @@ enum CommandBarFeatureTests {
             }
             suite.expect(rows.allSatisfy { !$0.matchesAnswerName("st") && !$0.matchesAnswerName("free") },
                          "English answer names preserve rejection of short prefixes and unrelated keywords")
-            suite.expect(rows[0].withSubtitle("new caption").englishTitle == rows[0].englishTitle,
-                         "changing a row caption preserves its English name")
         }
 
         let unmatched = searchRow("new.action", "Local command", keywords: "local")
@@ -648,9 +662,19 @@ enum CommandBarFeatureTests {
                         "CommandBarPreferences.isActionRow($0.id, disabled: disabledCache)"),
                    "\(function) answers the actions list with the sources the person switched off, the same ones the empty bar and search drop")
         }
-        suite.expect(CommandBarSource.actions.isAlwaysOn
-                && CommandBarSource.allCases.filter(\.isAlwaysOn).count == 1,
-               "only the app's own actions cannot be switched off")
+        let switchable = CommandBarSourceGroup.allCases.flatMap(\.sources)
+        suite.expect(Set(switchable).count == switchable.count
+                && Set(switchable) == Set(CommandBarSource.allCases.filter { !$0.isAlwaysOn })
+                && CommandBarSource.actions.isAlwaysOn,
+               "every kind of result is in one tile of Settings or has no switch, as the app's own actions")
+        suite.expect(CommandBarPreferences.disabledSources(from: "folders,links,answers,calculator,emoji") == [.emoji],
+               "a kind that lost its switch is back on, whatever was stored")
+        let quitOff: Set<CommandBarSource> = [.quitApps, .emoji]
+        suite.expect(CommandBarSourceGroup.apps.isOn(disabled: quitOff)
+                && !CommandBarSourceGroup.emoji.isOn(disabled: quitOff)
+                && !CommandBarSourceGroup.apps.isOn(disabled: CommandBarSourceGroup.apps.setting(false, in: quitOff))
+                && CommandBarSourceGroup.apps.setting(true, in: quitOff) == [.emoji],
+               "a tile switches its whole kind and leaves the others as they are")
         suite.expect(CommandBarClipboardAccess.canUseHistory(captureEnabled: true,
                                                        hasSavedItems: false),
                "clipboard capture makes the command bar history available")
@@ -901,39 +925,78 @@ enum CommandBarFeatureTests {
                "volume from the bar reports in Dynamic Island when it can, and floats its confirmation only otherwise")
 
         // MARK: Compact mode, what an empty field shows
-        suite.expect(CommandBarHome.showsBrowseList(compact: false, hasCategory: false, isPeeking: false),
-               "the browse list is what an ordinary empty bar shows")
-        suite.expect(!CommandBarHome.showsBrowseList(compact: true, hasCategory: false, isPeeking: false),
-               "a compact bar draws no list until something is typed")
-        suite.expect(CommandBarHome.showsBrowseList(compact: true, hasCategory: true, isPeeking: false),
-               "a category is an explicit drill-in and always shows its rows")
-        suite.expect(CommandBarHome.showsBrowseList(compact: true, hasCategory: false, isPeeking: true),
-               "a peek is the person asking for the list anyway")
-        suite.expect(CommandBarHome.isCollapsed(compact: true, query: "",
-                                          hasCategory: false, isPeeking: false),
-               "an empty compact field is the whole panel")
-        suite.expect(CommandBarHome.isCollapsed(compact: true, query: "   ",
-                                          hasCategory: false, isPeeking: false),
-               "whitespace is not something typed")
-        suite.expect(!CommandBarHome.isCollapsed(compact: true, query: "fire",
-                                           hasCategory: false, isPeeking: false),
-               "one letter brings the list and the footer back")
-        suite.expect(!CommandBarHome.isCollapsed(compact: true, query: "",
-                                           hasCategory: true, isPeeking: false),
-               "a category keeps the panel open")
-        suite.expect(!CommandBarHome.isCollapsed(compact: true, query: "",
-                                           hasCategory: false, isPeeking: true),
-               "a peeked bar is not collapsed either")
-        suite.expect(!CommandBarHome.isCollapsed(compact: false, query: "",
-                                           hasCategory: false, isPeeking: false),
-               "the ordinary bar is never collapsed")
+        func bare(_ compact: Bool, _ query: String = "", category: Bool = false, peeking: Bool = false) -> Bool {
+            CommandBarHome.isBare(compact: compact, query: query, hasCategory: category, isPeeking: peeking)
+        }
+        suite.expect(bare(true) && bare(true, "   "), "an empty compact field is the whole bar")
+        suite.expect(!bare(false), "without compact mode the empty field lists its suggestions")
+        suite.expect(!bare(true, "fire") && !bare(true, category: true) && !bare(true, peeking: true),
+               "typing, a category and the down arrow each bring the list")
+        let compactHome = CompactHomeHost()
+        suite.expect(compactHome.peekHome() && compactHome.isPeekingHome && compactHome.refreshes == 1,
+               "the down arrow on the bare field brings the suggestions up")
+        suite.expect(!compactHome.peekHome() && compactHome.refreshes == 1,
+               "with the suggestions up the down arrow moves through them")
+        compactHome.isPeekingHome = false
+        compactHome.query = "sa"
+        suite.expect(!compactHome.peekHome(), "with something typed the down arrow moves through the results")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.commandBarCompactMode] as? Bool == false,
-               "compact mode ships off: the browse list is how the bar introduces itself")
-        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.commandBarCompactMode),
-               "compact mode is configuration, so it travels with an exported setup")
-        suite.expect(SettingsBackupSupport.valueLooksRight(DefaultsKey.commandBarCompactMode, true)
+               "compact mode ships off: the suggestions are how the bar introduces itself")
+        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.commandBarCompactMode)
+                && SettingsBackupSupport.valueLooksRight(DefaultsKey.commandBarCompactMode, true)
                 && !SettingsBackupSupport.valueLooksRight(DefaultsKey.commandBarCompactMode, "yes"),
-               "a restored compact mode has to be a switch, not text that looks like one")
+               "compact mode travels with an exported setup, as a switch")
+
+        // MARK: Rows that lead into a category
+        for category in [CommandBarSource.emoji, .uninstallApps, .killProcess] {
+            let host = CompactHomeHost()
+            host.query = "emo"
+            host.enterCategory(category)
+            suite.expect(host.query.isEmpty && host.activeCategory == category && host.showsCategories,
+                   "a row that opens \(category) leaves behind what was typed to find the row")
+            host.query = "smile"
+            host.setCategory(.apps)
+            suite.expect(host.query == "smile", "a category chosen by its button narrows what is typed")
+        }
+        suite.expect(!commandBarCatalogLines.contains { isCodeLine($0) && $0.contains("setCategory(") },
+               "every result row enters its category the way that clears the field")
+
+        // MARK: How tall the bar opens
+        for metrics in [CommandBarPresentation.window, .droplet, .island].map(CommandBarMetrics.init) {
+            suite.expect(metrics.height(answers: [], headings: 0) == metrics.fieldHeight,
+                   "with nothing to list the bar is its field")
+            let seven = metrics.listHeight(answers: Array(repeating: false, count: 7), headings: 1)
+            suite.expect(seven == 7 * metrics.rowHeight + CommandBarMetrics.headingHeight + 7 * CommandBarMetrics.rowSpacing
+                       + CommandBarMetrics.listBottom && seven <= metrics.listCeiling,
+                   "the seven suggestions of an empty bar are all in sight")
+            suite.expect(metrics.listHeight(answers: Array(repeating: false, count: 200), headings: 0) == metrics.listCeiling,
+                   "a long list stops at its ceiling and scrolls")
+            suite.expect(metrics.listHeight(answers: [true, false], headings: 0)
+                       - metrics.listHeight(answers: [false, false], headings: 0)
+                       == CommandBarMetrics.answerHeight - metrics.rowHeight,
+                   "an answer stands taller than the rows around it")
+        }
+        var barHeight = CommandBarHeightSpring(100)
+        barHeight.aim(at: 400)
+        var barHeights: [CGFloat] = []
+        for _ in 0..<20 { barHeight.advance(by: 1.0 / 60); barHeights.append(barHeight.value) }
+        suite.expect(zip(barHeights, barHeights.dropFirst()).allSatisfy { $0 <= $1 } && barHeights.allSatisfy { $0 <= 400 }
+                && barHeights[7] > 250,
+               "the bar grows without a swing, most of the way within a moment")
+        let midway = barHeight.value
+        barHeight.aim(at: 200)
+        barHeight.advance(by: 1.0 / 120)
+        suite.expect(abs(barHeight.value - midway) < 30, "a new list on the way turns it around without a jump")
+        for _ in 0..<120 { barHeight.advance(by: 1.0 / 60) }
+        suite.expect(barHeight.isSettled && barHeight.value == 200, "and it comes to rest exactly there")
+
+        // The list opens below the field until the bar stands on the screen's margin.
+        var low = CGRect(x: 0, y: 60, width: 560, height: 52)
+        for (height, lower, top) in [(80.0, 32.0, 112.0), (434, 16, 450), (52, 398, 450)] as [(CGFloat, CGFloat, CGFloat)] {
+            low = CGRect(x: 0, y: CommandBarMetrics.lowerEdge(of: low, height: height, floor: 16), width: 560, height: height)
+            suite.expect(low.minY == lower && low.maxY == top,
+                         "a list with no room below it lifts the bar, whose field then stays there")
+        }
 
         // MARK: What the bar noticed about this session
         suite.expect(CommandBarQueryMemory.prefixes(of: "wha") == ["w", "wh", "wha"],
@@ -973,9 +1036,6 @@ enum CommandBarFeatureTests {
                "what the bar noticed reorders ties and never beats a better keyword match")
         barMemory.forget(id: "app.primary")
         suite.expect(barMemory.isEmpty, "forgetting one row takes it out of every prefix")
-        barMemory.record(query: "a", id: "one", step: 1)
-        barMemory.clear()
-        suite.expect(barMemory.isEmpty, "and the whole session can be forgotten at once")
         // Five rows compete for one prefix; the least chosen is the one that
         // stops being remembered.
         var crowdedPrefix = CommandBarQueryMemory()
@@ -1068,31 +1128,18 @@ enum CommandBarFeatureTests {
                "a path is written the short way only where it really is inside home")
         suite.expect(CommandBarFileSearchSupport.candidateLimit >= CommandBarFileSearchSupport.resultLimit,
                "more names are asked for than are shown, since most are filtered away")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.commandBarFileScopes] as? String == ""
-                && Defaults.registeredDefaults[DefaultsKey.commandBarFileIgnores] as? String == "",
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.commandBarFileScopes] as? String == "",
                "out of the box the bar has been given no folder, so it looks for no files")
-        suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.commandBarFileScopes)
-                && SettingsBackupSupport.exportKeys().contains(DefaultsKey.commandBarFileIgnores),
-               "folder authority stays on one Mac while ignored names remain portable")
+        suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.commandBarFileScopes),
+               "folder authority stays on one Mac")
         let fileSearchBackup = SettingsBackupSupport.sanitizedSettings(from: [
             SettingsBackupSupport.formatVersionKey: SettingsBackupSupport.formatVersion,
             SettingsBackupSupport.settingsKey: [
                 DefaultsKey.commandBarFileScopes: "~/Documents",
-                DefaultsKey.commandBarFileIgnores: "*.log",
             ],
         ])
-        suite.expect(fileSearchBackup?[DefaultsKey.commandBarFileScopes] == nil
-                && fileSearchBackup?[DefaultsKey.commandBarFileIgnores] as? String == "*.log",
-               "a backup restores ignored names but never grants a folder on another Mac")
-        let invalidFileSearchBackup = SettingsBackupSupport.sanitizedSettings(from: [
-            SettingsBackupSupport.formatVersionKey: SettingsBackupSupport.formatVersion,
-            SettingsBackupSupport.settingsKey: [
-                DefaultsKey.commandBarFileScopes: 42,
-                DefaultsKey.commandBarFileIgnores: false,
-            ],
-        ])
-        suite.expect(invalidFileSearchBackup?.isEmpty == true,
-               "a backup cannot restore non-text file search preferences")
+        suite.expect(fileSearchBackup?[DefaultsKey.commandBarFileScopes] == nil,
+               "a backup never grants a folder on another Mac")
         suite.expect(CommandBarPreferences.rankBias(for: .files)
                     < CommandBarPreferences.rankBias(for: .actions)
                 && CommandBarPreferences.rankBias(for: .apps)
@@ -1244,15 +1291,15 @@ enum CommandBarFeatureTests {
                 && CommandBarPreferences.source(ofRowID: CommandBarPreferences.emojiBrowserRowID)
                     == .emoji,
                "every row knows which source it came from")
-        suite.expect(CommandBarPreferences.isEnabled(.folders, disabledRaw: "folders,emoji") == false
-                && CommandBarPreferences.isEnabled(.apps, disabledRaw: "folders,emoji") == true
+        suite.expect(CommandBarPreferences.isEnabled(.apps, disabledRaw: "apps,emoji") == false
+                && CommandBarPreferences.isEnabled(.menus, disabledRaw: "apps,emoji") == true
                 && CommandBarPreferences.isEnabled(.actions, disabledRaw: "actions") == true,
                "a switched off source stays off, and actions never can be")
-        suite.expect(CommandBarPreferences.storageValue(for: [.emoji, .folders, .actions])
-                == "emoji,folders",
+        suite.expect(CommandBarPreferences.storageValue(for: [.emoji, .apps, .actions])
+                == "apps,emoji",
                "the disabled list writes the same way every time")
-        suite.expect(CommandBarPreferences.disabledSources(from: "folders, nonsense ,emoji")
-                == Set([.folders, .emoji]),
+        suite.expect(CommandBarPreferences.disabledSources(from: "apps, nonsense ,emoji")
+                == Set([.apps, .emoji]),
                "an unknown source id is dropped instead of corrupting the set")
 
         var barAliases = CommandBarPreferences.settingAlias("codex", for: "app./Applications/Chat.app",
@@ -2003,25 +2050,6 @@ enum CommandBarFeatureTests {
                "a leading colon scopes the search and stays out of the emoji query")
         suite.expect(CommandBarSearch.emojiQuery(from: ":") == "",
                "a colon by itself opens the emoji index for browsing")
-
-        // MARK: Command bar highlighting
-
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Screen brightness", query: "bright")
-                == Set(7..<13),
-               "the matched word is marked where it really is")
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Brilho da tela", query: "brilho tela")
-                == Set(0..<6).union(Set(10..<14)),
-               "every token gets its own mark")
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Reunião com João", query: "reuniao")
-                == Set(0..<7),
-               "accents do not shift the marks")
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Settings", query: "brlho").isEmpty,
-               "a typo rescue marks nothing rather than guessing")
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Empty the Trash", query: "trash")
-                == Set(10..<15),
-               "the mark lands on the word, not on the first letters that repeat")
-        suite.expect(CommandBarSearch.highlightOffsets(title: "Anything", query: "").isEmpty,
-               "nothing typed, nothing marked")
 
         // MARK: Command bar wiring
 
@@ -3004,9 +3032,7 @@ enum CommandBarFeatureTests {
         suite.expect(digestCount == 24,
                "deleting from a prepared query reuses its matching prefix slice")
 
-        habitStoreCache.forgetAll()
-        suite.expect(habitStoreCache.store.isEmpty,
-               "forgetting all learned choices clears the decoded store immediately")
+        habitStoreCache = CommandBarQueryHabitStoreCache()
         habitStoreCache.record(preparedQuery: preparedWhat,
                                resultID: "action.screenshot", now: barNow)
         suite.expect(!habitStoreCache.store.isEmpty,
@@ -3523,7 +3549,8 @@ enum CommandBarDropletContract {
                      "a key while the drop falls shows the bar before the field or its search takes the key")
         let shows = service.components(separatedBy: "CommandBarDroplet.shared.drop(from: island").dropFirst().first?
             .components(separatedBy: "\n            return\n").first ?? ""
-        suite.expect(shows.contains("panel.alphaValue = 1") && shows.contains("layer.add(appear, forKey: \"appear\")")
+        suite.expect(shows.contains("panel.alphaValue = 1") && shows.contains("Self.fadeIn(panel, over: fade)")
+                     && body(service, "private static func fadeIn(").contains("layer.add(appear, forKey: \"appear\")")
                      && !shows.contains("animator()"),
                      "the bar shows at once and fades in through Core Animation, not through main thread alpha steps")
         let revealed = shows.components(separatedBy: "panel.alphaValue = 1").dropFirst().first ?? ""
@@ -3534,7 +3561,7 @@ enum CommandBarDropletContract {
         suite.expect(hurry.contains("guard falling, let fall, let reveal else { return }")
                      && hurry.contains("generation += 1") && hurry.contains("stage.removeAnimation(forKey: \"reveal\")")
                      && hurry.contains("fall.motion.remainder(from:") && hurry.contains("reveal(length)")
-                     && hurry.contains("fadeOut(current, duration: length)") && hurry.contains("CATransaction.flush()"),
+                     && hurry.contains("fadeOut(current, from: density, duration: length)") && hurry.contains("CATransaction.flush()"),
                      "typing as the drop falls shows the bar at once and plays the rest of the fall under it")
 
         let retract = body(droplet, "func retract(from bar: CGRect) {")

@@ -92,7 +92,6 @@ final class CommandBarService: ObservableObject {
     }
     @Published private(set) var uninstallWarning: String?
     @Published private(set) var rows: [CommandBarEntry] = []
-    @Published private(set) var isShowingSuggestions = false
     /// The heading that belongs above a row, by its position. What was pinned
     /// deserves to be seen as pinned, and what is selected deserves to be seen
     /// as the thing being acted on, instead of both being mixed into a list of
@@ -102,7 +101,10 @@ final class CommandBarService: ObservableObject {
     /// above the list are about to act on.
     @Published private(set) var selectionPreview = ""
     @Published private(set) var selectedIndex = 0
-    @Published private(set) var mode: Mode = .search
+    @Published private(set) var mode: Mode = .search {
+        // Another list comes up under the pointer, where it was left.
+        didSet { lastPointerLocation = NSEvent.mouseLocation }
+    }
     @Published private(set) var presentationID = UUID()
     @Published private(set) var shortcutRegistrationFailed = false
     /// Rows whose own combination the system refused, because another app got
@@ -122,14 +124,9 @@ final class CommandBarService: ObservableObject {
     /// numbers, which teaches it without a single pixel of permanent clutter.
     @Published private(set) var commandIsHeld = false
 
-    /// True when the bar was dragged off the spot it opens on by default,
-    /// so Settings can offer the way back.
-    @Published private(set) var hasCustomPosition = false
-
-    /// True while the bar is the field alone: compact mode, nothing typed,
-    /// no category open. The panel drops its divider and footer while this
-    /// is set.
-    @Published private(set) var isCompactHome = false
+    /// Whether the strip of categories is on screen: asked for with its button
+    /// or the arrow keys, and kept while one of them narrows the list.
+    @Published private(set) var showsCategories = false
 
     /// Where the open bar shows: its own window, a window the Dynamic Island
     /// drops below itself, or inside the open island.
@@ -223,14 +220,22 @@ final class CommandBarService: ObservableObject {
     private var completedQuery: String?
     /// The last thing typed, kept only in memory so reopening can offer it.
     private var lastQuery = ""
-    /// Where the pointer sat when the bar opened. A row under a pointer that
-    /// has not moved must not steal the selection from the keyboard.
+    /// Where the pointer sat when the list on show came up. A row under a
+    /// pointer that has not moved must not steal the selection from the keyboard.
     private var lastPointerLocation = NSPoint.zero
     private var panelScreen: NSRect?
     /// The island's panel while the bar is open inside it.
     private weak var islandHost: NSPanel?
     /// Where the drop leaves the island, read as the bar takes the keyboard.
-    private var dropSource: CGRect?
+    private var dropSource: CommandBarIsland?
+    /// What moves the window's lower edge as the list grows and shrinks.
+    private let panelMotion = CommandBarPanelMotion()
+    /// What carries the bar as it is pulled off the island.
+    private let pull = CommandBarPull()
+    /// Where the bar was pulled from, while it floats for the rest of this opening.
+    private var home: CommandBarPresentation?
+    /// Set while a new fit waits for its turn, so one turn fits once.
+    private var refitting = false
     /// Keys typed before the field was drawn, kept in order for it.
     private var pendingKeys: [NSEvent] = []
     /// The selected row's id, so a rebuilt list keeps the selection on the
@@ -333,19 +338,19 @@ final class CommandBarService: ObservableObject {
         }
         let id = beginPresentation()
         if let stableKey { deferredRowShortcut.schedule(stableKey, for: id) }
-        reloadPreferenceCaches()
         query = ""
-        refreshResults()
         adoptASCIIInputSource()
+        // The list is filled before anything shows, so the bar arrives whole
+        // instead of as a field its list is then hung under. Keys typed
+        // meanwhile wait for the window that already has the keyboard.
+        presentationLifecycle.completeHomeHydration(id, isVisible: true)
+        prepareHomeForCurrentPresentation()
+        refreshResults()
         present(panel, reopening: reopening)
-        // Ordering the prepared panel is the keystroke path. Home is filled on
-        // the next main-loop turn, when a close or newer opening can supersede it.
+        startBackgroundLoads(for: id)
+        // Once the bar is on screen: a row that asks something changes what it shows.
         DispatchQueue.main.async { [weak self] in
-            guard let self,
-                  self.presentationLifecycle.completeHomeHydration(
-                    id, isVisible: self.isVisible) else { return }
-            self.prepareHomeForCurrentPresentation()
-            self.refreshResults()
+            guard let self, self.isVisible else { return }
             self.runDeferredRowShortcutIfReady(for: id)
         }
     }
@@ -367,10 +372,10 @@ final class CommandBarService: ObservableObject {
         completedQuery = nil
         queryWhenRun = ""
         selectionWhenRun = ""
-        lastPointerLocation = NSEvent.mouseLocation
         selectedID = nil
         lastRankedQuery = nil
         activeCategory = nil
+        showsCategories = false
         isPeekingHome = false
         pendingKeys = []
         return id
@@ -394,7 +399,6 @@ final class CommandBarService: ObservableObject {
         uninstallWarning = nil
         rebuildCatalog(index: false)
         rebuildRunningEntries()
-        startBackgroundLoads(for: presentationID)
     }
 
     private func startBackgroundLoads(for id: UUID) {
@@ -416,19 +420,19 @@ final class CommandBarService: ObservableObject {
     private func claimKeyboard(with panel: NSPanel) {
         CommandBarDroplet.shared.cancel()
         dropSource = nil
+        home = nil
         let style = CommandBarPresentation.style()
-        if style == .island, let host = NotchService.shared.presentCommandBar() {
+        if style == .island, let host = NotchService.shared.claimCommandBarKeyboard() {
             islandHost = host
             presentation = .island
             return
         }
         dropSource = style == .droplet ? NotchService.shared.commandBarDropSource() : nil
         presentation = dropSource == nil ? .window : .droplet
-        // A drop takes the bar's shape on the way back, so the window goes at
-        // once instead of fading over it. Out of the island the bar is flat
-        // black like the island, with no shadow to appear as the drop hands
-        // over or to vanish as it folds back.
-        panel.animationBehavior = dropSource == nil ? .default : .none
+        // The bar comes in with a motion of its own. Under the island it has
+        // no shadow to appear as the drop hands over or to vanish as it folds back.
+        panel.animationBehavior = .none
+        panelMotion.stop()
         panel.hasShadow = dropSource == nil
         panel.alphaValue = 0
         panel.orderFrontRegardless()
@@ -438,6 +442,9 @@ final class CommandBarService: ObservableObject {
     private func present(_ panel: NSPanel, reopening: Bool) {
         if presentation == .island, let host = islandHost {
             installMonitors(for: host)
+            // Straight to the size of the list it opens with.
+            NotchService.shared.openCommandBar(height: CommandBarMetrics(.island).height(
+                answers: rows.map(\.isAnswer), headings: sectionTitles.count))
             // SwiftUI draws the bar into the island on its next pass, and
             // its field takes the keyboard when it appears.
             focusField(in: host)
@@ -446,12 +453,14 @@ final class CommandBarService: ObservableObject {
         if presentation == .droplet, let island = dropSource {
             installMonitors(for: panel)
             guard !reopening else { focusField(in: panel); return }
-            hang(panel, below: island)
+            hang(panel, below: island.frame)
             focusField(in: panel)
             // Still unseen: what is typed while the drop falls lands in the field.
             CommandBarDroplet.shared.drop(from: island, into: panel.frame) {
                 [weak self, weak panel] fade in
                 guard let self, let panel, self.presentation == .droplet, panel.isVisible else { return }
+                // Rows found while the drop fell are fitted once it has landed.
+                defer { self.refreshPanelLayout() }
                 // Landed, the bar takes the drop's place as is. Typed into
                 // before that, it shows at once over the drop and fades in
                 // through Core Animation, which a busy main thread cannot hold
@@ -461,36 +470,54 @@ final class CommandBarService: ObservableObject {
                 // once it shows, in case anything took it while the drop fell.
                 panel.makeKey()
                 self.focusField(in: panel)
-                guard fade > 0, let layer = panel.contentView?.layer else { return }
-                let appear = CABasicAnimation(keyPath: "opacity")
-                appear.fromValue = 0
-                appear.toValue = 1
-                appear.duration = fade
-                appear.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                layer.add(appear, forKey: "appear")
+                if fade > 0 { Self.fadeIn(panel, over: fade) }
             }
             return
         }
         presentation = .window
-        position(panel)
+        // Pulled off the island, it stays where it was put.
+        if home == nil { position(panel) }
         installMonitors(for: panel)
-        panel.alphaValue = 1
+        if !reopening { panelMotion.open(panel) }
         panel.orderFrontRegardless()
         panel.makeKey()
         focusField(in: panel)
     }
 
+    private static func fadeIn(_ panel: NSPanel, over length: TimeInterval) {
+        guard let layer = panel.contentView?.layer else { return }
+        let appear = CABasicAnimation(keyPath: "opacity")
+        appear.fromValue = 0
+        appear.toValue = 1
+        appear.duration = length
+        appear.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(appear, forKey: "appear")
+    }
+
+    /// The size the bar's window takes for what it shows now.
+    private func fittingSize(of panel: NSPanel) -> NSSize {
+        let metrics = CommandBarMetrics(presentation)
+        guard let host = panel.contentViewController as? NSHostingController<CommandBarView> else {
+            return NSSize(width: metrics.width, height: metrics.fieldHeight)
+        }
+        host.view.layoutSubtreeIfNeeded()
+        let offer = CGSize(width: metrics.width, height: CommandBarWindowLayout.endless)
+        return NSSize(width: metrics.width, height: ceil(host.sizeThatFits(in: offer).height))
+    }
+
     /// Below the island, centred on it, where the drop lands.
     private func hang(_ panel: NSPanel, below island: CGRect) {
-        panel.contentViewController?.view.layoutSubtreeIfNeeded()
-        let size = panel.contentViewController?.view.fittingSize ?? NSSize(width: CommandBarView.width, height: 380)
+        panel.setFrame(hangingFrame(of: panel, below: island), display: true)
+    }
+
+    private func hangingFrame(of panel: NSPanel, below island: CGRect) -> NSRect {
+        let size = fittingSize(of: panel)
         let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: island.midX, y: island.maxY - 1)) }?
             .visibleFrame ?? NSScreen.pointerVisibleFrame
         panelScreen = screen
         let x = min(max(island.midX - size.width / 2, screen.minX + 16), screen.maxX - 16 - size.width)
         let top = island.minY - CommandBarDropletMotion.landingGap
-        panel.setFrame(NSRect(x: x, y: max(screen.minY + 16, top - size.height), width: size.width, height: size.height),
-                       display: true)
+        return NSRect(x: x, y: max(screen.minY + 16, top - size.height), width: size.width, height: size.height)
     }
 
     /// The field takes the keyboard the moment the bar is ordered in, so the
@@ -561,6 +588,13 @@ final class CommandBarService: ObservableObject {
         }
         restoreSuspendedInputSource()
         removeMonitors()
+        panelMotion.stop()
+        pull.stop()
+        panel?.level = .floating
+        home = nil
+        // A drop takes the bar's shape on the way back, so the window goes at
+        // once. In its own window it fades away as the system's panels do.
+        panel?.animationBehavior = dropped == nil ? .utilityWindow : .none
         panel?.orderOut(nil)
         pendingKeys = []
         if let dropped {
@@ -681,22 +715,19 @@ final class CommandBarService: ObservableObject {
 
     /// Re-fits the panel to its content as the result list grows and
     /// shrinks, keeping the top edge and horizontal center still so the
-    /// field itself never jumps under the caret.
+    /// field itself never jumps under the caret. Only a list with no room
+    /// left below it lifts the bar.
     func refreshPanelLayout() {
-        guard let panel, panel.isVisible else { return }
+        guard let panel, panel.isVisible, !refitting else { return }
+        refitting = true
         DispatchQueue.main.async { [weak self] in
-            guard let self, let panel = self.panel, panel.isVisible else { return }
-            panel.contentViewController?.view.layoutSubtreeIfNeeded()
-            let size = panel.contentViewController?.view.fittingSize ?? panel.frame.size
+            guard let self else { return }
+            self.refitting = false
+            // Under a drop still falling the window keeps the frame the drop falls into.
+            guard let panel = self.panel, panel.isVisible, panel.alphaValue > 0 else { return }
             let screen = self.panelScreen ?? NSScreen.pointerVisibleFrame
-            var frame = panel.frame
-            frame.origin.x = frame.midX - size.width / 2
-            frame.origin.y = frame.maxY - size.height
-            frame.size = size
-            // Growing downward must stop at the screen edge; the list scrolls
-            // instead of hiding its own footer below the bezel.
-            frame.origin.y = max(frame.origin.y, screen.minY + 16)
-            panel.setFrame(frame, display: true)
+            let height = min(self.fittingSize(of: panel).height, screen.height - 32)
+            self.panelMotion.resize(panel, to: height, above: screen.minY + 16)
         }
     }
 
@@ -801,10 +832,10 @@ final class CommandBarService: ObservableObject {
         }
         // A script marked to run directly does its work at once, with no
         // argument and nothing on screen. Direct execution bypasses result
-        // filtering. Do nothing when the row is hidden or Links is disabled.
+        // filtering. Do nothing when the row is hidden.
         if let link = CommandBarLinks.directRunScript(forStableKey: key, in: CommandBarLinks.decode(
             UserDefaults.standard.data(forKey: DefaultsKey.commandBarLinks))) {
-            guard !hiddenCache.contains(key), isEnabled(.links) else { return }
+            guard !hiddenCache.contains(key) else { return }
             CommandBarCatalog.runScriptDirectly(link)
             return
         }
@@ -868,14 +899,13 @@ final class CommandBarService: ObservableObject {
         return true
     }
 
-    /// Shows the list on a collapsed field for the rest of this opening.
-    /// Returns whether it handled the key, so the caller can pass it on.
-    @discardableResult
-    func peekHome() -> Bool {
-        guard case .search = mode, isCompactHome, !isPeekingHome else { return false }
-        isPeekingHome = true
-        refreshResults()
-        return true
+    /// The button at the end of the field: shows the categories, and puts
+    /// them away again along with the one that was chosen.
+    func toggleCategories() {
+        let shows = !showsCategories
+        if !shows { setCategory(nil) }
+        showsCategories = shows
+        refreshPanelLayout()
     }
 
     /// Back to the unfiltered bar: clears whatever was typed and leaves the
@@ -889,10 +919,30 @@ final class CommandBarService: ObservableObject {
     func setCategory(_ source: CommandBarSource?) {
         guard activeCategory != source else { return }
         activeCategory = source
+        showsCategories = true
         selectedID = nil
         lastRankedQuery = nil
         refreshResults()
     }
+
+    /// A row that leads into a category. What was typed found the row, not
+    /// anything in the category, so the field starts over there.
+    func enterCategory(_ source: CommandBarSource) {
+        setCategory(source)
+        query = ""
+    }
+
+    /// The down arrow on the bare field brings the suggestions up.
+    /// Returns whether it did.
+    private func peekHome() -> Bool {
+        guard case .search = mode,
+              CommandBarHome.isBare(compact: compactMode, query: query, hasCategory: activeCategory != nil,
+                                    isPeeking: isPeekingHome) else { return false }
+        isPeekingHome = true
+        refreshResults()
+        return true
+    }
+
     /// Whether a category is worth a chip.
     ///
     /// The three that come from background loads are decided by whether they
@@ -1029,18 +1079,17 @@ final class CommandBarService: ObservableObject {
     private var hiddenCache: Set<String> = []
     private var disabledCache: Set<CommandBarSource> = []
     private var usageCache: [String: CommandBarUse] = [:]
-    /// Cached like the pins: read once per open, checked on every keystroke.
-    private var compactMode = false
-    /// The list was asked for anyway, through `peekHome()`. Cleared on the
-    /// next open.
-    private var isPeekingHome = false
     /// The folders a file search looks in, already resolved, and the names it
     /// never shows. Resolving reads the home folder, which is far too much to
     /// do on a keystroke and never changes between two of them.
     private var fileScopeCache: [String] = []
-    private var fileIgnoreCache: [String] = []
     private var fileSearchPreferenceSignature: String?
     private var fileScopeLoadGeneration = 0
+
+    /// Read as the bar opens: an empty field shows nothing but itself.
+    private var compactMode = false
+    /// The suggestions were asked for anyway, through `peekHome()`.
+    private var isPeekingHome = false
 
     private func reloadPreferenceCaches() {
         pinOrderCache = storedPins
@@ -1051,31 +1100,25 @@ final class CommandBarService: ObservableObject {
         // source is on.
         disabledCache = CommandBarPreferences.disabledSources(
             from: UserDefaults.standard.string(forKey: DefaultsKey.commandBarDisabledSources) ?? "")
+        compactMode = UserDefaults.standard.bool(forKey: DefaultsKey.commandBarCompactMode)
         usageCache = CommandBarUsage.decode(
             UserDefaults.standard.string(forKey: DefaultsKey.commandBarUsage))
         shortcutCache = rowShortcuts
-        compactMode = UserDefaults.standard.bool(forKey: DefaultsKey.commandBarCompactMode)
-        hasCustomPosition = positionOffset != .zero
         reloadFileSearchCaches()
     }
 
     private func reloadFileSearchCaches() {
-        // A cached answer belongs to the scopes and ignores that produced it.
-        // Changing either invalidates pending and completed searches together.
+        // A cached answer belongs to the scopes that produced it. Changing them
+        // invalidates pending and completed searches together.
         let scopesRaw = UserDefaults.standard.string(forKey: DefaultsKey.commandBarFileScopes) ?? ""
-        let ignoresRaw = UserDefaults.standard.string(forKey: DefaultsKey.commandBarFileIgnores) ?? ""
         let enabled = isEnabled(.files)
-        let signature = "\(enabled)\0\(scopesRaw)\0\(ignoresRaw)"
+        let signature = "\(enabled)\0\(scopesRaw)"
         guard signature != fileSearchPreferenceSignature else { return }
         fileSearchPreferenceSignature = signature
         fileScopeLoadGeneration &+= 1
         let loadGeneration = fileScopeLoadGeneration
         fileSearch.reset()
         fileScopeCache = []
-        fileIgnoreCache = enabled
-            ? CommandBarFileSearchSupport.shippedIgnores
-                + CommandBarFileSearchSupport.decodeList(ignoresRaw)
-            : []
         let saved = CommandBarFileSearchSupport.decodeList(scopesRaw)
         guard enabled, !saved.isEmpty else { return }
         let home = NSHomeDirectory()
@@ -1194,8 +1237,8 @@ final class CommandBarService: ObservableObject {
     /// the ranking would leave half of it standing.
     func forgetLearnedRanking() {
         CommandBarLearning.forgetAll()
-        queryMemory.clear()
-        queryHabitStore.forgetAll()
+        queryMemory = CommandBarQueryMemory()
+        queryHabitStore = CommandBarQueryHabitStoreCache()
         preparedHabitQuery.reset()
         refreshAfterPreferenceChange()
     }
@@ -1387,10 +1430,6 @@ final class CommandBarService: ObservableObject {
             rows = []
             sectionTitles = [:]
             categoryChips = []
-            isShowingSuggestions = false
-            // The panel is on screen for this turn already, so a compact bar
-            // has to start collapsed rather than drop its footer a frame later.
-            setCompactHome(compactMode)
             return
         }
         if let builtLanguage, builtLanguage != L10n.shared.language {
@@ -1401,19 +1440,7 @@ final class CommandBarService: ObservableObject {
         case .search:
             let trimmed = query.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty {
-                let showsBrowse = CommandBarHome.showsBrowseList(
-                    compact: compactMode,
-                    hasCategory: activeCategory != nil,
-                    isPeeking: isPeekingHome)
-                if showsBrowse {
-                    categoryChips = Self.chipOrder.filter {
-                        !disabledCache.contains($0) && categoryHasContent($0)
-                    }
-                } else {
-                    // Skipped, not just hidden: this is the walk of the whole
-                    // catalog compact mode exists to avoid.
-                    categoryChips = []
-                }
+                categoryChips = Self.chipOrder.filter { isEnabled($0) && categoryHasContent($0) }
                 if let category = activeCategory {
                     let bar = FeatureStrings.commandBar(L10n.shared.language)
                     let content = CommandBarService.uniqued(categoryContent(category, bar: bar))
@@ -1428,21 +1455,23 @@ final class CommandBarService: ObservableObject {
                     sectionTitles = rows.isEmpty
                         ? [:]
                         : [0: categoryHeading(category, count: rows.count)]
-                } else if showsBrowse {
+                } else if CommandBarHome.isBare(compact: compactMode, query: trimmed, hasCategory: false,
+                                                isPeeking: isPeekingHome) {
+                    rows = []
+                    sectionTitles = [:]
+                } else {
                     let suggestions = suggestionRows()
                     rows = suggestions.rows
                     sectionTitles = suggestions.titles
-                } else {
-                    rows = []
-                    sectionTitles = [:]
                 }
-                isShowingSuggestions = !rows.isEmpty
             } else {
+                // Emptied again, the field is as bare as it opened.
+                isPeekingHome = false
                 // Two rows with one id is undefined behaviour in a SwiftUI
                 // list: the wrong one gets the click and the selection jumps.
                 // The providers are careful, but the list is stitched from six
                 // of them plus whatever the person saved, so the last word is
-                // here. Only on the typed list: the headings of the browse list
+                // here. Only on the typed list: the headings of the empty bar
                 // are keyed by position, and dropping a row under them would
                 // shift every heading below it.
                 rows = CommandBarService.uniqued(searchRows(for: trimmed))
@@ -1452,7 +1481,6 @@ final class CommandBarService: ObservableObject {
                 // into a lie about the whole bar.
                 sectionTitles = activeCategory.map { [0: categoryHeading($0, count: rows.count)] }
                     ?? [:]
-                isShowingSuggestions = false
             }
             // Typing always lands on the best match; a background load never
             // moves the selection at all.
@@ -1472,21 +1500,11 @@ final class CommandBarService: ObservableObject {
                 selectedIndex = 0
             }
             selectedID = rows.indices.contains(selectedIndex) ? rows[selectedIndex].id : nil
-            setCompactHome(CommandBarHome.isCollapsed(compact: compactMode,
-                                                      query: query,
-                                                      hasCategory: activeCategory != nil,
-                                                      isPeeking: isPeekingHome))
         case .argument, .confirm, .uninstallReview, .uninstallHomebrewConfirm, .actions, .naming,
              .capturingShortcut:
-            setCompactHome(false)
+            break
         }
         refreshPanelLayout()
-    }
-
-    /// Only publishes on a real change: this is asked on every keystroke, and
-    /// an unchanged value would re-render the whole panel for nothing.
-    private func setCompactHome(_ value: Bool) {
-        if isCompactHome != value { isCompactHome = value }
     }
 
     /// The same rows with any repeated id dropped, keeping the first, which is
@@ -1546,74 +1564,19 @@ final class CommandBarService: ObservableObject {
         let ids = CommandBarUsage.suggestionIDs(usage: usage,
                                                 available: offerable.map(\.id).filter { !pinnedIDs.contains($0) },
                                                 curated: CommandBarCatalog.curatedSuggestionIDs,
-                                                limit: max(0, 7 - pinnedRows.count))
+                                                limit: max(0, Self.suggestionLimit - pinnedRows.count))
         let suggestions = ids.compactMap { entriesByID[$0] }
         if !suggestions.isEmpty {
             titles[rows.count] = bar.suggestionsLabel
             rows.append(contentsOf: suggestions)
         }
 
-        // And then everything else, grouped by where it lives. Seven guesses
-        // never say how big the app is; this is where someone opening the bar
-        // for the first time finds out, by scrolling, with every row runnable.
-        // Apps and windows stay out: hundreds of them would bury the commands
-        // and they are what search is for.
-        var shown = Set(rows.map(\.id))
-        var order: [String] = []
-        var groups: [String: [CommandBarEntry]] = [:]
-        for entry in catalog where !shown.contains(entry.id) && !hidden.contains(entry.stableKey) {
-            guard allowed(entry) else { continue }
-            shown.insert(entry.id)
-            let group = browseGroup(for: entry, bar: bar)
-            if groups[group] == nil { order.append(group) }
-            // The heading already says it; the row saying it again is noise.
-            groups[group, default: []].append(entry.subtitle == group
-                                              ? entry.withSubtitle("") : entry)
-        }
-        for group in order {
-            guard let members = groups[group], !members.isEmpty else { continue }
-            titles[rows.count] = group
-            // Snippets and saved places are made by the person and have no
-            // natural end; fifty of one kind would bury every other group
-            // below it. Browsing shows a taste of each, and search finds
-            // the rest.
-            rows.append(contentsOf: members.prefix(Self.browseGroupLimit))
-        }
-
-        // What was copied comes last, behind a scroll: it belongs in the bar,
-        // but not on screen over whatever the person is doing every time it
-        // opens.
-        if isEnabled(.clipboard) {
-            let copied = CommandBarCatalog.clipboardBrowseEntries(limit: 6, bar: bar) {
-                [weak self] entry in
-                self?.paste(entry)
-            }.filter { !hidden.contains($0.stableKey) && shown.insert($0.id).inserted }
-            if !copied.isEmpty {
-                titles[rows.count] = bar.kindClipboard
-                rows.append(contentsOf: copied)
-            }
-        }
         return (rows, titles)
     }
 
-    /// The heading a row browses under. Most rows already carry the name of
-    /// their area as their caption; the ones whose caption is a live detail
-    /// (a battery reading, a folder path) are grouped by what they are.
-    private func browseGroup(for entry: CommandBarEntry,
-                             bar: CommandBarFeatureStrings) -> String {
-        switch CommandBarPreferences.source(ofRowID: entry.id) {
-        case .answers: return bar.kindAnswer
-        case .links: return bar.kindLink
-        case .snippets: return bar.kindSnippet
-        case .folders: return bar.kindFolder
-        case .actions, .apps, .menus, .windows, .quitApps, .uninstallApps, .settingsPages,
-             .macSettings, .clipboard, .emoji, .calculator, .selection, .files, .killProcess:
-            return entry.subtitle.isEmpty ? bar.everythingTitle : entry.subtitle
-        }
-    }
-
-    /// How many rows one group may show while browsing.
-    private static let browseGroupLimit = 12
+    /// How many rows the empty bar suggests, pins included: all of them in
+    /// sight at once. The rest is a category or a few letters away.
+    private static let suggestionLimit = 7
 
     /// How many rows each kind may contribute, so one provider never floods
     /// the list. Actions have no cap: they are what the bar is for.
@@ -1791,7 +1754,7 @@ final class CommandBarService: ObservableObject {
             } else {
                 fileSearch.schedule(query: trimmed,
                                     scopes: fileScopeCache,
-                                    patterns: fileIgnoreCache)
+                                    patterns: CommandBarFileSearchSupport.shippedIgnores)
             }
         } else {
             fileSearch.cancelPending()
@@ -1987,10 +1950,14 @@ final class CommandBarService: ObservableObject {
     /// list slides on every keystroke, so a resting pointer would keep
     /// stealing the selection back from the keyboard.
     func selectFromHover(_ index: Int) {
+        guard pointerHasMoved() else { return }
+        if case .actions = mode { selectAction(index) } else { select(index) }
+    }
+
+    private func pointerHasMoved() -> Bool {
         let location = NSEvent.mouseLocation
-        guard location != lastPointerLocation else { return }
-        lastPointerLocation = location
-        select(index)
+        defer { lastPointerLocation = location }
+        return location != lastPointerLocation
     }
 
     var selectedEntry: CommandBarEntry? {
@@ -2002,19 +1969,6 @@ final class CommandBarService: ObservableObject {
     /// the index, and ⌘K on one of those used to open an empty list.
     func entry(withID id: String) -> CommandBarEntry? {
         entriesByID[id] ?? rows.first { $0.id == id }
-    }
-
-    /// Which letters of a row's title the query literally matched. Empty while
-    /// showing suggestions: nothing was typed, so nothing should look matched.
-    func highlightOffsets(for entry: CommandBarEntry) -> Set<Int> {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard case .search = mode, !trimmed.isEmpty, !entry.isAnswer else { return [] }
-        if let emojiQuery = CommandBarSearch.emojiQuery(from: trimmed) {
-            return CommandBarSearch.highlightOffsets(title: entry.title, query: emojiQuery)
-        }
-        let split = CommandBarSearch.splitTrailingNumber(trimmed)
-        return CommandBarSearch.highlightOffsets(title: entry.title,
-                                                 query: split.number != nil ? split.text : trimmed)
     }
 
     // MARK: - App controls
@@ -2150,9 +2104,9 @@ final class CommandBarService: ObservableObject {
         return actions
     }
 
-    /// The other tones of the selected emoji, for the person whose default is
-    /// not the one this message wants. Usage still belongs to the same emoji;
-    /// the chosen tone applies only to this insertion, not the preference.
+    /// The other tones of the selected emoji. The one picked is inserted and
+    /// stays the tone emoji are offered in from then on, so nobody has to set
+    /// it anywhere. Usage still belongs to the same emoji.
     private func skinToneActions(for entry: CommandBarEntry) -> [RowAction] {
         // The id carries the emoji itself, untoned, so the base needs no lookup.
         guard let base = CommandBarPreferences.emojiIdentity(fromRowID: entry.id),
@@ -2165,6 +2119,7 @@ final class CommandBarService: ObservableObject {
                              title: character,
                              symbolName: "hand.raised") { [weak self] in
                 guard let self else { return }
+                UserDefaults.standard.set(tone.rawValue, forKey: DefaultsKey.commandBarEmojiSkinTone)
                 self.recordUsage(of: entry)
                 self.hide()
                 CommandBarCatalog.typeAtCursor(character)
@@ -2562,6 +2517,11 @@ final class CommandBarService: ObservableObject {
         actionIndex = next < 0 ? next + count : next
     }
 
+    private func selectAction(_ index: Int) {
+        guard actionIndex != index, actionRows.indices.contains(index) else { return }
+        actionIndex = index
+    }
+
     func runSelectedAction() {
         let actions = actionRows
         guard actions.indices.contains(actionIndex) else { return }
@@ -2733,12 +2693,14 @@ final class CommandBarService: ObservableObject {
         case .search:
             // A long query typed by mistake should be clearable without
             // throwing the whole session away; then Esc leaves the category,
-            // then it puts a peeked list away, and only from home does it
-            // close.
+            // then it puts the categories away, then a list the arrow brought
+            // up, and only from home does it close.
             if !query.isEmpty {
                 query = ""
             } else if activeCategory != nil {
                 setCategory(nil)
+            } else if showsCategories {
+                toggleCategories()
             } else if isPeekingHome {
                 isPeekingHome = false
                 refreshResults()
@@ -3288,7 +3250,8 @@ final class CommandBarService: ObservableObject {
 
     private func ensurePanel() -> NSPanel {
         if let panel { return panel }
-        let panel = KeyableBarPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380),
+        let metrics = CommandBarMetrics(.window)
+        let panel = KeyableBarPanel(contentRect: NSRect(x: 0, y: 0, width: metrics.width, height: metrics.fieldHeight),
                                     styleMask: [.borderless, .nonactivatingPanel],
                                     backing: .buffered,
                                     defer: false)
@@ -3300,8 +3263,9 @@ final class CommandBarService: ObservableObject {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let host = NSHostingController(rootView: CommandBarView())
-        host.sizingOptions = .preferredContentSize
+        let host = NSHostingController(rootView: CommandBarView(presentation: .window))
+        // The window's height moves on its own; the bar draws from its top.
+        host.sizingOptions = []
         panel.contentViewController = host
         self.panel = panel
         return panel
@@ -3313,15 +3277,16 @@ final class CommandBarService: ObservableObject {
     /// below a field that never moves. Wherever the person dragged the bar
     /// away from that spot is added on, so the choice survives the close.
     private func position(_ panel: NSPanel, animated: Bool = false) {
-        panel.contentViewController?.view.layoutSubtreeIfNeeded()
-        let size = panel.contentViewController?.view.fittingSize ?? NSSize(width: 560, height: 380)
+        let size = fittingSize(of: panel)
         // Decided once, here: moving the pointer to another display while
         // typing must not clamp the panel against a screen it is not on.
         let screen = NSScreen.pointerVisibleFrame
         panelScreen = screen
-        let offset = positionOffset
-        let origin = CommandBarPreferences.clampedPanelOrigin(
-            size: size, in: screen, offset: offset)
+        // Where a full list has room under the field, however little it opens with.
+        let metrics = CommandBarMetrics(.window)
+        let room = CGSize(width: size.width, height: max(size.height, metrics.fieldHeight + metrics.listCeiling))
+        var origin = CommandBarPreferences.clampedPanelOrigin(size: room, in: screen, offset: positionOffset)
+        origin.y += room.height - size.height
         panel.setFrame(NSRect(origin: origin, size: size),
                        display: true,
                        animate: animated)
@@ -3342,12 +3307,10 @@ final class CommandBarService: ObservableObject {
         guard let panel else { return }
         let screen = panel.screen?.visibleFrame ?? panelScreen ?? NSScreen.pointerVisibleFrame
         panelScreen = screen
-        let draggedOffset = CGSize(
-            width: panel.frame.midX - screen.midX,
-            height: panel.frame.maxY - (screen.minY + screen.height * 0.72))
-        let origin = CommandBarPreferences.clampedPanelOrigin(
-            size: panel.frame.size, in: screen, offset: draggedOffset)
+        let origin = Self.reachableOrigin(of: panel.frame, in: screen)
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        // Pulled off the island it floats for now, and opens there again.
+        guard home == nil else { return }
         let offset = CGSize(width: panel.frame.midX - screen.midX,
                             height: panel.frame.maxY - (screen.minY + screen.height * 0.72))
         let encoded = CommandBarPreferences.encodePositionOffset(offset)
@@ -3356,15 +3319,120 @@ final class CommandBarService: ObservableObject {
         } else {
             UserDefaults.standard.set(encoded, forKey: DefaultsKey.commandBarPositionOffset)
         }
-        hasCustomPosition = !encoded.isEmpty
     }
 
-    /// The way back: a double-click on the mark, or the button in Settings,
-    /// returns the bar to the spot it opens on by default, with the same
-    /// short slide it took on the way there.
+    /// The corner that brings a bar let go of at `frame` wholly onto `screen`.
+    private static func reachableOrigin(of frame: NSRect, in screen: NSRect) -> CGPoint {
+        CommandBarPreferences.clampedPanelOrigin(size: frame.size, in: screen, offset: CGSize(
+            width: frame.midX - screen.midX, height: frame.maxY - (screen.minY + screen.height * 0.72)))
+    }
+
+    /// Follows a press beside the controls of a bar the island holds.
+    func pullBar(in window: NSWindow) {
+        guard presentation != .window else { return }
+        // Brought in unseen at the press, the bar is ready the moment it comes off.
+        if presentation == .island, let panel, let frame = frameInIsland {
+            panelMotion.stop()
+            panel.animationBehavior = .none
+            panel.alphaValue = 0
+            panel.setFrame(frame, display: true)
+            panel.orderFrontRegardless()
+        }
+        pull.follow(in: window, hanging: presentation == .droplet ? panel : nil) { [self] start in
+            letGo(heldAt: start)
+        } dropped: { [self] in
+            finishPull()
+        }
+        if presentation == .island { panel?.orderOut(nil) }
+    }
+
+    /// The bar's window laid over the bar in the open island, row on row.
+    private var frameInIsland: NSRect? {
+        guard let bar = NotchService.shared.commandBarFrame else { return nil }
+        let metrics = CommandBarMetrics(.window)
+        let lift = (metrics.fieldHeight - CommandBarMetrics(.island).fieldHeight) / 2
+        return NSRect(x: bar.minX - metrics.inset, y: bar.minY,
+                      width: bar.width + metrics.inset * 2, height: bar.height + lift)
+    }
+
+    /// The bar comes off the island as the window it floats in, with all it
+    /// shows. Out of the open island it starts as large as it was in there
+    /// and opens to its own size in the hand, while the island folds behind it.
+    private func letGo(heldAt start: CGPoint) -> NSPanel? {
+        let inIsland = frameInIsland
+        guard let panel, presentation == .droplet || presentation == .island && inIsland != nil else { return nil }
+        let origin = presentation
+        home = origin
+        presentation = .window
+        panelScreen = NSScreen.pointerVisibleFrame
+        if NotchSupport.usesHapticFeedback() {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        CommandBarDroplet.shared.cancel()
+        // Over the island it comes out of, until it is let go.
+        panel.level = NotchPanel.normalLevel
+        panel.hasShadow = true
+        guard origin == .island, let frame = inIsland else {
+            panel.orderFrontRegardless()
+            return panel
+        }
+        let caret = (islandHost?.firstResponder as? NSTextView)?.selectedRange()
+        let size = fittingSize(of: panel)
+        panel.setFrame(frame, display: true)
+        panel.alphaValue = 1
+        panel.orderFrontRegardless()
+        Self.fadeIn(panel, over: 0.08)
+        installMonitors(for: panel)
+        NotchService.shared.dismissCommandBar()
+        islandHost = nil
+        panel.makeKey()
+        if focusField(in: panel), let caret, let editor = panel.firstResponder as? NSTextView,
+           NSMaxRange(caret) <= (editor.string as NSString).length {
+            editor.setSelectedRange(caret)
+        }
+        panelMotion.grow(panel, to: size, around: (start.x - frame.minX) / frame.width)
+        pull.stretch()
+        return panel
+    }
+
+    /// Let go of, the bar stays there, or glides back onto the screen.
+    private func finishPull() {
+        guard let panel, panel.isVisible else { return }
+        let screen = panel.screen?.visibleFrame ?? panelScreen ?? NSScreen.pointerVisibleFrame
+        panelScreen = screen
+        var frame = pull.frame(at: fittingSize(of: panel))
+        frame.origin = Self.reachableOrigin(of: frame, in: screen)
+        pull.settle(panel, in: frame) { panel.level = .floating }
+    }
+
+    /// Puts a bar pulled off the island back on it.
+    private func returnToIsland() {
+        guard let panel, panel.isVisible, let home else { return }
+        if home == .island {
+            guard let host = NotchService.shared.claimCommandBarKeyboard() else { return }
+            let frame = panel.frame
+            self.home = nil
+            pull.stop()
+            panelMotion.stop()
+            islandHost = host
+            presentation = .island
+            panel.orderOut(nil)
+            CommandBarDroplet.shared.retract(from: frame)
+            present(panel, reopening: false)
+        } else if let island = NotchService.shared.commandBarDropSource() {
+            self.home = nil
+            dropSource = island
+            presentation = .droplet
+            pull.settle(panel, in: hangingFrame(of: panel, below: island.frame)) { panel.hasShadow = false }
+        }
+    }
+
+    /// The way back: a double-click beside the bar's controls returns it to
+    /// the spot it opens on by default, sliding there, or to the island it
+    /// was pulled from.
     func resetPanelPosition() {
+        guard home == nil else { returnToIsland(); return }
         UserDefaults.standard.removeObject(forKey: DefaultsKey.commandBarPositionOffset)
-        hasCustomPosition = false
         guard let panel, panel.isVisible, presentation == .window else { return }
         position(panel, animated: true)
     }
@@ -3516,7 +3584,6 @@ final class CommandBarService: ObservableObject {
                     // follow the keys the person sees.
                     switch key {
                     case "n":
-                        // Same ↓ in the footer's own hint.
                         if case .actions = self.mode {
                             self.moveActionSelection(1)
                         } else if !self.peekHome() {

@@ -376,11 +376,15 @@ final class NotchService: ObservableObject {
         didSet {
             guard oldValue != heldDrag else { return }
             musicSwipe.cancel()
-            if heldDrag { dragTouches.start() } else { dragTouches.stop() }
         }
     }
     private let dragTouches = DragTouchFilter()
-    private var capturePreviewDragging = false
+    private var capturePreviewDragging = false {
+        didSet {
+            guard oldValue != capturePreviewDragging else { return }
+            if capturePreviewDragging { dragTouches.start() } else { dragTouches.stop() }
+        }
+    }
     private var shelfDragExitWork: DispatchWorkItem?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var subscriptions = Set<AnyCancellable>()
@@ -1392,10 +1396,7 @@ final class NotchService: ObservableObject {
 
     var contentSize: CGSize { expandedGeometry.contentSize(for: expandedSize) }
     var usesGlassSurface: Bool {
-        // The Command Bar keeps the island black, as its drop is: it changes
-        // height with every keystroke, and the glass is drawn a frame behind
-        // the shape, which showed rows outside it for that frame.
-        (expanded && !showingCommandBar) || dragPlaceholder || noticeExpanded
+        expanded || dragPlaceholder || noticeExpanded
     }
 
     /// Persistent red mute indicator on the right wing of the Dynamic Island
@@ -1423,14 +1424,22 @@ final class NotchService: ObservableObject {
             && (MicMuteService.shared.isMuted || MicMuteService.shared.warning != nil)
     }
 
-    /// The indicator's glyph, as tall as the strip's own readings.
+    /// The indicator's glyph. A slashed microphone stands a tenth taller than
+    /// its font size, which here makes it as tall as the mark across the strip.
     var persistentMicMuteGlyphSize: CGFloat {
-        min(15, max(11, (geometry.stripHeight - 6) * 0.52))
+        min(11.5, max(9.5, (geometry.stripHeight - 6) * 0.4))
     }
 
-    /// The box the glyph is centred in.
+    /// The box the glyph is centred in, as large as the leading mark's, so the
+    /// two stand as far from their ends of the island.
     var persistentMicMuteBoxWidth: CGFloat {
-        (persistentMicMuteGlyphSize + 3).rounded()
+        (persistentMicMuteGlyphSize + 6).rounded()
+    }
+
+    /// From the strip's round end to the glyph's box, as the leading mark keeps it.
+    private var persistentMicMuteEdge: CGFloat {
+        let box = persistentMicMuteBoxWidth
+        return compactActivityGeometry.compactActivityEdgeInset(boxHeight: box, radius: box / 2)
     }
 
     /// Bare around a camera capsule, the indicator takes a wing of its own and
@@ -1447,8 +1456,7 @@ final class NotchService: ObservableObject {
     var persistentMicMuteSlot: CGFloat {
         let strip = compactActivityGeometry
         let box = persistentMicMuteBoxWidth
-        let glyph = persistentMicMuteGlyphSize
-        let edge = strip.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
+        let edge = persistentMicMuteEdge
         if persistentMicMuteSymmetric { return (NotchLayout.compactEdgeGap + box + edge).rounded() }
         // A strip's trailing reading already stands this far in from its end.
         let reading = min(16, strip.compactActivityContentHeight - 6) * 0.72
@@ -1502,9 +1510,7 @@ final class NotchService: ObservableObject {
     /// moves only the outline, as it does for the strip.
     var persistentMicMuteCentreFromCamera: CGFloat {
         measuring {
-            let glyph = persistentMicMuteGlyphSize
-            let edge = compactActivityGeometry.compactActivityEdgeInset(boxHeight: glyph, radius: glyph / 2)
-            return persistentMicMuteStripRight + persistentMicMuteSlot - edge - persistentMicMuteBoxWidth / 2
+            persistentMicMuteStripRight + persistentMicMuteSlot - persistentMicMuteEdge - persistentMicMuteBoxWidth / 2
         }
     }
 
@@ -1709,12 +1715,12 @@ final class NotchService: ObservableObject {
         return NotchHoverEmphasis.liftUp(geometry: geometry, drop: hoverDrop)
     }
 
-    /// The open island around the Command Bar: the bar's width within the
-    /// island's margins, and its height below the camera.
+    /// The open island around the Command Bar: as wide as any other page, and
+    /// as tall as the bar below the camera.
     var commandBarSurfaceSize: CGSize {
-        let width = max(geometry.cameraWidth + 80, CommandBarView.width + NotchLayout.horizontalInset * 2)
-        let height = geometry.safeContentTop + (commandBarHeight ?? CommandBarView.fieldHeight) + NotchLayout.bottomInset
-        return CGSize(width: min(geometry.screen.width - 24, width), height: min(geometry.screen.height - 48, height))
+        let field = CommandBarMetrics(.island).fieldHeight
+        return CGSize(width: geometry.expandedWidth,
+                      height: geometry.commandBarHeight(around: commandBarHeight ?? field, field: field))
     }
 
     /// A floating capsule's closed strips run from one round end to the
@@ -2843,7 +2849,7 @@ final class NotchService: ObservableObject {
                 RecentCaptureService.shared.showHistoryWindow(origin: .dynamicIsland)
             case .shelf:
                 if let module = tool.islandModule(availableModules: modules) { select(module) }
-                else { perform { FileCacheService.shared.summon() } }
+                else { perform { FileCacheService.shared.summon(origin: .dynamicIsland) } }
             case .textSnippets:
                 if SnippetPresentationRouting.opensInIsland(origin: .dynamicIsland),
                    let module = tool.islandModule(availableModules: modules) { select(module) }
@@ -2921,9 +2927,9 @@ final class NotchService: ObservableObject {
         return true
     }
 
-    func openShelf() -> Bool {
-        guard NotchSupport.routesShelf(), acceptsUserInteraction else { return false }
-        open(.files)
+    func openShelf(origin: CapturePresentationRouting.Origin = .external, toggle: Bool = false) -> Bool {
+        guard IslandPageRouting.files.opensInIsland(origin: origin), acceptsUserInteraction else { return false }
+        if toggle, expanded, selected == .files, !showingSections, !showingCommandBar { collapse() } else { open(.files) }
         return true
     }
 
@@ -3865,6 +3871,7 @@ final class NotchService: ObservableObject {
         var presented = expanded ? expandedGeometry : geometry
         presented.surfaceShift = surfaceShift
         presented.surfaceLift = surfaceLift
+        if showingCommandBar { presented = presented.aroundCommandBar }
         applyShrinkingPageClipOverflow(to: size, transition: contentTransition, turnsHubPage: turnsHubPage)
         windowHost?.setContentRestingHeight(hoverCentredContentHeight)
         windowHost?.present(size: size, geometry: presented, animated: animated,
@@ -7077,33 +7084,38 @@ final class NotchService: ObservableObject {
 
 extension NotchService {
     /// Where a drop for the Command Bar leaves the closed island: its visible
-    /// shape on screen, a capsule without the margins it floats in, or nil
-    /// when the island cannot show one. The bar opens on the display the
-    /// pointer is on, so the island must be there.
-    func commandBarDropSource() -> CGRect? {
+    /// shape on screen, without its shoulders and the margins a capsule
+    /// floats in, or nil when the island cannot show one. The bar opens on
+    /// the display the pointer is on, so the island must be there.
+    func commandBarDropSource() -> CommandBarIsland? {
         guard acceptsSystemFeedback, !hiddenUntilHover, !fullscreenCompact, !expanded,
               panel?.isVisible == true, let frame = windowHost?.visibleFrame, !frame.isEmpty,
               // The top pixel row is the screen's too, where CGRect.contains says no.
               NSMouseInRect(NSEvent.mouseLocation, geometry.screen, false) else { return nil }
-        let gap = geometry.floatingGap ?? 0
-        return frame.insetBy(dx: 0, dy: min(gap, frame.height / 2 - 1))
+        return CommandBarIsland(closed: frame, geometry: geometry)
     }
 
-    /// Opens the island around the Command Bar and hands over its panel,
-    /// which then holds the keyboard. Nil when the island cannot open here.
-    func presentCommandBar() -> NSPanel? {
+    /// Hands over the island's panel with the keyboard in it, still closed, so
+    /// keys typed right after the shortcut wait there for the bar's field.
+    /// `openCommandBar(height:)` follows in the same turn of the main loop.
+    /// Nil when the island cannot open here.
+    func claimCommandBarKeyboard() -> NSPanel? {
         guard NotchSupport.isEnabled(), acceptsUserInteraction, !hiddenInFullscreen,
               !heldDrag, NSMouseInRect(NSEvent.mouseLocation, geometry.screen, false), let panel else { return nil }
-        // The keyboard first, before the island changes shape, so keys typed
-        // right after the shortcut wait here for the bar's field.
         panel.acceptsKeyFocus = true
         panel.makeKey()
+        return panel
+    }
+
+    /// Opens the island around the Command Bar, straight to the height the bar has.
+    func openCommandBar(height: CGFloat) {
         (NSApp.delegate as? AppDelegate)?.closePopover(preservingNotch: true)
         hoverState.open()
         hoverWork?.cancel()
         if !expanded { removeHoverExitMonitors() }
         mutatePresentation(transitionContent: expanded ? .replace : .reveal) {
             showingCommandBar = true
+            commandBarHeight = height
             showingSections = false
             openedByHover = false
             expanded = true
@@ -7112,8 +7124,15 @@ extension NotchService {
         inside = windowHost?.containsHover(NSEvent.mouseLocation) == true
         installEventMonitors()
         syncVisibleConsumers()
-        panel.makeKey()
-        return panel
+        panel?.makeKey()
+    }
+
+    /// The bar inside the open island, on screen.
+    var commandBarFrame: CGRect? {
+        guard showingCommandBar, let island = windowHost?.visibleFrame else { return nil }
+        let width = geometry.contentWidth, top = island.maxY - geometry.commandBarTop
+        let height = min(max(0, top - island.minY), commandBarHeight ?? CommandBarMetrics(.island).fieldHeight)
+        return CGRect(x: island.midX - width / 2, y: top - height, width: width, height: height)
     }
 
     /// Puts `window` just under the island's, so what grows out of its edge

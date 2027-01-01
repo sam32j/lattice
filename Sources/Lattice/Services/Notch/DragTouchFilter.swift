@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 /// Keeps the trackpad's raw touches out of the app while a file is dragged out
-/// of the island. macOS moves the picture from this app, one waiting event at a
+/// of it, from the island or a window. macOS moves the picture from this app, one waiting event at a
 /// time, and a finger resting on the trackpad sends twice as many touches as
 /// moves: with both in the queue the picture falls further behind the pointer
 /// the longer the drag goes on. Moves, clicks and swipes between spaces are

@@ -4,7 +4,7 @@
 import Combine
 import Foundation
 
-/// The production catalog rebuild, grouping and VoiceOver label, with only
+/// The production catalog rebuild and VoiceOver label, with only
 /// the microphone row and a controllable publisher behind the open bar.
 enum CommandBarMicMuteTests {
     enum AppFeature {
@@ -91,11 +91,10 @@ enum CommandBarMicMuteTests {
                      "losing coverage without toggling refreshes the visible microphone row")
         bar.rebuildCatalog()
         guard let row = bar.catalog.first else { return suite.expect(false, "missing microphone action") }
-        suite.expect(bar.browseGroup(for: row, bar: bar.text) == "Microphone tools" && !row.needsPrompt,
-                     "a partial mute stays runnable under the microphone group")
-        let browseLabel = bar.accessibilityLabel(row.withSubtitle(""))
-        suite.expect(browseLabel.contains(partialMsg) && browseLabel.contains(bar.text.stateOn),
-                     "the browsed action announces both the active feature and the unconfirmed microphone")
+        suite.expect(!row.needsPrompt, "a partial mute stays runnable")
+        let label = bar.accessibilityLabel(row)
+        suite.expect(label.contains(partialMsg) && label.contains(bar.text.stateOn),
+                     "the action announces both the active feature and the unconfirmed microphone")
         let partial = bar.refreshes
         mic.warning = nil
         waitForRefresh(after: partial)

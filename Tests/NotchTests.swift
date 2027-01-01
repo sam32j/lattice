@@ -2472,7 +2472,24 @@ enum NotchTests {
         defaults.set(false, forKey: DefaultsKey.notchShelf)
         suite.expect(NotchSupport.showsFiles(in: defaults) && !NotchSupport.routesShelf(in: defaults),
                "choosing a separate window keeps the choice on offer while the shelf stays out of the island")
-        defaults.set(true, forKey: DefaultsKey.notchShelf)
+        // File Cache opens by the same choice as the Scratchpad and snippets.
+        let fileRoute = IslandPageRouting.files
+        suite.expect(fileRoute.preference(in: defaults) == .floatingWindow,
+               "files kept out of the island before the choice existed read as Floating Window")
+        fileRoute.setPreference(.automatic, in: defaults)
+        suite.expect(NotchSupport.routesShelf(in: defaults) && !fileRoute.opensInIsland(origin: .floatingWindow, in: defaults),
+               "Automatic takes dragged files in at the island and stays on the surface in use")
+        defaults.set(LauncherShortcutTarget.floatingWindow.rawValue, forKey: DefaultsKey.launcherShortcutTarget)
+        suite.expect(!NotchSupport.routesShelf(in: defaults) && fileRoute.opensInIsland(origin: .dynamicIsland, in: defaults),
+               "Automatic follows where Lattice opens, but a click in the island stays there")
+        fileRoute.setPreference(.dynamicIsland, in: defaults)
+        suite.expect(NotchSupport.routesShelf(in: defaults), "Dynamic Island takes files in wherever Lattice opens")
+        defaults.removeObject(forKey: DefaultsKey.launcherShortcutTarget)
+        fileRoute.setPreference(.floatingWindow, in: defaults)
+        suite.expect(NotchSupport.showsFiles(in: defaults) && !NotchSupport.routesShelf(in: defaults)
+                     && !fileRoute.opensInIsland(origin: .dynamicIsland, in: defaults),
+               "Floating Window moves File Cache but leaves the island its page")
+        defaults.removeObject(forKey: fileRoute.key)
         defaults.set(false, forKey: DefaultsKey.shelfEnabled)
         suite.expect(!NotchSupport.modules(in: defaults).contains(.files), "unavailable shelf leaves no notch surface")
         defaults.set(false, forKey: AppFeature.notch.availabilityKey)

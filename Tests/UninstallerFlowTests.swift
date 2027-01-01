@@ -156,7 +156,9 @@ enum UninstallerFlowTests {
         var savedQuery = ""
         var aliasWarning: String?
         var activeCategory: String?
+        var showsCategories = false
         var isPeekingHome = false
+        func toggleCategories() { showsCategories.toggle() }
         var cachedApps: [InstalledApps.InstalledApp] = []
         struct Entry { let uninstallAppURL: URL? }
         var uninstallSelectionEntries: [Entry] = []

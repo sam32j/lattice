@@ -118,7 +118,7 @@ enum CommandBarEmojiContract {
             for action in actions {
                 defaults.removeObject(forKey: DefaultsKey.commandBarUsage)
                 defaults.removeObject(forKey: DefaultsKey.commandBarQueryHabits)
-                service.queryHabitStore.forgetAll()
+                service.queryHabitStore = .init()
                 service.mode = .actions
                 service.savedQuery = ":thumb"
                 service.query = ""
@@ -126,26 +126,28 @@ enum CommandBarEmojiContract {
                 action.run()
                 let usage = CommandBarUsage.decode(defaults.string(forKey: DefaultsKey.commandBarUsage))
                 suite.expect(usage[thumbID]?.count == 1 && usage.count == 1,
-                             "a one-off tone records exactly one use under the original emoji")
+                             "a picked tone records exactly one use under the original emoji")
                 suite.expect(service.queryMemory.boost(query: "thumb", id: thumbID) > 0,
-                             "a one-off tone learns the search saved before opening actions")
+                             "a picked tone learns the search saved before opening actions")
                 suite.expect(EmojiQueryHabits.boost(
                     for: thumbID,
                     preparedQuery: EmojiQueryHabits.prepare("thumb", key: CommandBarQueryHabits.key),
                     store: service.queryHabitStore.store, now: Date().timeIntervalSince1970) > 0,
-                             "a one-off tone learns searches in memory for the current session")
+                             "a picked tone learns searches in memory for the current session")
                 suite.expect(EmojiQueryHabits.boost(
                     for: thumbID,
                     preparedQuery: EmojiQueryHabits.prepare("thumb", key: CommandBarQueryHabits.key),
                     store: Service().queryHabitStore.store, now: Date().timeIntervalSince1970) > 0,
                              "a new service restores the chosen emoji's search priority")
                 suite.expect(!service.isVisible && Catalog.typed.last == action.title,
-                             "the one-off action closes the bar and inserts the chosen tone")
-                suite.expect(defaults.string(forKey: DefaultsKey.commandBarEmojiSkinTone) == tone.rawValue
+                             "the tone action closes the bar and inserts the chosen tone")
+                let picked = tones.first { CommandBarEmoji.applying($0, to: "👍") == action.title }
+                suite.expect(picked != nil && defaults.string(forKey: DefaultsKey.commandBarEmojiSkinTone) == picked?.rawValue
                              && defaults.string(forKey: DefaultsKey.commandBarPins) == pins,
-                             "one-off insertion preserves the default tone and stored pins")
+                             "the tone picked is the one emoji come in from then on, and pins stay")
+                defaults.set(tone.rawValue, forKey: DefaultsKey.commandBarEmojiSkinTone)
             }
-            // A different preference may change after the one-off insertion.
+            // A different preference may change after the insertion.
             defaults.set("emoji", forKey: DefaultsKey.commandBarDisabledSources)
             defaults.set("", forKey: DefaultsKey.commandBarDisabledSources)
             let reopened = Catalog.emojiEntries(bar: .enUS).first { $0.id == thumbID }!
