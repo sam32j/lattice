@@ -75,10 +75,6 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.stayAwakeSettings(language).lidBatteryTitle, destination: FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLidBattery), feature: .keepAwake, shownWhen: nil, shownIf: .hasInternalBattery, aliases: [FeatureStrings.stayAwakeSettings(language).lidTitle, FeatureStrings.stayAwakeSettings(language).batteryTitle, "lid", "clamshell", "battery", "battery limit"]),
                 SettingsSearchEntry(title: FeatureStrings.notchModernSettings(language).showLiveActivity, destination: FeatureSettingsDestination(.energy, sectionAnchor: .keepAwakeLiveActivity), feature: .keepAwake, shownWhen: DefaultsKey.notchEnabled, shownIf: nil, aliases: [FeatureStrings.notchModernSettings(language).stayAwakeSession, "live activity", "stay awake"]),
             ]
-        case .fanControl:
-            return [
-                SettingsSearchEntry(title: FeatureStrings.fanControl(language).title, destination: FeatureSettingsDestination(.fanControl), feature: .fanControl, shownWhen: nil, shownIf: nil, aliases: ["fan", "fans", "fan speed", "fan curve", "rpm", "cooling"]),
-            ]
         case .general:
             return [
                 SettingsSearchEntry(title: s.launchAtLogin, destination: FeatureSettingsDestination(.general, sectionAnchor: .generalLogin), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["startup", "start at login", "auto start", "login"]),
@@ -107,6 +103,7 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).readingsTitle, destination: FeatureSettingsDestination(.monitorMenuBar, sectionAnchor: .monitorMenuBarReadings), feature: nil, shownWhen: nil, shownIf: .menuBarReadingsAvailable, aliases: ["menu bar", "cpu", "gpu", "memory", "network", "disk", "power", "fans"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).styleTitle, destination: FeatureSettingsDestination(.monitorMenuBar, sectionAnchor: .monitorMenuBarStyle), feature: nil, shownWhen: nil, shownIf: nil, aliases: [s.monitorSeparateMenuBarMetrics, s.menuBarSpacingLabel, "menu bar spacing", "compact", "bars", "values"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).menuBarTitle, destination: FeatureSettingsDestination(.monitorMenuBar), feature: nil, shownWhen: nil, shownIf: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.fanControl(language).title, destination: FeatureSettingsDestination(.fanControl), feature: .fanControl, shownWhen: nil, shownIf: nil, aliases: ["fan", "fans", "fan speed", "fan curve", "rpm", "cooling"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).refreshTitle, destination: FeatureSettingsDestination(.monitor, sectionAnchor: .monitorRefresh), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["refresh rate", "polling", "interval"]),
                 SettingsSearchEntry(title: FeatureStrings.monitorAlerts(language).section, destination: FeatureSettingsDestination(.monitor, sectionAnchor: .monitorAlerts), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["cpu alert", "temperature", "memory alert", "disk alert", "battery alert"]),
             ]
