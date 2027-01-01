@@ -123,6 +123,9 @@ def main():
           + declaration("Sources/Lattice/Services/LatticeHub/StayAwakeHubActions.swift", "    func reconcileHubSession(")
           + "}\n}\n")
     controls_support = "Sources/Lattice/Services/LatticeHub/LatticeHubControlsSupport.swift"
+    write("AppearanceSwitch.swift", "import Foundation\nextension AppearanceSwitchContract {\nfinal class Service: Fixture {\n"
+          + declaration("Sources/Lattice/Services/QuickTools/QuickTogglesService.swift", "    func toggleDarkMode(")
+          + "}\n}\n")
     write("HubControlPreferences.swift", "import Foundation\nextension HubControlActionTests {\n"
           + "typealias HubControlAction = Action\nfinal class ControlPreferences: PreferenceState {\n"
           + declaration(controls_support, "    var hiddenControlsSet:").replace("UserDefaults.standard", "defaults")

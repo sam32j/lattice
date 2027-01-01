@@ -32,12 +32,15 @@ final class QuickTogglesService: ObservableObject {
     private var trashConfirmationPending = false
     private let darkModeHotkey = QuickToolHotkey(id: 26)
     private var appearanceObserver: NSObjectProtocol?
+    /// The switch a control has asked for, while its icon turns over.
+    private var appearanceSwitch: DispatchWorkItem?
 
     private init() {
         systemAppearanceIsDark = Self.appearanceTheme?.get()
         appearanceObserver = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
-            self?.systemAppearanceIsDark = Self.appearanceTheme?.get()
+            guard let self, self.appearanceSwitch == nil else { return }
+            self.systemAppearanceIsDark = Self.appearanceTheme?.get()
         }
         syncWithPreferences()
         DesktopCurtainService.shared.syncWithPreferences()
@@ -70,7 +73,7 @@ final class QuickTogglesService: ObservableObject {
     }
 
     /// Current system appearance, from the same WindowServer switch the toggle
-    /// flips; nil when the symbol is unavailable. Kept rather than asked for:
+    /// flips, or the one it is about to take; nil when the symbol is unavailable. Kept rather than asked for:
     /// controls read it whenever they are drawn, and an answer from the window
     /// server can take several frames while the island is opening.
     @Published private(set) var systemAppearanceIsDark: Bool?
@@ -102,16 +105,31 @@ final class QuickTogglesService: ObservableObject {
     /// the same switch System Settings flips: instant, system wide and with
     /// no Automation consent involved. The symbol is resolved lazily and
     /// guarded; without it the row reports the failure instead of crashing.
-    func toggleDarkMode() {
+    ///
+    /// The switch redraws every window on the system and holds up the main
+    /// thread, so a control lets its icon turn over first. Pressed again before
+    /// that, it turns back.
+    func toggleDarkMode(afterIcon: Bool = false) {
         guard QuickToggleAction.darkMode.isAvailable else { return }
         guard let theme = Self.appearanceTheme else {
             finishRun(.darkMode, state: .failed)
             return
         }
-        let target = !theme.get()
+        let pending = appearanceSwitch
+        pending?.cancel()
+        appearanceSwitch = nil
+        let current = theme.get()
+        let target = pending == nil ? !current : current
         states[.darkMode] = nil
-        theme.set(target)
         systemAppearanceIsDark = target
+        guard target != current else { return }
+        guard afterIcon, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return theme.set(target) }
+        let work = DispatchWorkItem { [weak self] in
+            self?.appearanceSwitch = nil
+            theme.set(target)
+        }
+        appearanceSwitch = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + GlassIconMotion.changeDuration, execute: work)
     }
 
     // MARK: - Trash

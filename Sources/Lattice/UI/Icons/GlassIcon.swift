@@ -139,7 +139,8 @@ extension ShapeStyle where Self == Color {
 struct GlassIconMotion {
     static let duration = 0.62
     /// From one state of an icon to the other.
-    static let change = Animation.timingCurve(0.4, 0, 0.15, 1, duration: 0.45)
+    static let change = Animation.timingCurve(0.4, 0, 0.15, 1, duration: changeDuration)
+    static let changeDuration = 0.45
     /// From 0 to 1 and back, how far the layers are apart.
     let parting: CGFloat
     /// Where the light is, from 0 before the icon to 1 past it.
