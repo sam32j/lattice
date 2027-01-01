@@ -3359,7 +3359,9 @@ final class CommandBarService: ObservableObject {
         home = origin
         presentation = .window
         panelScreen = NSScreen.pointerVisibleFrame
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        if NotchSupport.usesHapticFeedback() {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
         CommandBarDroplet.shared.cancel()
         // Over the island it comes out of, until it is let go.
         panel.level = NotchPanel.normalLevel
