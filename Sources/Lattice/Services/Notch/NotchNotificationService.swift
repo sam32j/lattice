@@ -337,8 +337,10 @@ final class NotchNotificationService: ObservableObject {
                     self.hidesNative = hidden
                     self.scheduleNativeRestore(after: retryDelay)
                     // Closed instead, so later passes do not move its window again.
-                    self.shownIDs.subtract(failed)
-                    for id in failed where self.closingIDs.insert(id).inserted { self.closeNative(id) }
+                    // One the island let go of in the meantime stays with macOS.
+                    for id in failed where self.shownIDs.remove(id) != nil && self.closingIDs.insert(id).inserted {
+                        self.closeNative(id)
+                    }
                 }
             }
         }
