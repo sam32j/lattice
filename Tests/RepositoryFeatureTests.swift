@@ -1062,6 +1062,12 @@ enum RepositoryFeatureTests {
             try fm.createSymbolicLink(atPath: caskDir.appending(path: "app--1.0.dmg").path,
                                       withDestinationPath: "../downloads/bbb--cask.dmg")
             try Data(repeating: 4, count: 50_000).write(to: cellarFoo.appending(path: "libfoo.dylib"))
+            func addReceipt(to keg: URL, asDependency: Bool) throws -> UInt64 {
+                let receipt = Data(#"{"installed_as_dependency": \#(asDependency), "installed_on_request": \#(!asDependency)}"#.utf8)
+                try receipt.write(to: keg.appending(path: "INSTALL_RECEIPT.json"))
+                return UInt64(receipt.count)
+            }
+            let fooReceipt = try addReceipt(to: cellarFoo, asDependency: true)
 
             let brew = tmpRoot.appending(path: "bin/brew").path
             let snapshot = HomebrewCleanupInspector.unreferencedDownloads(in: cacheDir, brewPath: brew)
@@ -1070,7 +1076,7 @@ enum RepositoryFeatureTests {
                 brewPath: brew,
                 alreadyListedPaths: []
             )
-            suite.expect(snapshot.count == 1 && snapshot.totalBytes == 84_000 && kegBytes == 50_000,
+            suite.expect(snapshot.count == 1 && snapshot.totalBytes == 84_000 && kegBytes == 50_000 + fooReceipt,
                    "Homebrew cleanup inspector counts only unreferenced downloads and uncounted autoremove kegs")
             try fm.removeItem(at: orphanFile)
             let removed = HomebrewCleanupInspector.removed(from: snapshot)
@@ -1092,24 +1098,27 @@ enum RepositoryFeatureTests {
             suite.expect(whileLocked.totalBytes == 9_000 && unlocked.totalBytes == 16_000,
                    "a download in progress is not counted as space cleanup can free, an abandoned one is")
 
-            // Autoremove takes the linked keg, or the last by name, and leaves the rest.
+            // Autoremove takes every version that came as a dependency, and leaves the rest.
             let rack = tmpRoot.appending(path: "Cellar/libmulti", directoryHint: .isDirectory)
-            for (version, bytes) in [("1.9", 1_000), ("1.10", 2_000), ("1.10_1", 4_000)] {
+            var sizes: [String: UInt64] = [:]
+            for (version, bytes) in [("1.9", 1_000), ("1.10", 2_000), ("1.11", 4_000), ("1.12", 8_000)] {
                 let keg = rack.appending(path: version, directoryHint: .isDirectory)
                 try fm.createDirectory(at: keg, withIntermediateDirectories: true)
                 try Data(repeating: 6, count: bytes).write(to: keg.appending(path: "lib.dylib"))
+                guard version != "1.12" else { continue }
+                sizes[version] = UInt64(bytes) + (try addReceipt(to: keg, asDependency: version != "1.11"))
             }
-            func multiBytes(listed: Set<String> = []) -> UInt64 {
-                HomebrewCleanupInspector.autoremoveKegBytes(formulaNames: ["libmulti"], brewPath: brew, alreadyListedPaths: listed)
+            func multiBytes(listed: [String] = []) -> UInt64 {
+                HomebrewCleanupInspector.autoremoveKegBytes(
+                    formulaNames: ["libmulti"], brewPath: brew,
+                    alreadyListedPaths: Set(listed.map { rack.appending(path: $0).path }))
             }
-            suite.expect(multiBytes() == 1_000, "with no linked version, autoremove counts the keg Homebrew would pick, last by name")
-            let optDir = tmpRoot.appending(path: "opt", directoryHint: .isDirectory)
-            try fm.createDirectory(at: optDir, withIntermediateDirectories: true)
-            try fm.createSymbolicLink(atPath: optDir.appending(path: "libmulti").path,
-                                      withDestinationPath: "../Cellar/libmulti/1.10")
-            suite.expect(multiBytes() == 2_000 && multiBytes(listed: [rack.appending(path: "1.9").path]) == 2_000
-                    && multiBytes(listed: [rack.appending(path: "1.10").path]) == 0,
-                   "autoremove counts the linked keg, unless cleanup already lists that same keg")
+            suite.expect(multiBytes() == sizes["1.9"]! + sizes["1.10"]!,
+                   "autoremove counts each version that came as a dependency, not one installed on request or without a receipt")
+            suite.expect(multiBytes(listed: ["1.9"]) == sizes["1.10"] && multiBytes(listed: ["1.9", "1.10"]) == 0
+                    && HomebrewCleanupInspector.autoremoveKegBytes(formulaNames: ["libmulti"], brewPath: brew,
+                                                                   alreadyListedPaths: [rack.path]) == 0,
+                   "a version cleanup already lists is not counted twice, and the others still are")
         } catch {
             suite.expect(false, "Homebrew cleanup inspector test failed: \(error)")
         }

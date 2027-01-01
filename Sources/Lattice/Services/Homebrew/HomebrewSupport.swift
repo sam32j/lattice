@@ -1098,7 +1098,8 @@ enum HomebrewCleanupInspector {
 
     /// Sums the disk usage of the kegs that go with the formulae listed under
     /// `Would autoremove`, apart from any already on a `Would remove:` line.
-    /// Homebrew removes one keg for each formula and leaves other versions.
+    /// Homebrew removes every version that came as a dependency and leaves
+    /// those installed on request.
     static func autoremoveKegBytes(formulaNames: [String],
                                    brewPath: String,
                                    alreadyListedPaths: Set<String>) -> UInt64 {
@@ -1111,32 +1112,23 @@ enum HomebrewCleanupInspector {
         for raw in formulaNames {
             let name = URL(fileURLWithPath: raw).lastPathComponent
             guard !name.isEmpty, name != ".", name != "..", seen.insert(name).inserted else { continue }
-            guard let keg = autoremovedKeg(of: name, prefix: prefix, cellar: cellar, fm: fm) else { continue }
-            let listed = alreadyListedPaths.contains(keg.path)
-                || alreadyListedPaths.contains(keg.deletingLastPathComponent().path)
-            if !listed { total &+= diskUsage(of: keg, fm: fm) }
+            let rack = cellar.appending(path: name, directoryHint: .isDirectory).standardizedFileURL
+            guard !alreadyListedPaths.contains(rack.path) else { continue }
+            for version in (try? fm.contentsOfDirectory(atPath: rack.path)) ?? [] {
+                let keg = rack.appending(path: version, directoryHint: .isDirectory)
+                guard !alreadyListedPaths.contains(keg.path), cameAsDependency(keg) else { continue }
+                total &+= diskUsage(of: keg, fm: fm)
+            }
         }
         return total
     }
 
-    /// Homebrew's `Formula#any_installed_keg`: the keg `opt` links to, or
-    /// the last by name, as Homebrew sorts them, when there is no such link.
-    private static func autoremovedKeg(of name: String, prefix: URL, cellar: URL, fm: FileManager) -> URL? {
-        let opt = prefix.appending(path: "opt", directoryHint: .isDirectory)
-        if let target = try? fm.destinationOfSymbolicLink(atPath: opt.appending(path: name).path) {
-            let keg = (target.hasPrefix("/") ? URL(fileURLWithPath: target) : opt.appending(path: target)).standardizedFileURL
-            if keg.deletingLastPathComponent().deletingLastPathComponent().path == cellar.standardizedFileURL.path,
-               fm.fileExists(atPath: keg.path) {
-                return keg
-            }
-        }
-        let rack = cellar.appending(path: name, directoryHint: .isDirectory).standardizedFileURL
-        let versions = (try? fm.contentsOfDirectory(at: rack, includingPropertiesForKeys: [.isDirectoryKey],
-                                                    options: [.skipsHiddenFiles])) ?? []
-        return versions
-            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-            .max { $0.lastPathComponent < $1.lastPathComponent }
-            .map { rack.appending(path: $0.lastPathComponent, directoryHint: .isDirectory) }
+    /// What the keg's own install receipt says; without one it stays.
+    private static func cameAsDependency(_ keg: URL) -> Bool {
+        struct Receipt: Decodable { let installed_as_dependency: Bool? }
+        guard let data = try? Data(contentsOf: keg.appending(path: "INSTALL_RECEIPT.json")),
+              let receipt = try? JSONDecoder().decode(Receipt.self, from: data) else { return false }
+        return receipt.installed_as_dependency == true
     }
 
     private static func recordSymlinkTarget(of url: URL, into set: inout Set<String>, fm: FileManager) {
