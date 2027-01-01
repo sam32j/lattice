@@ -66,7 +66,12 @@ extension GlassIconDrawing {
         mark: disc(12, 9.8, 1.9), lines: rays(center: CGPoint(x: 12, y: 9.8), from: 3.5, to: 4.1),
         lean: .down)
 
+    /// The bolt by itself: with a battery behind it, it says the Mac is charging.
     static let stayAwake = GlassIconDrawing(
+        back: Path(), pane: bolt.applying(CGAffineTransform(translationX: 12, y: 12).scaledBy(x: 1.14, y: 1.14)
+            .translatedBy(x: -bolt.boundingRect.midX, y: -bolt.boundingRect.midY)), lean: nil)
+
+    static let power = GlassIconDrawing(
         back: box(1.6, 6, 18.4, 12, 3.6) + box(20.8, 9.8, 1.8, 4.4, 0.9), pane: bolt, lean: nil)
 
     // MARK: Utilities

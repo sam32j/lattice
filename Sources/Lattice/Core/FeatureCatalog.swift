@@ -195,7 +195,7 @@ extension AppFeature {
         case .monitorMemory: return "memorychip"
         case .monitorNetwork: return "network"
         case .monitorDisk: return "internaldrive"
-        case .monitorPower: return "bolt.fill"
+        case .monitorPower: return "bolt.batteryblock.fill"
         case .connectedDevices: return "cable.connector"
         case .fanControl: return "fanblades.fill"
         }

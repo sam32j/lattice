@@ -7,7 +7,7 @@ import SwiftUI
 struct GlassIconDrawing {
     static let grid: CGFloat = 24
 
-    /// The back layer, always a part of the thing itself, the pane before it,
+    /// The back layer, a part of the thing itself or nothing, the pane before it,
     /// and what the pane carries.
     let back: Path
     let pane: Path
@@ -42,7 +42,7 @@ struct GlassIconDrawing {
         "rectangle.3.group": windowLayout, "appwindow.swipe.rectangle": windowLayout, "squareshape.split.2x2": windowLayout,
         "camera.viewfinder": capture, "camera": capture,
         "keyboard": keyboard, "computermouse": mouse, "display.2": displays, "sun.max": displays,
-        "bolt.fill": stayAwake, "bolt": stayAwake, "bolt.badge.clock": stayAwake,
+        "bolt.fill": stayAwake, "bolt": stayAwake, "bolt.badge.clock": stayAwake, "bolt.batteryblock.fill": power,
         "sparkles": agents, "apple.intelligence": agents, "link": links, "doc.on.clipboard": clipboard,
         "text.append": snippets, "text.badge.plus": snippets, "lattice.video.downloader": videoDownloader,
         "note.text": scratchpad, "lattice.media": media, "photo": media, "tray.full": fileCache, "tray": fileCache,

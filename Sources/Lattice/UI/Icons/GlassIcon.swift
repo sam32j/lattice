@@ -205,7 +205,8 @@ struct GlassIconCanvas: View, Animatable {
                 front = drawing.front.applying(rise)
             } else {
                 back = drawing.back.applying(grown(drawing.back, by: 0.08 * parting))
-                let rise = grown(drawing.pane, by: -0.04 * parting)
+                // A pane by itself comes forward; over a layer that grows it gives way.
+                let rise = grown(drawing.pane, by: (drawing.back.isEmpty ? 0.06 : -0.04) * parting)
                 pane = drawing.pane.applying(rise)
                 mark = drawing.mark.applying(rise)
                 lines = drawing.lines.applying(rise)
@@ -264,6 +265,7 @@ struct GlassIconCanvas: View, Animatable {
 
     /// Deepest at its far edge, thinning out toward the pane that lies over it.
     private func drawBack(_ layers: Layers, in context: GraphicsContext, tint: Color?, ink: Color, dark: Bool) {
+        guard !layers.back.isEmpty else { return }
         let bounds = layers.back.boundingRect, lean = layers.lean, parting = layers.motion.parting
         let deep = !dark ? 0.92 : tint != nil ? 0.72 : 0.62 + 0.1 * emphasis
         let thin = !dark ? 0.5 : tint != nil ? 0.42 : 0.34 + 0.08 * emphasis
@@ -296,6 +298,8 @@ struct GlassIconCanvas: View, Animatable {
     /// behind it blurred through.
     private func drawPane(_ layers: Layers, in context: GraphicsContext, tint: Color?, ink: Color, dark: Bool) {
         let bounds = layers.pane.boundingRect
+        // With no darker layer behind it, a pane on a white page carries the ink itself.
+        let alone = layers.back.isEmpty
         func down(_ stops: Gradient.Stop...) -> GraphicsContext.Shading {
             .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: bounds.midX, y: bounds.minY),
                             endPoint: CGPoint(x: bounds.midX, y: bounds.maxY))
@@ -306,14 +310,15 @@ struct GlassIconCanvas: View, Animatable {
                 layer.fill(layers.pane, with: down(.init(color: tint.opacity(0.98), location: 0), .init(color: tint.opacity(0.8), location: 1)))
                 layer.fill(layers.pane, with: down(.init(color: .white.opacity(0.28), location: 0), .init(color: .white.opacity(0.04), location: 1)))
             } else if tint != nil {
-                layer.fill(layers.pane, with: down(.init(color: ink.opacity(0.4), location: 0), .init(color: ink.opacity(0.24), location: 1)))
+                layer.fill(layers.pane, with: down(.init(color: ink.opacity(alone ? 0.78 : 0.4), location: 0),
+                                                   .init(color: ink.opacity(alone ? 0.96 : 0.24), location: 1)))
             } else if dark {
                 layer.fill(layers.pane, with: down(.init(color: .white.opacity(0.96 + 0.04 * emphasis), location: 0),
                                                    .init(color: .white.opacity(0.72 + 0.14 * emphasis), location: 1)))
             } else {
                 layer.fill(layers.pane, with: down(.init(color: .white, location: 0), .init(color: .white.opacity(0.8), location: 1)))
-                layer.fill(layers.pane, with: down(.init(color: GlassIconInk.symbol.opacity(0.18), location: 0),
-                                                   .init(color: GlassIconInk.symbol.opacity(0.48 + 0.08 * emphasis), location: 1)))
+                layer.fill(layers.pane, with: down(.init(color: GlassIconInk.symbol.opacity(alone ? 0.5 : 0.18), location: 0),
+                                                   .init(color: GlassIconInk.symbol.opacity((alone ? 0.8 : 0.48) + 0.08 * emphasis), location: 1)))
             }
             layer.drawLayer { through in
                 through.addFilter(.blur(radius: (layers.large ? 1.3 : 1.5) * layers.scale))

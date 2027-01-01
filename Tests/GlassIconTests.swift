@@ -30,6 +30,10 @@ enum GlassIconTests {
         }
         suite.expect(GlassIconDrawing.all.values.allSatisfy { !$0.pane.isEmpty || !$0.back.isEmpty },
                      "no drawing is empty")
+        // A bolt before a battery says the Mac is charging.
+        suite.expect(GlassIconDrawing.named(AppFeature.keepAwake.symbolName)?.back.isEmpty == true
+                     && GlassIconDrawing.named(AppFeature.monitorPower.symbolName)?.back.isEmpty == false,
+                     "keeping the Mac awake is the bolt alone, and its power has the battery")
         // A sixth is drawn narrower than the quarter in the same corner.
         let corners: [WindowLayoutAction] = [.topLeft, .topRight, .bottomLeft, .bottomRight, .topLeftSixth, .topCenterSixth,
                                              .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]
