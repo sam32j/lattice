@@ -4053,9 +4053,9 @@ enum NotchTests {
                      "Hub-hosted utilities highlight when .hub is selected with a matching item, while recentCaptures never highlights as a Hub item")
 
         // Task 74-3: System widget keeps devices entry height when all ring metrics are off.
-        suite.expect(SystemWidgetLayout.summaryHeight(tileCount: 0, showsDevicesChip: true) == SystemWidgetLayout.summaryDevicesOnlyHeight
-                     && SystemWidgetLayout.summaryHeight(tileCount: 0, showsDevicesChip: false) == SystemWidgetLayout.summaryEmptyHeight,
-                     "System widget reserves compact footer height for connected devices when all ring metrics are off")
+        suite.expect(SystemWidgetLayout.summaryHeight(tileCount: 0, showsChips: true) == SystemWidgetLayout.summaryChipsOnlyHeight
+                     && SystemWidgetLayout.summaryHeight(tileCount: 0, showsChips: false) == SystemWidgetLayout.summaryEmptyHeight,
+                     "System widget reserves compact footer height for connected devices and fans when all ring metrics are off")
     }
 
 }

@@ -167,11 +167,15 @@ enum FanControlResumeContract {
         let proxy = StatusProxy()
         var tickCount = 0
         var activeConfiguration: FanControlConfiguration?
+        var settingsRestore: UUID?
+        static let removalLock = NSLock()
+        static var isBeingRemoved = false
         var supportsOwnedRestore: Bool?
         var workspaceIsSleeping = false
         var recoveryPollInterval = 2
         var checkingUnregister = false
         var registrationAttemptedVersion: String?
+        var reloadedHelper = false
         var requestGeneration = 0
         var requestInFlight: FanControlRequest?
         var panelIsVisible = false
@@ -311,6 +315,31 @@ enum FanControlResumeContract {
         service.requestStatus()
         suite.expect(defaults.string(forKey: DefaultsKey.fanControlHelperVersion) == Service.helperVersion,
                      "a compatible status reply still initializes an unversioned registration")
+
+        for available in [true, false] {
+            reset(stored: nil)
+            Environment.available = available
+            func loseConnection() {
+                service.connection = Invalidating()
+                _ = service.beginRequest()
+                service.connectionLost(service.connection!)
+            }
+            service.accessState = .requiresApproval
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == 0, "a helper without approval is never loaded by itself")
+            service.accessState = .enabled
+            loseConnection()
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == (available ? 1 : 0)
+                            && service.error == .helperUnavailable,
+                         "an allowed helper that never answers is loaded again once, and only while fan control is on")
+            service.statusResponse = .success(.empty)
+            service.requestStatus()
+            loseConnection()
+            suite.expect(Service.appService.registerAttempts == (available ? 2 : 0),
+                         "an answer allows one more attempt")
+            Environment.available = true
+        }
 
         reset(recovery: true)
         defaults.values[DefaultsKey.fanControlHelperVersion] = Service.helperVersion
@@ -668,6 +697,45 @@ enum FanControlResumeContract {
                             && service.isWorking == !restored && (storedResume != nil) == restored
                             && service.scheduledResumes.isEmpty && service.applied == (restored ? [manual] : []) && service.proxy.writes == [manual],
                          "duplicate sleep notifications preserve the first restore reply and only a successful handoff resumes on wake")
+        }
+        for restoring in [false, true] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            service.applyConfiguration(manual)
+            if restoring { service.prepareForSettingsRestore() }
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect((storedResume == nil) == restoring && service.proxy.ownedRestores == 1
+                            && !defaults.bool(forKey: DefaultsKey.fanControlRecoveryNeeded),
+                         "the fans go back to the system either way, and a relaunch into restored settings forgets what ran before")
+        }
+        // The relaunch can fail, and the app goes on with the restored settings.
+        for (refused, kept) in [(false, FanControlConfiguration.manual(level: 60)), (true, nil)] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            service.applyConfiguration(manual)
+            service.prepareForSettingsRestore()
+            if refused { service.statusResponse = .failure(.alreadyControlled, snapshot: active) }
+            service.applyConfiguration(.manual(level: 60))
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect(storedResume.flatMap(FanControlConfiguration.decodeResume) == kept,
+                         "a choice applied after a failed relaunch is kept, and one that was refused brings nothing back")
+        }
+        for earlierRestore in [false, true] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            if earlierRestore { service.prepareForSettingsRestore() }
+            service.proxy.holdNextApply = true
+            service.applyConfiguration(manual)
+            service.prepareForSettingsRestore()
+            service.proxy.heldApply?()
+            service.proxy.heldApply = nil
+            let applied = service.snapshot.isCooling
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect(applied && storedResume == nil,
+                         "a choice still being applied when settings are restored is forgotten with what ran before")
         }
         for confirmed in [false, true] {
             reset(stored: nil)

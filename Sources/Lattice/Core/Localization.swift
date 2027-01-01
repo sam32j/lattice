@@ -691,8 +691,6 @@ struct Strings {
     let monitorShowMemory: String
     let monitorShowNetwork: String
     let monitorShowPowerLabel: String
-    let betaBadge: String
-    let betaFeatureWarning: String
 
     // MARK: Panel — network
     let networkSection: String
@@ -1387,8 +1385,6 @@ extension Strings {
         monitorShowMemory: "Memória",
         monitorShowNetwork: "Rede",
         monitorShowPowerLabel: "Energia",
-        betaBadge: "BETA",
-        betaFeatureWarning: "Beta. Você pode encontrar alguns bugs.",
 
         networkSection: "Rede",
         networkApps: "Apps usando rede",
@@ -2068,8 +2064,6 @@ extension Strings {
         monitorShowMemory: "Memory",
         monitorShowNetwork: "Network",
         monitorShowPowerLabel: "Power",
-        betaBadge: "BETA",
-        betaFeatureWarning: "Beta. You may run into some bugs.",
 
         networkSection: "Network",
         networkApps: "Apps using network",

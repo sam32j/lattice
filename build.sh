@@ -583,6 +583,7 @@ Sources/Lattice/Core/SystemMonitorDetailStrings.swift
         Sources/Lattice/Core/ConnectedDevicesStrings.swift
         Sources/Lattice/Services/FanControl/FanControlSupport.swift
         Sources/Lattice/Services/FanControl/FanControlResumeSupport.swift
+        Sources/Lattice/Services/FanControl/FanControlCardState.swift
         Sources/Lattice/Services/Snippets/TextSnippetSupport.swift
         Sources/Lattice/Services/Snippets/SnippetPresentationRouting.swift
         Sources/Lattice/Services/RadialMenu/RadialMenuSupport.swift

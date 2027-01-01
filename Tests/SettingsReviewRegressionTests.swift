@@ -247,6 +247,17 @@ enum SettingsReviewRegressionTests {
         suite.expect(!sharingHiddenGroups.flatMap(\.suggestions).contains { $0.item.destination.sectionAnchor == .captureSharing },
                      "searching 'quick links' omits .captureSharing when .captureSharingVisible is false")
 
+        // Fan Control has no sidebar page of its own; System Monitor lists it.
+        for hasFans in [true, false] {
+            FeatureHardwareBoundary.unsupported = hasFans ? [] : [.fanControl]
+            let found = SettingsSearchSupport.groupedMatchingItems(
+                query: "fan curve", items: searchItems, isAvailable: { _ in true },
+                isSettingOn: { _ in true }, isConditionMet: { _ in true })
+            suite.expect(found.flatMap(\.suggestions).contains { $0.item.destination.page == .fanControl } == hasFans,
+                         "searching 'fan curve' opens Fan Control, only on a Mac with fans")
+        }
+        FeatureHardwareBoundary.unsupported = []
+
         // Round 2 A4: Monitor Menu Bar readings respects .menuBarReadingsAvailable
         let readingsVisible = SettingsSearchSupport.groupedMatchingItems(
             query: "Readings", items: searchItems, isAvailable: { _ in true },

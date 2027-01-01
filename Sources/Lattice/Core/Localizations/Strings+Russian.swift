@@ -485,8 +485,6 @@ extension Strings {
         monitorShowMemory: "Память",
         monitorShowNetwork: "Сеть",
         monitorShowPowerLabel: "Питание",
-        betaBadge: "БЕТА",
-        betaFeatureWarning: "Бета. Возможны ошибки.",
 
         networkSection: "Сеть",
         networkApps: "Приложения, использующие сеть",

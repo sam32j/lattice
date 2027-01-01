@@ -484,8 +484,6 @@ extension Strings {
         monitorShowMemory: "Bellek",
         monitorShowNetwork: "Ağ",
         monitorShowPowerLabel: "Güç",
-        betaBadge: "BETA",
-        betaFeatureWarning: "Beta. Bazı hatalarla karşılaşabilirsin.",
 
         networkSection: "Ağ",
         networkApps: "Ağı kullanan uygulamalar",

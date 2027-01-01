@@ -332,6 +332,9 @@ enum DefaultsKey {
     static let appManagerModulesBeforeOff = "appManagerModulesBeforeOff"
     static let panelShowFanControl = "panelShowFanControl"
     static let fanControlMode = "fanControlMode"
+    /// The manual speed in percent, unset until a manual speed is first chosen.
+    static let fanControlCoolingLevel = "fanControlCoolingLevel"
+    static let fanControlCurves = "fanControlCurves"
     // Re-apply the last manual speed or curve when the app opens and after wake.
     static let fanControlResume = "fanControlResume"
     // Machine-only: arm resume only after the helper releases this connection's control.

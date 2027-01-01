@@ -90,7 +90,7 @@ enum Upstream345SettingsTests {
             let shipped = [
                 b.invalidFile, b.configFileConfirmFormat,
                 k.powerDisconnectDelay, k.waitingForPower,
-                m.caption, f.controlUnconfirmed, f.awaitingSystemControl,
+                m.caption, f.awaitingSystemControl,
                 SettingsOwnershipStrings.micMuteCaveat(language),
                 SettingsOwnershipStrings.micInputNotSupported(language),
                 SettingsOwnershipStrings.micMuteUnsupportedHUD(language),

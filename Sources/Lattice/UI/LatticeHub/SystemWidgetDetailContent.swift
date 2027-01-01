@@ -29,7 +29,7 @@ enum SystemWidgetDetailContent {
         case .battery, .power: return PowerSampler.hasInternalBattery ? 3 : 0
         case .memory: return 4
         case .network: return 2
-        case .fan: return snapshot.fanSpeeds.count
+        case .fan: return 0
         case .connectedDevices: return 0
         default: return 3
         }
@@ -124,6 +124,10 @@ extension SystemNavigationState {
     func height(for snapshot: SystemSnapshot) -> CGFloat {
         guard let kind = selectedMetric else {
             return NotchSystemView.contentHeight(for: snapshot)
+        }
+        if kind == .fan {
+            return SystemWidgetLayout.topInset
+                + FanControlPage.height(fanCount: snapshot.fanSpeeds.count, state: FanControlModel.state)
         }
         let disk = SystemWidgetDetailContent.disk(in: snapshot, index: selectedDiskIndex)
         return SystemWidgetLayout.detailHeight(

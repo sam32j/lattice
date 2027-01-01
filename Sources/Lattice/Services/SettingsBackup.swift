@@ -138,6 +138,7 @@ enum SettingsBackup {
     /// Applies the file's values and relaunches.
     static func applyAndRelaunch(settings: [String: Any]) {
         ScratchpadService.shared.prepareForSettingsRestore()
+        FanControlService.shared.prepareForSettingsRestore()
         apply(settings: settings)
         FeatureRuntime.shared.relaunchApp()
     }
@@ -178,6 +179,10 @@ enum SettingsBackup {
         }
         for (key, value) in settings {
             defaults.set(value, forKey: key)
+        }
+        // The fans stay with the system until the restored choice is applied.
+        if replacingMissing || !SettingsBackupSupport.fanChoiceKeys.isDisjoint(with: settings.keys) {
+            defaults.removeObject(forKey: DefaultsKey.fanControlResumeConfiguration)
         }
         if let restored = settings[DefaultsKey.recorderEditorPresets] as? Data {
             defaults.set(SettingsBackupSupport.preservingLocalPresetImages(

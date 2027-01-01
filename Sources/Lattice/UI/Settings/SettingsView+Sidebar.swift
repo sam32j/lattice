@@ -96,6 +96,8 @@ extension SettingsView {
             return WindowLayoutFeatureStrings.shortcutsPageTitle(l10n.language)
         case .monitorMenuBar:
             return FeatureStrings.systemMonitorSettings(l10n.language).menuBarTitle
+        case .fanControl:
+            return FeatureStrings.fanControl(l10n.language).title
         case .quickStatus:
             return FeatureStrings.quickStatus(l10n.language).title
         case .agentsDashboard:

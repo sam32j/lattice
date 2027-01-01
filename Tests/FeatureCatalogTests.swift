@@ -672,10 +672,8 @@ enum FeatureCatalogTests {
         ], "permission portal contains every supported permission")
         suite.expect(AppFeature.fanControl.group == .monitor
                 && AppFeature.fanControl.enabledKeys == [DefaultsKey.panelShowFanControl]
-                && AppFeature.fanControl.permissions.isEmpty
-                && AppFeature.fanControl.isBeta
-                && !AppFeature.monitorPower.isBeta,
-               "fan control is an on-demand beta with no broad permission")
+                && AppFeature.fanControl.permissions.isEmpty,
+               "fan control is on demand and needs no broad permission")
 
         // MARK: Hardware-gated installs
 
@@ -692,8 +690,7 @@ enum FeatureCatalogTests {
                "the disk image installer is an event-driven file feature with contextual app access")
         suite.expect(AppFeature.bluetoothSleep.group == .energyDisplay
                 && AppFeature.bluetoothSleep.enabledKeys == [DefaultsKey.bluetoothSleepEnabled]
-                && AppFeature.bluetoothSleep.permissions.isEmpty
-                && !AppFeature.bluetoothSleep.isBeta,
+                && AppFeature.bluetoothSleep.permissions.isEmpty,
                "Bluetooth on sleep is an energy feature that costs nothing at rest")
         suite.expect((AppFeature.availabilityDefaults[AppFeature.bluetoothSleep.availabilityKey] as? Bool) == true,
                "Bluetooth on sleep ships installed, switched off, so its section is findable")
@@ -1033,6 +1030,7 @@ enum FeatureCatalogTests {
                "only a valid manual speed or curve is ever kept or brought back after a restart")
         FanControlResumeContract.run(suite)
         FanControlRecoveryContract.run(suite)
+        FanControlCardStateTests.run(suite)
         FanControlHardwareContract.run(suite)
         let legacySnapshotData = Data(#"{"fans":[],"isCooling":false,"temperatures":[{"source":"hottestCPU","celsius":45}]}"#.utf8)
         let legacySnapshot = try? JSONDecoder().decode(FanControlSnapshot.self, from: legacySnapshotData)
@@ -1381,8 +1379,6 @@ enum FeatureCatalogTests {
                          "fan name format stays valid for \(language.rawValue)")
             expectFormat(strings.rpmFormat, ["d"],
                          "fan speed format stays valid for \(language.rawValue)")
-            expectFormat(strings.currentRPMFormat, ["d"],
-                         "current fan speed format stays valid for \(language.rawValue)")
             expectFormat(strings.targetRPMFormat, ["d"],
                          "target fan speed format stays valid for \(language.rawValue)")
         }
@@ -2024,9 +2020,10 @@ enum FeatureCatalogTests {
                 == FeatureSettingsDestination(.appManager, sectionAnchor: .appInstaller),
                "Music Blocking and DMG Installer use their owning settings pages")
         suite.expect(FeatureVisibilitySupport.monitorFeatures.allSatisfy {
-                    $0.settingsDestination == FeatureSettingsDestination(.monitor)
+                    $0.settingsDestination
+                        == FeatureSettingsDestination($0 == .fanControl ? .fanControl : .monitor)
                 },
-               "every monitor module opens the System Monitor page, where its switch sits in the title bar menu")
+               "monitor modules open the System Monitor page, and Fan Control its own page under it")
         let settingsRouter = SettingsRouter.shared
         var settingsRequestCount = 0
         var settingsRequestsPublishedReady = true

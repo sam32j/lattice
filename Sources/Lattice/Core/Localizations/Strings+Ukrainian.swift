@@ -462,8 +462,6 @@ extension Strings {
         monitorShowMemory: "Пам’ять",
         monitorShowNetwork: "Мережа",
         monitorShowPowerLabel: "Живлення",
-        betaBadge: "БЕТА",
-        betaFeatureWarning: "Бета. Можливі помилки.",
         networkSection: "Мережа",
         networkApps: "Програми, що використовують мережу",
         networkAppsIdle: "Зараз немає програм, що використовують мережу",

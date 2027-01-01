@@ -3,10 +3,10 @@
 import Foundation
 
 extension AppFeature {
-    /// Owners migrated from the retired Features destination. Keep existing keys.
+    /// Features their own page can switch on. Keep existing keys.
     static let migratedPageFeatures: Set<AppFeature> = [
         .keepAwake, .mediaTools, .cleaner, .uninstaller, .homebrew,
-        .appUpdates, .radialMenu, .commandBar, .killProcess
+        .appUpdates, .radialMenu, .commandBar, .killProcess, .fanControl
     ]
 
     /// Always-reachable Settings pages do not require off rows in the app menu.

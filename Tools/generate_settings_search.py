@@ -34,6 +34,7 @@ OUTPUT_FILE = SETTINGS_DIR / "SettingsSearchCatalog.generated.swift"
 # navigating directly to the subpage itself.
 SUBPAGE_GROUP_PARENT: dict[str, str] = {
     ".monitorMenuBar": ".monitor",
+    ".fanControl": ".monitor",
     ".quickStatus": ".general",
     ".captureScreenshotOptions": ".screenshot",
     ".screenRecorder": ".screenshot",

@@ -225,6 +225,8 @@ struct MetricDetailView: View {
         Group {
             if navigation.showingSpeedTest {
                 speedTestView
+            } else if kind == .fan {
+                FanControlPage(fitsIsland: fitsIsland)
             } else {
                 VStack(alignment: .leading, spacing: SystemWidgetLayout.spacing) {
                     if kind == .disk {
@@ -1177,9 +1179,8 @@ private struct ProcessRowSkeleton: View {
                 (detailStrings.battery, batteryFlowText(snapshot.power), nil, nil)
             ]
         case .fan:
-            return snapshot.fanSpeeds.enumerated().map { index, rpm in
-                (String(format: detailStrings.fanIndexFormat, index + 1), "\(Int(rpm.rounded())) RPM", nil, nil)
-            }
+            // FanControlPage draws the fans.
+            return []
         case .connectedDevices:
             // Listed in their own card below the count.
             return []
@@ -1221,8 +1222,7 @@ private struct ProcessRowSkeleton: View {
         case .power:
             return snapshot.power?.systemWatts.map(MetricFormat.wattsCompact) ?? "-"
         case .fan:
-            guard let rpm = snapshot.fanSpeeds.first else { return "-" }
-            return String(format: FeatureStrings.fanControl(l10n.language).rpmFormat, Int(rpm.rounded()))
+            return ""
         case .connectedDevices:
             return "\(snapshot.connectedDevices.count)"
         }
@@ -1272,8 +1272,7 @@ private struct ProcessRowSkeleton: View {
         case .power:
             return powerSubtitle(snapshot.power)
         case .fan:
-            let strings = FeatureStrings.fanControl(l10n.language)
-            return snapshot.fanSpeeds.isEmpty ? strings.menuBarTitle : String(format: strings.fanNameFormat, 1)
+            return ""
         case .connectedDevices:
             // The count is the number right above it, so this only says what it counts.
             return detailStrings.connected

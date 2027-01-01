@@ -10,7 +10,7 @@ enum SettingsPage: Hashable {
     case general, energy, monitor, appManager
     case mouse, keyboard, dock, wallpaper, cleaner, urlCleaner, media, clipboard, windowLayout, shelf, audio, music, scratchpad, textSnippets, screenshot, screenRecorder, radialMenu, commandBar, killProcess, notch, notchWidget(NotchModule)
     case shortcuts, dataPermissions, about, videoDownloader
-    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, quickStatus
+    case captureScreenshotOptions, windowLayoutShortcuts, monitorMenuBar, fanControl, quickStatus
     case agents, agentsDashboard, notchAgentsLiveActivity
 }
 
@@ -341,8 +341,10 @@ extension AppFeature {
 
         // Every module is a switch in the page's title bar menu.
         case .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower,
-             .connectedDevices, .fanControl:
+             .connectedDevices:
             return FeatureSettingsDestination(.monitor)
+        // Fan Control has a page of its own under it.
+        case .fanControl: return FeatureSettingsDestination(.fanControl)
         }
     }
 }
@@ -360,6 +362,7 @@ enum FeatureVisibilitySupport {
         switch page {
         case .energy: return [.keepAwake, .brightness, .extraBrightness, .bluetoothSleep, .wallpaper]
         case .monitor, .monitorMenuBar: return monitorFeatures
+        case .fanControl: return [.fanControl]
         case .dock: return [.dockPreview, .dockClick, .switcher]
         case .windowLayout: return [.windowLayout, .windowMaximizer, .autoQuit, .spacesOrder]
         case .windowLayoutShortcuts: return [.windowLayout]

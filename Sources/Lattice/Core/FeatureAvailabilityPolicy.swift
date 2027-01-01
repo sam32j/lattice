@@ -5,8 +5,6 @@ import Foundation
 extension AppFeature {
     var availabilityKey: String { DefaultsKey.featureAvailable(rawValue) }
 
-    var isBeta: Bool { self == .fanControl || self == .killProcess }
-
     var isMouseFeature: Bool {
         switch self {
         case .scrollInverter, .scrollHorizontal, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed,

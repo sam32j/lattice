@@ -884,7 +884,7 @@ def main():
                         "    func resumePreferenceDidChange(",
                         "    private static var resumableConfiguration:", "    private func resume(",
                         "    private static var helperAwaitsRegistration:",
-                        "    private func rememberForResume(", "    private func stopIdleWorkIfPossible(",
+                        "    func prepareForSettingsRestore(", "    private func rememberForResume(", "    private func stopIdleWorkIfPossible(",
                         "    @objc private func workspaceDidWake(", "    @objc private func workspaceWillSleep(",
                         "    private func beginResume(", "    private func cancelResumeRetry(",
                         "    private func resumeDidFail(", "    private func scheduleResumeRetry(",
@@ -902,6 +902,7 @@ def main():
                         "    private func recordInterruption(", "    private func observeFailedHandoff(",
                         "    private func poll(", "    private func heartbeat(",
                         "    private func requestStatus(", "    private func connectionLost(",
+                        "    private func reloadApprovedHelper(", "    private static func registerHelper(",
                         "    private func beginRequest(", "    private func finishRequest("])
           + "}\n}\n")
     visualizer_entry = declaration("Sources/Lattice/Services/Notch/NotchService.swift", "    func syncWithPreferences()")
@@ -3088,6 +3089,14 @@ def main():
           + declaration(self_uninstall, "    private static func removeSudoersRuleIfPresent(")
           + declaration(self_uninstall, "    private static func resetTCC(")
             .replace("private static", "@discardableResult static", 1)
+          + "}\n"
+          + "enum FanControlRemoval {\nstatic let removalLock = NSLock()\nstatic var isBeingRemoved = false\n"
+          + declaration(fan_control, "    static var hasRegisteredHelperForRemoval:")
+          + declaration(fan_control, "    static func restoreAndUnregisterForRemoval()")
+          + declaration(fan_control, "    private static func restoreAndUnregister()")
+          + declaration(fan_control, "    static func allowRegistrationAfterFailedRemoval()")
+          + declaration(fan_control, "    private static func registerHelper(").replace("private static", "static", 1)
+          + declaration(fan_control, "    private static func unregisterForRemoval(")
           + "}\n}\n")
 
     downloads = "Sources/Lattice/Services/Notch/NotchDownloadService.swift"

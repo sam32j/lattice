@@ -103,6 +103,7 @@ enum SettingsSearchCatalog {
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).readingsTitle, destination: FeatureSettingsDestination(.monitorMenuBar, sectionAnchor: .monitorMenuBarReadings), feature: nil, shownWhen: nil, shownIf: .menuBarReadingsAvailable, aliases: ["menu bar", "cpu", "gpu", "memory", "network", "disk", "power", "fans"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).styleTitle, destination: FeatureSettingsDestination(.monitorMenuBar, sectionAnchor: .monitorMenuBarStyle), feature: nil, shownWhen: nil, shownIf: nil, aliases: [s.monitorSeparateMenuBarMetrics, s.menuBarSpacingLabel, "menu bar spacing", "compact", "bars", "values"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).menuBarTitle, destination: FeatureSettingsDestination(.monitorMenuBar), feature: nil, shownWhen: nil, shownIf: nil, aliases: []),
+                SettingsSearchEntry(title: FeatureStrings.fanControl(language).title, destination: FeatureSettingsDestination(.fanControl), feature: .fanControl, shownWhen: nil, shownIf: nil, aliases: ["fan", "fans", "fan speed", "fan curve", "rpm", "cooling"]),
                 SettingsSearchEntry(title: FeatureStrings.systemMonitorSettings(language).refreshTitle, destination: FeatureSettingsDestination(.monitor, sectionAnchor: .monitorRefresh), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["refresh rate", "polling", "interval"]),
                 SettingsSearchEntry(title: FeatureStrings.monitorAlerts(language).section, destination: FeatureSettingsDestination(.monitor, sectionAnchor: .monitorAlerts), feature: nil, shownWhen: nil, shownIf: nil, aliases: ["cpu alert", "temperature", "memory alert", "disk alert", "battery alert"]),
             ]
@@ -223,7 +224,7 @@ enum SettingsSearchCatalog {
         case .keyboard: return ["⌘Q", "⌘W", "debounce", "super key", "keyboard backlight"]
         case .killProcess: return ["process", "processes", "kill", "force kill", "force quit", "port", "ports", "kill port", "listening", "socket", "task manager", "activity monitor"]
         case .media: return ["PDF", "GIF", "PNG", "JPEG", "convert", "resize", "watermark", "rename", "profile", "fit", "fill", "crop", "compress"]
-        case .monitor: return ["cpu", "gpu", "memory", "ram", "network", "disk", "power", "fans", "connected devices", "usb"]
+        case .monitor: return ["cpu", "gpu", "memory", "ram", "network", "disk", "power", "connected devices", "usb"]
         case .mouse: return ["scroll faster", "scroll speed", "debounce"]
         case .notch: return ["notch", "dynamic island", "island", "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens"]
         case .scratchpad: return ["notes", "quick notes", "memo", "markdown"]

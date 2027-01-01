@@ -239,8 +239,16 @@ enum SettingsFileTests {
                          "an imported backup restores the layout past an older settings file")
         } else { suite.expect(false, "the layout backup is readable") }
         try plist([order: "agents"]).write(to: target, options: .atomic)
+        let resume = DefaultsKey.fanControlResumeConfiguration
+        defaults.set("running", forKey: resume)
         _ = launch()
         suite.expect(layout() == ["cleaner,media", "agents"], "the next edit of the file is loaded again")
+        suite.expect(defaults.string(forKey: resume) == "running", "a file that says nothing about the fans leaves them")
+        Backup.apply(settings: [DefaultsKey.fanControlCoolingLevel: 40], replacingMissing: false, in: defaults)
+        suite.expect(defaults.string(forKey: resume)?.isEmpty != false, "a restored fan speed ends what ran before it")
+        defaults.set("running", forKey: resume)
+        Backup.apply(settings: [order: "agents", hidden: "cleaner,media"], in: defaults)
+        suite.expect(defaults.string(forKey: resume)?.isEmpty != false, "a whole restored backup does too")
 
         suite.expect(Backup.writeConfigFile(to: link, from: defaults), "the snapshot button saves the current setup")
         defaults.set("watch", forKey: hidden)

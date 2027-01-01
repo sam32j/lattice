@@ -7,6 +7,7 @@ enum MouseShortcutBackupTests {
         func relaunchApp() {}
     }
     enum ScratchpadService { static let shared = RestoreHooks() }
+    enum FanControlService { static let shared = RestoreHooks() }
     enum FeatureRuntime { static let shared = RestoreHooks() }
     static func run(_ suite: TestSuite) {
         let localPath = "/Users/local-user/Tools/mouse-helper"

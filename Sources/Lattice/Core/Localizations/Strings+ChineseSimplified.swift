@@ -484,8 +484,6 @@ extension Strings {
         monitorShowMemory: "内存",
         monitorShowNetwork: "网络",
         monitorShowPowerLabel: "电源",
-        betaBadge: "BETA",
-        betaFeatureWarning: "测试版。你可能会遇到一些错误。",
 
         networkSection: "网络",
         networkApps: "正在使用网络的应用",

@@ -766,7 +766,7 @@ enum SpacesOrderTests {
 
         let feature = AppFeature.spacesOrder
         suite.expect(feature.group == .windowsDock && feature.enabledKeys == [DefaultsKey.spacesOrderEnabled]
-                     && feature.permissions.isEmpty && !feature.isBeta,
+                     && feature.permissions.isEmpty,
                      "fixed Space order is an idle feature in the window and Dock group that needs no permission")
         suite.expect(feature.settingsDestination == FeatureSettingsDestination(.windowLayout, sectionAnchor: .spacesOrder)
                      && SettingsSectionAnchor.spacesOrder.page == .windowLayout

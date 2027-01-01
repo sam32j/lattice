@@ -484,8 +484,6 @@ extension Strings {
         monitorShowMemory: "Pamäť",
         monitorShowNetwork: "Sieť",
         monitorShowPowerLabel: "Napájanie",
-        betaBadge: "BETA",
-        betaFeatureWarning: "Beta. Môžete naraziť na chyby.",
 
         networkSection: "Sieť",
         networkApps: "Aplikácie používajúce sieť",
