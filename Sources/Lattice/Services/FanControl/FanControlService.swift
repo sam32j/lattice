@@ -47,7 +47,7 @@ final class FanControlService: ObservableObject {
     // Only an accepted Apply on this connection establishes ownership.
     private var supportsOwnedRestore: Bool?
     private var activeConfiguration: FanControlConfiguration?
-    private var restoresSettings = false
+    private var settingsRestore: UUID?
     private var workspaceIsSleeping = false
     private var hadActiveControl: Bool {
         supportsOwnedRestore != nil
@@ -173,7 +173,7 @@ final class FanControlService: ObservableObject {
         case .notRegistered:
             isWorking = true
             do {
-                try Self.appService.register()
+                try Self.registerHelper()
                 UserDefaults.standard.set(Self.helperVersion,
                                           forKey: DefaultsKey.fanControlHelperVersion)
                 refreshAccessState()
@@ -219,8 +219,9 @@ final class FanControlService: ObservableObject {
         }
         error = nil
         let retrySnapshot = snapshot
-        // Still here after a restore, so the relaunch failed: this choice is new.
-        let followsRestore = restoresSettings && !resuming
+        // Still here after a restore, so the relaunch failed: this choice is
+        // new. One made before a later restore is not.
+        let earlierRestore = settingsRestore
         startObservingSystemState()
         let generation = beginRequest(.apply)
         UserDefaults.standard.set(true, forKey: DefaultsKey.fanControlRecoveryNeeded)
@@ -249,7 +250,7 @@ final class FanControlService: ObservableObject {
             if response.succeeded, response.snapshot.isCooling {
                 self.supportsOwnedRestore = response.supportsOwnedRestore == true
                 self.activeConfiguration = configuration
-                if followsRestore { self.restoresSettings = false }
+                if !resuming, self.settingsRestore == earlierRestore { self.settingsRestore = nil }
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlResumeConfiguration)
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlInterruptedStop)
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlDismissedStop)
@@ -421,6 +422,18 @@ final class FanControlService: ObservableObject {
         return lock.withLock { reply }
     }
 
+    // The removal runs in the background while requests still end on the main
+    // queue. None of them may register the helper again behind it.
+    private static let removalLock = NSLock()
+    private static var isBeingRemoved = false
+
+    private static func registerHelper() throws {
+        try removalLock.withLock {
+            guard !isBeingRemoved else { throw FanControlErrorCode.helperUnavailable }
+            try appService.register()
+        }
+    }
+
     /// Remember whether the attempted uninstall is removing a registration
     /// that must be restored if the app remains installed.
     static var hasRegisteredHelperForRemoval: Bool {
@@ -435,9 +448,10 @@ final class FanControlService: ObservableObject {
     /// removed. Try to restore its registration and report whether it can run;
     /// macOS may require approval again even when registration succeeds.
     static func restoreRegistrationAfterFailedRemoval() -> Bool {
+        removalLock.withLock { isBeingRemoved = false }
         let service = appService
         if service.status == .notRegistered || service.status == .notFound {
-            try? service.register()
+            try? registerHelper()
         }
         let status = service.status
         if status == .enabled || status == .requiresApproval {
@@ -458,6 +472,13 @@ final class FanControlService: ObservableObject {
     /// outlives the bundle, so a silent failure here reads as success forever.
     @discardableResult
     static func restoreAndUnregisterForRemoval() -> Bool {
+        removalLock.withLock { isBeingRemoved = true }
+        let removed = restoreAndUnregister()
+        if !removed { removalLock.withLock { isBeingRemoved = false } }
+        return removed
+    }
+
+    private static func restoreAndUnregister() -> Bool {
         let service = appService
         let status = service.status
         guard status == .enabled else {
@@ -639,11 +660,11 @@ final class FanControlService: ObservableObject {
     /// The app relaunches into restored settings. Control still running from
     /// before them is not remembered on the way out.
     func prepareForSettingsRestore() {
-        restoresSettings = true
+        settingsRestore = UUID()
     }
 
     private func rememberForResume(_ configuration: FanControlConfiguration) {
-        guard !restoresSettings, AppFeature.fanControl.isAvailable,
+        guard settingsRestore == nil, AppFeature.fanControl.isAvailable,
               UserDefaults.standard.bool(forKey: DefaultsKey.fanControlResume),
               UserDefaults.standard.string(forKey: DefaultsKey.fanControlMode) != FanControlMode.system.rawValue,
               let stored = FanControlConfiguration.encodeResume(configuration) else { return }
@@ -753,7 +774,7 @@ final class FanControlService: ObservableObject {
     private func reloadApprovedHelper() {
         guard accessState == .enabled, AppFeature.fanControl.isAvailable, !reloadedHelper else { return }
         reloadedHelper = true
-        do { try Self.appService.register() }
+        do { try Self.registerHelper() }
         catch { Self.log.error("Fan control helper could not be loaded again") }
     }
 
@@ -890,7 +911,7 @@ final class FanControlService: ObservableObject {
                 }
                 guard error == nil else { self.error = .helperUnavailable; return }
                 do {
-                    try Self.appService.register()
+                    try Self.registerHelper()
                     UserDefaults.standard.set(current, forKey: DefaultsKey.fanControlHelperVersion)
                     self.refreshAccessState()
                     if self.panelIsVisible, self.accessState == .enabled { self.requestStatus() }

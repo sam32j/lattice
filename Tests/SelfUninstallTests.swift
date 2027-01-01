@@ -112,8 +112,12 @@ enum SelfUninstallContract {
         var status: Status = .notFound
         var unregisterFails = false
         var unregisterAttempts = 0
+        var registerAttempts = 0
+        var onUnregister: (() -> Void)?
+        func register() throws { registerAttempts += 1 }
         func unregister() throws {
             unregisterAttempts += 1
+            onUnregister?()
             if unregisterFails { throw FanControlRemovalError.operationNotPermitted }
             status = .notRegistered
         }
@@ -228,6 +232,18 @@ enum SelfUninstallContract {
         suite.expect(!FanControlRemoval.restoreAndUnregisterForRemoval()
                         && NSXPCConnection.restoreCalls == 1 && appService.unregisterAttempts == 0,
                      "an enabled helper that remains in manual control is never unregistered")
+
+        // A request that ends during the removal must not bring the helper back.
+        for fails in [false, true] {
+            reset(status: .enabled, unregisterFails: fails, restoreReply: restoredAutomatic)
+            appService.onUnregister = { try? FanControlRemoval.registerHelper() }
+            let removed = FanControlRemoval.restoreAndUnregisterForRemoval()
+            suite.expect(removed == !fails && appService.registerAttempts == 0,
+                         "the helper is not registered again while it is being removed")
+            try? FanControlRemoval.registerHelper()
+            suite.expect(appService.registerAttempts == (fails ? 1 : 0),
+                         "a removed helper stays away, and one that could not be removed can be loaded again")
+        }
     }
 
     static func run(_ suite: TestSuite) {

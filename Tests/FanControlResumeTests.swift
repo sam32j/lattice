@@ -167,7 +167,9 @@ enum FanControlResumeContract {
         let proxy = StatusProxy()
         var tickCount = 0
         var activeConfiguration: FanControlConfiguration?
-        var restoresSettings = false
+        var settingsRestore: UUID?
+        static let removalLock = NSLock()
+        static var isBeingRemoved = false
         var supportsOwnedRestore: Bool?
         var workspaceIsSleeping = false
         var recoveryPollInterval = 2
@@ -719,6 +721,21 @@ enum FanControlResumeContract {
             Service.restoreBeforeTerminationIfNeeded()
             suite.expect(storedResume.flatMap(FanControlConfiguration.decodeResume) == kept,
                          "a choice applied after a failed relaunch is kept, and one that was refused brings nothing back")
+        }
+        for earlierRestore in [false, true] {
+            reset(stored: nil)
+            service.statusResponse = .success(active, supportsOwnedRestore: true)
+            if earlierRestore { service.prepareForSettingsRestore() }
+            service.proxy.holdNextApply = true
+            service.applyConfiguration(manual)
+            service.prepareForSettingsRestore()
+            service.proxy.heldApply?()
+            service.proxy.heldApply = nil
+            let applied = service.snapshot.isCooling
+            service.statusResponse = .success(.empty)
+            Service.restoreBeforeTerminationIfNeeded()
+            suite.expect(applied && storedResume == nil,
+                         "a choice still being applied when settings are restored is forgotten with what ran before")
         }
         for confirmed in [false, true] {
             reset(stored: nil)
